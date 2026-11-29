@@ -17,6 +17,7 @@ class LocalSourceAuditor:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
 	# @used-by :meth:`LocalSourceAuditor.__audit_linked_analyses()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_active_corpus_builder_and_block_line_auditor()`
+	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_local_source_auditor_lazy_loads_ledger_tuples_only_when_accessed()`
 	def __init__(self, root: Path, content: str, *, doc_path: Path | None=None, observed_texts: dict | None=None, cache: dict | None=None, visited: set | None=None, dedupe: bool=True) -> None:
 		self.root = Path(root).resolve()
 		self.content = content
@@ -36,7 +37,8 @@ class LocalSourceAuditor:
 		self.quote_depth = 0
 		self.list_depth = 0
 		self.linked_analyses: list[Path] = []
-		self.ledger_tuples: list[dict] = []
+		# 2026-11-29 "Lazy-load LocalSourceAuditor.ledger_tuples to prevent PreToolUse hook timeouts": https://github.com/dmitry-ai/harness/issues/471
+		self.__ledger_tuples: list[dict] | None = None
 	# @used-by :meth:`LocalSourceAuditor.__load_ledger_tuples()`
 	@staticmethod
 	def __append_unique_tuple(tup: dict, seen_keys: set[tuple], out: list[dict]) -> None:
@@ -119,7 +121,7 @@ class LocalSourceAuditor:
 					if sib not in sibling_tier0:
 						sibling_tier0.append(sib)
 		return (sibling_tier0, orphan_analyses)
-	# @used-by :meth:`LocalSourceAuditor.run()`
+	# @used-by :meth:`LocalSourceAuditor.ledger_tuples()`
 	def __load_ledger_tuples(self) -> list[dict]:
 		r: list[dict] = []
 		seen_keys: set[tuple] = set()
@@ -146,6 +148,14 @@ class LocalSourceAuditor:
 			if sib not in primary_here:
 				primary_here.append(sib)
 		return (local_all, ext_urls, filtered_locals, primary_here, orphan_analyses)
+	# 2026-11-29 "Lazy-load LocalSourceAuditor.ledger_tuples to prevent PreToolUse hook timeouts": https://github.com/dmitry-ai/harness/issues/471
+	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_local_source_auditor_lazy_loads_ledger_tuples_only_when_accessed()`
+	# @used-by :meth:`test_source_grounding.SourceGroundingRefactorTests.test_auditor_and_domain_rules_deduplicate_ledger_tuples()`
+	@property
+	def ledger_tuples(self) -> list[dict]:
+		if None is self.__ledger_tuples:
+			self.__ledger_tuples = self.__load_ledger_tuples()
+		return self.__ledger_tuples
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops._raw_doc_grounding_and_links()`
 	# @used-by :func:`agent_tools.source_grounding.local_source_grounding_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__audit_touched_text()`
@@ -155,6 +165,7 @@ class LocalSourceAuditor:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
 	# @used-by :meth:`LocalSourceAuditor.__audit_linked_analyses()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_active_corpus_builder_and_block_line_auditor()`
+	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_local_source_auditor_lazy_loads_ledger_tuples_only_when_accessed()`
 	def run(self) -> list[str]:
 		r: list[str] = []
 		if self.content and isinstance(self.content, str):
@@ -165,7 +176,7 @@ class LocalSourceAuditor:
 				else:
 					self.visited.add(str(self.doc_path))
 			if not skip:
-				self.ledger_tuples = self.__load_ledger_tuples()
+				# 2026-11-29 "Lazy-load LocalSourceAuditor.ledger_tuples to prevent PreToolUse hook timeouts": https://github.com/dmitry-ai/harness/issues/471
 				for block in dfh_markdown_parser().parse(self.content):
 					self.__audit_block(block)
 				self.__audit_linked_analyses()

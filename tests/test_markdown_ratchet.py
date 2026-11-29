@@ -12,6 +12,7 @@ WT_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = WT_ROOT / 'scripts'
 if str(SCRIPTS) not in sys.path:
 	sys.path.insert(0, str(SCRIPTS))
+from Df.Harness.Grounding.LocalSourceAuditor import LocalSourceAuditor
 from Df.Harness.Grounding.MarkdownBaselineResolver import MarkdownBaselineResolver
 from Df.Harness.Grounding.MarkdownRatchet import MarkdownRatchet
 from Df.Harness.Grounding.ResponseAuditor import ResponseAuditor
@@ -29,6 +30,23 @@ def _init_git_repo(root: Path) -> None:
 	cfg.write_text(cfg.read_text(encoding='utf-8') + '[user]\n\temail = test@example.com\n\tname = Test\n', encoding='utf-8')
 # @used-by :mod:`unittest`
 class MarkdownRatchetTests(unittest.TestCase):
+	# 2026-11-29 "Lazy-load LocalSourceAuditor.ledger_tuples to prevent PreToolUse hook timeouts": https://github.com/dmitry-ai/harness/issues/471
+	# @used-by :mod:`unittest`
+	def test_local_source_auditor_lazy_loads_ledger_tuples_only_when_accessed(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp).resolve()
+			ev = root / '\ua616/KB/Evidence/srv_metrics.json'
+			ev.parent.mkdir(parents=True, exist_ok=True)
+			ev.write_text('{"plan": "M4", "vcpu": null, "mem_total": 16384, "swap_total": 0}\n', encoding='utf-8')
+			draft = root / '\u2c0f/\u227b/\u2655/\U0001f582/Articles/2026/11/25/result/draft.md'
+			draft.parent.mkdir(parents=True, exist_ok=True)
+			cache: dict = {}
+			auditor = LocalSourceAuditor(root, '# I\nPlan M4 saw 20 orders failed.\n', doc_path=draft, cache=cache)
+			errs = auditor.run()
+			self.assertTrue(any('VERIFY-1' in e for e in errs), errs)
+			self.assertEqual({}, cache)
+			self.assertTrue(bool(auditor.ledger_tuples))
+			self.assertTrue(bool(cache))
 	# @used-by :mod:`unittest`
 	def test_markdown_ratchet_prioritizes_new_slop_and_preserves_grounding_multiplicity(self) -> None:
 		before_slop = ['DOC-4 Line 10: Markdown table detected; Markdown tables are forbidden by rule DOC-4.', "DOC-4 Line 15: run-on text without a CommonMark hard line break detected.\nLine: old line"]
