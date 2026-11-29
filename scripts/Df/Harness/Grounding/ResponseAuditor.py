@@ -5,6 +5,9 @@ from urllib.parse import urlsplit
 from Df.Harness.Grounding.CliCommandAuditor import CliCommandAuditor
 from Df.Harness.Grounding.EvidenceBundleIngestor import EvidenceBundleIngestor
 from Df.Harness.Grounding.LocalSourceAuditor import LocalSourceAuditor
+# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
+from Df.Harness.Grounding.MarkdownBaselineResolver import MarkdownBaselineResolver
+from Df.Harness.Grounding.MarkdownRatchet import MarkdownRatchet
 from Df.Harness.Research.LinkAuditor import LinkAuditor
 # 2026-11-28 "Enforce non-www user URL policy with KB alias grounding": https://github.com/dmitry-ai/harness/issues/416
 from Df.Harness.Research.UserUrlPolicy import UserUrlPolicy
@@ -23,6 +26,8 @@ class ResponseAuditor:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_evidence_bundle_ingestor_and_response_auditor()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_grounding_ingestor_kb_membership_and_locale_fallback()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
+	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_ratchets_against_pre_turn_commit_not_in_turn_commit()`
+	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_broken_apex_keeps_www_and_blocks_false_alias()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_response_auditor_aliases_www_subpages_and_blocks_authored_www()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_uncaptured_client_intake_www_url_has_no_deadlock()`
@@ -50,6 +55,17 @@ class ResponseAuditor:
 		if '_extract_markdown_refs' == name:
 			return self.extract_markdown_refs
 		raise AttributeError(f'{type(self).__name__!r} object has no attribute {name!r}')
+	# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
+	# @used-by :meth:`ResponseAuditor.__check_touched_markdown()`
+	def __audit_touched_text(self, tf_path: Path, tf_text: str, grounding_cache: dict) -> list[str]:
+		baseline = MarkdownBaselineResolver(tf_path, turn=self.turn, turn_state=self.turn_state).resolve()
+		if None is baseline:
+			r = LocalSourceAuditor(self.root, tf_text, doc_path=tf_path, observed_texts=self.observed_texts, cache=grounding_cache).run()
+		else:
+			before = LocalSourceAuditor(self.root, baseline, doc_path=tf_path, observed_texts=self.observed_texts, cache=grounding_cache, dedupe=False).run()
+			after = LocalSourceAuditor(self.root, tf_text, doc_path=tf_path, observed_texts=self.observed_texts, cache=grounding_cache, dedupe=False).run()
+			r = MarkdownRatchet.new_grounding_issues(before, after)
+		return r
 	# 2026-11-28 "Enforce non-www user URL policy with KB alias grounding": https://github.com/dmitry-ai/harness/issues/416
 	# @used-by :meth:`ResponseAuditor.validate()`
 	def __check_external_refs(self, pp) -> None:
@@ -114,7 +130,8 @@ class ResponseAuditor:
 				tf_path = tf_path.resolve() if tf_path.is_absolute() else (self.root / tf_path).resolve()
 				if tf_path.is_file():
 					tf_text = tf_path.read_text(encoding='utf-8', errors='replace')
-					for iss in LocalSourceAuditor(self.root, tf_text, doc_path=tf_path, observed_texts=self.observed_texts, cache=grounding_cache).run():
+					# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
+					for iss in self.__audit_touched_text(tf_path, tf_text, grounding_cache):
 						msg = f'{tf_path.name} ({tf_path.parent.parent.name}): {iss}'
 						if msg not in self.errors:
 							self.errors.append(msg)
@@ -314,6 +331,8 @@ class ResponseAuditor:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_evidence_bundle_ingestor_and_response_auditor()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_grounding_ingestor_kb_membership_and_locale_fallback()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
+	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_ratchets_against_pre_turn_commit_not_in_turn_commit()`
+	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_broken_apex_keeps_www_and_blocks_false_alias()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_response_auditor_aliases_www_subpages_and_blocks_authored_www()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_uncaptured_client_intake_www_url_has_no_deadlock()`

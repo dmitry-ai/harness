@@ -88,6 +88,7 @@ def dfh_create_bytes(path: Path, data: bytes) -> None:
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__write_backups_and_planned()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.run()`
+# @used-by :meth:`Df.Harness.Grounding.MarkdownBaselineResolver.MarkdownBaselineResolver.__snapshot_baseline()`
 # @used-by :meth:`Df.Harness.Runtime.LauncherRenderer.LauncherRenderer.__resolve_store()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.snapshot()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_codex_roles_and_proof_metadata_tail()`

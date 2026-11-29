@@ -7,21 +7,24 @@ from Df.Harness.lib.grounding import META_REFUTATION_RE, RELATIONAL_MOD_RE, TIER
 from agent_tools.claims import standalone_numbers
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class LocalSourceAuditor:
+	# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
+	# @used-by :func:`Df.Harness.lib.hook_markdown_ops._raw_doc_grounding_and_links()`
 	# @used-by :func:`agent_tools.source_grounding.local_source_grounding_issues()`
+	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__audit_touched_text()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_local_grounding()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_touched_markdown()`
 	# @used-by :meth:`Df.Harness.Issue.CommentGrounder.CommentGrounder.check_grounding()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
 	# @used-by :meth:`LocalSourceAuditor.__audit_linked_analyses()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_active_corpus_builder_and_block_line_auditor()`
-	def __init__(self, root: Path, content: str, *, doc_path: Path | None=None, observed_texts: dict | None=None, cache: dict | None=None, visited: set | None=None) -> None:
+	def __init__(self, root: Path, content: str, *, doc_path: Path | None=None, observed_texts: dict | None=None, cache: dict | None=None, visited: set | None=None, dedupe: bool=True) -> None:
 		self.root = Path(root).resolve()
 		self.content = content
 		self.doc_path = Path(doc_path).resolve() if None is not doc_path else None
 		self.observed_texts = observed_texts
 		self.cache = cache if None is not cache else {}
 		self.visited = visited if None is not visited else set()
+		self.__dedupe = bool(dedupe)
 		self.index = Tier0Index.for_root(self.root)
 		self.errors: list[str] = []
 		self.default_sources: list[Path] = []
@@ -143,9 +146,10 @@ class LocalSourceAuditor:
 			if sib not in primary_here:
 				primary_here.append(sib)
 		return (local_all, ext_urls, filtered_locals, primary_here, orphan_analyses)
+	# @used-by :func:`Df.Harness.lib.hook_markdown_ops._raw_doc_grounding_and_links()`
 	# @used-by :func:`agent_tools.source_grounding.local_source_grounding_issues()`
+	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__audit_touched_text()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_local_grounding()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_touched_markdown()`
 	# @used-by :meth:`Df.Harness.Issue.CommentGrounder.CommentGrounder.check_grounding()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
@@ -165,5 +169,6 @@ class LocalSourceAuditor:
 				for block in dfh_markdown_parser().parse(self.content):
 					self.__audit_block(block)
 				self.__audit_linked_analyses()
-				r = list(dict.fromkeys(self.errors))
+				# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
+				r = list(dict.fromkeys(self.errors)) if self.__dedupe else list(self.errors)
 		return r

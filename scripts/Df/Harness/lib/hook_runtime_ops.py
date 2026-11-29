@@ -9,6 +9,8 @@ ABBREVIATIONS = '\\b(?:\\u0433|\\u0433\\u0433|\\u0442\\.\\u0434|\\u0442\\.\\u043
 ABBR_RE = re.compile(ABBREVIATIONS, re.IGNORECASE)
 AUX_TURN_SUFFIXES = ('-recovery.json', '-checkpoint-recovery.json', '-violation-recovery.json', '-similar-exemptions.json', '-ratchet-ok.json', '-mechanical-exempt.json', 'pending-sync.json', '-trace-index.json')
 MULTI_SENT_RE = re.compile('(?:[\\u0410-\\u044f\\u0401\\u0451A-Za-z0-9\\u00ab\\u00bb"(),:-]+\\s+){2,}[\\u0410-\\u044f\\u0401\\u0451A-Za-z0-9]+[.!?]\\s+[\\u0410-\\u042f\\u0401A-Z][a-z\\u0430-\\u044f\\u0451A-Za-z0-9]')
+# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
+_ANCHOR_LINE_RE = re.compile("^<a\\s+name=['\"][^'\"]+['\"]>\\s*</a>$")
 _FENCE_RE = re.compile('^(`{3,}|~{3,})')
 _WF_BOLD_BULLET_RE = re.compile('^[-*]\\s+\\*\\*[^*]+\\*\\*')
 _WF_BOLD_SENT_RE = re.compile('[A-Za-z\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451]{3,}[.!?]\\s+[A-Z\\u0410-\\u042f\\u0401][a-z\\u0430-\\u044f\\u0451]{2,}\\s+\\S+.*[.!?]\\s*$')
@@ -22,7 +24,8 @@ def _clean_doc4_line(text: str, *, ignore_case: bool) -> str:
 	return re.sub(ABBREVIATIONS, 'abbr', cleaned, flags=re.IGNORECASE if ignore_case else 0)
 # @used-by :func:`dfh_scan_doc4_sentence_issues()`
 def _dispatch_doc4_line(mode: str, idx: int, line: str, stripped: str, lines: list[str], issues: list[str]) -> None:
-	if 'hook' == mode and (not stripped.startswith(('#', '|', '---', '===', '>'))):
+	# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
+	if 'hook' == mode and (not stripped.startswith(('#', '|', '---', '===', '>'))) and (not _ANCHOR_LINE_RE.fullmatch(stripped)):
 		_scan_hook_line(idx, line, stripped, lines, issues)
 	elif 'workflow' == mode and (not stripped.startswith(('#', '>', '|'))):
 		_scan_workflow_line(idx + 1, stripped, issues)

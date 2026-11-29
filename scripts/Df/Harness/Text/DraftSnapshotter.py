@@ -11,6 +11,7 @@ class DraftSnapshotter:
 	__TURN_ID_RE = re.compile(r'[A-Za-z0-9_-]{1,80}')
 	# @used-by :func:`agent_tools.snapshot.snapshot_draft()`
 	# @used-by :meth:`test_df_harness_s11_final_338.DfHarnessS11Final338Tests.test_draft_snapshotter_and_facade_cover_capture_verify_and_errors()`
+	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
 	def __init__(self, source: Path, turn: str) -> None:
 		self.__source = Path(source)
 		self.__turn = turn
@@ -47,6 +48,7 @@ class DraftSnapshotter:
 		return saved
 	# @used-by :func:`agent_tools.snapshot.snapshot_draft()`
 	# @used-by :meth:`test_df_harness_s11_final_338.DfHarnessS11Final338Tests.test_draft_snapshotter_and_facade_cover_capture_verify_and_errors()`
+	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
 	def snapshot(self) -> Path:
 		source = self.__validate_inputs()
 		snapshots = dfh_data_dir_for(source) / '.draft-snapshots'

@@ -8,14 +8,32 @@ def _format_grounding_issues(issues: list[str]) -> str:
 	from Df.Core.lib.array.other.unique_fast import dfa_unique_fast
 	unique = dfa_unique_fast(issues)
 	return unique[0] if 1 == len(unique) else f'{len(unique)} grounding issues: ' + '; '.join(unique)
-# @used-by :func:`dfh_check_markdown_content()`
-def dfh_check_doc_grounding_and_links(proj_root: Path, content: str, p_obj: Path) -> str | None:
+# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
+# @used-by :func:`dfh_check_doc_grounding_and_links()`
+def _raw_doc_grounding_and_links(proj_root: Path, content: str, p_obj: Path, *, dedupe: bool) -> list[str]:
+	from Df.Harness.Grounding.LocalSourceAuditor import LocalSourceAuditor
 	from agent_tools.repo_link_gate import file_repo_link_issues, is_skipped_repo_link_doc
-	from agent_tools.source_grounding import local_source_grounding_issues
-	issues = list(local_source_grounding_issues(proj_root, content, doc_path=p_obj))
+	issues = list(LocalSourceAuditor(proj_root, content, doc_path=p_obj, dedupe=dedupe).run())
 	if not is_skipped_repo_link_doc(p_obj):
 		issues.extend(file_repo_link_issues(p_obj, content, repo_root=proj_root))
+	return issues
+# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
+# @used-by :func:`dfh_check_markdown_content()`
+def _slop_violation(content: str, baseline: str | None) -> str | None:
+	from Df.Harness.Grounding.MarkdownRatchet import MarkdownRatchet
+	slop = dfh_markdown_slop_issues(content)
+	if slop and None is not baseline:
+		slop = MarkdownRatchet.new_slop_issues(dfh_markdown_slop_issues(baseline), slop)
+	return re.sub('^DOC-4\\s+', '', slop[0]) if slop else None
+# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
+# @used-by :func:`dfh_check_markdown_content()`
+def dfh_check_doc_grounding_and_links(proj_root: Path, content: str, p_obj: Path, *, baseline: str | None=None) -> str | None:
+	from Df.Harness.Grounding.MarkdownRatchet import MarkdownRatchet
+	issues = _raw_doc_grounding_and_links(proj_root, content, p_obj, dedupe=(None is baseline))
+	if issues and None is not baseline:
+		issues = MarkdownRatchet.new_grounding_issues(_raw_doc_grounding_and_links(proj_root, baseline, p_obj, dedupe=False), issues)
 	return _format_grounding_issues(issues) if issues else None
+# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
 # @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.run()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
 # @used-by :meth:`test_onboarding.InitializationTests.test_native_manifests_and_full_initial_port()`
@@ -23,20 +41,19 @@ def dfh_check_doc_grounding_and_links(proj_root: Path, content: str, p_obj: Path
 # @used-by :meth:`test_scratch_slop_and_grounding_loc_m7.ScratchSlopAndGroundingLocM7Tests.test_non_scratch_md_reports_all_unique_grounding_issues_with_line_numbers_and_relpaths()`
 # @used-by :meth:`test_scratch_slop_and_grounding_loc_m7.ScratchSlopAndGroundingLocM7Tests.test_scratch_draft_defers_grounding_but_keeps_doc4_syntax_checks()`
 # @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_parallel_turn_scratch_isolation_and_budget_gate()`
-def dfh_check_markdown_content(content, path=None) -> str | None:
+def dfh_check_markdown_content(content, path=None, *, baseline: str | None=None) -> str | None:
 	r: str | None = None
 	if content and isinstance(content, str):
-		slop = dfh_markdown_slop_issues(content)
-		if slop:
-			r = re.sub('^DOC-4\\s+', '', slop[0])
+		r = _slop_violation(content, baseline)
 		if None is r and path:
-			p_obj = Path(path)
-			norm_p = path.replace('\\', '/').lower()
+			path_str = str(path)
+			p_obj = Path(path_str)
+			norm_p = path_str.replace('\\', '/').lower()
 			if not dfh_is_request_journal_file(norm_p) and '/source/' not in norm_p and 'source.md' != p_obj.name.lower():
 				proj_root = dfh_infer_project_root(p_obj)
 				r = dfh_check_turn_budget_gate(proj_root, p_obj)
 				if None is r and (not dfh_is_scratch_draft_file(norm_p)):
-					r = dfh_check_doc_grounding_and_links(proj_root, content, p_obj)
+					r = dfh_check_doc_grounding_and_links(proj_root, content, p_obj, baseline=baseline)
 	return r
 # @used-by :func:`dfh_check_markdown_content()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
@@ -78,7 +95,7 @@ def dfh_is_request_journal_file(norm_p: str) -> bool:
 def dfh_is_scratch_draft_file(norm_p: str) -> bool:
 	return '/data/scratch/' in norm_p
 # @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
-# @used-by :func:`dfh_check_markdown_content()`
+# @used-by :func:`_slop_violation()`
 # @used-by :meth:`test_arch_audit_gates.ArchAuditGatesTests.test_stage4_docs_document_arch_audit_gate_and_lint_cleanly()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_native_profiles_generates_arch_auditor_for_antigravity_and_codex()`
 # @used-by :meth:`test_arch_rules_contract.ArchRulesContractTests.test_architecture_rule_is_compact_always_on_and_passes_doctor_and_rules_audit()`
@@ -113,19 +130,27 @@ def dfh_is_scratch_draft_file(norm_p: str) -> bool:
 def dfh_markdown_slop_issues(content: str) -> list[str]:
 	from Df.Harness.lib.hook_runtime_ops import dfh_scan_doc4_sentence_issues
 	return dfh_scan_doc4_sentence_issues(content, mode='hook')
-# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.run()`
+# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
 def dfh_resolve_markdown_content(name: str, args: dict, path: str):
+	return dfh_resolve_markdown_content_with_baseline(name, args, path)[0]
+# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
+# @used-by :func:`dfh_resolve_markdown_content()`
+# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.run()`
+def dfh_resolve_markdown_content_with_baseline(name: str, args: dict, path: str) -> tuple[str | None, str | None]:
+	p_file = Path(path)
+	raw_doc: str | None = None
+	if p_file.is_file():
+		try:
+			raw_doc = p_file.read_text(encoding='utf-8')
+		except OSError:
+			raw_doc = None
 	if 'write_file' == name:
-		content = args.get('Content')
+		r = (args.get('Content'), raw_doc)
 	else:
-		content = args.get('Replacement')
-		p_file, target_str = (Path(path), args.get('Target'))
-		if p_file.is_file() and isinstance(target_str, str) and target_str and isinstance(content, str):
-			try:
-				raw_doc = p_file.read_text(encoding='utf-8')
-				if target_str in raw_doc:
-					content = raw_doc.replace(target_str, content)
-			except OSError:
-				pass
-	return content
+		rep, target_str = (args.get('Replacement'), args.get('Target'))
+		if None is not raw_doc and isinstance(target_str, str) and target_str and isinstance(rep, str) and (target_str in raw_doc):
+			r = (raw_doc.replace(target_str, rep), raw_doc)
+		else:
+			r = (rep, None)
+	return r

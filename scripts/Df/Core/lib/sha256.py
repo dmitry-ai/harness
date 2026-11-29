@@ -75,12 +75,14 @@ def df_sha256(data: bytes) -> str:
 	return hashlib.sha256(data).hexdigest()
 # Return lowercase hex SHA-256 digest of a file's raw bytes.
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
+# @used-by :meth:`Df.Harness.Grounding.MarkdownBaselineResolver.MarkdownBaselineResolver.__read_snapshot()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.__verify_existing()`
 # @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_sha256_json_io_and_time_helpers()`
 def df_sha256_file(path: str | Path) -> str:
 	return df_sha256(Path(path).read_bytes())
 # Return lowercase hex SHA-256 digest of UTF-8 encoded text.
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
+# @used-by :meth:`Df.Harness.Grounding.MarkdownBaselineResolver.MarkdownBaselineResolver.__snapshot_baseline()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.snapshot()`
 # @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_sha256_json_io_and_time_helpers()`
 def df_sha256_text(text: str) -> str:

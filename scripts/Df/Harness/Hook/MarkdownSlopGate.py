@@ -1,23 +1,31 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from Df.Harness.lib.hook_markdown_ops import dfh_check_markdown_content, dfh_is_request_journal_file, dfh_resolve_markdown_content
+from pathlib import Path
+# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
+from Df.Harness.lib.hook_markdown_ops import dfh_check_markdown_content, dfh_is_request_journal_file, dfh_resolve_markdown_content_with_baseline
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class MarkdownSlopGate:
 	# @used-by :func:`check_markdown_slop._evaluate_payload()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_hook_subsystem_classes()`
+	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_markdown_slop_gate_ratchets_legacy_edits_blocks_new_blocks_and_handles_cwd_and_mismatch()`
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
+	# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
 	# @used-by :func:`check_markdown_slop._evaluate_payload()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_hook_subsystem_classes()`
+	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_markdown_slop_gate_ratchets_legacy_edits_blocks_new_blocks_and_handles_cwd_and_mismatch()`
 	def run(self) -> dict:
 		tool_call = self.__payload.get('toolCall', {})
 		name, args = (tool_call.get('name', ''), tool_call.get('args', {}))
-		path = args.get('Path', '')
-		norm_p = path.replace('\\', '/').lower()
+		raw_p = str(args.get('Path', '') or '')
+		cwd = str(self.__payload.get('cwd') or '').strip()
+		p_obj = Path(raw_p) if raw_p else None
+		resolved = str(p_obj if None is p_obj or p_obj.is_absolute() or (not cwd) else Path(cwd) / p_obj) if None is not p_obj else ''
+		norm_p = resolved.replace('\\', '/').lower()
 		decision = {'decision': 'allow'}
-		if name in ('write_file', 'edit_file') and path and path.lower().endswith('.md') and (not dfh_is_request_journal_file(norm_p)):
-			content = dfh_resolve_markdown_content(name, args, path)
-			violation = dfh_check_markdown_content(content, path)
+		if name in ('write_file', 'edit_file') and resolved and norm_p.endswith('.md') and (not dfh_is_request_journal_file(norm_p)):
+			content, baseline = dfh_resolve_markdown_content_with_baseline(name, args, resolved)
+			violation = dfh_check_markdown_content(content, resolved, baseline=baseline)
 			if violation:
 				decision = {'decision': 'deny', 'reason': f'REJECTED (DOC-4 / VERIFY-1 Anti-Slop Hook): {violation}'}
 		return decision

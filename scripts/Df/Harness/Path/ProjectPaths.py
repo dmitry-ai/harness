@@ -640,6 +640,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_journal_metadata`
 	# @used-by :mod:`test_js_xref`
 	# @used-by :mod:`test_landing_lease`
+	# @used-by :mod:`test_markdown_ratchet`
 	# @used-by :mod:`test_metadata_decomposition`
 	# @used-by :mod:`test_metadata_rules_contract`
 	# @used-by :mod:`test_metadata`

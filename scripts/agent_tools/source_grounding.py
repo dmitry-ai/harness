@@ -101,7 +101,6 @@ def is_primary_local_source(path: Path) -> bool:
 # @used-by :mod:`agent_tools.source_grounding`
 def load_fact_ledger(root: Path) -> list[dict]:
 	return dfh_load_fact_ledger(root)
-# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_check_doc_grounding_and_links()`
 # @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__validate_response()`
 # @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue45_provenance_tiers_and_tier2_rejection()`
 # @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue46_ast_arithmetic_grounding()`
