@@ -25,10 +25,12 @@ _REVIEWER = 'cccccccc-3333-4333-8333-333333333333'
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_pre_tool_use_scopes_findings_by_conversation_and_target()`
 def index_data(root: Path) -> dict:
 	return json.loads((root / '\ua616/data/arch-reviews/index.json').read_text(encoding='utf-8'))
+# @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_clears_covered_module_findings_only_in_same_repo_scope()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_revision_supersedes_only_own_findings_of_same_kind()`
 # @used-by :meth:`FindingSupersessionTests.test_legacy_findings_without_parent_id_are_superseded_via_reviews()`
 def open_ids(root: Path) -> set[str]:
 	return {f['id'] for f in index_data(root)['open_findings']}
+# @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_clears_covered_module_findings_only_in_same_repo_scope()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_revision_supersedes_only_own_findings_of_same_kind()`
 # @used-by :meth:`FindingSupersessionTests.test_legacy_findings_without_parent_id_are_superseded_via_reviews()`
 # @used-by :meth:`FindingSupersessionTests.test_rejected_verdict_persists_owner_on_findings_and_package()`
@@ -54,6 +56,17 @@ def strip_finding_owners(root: Path) -> None:
 	data['open_findings'] = [{k: v for k, v in f.items() if 'parent_id' != k} for f in data['open_findings']]
 	(root / '\ua616/data/arch-reviews/index.json').write_text(json.dumps(data), encoding='utf-8')
 class FindingSupersessionTests(unittest.TestCase):
+	# @used-by :mod:`unittest`
+	def test_approved_code_diff_clears_covered_module_findings_only_in_same_repo_scope(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			(proj / 'src').mkdir()
+			(proj / 'src/engine.py').write_text('class StrategyEngine:\n\tpass\n', encoding='utf-8')
+			record(proj, CONV_B, 'M-1', kind='code_diff', text=SPEC, target='src/engine.py', repo=proj, files=['src/engine.py'])
+			record(proj, CONV_B, 'M-2', kind='code_diff', text=SPEC + 'Issue-bound.\n', issue=ISSUE, target='src/engine.py', repo=proj, files=['src/engine.py'])
+			(proj / 'src/engine.py').write_text('class StrategyEngine:\n\tdef run(self):\n\t\treturn 1\n', encoding='utf-8')
+			record(proj, CONV_A, kind='code_diff', text=SPEC + 'Fixed.\n', repo=proj, files=['src/engine.py'])
+			self.assertEqual({'M-2'}, open_ids(proj))
 	# @used-by :mod:`unittest`
 	def test_approved_revision_supersedes_only_own_findings_of_same_kind(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
