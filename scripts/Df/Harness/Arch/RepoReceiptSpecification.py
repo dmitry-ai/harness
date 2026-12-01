@@ -93,7 +93,6 @@ class RepoReceiptSpecification:
 			r = None
 		return r
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__same_repo_scope()`
-	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__same_round()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__module_scope()`
 	# @used-by :meth:`RepoReceiptSpecification.__matches_entry()`
 	@staticmethod
@@ -119,6 +118,7 @@ class RepoReceiptSpecification:
 				r = slugs[0].lower() if slugs else None
 		return r
 	# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__index_owners()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.load_merged_index()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__persist_review_index()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`

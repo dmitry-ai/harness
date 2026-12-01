@@ -4,11 +4,11 @@ from pathlib import Path
 from typing import Any
 import hashlib
 from Df.Harness.Arch.Enforcement import Enforcement
-from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.SpecValidator import SpecValidator
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class Evaluator:
+	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :meth:`Evaluator.evaluate_response()`
 	@staticmethod
@@ -18,8 +18,7 @@ class Evaluator:
 			root_p = Path(root).resolve()
 			idx_paths = Enforcement.arch_index_paths(root_p, None)
 			index, _ = Enforcement.load_merged_index(idx_paths)
-			owners = index.get('review_owners') or {}
-			for item in (f for f in Enforcement.blocking_findings(index) if FindingScopeSpecification.applies_to_response(f, conversation_id, owners)):
+			for item in Enforcement.blocking_findings(index, conversation_id=conversation_id):
 				fid, sev, desc = (item.get('id'), item.get('severity'), item.get('description'))
 				r.append(f'ARCH-2 (OPEN_ARCH_FINDING): Open arch-auditor finding {fid} ({sev}): {desc}')
 			if significant and Enforcement.is_arch_governed(root_p, None, {}, idx_paths):
@@ -48,6 +47,7 @@ class Evaluator:
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :func:`agent_tools.arch.evaluator.evaluate_response_architecture()`
 	# @used-by :meth:`Evaluator.check_runner()`
+	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_resolves_legacy_review_owners_from_raw_index()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_evaluator_checks_response_receipts_and_runner()`
 	def evaluate_response(self, root: Path | None, turn: dict[str, Any] | None, response: str | None, *, blocked_report: bool=False, conversation_id: str | None=None) -> dict[str, Any]:
 		text = response or ''

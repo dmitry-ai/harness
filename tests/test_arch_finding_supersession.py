@@ -19,22 +19,35 @@ SPEC = '- **Pattern:** Strategy\n- **Category:** Behavioral\n- **Intent:** Swap 
 _REVIEWER = 'cccccccc-3333-4333-8333-333333333333'
 # @used-by :func:`open_ids()`
 # @used-by :func:`strip_finding_owners()`
+# @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_does_not_clear_foreign_response_finding_targeting_module()`
 # @used-by :meth:`FindingSupersessionTests.test_legacy_findings_without_parent_id_are_superseded_via_reviews()`
 # @used-by :meth:`FindingSupersessionTests.test_rejected_verdict_persists_owner_on_findings_and_package()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_resolves_legacy_review_owners_from_raw_index()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_legacy_findings_without_parent_id_resolve_owner_via_reviews()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_pre_tool_use_scopes_findings_by_conversation_and_target()`
 def index_data(root: Path) -> dict:
 	return json.loads((root / '\ua616/data/arch-reviews/index.json').read_text(encoding='utf-8'))
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_clears_covered_module_findings_only_in_same_repo_scope()`
+# @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_does_not_clear_foreign_response_finding_targeting_module()`
+# @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_preserves_issue_response_and_other_issue_design()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_revision_supersedes_only_own_findings_of_same_kind()`
 # @used-by :meth:`FindingSupersessionTests.test_legacy_findings_without_parent_id_are_superseded_via_reviews()`
+# @used-by :meth:`FindingSupersessionTests.test_same_conversation_distinct_issue_designs_do_not_clear_each_other()`
+# @used-by :meth:`FindingSupersessionTests.test_same_issue_preserves_cross_kind_and_unreviewed_module_findings()`
 def open_ids(root: Path) -> set[str]:
 	return {f['id'] for f in index_data(root)['open_findings']}
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_clears_covered_module_findings_only_in_same_repo_scope()`
+# @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_does_not_clear_foreign_response_finding_targeting_module()`
+# @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_preserves_issue_response_and_other_issue_design()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_revision_supersedes_only_own_findings_of_same_kind()`
 # @used-by :meth:`FindingSupersessionTests.test_legacy_findings_without_parent_id_are_superseded_via_reviews()`
 # @used-by :meth:`FindingSupersessionTests.test_rejected_verdict_persists_owner_on_findings_and_package()`
+# @used-by :meth:`FindingSupersessionTests.test_same_conversation_distinct_issue_designs_do_not_clear_each_other()`
+# @used-by :meth:`FindingSupersessionTests.test_same_issue_preserves_cross_kind_and_unreviewed_module_findings()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_arch_check_parent_filters_foreign_findings()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_resolves_legacy_review_owners_from_raw_index()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_legacy_findings_without_parent_id_resolve_owner_via_reviews()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_pre_tool_use_scopes_findings_by_conversation_and_target()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_response_gates_isolate_foreign_conversation_findings()`
@@ -50,6 +63,7 @@ def record(root: Path, parent: str, fid: str | None=None, *, kind: str='response
 	ReviewStore(root, auth_fn=lambda *a, **kw: {'final_response_sha256': hashlib.sha256(raw).hexdigest(), 'proof': 'ok'}).record_review(raw, parent_id=parent, reviewer_id=_REVIEWER)
 	return prep
 # @used-by :meth:`FindingSupersessionTests.test_legacy_findings_without_parent_id_are_superseded_via_reviews()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_resolves_legacy_review_owners_from_raw_index()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_legacy_findings_without_parent_id_resolve_owner_via_reviews()`
 def strip_finding_owners(root: Path) -> None:
 	data = index_data(root)
@@ -67,6 +81,37 @@ class FindingSupersessionTests(unittest.TestCase):
 			(proj / 'src/engine.py').write_text('class StrategyEngine:\n\tdef run(self):\n\t\treturn 1\n', encoding='utf-8')
 			record(proj, CONV_A, kind='code_diff', text=SPEC + 'Fixed.\n', repo=proj, files=['src/engine.py'])
 			self.assertEqual({'M-2'}, open_ids(proj))
+	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
+	# @used-by :mod:`unittest`
+	def test_approved_code_diff_does_not_clear_foreign_response_finding_targeting_module(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			(proj / 'src').mkdir()
+			(proj / 'src/engine.py').write_text('class StrategyEngine:\n\tdef run(self):\n\t\treturn 1\n', encoding='utf-8')
+			record(proj, CONV_B, 'R-MOD', kind='response', text=SIG, target='src/engine.py', repo=proj)
+			record(proj, CONV_A, kind='code_diff', text=SPEC, repo=proj, files=['src/engine.py'])
+			idx = index_data(proj)
+			self.assertEqual({'R-MOD'}, open_ids(proj))
+			self.assertEqual(_REVIEWER, idx['open_findings'][0].get('reviewer_id'))
+			self.assertTrue(all((CONV_A == v.get('parent_id') for v in idx['approved_subjects'].values())))
+			self.assertTrue(all((CONV_A == v.get('parent_id') for v in idx['approved_modules'].values())))
+	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
+	# @used-by :mod:`unittest`
+	def test_approved_code_diff_preserves_issue_response_and_other_issue_design(self) -> None:
+		issue_459 = 'https://github.com/dmitry-ai/harness/issues/459'
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			(proj / 'src').mkdir()
+			(proj / 'src/engine.py').write_text('class StrategyEngine:\n\tpass\n', encoding='utf-8')
+			record(proj, CONV_A, 'R-ISS', kind='response', text=SIG, issue=issue_459, target='src/engine.py', repo=proj)
+			record(proj, CONV_B, 'D-OTHER', kind='design', text=SPEC, issue=ISSUE, target='src/engine.py', repo=proj)
+			record(proj, CONV_B, 'M-OTHER', kind='code_diff', text=SPEC, issue=ISSUE, target='src/engine.py', repo=proj, files=['src/engine.py'])
+			(proj / 'src/engine.py').write_text('class StrategyEngine:\n\tdef run(self):\n\t\treturn 1\n', encoding='utf-8')
+			record(proj, CONV_A, kind='code_diff', text=SPEC + '459.\n', issue=issue_459, repo=proj, files=['src/engine.py'])
+			record(proj, CONV_A, kind='design', text=SPEC + '459 design.\n', issue=issue_459)
+			self.assertEqual({'R-ISS', 'D-OTHER', 'M-OTHER'}, open_ids(proj))
+			record(proj, CONV_A, kind='response', text=SIG + 'Fixed 459.  \n', issue=issue_459, repo=proj)
+			self.assertEqual({'D-OTHER', 'M-OTHER'}, open_ids(proj))
 	# @used-by :mod:`unittest`
 	def test_approved_revision_supersedes_only_own_findings_of_same_kind(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -103,5 +148,36 @@ class FindingSupersessionTests(unittest.TestCase):
 			idx = index_data(proj)
 			self.assertEqual([CONV_A], [f.get('parent_id') for f in idx['open_findings']])
 			self.assertEqual(CONV_A, idx['packages'][prep['package_sha256']].get('parent_id'))
+	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
+	# @used-by :mod:`unittest`
+	def test_same_conversation_distinct_issue_designs_do_not_clear_each_other(self) -> None:
+		issue_415 = 'https://github.com/dmitry-ai/harness/issues/415'
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			record(proj, CONV_A, 'D-414', kind='design', text=SPEC, issue=ISSUE)
+			record(proj, CONV_A, kind='design', text=SPEC + 'Issue 415.\n', issue=issue_415)
+			self.assertEqual({'D-414'}, open_ids(proj))
+			record(proj, CONV_A, kind='design', text=SPEC + 'Fixed 414.\n', issue=ISSUE)
+			self.assertEqual(set(), open_ids(proj))
+	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
+	# @used-by :mod:`unittest`
+	def test_same_issue_preserves_cross_kind_and_unreviewed_module_findings(self) -> None:
+		issue_459 = 'https://github.com/dmitry-ai/harness/issues/459'
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			(proj / 'src').mkdir()
+			(proj / 'src/a.py').write_text('class ModA:\n\tpass\n', encoding='utf-8')
+			(proj / 'src/b.py').write_text('class ModB:\n\tpass\n', encoding='utf-8')
+			record(proj, CONV_B, 'D-459', kind='design', text=SPEC, issue=issue_459, target='spec_text')
+			record(proj, CONV_B, 'M-A', kind='code_diff', text=SPEC, issue=issue_459, target='src/a.py', repo=proj, files=['src/a.py'])
+			record(proj, CONV_B, 'M-B', kind='code_diff', text=SPEC, issue=issue_459, target='src/b.py', repo=proj, files=['src/b.py'])
+			(proj / 'src/b.py').write_text('class ModB:\n\tdef ok(self):\n\t\treturn 1\n', encoding='utf-8')
+			record(proj, CONV_A, kind='code_diff', text=SPEC + 'Review B.\n', issue=issue_459, repo=proj, files=['src/b.py'])
+			self.assertEqual({'D-459', 'M-A'}, open_ids(proj))
+			record(proj, CONV_A, kind='design', text=SPEC + 'Fixed design.\n', issue=issue_459)
+			self.assertEqual({'M-A'}, open_ids(proj))
+			(proj / 'src/a.py').write_text('class ModA:\n\tdef ok(self):\n\t\treturn 1\n', encoding='utf-8')
+			record(proj, CONV_A, kind='code_diff', text=SPEC + 'Review A.\n', issue=issue_459, repo=proj, files=['src/a.py'])
+			self.assertEqual(set(), open_ids(proj))
 if '__main__' == __name__:
 	unittest.main()

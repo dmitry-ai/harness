@@ -162,26 +162,28 @@ class ReviewStore:
 		if None is not target_repo:
 			basis['target_repo'] = target_repo
 		return hashlib.sha256(json_data(basis)).hexdigest()
+	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
 	# @used-by :meth:`ReviewStore.__persist_review_index()`
 	@staticmethod
 	def __update_approved_state(root: Path, index: dict[str, Any], pkg: dict[str, Any], verdict: dict[str, Any], rev_entry: dict[str, Any]) -> list[str]:
 		rev_id, recorded_at = (rev_entry['review_id'], rev_entry['recorded_at'])
+		owner = rev_entry.get('parent_id') or pkg.get('parent_id')
 		patterns = [c['pattern'] for c in verdict.get('pattern_checks') or () if isinstance(c, dict) and c.get('pattern')]
 		subj_sha = pkg['subject_sha256']
 		target_repo = pkg.get('target_repo')
-		index['approved_subjects'][subj_sha] = {'kind': pkg['subject_kind'], 'review_id': rev_id, 'package': verdict['package'], 'response_sha256': pkg.get('response_sha256'), 'issue_url': pkg.get('issue_url'), 'target_repo': target_repo, 'patterns': patterns, 'recorded_at': recorded_at}
+		index['approved_subjects'][subj_sha] = {'kind': pkg['subject_kind'], 'review_id': rev_id, 'parent_id': owner, 'package': verdict['package'], 'response_sha256': pkg.get('response_sha256'), 'issue_url': pkg.get('issue_url'), 'target_repo': target_repo, 'patterns': patterns, 'recorded_at': recorded_at}
 		scope = ReviewStore.__module_scope(root, target_repo, pkg.get('issue_url'))
 		cached: list[str] = []
 		covered_rels: set[str] = set()
 		for rel, digest in (pkg.get('module_hashes') or {}).items():
 			mod_key = f'{scope}::{rel}' if scope else rel
-			index['approved_modules'][mod_key] = {'sha256': digest, 'review_id': rev_id, 'package': verdict['package'], 'issue_url': pkg.get('issue_url'), 'target_repo': target_repo, 'patterns': patterns, 'recorded_at': recorded_at}
+			index['approved_modules'][mod_key] = {'sha256': digest, 'review_id': rev_id, 'parent_id': owner, 'package': verdict['package'], 'issue_url': pkg.get('issue_url'), 'target_repo': target_repo, 'patterns': patterns, 'recorded_at': recorded_at}
 			cached.append(mod_key)
 			covered_rels.add(rel)
-		owner = rev_entry.get('parent_id') or pkg.get('parent_id')
 		index['open_findings'] = [f for f in index.get('open_findings') or () if not FindingScopeSpecification.is_superseded_by_approval(f, pkg, owner, covered_rels, {})]
 		return sorted(cached)
+	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
 	# @used-by :meth:`ReviewStore.__persist_review_index()`
 	@staticmethod
@@ -191,7 +193,7 @@ class ReviewStore:
 		kept = [f for f in index.get('open_findings') or () if not FindingScopeSpecification.is_superseded_by_rejection(f, pkg, owner, {})]
 		for item in verdict.get('findings') or ():
 			if isinstance(item, dict) and 'open' == item.get('status'):
-				kept.append({**item, 'review_id': rev_entry['review_id'], 'parent_id': owner, 'subject_sha256': subj_sha, 'subject_kind': pkg['subject_kind'], 'issue_url': pkg.get('issue_url'), 'target_repo': pkg.get('target_repo'), 'recorded_at': rev_entry['recorded_at']})
+				kept.append({**item, 'review_id': rev_entry['review_id'], 'parent_id': owner, 'reviewer_id': rev_entry['reviewer_id'], 'subject_sha256': subj_sha, 'subject_kind': pkg['subject_kind'], 'issue_url': pkg.get('issue_url'), 'target_repo': pkg.get('target_repo'), 'recorded_at': rev_entry['recorded_at']})
 		index['open_findings'] = kept
 	# @used-by :func:`agent_tools.arch.review_store._authenticate_arch_report()`
 	# @used-by :meth:`ReviewStore.__init__()`

@@ -5,6 +5,7 @@ from typing import Any
 import hashlib
 import json
 import os
+import re
 import tempfile
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
@@ -37,7 +38,7 @@ class Enforcement:
 	@staticmethod
 	def __commit_finding_messages(index: dict[str, Any], staged_paths: list[str], conversation_id: str | None) -> list[str]:
 		staged_rels = {Path(raw).as_posix() for raw in staged_paths or ()}
-		owners = index.get('review_owners') or {}
+		owners = Enforcement.__index_owners(index)
 		applicable = [f for f in Enforcement.blocking_findings(index) if FindingScopeSpecification.applies_to_commit(f, conversation_id, staged_rels, owners)]
 		return [f"ARCH-AUDIT-GATE: Open arch-auditor finding {f.get('id')} ({f.get('severity')}) blocks commit: {f.get('description')}" for f in applicable]
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
@@ -49,7 +50,7 @@ class Enforcement:
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	@staticmethod
 	def __evaluate_write_against_index(rel: str, new_text: str, trig: dict[str, Any], index: dict[str, Any], conversation_id: str | None) -> str | None:
-		owners = index.get('review_owners') or {}
+		owners = Enforcement.__index_owners(index)
 		open_f = sorted((f for f in Enforcement.blocking_findings(index) if FindingScopeSpecification.applies_to_write(f, conversation_id, rel, bool(trig['triggered']), owners)), key=lambda f: rel != f.get('target'))
 		if open_f:
 			fid, desc = (open_f[0].get('id'), open_f[0].get('description'))
@@ -96,6 +97,13 @@ class Enforcement:
 		if not matched:
 			r = fallback
 		return r
+	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
+	# @used-by :meth:`Enforcement.__commit_finding_messages()`
+	# @used-by :meth:`Enforcement.__evaluate_write_against_index()`
+	# @used-by :meth:`Enforcement.blocking_findings()`
+	@staticmethod
+	def __index_owners(index: dict[str, Any]) -> dict[str, str]:
+		return index.get('review_owners') or RepoReceiptSpecification.review_owners(index)
 	# @used-by :meth:`Enforcement.is_arch_governed()`
 	@staticmethod
 	def __is_in_tempdir(path: Path) -> bool:
@@ -143,10 +151,15 @@ class Enforcement:
 	def __path_matches(token: str, rels: set[str]) -> bool:
 		return any((rel == token or rel.endswith('/' + token) for rel in rels))
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	@staticmethod
 	def __payload_conversation_id(payload: dict[str, Any]) -> str | None:
-		return next((str(payload[key]) for key in ('conversationId', 'conversation_id', 'sessionId', 'session_id') if payload.get(key)), None)
+		cid = next((str(payload[key]) for key in ('conversationId', 'conversation_id', 'sessionId', 'session_id') if payload.get(key)), None)
+		if None is cid and payload.get('transcriptPath'):
+			m = re.search(r'(?:^|[\\/])brain[\\/]([0-9a-fA-F-]{36})[\\/]', str(payload['transcriptPath']))
+			cid = m.group(1) if m else None
+		return cid
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	@staticmethod
 	def __resolve_pre_tool_target(args: dict, payload: dict) -> tuple[Path | None, Path, str, Path | None] | None:
@@ -212,19 +225,24 @@ class Enforcement:
 				seen.add(key)
 				out.append(idx)
 		return out
+	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Enforcement.__commit_finding_messages()`
 	# @used-by :meth:`Enforcement.__evaluate_write_against_index()`
+	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
+	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_resolves_legacy_review_owners_from_raw_index()`
 	@staticmethod
-	def blocking_findings(index: dict[str, Any], *, target: str | None=None) -> list[dict[str, Any]]:
+	def blocking_findings(index: dict[str, Any], *, target: str | None=None, conversation_id: str | None=None) -> list[dict[str, Any]]:
+		owners = Enforcement.__index_owners(index)
 		out: list[dict[str, Any]] = []
 		for item in index.get('open_findings') or ():
 			if not isinstance(item, dict) or 'open' != item.get('status') or item.get('severity') not in ('significant', 'critical'):
 				continue
-			if None is target or item.get('target') == target or (not item.get('target')):
+			if (None is target or item.get('target') == target or (not item.get('target'))) and (None is conversation_id or FindingScopeSpecification.applies_to_response(item, conversation_id, owners)):
 				out.append(item)
 		return out
 	# @used-by :func:`agent_tools.arch.enforcement.evaluate_pre_tool_use_arch_audit()`
+	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_pre_tool_use_scopes_findings_by_conversation_and_target()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`
@@ -282,6 +300,7 @@ class Enforcement:
 		return (merged, roots)
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
+	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_verify_staged_scopes_findings_by_conversation_and_staged_target()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`

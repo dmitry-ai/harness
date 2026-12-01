@@ -16,6 +16,8 @@ for _p in (SCRIPTS, Path(__file__).resolve().parent):
 		sys.path.insert(0, str(_p))
 from test_arch_finding_supersession import CONV_A, CONV_B, ISSUE, SPEC, index_data, record, strip_finding_owners
 _PLAIN = 'Plain status update without architecture changes.  \n'
+# @used-by :meth:`FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
+# @used-by :meth:`FindingScopeTests.test_blocking_findings_resolves_legacy_review_owners_from_raw_index()`
 # @used-by :meth:`FindingScopeTests.test_legacy_findings_without_parent_id_resolve_owner_via_reviews()`
 # @used-by :meth:`FindingScopeTests.test_pre_tool_use_scopes_findings_by_conversation_and_target()`
 # @used-by :meth:`FindingScopeTests.test_response_gates_isolate_foreign_conversation_findings()`
@@ -26,6 +28,7 @@ def _seed(base: Path) -> Path:
 	(repo / 'rules/12-architecture.md').write_text('# Architecture\n', encoding='utf-8')
 	subprocess.run(['git', '--no-optional-locks', '-C', str(repo), 'init', '-b', 'main'], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
 	return repo
+# @used-by :meth:`FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 # @used-by :meth:`FindingScopeTests.test_verify_staged_scopes_findings_by_conversation_and_staged_target()`
 def _session_env(conversation: str | None) -> dict[str, str]:
 	r = {k: v for k, v in os.environ.items() if k not in ('ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_SOURCE_METADATA', 'CODEX_THREAD_ID')}
@@ -48,6 +51,45 @@ class FindingScopeTests(unittest.TestCase):
 			self.assertIn('--parent', [opt for opt, _ in cmds['arch-check'][1]])
 			self.assertTrue(cmds['arch-check'][0](SimpleNamespace(project=proj, repo=None, response_file=None, issue=None, parent=CONV_A, format='json'))['valid'])
 			self.assertFalse(cmds['arch-check'][0](SimpleNamespace(project=proj, repo=None, response_file=None, issue=None, parent=None, format='json'))['valid'])
+	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
+	# @used-by :mod:`unittest`
+	def test_blocking_findings_and_codex_session_scope(self) -> None:
+		from Df.Harness.Arch.Enforcement import Enforcement
+		with tempfile.TemporaryDirectory() as td:
+			repo = _seed(Path(td).resolve())
+			(repo / 'src').mkdir()
+			(repo / 'src/engine.py').write_text('class StrategyEngine:\n\tdef run(self):\n\t\treturn 1\n', encoding='utf-8')
+			subprocess.run(['git', '--no-optional-locks', '-C', str(repo), 'add', 'src/engine.py'], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
+			record(repo, CONV_A, kind='design', text=SPEC)
+			record(repo, CONV_B, 'D-CODEX', kind='design', text=SPEC + 'Codex foreign.\n', target='spec_text')
+			idx = index_data(repo)
+			self.assertEqual([], Enforcement.blocking_findings(idx, conversation_id=CONV_A))
+			self.assertEqual(['D-CODEX'], [f.get('id') for f in Enforcement.blocking_findings(idx, conversation_id=CONV_B)])
+			code_args = {'Path': str(repo / 'src/new_mod.py'), 'Content': 'class NewEngine:\n\tdef run(self):\n\t\treturn 2\n'}
+			self.assertIsNone(Enforcement.evaluate_pre_tool_use('write_file', code_args, {'cwd': str(repo), 'session_id': CONV_A}))
+			self.assertIn('D-CODEX', Enforcement.evaluate_pre_tool_use('write_file', code_args, {'cwd': str(repo), 'session_id': CONV_B}) or '')
+			tx_a = repo / f'brain/{CONV_A}/.system_generated/logs/transcript_full.jsonl'
+			self.assertIsNone(Enforcement.evaluate_pre_tool_use('write_file', code_args, {'cwd': str(repo), 'transcriptPath': str(tx_a)}))
+			codex_env = {**_session_env(None), 'CODEX_THREAD_ID': CONV_A}
+			with patch.dict(os.environ, codex_env, clear=True):
+				self.assertEqual([], Enforcement().verify_staged(repo, ['src/engine.py'], use_index=True))
+			with patch.dict(os.environ, {**_session_env(None), 'CODEX_THREAD_ID': CONV_B}, clear=True):
+				self.assertTrue(any(('D-CODEX' in e for e in Enforcement().verify_staged(repo, ['src/engine.py'], use_index=True))))
+	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
+	# @used-by :mod:`unittest`
+	def test_blocking_findings_resolves_legacy_review_owners_from_raw_index(self) -> None:
+		from Df.Harness.Arch.Enforcement import Enforcement
+		from Df.Harness.Arch.Evaluator import Evaluator
+		with tempfile.TemporaryDirectory() as td:
+			repo = _seed(Path(td).resolve())
+			record(repo, CONV_B, 'R-LEG')
+			strip_finding_owners(repo)
+			idx = index_data(repo)
+			self.assertNotIn('review_owners', idx)
+			self.assertEqual([], Enforcement.blocking_findings(idx, conversation_id=CONV_A))
+			self.assertEqual(['R-LEG'], [f.get('id') for f in Enforcement.blocking_findings(idx, conversation_id=CONV_B)])
+			self.assertTrue(Evaluator().evaluate_response(repo, {'conversation_id': CONV_A}, _PLAIN)['verified'])
+			self.assertFalse(Evaluator().evaluate_response(repo, {'conversation_id': CONV_B}, _PLAIN)['verified'])
 	# @used-by :mod:`unittest`
 	def test_legacy_findings_without_parent_id_resolve_owner_via_reviews(self) -> None:
 		from agent_tools.arch.evaluator import evaluate_response_architecture
