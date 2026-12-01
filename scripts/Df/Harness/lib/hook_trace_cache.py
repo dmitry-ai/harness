@@ -1,7 +1,7 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
-from Df.Harness.lib.storage import dfh_replace_bytes
+from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
 import hashlib
 import json
 import re
@@ -65,19 +65,22 @@ def _read_incremental_tail(fh, saved_rows: list[dict], offset: int, source: str,
 	return (r, len(tail_raw))
 # @used-by :func:`_save_disk_index()`
 # @used-by :func:`_validate_disk_index()`
+# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_concurrent_save_disk_index_balks_when_sidecar_lock_busy()`
 def _read_slice_sha256(fh, start: int, length: int) -> str:
 	fh.seek(start)
 	return hashlib.sha256(fh.read(length)).hexdigest() if 0 < length else ''
+# 2026-12-01 "Protect trace-index writes with non-blocking try-lock balking": https://github.com/dmitry-ai/harness/issues/489
 # @used-by :func:`_read_full_file()`
 # @used-by :func:`_read_incremental_tail()`
 def _save_disk_index(idx_path: Path | None, fh, source: str, total_bytes: int, rows: list[dict]) -> None:
 	if None is not idx_path:
-		plen = min(total_bytes, _PREFIX_BYTES)
-		tlen = min(total_bytes, _TAIL_BYTES)
-		payload = {'offset': total_bytes, 'prefix_len': plen, 'prefix_sha256': _read_slice_sha256(fh, 0, plen), 'rows': rows, 'source': source, 'tail_len': tlen, 'tail_sha256': _read_slice_sha256(fh, total_bytes - tlen, tlen), 'version': 1}
 		try:
-			dfh_replace_bytes(idx_path, (json.dumps(payload, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
-		except OSError:
+			with dfh_locked(idx_path.with_suffix('.lock'), timeout=0):
+				plen = min(total_bytes, _PREFIX_BYTES)
+				tlen = min(total_bytes, _TAIL_BYTES)
+				payload = {'offset': total_bytes, 'prefix_len': plen, 'prefix_sha256': _read_slice_sha256(fh, 0, plen), 'rows': rows, 'source': source, 'tail_len': tlen, 'tail_sha256': _read_slice_sha256(fh, total_bytes - tlen, tlen), 'version': 1}
+				dfh_replace_bytes(idx_path, (json.dumps(payload, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
+		except (OSError, TimeoutError):
 			pass
 # @used-by :func:`dfh_read_from_disk()`
 def _validate_disk_index(fh, saved: dict | None, source: str, total_bytes: int) -> tuple[list[dict], int] | None:
@@ -92,6 +95,7 @@ def _validate_disk_index(fh, saved: dict | None, source: str, total_bytes: int) 
 				r = (saved['rows'], offset)
 	return r
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_trace_event_cache_full_incremental_and_clear()`
+# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_concurrent_save_disk_index_balks_when_sidecar_lock_busy()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_in_process_cache_shares_single_disk_read_across_pre_tool_gates()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_incremental_disk_cache_appends_and_invalidation()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_untracked_dir_skips_disk_index_and_stays_in_process_only()`

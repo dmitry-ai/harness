@@ -68,6 +68,7 @@ class TrackedPopen(subprocess.Popen):
 	# @used-by :func:`test_stdin_detachment._run_with_open_stdin()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__read_proc_output()`
 	# @used-by :meth:`subprocess.Popen.communicate()`
+	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_concurrent_subprocesses_trace_event_cache_share_lock_cleanly()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_single_process_watchdog_and_hung_timeout_lkg_fallback()`
 	# @used-by :meth:`test_watchdog_and_timeout_gate.WatchdogAndTimeoutGateTests.test_watchdog_cli_detaches_open_stdin_pipe_and_preserves_exit_code()`
 	# @see :meth:`subprocess.Popen.communicate()`

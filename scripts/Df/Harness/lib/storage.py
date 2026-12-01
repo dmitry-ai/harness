@@ -124,6 +124,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_handoff_launcher_turn()`
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_ratchet_ok()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_persist_turn_recovery()`
+# @used-by :func:`Df.Harness.lib.hook_trace_cache._save_disk_index()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_record_step()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_recover_step()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_release_turn_steps()`
@@ -143,6 +144,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__register_single()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.run()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.snapshot()`
+# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_concurrent_save_disk_index_balks_when_sidecar_lock_busy()`
 @contextmanager
 def dfh_locked(path: Path, timeout: float=15, *, create: bool=True):
 	if create:

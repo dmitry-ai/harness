@@ -42,6 +42,8 @@ def _is_pid_alive(pid: int) -> bool:
 			except OSError:
 				r = False
 	return r
+# @used-by :meth:`HookTraceCacheAndWatchdogTests.test_concurrent_save_disk_index_balks_when_sidecar_lock_busy()`
+# @used-by :meth:`HookTraceCacheAndWatchdogTests.test_concurrent_subprocesses_trace_event_cache_share_lock_cleanly()`
 # @used-by :meth:`HookTraceCacheAndWatchdogTests.test_in_process_cache_shares_single_disk_read_across_pre_tool_gates()`
 # @used-by :meth:`HookTraceCacheAndWatchdogTests.test_incremental_disk_cache_appends_and_invalidation()`
 # @used-by :meth:`HookTraceCacheAndWatchdogTests.test_untracked_dir_skips_disk_index_and_stays_in_process_only()`
@@ -50,6 +52,77 @@ def _write_jsonl(path: Path, rows: list[dict]) -> None:
 	path.write_text(''.join((json.dumps(row, ensure_ascii=False) + '\n' for row in rows)), encoding='utf-8')
 # @used-by :mod:`unittest`
 class HookTraceCacheAndWatchdogTests(unittest.TestCase):
+	# 2026-12-01 "Protect trace-index writes with non-blocking try-lock balking": https://github.com/dmitry-ai/harness/issues/489
+	# @used-by :mod:`unittest`
+	def test_concurrent_save_disk_index_balks_when_sidecar_lock_busy(self) -> None:
+		from Df.Harness.lib import hook_trace_cache as htc
+		from Df.Harness.lib.storage import dfh_locked
+		from agent_tools import trace_event_cache
+		trace_event_cache.clear_in_process_trace_cache()
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			proj = base / 'proj'
+			turns_dir = proj / '\ua616/data/turns'
+			turns_dir.mkdir(parents=True)
+			cid = str(uuid.uuid4())
+			tpath = base / 'brain' / cid / '.system_generated/logs/transcript_full.jsonl'
+			row0 = {'step_index': 0, 'type': 'USER_INPUT', 'content': 'Fix lock'}
+			row1 = {'step_index': 1, 'type': 'GENERIC', 'content': 'Step 1'}
+			_write_jsonl(tpath, [row0, row1])
+			rows_init = trace_event_cache.load_transcript_rows_cached(tpath, cwd=proj)
+			self.assertEqual([row0, row1], rows_init)
+			idx_path = turns_dir / f'{cid}-trace-index.json'
+			lock_path = idx_path.with_suffix('.lock')
+			before_bytes = idx_path.read_bytes()
+			row2 = {'step_index': 2, 'type': 'GENERIC', 'content': 'Step 2'}
+			with tpath.open('a', encoding='utf-8') as fh:
+				fh.write(json.dumps(row2, ensure_ascii=False) + '\n')
+			trace_event_cache.clear_in_process_trace_cache()
+			with dfh_locked(lock_path):
+				with patch.object(htc, '_read_slice_sha256', wraps=htc._read_slice_sha256) as spy_hash, patch.object(htc, 'dfh_replace_bytes', side_effect=AssertionError('must balk on busy lock')):
+					t0 = time.perf_counter()
+					rows_busy, st_busy = trace_event_cache.load_transcript_rows_cached(tpath, cwd=proj, return_stats=True)
+					elapsed = time.perf_counter() - t0
+			self.assertLess(elapsed, 0.5)
+			self.assertTrue(st_busy['cache_hit'])
+			self.assertEqual([row0, row1, row2], rows_busy)
+			self.assertEqual(2, spy_hash.call_count)
+			self.assertEqual(before_bytes, idx_path.read_bytes())
+			trace_event_cache.clear_in_process_trace_cache()
+			rows_after = trace_event_cache.load_transcript_rows_cached(tpath, cwd=proj)
+			self.assertEqual([row0, row1, row2], rows_after)
+			self.assertNotEqual(before_bytes, idx_path.read_bytes())
+			self.assertEqual([], hook_runtime.iter_turn_state_files(turns_dir))
+	# 2026-12-01 "Protect trace-index writes with non-blocking try-lock balking": https://github.com/dmitry-ai/harness/issues/489
+	# @used-by :mod:`unittest`
+	def test_concurrent_subprocesses_trace_event_cache_share_lock_cleanly(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			proj = base / 'proj'
+			turns_dir = proj / '\ua616/data/turns'
+			turns_dir.mkdir(parents=True)
+			cid = str(uuid.uuid4())
+			tpath = base / 'brain' / cid / '.system_generated/logs/transcript_full.jsonl'
+			rows = [{'step_index': i, 'type': 'USER_INPUT' if 0 == i else 'GENERIC', 'content': f'payload-{i}-' + ('x' * 512)} for i in range(120)]
+			_write_jsonl(tpath, rows)
+			worker = (
+				'import json, pathlib, sys\n'
+				'sys.path.insert(0, sys.argv[1])\n'
+				'from Df.Harness.Hook.TraceEventCache import TraceEventCache\n'
+				'res = TraceEventCache(pathlib.Path(sys.argv[2]), cwd=pathlib.Path(sys.argv[3])).run()\n'
+				'print(json.dumps({"count": len(res), "last": res[-1]["step_index"]}))\n'
+			)
+			cmd = [sys.executable, '-I', '-c', worker, str(SCRIPTS), str(tpath), str(proj)]
+			procs = [subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8') for _ in range(3)]
+			for proc in procs:
+				out, err = proc.communicate(timeout=15)
+				self.assertEqual(0, proc.returncode, err)
+				parsed = json.loads(out)
+				self.assertEqual(120, parsed['count'])
+				self.assertEqual(119, parsed['last'])
+			idx_path = turns_dir / f'{cid}-trace-index.json'
+			self.assertTrue(idx_path.is_file())
+			self.assertEqual(120, len(json.loads(idx_path.read_text(encoding='utf-8'))['rows']))
 	# @used-by :mod:`unittest`
 	def test_in_process_cache_shares_single_disk_read_across_pre_tool_gates(self) -> None:
 		from agent_tools import trace_event_cache
