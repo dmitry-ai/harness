@@ -1,0 +1,94 @@
+# 2026-12-01 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
+from __future__ import annotations
+from pathlib import Path
+import hashlib
+import json
+import sys
+import tempfile
+import unittest
+WT_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = WT_ROOT / 'scripts'
+if str(SCRIPTS) not in sys.path:
+	sys.path.insert(0, str(SCRIPTS))
+CONV_A = 'aaaaaaaa-1111-4111-8111-111111111111'
+CONV_B = 'bbbbbbbb-2222-4222-8222-222222222222'
+ISSUE = 'https://github.com/dmitry-ai/harness/issues/414'
+SIG = '## Target Architecture\n\nImplement `src/engine.py` with `class StrategyEngine` in `PreToolUse` registry.  \n- **Pattern:** Strategy  \n- **Category:** Behavioral  \n- **Intent:** Swap rules.  \n- **Participants:** `StrategyEngine`  \n- **Collaboration:** Engine delegates.  \n- **Consequences:** Open for extension.  \n'
+SPEC = '- **Pattern:** Strategy\n- **Category:** Behavioral\n- **Intent:** Swap engine rules.\n- **Participants:** `StrategyEngine`\n- **Collaboration:** Engine delegates to strategy.\n- **Consequences:** Open for extension.\n'
+_REVIEWER = 'cccccccc-3333-4333-8333-333333333333'
+# @used-by :func:`open_ids()`
+# @used-by :func:`strip_finding_owners()`
+# @used-by :meth:`FindingSupersessionTests.test_legacy_findings_without_parent_id_are_superseded_via_reviews()`
+# @used-by :meth:`FindingSupersessionTests.test_rejected_verdict_persists_owner_on_findings_and_package()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_legacy_findings_without_parent_id_resolve_owner_via_reviews()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_pre_tool_use_scopes_findings_by_conversation_and_target()`
+def index_data(root: Path) -> dict:
+	return json.loads((root / '\ua616/data/arch-reviews/index.json').read_text(encoding='utf-8'))
+# @used-by :meth:`FindingSupersessionTests.test_approved_revision_supersedes_only_own_findings_of_same_kind()`
+# @used-by :meth:`FindingSupersessionTests.test_legacy_findings_without_parent_id_are_superseded_via_reviews()`
+def open_ids(root: Path) -> set[str]:
+	return {f['id'] for f in index_data(root)['open_findings']}
+# @used-by :meth:`FindingSupersessionTests.test_approved_revision_supersedes_only_own_findings_of_same_kind()`
+# @used-by :meth:`FindingSupersessionTests.test_legacy_findings_without_parent_id_are_superseded_via_reviews()`
+# @used-by :meth:`FindingSupersessionTests.test_rejected_verdict_persists_owner_on_findings_and_package()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_arch_check_parent_filters_foreign_findings()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_legacy_findings_without_parent_id_resolve_owner_via_reviews()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_pre_tool_use_scopes_findings_by_conversation_and_target()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_response_gates_isolate_foreign_conversation_findings()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_verify_staged_scopes_findings_by_conversation_and_staged_target()`
+def record(root: Path, parent: str, fid: str | None=None, *, kind: str='response', text: str=SIG, issue: str | None=None, target: str='Participants', repo: Path | None=None, files: list[str] | None=None) -> dict:
+	from Df.Harness.Arch.ReviewStore import ReviewStore
+	prep = ReviewStore.prepare_package(root, parent, kind=kind, response_text=text if 'response' == kind else None, spec_text=None if 'response' == kind else text, repo=repo, files=files, issue_url=issue)
+	ok = None is fid
+	findings = [] if ok else [{'id': fid, 'violation_class': 'pattern_washing', 'severity': 'significant', 'target': target, 'description': f'{fid} is open.', 'status': 'open'}]
+	check = {'pattern': 'Strategy', 'category': 'Behavioral', 'participants_verified': ok, 'overengineering_risk': 'low', 'outcome': 'grounded' if ok else 'pattern_washing', 'evidence': 'Checked participants.'}
+	verdict = {'schema_version': 1, 'review_mode': 'falsifier', 'package': prep['package'], 'package_sha256': prep['package_sha256'], 'result': 'approved' if ok else 'needs_changes', 'summary': 'Falsifier verdict.', 'pattern_checks': [check], 'findings': findings}
+	raw = json.dumps(verdict).encode('utf-8')
+	ReviewStore(root, auth_fn=lambda *a, **kw: {'final_response_sha256': hashlib.sha256(raw).hexdigest(), 'proof': 'ok'}).record_review(raw, parent_id=parent, reviewer_id=_REVIEWER)
+	return prep
+# @used-by :meth:`FindingSupersessionTests.test_legacy_findings_without_parent_id_are_superseded_via_reviews()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_legacy_findings_without_parent_id_resolve_owner_via_reviews()`
+def strip_finding_owners(root: Path) -> None:
+	data = index_data(root)
+	data['open_findings'] = [{k: v for k, v in f.items() if 'parent_id' != k} for f in data['open_findings']]
+	(root / '\ua616/data/arch-reviews/index.json').write_text(json.dumps(data), encoding='utf-8')
+class FindingSupersessionTests(unittest.TestCase):
+	# @used-by :mod:`unittest`
+	def test_approved_revision_supersedes_only_own_findings_of_same_kind(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			record(proj, CONV_A, 'R-1')
+			record(proj, CONV_A, 'D-1', kind='design', text=SPEC)
+			record(proj, CONV_A, 'I-1', kind='design', text=SPEC + 'Issue-bound.\n', issue=ISSUE)
+			record(proj, CONV_B, 'B-1', text=SIG + 'Foreign.  \n')
+			self.assertEqual({'R-1', 'D-1', 'I-1', 'B-1'}, open_ids(proj))
+			record(proj, CONV_A, text=SIG + 'Revised.  \n')
+			self.assertEqual({'D-1', 'I-1', 'B-1'}, open_ids(proj))
+			record(proj, CONV_A, kind='design', text=SPEC + 'Revised.\n')
+			self.assertEqual({'I-1', 'B-1'}, open_ids(proj))
+			record(proj, CONV_A, 'R-2', text=SIG + 'Round 3.  \n')
+			record(proj, CONV_A, 'R-3', text=SIG + 'Round 4.  \n')
+			self.assertEqual({'R-3', 'I-1', 'B-1'}, open_ids(proj))
+			record(proj, CONV_A, text=SIG + 'Round 5.  \n', issue=ISSUE)
+			self.assertEqual({'I-1', 'B-1'}, open_ids(proj))
+	# @used-by :mod:`unittest`
+	def test_legacy_findings_without_parent_id_are_superseded_via_reviews(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			record(proj, CONV_A, 'L-1')
+			record(proj, CONV_B, 'L-2', text=SIG + 'Foreign.  \n')
+			strip_finding_owners(proj)
+			record(proj, CONV_A, text=SIG + 'Revised.  \n')
+			self.assertEqual({'L-2'}, open_ids(proj))
+			self.assertEqual([CONV_B], [f.get('parent_id') for f in index_data(proj)['open_findings']])
+	# @used-by :mod:`unittest`
+	def test_rejected_verdict_persists_owner_on_findings_and_package(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			prep = record(proj, CONV_A, 'F-1')
+			idx = index_data(proj)
+			self.assertEqual([CONV_A], [f.get('parent_id') for f in idx['open_findings']])
+			self.assertEqual(CONV_A, idx['packages'][prep['package_sha256']].get('parent_id'))
+if '__main__' == __name__:
+	unittest.main()

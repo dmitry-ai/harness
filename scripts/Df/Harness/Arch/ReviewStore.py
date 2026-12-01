@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 import hashlib
 import json
+from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.ReviewValidator import ReviewValidator
 from Df.Harness.Arch.SpecValidator import SpecValidator
@@ -18,6 +19,7 @@ from agent_tools.storage import locked, replace_bytes, write_immutable_bytes
 class ReviewStore:
 	__VALID_KINDS = frozenset({'code_diff', 'design', 'response'})
 	# @used-by :func:`agent_tools.arch.review_store.record_arch_review()`
+	# @used-by :func:`test_arch_finding_supersession.record()`
 	# @used-by :func:`test_cross_repo_arch_audit._record()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`
@@ -124,6 +126,7 @@ class ReviewStore:
 			raise ValueError(f'Frozen architecture review package not found: {pkg_rel}')
 		raw = pkg_path.read_bytes()
 		return (pkg_rel, hashlib.sha256(raw).hexdigest(), json.loads(raw.decode('utf-8')))
+	# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
 	# @used-by :meth:`ReviewStore.record_review()`
 	@staticmethod
 	def __persist_review_index(root: Path, pkg: dict[str, Any], verdict: dict[str, Any], rev_entry: dict[str, Any]) -> tuple[list[str], list[dict[str, Any]]]:
@@ -132,11 +135,13 @@ class ReviewStore:
 		with locked(idx_path.with_suffix('.lock')):
 			index = ReviewStore.__load_index(root)
 			index['reviews'].append(rev_entry)
+			owners = RepoReceiptSpecification.review_owners(index)
+			index['open_findings'] = [{**f, 'parent_id': FindingScopeSpecification.finding_owner(f, owners) or None} for f in index.get('open_findings') or () if isinstance(f, dict)]
 			if 'approved' == verdict['result']:
-				cached = ReviewStore.__update_approved_state(root, index, pkg, verdict, rev_entry['review_id'], rev_entry['recorded_at'])
+				cached = ReviewStore.__update_approved_state(root, index, pkg, verdict, rev_entry)
 			else:
 				cached = []
-				ReviewStore.__update_rejected_state(index, pkg, verdict, rev_entry['review_id'], rev_entry['recorded_at'])
+				ReviewStore.__update_rejected_state(index, pkg, verdict, rev_entry)
 			replace_bytes(idx_path, json_data(index))
 			open_f = list(index.get('open_findings') or ())
 		return (cached, open_f)
@@ -147,20 +152,9 @@ class ReviewStore:
 		idx_path.parent.mkdir(parents=True, exist_ok=True)
 		with locked(idx_path.with_suffix('.lock')):
 			index = ReviewStore.__load_index(root)
-			index['packages'][pkg_sha] = {'package': pkg_rel, 'subject_kind': payload['subject_kind'], 'subject_sha256': payload['subject_sha256'], 'issue_url': payload.get('issue_url'), 'target_repo': payload.get('target_repo'), 'module_hashes': payload['module_hashes']}
+			# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
+			index['packages'][pkg_sha] = {'package': pkg_rel, 'subject_kind': payload['subject_kind'], 'subject_sha256': payload['subject_sha256'], 'parent_id': payload.get('parent_id'), 'issue_url': payload.get('issue_url'), 'target_repo': payload.get('target_repo'), 'module_hashes': payload['module_hashes']}
 			replace_bytes(idx_path, json_data(index))
-	# @used-by :meth:`ReviewStore.__update_approved_state()`
-	@staticmethod
-	def __same_finding_scope(finding: dict[str, Any], pkg: dict[str, Any]) -> bool:
-		f_slug = RepoReceiptSpecification.issue_slug(finding.get('issue_url'))
-		p_slug = RepoReceiptSpecification.issue_slug(pkg.get('issue_url'))
-		if None is not f_slug or None is not p_slug:
-			r = f_slug == p_slug
-		elif None is not finding.get('target_repo') or None is not pkg.get('target_repo'):
-			r = str(finding.get('target_repo') or '').casefold() == str(pkg.get('target_repo') or '').casefold()
-		else:
-			r = True
-		return r
 	# @used-by :meth:`ReviewStore.__build_package_payload()`
 	@staticmethod
 	def __subject_digest(kind: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None) -> str:
@@ -168,9 +162,11 @@ class ReviewStore:
 		if None is not target_repo:
 			basis['target_repo'] = target_repo
 		return hashlib.sha256(json_data(basis)).hexdigest()
+	# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
 	# @used-by :meth:`ReviewStore.__persist_review_index()`
 	@staticmethod
-	def __update_approved_state(root: Path, index: dict[str, Any], pkg: dict[str, Any], verdict: dict[str, Any], rev_id: str, recorded_at: str) -> list[str]:
+	def __update_approved_state(root: Path, index: dict[str, Any], pkg: dict[str, Any], verdict: dict[str, Any], rev_entry: dict[str, Any]) -> list[str]:
+		rev_id, recorded_at = (rev_entry['review_id'], rev_entry['recorded_at'])
 		patterns = [c['pattern'] for c in verdict.get('pattern_checks') or () if isinstance(c, dict) and c.get('pattern')]
 		subj_sha = pkg['subject_sha256']
 		target_repo = pkg.get('target_repo')
@@ -183,16 +179,19 @@ class ReviewStore:
 			index['approved_modules'][mod_key] = {'sha256': digest, 'review_id': rev_id, 'package': verdict['package'], 'issue_url': pkg.get('issue_url'), 'target_repo': target_repo, 'patterns': patterns, 'recorded_at': recorded_at}
 			cached.append(mod_key)
 			covered_rels.add(rel)
-		index['open_findings'] = [f for f in index.get('open_findings') or () if f.get('subject_sha256') != subj_sha and (not (f.get('target') in covered_rels and ReviewStore.__same_finding_scope(f, pkg))) and (not (pkg.get('issue_url') and f.get('issue_url') == pkg.get('issue_url')))]
+		owner = rev_entry.get('parent_id') or pkg.get('parent_id')
+		index['open_findings'] = [f for f in index.get('open_findings') or () if not FindingScopeSpecification.is_superseded_by_approval(f, pkg, owner, covered_rels, {})]
 		return sorted(cached)
+	# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
 	# @used-by :meth:`ReviewStore.__persist_review_index()`
 	@staticmethod
-	def __update_rejected_state(index: dict[str, Any], pkg: dict[str, Any], verdict: dict[str, Any], rev_id: str, recorded_at: str) -> None:
+	def __update_rejected_state(index: dict[str, Any], pkg: dict[str, Any], verdict: dict[str, Any], rev_entry: dict[str, Any]) -> None:
 		subj_sha = pkg['subject_sha256']
-		kept = [f for f in index.get('open_findings') or () if f.get('subject_sha256') != subj_sha]
+		owner = rev_entry.get('parent_id') or pkg.get('parent_id')
+		kept = [f for f in index.get('open_findings') or () if not FindingScopeSpecification.is_superseded_by_rejection(f, pkg, owner, {})]
 		for item in verdict.get('findings') or ():
 			if isinstance(item, dict) and 'open' == item.get('status'):
-				kept.append({**item, 'review_id': rev_id, 'subject_sha256': subj_sha, 'subject_kind': pkg['subject_kind'], 'issue_url': pkg.get('issue_url'), 'target_repo': pkg.get('target_repo'), 'recorded_at': recorded_at})
+				kept.append({**item, 'review_id': rev_entry['review_id'], 'parent_id': owner, 'subject_sha256': subj_sha, 'subject_kind': pkg['subject_kind'], 'issue_url': pkg.get('issue_url'), 'target_repo': pkg.get('target_repo'), 'recorded_at': rev_entry['recorded_at']})
 		index['open_findings'] = kept
 	# @used-by :func:`agent_tools.arch.review_store._authenticate_arch_report()`
 	# @used-by :meth:`ReviewStore.__init__()`
@@ -208,18 +207,21 @@ class ReviewStore:
 		if hashlib.sha256(report_bytes).hexdigest() != proof.get('final_response_sha256'):
 			raise ValueError('Arch-auditor verdict bytes differ from the authenticated native final response')
 		return proof
+	# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
 	# @used-by :func:`agent_tools.arch.review_store.inspect_arch_status()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_check()`
 	@staticmethod
-	def inspect_status(root: Path, *, repo: Path | None=None, response_text: str | None=None, issue_url: str | None=None) -> dict[str, Any]:
+	def inspect_status(root: Path, *, repo: Path | None=None, response_text: str | None=None, issue_url: str | None=None, parent_id: str | None=None) -> dict[str, Any]:
 		index = ReviewStore.__load_index(root)
-		blocking = [f for f in index.get('open_findings') or () if 'open' == f.get('status') and f.get('severity') in ('significant', 'critical') and (None is issue_url or f.get('issue_url') == issue_url)]
+		owners = RepoReceiptSpecification.review_owners(index)
+		blocking = [f for f in index.get('open_findings') or () if 'open' == f.get('status') and f.get('severity') in ('significant', 'critical') and (None is issue_url or f.get('issue_url') == issue_url) and (None is parent_id or FindingScopeSpecification.applies_to_response(f, parent_id, owners))]
 		issues = [f"Open arch-auditor finding {f.get('id')} ({f.get('severity')}): {f.get('description')}" for f in blocking]
 		if None is not response_text:
 			spec_res = SpecValidator().validate(response_text, require_full_fields=False)
 			issues.extend([f"ARCH-1 ({it['code']}): {it['message']}" for it in spec_res['issues']])
 		return {'valid': not issues, 'approved_module_count': len(index.get('approved_modules') or {}), 'approved_subject_count': len(index.get('approved_subjects') or {}), 'blocking_findings': blocking, 'issues': issues, 'approved_modules': index.get('approved_modules') or {}, 'approved_subjects': index.get('approved_subjects') or {}}
 	# @used-by :func:`agent_tools.arch.review_store.prepare_arch_package()`
+	# @used-by :func:`test_arch_finding_supersession.record()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_arch_role_allows_downward_target_repo_only_and_blocks_ancestors_and_aa()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
@@ -255,6 +257,7 @@ class ReviewStore:
 		pkg = json.loads(raw.decode('utf-8'))
 		return {'arch_review_input': 1, 'verified': True, 'project_root': pp.root.as_posix(), 'package': target.relative_to(pp.root).as_posix(), 'package_sha256': hashlib.sha256(raw).hexdigest(), 'parent_id': parent_id or pkg.get('parent_id'), 'reviewer_id': reviewer_id, 'content': pkg}
 	# @used-by :func:`agent_tools.arch.review_store.record_arch_review()`
+	# @used-by :func:`test_arch_finding_supersession.record()`
 	# @used-by :func:`test_cross_repo_arch_audit._record()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`

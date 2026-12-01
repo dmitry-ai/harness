@@ -43,6 +43,8 @@ class RepoReceiptSpecification:
 		for item in data.get('open_findings') or ():
 			if isinstance(item, dict) and RepoReceiptSpecification.__matches_entry(item.get('issue_url'), slug, cross_repo=cross_repo):
 				merged['open_findings'].append(item)
+		# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
+		merged.setdefault('review_owners', {}).update(RepoReceiptSpecification.review_owners(data))
 		RepoReceiptSpecification.__merge_modules(merged['approved_modules'], data.get('approved_modules') or {}, slug, cross_repo=cross_repo)
 	# @used-by :meth:`RepoReceiptSpecification.load_scoped_index()`
 	@staticmethod
@@ -90,8 +92,9 @@ class RepoReceiptSpecification:
 		except (KeyError, OSError, ValueError):
 			r = None
 		return r
+	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__same_repo_scope()`
+	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__same_round()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__module_scope()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__same_finding_scope()`
 	# @used-by :meth:`RepoReceiptSpecification.__matches_entry()`
 	@staticmethod
 	def issue_slug(issue_url: Any) -> str | None:
@@ -115,6 +118,14 @@ class RepoReceiptSpecification:
 				slugs = RepoLocator.extract_config_slugs(Path(repo))
 				r = slugs[0].lower() if slugs else None
 		return r
+	# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.load_merged_index()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__persist_review_index()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
+	# @used-by :meth:`RepoReceiptSpecification.__merge_entries()`
+	@staticmethod
+	def review_owners(data: dict[str, Any]) -> dict[str, str]:
+		return {str(rev['review_id']): str(rev.get('parent_id') or '') for rev in data.get('reviews') or () if isinstance(rev, dict) and rev.get('review_id')}
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.evaluate_pre_tool_use()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.verify_staged()`
 	def load_scoped_index(self, repo: Path | None, local_idx_paths: list[Path]) -> tuple[dict[str, Any], list[Path]]:
