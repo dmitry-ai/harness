@@ -14,6 +14,10 @@ if str(SCRIPTS) not in sys.path:
 from agent_tools import completion, journal, metadata
 import check_stop_gate
 # @used-by :meth:`StopEmergencyCaptureAndForeignSyncTests.test_begin_syncs_idle_open_foreign_reservation_and_skips_conflict_failed_and_running()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_all_open_prune_then_all_open_adopt_conflict_reuses_reserved_steps()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_cli_journal_sync_conflict_then_adopt_restores_reserved_steps()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_conflict_sync_prune_and_adopt_conflict_preserves_multi_step_reservation()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_stale_released_conflict_pruning_and_acknowledged_gap_rejection()`
 # @used-by :meth:`test_service_finalization_exempt_and_sync_all_open.ServiceFinalizationAndSyncAllOpenTests.test_journal_sync_all_open_reconciles_idle_turns_and_honors_adopt_conflict()`
 # @used-by :meth:`test_turn_begin_status_and_auditors.TurnBeginStatusAndAuditorsTests.test_begin_returns_top_level_ok_true_for_primary_dry_run_and_child_with_foreign_reconciliation()`
 def _reserve_foreign(backend: Path, proj: Path, cid: str, req_text: str, resp_text: str | None, *, patch_state: dict | None=None, final_status: str='CASCADE_RUN_STATUS_IDLE') -> dict:
@@ -31,6 +35,8 @@ def _reserve_foreign(backend: Path, proj: Path, cid: str, req_text: str, resp_te
 # @used-by :func:`test_df_harness_s11_final_338._seed_saved_turns()`
 # @used-by :meth:`StopEmergencyCaptureAndForeignSyncTests.test_begin_syncs_idle_open_foreign_reservation_and_skips_conflict_failed_and_running()`
 # @used-by :meth:`StopEmergencyCaptureAndForeignSyncTests.test_stop_gate_fail_open_persists_emergency_capture_and_sync_avoids_duplicate()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_all_open_prune_then_all_open_adopt_conflict_reuses_reserved_steps()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_steered_unprepared_turn_still_preserves_active_prefix_step()`
 # @used-by :meth:`test_doc5_replay_audit.Doc5ReplayAuditTests.test_audit_local_saved_turns_flags_false_positives_and_passes_clean_history()`
 # @used-by :meth:`test_journal_idle_sync_and_liveness.JournalIdleSyncAndLivenessTests.test_all_open_syncs_idle_prepared_turn()`
 # @used-by :meth:`test_journal_idle_sync_and_liveness.JournalIdleSyncAndLivenessTests.test_idle_prepared_turn_transitions_to_delivered_via_foreign_sync_and_all_open_without_mutating_journal()`
@@ -75,6 +81,7 @@ def _stop_payload(proj: Path, cid: str, tx: Path, req_text: str, *, continuation
 		'executionNum': execution_num,
 	}
 # @used-by :func:`_seed_ag_conversation()`
+# @used-by :func:`test_conflict_reservation_adopt._seed_multi_req_conversation()`
 def _wire(field: int, payload: bytes) -> bytes:
 	out = bytearray()
 	val = field << 3 | 2

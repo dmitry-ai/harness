@@ -8,7 +8,8 @@ from Df.Harness.lib.completion_checks import dfh_intermediate_or_language_issues
 from Df.Harness.lib.completion_core import dfh_conversation_journal_steps, dfh_hash, dfh_journal_dir, dfh_now, dfh_read_meta, dfh_turn_key, dfh_turns_folder
 from Df.Harness.lib.journal_core import dfh_journal_pair_dirs, dfh_norm_journal_response_text, dfh_norm_journal_text, dfh_parse_step_file_path, dfh_resolve_migrated_step_file, dfh_same_journal_identity, dfh_state_dir, dfh_step_file
 from Df.Harness.lib.journal_records import dfh_find_orphan_or_overwritten_steps, dfh_iter_answer_group_records, dfh_verify_answer
-from Df.Harness.lib.journal_reservations import dfh_release_turn_steps, dfh_reserve_turn_steps
+# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
+from Df.Harness.lib.journal_reservations import dfh_release_turn_steps, dfh_reserve_turn_steps, dfh_resolve_turn_step_candidates
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_same_project_root
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
 import re
@@ -30,8 +31,9 @@ def _build_record_receipt(root: Path, directory: Path, res_dir: Path, group_file
 			res_receipt['reprepared_before_delivery'] = True
 		r = (res_receipt, verification)
 	return r
+# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`dfh_record()`
-def _commit_or_verify_journal_group(root: Path, native: dict, turn: dict, directory: Path, group_file: Path, token: str, request_ids: list[str] | None, effective_requests: list[str], effective_response: str, already_complete: bool, reprepared: bool, adopt_steps: list[int] | None, existing: dict | None, purpose: str, ops: dict[str, Any]) -> tuple[list[int], Any, dict]:
+def _commit_or_verify_journal_group(root: Path, native: dict, turn: dict, directory: Path, group_file: Path, token: str, request_ids: list[str] | None, effective_requests: list[str], effective_response: str, already_complete: bool, reprepared: bool, adopt_steps: list[int] | None, existing: dict | None, purpose: str, ops: dict[str, Any], *, adopt_conflict: bool=False) -> tuple[list[int], Any, dict]:
 	key_fn = ops.get('key') or dfh_turn_key
 	read_fn = ops.get('read') or dfh_read_meta
 	identity = dfh_admission_binding(directory, effective_requests, effective_response, token, request_ids)
@@ -47,7 +49,7 @@ def _commit_or_verify_journal_group(root: Path, native: dict, turn: dict, direct
 		verification = dfh_verify_admission(proof, identity) if proof else {'status': 'legacy_proof_gap', 'scope': 'journal_and_native_identity_only'}
 	else:
 		capability = dfh_capture_admission([root, directory], effective_requests, effective_response, identity)
-		steps = Publisher(directory, effective_requests, effective_response, token, request_ids, adopt_steps=adopt_steps, admission=capability, allow_reprepare=reprepared, reserved_turn_key=key_fn(native, turn)).run()
+		steps = Publisher(directory, effective_requests, effective_response, token, request_ids, adopt_steps=adopt_steps, admission=capability, allow_reprepare=reprepared, reserved_turn_key=key_fn(native, turn), adopt_conflict=adopt_conflict).run()
 		proof = capability.reference
 		verification = {'status': 'verified', 'scope': 'original_publication_admission' if 'observation' == purpose else 'current_publication_readiness'}
 	return (steps, proof, verification)
@@ -77,14 +79,20 @@ def _group_payload_matches(old: dict, turn: dict, response: str, directory: Path
 			except (OSError, UnicodeDecodeError):
 				pass
 	return bool(reqs_ok and (resp_ok or allow_reprepare))
+# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`dfh_record()`
-def _maybe_prepend_journal_metadata(root: Path, native: dict, turn: dict, directory: Path, group_file: Path, request_ids: list[str] | None, effective_response: str, g_data: dict | None, already_complete: bool, adopted_existing: bool, reprepared: bool, ops: dict[str, Any]) -> str:
+def _maybe_prepend_journal_metadata(root: Path, native: dict, turn: dict, directory: Path, group_file: Path, request_ids: list[str] | None, effective_response: str, g_data: dict | None, already_complete: bool, adopted_existing: bool, reprepared: bool, ops: dict[str, Any], *, adopt_conflict: bool=False) -> str:
 	from agent_tools.metadata import build_journal_metadata, extract_leading_metadata_header, prepend_metadata_header
 	r = effective_response
 	if ((not already_complete and (not adopted_existing)) or reprepared) and None is extract_leading_metadata_header(effective_response)[0]:
 		turn_key = (ops.get('key') or dfh_turn_key)(native, turn)
 		folder_fn = ops.get('folder') or dfh_turns_folder
-		target_steps = list(g_data['steps']) if reprepared and isinstance(g_data, dict) and g_data.get('steps') else dfh_reserve_turn_steps(directory, turn_key, native['conversation_id'], request_ids)
+		if reprepared and isinstance(g_data, dict) and g_data.get('steps'):
+			target_steps = list(g_data['steps'])
+		elif adopt_conflict:
+			target_steps = dfh_resolve_turn_step_candidates(directory, turn_key, request_ids, request_count=len(turn['requests']), allow_released_conflict=True)
+		else:
+			target_steps = dfh_reserve_turn_steps(directory, turn_key, native['conversation_id'], request_ids)
 		conv_steps = dfh_conversation_journal_steps(root, directory, native['conversation_id'], ops=ops)
 		meta = build_journal_metadata(root, native, turn, journal_dir=directory, steps=target_steps, turn_key=turn_key, turn_state_path=folder_fn(root) / (turn_key + '.json'), group_file=group_file, conversation_steps=conv_steps)
 		r = prepend_metadata_header(effective_response, meta)
@@ -189,11 +197,12 @@ def dfh_matches_recorded_response(recorded: Any, raw_response: str, raw_sha: str
 				except (OSError, UnicodeDecodeError):
 					r = False
 	return r
+# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`agent_tools.completion._record()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__verify_delivered_fast_path()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._record_journal_entry()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__try_record_turn()`
-def dfh_record(root: str | Path, native: dict, turn: dict, response: str, directory: Any, *, existing: dict | None=None, purpose: str='publication', allow_reprepare: bool=False, ops: dict[str, Any] | None=None) -> tuple[dict, dict]:
+def dfh_record(root: str | Path, native: dict, turn: dict, response: str, directory: Any, *, existing: dict | None=None, purpose: str='publication', allow_reprepare: bool=False, adopt_conflict: bool=False, ops: dict[str, Any] | None=None) -> tuple[dict, dict]:
 	from agent_tools.metadata import strip_leading_metadata_header
 	eff_ops = ops or {}
 	if purpose not in ('publication', 'observation'):
@@ -206,8 +215,8 @@ def dfh_record(root: str | Path, native: dict, turn: dict, response: str, direct
 	already_complete = group_file.exists() and 'complete' == (eff_ops.get('read') or dfh_read_meta)(group_file).get('status')
 	_validate_record_preconditions(turn, response, group_file, existing, already_complete, allow_reprepare, eff_ops)
 	eff_reqs, eff_resp, adopt_steps, adopted, reprepared, g_data = _resolve_record_payload(jdir, res_dir, group_file, turn, response, request_ids, existing, already_complete, allow_reprepare, eff_ops)
-	eff_resp = _maybe_prepend_journal_metadata(Path(root), native, turn, jdir, group_file, request_ids, eff_resp, g_data, already_complete, adopted, reprepared, eff_ops)
-	steps, proof, verification = _commit_or_verify_journal_group(Path(root), native, turn, jdir, group_file, token, request_ids, eff_reqs, eff_resp, already_complete, reprepared, adopt_steps, existing, purpose, eff_ops)
+	eff_resp = _maybe_prepend_journal_metadata(Path(root), native, turn, jdir, group_file, request_ids, eff_resp, g_data, already_complete, adopted, reprepared, eff_ops, adopt_conflict=adopt_conflict)
+	steps, proof, verification = _commit_or_verify_journal_group(Path(root), native, turn, jdir, group_file, token, request_ids, eff_reqs, eff_resp, already_complete, reprepared, adopt_steps, existing, purpose, eff_ops, adopt_conflict=adopt_conflict)
 	_verify_recorded_readback(jdir, req_dir, res_dir, steps, eff_reqs, eff_resp)
 	return _build_record_receipt(Path(root), jdir, res_dir, group_file, steps, eff_resp, clean_body_sha, existing, already_complete, reprepared, adopted, proof, verification, eff_ops)
 # @used-by :func:`_build_record_receipt()`

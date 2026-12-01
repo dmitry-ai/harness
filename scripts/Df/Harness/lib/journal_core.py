@@ -358,15 +358,18 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_recover_step()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_step_errors()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_verify_answer()`
+# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_mark_conflict_reservation_released()`
+# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_prune_turn_reservations_locked()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_read_turn_reservations()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_release_turn_steps()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps()`
+# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_trim_turn_reservation()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_write_turn_reservations()`
 # @used-by :func:`Df.Harness.lib.shadow_clone.dfh_remap_shadow_state()`
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_stage_command_shadow_copies()`
+# @used-by :func:`test_conflict_reservation_adopt._patch_reservation_steps()`
 # @used-by :func:`test_project_rename._assert_renamed_journal_and_state()`
 # @used-by :func:`test_project_rename._seed_project_artifacts()`
-# @used-by :meth:`Df.Harness.Completion.NarrowReconciler.NarrowReconciler.__trim_narrowed_reservation()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__resolve_issue_group_file()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__prepare_stage()`
@@ -376,6 +379,7 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :meth:`test_agent_tools.JournalTests.test_process_crash_releases_lock_and_reservation_is_recoverable()`
 # @used-by :meth:`test_agent_tools.JournalTests.test_recovery_does_not_overwrite_conflict()`
 # @used-by :meth:`test_agent_tools.UpworkProjectTests.test_agent_data_dir_prefers_vai_directory()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_stale_released_conflict_pruning_and_acknowledged_gap_rejection()`
 # @used-by :meth:`test_journal_idle_sync_and_liveness.JournalIdleSyncAndLivenessTests.test_live_running_parallel_reservation_not_orphaned_while_idle_stuck_is_orphaned()`
 # @used-by :meth:`test_journal_integrity.JournalIntegrityM4Tests.test_finalize_stage_blocks_step_gap_dangling_reservation_and_reconciliation_error()`
 # @used-by :meth:`test_journal_integrity.JournalIntegrityM4Tests.test_validate_step_strict_sequence_and_check_project_detect_gaps_and_orphans()`

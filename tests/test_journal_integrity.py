@@ -31,6 +31,11 @@ def _init_domain(base: Path, *, job_id: str=JOB_1, domain: str='blueskypeptide.c
 	return (Path(res['project_dir']).resolve(), daily)
 # @used-by :meth:`JournalIntegrityM4Tests.test_finalize_stage_blocks_step_gap_dangling_reservation_and_reconciliation_error()`
 # @used-by :meth:`JournalIntegrityM4Tests.test_validate_step_strict_sequence_and_check_project_detect_gaps_and_orphans()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_cli_journal_sync_conflict_then_adopt_restores_reserved_steps()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_concurrent_mutators_preserve_unrelated_released_conflict_and_drop_overlapping_wholesale()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_conflict_sync_prune_and_adopt_conflict_preserves_multi_step_reservation()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_publisher_and_record_answer_reuse_released_conflict_only_when_free_and_adopting()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_stale_released_conflict_pruning_and_acknowledged_gap_rejection()`
 # @used-by :meth:`test_journal_idle_sync_and_liveness.JournalIdleSyncAndLivenessTests.test_live_running_parallel_reservation_not_orphaned_while_idle_stuck_is_orphaned()`
 def _write_step_pair(jdir: Path, step: int, req: str='Request text\n', res: str='Response text\n') -> None:
 	from agent_tools.journal import journal_bucket_name
@@ -42,6 +47,7 @@ def _write_step_pair(jdir: Path, step: int, req: str='Request text\n', res: str=
 # @used-by :meth:`JournalIntegrityM4Tests.test_handoff_launcher_turn_cascades_followup_without_job_url_and_clears_reservation()`
 # @used-by :meth:`JournalIntegrityM4Tests.test_record_answer_subtracts_overlapping_request_ids_and_excludes_stale_steps_from_title()`
 # @used-by :meth:`JournalIntegrityM4Tests.test_validate_step_strict_sequence_and_check_project_detect_gaps_and_orphans()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_stale_released_conflict_pruning_and_acknowledged_gap_rejection()`
 # @used-by :meth:`test_journal_idle_sync_and_liveness.JournalIdleSyncAndLivenessTests.test_live_running_parallel_reservation_not_orphaned_while_idle_stuck_is_orphaned()`
 def _write_turn_json(root: Path, key: str, payload: dict) -> Path:
 	p = root / '\ua616/data/turns' / f'{key}.json'

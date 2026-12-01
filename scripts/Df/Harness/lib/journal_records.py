@@ -119,6 +119,9 @@ def dfh_answer_groups(directory: str | Path, *, request_ids: Any=None) -> list[d
 		if _check_group_files(eff, req_dir, res_dir, group, filter_ids):
 			groups.append(group)
 	return groups
+# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_finalize_conflict_turn()`
+# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_terminal_conflict_reservations()`
+# @used-by :func:`Df.Harness.lib.journal_reservations._valid_candidate_steps()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_statuses_and_journal()`
@@ -141,14 +144,15 @@ def dfh_find_orphan_or_overwritten_steps(directory: Path, requests: list[str], r
 		r = _scan_orphan_candidates(eff, req_dir, res_dir, norm_reqs, dfh_norm_journal_response_text(response), native_ids)
 	return r
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_check_project_journal_problems()`
+# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_finalize_conflict_turn()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_journal_validation_errors()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_terminal_conflict_reservations()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_validate_finalize_journal()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_validate_step_cli()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps()`
+# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_resolve_turn_step_candidates()`
 # @used-by :func:`_reserve_and_publish_step()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
-# @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__resolve_steps()`
 # @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.__collect_journal_steps()`
 # @used-by :meth:`Df.Harness.Project.Rename.PostRenameVerifier.PostRenameVerifier.__collect_journal_errors()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__find_reply_path()`

@@ -152,7 +152,9 @@ class JournalReconciler:
 			if None is not conflict_detail:
 				conflict_res = self.__record_conflict(path, value, turn, response, conflict_detail)
 			else:
-				recorded, admission_check = record_fn(self.root, self.native, turn, eff_resp, value['journal'], existing=dfh_recorded(value), purpose='observation')
+				# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
+				extra = {'adopt_conflict': True} if self.adopt_conflict else {}
+				recorded, admission_check = record_fn(self.root, self.native, turn, eff_resp, value['journal'], existing=dfh_recorded(value), purpose='observation', **extra)
 		except (OSError, ValueError) as exc:
 			conflict_res = self.__record_conflict(path, value, turn, response, str(exc), retryable=isinstance(exc, OSError) and (not isinstance(exc, FileNotFoundError)))
 		if None is not conflict_res:

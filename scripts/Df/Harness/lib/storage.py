@@ -127,8 +127,10 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :func:`Df.Harness.lib.hook_trace_cache._save_disk_index()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_record_step()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_recover_step()`
+# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_mark_conflict_reservation_released()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_release_turn_steps()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps()`
+# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_trim_turn_reservation()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_upgrade_journal()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_build_shared_native()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_install_native_profiles()`
@@ -137,7 +139,6 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.__finalize_removal()`
 # @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.run()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.run()`
-# @used-by :meth:`Df.Harness.Completion.NarrowReconciler.NarrowReconciler.__trim_narrowed_reservation()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.run()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.run()`

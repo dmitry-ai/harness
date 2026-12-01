@@ -142,10 +142,11 @@ def _policy():
 # @used-by :func:`_completion_ops()`
 def _prepare_once(root, response, conversation=None, *, platform=None, backend=None, watch=False, watch_dir=None, journal_directory=None, blocked_report=False):
 	return dfh_prepare_once(root, response, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, blocked_report=blocked_report, ops=_completion_ops())
+# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`_completion_ops()`
 # @used-by :meth:`test_turn_completion.CompletionCase.test_steering_during_journal_write_preserves_history_without_granting_readiness()`
-def _record(root, native, turn, response, directory, *, existing=None, purpose='publication', allow_reprepare=False):
-	return dfh_record(root, native, turn, response, directory, existing=existing, purpose=purpose, allow_reprepare=allow_reprepare, ops=_completion_ops())
+def _record(root, native, turn, response, directory, *, existing=None, purpose='publication', allow_reprepare=False, adopt_conflict=False):
+	return dfh_record(root, native, turn, response, directory, existing=existing, purpose=purpose, allow_reprepare=allow_reprepare, adopt_conflict=adopt_conflict, ops=_completion_ops())
 # @used-by unused
 def _recoverable_step_status(turn, violations_key, covered_key, root=None, key=None):
 	return dfh_recoverable_step_status(turn, violations_key, covered_key, root, key, ops=_completion_ops())
@@ -178,6 +179,8 @@ def _write_compaction_index_file(root: Path, key: str, turn: dict, comp_check: d
 # @used-by :func:`test_turn_completion.completed_tail_is_immutable()`
 # @used-by :meth:`test_ask_question_clarifications_m8.AskQuestionClarificationsM8Tests.test_antigravity_scanner_and_turn_state_preserve_clarifications_without_breaking_user_turns()`
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_conflict_sync_prune_and_adopt_conflict_preserves_multi_step_reservation()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_steered_unprepared_turn_still_preserves_active_prefix_step()`
 # @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_historical_explicit_project_root_receipt_reconciles_without_rewriting_saved_state()`
 # @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_quoted_and_non_leading_upwork_init_never_override_or_poison_and_support_cross_platform_commands()`
 # @used-by :meth:`test_incomplete_scope_regression_matrix.IncompleteScopeRegressionMatrixTests.test_turn_begin_budget_check_isolates_fresh_code_turn_from_5h_history()`
@@ -333,6 +336,10 @@ def similar_project_exempt(root, peer, reason, conversation=None, *, platform=No
 	return dfh_similar_project_exempt(root, peer, reason, conversation, platform=platform, backend=backend, ops=_completion_ops())
 # @used-by :func:`_completion_ops()`
 # @used-by :func:`test_turn_completion.foreground_sync_preserves_admitted_delivery()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_all_open_prune_then_all_open_adopt_conflict_reuses_reserved_steps()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_conflict_sync_prune_and_adopt_conflict_preserves_multi_step_reservation()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_stale_released_conflict_pruning_and_acknowledged_gap_rejection()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_steered_unprepared_turn_still_preserves_active_prefix_step()`
 # @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.assert_stable()`
 # @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.deliver()`
 # @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_failed_semantic_admission_is_not_granted_by_a_later_valid_apply()`

@@ -2,21 +2,22 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
-from Df.Harness.lib.journal_core import TURN_RESERVATIONS_FILE, dfh_digest, dfh_journal_pair_dirs, dfh_same_journal_identity, dfh_state_dir, dfh_step_file
-from Df.Harness.lib.journal_integrity_ops import dfh_prune_overlapping_reservations
-from Df.Harness.lib.journal_records import dfh_get_existing_step_ids, dfh_publish_step, dfh_validate_payload
-from Df.Harness.lib.journal_reservations import dfh_read_turn_reservations, dfh_reserved_step_ids, dfh_write_turn_reservations
+from Df.Harness.lib.journal_core import dfh_digest, dfh_journal_pair_dirs, dfh_same_journal_identity, dfh_state_dir, dfh_step_file
+from Df.Harness.lib.journal_records import dfh_publish_step, dfh_validate_payload
+# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
+from Df.Harness.lib.journal_reservations import dfh_prune_turn_reservations_locked, dfh_resolve_turn_step_candidates
 from Df.Harness.lib.storage import dfh_create_bytes, dfh_locked, dfh_replace_bytes
 import json
 import re
 import uuid
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class Publisher:
+	# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 	# @used-by :func:`Df.Harness.lib.completion_record._commit_or_verify_journal_group()`
 	# @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
 	# @used-by :func:`agent_tools.journal.record_answer()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_journal_tail()`
-	def __init__(self, directory: str | Path, requests: list[str], response: str, turn: str, request_ids: list[str] | None=None, *, adopt_steps: list[int] | None=None, admission: Any=None, admission_roots: Any=None, allow_reprepare: bool=False, reserved_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> None:
+	def __init__(self, directory: str | Path, requests: list[str], response: str, turn: str, request_ids: list[str] | None=None, *, adopt_steps: list[int] | None=None, admission: Any=None, admission_roots: Any=None, allow_reprepare: bool=False, reserved_turn_key: str | None=None, adopt_conflict: bool=False, ops: dict[str, Any] | None=None) -> None:
 		self.__directory = directory
 		self.__requests = requests
 		self.__response = response
@@ -27,6 +28,7 @@ class Publisher:
 		self.__admission_roots = admission_roots
 		self.__allow_reprepare = allow_reprepare
 		self.__reserved_turn_key = reserved_turn_key
+		self.__adopt_conflict = adopt_conflict
 		self.__ops = ops or {}
 	# @used-by :meth:`Publisher.__load_or_create_group()`
 	def __create_new_group(self, directory: Path, file: Path, proof: dict, eff_res_key: str) -> dict:
@@ -69,12 +71,11 @@ class Publisher:
 			path.mkdir(parents=True, exist_ok=True)
 		eff_res_key = self.__reserved_turn_key if None is not self.__reserved_turn_key else (self.__turn[7:] if self.__turn.startswith('native-') else self.__turn)
 		return (directory, proof, journal_state, req_dir, res_dir, groups / (self.__turn + '.json'), eff_res_key)
+	# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 	# @used-by :meth:`Publisher.run()`
-	def __prune_reservations(self, directory: Path, journal_state: Path, eff_res_key: str, group: dict) -> None:
-		if (journal_state / TURN_RESERVATIONS_FILE).is_file():
-			reservations = dfh_read_turn_reservations(directory)
-			if dfh_prune_overlapping_reservations(reservations, eff_res_key, set(self.__request_ids or ()), set(group.get('steps') or ())):
-				dfh_write_turn_reservations(directory, reservations)
+	def __prune_reservations(self, directory: Path, eff_res_key: str, group: dict) -> None:
+		dfh_prune_turn_reservations_locked(directory, eff_res_key, set(self.__request_ids or ()), set(group.get('steps') or ()))
+	# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 	# @used-by :meth:`Publisher.__create_new_group()`
 	def __resolve_steps(self, directory: Path, eff_res_key: str) -> list[int]:
 		if None is not self.__adopt_steps:
@@ -82,18 +83,7 @@ class Publisher:
 				raise ValueError('Adopted journal steps must match the exact request list')
 			r = list(self.__adopt_steps)
 		else:
-			existing_ids = dfh_get_existing_step_ids(directory)
-			reservations = dfh_read_turn_reservations(directory)
-			cand_entry = reservations.get(eff_res_key)
-			if None is cand_entry and None is not self.__request_ids:
-				cand_entry = next((e for e in reservations.values() if e.get('request_ids') == self.__request_ids), None)
-			cand_steps = list(cand_entry.get('steps') or ()) if isinstance(cand_entry, dict) else []
-			cand_rids = cand_entry.get('request_ids') if isinstance(cand_entry, dict) else None
-			if self.__valid_reserved_steps(cand_steps, cand_rids, existing_ids):
-				r = cand_steps
-			else:
-				start = max(existing_ids | dfh_reserved_step_ids(directory, exclude_turn=eff_res_key), default=0) + 1
-				r = list(range(start, start + len(self.__requests)))
+			r = dfh_resolve_turn_step_candidates(directory, eff_res_key, self.__request_ids, request_count=len(self.__requests), allow_released_conflict=self.__adopt_conflict)
 		return r
 	# @used-by :meth:`Publisher.run()`
 	def __sync_step(self, directory: Path, journal_state: Path, req_dir: Path, res_dir: Path, group: dict, step: int, request: str, token: str) -> None:
@@ -111,11 +101,6 @@ class Publisher:
 			dfh_validate_payload(request, self.__response)
 		if None is not self.__request_ids and (len(self.__request_ids) != len(self.__requests) or any((not isinstance(x, str) or (not x) for x in self.__request_ids))):
 			raise ValueError('Request IDs must match the exact request list')
-	# @used-by :meth:`Publisher.__resolve_steps()`
-	def __valid_reserved_steps(self, cand_steps: list, cand_rids: Any, existing_ids: set[int]) -> bool:
-		ok_len = bool(cand_steps) and len(cand_steps) == len(self.__requests) and len(set(cand_steps)) == len(cand_steps)
-		ok_vals = all((int is type(x) and 1 <= x and x not in existing_ids for x in cand_steps))
-		return ok_len and ok_vals and (None is self.__request_ids or cand_rids == self.__request_ids)
 	# @used-by :meth:`Publisher.__sync_step()`
 	def __write_pending_step(self, directory: Path, journal_state: Path, req_dir: Path, res_dir: Path, step: int, request: str, token: str) -> None:
 		receipt = journal_state / f'{step}.json'
@@ -146,5 +131,6 @@ class Publisher:
 			if 'complete' != group['status']:
 				group['status'] = 'complete'
 				dfh_replace_bytes(file, json.dumps(group, ensure_ascii=False, indent=2).encode())
-			self.__prune_reservations(directory, journal_state, eff_res_key, group)
+			# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
+			self.__prune_reservations(directory, eff_res_key, group)
 		return group['steps']

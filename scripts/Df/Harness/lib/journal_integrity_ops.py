@@ -4,8 +4,9 @@ from pathlib import Path
 from typing import Any
 from Df.Core.lib.json_io import df_json_dict_load
 from Df.Harness.lib.journal_core import TURN_RESERVATIONS_FILE, dfh_state_dir
-from Df.Harness.lib.journal_records import dfh_get_existing_step_ids, dfh_step_errors
-from Df.Harness.lib.journal_reservations import dfh_iter_turn_reservations, dfh_release_turn_steps
+# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
+from Df.Harness.lib.journal_records import dfh_completed_request_group_index, dfh_get_existing_step_ids, dfh_step_errors
+from Df.Harness.lib.journal_reservations import dfh_is_released_conflict, dfh_iter_turn_reservations, dfh_mark_conflict_reservation_released, dfh_release_turn_steps
 from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
 from Df.Harness.lib.runtime_resolve import dfh_resolve_antigravity_paths
 import re
@@ -25,7 +26,9 @@ def _check_reconciliation_failures(root: Path, cids: set[str]) -> None:
 			err_text = rec.get('error') or 'unknown'
 			raise ValueError(f'Unresolved native_reconciliation error before finalizing: {err_text}')
 # @used-by :func:`_eligible_active_turn_keys()`
+# @used-by :func:`_is_stale_released_conflict()`
 # @used-by :func:`dfh_collect_conversation_journal_steps()`
+# @used-by :func:`dfh_finalize_conflict_turn()`
 def _committed_turn_steps(st_obj: dict) -> list[int]:
 	r: list[int] = []
 	for slot in ('prepared', 'journal_record', 'delivery'):
@@ -56,7 +59,12 @@ def _group_steps_for_cid(jdir: Path, cid: str, iter_groups_fn: Any) -> set[int]:
 		if any((isinstance(rid, str) and rid.lower().startswith(req_prefix) for rid in rids)) or t_name.startswith(turn_prefix):
 			steps.update((st for st in (group.get('steps') or ()) if int is type(st) and 1 <= st))
 	return steps
+# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
+# @used-by :func:`dfh_finalize_conflict_turn()`
 # @used-by :func:`dfh_prune_terminal_conflict_reservations()`
+def _is_stale_released_conflict(st: dict | None, entry: dict, existing_ids: set[int], committed_rids: set[str], ack_gaps: set[int]) -> bool:
+	return (not isinstance(st, dict)) or 'conflict' != st.get('status') or bool(_committed_turn_steps(st)) or bool(set(entry.get('request_ids') or ()) & committed_rids) or bool(set(entry.get('steps') or ()) & (existing_ids | ack_gaps))
+# @used-by :func:`_prune_one_conflict_reservation()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def _is_terminal_conflict(st: dict | None, entry: dict, max_existing: int) -> bool:
 	r = False
@@ -91,11 +99,22 @@ def _mentioned_other_job(reqs: list[dict], job_str: str) -> bool:
 				r = True
 				break
 	return r
+# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
+# @used-by :func:`dfh_prune_terminal_conflict_reservations()`
+def _prune_one_conflict_reservation(jdir: Path, turn_key: str, entry: dict, st: dict | None, max_existing: int, stale: bool) -> bool:
+	if dfh_is_released_conflict(entry):
+		r = stale and dfh_release_turn_steps(jdir, turn_key)
+	else:
+		r = _is_terminal_conflict(st, entry, max_existing) and (dfh_release_turn_steps if stale else dfh_mark_conflict_reservation_released)(jdir, turn_key, request_ids=list(entry.get('request_ids') or ()))
+	return r
+# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`dfh_prune_overlapping_reservations()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def _subtract_entry_overlap(entry: dict, req_set: set[str], committed_steps: set[int]) -> tuple[dict | None, bool]:
 	e_reqs, e_steps = (list(entry.get('request_ids') or ()), list(entry.get('steps') or ()))
-	if e_reqs and len(e_reqs) == len(e_steps):
+	if dfh_is_released_conflict(entry):
+		r: tuple[dict | None, bool] = _subtract_released_overlap(entry, e_reqs, e_steps, req_set, committed_steps)
+	elif e_reqs and len(e_reqs) == len(e_steps):
 		kept = [(rid, st) for rid, st in zip(e_reqs, e_steps) if rid not in req_set and st not in committed_steps]
 		r = ({**entry, 'request_ids': [p[0] for p in kept], 'steps': [p[1] for p in kept]} if kept else None, len(kept) != len(e_reqs))
 	else:
@@ -103,7 +122,15 @@ def _subtract_entry_overlap(entry: dict, req_set: set[str], committed_steps: set
 		drop = (not kept_steps) or (bool(e_reqs) and not kept_reqs)
 		r = (None if drop else {**entry, 'request_ids': kept_reqs, 'steps': kept_steps}, kept_reqs != e_reqs or kept_steps != e_steps)
 	return r
+# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
+# @used-by :func:`_subtract_entry_overlap()`
+def _subtract_released_overlap(entry: dict, e_reqs: list, e_steps: list, req_set: set[str], committed_steps: set[int]) -> tuple[dict | None, bool]:
+	hit = bool((set(e_reqs) & req_set) or (set(e_steps) & committed_steps))
+	return (None, True) if hit else (entry, False)
+# @used-by :func:`Df.Harness.lib.journal_reservations._valid_candidate_steps()`
+# @used-by :func:`dfh_finalize_conflict_turn()`
 # @used-by :func:`dfh_missing_contiguous_steps()`
+# @used-by :func:`dfh_prune_terminal_conflict_reservations()`
 def dfh_acknowledged_sequence_gaps(jdir: Path) -> set[int]:
 	data = df_json_dict_load(dfh_state_dir(Path(jdir).resolve()) / SEQUENCE_RECOVERY_FILE)
 	r: set[int] = set()
@@ -148,14 +175,17 @@ def dfh_collect_handed_off_conversations(turns_dir: Path, target_p: Path, *, rea
 			if cid and same_root_fn(dest.get('project_root'), target_p):
 				r.add(cid)
 	return r
+# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_conflict()`
 # @used-by :mod:`agent_tools.journal_sync_all`
 def dfh_finalize_conflict_turn(root_p: Path, path: Path, value: dict, turn: dict, *, dir_fn: Any, persist_fn: Any) -> None:
 	value.pop('reserved_journal_steps', None)
 	persist_fn(path, value)
 	if value.get('journal') and value.get('key'):
-		req_ids = [req['id'] for req in (turn.get('requests') or ()) if isinstance(req, dict) and req.get('id')]
-		dfh_release_turn_steps(dir_fn(root_p, value['journal']), value['key'], request_ids=req_ids)
+		jdir, req_ids = (dir_fn(root_p, value['journal']), [req['id'] for req in (turn.get('requests') or ()) if isinstance(req, dict) and req.get('id')])
+		entry = dfh_iter_turn_reservations(jdir, include_released=True).get(value['key'])
+		stale = bool(_committed_turn_steps(value)) or (None is not entry and _is_stale_released_conflict(value, entry, dfh_get_existing_step_ids(jdir), set(dfh_completed_request_group_index(jdir)), dfh_acknowledged_sequence_gaps(jdir)))
+		(dfh_release_turn_steps if stale else dfh_mark_conflict_reservation_released)(jdir, value['key'], request_ids=req_ids)
 # @used-by :meth:`Df.Harness.Workflow.HealthAuditor.HealthAuditor.check_project()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def dfh_finalize_project_check(pp: Any, issues: list[dict], default_file: Path) -> dict:
@@ -209,11 +239,12 @@ def dfh_missing_contiguous_steps(jdir: Path, ids: set[int]) -> list[int]:
 # @used-by :func:`dfh_check_project_journal_problems()`
 # @used-by :func:`dfh_journal_validation_errors()`
 # @used-by :func:`dfh_validate_finalize_journal()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_conflict_sync_prune_and_adopt_conflict_preserves_multi_step_reservation()`
 def dfh_orphaned_reservation_issues(jdir: Path, *, project_root: Path | None=None, conversation_ids: set[str] | None=None, require_empty_for_cids: bool=False) -> list[str]:
 	from Df.Harness.Journal.IntegrityAuditor import IntegrityAuditor
 	return IntegrityAuditor(jdir, project_root=project_root, conversation_ids=conversation_ids, require_empty_for_cids=require_empty_for_cids).run()['orphaned']
-# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_release_turn_steps()`
-# @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prune_reservations()`
+# @used-by :func:`Df.Harness.lib.journal_reservations._prune_other_request_overlaps()`
+# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_prune_turn_reservations_locked()`
 def dfh_prune_overlapping_reservations(reservations: dict[str, dict], turn_key: str | None, req_set: set[str], committed_steps: set[int]) -> bool:
 	changed = False
 	if turn_key and turn_key in reservations:
@@ -229,18 +260,21 @@ def dfh_prune_overlapping_reservations(reservations: dict[str, dict], turn_key: 
 				else:
 					reservations[r_key] = updated
 	return changed
+# 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_foreign_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
 # @used-by :meth:`test_addon_observability.AddonObservabilityTests.test_conflict_recording_and_reconciliation_prune_terminal_reservations()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_conflict_sync_prune_and_adopt_conflict_preserves_multi_step_reservation()`
+# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_stale_released_conflict_pruning_and_acknowledged_gap_rejection()`
 def dfh_prune_terminal_conflict_reservations(root: Path, jdir: Path, *, folder_fn: Any, read_fn: Any) -> list[str]:
 	pruned: list[str] = []
-	turns_dir = folder_fn(root)
-	max_existing = max(dfh_get_existing_step_ids(jdir), default=0)
-	for turn_key, entry in sorted(dfh_iter_turn_reservations(jdir).items()):
-		st_path = turns_dir / f'{turn_key}.json'
-		st = df_json_dict_load(st_path) if st_path.is_file() else None
-		if _is_terminal_conflict(st, entry, max_existing):
-			if dfh_release_turn_steps(jdir, turn_key, request_ids=list(entry.get('request_ids') or ())):
+	all_res = dfh_iter_turn_reservations(jdir, include_released=True)
+	if all_res:
+		turns_dir, existing_ids = (folder_fn(root), dfh_get_existing_step_ids(jdir))
+		max_existing, committed_rids, ack_gaps = (max(existing_ids, default=0), set(dfh_completed_request_group_index(jdir)), dfh_acknowledged_sequence_gaps(jdir))
+		for turn_key, entry in sorted(all_res.items()):
+			st = df_json_dict_load(turns_dir / f'{turn_key}.json') if (turns_dir / f'{turn_key}.json').is_file() else None
+			if _prune_one_conflict_reservation(jdir, turn_key, entry, st, max_existing, _is_stale_released_conflict(st, entry, existing_ids, committed_rids, ack_gaps)):
 				pruned.append(turn_key)
 	return pruned
 # @used-by :func:`Df.Harness.lib.journal_sync_ops._antigravity_summary_is_idle()`
