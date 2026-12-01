@@ -12,6 +12,8 @@ class WorktreeIsolationGate:
 	PRIORITY = 97
 	TOOLS = frozenset({'write_file', 'edit_file', 'run_command'})
 	__ACTIVE_TURN_MAX_AGE_SECONDS = 86400
+	# 2026-12-01 "Exempt non-code intermediary artifacts in WorktreeIsolationGate": https://github.com/dmitry-ai/harness/issues/503
+	__INTERMEDIARY_PREFIXES = tuple((tuple((s.casefold() for s in p)) for p in (('\u2c0f', '\u227b', '\u2659'), ('Artifacts', '\u227b', 'Intermediary'))))
 	__META_PARTS = frozenset({'.git', '__pycache__', 'node_modules', '\ua616', '\ua66e', '\U0001f56e'})
 	# @used-by :meth:`WorktreeIsolationGate.__count_active_open_turns()`
 	@staticmethod
@@ -82,9 +84,17 @@ class WorktreeIsolationGate:
 				rel = full.relative_to(repo_root).as_posix()
 			except ValueError:
 				rel = ''
-			if rel and (not WorktreeIsolationGate.__is_meta_rel(rel)):
+			# 2026-12-01 "Exempt non-code intermediary artifacts in WorktreeIsolationGate": https://github.com/dmitry-ai/harness/issues/503
+			if rel and (not WorktreeIsolationGate.__is_meta_rel(rel)) and (not WorktreeIsolationGate.__is_intermediary_rel(rel, repo_root)):
 				r = repo_root
 		return r
+	# 2026-12-01 "Exempt non-code intermediary artifacts in WorktreeIsolationGate": https://github.com/dmitry-ai/harness/issues/503
+	# @used-by :meth:`WorktreeIsolationGate.__governed_repo_for_path()`
+	@staticmethod
+	def __is_intermediary_rel(rel_posix: str, repo_root: Path) -> bool:
+		from agent_tools.runtime_snapshot import is_harness_code_repo
+		parts = [p.casefold() for p in rel_posix.replace('\\', '/').split('/') if p and '.' != p]
+		return (not is_harness_code_repo(repo_root)) and 4 <= len(parts) and tuple(parts[:3]) in WorktreeIsolationGate.__INTERMEDIARY_PREFIXES
 	# @used-by :meth:`WorktreeIsolationGate.__governed_repo_for_path()`
 	@staticmethod
 	def __is_meta_rel(rel_posix: str) -> bool:

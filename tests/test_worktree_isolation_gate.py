@@ -17,6 +17,7 @@ def _git(repo: Path, *args: str) -> str:
 	return (proc.stdout or '').strip()
 # @used-by :meth:`WorktreeIsolationGateTests.test_agent_metadata_and_read_only_tools_are_allowed()`
 # @used-by :meth:`WorktreeIsolationGateTests.test_harness_main_blocks_write_and_edit_while_linked_worktree_allows()`
+# @used-by :meth:`WorktreeIsolationGateTests.test_intermediary_artifacts_allowed_in_non_code_meta_repo_while_deliverables_blocked()`
 # @used-by :meth:`WorktreeIsolationGateTests.test_non_harness_repo_allows_single_turn_and_blocks_concurrent_open_turns()`
 def _init_git_repo(repo: Path, files: dict[str, str]) -> Path:
 	repo.mkdir(parents=True, exist_ok=True)
@@ -31,6 +32,7 @@ def _init_git_repo(repo: Path, files: dict[str, str]) -> Path:
 	_git(repo, 'commit', '-m', 'init')
 	return repo
 # @used-by :meth:`WorktreeIsolationGateTests.test_agent_metadata_and_read_only_tools_are_allowed()`
+# @used-by :meth:`WorktreeIsolationGateTests.test_intermediary_artifacts_allowed_in_non_code_meta_repo_while_deliverables_blocked()`
 # @used-by :meth:`WorktreeIsolationGateTests.test_non_harness_repo_allows_single_turn_and_blocks_concurrent_open_turns()`
 def _write_turn(turns_dir: Path, name: str, *, status: str, conv_id: str, age_hours: float=0.0) -> None:
 	turns_dir.mkdir(parents=True, exist_ok=True)
@@ -77,6 +79,25 @@ class WorktreeIsolationGateTests(unittest.TestCase):
 			wt = Path(worktree_begin(repo, 'iso-ok', worktrees_dir=root / 'wts')['worktree'])
 			self.assertIsNone(check('edit_file', {'Path': str(wt / 'scripts/check_rules_and_server_gate.py')}, {'cwd': str(wt)}))
 			self.assertIsNone(check('write_file', {'Path': str(wt / 'scripts/new_mod.py')}, {'cwd': str(wt)}))
+	# 2026-12-01 "Exempt non-code intermediary artifacts in WorktreeIsolationGate": https://github.com/dmitry-ai/harness/issues/503
+	# @used-by :mod:`unittest`
+	def test_intermediary_artifacts_allowed_in_non_code_meta_repo_while_deliverables_blocked(self) -> None:
+		from agent_tools.gates.worktree_isolation import check
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			_init_git_repo(proj, {'readme.md': '# meta\n'})
+			turns = proj / '\ua616/data/turns'
+			_write_turn(turns, 't1', status='open', conv_id='c1')
+			_write_turn(turns, 't2', status='open', conv_id='c2')
+			self.assertIsNone(check('write_file', {'Path': str(proj / '\u2c0f/\u227b/\u2659/Coding Conventions/mage2pro/readme.md'), 'Content': 'ok'}, {'cwd': str(proj)}))
+			self.assertIsNone(check('edit_file', {'Path': str(proj / '\u2c0f/\u227b/\u2659/Coding Conventions/mage2pro/readme.md')}, {'cwd': str(proj)}))
+			self.assertIsNone(check('write_file', {'Path': str(proj / 'Artifacts/\u227b/Intermediary/out.md'), 'Content': 'ok'}, {'cwd': str(proj)}))
+			self.assertIsNotNone(check('write_file', {'Path': str(proj / '\u2c0f/\u227b/\u2655/report.md'), 'Content': 'x'}, {'cwd': str(proj)}))
+			self.assertIsNotNone(check('write_file', {'Path': str(proj / 'readme.md'), 'Content': 'x'}, {'cwd': str(proj)}))
+			code = _init_git_repo(proj / '\u2c0f/\u227b/\u2655/\u26ef', {'paths.json': '{}\n', 'runtime.json': '{}\n', 'scripts/check_rules_and_server_gate.py': 'X = 1\n', 'scripts/a.py': 'X = 1\n'})
+			self.assertIsNotNone(check('write_file', {'Path': str(code / 'scripts/a.py'), 'Content': 'Y = 2\n'}, {'cwd': str(code)}))
+			self.assertIsNotNone(check('write_file', {'Path': str(code / '\u2c0f/\u227b/\u2659/sneaky.md'), 'Content': 'Z = 3\n'}, {'cwd': str(code)}))
+			self.assertIn('Harness main checkout', check('write_file', {'Path': str(code / '\u2c0f/\u227b/\u2659/sneaky.md'), 'Content': 'Z = 3\n'}, {'cwd': str(code)}) or '')
 	# @used-by :mod:`unittest`
 	def test_non_harness_repo_allows_single_turn_and_blocks_concurrent_open_turns(self) -> None:
 		from agent_tools.gates import run_pre_tool_gates
