@@ -13,11 +13,14 @@ from Df.Harness.Arch.Evaluator import Evaluator
 # @used-by :mod:`agent_tools.arch`
 def check_runner_architecture(runner) -> None:
 	Evaluator.check_runner(runner)
+# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 # @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__architecture_messages()`
 # @used-by :meth:`test_arch_audit_gates.ArchAuditGatesTests.test_answer_and_stop_gates_enforce_significant_response_receipt_and_open_findings()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_legacy_findings_without_parent_id_resolve_owner_via_reviews()`
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_response_gates_isolate_foreign_conversation_findings()`
 # @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_evaluator_checks_response_receipts_and_runner()`
 # @used-by :mod:`agent_tools.arch.evaluator`
 # @used-by :mod:`agent_tools.arch`
-def evaluate_response_architecture(root: Path | None, turn: dict[str, Any] | None, response: str | None, *, blocked_report: bool=False) -> dict[str, Any]:
-	return Evaluator().evaluate_response(root, turn, response, blocked_report=blocked_report)
+def evaluate_response_architecture(root: Path | None, turn: dict[str, Any] | None, response: str | None, *, blocked_report: bool=False, conversation_id: str | None=None) -> dict[str, Any]:
+	return Evaluator().evaluate_response(root, turn, response, blocked_report=blocked_report, conversation_id=conversation_id)
 __all__ = ['check_runner_architecture', 'evaluate_response_architecture']

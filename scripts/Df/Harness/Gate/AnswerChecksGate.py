@@ -12,13 +12,15 @@ class AnswerChecksGate:
 			chk = evaluate_addon_observability(ctx['root'], ctx.get('native'), ctx.get('turn'), ctx.get('value'), ctx.get('response'))
 			ctx['addon_obs_chk'] = chk
 		return [] if (chk or {}).get('verified', True) else [str(chk['detail'])]
+	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :meth:`AnswerChecksGate.run()`
 	@staticmethod
 	def __architecture_messages(ctx: dict) -> list[str]:
 		chk = ctx.get('arch_chk')
 		if None is chk and None is not ctx.get('response'):
+			from Df.Harness.Arch.Evaluator import Evaluator
 			from agent_tools.arch.evaluator import evaluate_response_architecture
-			chk = evaluate_response_architecture(ctx.get('root'), ctx.get('turn'), ctx.get('response'), blocked_report=bool(ctx.get('blocked_report')))
+			chk = evaluate_response_architecture(ctx.get('root'), ctx.get('turn'), ctx.get('response'), blocked_report=bool(ctx.get('blocked_report')), conversation_id=Evaluator.context_conversation_id(ctx.get('native'), ctx.get('value'), ctx.get('turn')))
 			ctx['arch_chk'] = chk
 		return [] if (chk or {}).get('verified', True) else list((chk or {}).get('violations') or [])
 	# @used-by :meth:`AnswerChecksGate.run()`

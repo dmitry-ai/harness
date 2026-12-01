@@ -1,0 +1,123 @@
+# 2026-12-01 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+from __future__ import annotations
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+WT_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = WT_ROOT / 'scripts'
+for _p in (SCRIPTS, Path(__file__).resolve().parent):
+	if str(_p) not in sys.path:
+		sys.path.insert(0, str(_p))
+from test_arch_finding_supersession import CONV_A, CONV_B, ISSUE, SPEC, index_data, record, strip_finding_owners
+_PLAIN = 'Plain status update without architecture changes.  \n'
+# @used-by :meth:`FindingScopeTests.test_legacy_findings_without_parent_id_resolve_owner_via_reviews()`
+# @used-by :meth:`FindingScopeTests.test_pre_tool_use_scopes_findings_by_conversation_and_target()`
+# @used-by :meth:`FindingScopeTests.test_response_gates_isolate_foreign_conversation_findings()`
+# @used-by :meth:`FindingScopeTests.test_verify_staged_scopes_findings_by_conversation_and_staged_target()`
+def _seed(base: Path) -> Path:
+	repo = base / 'repo'
+	(repo / 'rules').mkdir(parents=True)
+	(repo / 'rules/12-architecture.md').write_text('# Architecture\n', encoding='utf-8')
+	subprocess.run(['git', '--no-optional-locks', '-C', str(repo), 'init', '-b', 'main'], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
+	return repo
+# @used-by :meth:`FindingScopeTests.test_verify_staged_scopes_findings_by_conversation_and_staged_target()`
+def _session_env(conversation: str | None) -> dict[str, str]:
+	r = {k: v for k, v in os.environ.items() if k not in ('ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_SOURCE_METADATA', 'CODEX_THREAD_ID')}
+	if None is not conversation:
+		r['ANTIGRAVITY_CONVERSATION_ID'] = conversation
+	return r
+class FindingScopeTests(unittest.TestCase):
+	# @used-by :mod:`unittest`
+	def test_arch_check_parent_filters_foreign_findings(self) -> None:
+		from Df.Harness.Arch.ReviewCli import ReviewCli
+		from agent_tools.arch.review_store import inspect_arch_status
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			record(proj, CONV_B, 'B-1', kind='design', text=SPEC, issue=ISSUE)
+			self.assertFalse(inspect_arch_status(proj)['valid'])
+			self.assertFalse(inspect_arch_status(proj, parent_id=CONV_B)['valid'])
+			self.assertTrue(inspect_arch_status(proj, parent_id=CONV_A)['valid'])
+			cmds: dict = {}
+			ReviewCli().register(lambda n, h, a, fn, **kw: cmds.setdefault(n, (fn, a)))
+			self.assertIn('--parent', [opt for opt, _ in cmds['arch-check'][1]])
+			self.assertTrue(cmds['arch-check'][0](SimpleNamespace(project=proj, repo=None, response_file=None, issue=None, parent=CONV_A, format='json'))['valid'])
+			self.assertFalse(cmds['arch-check'][0](SimpleNamespace(project=proj, repo=None, response_file=None, issue=None, parent=None, format='json'))['valid'])
+	# @used-by :mod:`unittest`
+	def test_legacy_findings_without_parent_id_resolve_owner_via_reviews(self) -> None:
+		from agent_tools.arch.evaluator import evaluate_response_architecture
+		with tempfile.TemporaryDirectory() as td:
+			proj = _seed(Path(td).resolve())
+			record(proj, CONV_A, 'L-1')
+			strip_finding_owners(proj)
+			self.assertNotIn('parent_id', index_data(proj)['open_findings'][0])
+			self.assertTrue(evaluate_response_architecture(proj, {}, _PLAIN, conversation_id=CONV_B)['verified'])
+			self.assertFalse(evaluate_response_architecture(proj, {}, _PLAIN, conversation_id=CONV_A)['verified'])
+	# @used-by :mod:`unittest`
+	def test_pre_tool_use_scopes_findings_by_conversation_and_target(self) -> None:
+		from Df.Harness.Arch.Enforcement import Enforcement
+		with tempfile.TemporaryDirectory() as td:
+			repo = _seed(Path(td).resolve())
+			(repo / 'src').mkdir()
+			other = repo / 'src/other.py'
+			other.write_text('VAL = 1\n', encoding='utf-8')
+			record(repo, CONV_A, kind='design', text=SPEC)
+			record(repo, CONV_B, 'D-9', kind='design', text=SPEC + 'Foreign design.\n', target='spec_text')
+			record(repo, CONV_B, 'R-9', target='src/engine.py')
+			code_args = {'Path': str(repo / 'src/engine.py'), 'Content': 'class StrategyEngine:\n\tdef run(self):\n\t\treturn 1\n'}
+			self.assertIsNone(Enforcement.evaluate_pre_tool_use('write_file', code_args, {'cwd': str(repo), 'conversationId': CONV_A}))
+			self.assertIn('D-9', Enforcement.evaluate_pre_tool_use('write_file', code_args, {'cwd': str(repo), 'conversationId': CONV_B}) or '')
+			self.assertIn('D-9', Enforcement.evaluate_pre_tool_use('write_file', code_args, {'cwd': str(repo)}) or '')
+			record(repo, CONV_B, 'C-9', kind='code_diff', text=SPEC + 'Diff.\n', target='src/other.py', repo=repo, files=['src/other.py'])
+			edit_args = {'Path': str(other), 'Target': 'VAL = 1', 'Replacement': 'VAL = 2'}
+			self.assertIn('C-9', Enforcement.evaluate_pre_tool_use('edit_file', edit_args, {'cwd': str(repo), 'conversationId': CONV_A}) or '')
+			self.assertEqual({CONV_B}, {f['parent_id'] for f in index_data(repo)['open_findings']})
+	# @used-by :mod:`unittest`
+	def test_response_gates_isolate_foreign_conversation_findings(self) -> None:
+		from Df.Harness.Arch.Evaluator import Evaluator
+		from Df.Harness.Gate.AnswerChecksGate import AnswerChecksGate
+		from agent_tools.arch.evaluator import evaluate_response_architecture
+		with tempfile.TemporaryDirectory() as td:
+			proj = _seed(Path(td).resolve())
+			record(proj, CONV_B, 'ARCH-F1', kind='design', text=SPEC, issue=ISSUE)
+			self.assertTrue(evaluate_response_architecture(proj, {}, _PLAIN, conversation_id=CONV_A)['verified'])
+			chk_b = evaluate_response_architecture(proj, {}, _PLAIN, conversation_id=CONV_B)
+			self.assertFalse(chk_b['verified'])
+			self.assertTrue(any(('OPEN_ARCH_FINDING' in v and 'ARCH-F1' in v for v in chk_b['violations'])))
+			self.assertFalse(evaluate_response_architecture(proj, {}, _PLAIN)['verified'])
+			self.assertTrue(evaluate_response_architecture(proj, {'conversation_id': CONV_A}, _PLAIN)['verified'])
+			failed: list = []
+			for conv, expected in ((CONV_A, 0), (CONV_B, 1)):
+				runner = SimpleNamespace(root=proj, turn={}, value={'conversation_id': conv}, native={'conversation_id': conv}, response=_PLAIN, blocked_report=False, _fail_gate=lambda g, d: failed.append((g, d)))
+				Evaluator.check_runner(runner)
+				self.assertEqual(expected, len(failed))
+			ctx = {'root': proj, 'turn': {}, 'native': {'conversation_id': CONV_A}, 'value': {'conversation_id': CONV_A}, 'response': _PLAIN}
+			self.assertEqual([], getattr(AnswerChecksGate, '_AnswerChecksGate__architecture_messages')(ctx))
+	# @used-by :mod:`unittest`
+	def test_verify_staged_scopes_findings_by_conversation_and_staged_target(self) -> None:
+		from Df.Harness.Arch.Enforcement import Enforcement
+		with tempfile.TemporaryDirectory() as td:
+			repo = _seed(Path(td).resolve())
+			(repo / 'src').mkdir()
+			(repo / 'src/engine.py').write_text('class StrategyEngine:\n\tdef run(self):\n\t\treturn 1\n', encoding='utf-8')
+			(repo / 'src/other.py').write_text('VAL = 1\n', encoding='utf-8')
+			subprocess.run(['git', '--no-optional-locks', '-C', str(repo), 'add', 'src/engine.py', 'src/other.py'], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
+			record(repo, CONV_A, kind='design', text=SPEC)
+			record(repo, CONV_B, 'D-7', kind='design', text=SPEC + 'Foreign design.\n', target='spec_text')
+			record(repo, CONV_B, 'R-7', target='src/engine.py')
+			for conv, expected in ((CONV_A, False), (CONV_B, True), (None, True)):
+				with patch.dict(os.environ, _session_env(conv), clear=True):
+					errs = Enforcement().verify_staged(repo, ['src/engine.py'], use_index=True)
+				self.assertEqual(expected, any(('D-7' in e for e in errs)), (conv, errs))
+				self.assertFalse(any(('R-7' in e for e in errs)), (conv, errs))
+			record(repo, CONV_B, 'C-7', kind='code_diff', text=SPEC + 'Diff.\n', target='src/other.py', repo=repo, files=['src/other.py'])
+			with patch.dict(os.environ, _session_env(CONV_A), clear=True):
+				self.assertTrue(any(('C-7' in e for e in Enforcement().verify_staged(repo, ['src/other.py'], use_index=True))))
+				self.assertFalse(any(('C-7' in e for e in Enforcement().verify_staged(repo, ['src/engine.py'], use_index=True))))
+if '__main__' == __name__:
+	unittest.main()

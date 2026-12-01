@@ -9,11 +9,13 @@ from Df.Harness.Arch.ReviewStore import ReviewStore
 # @used-by :func:`record_arch_review()`
 def _authenticate_arch_report(root: Path, parent_id: str, reviewer_id: str, report_bytes: bytes, pkg_name: str, *, native_evidence: Path | None, wait_timeout: float, platform: str | None, instance: str | None) -> dict[str, Any]:
 	return ReviewStore.authenticate_report(root, parent_id, reviewer_id, report_bytes, pkg_name, native_evidence=native_evidence, wait_timeout=wait_timeout, platform=platform, instance=instance)
+# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_arch_check_parent_filters_foreign_findings()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_prepare_input_record_and_check_roundtrip_with_module_cache()`
 # @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_store_roundtrip_auth_and_patch_seam()`
 # @used-by :mod:`agent_tools.arch.review_store`
-def inspect_arch_status(root: Path, *, repo: Path | None=None, response_text: str | None=None, issue_url: str | None=None) -> dict[str, Any]:
-	return ReviewStore.inspect_status(root, repo=repo, response_text=response_text, issue_url=issue_url)
+def inspect_arch_status(root: Path, *, repo: Path | None=None, response_text: str | None=None, issue_url: str | None=None, parent_id: str | None=None) -> dict[str, Any]:
+	return ReviewStore.inspect_status(root, repo=repo, response_text=response_text, issue_url=issue_url, parent_id=parent_id)
 # @used-by :meth:`test_arch_audit_gates.ArchAuditGatesTests.test_answer_and_stop_gates_enforce_significant_response_receipt_and_open_findings()`
 # @used-by :meth:`test_arch_audit_gates.ArchAuditGatesTests.test_pre_tool_use_blocks_unaudited_structural_write_and_allows_cached_or_approved_design()`
 # @used-by :meth:`test_arch_audit_gates.ArchAuditGatesTests.test_staged_pre_commit_enforces_approved_receipts_cache_and_anti_pattern_washing()`

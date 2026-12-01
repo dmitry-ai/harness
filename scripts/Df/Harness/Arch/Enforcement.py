@@ -4,7 +4,9 @@ from pathlib import Path
 from typing import Any
 import hashlib
 import json
+import os
 import tempfile
+from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 from agent_tools.shell_audit import normalize_host_path
@@ -30,10 +32,25 @@ class Enforcement:
 			files_s = ', '.join((e['rel'] for e in uncached[:6]))
 			r.append(f'ARCH-AUDIT-GATE: Staged architectural diff ({files_s}) lacks a matching approved arch-auditor receipt; run arch-prepare, invoke arch-auditor, and record with arch-record-review.')
 		return r
+	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+	# @used-by :meth:`Enforcement.verify_staged()`
+	@staticmethod
+	def __commit_finding_messages(index: dict[str, Any], staged_paths: list[str], conversation_id: str | None) -> list[str]:
+		staged_rels = {Path(raw).as_posix() for raw in staged_paths or ()}
+		owners = index.get('review_owners') or {}
+		applicable = [f for f in Enforcement.blocking_findings(index) if FindingScopeSpecification.applies_to_commit(f, conversation_id, staged_rels, owners)]
+		return [f"ARCH-AUDIT-GATE: Open arch-auditor finding {f.get('id')} ({f.get('severity')}) blocks commit: {f.get('description')}" for f in applicable]
+	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+	# @used-by :meth:`Enforcement.verify_staged()`
+	@staticmethod
+	def __env_conversation_id() -> str | None:
+		return os.environ.get('ANTIGRAVITY_CONVERSATION_ID') or os.environ.get('CODEX_THREAD_ID') or None
+	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	@staticmethod
-	def __evaluate_write_against_index(rel: str, new_text: str, trig: dict[str, Any], index: dict[str, Any]) -> str | None:
-		open_f = Enforcement.blocking_findings(index, target=rel) or (Enforcement.blocking_findings(index) if trig['triggered'] else [])
+	def __evaluate_write_against_index(rel: str, new_text: str, trig: dict[str, Any], index: dict[str, Any], conversation_id: str | None) -> str | None:
+		owners = index.get('review_owners') or {}
+		open_f = sorted((f for f in Enforcement.blocking_findings(index) if FindingScopeSpecification.applies_to_write(f, conversation_id, rel, bool(trig['triggered']), owners)), key=lambda f: rel != f.get('target'))
 		if open_f:
 			fid, desc = (open_f[0].get('id'), open_f[0].get('description'))
 			r: str | None = f'ARCH-AUDIT-GATE: Open arch-auditor finding {fid} blocks editing "{rel}": {desc}. Resolve and record an approved arch-auditor verdict.'
@@ -125,6 +142,11 @@ class Enforcement:
 	@staticmethod
 	def __path_matches(token: str, rels: set[str]) -> bool:
 		return any((rel == token or rel.endswith('/' + token) for rel in rels))
+	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
+	@staticmethod
+	def __payload_conversation_id(payload: dict[str, Any]) -> str | None:
+		return next((str(payload[key]) for key in ('conversationId', 'conversation_id', 'sessionId', 'session_id') if payload.get(key)), None)
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	@staticmethod
 	def __resolve_pre_tool_target(args: dict, payload: dict) -> tuple[Path | None, Path, str, Path | None] | None:
@@ -191,8 +213,8 @@ class Enforcement:
 				out.append(idx)
 		return out
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
+	# @used-by :meth:`Enforcement.__commit_finding_messages()`
 	# @used-by :meth:`Enforcement.__evaluate_write_against_index()`
-	# @used-by :meth:`Enforcement.verify_staged()`
 	@staticmethod
 	def blocking_findings(index: dict[str, Any], *, target: str | None=None) -> list[dict[str, Any]]:
 		out: list[dict[str, Any]] = []
@@ -203,6 +225,7 @@ class Enforcement:
 				out.append(item)
 		return out
 	# @used-by :func:`agent_tools.arch.enforcement.evaluate_pre_tool_use_arch_audit()`
+	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_pre_tool_use_scopes_findings_by_conversation_and_target()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`
@@ -219,7 +242,8 @@ class Enforcement:
 				if None is not new_text:
 					trig = TriggerClassifier().classify_code_change(rel, old_text, new_text)
 					index, _ = RepoReceiptSpecification().load_scoped_index(repo, idx_paths)
-					r = Enforcement.__evaluate_write_against_index(rel, new_text, trig, index)
+					# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+					r = Enforcement.__evaluate_write_against_index(rel, new_text, trig, index, Enforcement.__payload_conversation_id(payload))
 		return r
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
@@ -235,10 +259,11 @@ class Enforcement:
 				has_rule = True
 				break
 		return bool(strict or payload.get('enforce_arch_audit') or has_idx or has_rule or (None is not base and (not Enforcement.__is_in_tempdir(base))))
+	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	@staticmethod
 	def load_merged_index(idx_paths: list[Path]) -> tuple[dict[str, Any], list[Path]]:
-		merged: dict[str, Any] = {'approved_modules': {}, 'approved_subjects': {}, 'open_findings': []}
+		merged: dict[str, Any] = {'approved_modules': {}, 'approved_subjects': {}, 'open_findings': [], 'review_owners': {}}
 		roots: list[Path] = []
 		for idx_p in idx_paths:
 			if not idx_p.is_file():
@@ -253,21 +278,22 @@ class Enforcement:
 			merged['approved_modules'].update(data.get('approved_modules') or {})
 			merged['approved_subjects'].update(data.get('approved_subjects') or {})
 			merged['open_findings'].extend(data.get('open_findings') or ())
+			merged['review_owners'].update(RepoReceiptSpecification.review_owners(data))
 		return (merged, roots)
+	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
+	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_verify_staged_scopes_findings_by_conversation_and_staged_target()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`
-	def verify_staged(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, strict: bool=False) -> list[str]:
+	def verify_staged(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, strict: bool=False, conversation_id: str | None=None) -> list[str]:
 		repo = Path(repo_root).resolve()
 		idx_paths = Enforcement.arch_index_paths(repo, None)
 		r: list[str] = []
 		if Enforcement.is_arch_governed(repo, None, {}, idx_paths, strict=strict):
 			# 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
 			index, roots = RepoReceiptSpecification().load_scoped_index(repo, idx_paths)
-			for f in Enforcement.blocking_findings(index):
-				fid, sev, desc = (f.get('id'), f.get('severity'), f.get('description'))
-				r.append(f'ARCH-AUDIT-GATE: Open arch-auditor finding {fid} ({sev}) blocks commit: {desc}')
+			r.extend(Enforcement.__commit_finding_messages(index, staged_paths, conversation_id or Enforcement.__env_conversation_id()))
 			entries, all_symbols, total_sloc = Enforcement.__staged_code_entries(repo, staged_paths, use_index)
 			agg_triggered = Enforcement.__AGG_PROD_FILES <= len(entries) or Enforcement.__AGG_SLOC_DELTA <= total_sloc
 			triggered = [e for e in entries if e['trig']['triggered'] or agg_triggered]

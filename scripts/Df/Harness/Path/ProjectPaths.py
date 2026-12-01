@@ -503,6 +503,8 @@ class ProjectPaths:
 	# @used-by :mod:`test_addon_observability`
 	# @used-by :mod:`test_agent_tools`
 	# @used-by :mod:`test_arch_audit_gates`
+	# @used-by :mod:`test_arch_finding_scope`
+	# @used-by :mod:`test_arch_finding_supersession`
 	# @used-by :mod:`test_arch_review_cli`
 	# @used-by :mod:`test_arch_rules_contract`
 	# @used-by :mod:`test_arch_spec_and_triggers`
