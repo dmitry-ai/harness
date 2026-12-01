@@ -654,6 +654,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_optimistic_worktree_land`
 	# @used-by :mod:`test_parallel_runner`
 	# @used-by :mod:`test_parallel_test_runner`
+	# @used-by :mod:`test_parent_child_commit_specification`
 	# @used-by :mod:`test_path_cache_and_diff_cov_perf`
 	# @used-by :mod:`test_path_registry_perf`
 	# @used-by :mod:`test_path_registry`

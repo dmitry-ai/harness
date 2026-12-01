@@ -13,10 +13,14 @@ class ReadCache:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__init__()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
+	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_close_rejects_unpushed_and_no_upstream_parent_commit_when_children_exist()`
+	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
 	def __init__(self) -> None:
 		self.__diff_cache: dict[tuple[Path, str, tuple[str, ...]], dict[str, set[str]]] = {}
 		self.__log_cache: dict[tuple[Path, str], tuple[dict[str, str], dict[str, list[str]], bool]] = {}
 		self.__status_cache: dict[tuple[Path, str], list[tuple[str, str]]] = {}
+		# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
+		self.__upstream_ancestor_cache: dict[tuple[Path, str, str], bool] = {}
 		self.__upstream_cache: dict[tuple[Path, str], tuple[bool, int]] = {}
 	# @used-by :meth:`ReadCache.dirty_paths()`
 	# @used-by :meth:`ReadCache.dirty_referencing_issue()`
@@ -47,6 +51,7 @@ class ReadCache:
 	# @used-by :meth:`ReadCache.__load_log()`
 	# @used-by :meth:`ReadCache.__tracked_diff_urls()`
 	# @used-by :meth:`ReadCache.find_commit_for_issue()`
+	# @used-by :meth:`ReadCache.is_commit_on_upstream()`
 	# @used-by :meth:`ReadCache.latest_commit_urls_for_files()`
 	# @used-by :meth:`ReadCache.upstream_unpushed()`
 	@staticmethod
@@ -67,6 +72,7 @@ class ReadCache:
 	# @used-by :meth:`ReadCache.__dirty_entries()`
 	# @used-by :meth:`ReadCache.__load_log()`
 	# @used-by :meth:`ReadCache.__tracked_diff_urls()`
+	# @used-by :meth:`ReadCache.is_commit_on_upstream()`
 	# @used-by :meth:`ReadCache.upstream_unpushed()`
 	def __key(self, repo: Path) -> tuple[Path, str]:
 		resolved = Path(repo).resolve()
@@ -238,6 +244,22 @@ class ReadCache:
 		dirty = self.dirty_paths(repo)
 		norms = [p.replace('\\', '/').lstrip('./') for p in rel_paths]
 		return any((d == n or (d.endswith('/') and n.startswith(d)) for d in dirty for n in norms))
+	# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
+	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_parent_children()`
+	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_close_rejects_unpushed_and_no_upstream_parent_commit_when_children_exist()`
+	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
+	def is_commit_on_upstream(self, repo: Path, commit_sha: str) -> bool:
+		sha = str(commit_sha or '').strip()
+		key = (*self.__key(repo), sha)
+		cached = self.__upstream_ancestor_cache.get(key)
+		if None is cached:
+			has_upstream, _ = self.upstream_unpushed(repo)
+			if (not has_upstream) or (not sha):
+				cached = False
+			else:
+				cached = 0 == self.__git_read(key[0], ['merge-base', '--is-ancestor', sha, '@{u}']).returncode
+			self.__upstream_ancestor_cache[key] = cached
+		return cached
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__inspect_latest_commits()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
 	def latest_commit_urls_for_files(self, repo: Path, rel_paths: list[str], extract_urls_fn) -> list[str]:
@@ -278,6 +300,7 @@ class ReadCache:
 			idx += 1
 		return parsed
 	# @used-by :meth:`Df.Harness.Gate.RepoTagGate.RepoTagGate.__has_upstream()`
+	# @used-by :meth:`ReadCache.is_commit_on_upstream()`
 	# @used-by :meth:`ReadCache.verify_commit_pushed()`
 	def upstream_unpushed(self, repo: Path) -> tuple[bool, int]:
 		key = self.__key(repo)

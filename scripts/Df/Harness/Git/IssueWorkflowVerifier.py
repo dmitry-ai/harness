@@ -1,6 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
+from Df.Harness.Git.ParentChildCommitSpecification import ParentChildCommitSpecification
 from Df.Harness.lib.shell import dfh_normalize_commit_message, dfh_parse_issue_url
 import json
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
@@ -10,7 +12,7 @@ class IssueWorkflowVerifier:
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_worktree_locks_and_issues()`
 	def __init__(self, gate) -> None:
 		self.__gate = gate
-	# @used-by :meth:`IssueWorkflowVerifier.__verify_single_url()`
+	# @used-by :meth:`IssueWorkflowVerifier.__verify_parent_and_children()`
 	@staticmethod
 	def __extract_parent(ev_data: dict, u_slug: str) -> int | None:
 		from Df.Harness.Issue.Linter import Linter
@@ -21,6 +23,20 @@ class IssueWorkflowVerifier:
 		if not isinstance(raw_p, int) or isinstance(raw_p, bool):
 			raw_p = Linter.extract_parent_number(str((iss_obj or {}).get('body') or ''), u_slug)
 		return raw_p if isinstance(raw_p, int) and (not isinstance(raw_p, bool)) else None
+	# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
+	# @used-by :meth:`IssueWorkflowVerifier.__verify_single_url()`
+	def __verify_parent_and_children(self, proj_root: Path, u_slug: str, u_num: int, url: str, ev_file: Path) -> None:
+		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
+		try:
+			ev_data = json.loads(ev_file.read_text(encoding='utf-8'))
+		except (OSError, ValueError):
+			ev_data = None
+		if isinstance(ev_data, dict):
+			parent_num = self.__extract_parent(ev_data, u_slug)
+			if None is not parent_num and parent_num != u_num and (not EvidenceWorkspace.evidence_issue_files(proj_root, u_slug, f'issue-{parent_num}.json', candidate_repos=[self.__gate.root])):
+				raise ValueError(f'EXEC-5 ISSUE-FIRST-GATE: Child issue {url} references parent #{parent_num}, which has no saved API read-back Evidence JSON (issue-{parent_num}.json)')
+		children = EvidenceWorkspace().find_tracked_child_issues(u_slug, u_num, project_root=proj_root, code_repo=self.__gate.root)
+		ParentChildCommitSpecification.verify_new_commit(url, u_num, children)
 	# @used-by :meth:`IssueWorkflowVerifier.__verify_tracked_evidence()`
 	def __verify_single_url(self, proj_root: Path, repo_slug: str, url: str) -> None:
 		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
@@ -32,14 +48,8 @@ class IssueWorkflowVerifier:
 			ev_files = EvidenceWorkspace.evidence_issue_files(proj_root, u_slug, f'issue-{u_num}.json', candidate_repos=[self.__gate.root])
 			if not ev_files:
 				raise ValueError(f'EXEC-5 ISSUE-FIRST-GATE: Referenced issue {url} has no saved API read-back Evidence JSON (issue-{u_num}.json); create or fetch the parent issue via df_github_issue.py before writing tests or code')
-			try:
-				ev_data = json.loads(ev_files[0].read_text(encoding='utf-8'))
-			except (OSError, ValueError):
-				ev_data = None
-			if isinstance(ev_data, dict):
-				parent_num = self.__extract_parent(ev_data, u_slug)
-				if None is not parent_num and parent_num != u_num and (not EvidenceWorkspace.evidence_issue_files(proj_root, u_slug, f'issue-{parent_num}.json', candidate_repos=[self.__gate.root])):
-					raise ValueError(f'EXEC-5 ISSUE-FIRST-GATE: Child issue {url} references parent #{parent_num}, which has no saved API read-back Evidence JSON (issue-{parent_num}.json)')
+			# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
+			self.__verify_parent_and_children(proj_root, u_slug, u_num, url, ev_files[0])
 	# @used-by :meth:`IssueWorkflowVerifier.verify()`
 	def __verify_tracked_evidence(self, stripped_msg: str | None, all_new_diff_urls: set[str]) -> None:
 		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace

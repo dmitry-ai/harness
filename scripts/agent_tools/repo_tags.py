@@ -42,6 +42,9 @@ def commit_date_day(repo: Path, commit: str='HEAD') -> str:
 # @used-by :func:`test_tdd_completion._build_template_project()`
 # @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_close_requires_committed_issue_url_in_local_code_repo()`
 # @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_parent_child_issue_linking_bundled_subtasks_and_parent_closure()`
+# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_close_reconciles_pushed_and_tagged_parent_commit_only_after_all_children_completed()`
+# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_close_rejects_unpushed_and_no_upstream_parent_commit_when_children_exist()`
+# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
 # @used-by :meth:`test_repo_tag_close_gate.RepoTagCloseGateTests.test_verify_closing_commit_tag_reads_origin_from_config_without_git_config_spawn()`
 # @used-by :meth:`test_repo_tags.RepoTagsTests.test_ensure_commit_tag_creates_reuses_and_pushes_lightweight_tag()`
 # @used-by :meth:`test_repo_tags.RepoTagsTests.test_ensure_commit_tag_uses_bounded_git_subprocesses()`

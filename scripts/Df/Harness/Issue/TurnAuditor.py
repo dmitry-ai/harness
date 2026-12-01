@@ -27,6 +27,7 @@ class TurnAuditor:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_issue_build_write_event_parent_linked_urls_and_dense_range()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cross_wave.DfHarnessS11Wave2CCrossWaveTests.test_turn_auditor_preserves_auditor_module_close_verify_patch_hook()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_parity_and_scope_completeness()`
+	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_turn_auditor_enforces_mixed_turn_problem_filing_without_false_positive_on_plain_code_turn()`
 	def __init__(self, root: Path, turn: dict, turn_state: dict | None=None, response=None, *, workspace: EvidenceWorkspace | None=None, linter: Linter | None=None) -> None:
 		self.root, self.turn, self.turn_state, self.response = (Path(root).resolve(), turn, turn_state, response)
@@ -222,6 +223,13 @@ class TurnAuditor:
 	# @used-by :meth:`TurnAuditor.check_multi_subtask_decomposition()`
 	def __parent_linked_committed_urls(self, slug: str, req_urls: list[str], committed_urls: set[str]) -> list[str]:
 		return [c_url for c_url in req_urls if c_url in committed_urls and (parsed := dfh_parse_issue_url(c_url)) and parsed[0].lower() == slug.lower() and (None is not self.resolve_parent_number(parsed[0], parsed[1]))]
+	# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
+	# @used-by :meth:`TurnAuditor.__verify_required_repo_issues()`
+	def __record_ready_warnings(self, issue_url: str, ready: dict) -> dict:
+		reconciled = str(ready.get('reconciled_parent_commit') or '').strip()
+		if reconciled:
+			self.warnings.append(f'EXEC-5 reconciled already-pushed parent commit {reconciled[:12]} for {issue_url} after all tracked child subtask issues closed')
+		return {'reconciled_parent_commit': reconciled} if reconciled else {}
 	# 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 	# @used-by :meth:`TurnAuditor.__verify_required_repo_issues()`
 	def __verify_close_ready(self, code_repo: Path, slug: str, num: int) -> dict:
@@ -241,12 +249,14 @@ class TurnAuditor:
 					if v not in self.violations:
 						self.violations.append(v)
 				eff_state = self.workspace.evidence_issue_state(self.root, slug, num, self.candidate_repos) or self.turn_issues.get(issue_url, {}).get('state') or 'open'
-				self.checked_issues.append({'url': issue_url, 'repo': slug, 'number': num, 'state': eff_state, 'code_repo': str(code_repo), 'commit_and_push_verified': bool(ready.get('verified'))})
+				# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
+				self.checked_issues.append({'url': issue_url, 'repo': slug, 'number': num, 'state': eff_state, 'code_repo': str(code_repo), 'commit_and_push_verified': bool(ready.get('verified')), **self.__record_ready_warnings(issue_url, ready)})
 				self.checked_urls.add(issue_url)
 				if 'closed' != eff_state:
 					self.violations.append(f'GitHub issue {issue_url} remains {eff_state}; close it via df_github_issue.py close after git push before answer-prepare')
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_turn_auditor_scope_completeness_and_turn_scope_resolver()`
+	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_turn_auditor_enforces_mixed_turn_problem_filing_without_false_positive_on_plain_code_turn()`
 	def audit(self) -> dict:
 		required_by_repo, repo_by_url = self.__collect_repos_and_issues()

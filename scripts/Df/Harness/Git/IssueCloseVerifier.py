@@ -1,6 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
+from Df.Harness.Git.ParentChildCommitSpecification import ParentChildCommitSpecification
 from Df.Harness.lib.shell import ISSUE_LINKED_CODE_SUFFIXES, dfh_extract_issue_urls
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class IssueCloseVerifier:
@@ -15,19 +17,18 @@ class IssueCloseVerifier:
 		if dirty:
 			joined = ', '.join(dirty)
 			raise ValueError(f'EXEC-5 violation: uncommitted file(s) in {self.__gate.root} still reference {issue_url}: {joined}; commit and push before closing the issue')
+	# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
 	# @used-by :meth:`IssueCloseVerifier.verify()`
 	def __verify_parent_children(self, repo: str, issue_url: str, commit_sha: str | None, children: list[dict], *, project_root: str | Path | None, visiting: set[int], cache) -> dict:
-		if commit_sha:
-			raise ValueError(f'EXEC-5 violation: parent issue {issue_url} has child subtask issues and must document the original problem without direct monolithic code commits ({commit_sha[:12]})')
-		open_children = [c['url'] for c in children if 'closed' != c['state']]
-		if open_children:
-			joined_open = ', '.join(open_children)
-			raise ValueError(f'EXEC-5 violation: parent issue {issue_url} cannot be closed as completed while child issue(s) remain open: {joined_open}')
-		completed = [c for c in children if 'closed' == c['state'] and 'not_planned' != str(c.get('state_reason') or '').lower() and c['number'] not in visiting]
-		if not completed:
-			raise ValueError(f'EXEC-5 violation: parent issue {issue_url} has no completed child issues with verified commits')
+		from agent_tools.repo_tag_gate import finalize_commit_close_check
+		on_up = bool(commit_sha) and hasattr(cache, 'is_commit_on_upstream') and cache.is_commit_on_upstream(self.__gate.root, commit_sha)
+		completed, reconcile_parent = ParentChildCommitSpecification.evaluate_parent_closure(issue_url, commit_sha, children, commit_on_upstream=on_up, visiting=visiting)
 		child_shas = [c_res['commit_sha'] for child in completed for c_res in (self.verify(repo, child['number'], project_root=project_root, visiting=visiting, git_cache=cache),) if c_res.get('commit_sha')]
-		return {'verified': True, 'repo': str(self.__gate.root), 'issue_url': issue_url, 'commit_sha': child_shas[0] if child_shas else '', 'child_issues': [c['number'] for c in completed], 'pushed': True}
+		r: dict = {'verified': True, 'repo': str(self.__gate.root), 'issue_url': issue_url, 'commit_sha': child_shas[0] if child_shas else (commit_sha or ''), 'child_issues': [c['number'] for c in completed], 'pushed': True}
+		if reconcile_parent and commit_sha:
+			parent_res = finalize_commit_close_check(self.__gate.root, commit_sha, issue_url, cache)
+			r.update(reconciled_parent_commit=commit_sha, parent_commit_tag=parent_res.get('tag'))
+		return r
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_issue_ready_for_close()`
 	# @used-by :meth:`IssueCloseVerifier.__verify_parent_children()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_issue_close_verifier_parent_children()`
