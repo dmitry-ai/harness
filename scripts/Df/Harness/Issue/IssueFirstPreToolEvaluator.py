@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping
 from pathlib import Path
 from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
@@ -153,7 +154,8 @@ class IssueFirstPreToolEvaluator:
 		else:
 			last_user = -1
 			for idx, row in enumerate(rows):
-				if isinstance(row, dict) and 'USER_INPUT' == row.get('type'):
+				# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+				if isinstance(row, Mapping) and 'USER_INPUT' == row.get('type'):
 					last_user = idx
 			requests: list[dict] = []
 			if 0 <= last_user:

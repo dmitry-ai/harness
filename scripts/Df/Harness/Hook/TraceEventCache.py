@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 from Df.Harness.lib.hook_trace_cache import MEM_CACHE, MEM_LOCK, dfh_read_from_disk, dfh_resolve_effective_transcript, dfh_resolve_index_path, dfh_store_mem_cache
@@ -11,11 +12,13 @@ class TraceEventCache:
 		self.__transcript_path = transcript_path
 		self.__cwd = cwd
 		self.__return_stats = return_stats
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :func:`agent_tools.trace_event_cache.load_transcript_rows_cached()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_trace_event_cache_full_incremental_and_clear()`
-	def run(self) -> list[dict] | tuple[list[dict], dict[str, Any]]:
+	def run(self) -> list[Mapping[str, Any]] | tuple[list[Mapping[str, Any]], dict[str, Any]]:
 		t_path = dfh_resolve_effective_transcript(self.__transcript_path)
-		rows, stats = ([], {'cache_hit': False, 'in_process_hit': False, 'index_path': None, 'parsed_bytes': 0, 'total_bytes': 0})
+		rows: list[Mapping[str, Any]] = []
+		stats: dict[str, Any] = {'cache_hit': False, 'in_process_hit': False, 'index_path': None, 'parsed_bytes': 0, 'total_bytes': 0}
 		if t_path.is_file():
 			resolved = t_path.resolve()
 			st = resolved.stat()

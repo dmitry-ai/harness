@@ -1,0 +1,58 @@
+# 2026-12-01 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+from __future__ import annotations
+from collections.abc import Callable, Iterator, Mapping
+from typing import Any, override
+class LazyTranscriptRowProxy(Mapping[str, Any]):
+	# @used-by :func:`Df.Harness.lib.hook_trace_cache._hydrate_index_rows()`
+	# @used-by :func:`Df.Harness.lib.hook_trace_cache._parse_line_proxy()`
+	def __init__(self, meta: dict[str, Any], *, line_offset: int, line_len: int, has_content: bool, content: Any=None, hydrated: bool=False, content_loader: Callable[[int, int], Any] | None=None) -> None:
+		self.__meta = meta
+		self.__line_offset = line_offset
+		self.__line_len = line_len
+		self.__has_content = has_content
+		self.__content = content
+		self.__hydrated = hydrated or (not has_content)
+		self.__content_loader = content_loader
+	# @used-by python
+	# @see :meth:`collections.abc.Mapping.__contains__()`
+	@override
+	def __contains__(self, key: object) -> bool:
+		return key in self.__meta or ('content' == key and self.__has_content)
+	# @used-by python
+	# @see :meth:`collections.abc.Mapping.__getitem__()`
+	@override
+	def __getitem__(self, key: str) -> Any:
+		if 'content' != key:
+			r = self.__meta[key]
+		else:
+			if not self.__has_content:
+				raise KeyError(key)
+			if not self.__hydrated:
+				self.__content = self.__content_loader(self.__line_offset, self.__line_len) if None is not self.__content_loader else None
+				self.__hydrated = True
+			r = self.__content
+		return r
+	# @used-by python
+	# @see :meth:`collections.abc.Mapping.__iter__()`
+	@override
+	def __iter__(self) -> Iterator[str]:
+		yield from self.__meta
+		if self.__has_content:
+			yield 'content'
+	# @used-by python
+	# @see :meth:`collections.abc.Mapping.__len__()`
+	@override
+	def __len__(self) -> int:
+		return len(self.__meta) + (1 if self.__has_content else 0)
+	# @used-by :func:`Df.Harness.lib.hook_trace_cache._to_index_entry()`
+	def index_entry(self) -> dict[str, Any]:
+		r = {**self.__meta, 'line_len': self.__line_len, 'line_offset': self.__line_offset}
+		if self.__has_content:
+			r['has_content'] = True
+		return r
+	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_clients_accept_mapping_and_skip_read_file_hydration()`
+	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`
+	@property
+	def is_hydrated(self) -> bool:
+		return self.__hydrated

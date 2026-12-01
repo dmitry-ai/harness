@@ -35,6 +35,8 @@ def evaluate_pre_tool_use_issue_first(name: str, args: dict, payload: dict) -> s
 	return IssueFirstPreToolEvaluator(name, args, payload).evaluate()
 # @used-by :meth:`test_comment_exemption_and_denied_writes.CommentExemptionAndDeniedWritesTests.test_issue_first_skips_denied_writes_and_reads_background_task_issue_actions()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_in_process_cache_shares_single_disk_read_across_pre_tool_gates()`
+# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_large_multi_megabyte_transcript_bounded_index_and_fast_append()`
+# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_clients_accept_mapping_and_skip_read_file_hydration()`
 def extract_antigravity_issue_first_events(transcript_path: Path, *, cwd: Path | None=None) -> tuple[list[dict], list[dict]]:
 	return IssueFirstPreToolEvaluator.extract_antigravity_events(transcript_path, cwd=cwd)
 # @used-by :func:`Df.Harness.lib.completion_child_trace._handle_child_call_item()`

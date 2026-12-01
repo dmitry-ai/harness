@@ -1,6 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 from Df.Harness.Tdd.CommandInspector import CommandInspector
 from Df.Harness.Tdd.OutcomeParser import OutcomeParser
@@ -25,6 +27,7 @@ class EventsExtractor:
 	def __init__(self, transcript_path: Path, *, cwd: Path | None=None) -> None:
 		self.__transcript_path = transcript_path
 		self.__cwd = cwd
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :func:`agent_tools.tdd.events.extract_antigravity_tdd_events()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_evaluator_and_events_extractor_with_bg_tasks()`
@@ -35,13 +38,10 @@ class EventsExtractor:
 		events: list[dict] = []
 		bg_task_index: dict[str, int] = {}
 		for pos, row in enumerate(segment):
-			if isinstance(row, dict):
+			if isinstance(row, Mapping):
 				step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos
 				EventsExtractor.__record_bg_task_completion(row, events, bg_task_index)
-				calls = [c for c in (row.get('tool_calls') or ()) if isinstance(c, dict)]
-				if calls:
-					outputs = EventsExtractor.__collect_following_outputs(segment, pos)
-					EventsExtractor.__extract_row_call_events(step_idx, calls, outputs, self.__cwd, events, bg_task_index)
+				EventsExtractor.__process_segment_calls(segment, pos, step_idx, row, self.__cwd, events, bg_task_index)
 		return events
 	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`
 	@staticmethod
@@ -63,19 +63,25 @@ class EventsExtractor:
 			ev = EventsExtractor.build_file_write_event(step_idx, raw_p, cwd=cwd, content=content_hint if isinstance(content_hint, str) else None)
 			if 'non_code' != ev['classification']:
 				events.append(ev)
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`EventsExtractor.antigravity_segment_is_interrupted()`
-	# @used-by :meth:`EventsExtractor.extract()`
 	@staticmethod
-	def __collect_following_outputs(rows: list[dict], pos: int) -> list[str]:
+	def __collect_command_outputs(rows: Sequence[Mapping[str, Any]], pos: int, calls: list[dict]) -> list[str]:
+		return EventsExtractor.__collect_following_outputs(rows, pos) if any(('run_command' == c.get('name') for c in calls)) else []
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+	# @used-by :meth:`EventsExtractor.__collect_command_outputs()`
+	# @used-by :meth:`EventsExtractor.__process_segment_calls()`
+	@staticmethod
+	def __collect_following_outputs(rows: Sequence[Mapping[str, Any]], pos: int) -> list[str]:
 		r: list[str] = []
 		for nxt in rows[pos + 1:]:
-			if isinstance(nxt, dict):
+			if isinstance(nxt, Mapping):
 				if nxt.get('type') in ('PLANNER_RESPONSE', 'USER_INPUT', 'CHECKPOINT'):
 					break
 				if 'GENERIC' == nxt.get('type') and nxt.get('content'):
 					r.append(str(nxt.get('content')))
 		return r
-	# @used-by :meth:`EventsExtractor.extract()`
+	# @used-by :meth:`EventsExtractor.__process_segment_calls()`
 	@staticmethod
 	def __extract_row_call_events(step_idx: int, calls: list[dict], outputs: list[str], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int]) -> None:
 		for c_pos, call in enumerate(calls):
@@ -87,15 +93,25 @@ class EventsExtractor:
 					EventsExtractor.__append_write_tool_event(step_idx, cname, cargs, cwd, events)
 			elif 'run_command' == cname:
 				EventsExtractor.__append_command_tool_event(step_idx, c_pos, cargs, outputs, cwd, events, bg_task_index)
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`EventsExtractor.extract()`
 	@staticmethod
-	def __load_transcript_rows(transcript_path: Path, *, cwd: Path | None=None) -> list[dict]:
+	def __load_transcript_rows(transcript_path: Path, *, cwd: Path | None=None) -> list[Mapping[str, Any]]:
 		from agent_tools.trace_event_cache import load_transcript_rows_cached
 		return load_transcript_rows_cached(transcript_path, cwd=cwd)
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`EventsExtractor.extract()`
 	@staticmethod
-	def __record_bg_task_completion(row: dict, events: list[dict], bg_task_index: dict[str, int]) -> None:
-		if row.get('type') in ('SYSTEM_MESSAGE', 'EPHEMERAL_MESSAGE', 'GENERIC') and row.get('content'):
+	def __process_segment_calls(segment: Sequence[Mapping[str, Any]], pos: int, step_idx: int, row: Mapping[str, Any], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int]) -> None:
+		calls = [c for c in (row.get('tool_calls') or ()) if isinstance(c, dict)]
+		if calls and any((c.get('name') in EventsExtractor.__WRITE_TOOL_NAMES or 'run_command' == c.get('name') for c in calls)):
+			outputs = EventsExtractor.__collect_following_outputs(segment, pos)
+			EventsExtractor.__extract_row_call_events(step_idx, calls, outputs, cwd, events, bg_task_index)
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+	# @used-by :meth:`EventsExtractor.extract()`
+	@staticmethod
+	def __record_bg_task_completion(row: Mapping[str, Any], events: list[dict], bg_task_index: dict[str, int]) -> None:
+		if bg_task_index and row.get('type') in ('SYSTEM_MESSAGE', 'EPHEMERAL_MESSAGE', 'GENERIC') and row.get('content'):
 			m_fin = OutcomeParser.BG_TASK_FINISHED_RE.search(str(row.get('content')))
 			if m_fin:
 				fin_tid = m_fin.group(1).strip()
@@ -119,11 +135,12 @@ class EventsExtractor:
 				if kill_tid:
 					active_bg.discard(kill_tid)
 		return (spawned, prepared)
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`EventsExtractor.antigravity_segment_is_interrupted()`
 	@staticmethod
-	def __scan_segment_status_row(row: dict, active_bg: set[str]) -> int:
+	def __scan_segment_status_row(row: Mapping[str, Any], active_bg: set[str], pending_subs: bool) -> int:
 		r = 0
-		if row.get('type') in ('SYSTEM_MESSAGE', 'EPHEMERAL_MESSAGE', 'GENERIC') and row.get('content'):
+		if (active_bg or pending_subs) and row.get('type') in ('SYSTEM_MESSAGE', 'EPHEMERAL_MESSAGE', 'GENERIC') and row.get('content'):
 			c_str = str(row.get('content'))
 			if EventsExtractor.__SUBAGENT_DONE_RE.search(c_str):
 				r = 1
@@ -132,10 +149,11 @@ class EventsExtractor:
 			for m_s in EventsExtractor.__BG_SENDER_RE.finditer(c_str):
 				active_bg.discard(m_s.group(1).strip())
 		return r
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`EventsExtractor.extract()`
 	@staticmethod
-	def __select_active_segment(rows: list[dict]) -> list[dict]:
-		user_positions = [idx for idx, row in enumerate(rows) if isinstance(row, dict) and 'USER_INPUT' == row.get('type')]
+	def __select_active_segment(rows: Sequence[Mapping[str, Any]]) -> Sequence[Mapping[str, Any]]:
+		user_positions = [idx for idx, row in enumerate(rows) if isinstance(row, Mapping) and 'USER_INPUT' == row.get('type')]
 		if not user_positions:
 			r = rows
 		else:
@@ -153,26 +171,27 @@ class EventsExtractor:
 		matched = [outs[c_pos]] if c_pos < len(outs) else outs
 		for out_s in matched:
 			active_bg.update(OutcomeParser.extract_bg_task_ids(out_s))
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :func:`agent_tools.tdd.events._antigravity_segment_is_interrupted()`
 	# @used-by :meth:`EventsExtractor.__select_active_segment()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_evaluator_and_events_extractor_with_bg_tasks()`
 	@staticmethod
-	def antigravity_segment_is_interrupted(seg_rows: list[dict]) -> bool:
+	def antigravity_segment_is_interrupted(seg_rows: Sequence[Mapping[str, Any]]) -> bool:
 		from agent_tools.platforms.trace_common import is_waiting_status_stub
 		active_bg: set[str] = set()
 		spawned_subs, completed_subs, prepared = (0, 0, False)
 		for pos, row in enumerate(seg_rows):
-			if isinstance(row, dict):
-				completed_subs += EventsExtractor.__scan_segment_status_row(row, active_bg)
+			if isinstance(row, Mapping):
+				completed_subs += EventsExtractor.__scan_segment_status_row(row, active_bg, completed_subs < spawned_subs)
 				calls = [c for c in (row.get('tool_calls') or ()) if isinstance(c, dict)]
 				if calls:
-					outs = EventsExtractor.__collect_following_outputs(seg_rows, pos)
+					outs = EventsExtractor.__collect_command_outputs(seg_rows, pos, calls)
 					sub_delta, saw_prep = EventsExtractor.__scan_segment_calls(calls, outs, active_bg)
 					spawned_subs += sub_delta
 					prepared = prepared or saw_prep
 		last = seg_rows[-1] if seg_rows else {}
-		has_final_text = isinstance(last, dict) and 'PLANNER_RESPONSE' == last.get('type') and (not last.get('tool_calls')) and bool(str(last.get('content') or '').strip())
-		last_text = str(last.get('content') or '') if isinstance(last, dict) else ''
+		has_final_text = isinstance(last, Mapping) and 'PLANNER_RESPONSE' == last.get('type') and (not last.get('tool_calls')) and bool(str(last.get('content') or '').strip())
+		last_text = str(last.get('content') or '') if isinstance(last, Mapping) else ''
 		return (not prepared) and (bool(active_bg) or completed_subs < spawned_subs or (not has_final_text) or is_waiting_status_stub(last_text))
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
 	# @used-by :func:`agent_tools.tdd.events.build_command_tdd_event()`

@@ -1,16 +1,21 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from typing import Any
+from Df.Harness.Hook.LazyTranscriptRowProxy import LazyTranscriptRowProxy
 from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
 import hashlib
 import json
 import re
 import threading
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-MEM_CACHE: dict[tuple[str, int, int], list[dict]] = {}
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+MEM_CACHE: dict[tuple[str, int, int], list[Mapping[str, Any]]] = {}
 MEM_LOCK = threading.RLock()
+_INDEX_VERSION = 2
+_META_KEYS = ('step_index', 'tool_calls', 'type')
 _PREFIX_BYTES = 4096
-_ROW_KEYS = ('content', 'step_index', 'tool_calls', 'type')
 _SAFE_CID_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 _TAIL_BYTES = 256
 _UUID_RE = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', re.I)
@@ -41,24 +46,96 @@ def _find_turns_dir(cwd: Path | None) -> Path | None:
 				r = v1_data / 'turns'
 				break
 	return r
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+# @used-by :func:`_validate_disk_index()`
+def _hydrate_index_rows(raw_rows: list, offset: int, t_path: Path) -> list[LazyTranscriptRowProxy] | None:
+	reader = _make_content_reader(t_path)
+	rows: list[LazyTranscriptRowProxy] = []
+	ok = True
+	for item in raw_rows:
+		lo, ll = (item.get('line_offset'), item.get('line_len')) if isinstance(item, dict) else (None, None)
+		if not _is_valid_span(lo, ll, offset):
+			ok = False
+			break
+		meta = {k: item[k] for k in _META_KEYS if k in item}
+		has_c = bool(item.get('has_content'))
+		rows.append(LazyTranscriptRowProxy(meta, line_offset=lo, line_len=ll, has_content=has_c, hydrated=not has_c, content_loader=reader if has_c else None))
+	return rows if ok else None
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+# @used-by :func:`_parse_saved_bounds()`
+def _is_valid_saved_header(saved: dict | None, source: str) -> bool:
+	return isinstance(saved, dict) and _INDEX_VERSION == saved.get('version') and source == saved.get('source') and isinstance(saved.get('rows'), list)
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+# @used-by :func:`_hydrate_index_rows()`
+def _is_valid_span(lo: Any, ll: Any, offset: int) -> bool:
+	return bool not in (type(lo), type(ll)) and isinstance(lo, int) and isinstance(ll, int) and 0 <= lo and 0 < ll and lo + ll <= offset
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+# @used-by :func:`_hydrate_index_rows()`
+def _make_content_reader(t_path: Path) -> Callable[[int, int], Any]:
+	# @used-by :func:`_make_content_reader()`
+	def _read(line_offset: int, line_len: int) -> Any:
+		r: Any = None
+		if 0 <= line_offset and 0 < line_len:
+			try:
+				with open(t_path, 'rb') as fh:
+					fh.seek(line_offset)
+					raw = fh.read(line_len)
+				if len(raw) == line_len:
+					obj = json.loads(raw.decode('utf-8', errors='replace'))
+					if isinstance(obj, dict) and 'content' in obj:
+						r = obj['content']
+			except (OSError, ValueError):
+				r = None
+		return r
+	return _read
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+# @used-by :func:`dfh_parse_jsonl_bytes()`
+def _parse_line_proxy(line_bytes: bytes, line_offset: int) -> tuple[bool, LazyTranscriptRowProxy | None]:
+	stripped = line_bytes.strip()
+	r: tuple[bool, LazyTranscriptRowProxy | None] = (True, None)
+	if stripped:
+		try:
+			obj = json.loads(stripped.decode('utf-8', errors='replace'))
+		except ValueError:
+			r = (False, None)
+		else:
+			if isinstance(obj, dict):
+				meta = {k: obj[k] for k in _META_KEYS if k in obj}
+				has_c = 'content' in obj
+				r = (True, LazyTranscriptRowProxy(meta, line_offset=line_offset, line_len=len(line_bytes), has_content=has_c, content=obj['content'] if has_c else None, hydrated=True))
+	return r
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+# @used-by :func:`_validate_disk_index()`
+def _parse_saved_bounds(saved: dict | None, source: str, total_bytes: int) -> tuple[int, int, int] | None:
+	r: tuple[int, int, int] | None = None
+	if _is_valid_saved_header(saved, source):
+		try:
+			offset, plen, tlen = (int(saved.get('offset', -1)), int(saved.get('prefix_len', -1)), int(saved.get('tail_len', -1)))
+		except (TypeError, ValueError):
+			offset, plen, tlen = (-1, -1, -1)
+		if 0 <= offset <= total_bytes and 0 <= plen <= offset and 0 <= tlen <= offset:
+			r = (offset, plen, tlen)
+	return r
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :func:`dfh_read_from_disk()`
-def _read_full_file(fh, source: str, total_bytes: int, idx_path: Path | None) -> tuple[list[dict], int]:
+def _read_full_file(fh, source: str, total_bytes: int, idx_path: Path | None) -> tuple[list[LazyTranscriptRowProxy], int]:
 	fh.seek(0)
 	raw = fh.read()
-	parsed = dfh_parse_jsonl_bytes(raw)
+	parsed = dfh_parse_jsonl_bytes(raw, base_offset=0)
 	if None is parsed:
-		r: list[dict] = []
+		r: list[LazyTranscriptRowProxy] = []
 	else:
 		r = parsed
 		_save_disk_index(idx_path, fh, source, total_bytes, r)
 	return (r, len(raw))
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :func:`dfh_read_from_disk()`
-def _read_incremental_tail(fh, saved_rows: list[dict], offset: int, source: str, total_bytes: int, idx_path: Path | None) -> tuple[list[dict], int]:
+def _read_incremental_tail(fh, saved_rows: list[LazyTranscriptRowProxy], offset: int, source: str, total_bytes: int, idx_path: Path | None) -> tuple[list[LazyTranscriptRowProxy], int]:
 	fh.seek(offset)
 	tail_raw = fh.read()
-	added = dfh_parse_jsonl_bytes(tail_raw)
+	added = dfh_parse_jsonl_bytes(tail_raw, base_offset=offset)
 	if None is added:
-		r: list[dict] = []
+		r: list[LazyTranscriptRowProxy] = []
 	else:
 		r = [*saved_rows, *added]
 		_save_disk_index(idx_path, fh, source, total_bytes, r)
@@ -70,34 +147,44 @@ def _read_slice_sha256(fh, start: int, length: int) -> str:
 	fh.seek(start)
 	return hashlib.sha256(fh.read(length)).hexdigest() if 0 < length else ''
 # 2026-12-01 "Protect trace-index writes with non-blocking try-lock balking": https://github.com/dmitry-ai/harness/issues/489
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :func:`_read_full_file()`
 # @used-by :func:`_read_incremental_tail()`
-def _save_disk_index(idx_path: Path | None, fh, source: str, total_bytes: int, rows: list[dict]) -> None:
+def _save_disk_index(idx_path: Path | None, fh, source: str, total_bytes: int, rows: Sequence[Mapping[str, Any]]) -> None:
 	if None is not idx_path:
 		try:
 			with dfh_locked(idx_path.with_suffix('.lock'), timeout=0):
 				plen = min(total_bytes, _PREFIX_BYTES)
 				tlen = min(total_bytes, _TAIL_BYTES)
-				payload = {'offset': total_bytes, 'prefix_len': plen, 'prefix_sha256': _read_slice_sha256(fh, 0, plen), 'rows': rows, 'source': source, 'tail_len': tlen, 'tail_sha256': _read_slice_sha256(fh, total_bytes - tlen, tlen), 'version': 1}
+				compact = [_to_index_entry(row) for row in rows]
+				payload = {'offset': total_bytes, 'prefix_len': plen, 'prefix_sha256': _read_slice_sha256(fh, 0, plen), 'rows': compact, 'source': source, 'tail_len': tlen, 'tail_sha256': _read_slice_sha256(fh, total_bytes - tlen, tlen), 'version': _INDEX_VERSION}
 				dfh_replace_bytes(idx_path, (json.dumps(payload, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 		except (OSError, TimeoutError):
 			pass
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+# @used-by :func:`_save_disk_index()`
+def _to_index_entry(row: Mapping[str, Any]) -> dict[str, Any]:
+	return row.index_entry() if isinstance(row, LazyTranscriptRowProxy) else {k: row[k] for k in _META_KEYS if k in row}
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :func:`dfh_read_from_disk()`
-def _validate_disk_index(fh, saved: dict | None, source: str, total_bytes: int) -> tuple[list[dict], int] | None:
-	r: tuple[list[dict], int] | None = None
-	if isinstance(saved, dict) and 1 == saved.get('version') and source == saved.get('source') and isinstance(saved.get('rows'), list):
-		try:
-			offset, plen, tlen = (int(saved.get('offset', -1)), int(saved.get('prefix_len', -1)), int(saved.get('tail_len', -1)))
-		except (TypeError, ValueError):
-			offset, plen, tlen = (-1, -1, -1)
-		if 0 <= offset <= total_bytes and 0 <= plen <= offset and 0 <= tlen <= offset:
-			if saved.get('prefix_sha256') == _read_slice_sha256(fh, 0, plen) and saved.get('tail_sha256') == _read_slice_sha256(fh, offset - tlen, tlen):
-				r = (saved['rows'], offset)
+def _validate_disk_index(fh, saved: dict | None, source: str, total_bytes: int, t_path: Path) -> tuple[list[LazyTranscriptRowProxy], int] | None:
+	r: tuple[list[LazyTranscriptRowProxy], int] | None = None
+	bounds = _parse_saved_bounds(saved, source, total_bytes)
+	if None is not bounds:
+		offset, plen, tlen = bounds
+		if saved.get('prefix_sha256') == _read_slice_sha256(fh, 0, plen) and saved.get('tail_sha256') == _read_slice_sha256(fh, offset - tlen, tlen):
+			proxies = _hydrate_index_rows(saved['rows'], offset, t_path)
+			if None is not proxies:
+				r = (proxies, offset)
 	return r
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_trace_event_cache_full_incremental_and_clear()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_concurrent_save_disk_index_balks_when_sidecar_lock_busy()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_in_process_cache_shares_single_disk_read_across_pre_tool_gates()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_incremental_disk_cache_appends_and_invalidation()`
+# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_large_multi_megabyte_transcript_bounded_index_and_fast_append()`
+# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_clients_accept_mapping_and_skip_read_file_hydration()`
+# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_truncation_safety_and_legacy_v1_invalidation()`
+# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_untracked_dir_skips_disk_index_and_stays_in_process_only()`
 # @used-by :mod:`agent_tools.trace_event_cache`
 def dfh_clear_in_process_trace_cache() -> None:
@@ -115,30 +202,32 @@ def dfh_load_disk_index(idx_path: Path | None) -> dict | None:
 		except (OSError, ValueError):
 			r = None
 	return r
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :func:`_read_full_file()`
 # @used-by :func:`_read_incremental_tail()`
 # @used-by :mod:`agent_tools.trace_event_cache`
-def dfh_parse_jsonl_bytes(raw: bytes) -> list[dict] | None:
-	rows: list[dict] = []
-	ok = True
-	for line in raw.decode('utf-8', errors='replace').splitlines():
-		if line.strip():
-			try:
-				obj = json.loads(line)
-			except ValueError:
-				ok = False
-				break
-			if isinstance(obj, dict):
-				rows.append({k: obj[k] for k in _ROW_KEYS if k in obj})
+def dfh_parse_jsonl_bytes(raw: bytes, *, base_offset: int=0) -> list[LazyTranscriptRowProxy] | None:
+	rows: list[LazyTranscriptRowProxy] = []
+	ok, pos = (True, base_offset)
+	for line_bytes in raw.splitlines(keepends=True):
+		line_ok, proxy = _parse_line_proxy(line_bytes, pos)
+		pos += len(line_bytes)
+		if not line_ok:
+			ok = False
+			break
+		if None is not proxy:
+			rows.append(proxy)
 	return rows if ok else None
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :meth:`Df.Harness.Hook.TraceEventCache.TraceEventCache.run()`
 # @used-by :mod:`agent_tools.trace_event_cache`
-def dfh_read_from_disk(t_path: Path, source: str, total_bytes: int, idx_path: Path | None) -> tuple[list[dict], bool, int]:
+def dfh_read_from_disk(t_path: Path, source: str, total_bytes: int, idx_path: Path | None) -> tuple[list[LazyTranscriptRowProxy], bool, int]:
 	saved = dfh_load_disk_index(idx_path)
-	rows, hit, parsed_bytes = ([], False, 0)
+	rows: list[LazyTranscriptRowProxy] = []
+	hit, parsed_bytes = (False, 0)
 	try:
 		with open(t_path, 'rb') as fh:
-			matched = _validate_disk_index(fh, saved, source, total_bytes)
+			matched = _validate_disk_index(fh, saved, source, total_bytes, t_path)
 			if None is matched:
 				rows, parsed_bytes = _read_full_file(fh, source, total_bytes, idx_path)
 			else:
@@ -162,9 +251,10 @@ def dfh_resolve_effective_transcript(transcript_path: Path) -> Path:
 def dfh_resolve_index_path(t_path: Path, cwd: Path | None) -> Path | None:
 	turns_dir = _find_turns_dir(cwd)
 	return None if None is turns_dir else turns_dir / f'{_conversation_id_for(t_path)}-trace-index.json'
+# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :meth:`Df.Harness.Hook.TraceEventCache.TraceEventCache.run()`
 # @used-by :mod:`agent_tools.trace_event_cache`
-def dfh_store_mem_cache(mem_key: tuple[str, int, int], rows: list[dict]) -> None:
+def dfh_store_mem_cache(mem_key: tuple[str, int, int], rows: Sequence[Mapping[str, Any]]) -> None:
 	with MEM_LOCK:
 		if 64 < len(MEM_CACHE):
 			MEM_CACHE.clear()

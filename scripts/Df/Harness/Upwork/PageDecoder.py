@@ -27,7 +27,8 @@ class PageDecoder:
 	# @used-by :func:`Df.Harness.lib.completion_commands._execute_prepare_or_check()`
 	# @used-by :func:`Df.Harness.lib.config_blocks.dfh_load_project_receipt()`
 	# @used-by :func:`Df.Harness.lib.config_codex.dfh_native_config()`
-	# @used-by :func:`Df.Harness.lib.hook_trace_cache.dfh_parse_jsonl_bytes()`
+	# @used-by :func:`Df.Harness.lib.hook_trace_cache._make_content_reader()`
+	# @used-by :func:`Df.Harness.lib.hook_trace_cache._parse_line_proxy()`
 	# @used-by :func:`Df.Harness.lib.issue.dfh_gh_api_call()`
 	# @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_config_json()`
 	# @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_config_toml()`

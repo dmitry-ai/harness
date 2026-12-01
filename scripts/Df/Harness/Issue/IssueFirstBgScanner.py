@@ -1,6 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 from agent_tools.tdd.events import _normalize_args_dict
 from agent_tools.tdd.outcomes import _BG_TASK_FINISHED_RE, _BG_TASK_LOG_RE, _uri_to_local_path, extract_bg_task_ids
 from agent_tools.tdd_gate import shell_write_targets
@@ -10,7 +12,7 @@ class IssueFirstBgScanner:
 	# @used-by :func:`agent_tools.issue_first_bg.extract_segment_issue_first_events()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
-	def __init__(self, segment: list[dict], cwd: Path | None, build_write_fn, build_action_fn) -> None:
+	def __init__(self, segment: Sequence[Mapping[str, Any]], cwd: Path | None, build_write_fn, build_action_fn) -> None:
 		self.__segment = segment
 		self.__cwd = cwd
 		self.__build_write = build_write_fn
@@ -27,21 +29,23 @@ class IssueFirstBgScanner:
 			except OSError:
 				pass
 		return r
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`IssueFirstBgScanner.__dispatch_row_calls()`
 	def __collect_row_outputs(self, pos: int) -> list[str]:
 		r: list[str] = []
 		for nxt in self.__segment[pos + 1:]:
-			if not isinstance(nxt, dict):
+			if not isinstance(nxt, Mapping):
 				continue
 			if nxt.get('type') in ('PLANNER_RESPONSE', 'USER_INPUT', 'CHECKPOINT'):
 				break
 			if 'GENERIC' == nxt.get('type') and nxt.get('content'):
 				r.append(str(nxt.get('content')))
 		return r
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`IssueFirstBgScanner.__process_row()`
 	def __dispatch_row_calls(self, pos: int, step_idx: int, raw_calls: list, events: list[dict], bg_cmds: dict[str, tuple[str, str | None]]) -> None:
 		calls = [c for c in raw_calls if isinstance(c, dict)]
-		if calls:
+		if calls and self.__has_relevant_calls(calls):
 			outputs = self.__collect_row_outputs(pos)
 			for c_pos, call in enumerate(calls):
 				matched = [outputs[c_pos]] if c_pos < len(outputs) else outputs
@@ -71,10 +75,16 @@ class IssueFirstBgScanner:
 			ev = self.__build_write(step_idx, raw_p, cwd=self.__cwd, content=raw_c if isinstance(raw_c, str) else None, sub_step=c_pos, cmd_outputs=matched)
 			if None is not ev:
 				events.append(ev)
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+	# @used-by :meth:`IssueFirstBgScanner.__dispatch_row_calls()`
+	@staticmethod
+	def __has_relevant_calls(calls: list[dict]) -> bool:
+		return any((c.get('name') in _WRITE_TOOLS or 'run_command' == c.get('name') for c in calls))
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`IssueFirstBgScanner.extract()`
-	def __process_row(self, pos: int, row: dict, events: list[dict], bg_cmds: dict[str, tuple[str, str | None]]) -> None:
+	def __process_row(self, pos: int, row: Mapping[str, Any], events: list[dict], bg_cmds: dict[str, tuple[str, str | None]]) -> None:
 		step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos
-		if row.get('type') in ('SYSTEM_MESSAGE', 'EPHEMERAL_MESSAGE', 'GENERIC') and row.get('content'):
+		if bg_cmds and row.get('type') in ('SYSTEM_MESSAGE', 'EPHEMERAL_MESSAGE', 'GENERIC') and row.get('content'):
 			self.__record_bg_completion(str(row.get('content')), step_idx, bg_cmds, events)
 		if row.get('tool_calls'):
 			self.__dispatch_row_calls(pos, step_idx, row['tool_calls'], events, bg_cmds)
@@ -95,6 +105,7 @@ class IssueFirstBgScanner:
 		lp_str = str(lp) if None is not lp else None
 		for tid in extract_bg_task_ids(joined):
 			bg_cmds[tid] = (cmd, lp_str)
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :func:`agent_tools.issue_first_bg.extract_segment_issue_first_events()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
@@ -102,6 +113,6 @@ class IssueFirstBgScanner:
 		events: list[dict] = []
 		bg_cmds: dict[str, tuple[str, str | None]] = {}
 		for pos, row in enumerate(self.__segment):
-			if isinstance(row, dict):
+			if isinstance(row, Mapping):
 				self.__process_row(pos, row, events, bg_cmds)
 		return events
