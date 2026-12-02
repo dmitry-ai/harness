@@ -144,8 +144,9 @@ class ReviewPackageStateTests(unittest.TestCase):
 			idx_m = json.loads(idx_f.read_text(encoding='utf-8'))
 			self.assertEqual(p_mod['package_sha256'], ReviewPackageState.mark_dispatched(idx_m, p_mod['package']))
 			idx_f.write_text(json.dumps(idx_m, ensure_ascii=False, indent='\t'), encoding='utf-8')
-			p_ok = ReviewStore.prepare_package(proj, CONV_A, kind='code_diff', spec_text=SPEC_TEXT + 'Approved.\n', repo=proj, files=['src/mod.py'], issue_url=ISSUE_B)
-			_record_verdict(proj, p_ok, CONV_A, result='approved')
+			# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
+			p_ok = ReviewStore.prepare_package(proj, CONV_B, kind='code_diff', spec_text=SPEC_TEXT + 'Approved.\n', repo=proj, files=['src/mod.py'], issue_url=ISSUE_B)
+			_record_verdict(proj, p_ok, CONV_B, result='approved')
 			p_mod_cached = ReviewStore.prepare_package(proj, CONV_A, kind='code_diff', spec_text=SPEC_TEXT, repo=proj, files=['src/mod.py'], issue_url=ISSUE_B)
 			self.assertTrue(p_mod_cached['cached_approval'])
 			self.assertEqual(ReviewPackageState.CACHED, p_mod_cached['package_state'])

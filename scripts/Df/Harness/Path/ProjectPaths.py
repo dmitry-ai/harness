@@ -509,6 +509,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_review_cli`
 	# @used-by :mod:`test_arch_rules_contract`
 	# @used-by :mod:`test_arch_spec_and_triggers`
+	# @used-by :mod:`test_arch_thrash_circuit_breaker`
 	# @used-by :mod:`test_ask_question_clarifications_m8`
 	# @used-by :mod:`test_ask_question_pre_tool_gate`
 	# @used-by :mod:`test_atomic_prepare_and_narrowed_reconcile_m7`

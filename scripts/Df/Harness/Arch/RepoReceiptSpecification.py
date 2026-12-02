@@ -83,6 +83,7 @@ class RepoReceiptSpecification:
 			except (OSError, ValueError):
 				r = None
 		return r
+	# @used-by :meth:`Df.Harness.Gate.ArchThrashGate.ArchThrashGate.__cross_index_paths()`
 	# @used-by :meth:`RepoReceiptSpecification.__merge_harness_index()`
 	@staticmethod
 	def harness_arch_root() -> Path | None:
@@ -94,11 +95,13 @@ class RepoReceiptSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__same_repo_scope()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__module_scope()`
+	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.package_matches_repo()`
 	# @used-by :meth:`RepoReceiptSpecification.__matches_entry()`
 	@staticmethod
 	def issue_slug(issue_url: Any) -> str | None:
 		m = RepoReceiptSpecification.__ISSUE_SLUG_RE.match(str(issue_url or '').strip())
 		return m.group(1).lower() if None is not m else None
+	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.resolve_repo_slug()`
 	# @used-by :meth:`RepoReceiptSpecification.load_scoped_index()`
 	@staticmethod
 	def repo_slug(repo: Path | None) -> str | None:
