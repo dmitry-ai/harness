@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-02 "Admit unreported same-conversation issues in ProblemIssueSpecification": https://github.com/dmitry-ai/harness/issues/523
+from Df.Harness.Grounding.DeliveredIssueTracker import DeliveredIssueTracker
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 from Df.Harness.Grounding.Doc5RequirementChecker import Doc5RequirementChecker
 from Df.Harness.lib.issue_turn import dfh_active_turn_state_issues, dfh_has_tracked_children, dfh_is_temp_path, dfh_issue_created_at, dfh_issue_evidence_files, dfh_issue_parent_num, dfh_issue_trace_meta, dfh_load_issue_record, dfh_workspace_repo_slugs
@@ -24,7 +26,8 @@ class ProblemIssueSpecification:
 		self.__strict_evidence = bool(strict_evidence)
 		self.__native = native if isinstance(native, dict) else None
 		self.__check_completeness = bool(check_completeness)
-		raw_cid = conversation_id or (self.__turn_state.get('conversation_id') if None is not self.__turn_state else '')
+		# 2026-12-02 "Admit unreported same-conversation issues in ProblemIssueSpecification": https://github.com/dmitry-ai/harness/issues/523
+		raw_cid = conversation_id or (self.__turn_state.get('conversation_id') if None is not self.__turn_state else '') or (self.__native.get('conversation_id') if None is not self.__native else '')
 		self.__cid = str(raw_cid or '').strip()
 	# @used-by :meth:`ProblemIssueSpecification.__state_created_items()`
 	@staticmethod
@@ -46,6 +49,15 @@ class ProblemIssueSpecification:
 				if url:
 					out[url.rstrip('/').lower()] = int(act['step'])
 		return out
+	# 2026-12-02 "Admit unreported same-conversation issues in ProblemIssueSpecification": https://github.com/dmitry-ai/harness/issues/523
+	# @used-by :meth:`ProblemIssueSpecification.__check_provenance()`
+	@staticmethod
+	def __check_cross_turn_provenance(prefix: str, url: str, norm_url: str, iss_obj: dict[str, Any], active_cid: str, issue_cid: str, tracker: DeliveredIssueTracker, errs: list[str]) -> None:
+		same_conv_prior = bool(active_cid and issue_cid and issue_cid.lower() == active_cid.lower() and (not tracker.is_same_turn(iss_obj)))
+		if not same_conv_prior:
+			errs.append(f'{prefix}DOC-5 / FOREIGN_PROBLEM_ISSUE: Newly discovered problem cites {url}, which was not created in the active turn (open a new dedicated parent issue)')
+		elif tracker.was_reported(norm_url):
+			errs.append(f'{prefix}DOC-5 / FOREIGN_PROBLEM_ISSUE: GitHub issue {url} was already reported in a prior delivered turn of conversation {active_cid} (open a new dedicated parent issue)')
 	# @used-by :meth:`ProblemIssueSpecification.__check_one_issue()`
 	@classmethod
 	def __check_evidence(cls, prefix: str, url: str, norm_url: str, repo_slug: str, num: int, ctx: dict[str, Any], errs: list[str]) -> None:
@@ -104,6 +116,7 @@ class ProblemIssueSpecification:
 					seen.add(norm_url)
 					if ctx['enforce_evidence']:
 						cls.__check_evidence(prefix, clean_url, norm_url, repo_slug, num, ctx, errs)
+	# 2026-12-02 "Admit unreported same-conversation issues in ProblemIssueSpecification": https://github.com/dmitry-ai/harness/issues/523
 	# @used-by :meth:`ProblemIssueSpecification.__check_evidence()`
 	@classmethod
 	def __check_provenance(cls, prefix: str, url: str, norm_url: str, iss_obj: dict[str, Any], ctx: dict[str, Any], errs: list[str]) -> None:
@@ -113,7 +126,7 @@ class ProblemIssueSpecification:
 			if active_cid and issue_cid and issue_cid.lower() != active_cid.lower():
 				errs.append(f'{prefix}DOC-5 / FOREIGN_PROBLEM_ISSUE: GitHub issue {url} belongs to foreign conversation {issue_cid} (active conversation: {active_cid})')
 			elif 'mixed_problem' == ctx['schema_mode'] and ctx['has_turn'] and (norm_url not in ctx['created_urls']):
-				errs.append(f'{prefix}DOC-5 / FOREIGN_PROBLEM_ISSUE: Newly discovered problem cites {url}, which was not created in the active turn (open a new dedicated parent issue)')
+				cls.__check_cross_turn_provenance(prefix, url, norm_url, iss_obj, active_cid, issue_cid, ctx['delivered_tracker'], errs)
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	@staticmethod
 	def __has_local_evidence_dir(root: Path | None) -> bool:
@@ -255,7 +268,11 @@ class ProblemIssueSpecification:
 			enforce_ev = self.__strict_evidence or (not self.is_temp_path(self.__root)) or self.has_github_repo(self.__root) or self.__has_local_evidence_dir(self.__root)
 		state_created = self.__state_created_items(self.__turn, self.__turn_state, self.__root, self.__cid)
 		created_urls = self.__turn_action_created_urls(self.__turn) | set(state_created)
-		ctx = {'root': self.__root, 'active_cid': self.__cid, 'schema_mode': self.__schema_mode, 'has_turn': None is not self.__turn or None is not self.__turn_state, 'enforce_evidence': enforce_ev, 'created_urls': created_urls, 'state_created': state_created, 'requested_urls': self.__requested_urls(self.__requests)}
+		# 2026-12-02 "Admit unreported same-conversation issues in ProblemIssueSpecification": https://github.com/dmitry-ai/harness/issues/523
+		cur_key = str((self.__turn_state or {}).get('key') or '').strip()
+		cur_tid = str((self.__turn or {}).get('turn_id') or (self.__turn_state or {}).get('native_turn_id') or '').strip()
+		tracker = DeliveredIssueTracker(self.__root, self.__cid, current_turn_key=cur_key, current_turn_id=cur_tid)
+		ctx = {'root': self.__root, 'active_cid': self.__cid, 'schema_mode': self.__schema_mode, 'has_turn': None is not self.__turn or None is not self.__turn_state, 'enforce_evidence': enforce_ev, 'created_urls': created_urls, 'state_created': state_created, 'requested_urls': self.__requested_urls(self.__requests), 'delivered_tracker': tracker}
 		seen: set[str] = set()
 		for entry in self.__entries:
 			self.__check_one_issue(entry, seen, ctx, errs)

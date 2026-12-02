@@ -34,6 +34,9 @@ def is_documentation_url(url: str) -> bool:
 def markdown_table_issues(text: str) -> list[str]:
 	return dfh_markdown_table_issues(text)
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_analysis_check()`
+# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_admits_unreported_same_conversation_issue_from_earlier_turn()`
+# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_rejects_foreign_conversation_missing_metadata_and_same_turn_fetch()`
+# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_rejects_same_conversation_issue_already_reported_in_prior_delivered_turn()`
 # @used-by :meth:`test_df_analysis.DfAnalysisGatesTests.test_general_df_analysis_requires_multiple_hypotheses_methods_and_template_fields()`
 # @used-by :meth:`test_df_analysis.DfAnalysisGatesTests.test_problem_analysis_auto_triggers_and_enforces_all_five_sections()`
 # @used-by :meth:`test_df_analysis_companion_tracks.DfAnalysisCompanionTracksTests.test_bundled_companion_topics_inside_single_block_still_rejected()`
