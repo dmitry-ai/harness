@@ -56,6 +56,7 @@ class HeaderRenderer:
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.extract_units()`
 	# @used-by :meth:`Df.Harness.Issue.TurnIssueDisclosureSpecification.TurnIssueDisclosureSpecification.validate()`
 	# @used-by :meth:`HeaderRenderer.prepend()`
+	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
 	# @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_builders_build_journal_emits_optional_issues_block_and_preserves_body_sha256()`
 	@staticmethod
 	def strip_leading(text: str) -> str:

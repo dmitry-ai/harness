@@ -16,7 +16,7 @@ class StopChecksGate:
 	@staticmethod
 	def __check_code_lifecycle(state: dict) -> dict | None:
 		clc = state.get('code_lifecycle_check') if isinstance(state.get('code_lifecycle_check'), dict) else {}
-		if False is not clc.get('verified'):
+		if False is not clc.get('verified') or StopChecksGate.__is_blocked_report(state):
 			r = None
 		else:
 			detail = '; '.join((str(v) for v in (clc.get('violations') or ()))) or 'code/issue or similar_projects parity lifecycle incomplete'
@@ -26,7 +26,7 @@ class StopChecksGate:
 	@staticmethod
 	def __check_issue_first(state: dict) -> dict | None:
 		ifc = state.get('issue_first_check') if isinstance(state.get('issue_first_check'), dict) else {}
-		if False is not ifc.get('verified'):
+		if False is not ifc.get('verified') or StopChecksGate.__is_blocked_report(state):
 			r = None
 		else:
 			detail = '; '.join((str(v) for v in (ifc.get('violations') or ()))) or 'Issue-First verification failed (parent GitHub issue required before tests and code)'
@@ -57,12 +57,22 @@ class StopChecksGate:
 	@staticmethod
 	def __check_tdd(state: dict) -> dict | None:
 		tddc = state.get('tdd_check') if isinstance(state.get('tdd_check'), dict) else {}
-		if False is not tddc.get('verified'):
+		if False is not tddc.get('verified') or StopChecksGate.__is_blocked_report(state):
 			r = None
 		else:
 			detail = '; '.join((str(v) for v in (tddc.get('violations') or ()))) or 'TDD Red-First / Full-Suite-Green verification failed'
 			r = {'decision': 'continue', 'reason': f'EXEC-2 Stop Gate: {detail}. Resolve TDD violations, run the full test suite to GREEN, and re-run harness.py answer-prepare.'}
 		return r
+	# 2026-12-02 "Defer StopChecksGate hygiene checks on blocked_report turns": https://github.com/dmitry-ai/harness/issues/530
+	# @used-by :meth:`StopChecksGate.__check_code_lifecycle()`
+	# @used-by :meth:`StopChecksGate.__check_issue_first()`
+	# @used-by :meth:`StopChecksGate.__check_tdd()`
+	@staticmethod
+	def __is_blocked_report(state: dict) -> bool:
+		prep = state.get('prepared')
+		rc = state.get('readiness_check')
+		kind = state.get('completion_kind') or (prep.get('completion_kind') if isinstance(prep, dict) else None)
+		return state.get('status') in ('prepared', 'delivered') and isinstance(prep, dict) and isinstance(rc, dict) and (True is rc.get('verified')) and ('blocked_report' == kind)
 	STOP_GATES = (
 		(10, 'prepared', __check_prepared),
 		(20, 'issue_first', __check_issue_first),
@@ -72,6 +82,8 @@ class StopChecksGate:
 		(40, 'tdd', __check_tdd),
 	)
 	# @used-by :func:`agent_tools.gates.stop_checks.run_stop_gates()`
+	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
+	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_stop_checks_gate_blocked_report_matrix_preserves_non_deferred_guards()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_v4_arch_audit_and_pipeline_parity()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_problem_report_evaluator_answer_gates_preparer_and_stop_gate_pipeline()`

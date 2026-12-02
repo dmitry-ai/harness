@@ -15,10 +15,14 @@ TESTS = WT_ROOT / 'tests'
 for _p in (SCRIPTS, TESTS):
 	if str(_p) not in sys.path:
 		sys.path.insert(0, str(_p))
+from Df.Harness.Gate.StopChecksGate import StopChecksGate
+from Df.Harness.Hook.StopGate import StopGate
+from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
 from agent_tools import blocked_report, completion
 from agent_tools.path_registry import project_paths
 from test_blocked_report_hygiene_and_doc5_m2 import DOC5_HARNESS_BLOCKER
 from test_stop_emergency_capture_and_foreign_sync import _seed_ag_conversation
+# @used-by :meth:`BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_repo_local_evidence_passes_end_to_end_check_and_prepare()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_allows_4track_doc5_with_local_open_parent_issue_and_e2e_prepare()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_rejects_finalized_untracked_missing_cont_and_bad_issues()`
@@ -29,6 +33,7 @@ def _doc5_with_issue(url: str | None) -> str:
 # @used-by :func:`_seed_code_ws()`
 def _git(repo: Path, *args: str) -> None:
 	subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+# @used-by :meth:`BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_repo_local_evidence_passes_end_to_end_check_and_prepare()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_allows_4track_doc5_with_local_open_parent_issue_and_e2e_prepare()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_rejects_finalized_untracked_missing_cont_and_bad_issues()`
@@ -155,5 +160,54 @@ class BlockedReportCodeWorkspaceTests(unittest.TestCase):
 			self.assertTrue(blocked_report.blocked_report_issues(pp, dup_tracks, workflow_exists=False, is_finalized=False))
 			self.assertTrue(blocked_report.blocked_report_issues(pp, report + '\n## H-SITE-1: Client\n', workflow_exists=False, is_finalized=False))
 			self.assertTrue(blocked_report.blocked_report_issues(pp, report + '\n# 1. Client Identification\n', workflow_exists=False, is_finalized=False))
+	# 2026-12-02 "Defer StopChecksGate hygiene checks on blocked_report turns": https://github.com/dmitry-ai/harness/issues/530
+	# @used-by :mod:`unittest`
+	def test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			proj = _seed_code_ws(base)
+			backend = base / 'ag_backend'
+			cid = '55555555-5555-4555-8555-555555555555'
+			req_text = 'Fix bug in tracked code workspace'
+			report = _doc5_with_issue('https://github.com/acme/demo/issues/10')
+			pp = project_paths(proj, exact_root=True)
+			_seed_ag_conversation(backend, proj, cid, req_text, None, status='CASCADE_RUN_STATUS_RUNNING', not_fully_idle=1)
+			fake_if = {'repos': {}, 'verified': False, 'violations': ['EXEC-5 ISSUE-FIRST-GATE: fake.py']}
+			fake_tdd = {'scopes': {}, 'verified': False, 'violations': ['EXEC-2 TDD-RED-GATE: fake.py']}
+			fake_lc = {'verified': False, 'violations': ['EXEC-5 code lifecycle incomplete']}
+			with patch.object(completion, '_issue_first_status', return_value=fake_if), patch.object(completion, '_tdd_status', return_value=fake_tdd), patch.object(completion, '_code_and_issue_lifecycle_status', return_value=fake_lc):
+				res = completion.prepare(proj, report, cid, platform='antigravity', backend=backend, blocked_report=True)
+			self.assertTrue(res['ready'], res)
+			self.assertEqual('blocked_report', res.get('completion_kind'))
+			saved_state = json.loads((pp.turns_dir / f"{res['turn_key']}.json").read_text(encoding='utf-8'))
+			self.assertIsNone(StopChecksGate().run(saved_state))
+			prepared_body = HeaderRenderer.strip_leading(Path(res['response_file']).read_text(encoding='utf-8'))
+			_seed_ag_conversation(backend, proj, cid, req_text, prepared_body, status='CASCADE_RUN_STATUS_IDLE', not_fully_idle=0)
+			tx_path = next((backend / 'brain' / cid).rglob('transcript_full.jsonl'))
+			stop_payload = {'hookEventName': 'Stop', 'cwd': str(proj), 'workspacePaths': [str(proj)], 'conversationId': cid, 'transcriptPath': str(tx_path), 'modelName': 'gemini-4-neon', 'lastUserInput': req_text, 'terminationReason': 'NO_TOOL_CALL', 'error': '', 'fullyIdle': True, 'continuationActive': False, 'executionNum': 0}
+			with patch.object(completion, '_issue_first_status', return_value=fake_if), patch.object(completion, '_tdd_status', return_value=fake_tdd), patch.object(completion, '_code_and_issue_lifecycle_status', return_value=fake_lc):
+				stop_res = StopGate(stop_payload, backend_override=backend).run()
+			self.assertEqual('allow', stop_res['decision'], stop_res)
+	# 2026-12-02 "Defer StopChecksGate hygiene checks on blocked_report turns": https://github.com/dmitry-ai/harness/issues/530
+	# @used-by :mod:`unittest`
+	def test_stop_checks_gate_blocked_report_matrix_preserves_non_deferred_guards(self) -> None:
+		hygiene_fail = {'issue_first_check': {'verified': False, 'violations': ['ISSUE-FIRST']}, 'code_lifecycle_check': {'verified': False, 'violations': ['LIFECYCLE']}, 'tdd_check': {'verified': False, 'violations': ['TDD-RED']}}
+		base_ok = {'status': 'prepared', 'completion_kind': 'blocked_report', 'prepared': {'response_file': 'r.md'}, 'readiness_check': {'verified': True}, 'arch_audit_check': {'verified': True}, 'problem_report_check': {'verified': True}, **hygiene_fail}
+		self.assertIsNone(StopChecksGate().run(base_ok))
+		via_prepared = {'status': 'delivered', 'prepared': {'completion_kind': 'blocked_report'}, 'readiness_check': {'verified': True}, **hygiene_fail}
+		self.assertIsNone(StopChecksGate().run(via_prepared))
+		for key, override, fragment in (
+			('normal_kind', {'completion_kind': 'normal'}, 'ISSUE-FIRST'),
+			('bad_status', {'status': 'open'}, 'not prepared'),
+			('unready', {'readiness_check': {'verified': False, 'detail': 'blocked'}}, 'blocked'),
+			('no_prepared', {'prepared': None}, 'not prepared'),
+			('arch_fail', {'arch_audit_check': {'verified': False, 'violations': ['ARCH-1']}}, 'ARCH-1'),
+			('prob_fail', {'problem_report_check': {'verified': False, 'violations': ['CLOSED_ISSUE']}}, 'CLOSED_ISSUE'),
+		):
+			with self.subTest(case=key):
+				hit = StopChecksGate().run({**base_ok, **override})
+				self.assertIsNotNone(hit, key)
+				self.assertEqual('continue', hit['decision'])
+				self.assertIn(fragment, hit['reason'])
 if '__main__' == __name__:
 	unittest.main()
