@@ -15,7 +15,7 @@ from Df.Harness.Issue.RepoLocator import V2_CODE_RELS
 from Df.Harness.Issue.ScopeCompletenessChecker import ScopeCompletenessChecker
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 from Df.Harness.Issue.TurnIssueDisclosureSpecification import TurnIssueDisclosureSpecification
-from Df.Harness.lib.issue_turn import dfh_extract_implemented_m_roots, dfh_filter_turn_state_items, dfh_merge_turn_issue_item, dfh_verify_multi_subtask_counts
+from Df.Harness.lib.issue_turn import dfh_extract_implemented_m_roots, dfh_filter_turn_state_items, dfh_load_issue_record, dfh_merge_turn_issue_item, dfh_verify_multi_subtask_counts
 from Df.Harness.lib.shell import ISSUE_LINKED_CODE_SUFFIXES, dfh_extract_comment_issue_urls, dfh_extract_issue_urls, dfh_parse_issue_url
 import json
 import re
@@ -31,6 +31,8 @@ class TurnAuditor:
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_parity_and_scope_completeness()`
 	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_turn_auditor_enforces_mixed_turn_problem_filing_without_false_positive_on_plain_code_turn()`
+	# @used-by :meth:`test_turn_auditor_not_planned_close.TurnAuditorNotPlannedCloseTests.test_completed_close_without_commit_still_fails_audit()`
+	# @used-by :meth:`test_turn_auditor_not_planned_close.TurnAuditorNotPlannedCloseTests.test_not_planned_close_without_commit_passes_audit()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
 	def __init__(self, root: Path, turn: dict, turn_state: dict | None=None, response=None, *, workspace: EvidenceWorkspace | None=None, linter: Linter | None=None) -> None:
 		self.root, self.turn, self.turn_state, self.response = (Path(root).resolve(), turn, turn_state, response)
@@ -53,6 +55,7 @@ class TurnAuditor:
 		else:
 			raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
 		return r
+	# 2026-12-02 "Check not_planned state_reason in TurnAuditor.__bind_issue_repos": https://github.com/dmitry-ai/harness/issues/534
 	# @used-by :meth:`TurnAuditor.__collect_repos_and_issues()`
 	def __bind_issue_repos(self) -> tuple[dict[Path, set[str]], dict[str, Path]]:
 		for info in self.turn_issues.values():
@@ -66,7 +69,7 @@ class TurnAuditor:
 				slug = self.workspace.origin_repo_slug(cand)
 				if slug and slug.lower() == info['repo'].lower():
 					repo_by_url[url] = cand
-					if 'close' == info.get('last_action'):
+					if self.__requires_close_commit(info):
 						required_by_repo.setdefault(cand, set()).add(url)
 						self.repo_touched.setdefault(cand, set())
 		return (required_by_repo, repo_by_url)
@@ -233,6 +236,11 @@ class TurnAuditor:
 		if reconciled:
 			self.warnings.append(f'EXEC-5 reconciled already-pushed parent commit {reconciled[:12]} for {issue_url} after all tracked child subtask issues closed')
 		return {'reconciled_parent_commit': reconciled} if reconciled else {}
+	# 2026-12-02 "Check not_planned state_reason in TurnAuditor.__bind_issue_repos": https://github.com/dmitry-ai/harness/issues/534
+	# @used-by :meth:`TurnAuditor.__bind_issue_repos()`
+	def __requires_close_commit(self, info: dict) -> bool:
+		rec = dfh_load_issue_record(self.workspace.evidence_issue_files(self.root, info['repo'], f"issue-{int(info['number'])}.json", self.candidate_repos)) if 'close' == info.get('last_action') else None
+		return 'close' == info.get('last_action') and 'not_planned' != str((rec or {}).get('state_reason') or info.get('state_reason') or '').strip().lower()
 	# 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 	# @used-by :meth:`TurnAuditor.__verify_required_repo_issues()`
 	def __verify_close_ready(self, code_repo: Path, slug: str, num: int) -> dict:
@@ -261,6 +269,8 @@ class TurnAuditor:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_turn_auditor_scope_completeness_and_turn_scope_resolver()`
 	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_turn_auditor_enforces_mixed_turn_problem_filing_without_false_positive_on_plain_code_turn()`
+	# @used-by :meth:`test_turn_auditor_not_planned_close.TurnAuditorNotPlannedCloseTests.test_completed_close_without_commit_still_fails_audit()`
+	# @used-by :meth:`test_turn_auditor_not_planned_close.TurnAuditorNotPlannedCloseTests.test_not_planned_close_without_commit_passes_audit()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
 	def audit(self) -> dict:
 		required_by_repo, repo_by_url = self.__collect_repos_and_issues()

@@ -240,6 +240,7 @@ def dfh_issue_trace_meta(iss_obj: dict[str, Any] | None) -> tuple[str, int | Non
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_evidence()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__omitted_defect_url()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.is_valid_open_parent_issue()`
+# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__requires_close_commit()`
 def dfh_load_issue_record(paths: list[Path]) -> dict[str, Any] | None:
 	r: dict[str, Any] | None = None
 	for path in paths:
