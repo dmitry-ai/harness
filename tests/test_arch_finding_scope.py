@@ -28,7 +28,26 @@ def _seed(base: Path) -> Path:
 	(repo / 'rules/12-architecture.md').write_text('# Architecture\n', encoding='utf-8')
 	subprocess.run(['git', '--no-optional-locks', '-C', str(repo), 'init', '-b', 'main'], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
 	return repo
+# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+# @used-by :meth:`FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
+def _seed_linked_worktrees(base: Path) -> tuple[Path, Path, Path]:
+	proj = base / 'proj'
+	repo = proj / 'code'
+	(repo / 'src').mkdir(parents=True)
+	(repo / 'rules').mkdir(parents=True)
+	(repo / 'rules/12-architecture.md').write_text('# Architecture\n', encoding='utf-8', newline='\n')
+	(repo / 'src/target_a.py').write_text('class StrategyEngine:\n\tdef run(self):\n\t\treturn 1\n', encoding='utf-8', newline='\n')
+	(repo / 'src/other_b.py').write_text('class HelperEngine:\n\tdef run(self):\n\t\treturn 1\n', encoding='utf-8', newline='\n')
+	for args in (('init', '-b', 'main'), ('config', 'user.email', 't@example.com'), ('config', 'user.name', 'Test'), ('add', '.'), ('commit', '--no-verify', '-m', 'init')):
+		subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
+	wt_a = (proj / '\ua616/data/worktrees/wt-a').resolve()
+	wt_b = (proj / '\ua616/data/worktrees/wt-b').resolve()
+	wt_a.parent.mkdir(parents=True, exist_ok=True)
+	for wt_p, br in ((wt_a, 'task/a'), (wt_b, 'task/b')):
+		subprocess.run(['git', '--no-optional-locks', '-C', str(repo), 'worktree', 'add', '-b', br, str(wt_p), 'main'], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
+	return (proj.resolve(), wt_a, wt_b)
 # @used-by :meth:`FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
+# @used-by :meth:`FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
 # @used-by :meth:`FindingScopeTests.test_verify_staged_scopes_findings_by_conversation_and_staged_target()`
 def _session_env(conversation: str | None) -> dict[str, str]:
 	r = {k: v for k, v in os.environ.items() if k not in ('ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_SOURCE_METADATA', 'CODEX_THREAD_ID')}
@@ -90,6 +109,44 @@ class FindingScopeTests(unittest.TestCase):
 			self.assertEqual(['R-LEG'], [f.get('id') for f in Enforcement.blocking_findings(idx, conversation_id=CONV_B)])
 			self.assertTrue(Evaluator().evaluate_response(repo, {'conversation_id': CONV_A}, _PLAIN)['verified'])
 			self.assertFalse(Evaluator().evaluate_response(repo, {'conversation_id': CONV_B}, _PLAIN)['verified'])
+	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# @used-by :mod:`unittest`
+	def test_code_diff_owner_write_remediation_and_disjoint_worktree_commits(self) -> None:
+		from Df.Harness.Arch.Enforcement import Enforcement
+		from Df.Harness.Arch.Evaluator import Evaluator
+		from Df.Harness.Gate.StopChecksGate import StopChecksGate
+		iss_a = 'https://github.com/dmitry-ai/harness/issues/527'
+		with tempfile.TemporaryDirectory() as td:
+			proj, wt_a, wt_b = _seed_linked_worktrees(Path(td).resolve())
+			record(proj, CONV_B, 'C-OWN', kind='code_diff', text=SPEC, issue=iss_a, target='src/target_a.py', repo=wt_a, files=['src/target_a.py'])
+			edit_a = {'Path': str(wt_a / 'src/target_a.py'), 'Target': 'return 1', 'Replacement': 'return 2'}
+			edit_b = {'Path': str(wt_b / 'src/other_b.py'), 'Target': 'return 1', 'Replacement': 'return 5'}
+			new_b = {'Path': str(wt_b / 'src/new_b.py'), 'Content': 'class NewB:\n\tdef run(self):\n\t\treturn 3\n'}
+			self.assertIsNone(Enforcement.evaluate_pre_tool_use('edit_file', edit_a, {'cwd': str(wt_a), 'conversationId': CONV_B}))
+			self.assertIsNone(Enforcement.evaluate_pre_tool_use('edit_file', edit_b, {'cwd': str(wt_b), 'conversationId': CONV_B}))
+			self.assertIn('C-OWN', Enforcement.evaluate_pre_tool_use('edit_file', edit_a, {'cwd': str(wt_a), 'conversationId': CONV_A}) or '')
+			self.assertIn('C-OWN', Enforcement.evaluate_pre_tool_use('edit_file', edit_a, {'cwd': str(wt_a)}) or '')
+			(wt_a / 'src/target_a.py').write_text('class StrategyEngine:\n\tdef run(self):\n\t\treturn 2\n', encoding='utf-8', newline='\n')
+			(wt_b / 'src/other_b.py').write_text('class HelperEngine:\n\tdef run(self):\n\t\treturn 3\n', encoding='utf-8', newline='\n')
+			(wt_b / 'src/target_a.py').write_text('class StrategyEngine:\n\tdef run(self):\n\t\treturn 4\n', encoding='utf-8', newline='\n')
+			for wt_p, rel in ((wt_a, 'src/target_a.py'), (wt_a, 'src/other_b.py'), (wt_b, 'src/other_b.py'), (wt_b, 'src/target_a.py')):
+				subprocess.run(['git', '--no-optional-locks', '-C', str(wt_p), 'add', rel], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
+			with patch.dict(os.environ, _session_env(CONV_B), clear=True):
+				self.assertTrue(any(('C-OWN' in e for e in Enforcement().verify_staged(wt_a, ['src/other_b.py'], use_index=True))))
+				self.assertEqual([], Enforcement().verify_staged(wt_b, ['src/other_b.py'], use_index=True))
+				self.assertEqual([], Enforcement().verify_staged(wt_b, ['src/target_a.py'], use_index=True))
+			with patch.dict(os.environ, _session_env(CONV_A), clear=True):
+				self.assertTrue(any(('C-OWN' in e for e in Enforcement().verify_staged(wt_a, ['src/target_a.py'], use_index=True))))
+			record(proj, CONV_B, 'D-OWN', kind='design', text=SPEC + 'Design gate.\n', issue=ISSUE, target='spec_text')
+			self.assertIn('D-OWN', Enforcement.evaluate_pre_tool_use('write_file', new_b, {'cwd': str(wt_b), 'conversationId': CONV_B}) or '')
+			self.assertFalse(Evaluator().evaluate_response(proj, {'conversation_id': CONV_B}, _PLAIN)['verified'])
+			self.assertIsNotNone(StopChecksGate().run({'status': 'prepared', 'prepared': {}, 'readiness_check': {'verified': True}, 'arch_audit_check': {'verified': False}}))
+			record(proj, CONV_B, kind='code_diff', text=SPEC, issue=iss_a, repo=wt_a, files=['src/target_a.py'])
+			record(proj, CONV_B, kind='design', text=SPEC + 'Design ok.\n', issue=ISSUE)
+			with patch.dict(os.environ, _session_env(CONV_B), clear=True):
+				self.assertEqual([], Enforcement().verify_staged(wt_a, ['src/target_a.py'], use_index=True))
+			self.assertTrue(Evaluator().evaluate_response(proj, {'conversation_id': CONV_B}, _PLAIN)['verified'])
+			self.assertIsNone(StopChecksGate().run({'status': 'prepared', 'prepared': {}, 'readiness_check': {'verified': True}, 'arch_audit_check': {'verified': True}}))
 	# @used-by :mod:`unittest`
 	def test_legacy_findings_without_parent_id_resolve_owner_via_reviews(self) -> None:
 		from agent_tools.arch.evaluator import evaluate_response_architecture

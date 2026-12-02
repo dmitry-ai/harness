@@ -34,12 +34,13 @@ class Enforcement:
 			r.append(f'ARCH-AUDIT-GATE: Staged architectural diff ({files_s}) lacks a matching approved arch-auditor receipt; run arch-prepare, invoke arch-auditor, and record with arch-record-review.')
 		return r
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`Enforcement.verify_staged()`
 	@staticmethod
-	def __commit_finding_messages(index: dict[str, Any], staged_paths: list[str], conversation_id: str | None) -> list[str]:
+	def __commit_finding_messages(index: dict[str, Any], staged_paths: list[str], conversation_id: str | None, *, repo_root: Path | None=None) -> list[str]:
 		staged_rels = {Path(raw).as_posix() for raw in staged_paths or ()}
 		owners = Enforcement.__index_owners(index)
-		applicable = [f for f in Enforcement.blocking_findings(index) if FindingScopeSpecification.applies_to_commit(f, conversation_id, staged_rels, owners)]
+		applicable = [f for f in Enforcement.blocking_findings(index) if FindingScopeSpecification.applies_to_commit(f, conversation_id, staged_rels, owners, repo_root=repo_root)]
 		return [f"ARCH-AUDIT-GATE: Open arch-auditor finding {f.get('id')} ({f.get('severity')}) blocks commit: {f.get('description')}" for f in applicable]
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :meth:`Enforcement.verify_staged()`
@@ -47,11 +48,12 @@ class Enforcement:
 	def __env_conversation_id() -> str | None:
 		return os.environ.get('ANTIGRAVITY_CONVERSATION_ID') or os.environ.get('CODEX_THREAD_ID') or None
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	@staticmethod
-	def __evaluate_write_against_index(rel: str, new_text: str, trig: dict[str, Any], index: dict[str, Any], conversation_id: str | None) -> str | None:
+	def __evaluate_write_against_index(rel: str, new_text: str, trig: dict[str, Any], index: dict[str, Any], conversation_id: str | None, *, repo_root: Path | None=None) -> str | None:
 		owners = Enforcement.__index_owners(index)
-		open_f = sorted((f for f in Enforcement.blocking_findings(index) if FindingScopeSpecification.applies_to_write(f, conversation_id, rel, bool(trig['triggered']), owners)), key=lambda f: rel != f.get('target'))
+		open_f = sorted((f for f in Enforcement.blocking_findings(index) if FindingScopeSpecification.applies_to_write(f, conversation_id, rel, bool(trig['triggered']), owners, repo_root=repo_root)), key=lambda f: not FindingScopeSpecification.target_matches(f.get('target'), rel))
 		if open_f:
 			fid, desc = (open_f[0].get('id'), open_f[0].get('description'))
 			r: str | None = f'ARCH-AUDIT-GATE: Open arch-auditor finding {fid} blocks editing "{rel}": {desc}. Resolve and record an approved arch-auditor verdict.'
@@ -244,7 +246,14 @@ class Enforcement:
 		return out
 	# @used-by :func:`agent_tools.arch.enforcement.evaluate_pre_tool_use_arch_audit()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
+	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_pre_tool_use_scopes_findings_by_conversation_and_target()`
+	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_ambiguous_basename_zero_files_and_suffixes()`
+	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_case_insensitive_module_matching_and_basename_coverage()`
+	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_dotfile_entrypoints_and_dockerfile_match_code_classifier()`
+	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_full_lifecycle_through_pretool_commit_and_stop_gate()`
+	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_null_issue_and_slash_target_supersession()`
+	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_partial_subset_and_same_issue_worktree_isolation()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`
@@ -262,7 +271,8 @@ class Enforcement:
 					trig = TriggerClassifier().classify_code_change(rel, old_text, new_text)
 					index, _ = RepoReceiptSpecification().load_scoped_index(repo, idx_paths)
 					# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
-					r = Enforcement.__evaluate_write_against_index(rel, new_text, trig, index, Enforcement.__payload_conversation_id(payload))
+					# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+					r = Enforcement.__evaluate_write_against_index(rel, new_text, trig, index, Enforcement.__payload_conversation_id(payload), repo_root=repo)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
@@ -303,7 +313,9 @@ class Enforcement:
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
+	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_verify_staged_scopes_findings_by_conversation_and_staged_target()`
+	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_full_lifecycle_through_pretool_commit_and_stop_gate()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`
@@ -313,8 +325,9 @@ class Enforcement:
 		r: list[str] = []
 		if Enforcement.is_arch_governed(repo, None, {}, idx_paths, strict=strict):
 			# 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
+			# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 			index, roots = RepoReceiptSpecification().load_scoped_index(repo, idx_paths)
-			r.extend(Enforcement.__commit_finding_messages(index, staged_paths, conversation_id or Enforcement.__env_conversation_id()))
+			r.extend(Enforcement.__commit_finding_messages(index, staged_paths, conversation_id or Enforcement.__env_conversation_id(), repo_root=repo))
 			entries, all_symbols, total_sloc = Enforcement.__staged_code_entries(repo, staged_paths, use_index)
 			agg_triggered = Enforcement.__AGG_PROD_FILES <= len(entries) or Enforcement.__AGG_SLOC_DELTA <= total_sloc
 			triggered = [e for e in entries if e['trig']['triggered'] or agg_triggered]
