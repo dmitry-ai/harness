@@ -678,6 +678,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_pytest_xdist_runner`
 	# @used-by :mod:`test_python_integrity_gate`
 	# @used-by :mod:`test_python_xref`
+	# @used-by :mod:`test_readonly_arch_triggers_and_provenance`
 	# @used-by :mod:`test_repo_link_gate`
 	# @used-by :mod:`test_repo_locator_perf`
 	# @used-by :mod:`test_repo_tag_close_gate`

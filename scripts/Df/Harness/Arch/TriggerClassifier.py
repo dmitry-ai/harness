@@ -3,10 +3,12 @@ from __future__ import annotations
 from pathlib import Path
 import ast
 import re
+# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
+from Df.Harness.Arch.MarkdownArchProposalSpecification import MarkdownArchProposalSpecification
 from Df.Harness.Arch.StructureVisitor import StructureVisitor
 # 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 from Df.Harness.Issue.RepoLocator import V2_CODE_RELS
-from Df.Harness.lib.markdown import FILE_URI_RE, dfh_decode_file_uri, dfh_extract_markdown_sections
+from Df.Harness.lib.markdown import FILE_URI_RE, dfh_decode_file_uri, dfh_extract_markdown_section_list, dfh_extract_markdown_sections
 from agent_tools.tdd.classifier import classify_code_path
 _WS_CODE_PFX = '|'.join((re.escape(f'{p}/') for p in ('code', *V2_CODE_RELS)))
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
@@ -25,7 +27,8 @@ class TriggerClassifier:
 	__FENCE_RE = re.compile(r'```[\s\S]*?```')
 	__GENERIC_CLASS_RE = re.compile(r'\b(?:class|interface|protocol|trait|struct)\s+([A-Za-z_][A-Za-z0-9_]*)')
 	__GENERIC_FUNC_RE = re.compile(r'\b(?:function|def|func)\s+([A-Za-z_][A-Za-z0-9_]*)')
-	__M_HEADING_RE = re.compile(r'(?im)^(?:#{1,4}\s+|(?:\*\*|__)?)(?:M-(?:[A-Za-z]+-)*\d+)\b')
+	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
+	__M_HEADING_RE = re.compile(r'(?im)^(?:#{1,6}\s+(?:\*\*|__)?M-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])|(?:\s*(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)?M-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])(?:\*\*|__)?(?:\s*[:.\u2014\u2013]|\s+-\s+))')
 	__MIN_NEW_MODULE_SLOC = 10
 	__MIN_SLOC_DELTA = 30
 	__STRUCT_TOKEN_PATS = (
@@ -63,15 +66,16 @@ class TriggerClassifier:
 		TriggerClassifier.__append_scale_reasons(reasons, added_sloc, changed_prod_files)
 		return (reasons, added_classes, added_cross, added_sloc)
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
 	# @used-by :meth:`TriggerClassifier.classify_markdown()`
 	@staticmethod
-	def __collect_markdown_reasons(prose: str, has_flag: bool, arch_hits: list[str], m_hits: list[str], all_hits: list[str], is_parent_issue: bool) -> list[str]:
+	def __collect_markdown_reasons(prose: str, has_flag: bool, arch_hits: list[str], m_trig: bool, all_hits: list[str], is_parent_issue: bool) -> list[str]:
 		reasons: list[str] = []
 		if has_flag:
 			reasons.append('explicit_architecture_change_flag')
 		if 1 <= len(arch_hits):
 			reasons.append('architecture_section_with_components')
-		if 2 <= len(m_hits):
+		if m_trig:
 			reasons.append('method_proposal_with_software_components')
 		if is_parent_issue and (not reasons) and bool(TriggerClassifier.__DESIGN_VERB_RE.search(prose)) and 3 <= len(all_hits):
 			reasons.append('structural_parent_issue_proposal')
@@ -134,7 +138,7 @@ class TriggerClassifier:
 	def __scan_signals(text: str) -> list[str]:
 		return [label for label, pat in TriggerClassifier.__STRUCT_TOKEN_PATS if pat.search(text)] if text else []
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-	# @used-by :meth:`TriggerClassifier.classify_markdown()`
+	# @used-by :meth:`TriggerClassifier.normalize_markdown_prose()`
 	@staticmethod
 	def __strip_external_uris(prose: str, workspace_root: Path | None) -> str:
 		if None is workspace_root:
@@ -162,6 +166,7 @@ class TriggerClassifier:
 			r = {'triggered': bool(reasons), 'reasons': reasons, 'added_classes': added_classes, 'added_cross_imports': added_cross, 'added_sloc': added_sloc, 'symbols': sorted(new_sym['classes'] | new_sym['functions'])}
 		return r
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
 	# @used-by :func:`agent_tools.arch.triggers.classify_markdown_arch_trigger()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.evaluate_response()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__ancestor_slice_triggers()`
@@ -172,15 +177,21 @@ class TriggerClassifier:
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_host_os_audit_does_not_trigger_arch_or_turn_auditor_while_real_repo_defects_still_do()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_trigger_classifier_code_file_prefix_and_uri_matrix()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_trigger_classifier_preserves_signals_for_headingless_slices_and_non_m_subsections()`
+	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_genuine_arch_proposals_stay_significant_and_cached_across_prose_edits()`
+	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_non_architectural_readonly_m_responses_do_not_trigger_significant()`
+	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`
+	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r2_f1_f2_f3_f4_op_nouns_bridges_bold_m_uri_and_list_m11()`
+	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r3_f1_f2_f3_f4_newline_overlap_emphasis_and_update_verbs()`
 	@staticmethod
 	def classify_markdown(text: str, *, is_issue: bool=False, is_parent_issue: bool=False, workspace_root: Path | None=None) -> dict:
-		prose = TriggerClassifier.__strip_external_uris(TriggerClassifier.__FENCE_RE.sub('', text or ''), workspace_root)
+		prose = TriggerClassifier.normalize_markdown_prose(text, workspace_root)
 		has_flag = '"architecture_change"' in (text or '')
 		arch_hits = TriggerClassifier.__scan_signals(dfh_extract_markdown_sections(prose, TriggerClassifier.__ARCH_HEADING_RE))
-		m_hits = TriggerClassifier.__scan_signals(dfh_extract_markdown_sections(prose, TriggerClassifier.__M_HEADING_RE))
+		m_sections = dfh_extract_markdown_section_list(prose, TriggerClassifier.__M_HEADING_RE)
+		m_trig, m_sig = MarkdownArchProposalSpecification.evaluate_sections(m_sections, TriggerClassifier.__scan_signals, is_issue=is_issue)
 		all_hits = TriggerClassifier.__scan_signals(prose)
-		reasons = TriggerClassifier.__collect_markdown_reasons(prose, has_flag, arch_hits, m_hits, all_hits, is_parent_issue)
-		significant = has_flag or (2 <= len(arch_hits)) or (3 <= len(m_hits)) or (is_issue and bool(reasons))
+		reasons = TriggerClassifier.__collect_markdown_reasons(prose, has_flag, arch_hits, m_trig, all_hits, is_parent_issue)
+		significant = has_flag or (2 <= len(arch_hits)) or m_sig or (is_issue and bool(reasons))
 		return {'triggered': bool(reasons), 'significant': bool(reasons and significant), 'reasons': reasons, 'signals': all_hits}
 	# @used-by :func:`agent_tools.arch.triggers.extract_code_symbols()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__staged_code_entries()`
@@ -196,3 +207,9 @@ class TriggerClassifier:
 			txt = source or ''
 			r = {'classes': set(TriggerClassifier.__GENERIC_CLASS_RE.findall(txt)), 'interfaces': set(), 'functions': set(TriggerClassifier.__GENERIC_FUNC_RE.findall(txt)), 'imports': set(), 'cross_imports': set(), 'sloc': TriggerClassifier.__count_sloc(txt)}
 		return r
+	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__matches_unit_pred()`
+	# @used-by :meth:`TriggerClassifier.classify_markdown()`
+	@staticmethod
+	def normalize_markdown_prose(text: str, workspace_root: Path | None=None) -> str:
+		return TriggerClassifier.__strip_external_uris(TriggerClassifier.__FENCE_RE.sub('', text or ''), workspace_root)

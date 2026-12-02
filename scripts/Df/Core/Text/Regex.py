@@ -141,7 +141,7 @@ class Regex(O):
 	# @used-by :func:`Df.Harness.lib.journal_upgrade._execute_upgrade()`
 	# @used-by :func:`Df.Harness.lib.journal_upgrade._summarize_v2_buckets()`
 	# @used-by :func:`Df.Harness.lib.markdown.dfh_decode_file_uri()`
-	# @used-by :func:`Df.Harness.lib.markdown.dfh_extract_markdown_sections()`
+	# @used-by :func:`Df.Harness.lib.markdown.dfh_extract_markdown_section_list()`
 	# @used-by :func:`Df.Harness.lib.path_template._expand_braced_token()`
 	# @used-by :func:`Df.Harness.lib.path_template._split_path_root()`
 	# @used-by :func:`Df.Harness.lib.path_template.dfh_normalize_path_str()`

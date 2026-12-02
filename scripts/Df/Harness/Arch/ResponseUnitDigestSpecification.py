@@ -3,6 +3,7 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+from Df.Harness.Arch.MarkdownArchProposalSpecification import MarkdownArchProposalSpecification
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.SpecValidator import SpecValidator
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
@@ -16,7 +17,7 @@ import json
 import re
 _ARCH_HEAD_RE = re.compile(r'(?i)^#{1,6}\s+[^\n]*(?:\barchitecture\b|\btarget\s+architecture\b|\bsystem\s+design\b|\b\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440|\b\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0441\u0445\u0435\u043c\u0430)')
 _EMPTY_SHA = hashlib.sha256(b'').hexdigest()
-_M_HEAD_RE = re.compile(r'(?i)^#{1,6}\s+(?:M-(?:[A-Za-z]+-)*\d+)\b')
+_M_HEAD_RE = re.compile(r'(?i)^#{1,6}\s+(?:\*\*|__)?M-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])')
 class ResponseUnitDigestSpecification:
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
@@ -68,17 +69,15 @@ class ResponseUnitDigestSpecification:
 			leaf_units.append(ResponseUnitDigestSpecification.__make_unit(tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), u_text))
 			r = True
 		else:
-			child_sol = in_sol or (id(node) in tree_ctx['sol_containers'])
+			is_m = bool(_M_HEAD_RE.match(node.raw_line.strip()))
+			child_sol = False if is_m else (in_sol or (id(node) in tree_ctx['sol_containers']))
 			child_arch = in_arch or ((id(node) not in tree_ctx['containers']) and bool(_ARCH_HEAD_RE.match(node.raw_line.strip())))
-			has_cand = False
-			for child in node.children:
-				if ResponseUnitDigestSpecification.__collect_tree(child, tree_ctx, leaf_units, ancestor_slices, in_sol=child_sol, in_arch=child_arch):
-					has_cand = True
+			has_cand = any([ResponseUnitDigestSpecification.__collect_tree(ch, tree_ctx, leaf_units, ancestor_slices, in_sol=child_sol, in_arch=child_arch) for ch in node.children])
 			if has_cand:
 				ResponseUnitDigestSpecification.__record_ancestor_slice(node, tree_ctx, leaf_units, ancestor_slices)
 				r = True
 			else:
-				r = ResponseUnitDigestSpecification.__matches_unit_pred(u_text, in_sol=in_sol, in_arch=in_arch, workspace_root=tree_ctx.get('workspace_root'))
+				r = ResponseUnitDigestSpecification.__matches_unit_pred(u_text, in_sol=in_sol, in_arch=in_arch, is_m=is_m, workspace_root=tree_ctx.get('workspace_root'))
 				if r:
 					leaf_units.append(ResponseUnitDigestSpecification.__make_unit(tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), u_text))
 		return r
@@ -101,7 +100,7 @@ class ResponseUnitDigestSpecification:
 		is_m = bool(_M_HEAD_RE.match(raw_s))
 		has_m_desc = any((bool(_M_HEAD_RE.match(d.raw_line.strip())) for d in node.iter_descendants()))
 		is_arch_atomic = (id(node) not in containers) and bool(_ARCH_HEAD_RE.match(raw_s)) and (not has_m_desc)
-		return (is_m or is_arch_atomic) and ResponseUnitDigestSpecification.__matches_unit_pred(u_text, in_sol=in_sol, in_arch=in_arch, workspace_root=workspace_root)
+		return (is_m or is_arch_atomic) and ResponseUnitDigestSpecification.__matches_unit_pred(u_text, in_sol=in_sol, in_arch=in_arch, is_m=is_m, workspace_root=workspace_root)
 	# @used-by :meth:`ResponseUnitDigestSpecification.__matches_unit_pred()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.extract_units()`
 	@staticmethod
@@ -129,15 +128,22 @@ class ResponseUnitDigestSpecification:
 	@staticmethod
 	def __make_unit(ctx_sha: str, u_text: str) -> dict[str, str]:
 		return {'arch_unit_sha256': hashlib.sha256(u_text.encode('utf-8')).hexdigest(), 'problem_context_sha256': ctx_sha}
+	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
 	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.__is_atomic_unit()`
 	@staticmethod
-	def __matches_unit_pred(text: str, *, in_sol: bool, in_arch: bool, workspace_root: Path | None=None) -> bool:
+	def __matches_unit_pred(text: str, *, in_sol: bool, in_arch: bool, is_m: bool=False, workspace_root: Path | None=None) -> bool:
 		if ResponseUnitDigestSpecification.__is_candidate(text, workspace_root=workspace_root):
 			r = True
-		elif in_arch or in_sol:
-			hits = len(TriggerClassifier.classify_markdown(text, workspace_root=workspace_root)['signals'])
-			r = (1 <= hits) if in_arch else (2 <= hits)
+		elif in_arch or in_sol or is_m:
+			sigs = TriggerClassifier.classify_markdown(text, workspace_root=workspace_root)['signals']
+			if in_arch:
+				r = 1 <= len(sigs)
+			elif is_m:
+				norm_txt = TriggerClassifier.normalize_markdown_prose(text, workspace_root)
+				r = bool(sigs) and MarkdownArchProposalSpecification().is_satisfied_by(norm_txt, sigs)
+			else:
+				r = 2 <= len(sigs)
 		else:
 			r = False
 		return r
@@ -173,6 +179,9 @@ class ResponseUnitDigestSpecification:
 	# @used-by :meth:`ResponseUnitDigestSpecification.__approved_pairs()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.is_satisfied_by()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_response_unit_digest_ignores_external_host_os_section_with_workspace_root()`
+	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_genuine_arch_proposals_stay_significant_and_cached_across_prose_edits()`
+	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`
+	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r2_f1_f2_f3_f4_op_nouns_bridges_bold_m_uri_and_list_m11()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_legacy_flat_doc5_and_non_chimera_lazy_package_extraction()`
 	@staticmethod
 	def extract_units(response_text: str, *, workspace_root: Path | None=None) -> dict[str, Any]:

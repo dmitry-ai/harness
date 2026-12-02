@@ -54,24 +54,31 @@ def dfh_display_address(href: str, *, trim_fn=None) -> str:
 	if value.port and value.port != {'http': 80, 'https': 443}.get(value.scheme):
 		host += ':' + str(value.port)
 	return host + value.path + ('?' + value.query if value.query else '') + ('#' + value.fragment if value.fragment else '')
-# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
+# @used-by :func:`dfh_extract_markdown_sections()`
 # @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.classify_markdown()`
-# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__extract_diagnostic_sections()`
-def dfh_extract_markdown_sections(prose: str, marker_re: re.Pattern[str]) -> str:
-	kept: list[str] = []
+def dfh_extract_markdown_section_list(prose: str, marker_re: re.Pattern[str]) -> list[str]:
+	sections: list[list[str]] = []
 	active_lvl = 0
 	for line in (prose or '').splitlines():
 		m_hd = _HEADING_LVL_RE.match(line)
 		lvl = len(m_hd.group(1)) if m_hd else 0
-		if marker_re.search(line):
+		if 1 <= active_lvl <= 6 and 0 == lvl:
+			sections[-1].append(line)
+		elif marker_re.search(line):
 			active_lvl = lvl or 7
-			kept.append(line)
+			sections.append([line])
 		elif active_lvl:
 			if lvl and lvl <= active_lvl:
 				active_lvl = 0
 			else:
-				kept.append(line)
-	return '\n'.join(kept)
+				sections[-1].append(line)
+	return ['\n'.join(chunk) for chunk in sections]
+# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.classify_markdown()`
+# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__extract_diagnostic_sections()`
+def dfh_extract_markdown_sections(prose: str, marker_re: re.Pattern[str]) -> str:
+	return '\n'.join(dfh_extract_markdown_section_list(prose, marker_re))
 # @used-by :func:`agent_tools.markdown_links.inline_links()`
 # @used-by :meth:`Df.Harness.Text.Article.LinkStyleAuditor.LinkStyleAuditor.__check_inline_labels()`
 # @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
