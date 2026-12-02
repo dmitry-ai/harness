@@ -8,12 +8,14 @@ import re
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 class Doc5RequirementChecker:
-	_EXCLUDED_CLI_RE = re.compile(r'\b(?:pytest|unittest|run-tests|test-watchdog|perf-profile-tests|tdd-check|issue-first-check|analysis-check|rules-audit|collect|collect-http|collect-browser|xref-check|git-read)\b', re.IGNORECASE)
+	# 2026-12-02 "Exclude arch-check from Doc5RequirementChecker CLI failure escalation": https://github.com/dmitry-ai/harness/issues/517
+	_EXCLUDED_CLI_RE = re.compile(r'\b(?:pytest|unittest|run-tests|test-watchdog|perf-profile-tests|tdd-check|issue-first-check|analysis-check|arch-check|rules-audit|collect|collect-http|collect-browser|xref-check|git-read)\b', re.IGNORECASE)
 	_HARNESS_CLI_RE = re.compile(r'(?:harness|upwork_project|df_github_issue|validate_step)\.py', re.IGNORECASE)
 	# @used-by :func:`agent_tools.doc5_context.turn_requires_doc5_problem_analysis()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ContextDetector.Doc5ContextDetector.__requires_doc5()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__resolve_checker()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
+	# @used-by :meth:`test_doc5_arch_check_exclusion.Doc5ArchCheckExclusionTests.test_arch_check_excluded_while_answer_check_and_prepare_stay_tracked()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_doc5_requirement_checker_answer_check_prepare_failures_and_corpus_invariants()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_readonly_scratch_paths_foreign_cid_and_precedence_isolation()`
 	def __init__(self, turn_context: dict | None) -> None:
@@ -171,6 +173,7 @@ class Doc5RequirementChecker:
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ContextDetector.Doc5ContextDetector.__requires_doc5()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__resolve_checker()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
+	# @used-by :meth:`test_doc5_arch_check_exclusion.Doc5ArchCheckExclusionTests.test_arch_check_excluded_while_answer_check_and_prepare_stay_tracked()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_doc5_requirement_checker_answer_check_prepare_failures_and_corpus_invariants()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_readonly_scratch_paths_foreign_cid_and_precedence_isolation()`
 	def is_required(self) -> bool:

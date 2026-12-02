@@ -600,6 +600,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_diff_executability_telemetry`
 	# @used-by :mod:`test_diff_executability`
 	# @used-by :mod:`test_dirty_diff_issue_scope`
+	# @used-by :mod:`test_doc5_arch_check_exclusion`
 	# @used-by :mod:`test_doc5_context_trigger`
 	# @used-by :mod:`test_doc5_golden_feature_turn`
 	# @used-by :mod:`test_doc5_replay_audit`
