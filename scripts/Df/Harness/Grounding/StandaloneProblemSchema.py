@@ -10,6 +10,7 @@ _NUM_SEC_RE = re.compile(r'^([0-4])\.?(?:\s+(.*))?$')
 # @used-by :meth:`Df.Harness.Grounding.ProblemTrackAuditor.ProblemTrackAuditor.extract_blocks()`
 # @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.audit()`
 class StandaloneProblemSchema:
+	# @used-by :func:`Df.Harness.lib.blocked_report_ops._extract_doc5_issue_urls()`
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._is_doc5_blocker_analysis()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__build_doc5_context()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
@@ -85,6 +86,7 @@ class StandaloneProblemSchema:
 		for snode in sol_nodes:
 			node_map['containers'].add(id(snode))
 			node_map['sol_containers'].add(id(snode))
+	# @used-by :func:`Df.Harness.lib.blocked_report_ops._extract_doc5_issue_urls()`
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._is_doc5_blocker_analysis()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemTrackAuditor.ProblemTrackAuditor.extract_blocks()`

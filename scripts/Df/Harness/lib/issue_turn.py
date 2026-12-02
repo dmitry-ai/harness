@@ -20,21 +20,24 @@ def _active_turn_has_child(repo: str, num: int, turn: dict[str, Any] | None, tur
 	items.extend(dfh_active_turn_state_issues(turn, turn_state, root=root, active_cid=active_cid))
 	return any((str(it.get('repo') or '').strip().lower() == r_low and it.get('parent_number') == p_int and it.get('number') != p_int for it in items))
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 # @used-by :func:`_scan_temp_children()`
 # @used-by :func:`dfh_issue_evidence_files()`
-def _evidence_roots(rt: Path) -> list[Path]:
+def _evidence_roots(rt: Path, *, include_global: bool=True) -> list[Path]:
 	from agent_tools.path_registry import project_paths, store_path
 	in_temp = dfh_is_temp_path(rt)
-	cands = [rt / '_/\ua616/KB/Evidence/GitHub', rt / '\ua616/KB/Evidence/GitHub']
+	cands: list[Path] = [rt / '_/\ua616/KB/Evidence/GitHub', rt / '\ua616/KB/Evidence/GitHub']
 	try:
-		ev_dir = project_paths(rt).evidence_dir / 'GitHub'
+		pp = project_paths(rt)
+		ev_dir = pp.evidence_dir / 'GitHub'
 		if ((not in_temp) or dfh_is_temp_path(ev_dir)) and ev_dir not in cands:
 			cands.insert(0, ev_dir)
+		cands.extend(_repo_evidence_roots(rt, pp, in_temp))
 	except (OSError, ValueError):
-		pass
-	if not in_temp:
+		cands.extend(_repo_evidence_roots(rt, None, in_temp))
+	if include_global and (not in_temp):
 		cands.append(store_path('github_evidence_dir'))
-	return cands
+	return list(dict.fromkeys((c.resolve() for c in cands)))
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 # @used-by :func:`_scan_temp_children()`
 def _file_matches_parent(ifile: Path, repo: str, parent_num: int) -> bool:
@@ -93,6 +96,17 @@ def _parse_trace_json(iss_obj: dict[str, Any] | None) -> dict[str, Any] | None:
 			if isinstance(parsed, dict) and isinstance(parsed.get('Trace'), dict):
 				r = parsed['Trace']
 	return r
+# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
+# @used-by :func:`_evidence_roots()`
+def _repo_evidence_roots(rt: Path, pp: Any, in_temp: bool) -> list[Path]:
+	from Df.Harness.Issue.RepoLocator import V2_CODE_RELS
+	bases: list[Path] = [rt / 'code', *(rt / rel for rel in V2_CODE_RELS)]
+	if None is not pp:
+		for repo in getattr(pp, 'code_repos', ()) or ():
+			rp = Path(repo).resolve()
+			if (not in_temp) or dfh_is_temp_path(rp):
+				bases.append(rp)
+	return [b / rel for b in bases for rel in ('\ua616/KB/Evidence/GitHub', '_/\ua616/KB/Evidence/GitHub')]
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 # @used-by :func:`dfh_has_tracked_children()`
 def _scan_temp_children(root: Path, repo: str, num: int) -> bool:
@@ -155,6 +169,7 @@ def dfh_has_tracked_children(root: Path | None, repo: str, num: int | None, turn
 	return r
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 # @used-by :func:`_evidence_roots()`
+# @used-by :func:`_repo_evidence_roots()`
 # @used-by :func:`dfh_has_tracked_children()`
 # @used-by :func:`dfh_resolve_issue_state()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.is_temp_path()`
@@ -175,14 +190,15 @@ def dfh_issue_created_at(iss_obj: dict[str, Any] | None, state_item: dict[str, A
 		raw = state_item.get('created_at') or state_item.get('recorded_at') or state_item.get('updated_at')
 	return TimestampFormatter.parse_timestamp(raw)
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__is_eligible_post_failure_parent()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.find_evidence_files()`
 # @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_readonly_scratch_paths_foreign_cid_and_precedence_isolation()`
-def dfh_issue_evidence_files(root: Path | str | None, repo_slug: str, issue_num: int | None) -> list[Path]:
+def dfh_issue_evidence_files(root: Path | str | None, repo_slug: str, issue_num: int | None, *, include_global: bool=True) -> list[Path]:
 	ev_files: list[Path] = []
 	if None is not root and str(root).strip() and None is not issue_num:
 		safe_repo, fname = (repo_slug.replace('/', '__'), f'issue-{int(issue_num)}.json')
-		for base_gh in _evidence_roots(Path(root).resolve()):
+		for base_gh in _evidence_roots(Path(root).resolve(), include_global=include_global):
 			p = (base_gh / safe_repo / fname).resolve()
 			if p.is_file() and p not in ev_files:
 				ev_files.append(p)

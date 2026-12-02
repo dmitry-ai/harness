@@ -12,6 +12,7 @@ _HEADING_RE = re.compile(r'^(#{1,6})\s+(.+?)\s*$')
 # @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__collect_candidates()`
 # @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.audit()`
 class HeadingTreeParser:
+	# @used-by :func:`Df.Harness.lib.blocked_report_ops._extract_doc5_issue_urls()`
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._is_doc5_blocker_analysis()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.extract_units()`
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
@@ -32,6 +33,7 @@ class HeadingTreeParser:
 			out.append(node)
 			out.extend(node.iter_descendants())
 		return out
+	# @used-by :func:`Df.Harness.lib.blocked_report_ops._extract_doc5_issue_urls()`
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._is_doc5_blocker_analysis()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.extract_units()`
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`

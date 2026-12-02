@@ -513,6 +513,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_ask_question_pre_tool_gate`
 	# @used-by :mod:`test_atomic_prepare_and_narrowed_reconcile_m7`
 	# @used-by :mod:`test_background_wait_and_tdd_inheritance`
+	# @used-by :mod:`test_blocked_report_code_workspace`
 	# @used-by :mod:`test_blocked_report_hygiene_and_doc5_m2`
 	# @used-by :mod:`test_blocked_report_m2`
 	# @used-by :mod:`test_bounded_foreign_sync`
@@ -911,6 +912,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__candidate_recipe_dirs()`
 	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.record_exemption()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.turn_receipt_dirs()`
+	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_allows_4track_doc5_with_local_open_parent_issue_and_e2e_prepare()`
 	# @used-by :meth:`test_blocked_report_hygiene_and_doc5_m2.BlockedReportHygieneAndDoc5M2Tests.test_blocked_report_records_journal_despite_hygiene_failures_and_allows_doc5()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`

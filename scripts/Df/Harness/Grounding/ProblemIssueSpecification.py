@@ -223,14 +223,16 @@ class ProblemIssueSpecification:
 				if url:
 					out.add(url.rstrip('/').lower())
 		return out
+	# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_has_recorded_hook_issue()`
 	# @used-by :meth:`ProblemIssueSpecification.__check_evidence()`
 	# @used-by :meth:`ProblemIssueSpecification.__omitted_defect_url()`
 	# @used-by :meth:`ProblemIssueSpecification.is_valid_open_parent_issue()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_mixed_schema_edge_cases_and_tempdir_isolation()`
 	@classmethod
-	def find_evidence_files(cls, root: Path | str | None, repo_slug: str, issue_num: int) -> list[Path]:
-		return dfh_issue_evidence_files(root, repo_slug, issue_num)
+	def find_evidence_files(cls, root: Path | str | None, repo_slug: str, issue_num: int, *, include_global: bool=True) -> list[Path]:
+		return dfh_issue_evidence_files(root, repo_slug, issue_num, include_global=include_global)
+	# @used-by :func:`Df.Harness.lib.blocked_report_ops._code_workspace_blocked_issue()`
 	# @used-by :meth:`ProblemIssueSpecification.__check_null_policy()`
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	@classmethod
@@ -240,13 +242,16 @@ class ProblemIssueSpecification:
 	@staticmethod
 	def is_temp_path(path: Path | str | None) -> bool:
 		return dfh_is_temp_path(path)
+	# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
+	# @used-by :func:`Df.Harness.lib.blocked_report_ops._has_local_open_parent_issue()`
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_has_recorded_hook_issue()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__has_workspace_parent_issue()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_problem_issue_specification_rejects_duplicate_closed_child_unverified_null_and_foreign_issues()`
 	@classmethod
-	def is_valid_open_parent_issue(cls, root: Path | str | None, repo_slug: str, issue_num: int) -> bool:
-		rec = dfh_load_issue_record(cls.find_evidence_files(root, repo_slug, int(issue_num)))
+	def is_valid_open_parent_issue(cls, root: Path | str | None, repo_slug: str, issue_num: int, *, include_global: bool=True) -> bool:
+		rec = dfh_load_issue_record(cls.find_evidence_files(root, repo_slug, int(issue_num), include_global=include_global))
 		return None is not rec and 'open' == str(rec.get('state') or '').strip().lower() and (None is dfh_issue_parent_num(rec, repo_slug, int(issue_num)))
+	# @used-by :func:`Df.Harness.lib.blocked_report_ops._has_local_open_parent_issue()`
 	# @used-by :meth:`ProblemIssueSpecification.__check_one_issue()`
 	# @used-by :meth:`ProblemIssueSpecification.__omitted_defect_url()`
 	@staticmethod
