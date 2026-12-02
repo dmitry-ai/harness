@@ -19,6 +19,8 @@ SCATTER_BANNER_LINES = (SCATTER_BANNER_BORDER, SCATTER_BANNER_LINE, SCATTER_BANN
 SCATTER_BANNER = '\n'.join(SCATTER_BANNER_LINES)
 TECHNICAL_SPAN_RE = re.compile('^(?:/dev/[A-Za-z0-9/_-]+|[a-z][a-z0-9_]{3,}:\\d{3,}|[A-Za-z][A-Za-z0-9_.-]+\\s+\\d+\\.\\d+(?:\\.\\d+)*(?:-[A-Za-z0-9._-]+)?|#?31\\d{6,8}|[0-9]{5}[0-9A-Z]|order_id/\\d+)$')
 TIER2_NUMERIC_DOMAIN_RE = re.compile('(?i)\\b(?:mem_total|vcpu|cpus|swap_total|swap|\\u0441\\u0432\\u043e\\u043f|worker\\w*|\\u0432\\u043e\\u0440\\u043a\\u0435\\u0440\\w*|load\\s+average|ram|\\u043e\\u0437\\u0443|\\u044f\\u0434(?:\\u0435\\u0440|\\u0440\\u0430)|plan\\s+(?:xs|s|m|l|xl|xxl)|m[1-9]|gb|gib|\\u0433\\u0431|mb|mib|\\u043c\\u0431)\\b')
+# 2026-12-03 "Fix LocalSourceAuditor numeric grounding and add cross-gate regression tests": https://github.com/dmitry-ai/harness/issues/526
+_BARE_ISSUE_REF_RE = re.compile(r'(?i)(?P<keep>\b(?:invoice|order|case|ticket|receipt|transaction|payment|account|bill|refund|shipment|tracking|message|\u0437\u0430\u043a\u0430\u0437\w*|\u0441\u0447[\u0435\u0451]\u0442\w*|\u0438\u043d\u0432\u043e\u0439\u0441\w*|\u0442\u0438\u043a\u0435\u0442\w*|\u043a\u0435\u0439\u0441\w*)\s+)?(?<!\w)#\d{1,5}\b')
 _READ_ONLY_GROUNDING: ContextVar[bool] = ContextVar('harness_read_only_grounding', default=False)
 _TEST_SUMMARY_RES = (
 	re.compile(r'(?i)\bRan\s+\d+(?:,\d{3})*\s+tests?(?:\s+in\s+\d+(?:\.\d+)?\s*m?s)?\b'),
@@ -81,7 +83,7 @@ def dfh_clean_line_for_number_grounding(sline: str, *, is_ticket: bool=False) ->
 	cleaned = re.sub(r'(?i)\b(?:line|lines|\u0441\u0442\u0440\u043e\u043a\w*)\s+\d+(?:\s*[\u2013\u2014-]\s*\d+)?', ' ', cleaned)
 	if not is_ticket:
 		# 2026-12-03 "Fix LocalSourceAuditor numeric grounding and add cross-gate regression tests": https://github.com/dmitry-ai/harness/issues/526
-		cleaned = re.sub(r'(?<!\w)#(?!31\d{6,8}\b)\d+\b', ' ', cleaned)
+		cleaned = _BARE_ISSUE_REF_RE.sub(lambda m: m.group(0) if m.group('keep') else ' ', cleaned)
 		for pat in _TEST_SUMMARY_RES:
 			cleaned = pat.sub(' ', cleaned)
 	return cleaned

@@ -81,6 +81,8 @@ class CrossGateReadOnlyAndLiteRegressionsTests(unittest.TestCase):
 		self.assertNotIn('512', cleaned_prose)
 		self.assertNotIn('505', cleaned_prose)
 		self.assertIn('31001234', cleaned_prose)
+		cleaned_inv = dfh_clean_line_for_number_grounding('In [source.md](source.md) invoice `#5697111` and invoice `#4901` charged `$425.00`.', is_ticket=False)
+		self.assertTrue('5697111' in cleaned_inv and '4901' in cleaned_inv, cleaned_inv)
 		cleaned_ticket = dfh_clean_line_for_number_grounding('Ticket #512 references order #31001234.', is_ticket=True)
 		self.assertIn('512', cleaned_ticket)
 		self.assertIn('31001234', cleaned_ticket)
