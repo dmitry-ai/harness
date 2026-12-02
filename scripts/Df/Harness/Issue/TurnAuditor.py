@@ -13,6 +13,8 @@ from Df.Harness.Issue.ParityAuditor import ParityAuditor
 from Df.Harness.Issue.ReadCache import ReadCache
 from Df.Harness.Issue.RepoLocator import V2_CODE_RELS
 from Df.Harness.Issue.ScopeCompletenessChecker import ScopeCompletenessChecker
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+from Df.Harness.Issue.TurnIssueDisclosureSpecification import TurnIssueDisclosureSpecification
 from Df.Harness.lib.issue_turn import dfh_extract_implemented_m_roots, dfh_filter_turn_state_items, dfh_merge_turn_issue_item, dfh_verify_multi_subtask_counts
 from Df.Harness.lib.shell import ISSUE_LINKED_CODE_SUFFIXES, dfh_extract_comment_issue_urls, dfh_extract_issue_urls, dfh_parse_issue_url
 import json
@@ -29,6 +31,7 @@ class TurnAuditor:
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_parity_and_scope_completeness()`
 	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_turn_auditor_enforces_mixed_turn_problem_filing_without_false_positive_on_plain_code_turn()`
+	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
 	def __init__(self, root: Path, turn: dict, turn_state: dict | None=None, response=None, *, workspace: EvidenceWorkspace | None=None, linter: Linter | None=None) -> None:
 		self.root, self.turn, self.turn_state, self.response = (Path(root).resolve(), turn, turn_state, response)
 		self.workspace = workspace if None is not workspace else EvidenceWorkspace()
@@ -258,6 +261,7 @@ class TurnAuditor:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_turn_auditor_scope_completeness_and_turn_scope_resolver()`
 	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_turn_auditor_enforces_mixed_turn_problem_filing_without_false_positive_on_plain_code_turn()`
+	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
 	def audit(self) -> dict:
 		required_by_repo, repo_by_url = self.__collect_repos_and_issues()
 		committed_by_repo: dict[Path, set[str]] = {}
@@ -268,6 +272,8 @@ class TurnAuditor:
 			self.__verify_required_repo_issues(code_repo, req_set)
 		sim_status = ParityAuditor(self.root, self.repo_touched, self.turn_issues, self.turn_state, self.candidate_repos, self.violations).audit()
 		self.__check_turn_issue_evidence(repo_by_url)
+		# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+		self.violations.extend(TurnIssueDisclosureSpecification(self.turn_issues, self.response, root=self.root, candidate_repos=self.candidate_repos).validate())
 		self.check_multi_subtask_decomposition(committed_by_repo, required_by_repo)
 		return {'verified': not self.violations, 'touched_repos': {str(k): sorted(v) for k, v in self.repo_touched.items()}, 'issues': self.checked_issues, 'similar_projects': sim_status, 'violations': self.violations, 'warnings': self.warnings, **({'deferred_children': getattr(self, 'deferred_children', [])} if getattr(self, 'deferred_children', None) else {})}
 	# 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382

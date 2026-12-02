@@ -1,12 +1,46 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from typing import Any
 from Df.Harness.lib.shell import dfh_parse_issue_url
+import json
 import re
+import tempfile
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 _DEFERRED_HEADING_RE = re.compile('(?i)\\b(?:\\u043e\\u0442\\u043b\\u043e\\u0436\\u0435\\u043d\\w*|\\u043d\\u0435\\s+\\u0440\\u0435\\u0430\\u043b\\u0438\\u0437\\w*|\\u043d\\u0435\\s+\\u0437\\u0430\\u0442\\u0440\\u043e\\u043d\\u0443\\u0442\\w*|\\u043f\\u0440\\u043e\\u043f\\u0443\\u0449\\u0435\\u043d\\w*|deferred|skipped|excluded|out\\s+of\\s+scope|not\\s+implemented)\\b')
 _DEFERRED_LINE_RE = re.compile('(?i)\\b(?:\\u043d\\u0435\\s+\\u0440\\u0435\\u0430\\u043b\\u0438\\u0437\\w*|\\u043e\\u0442\\u043b\\u043e\\u0436\\u0435\\u043d\\w*|deferred|skipped|excluded|not\\s+implemented)\\b')
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+_JSON_FENCE_RE = re.compile(r'```json[ \t]*\r?\n([\s\S]*?)\r?\n```')
 _M_SUBTASK_ITEM_RE = re.compile('^(?:\\s*#{1,6}\\s+(?:\\d+(?:\\.\\d+)*\\.?\\s*)?|\\s*(?:[-*+]|\\d+[.)])\\s+)(?:\\*\\*|__|`|\\u00ab|"|\\\')*(?:(?i:implement|fix|add|enforce|update|resolve|subtask|method|\\u0440\\u0435\\u0430\\u043b\\u0438\\u0437\\u043e\\u0432\\u0430\\u0442\\u044c|\\u0438\\u0441\\u043f\\u0440\\u0430\\u0432\\u0438\\u0442\\u044c|\\u0434\\u043e\\u0431\\u0430\\u0432\\u0438\\u0442\\u044c|\\u043f\\u043e\\u0434\\u0437\\u0430\\u0434\\u0430\\u0447\\u0430|\\u043c\\u0435\\u0442\\u043e\\u0434)\\s+)?(?:\\*\\*|__|`|\\u00ab|"|\\\')*(?P<mid>M-(?:[A-Za-z]+-)*\\d+)[A-Za-z]?\\b')
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :func:`dfh_has_tracked_children()`
+def _active_turn_has_child(repo: str, num: int, turn: dict[str, Any] | None, turn_state: dict[str, Any] | None, root: Path | None, active_cid: str) -> bool:
+	r_low, p_int = (repo.lower(), int(num))
+	items = [a for a in ((turn or {}).get('issue_actions') or ()) if isinstance(a, dict)]
+	items.extend(dfh_active_turn_state_issues(turn, turn_state, root=root, active_cid=active_cid))
+	return any((str(it.get('repo') or '').strip().lower() == r_low and it.get('parent_number') == p_int and it.get('number') != p_int for it in items))
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :func:`_scan_temp_children()`
+# @used-by :func:`dfh_issue_evidence_files()`
+def _evidence_roots(rt: Path) -> list[Path]:
+	from agent_tools.path_registry import project_paths, store_path
+	in_temp = dfh_is_temp_path(rt)
+	cands = [rt / '_/\ua616/KB/Evidence/GitHub', rt / '\ua616/KB/Evidence/GitHub']
+	try:
+		ev_dir = project_paths(rt).evidence_dir / 'GitHub'
+		if ((not in_temp) or dfh_is_temp_path(ev_dir)) and ev_dir not in cands:
+			cands.insert(0, ev_dir)
+	except (OSError, ValueError):
+		pass
+	if not in_temp:
+		cands.append(store_path('github_evidence_dir'))
+	return cands
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :func:`_scan_temp_children()`
+def _file_matches_parent(ifile: Path, repo: str, parent_num: int) -> bool:
+	iss_obj = dfh_load_issue_record([ifile])
+	c_num = (iss_obj.get('number') or iss_obj.get('issue_number')) if isinstance(iss_obj, dict) else None
+	return int is type(c_num) and c_num != parent_num and dfh_issue_parent_num(iss_obj, repo, c_num) == parent_num
 # @used-by :func:`dfh_filter_turn_state_items()`
 def _item_belongs_to_turn(item: dict, ts_cid_low: str, ts_plat: str, native_urls: set[str], has_competing_open_turns: bool) -> bool:
 	rec_cid = str(item.get('recorded_conversation_id') or '').strip().lower()
@@ -24,6 +58,16 @@ def _item_belongs_to_turn(item: dict, ts_cid_low: str, ts_plat: str, native_urls
 	else:
 		r = (not native_urls) or (u_item in native_urls)
 	return r
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :func:`dfh_active_turn_state_issues()`
+def _native_action_urls(turn: dict[str, Any] | None) -> set[str]:
+	out: set[str] = set()
+	for act in (turn or {}).get('issue_actions') or ():
+		if isinstance(act, dict):
+			url = str(act.get('url') or '').strip()
+			if url:
+				out.add(url)
+	return out
 # @used-by :func:`dfh_extract_implemented_m_roots()`
 def _next_skip_depth(line: str, skip_depth: int | None) -> int | None:
 	r = skip_depth
@@ -34,6 +78,40 @@ def _next_skip_depth(line: str, skip_depth: int | None) -> int | None:
 			r = d if None is skip_depth or d < skip_depth else skip_depth
 		elif None is not skip_depth and d <= skip_depth:
 			r = None
+	return r
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :func:`dfh_issue_trace_meta()`
+def _parse_trace_json(iss_obj: dict[str, Any] | None) -> dict[str, Any] | None:
+	r: dict[str, Any] | None = None
+	if isinstance(iss_obj, dict):
+		m = _JSON_FENCE_RE.search(str(iss_obj.get('body') or ''))
+		if None is not m:
+			try:
+				parsed = json.loads(m.group(1))
+			except ValueError:
+				parsed = None
+			if isinstance(parsed, dict) and isinstance(parsed.get('Trace'), dict):
+				r = parsed['Trace']
+	return r
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :func:`dfh_has_tracked_children()`
+def _scan_temp_children(root: Path, repo: str, num: int) -> bool:
+	safe_repo, p_int = (repo.replace('/', '__'), int(num))
+	return any((_file_matches_parent(ifile, repo, p_int) for base_gh in _evidence_roots(root.resolve()) if (base_gh / safe_repo).is_dir() for ifile in sorted((base_gh / safe_repo).glob('issue-*.json'))))
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :func:`_active_turn_has_child()`
+# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__collect_state_candidates()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__state_created_items()`
+def dfh_active_turn_state_issues(turn: dict[str, Any] | None, turn_state: dict[str, Any] | None, *, root: Path | None=None, active_cid: str='') -> list[dict[str, Any]]:
+	r: list[dict[str, Any]] = []
+	if isinstance(turn_state, dict):
+		gh_raw = turn_state.get('github_issues') or ()
+		gh_items = list(gh_raw.values()) if isinstance(gh_raw, dict) else list(gh_raw)
+		ts_cid = active_cid or str(turn_state.get('conversation_id') or '').strip()
+		ts_plat = str(turn_state.get('platform') or '').strip().lower()
+		from Df.Harness.Issue.CompetingTurnChecker import CompetingTurnChecker
+		competing = CompetingTurnChecker(root, ts_cid).has_competing() if None is not root else False
+		r = dfh_filter_turn_state_items(gh_items, ts_cid, ts_plat, _native_action_urls(turn), has_competing_open_turns=competing)
 	return r
 # @used-by :func:`agent_tools.issues.parity.extract_implemented_m_roots()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.check_multi_subtask_decomposition()`
@@ -52,12 +130,112 @@ def dfh_extract_implemented_m_roots(response: str) -> list[str]:
 					r.append(root_id)
 	return r
 # @used-by :func:`agent_tools.issues.parity.filter_turn_state_items()`
+# @used-by :func:`dfh_active_turn_state_issues()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.collect_turn_issues()`
 # @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
 def dfh_filter_turn_state_items(gh_items: list, ts_cid: str, ts_plat: str, native_urls: set[str], *, has_competing_open_turns: bool=False) -> list[dict]:
 	ts_cid_low = str(ts_cid or '').strip().lower()
 	ts_plat_low = str(ts_plat or '').strip().lower()
 	return [item for item in gh_items if isinstance(item, dict) and _item_belongs_to_turn(item, ts_cid_low, ts_plat_low, native_urls, has_competing_open_turns)]
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__is_eligible_post_failure_parent()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__is_open_own_defect_parent()`
+def dfh_has_tracked_children(root: Path | None, repo: str, num: int | None, turn: dict[str, Any] | None, turn_state: dict[str, Any] | None, *, active_cid: str='') -> bool:
+	if None is num:
+		r = False
+	elif _active_turn_has_child(repo, num, turn, turn_state, root, active_cid):
+		r = True
+	elif None is root:
+		r = False
+	elif dfh_is_temp_path(root):
+		r = _scan_temp_children(root, repo, num)
+	else:
+		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
+		r = bool(EvidenceWorkspace().find_tracked_child_issues(repo, num, project_root=root))
+	return r
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :func:`_evidence_roots()`
+# @used-by :func:`dfh_has_tracked_children()`
+# @used-by :func:`dfh_resolve_issue_state()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.is_temp_path()`
+def dfh_is_temp_path(path: Path | str | None) -> bool:
+	r = False
+	if None is not path and str(path).strip():
+		try:
+			r = Path(path).resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())
+		except (OSError, ValueError):
+			r = False
+	return r
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__matches_failure_anchor()`
+def dfh_issue_created_at(iss_obj: dict[str, Any] | None, state_item: dict[str, Any] | None=None) -> Any:
+	from Df.Harness.Meta.TimestampFormatter import TimestampFormatter
+	raw = iss_obj.get('created_at') if isinstance(iss_obj, dict) else None
+	if (not raw) and isinstance(state_item, dict):
+		raw = state_item.get('created_at') or state_item.get('recorded_at') or state_item.get('updated_at')
+	return TimestampFormatter.parse_timestamp(raw)
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__is_eligible_post_failure_parent()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.find_evidence_files()`
+# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_readonly_scratch_paths_foreign_cid_and_precedence_isolation()`
+def dfh_issue_evidence_files(root: Path | str | None, repo_slug: str, issue_num: int | None) -> list[Path]:
+	ev_files: list[Path] = []
+	if None is not root and str(root).strip() and None is not issue_num:
+		safe_repo, fname = (repo_slug.replace('/', '__'), f'issue-{int(issue_num)}.json')
+		for base_gh in _evidence_roots(Path(root).resolve()):
+			p = (base_gh / safe_repo / fname).resolve()
+			if p.is_file() and p not in ev_files:
+				ev_files.append(p)
+	return ev_files
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :func:`_file_matches_parent()`
+# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__is_eligible_post_failure_parent()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_evidence()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__is_open_own_defect_parent()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.is_valid_open_parent_issue()`
+def dfh_issue_parent_num(iss_obj: dict[str, Any] | None, repo_slug: str, issue_num: int | None) -> int | None:
+	r: int | None = None
+	if isinstance(iss_obj, dict) and None is not issue_num:
+		raw = iss_obj.get('parent_number')
+		if int is type(raw) and raw != int(issue_num):
+			r = raw
+		else:
+			from Df.Harness.Issue.Linter import Linter
+			cand = Linter.extract_parent_number(str(iss_obj.get('body') or ''), repo_slug)
+			r = cand if None is not cand and cand != int(issue_num) else None
+	return r
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__is_eligible_post_failure_parent()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_provenance()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__omitted_defect_url()`
+def dfh_issue_trace_meta(iss_obj: dict[str, Any] | None) -> tuple[str, int | None]:
+	trace = _parse_trace_json(iss_obj)
+	cid, step = ('', None)
+	if None is not trace:
+		cid = str(trace.get('Conversation ID') or '').strip()
+		turn_m = trace.get('Turn') if isinstance(trace.get('Turn'), dict) else None
+		raw_s = turn_m.get('Tool Step') if None is not turn_m else None
+		if int is type(raw_s):
+			step = raw_s
+	return (cid, step)
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :func:`_file_matches_parent()`
+# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__is_eligible_post_failure_parent()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_evidence()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__omitted_defect_url()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.is_valid_open_parent_issue()`
+def dfh_load_issue_record(paths: list[Path]) -> dict[str, Any] | None:
+	r: dict[str, Any] | None = None
+	for path in paths:
+		try:
+			data = json.loads(path.read_text(encoding='utf-8'))
+		except (OSError, ValueError):
+			continue
+		iss_obj = data.get('issue') if isinstance(data, dict) and isinstance(data.get('issue'), dict) else data
+		if isinstance(iss_obj, dict):
+			r = iss_obj
+			break
+	return r
 # @used-by :func:`agent_tools.issues.parity.merge_turn_issue_item()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.collect_turn_issues()`
 # @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
@@ -77,6 +255,17 @@ def dfh_merge_turn_issue_item(turn_issues: dict[str, dict], item: dict) -> None:
 		if isinstance(pnum, int) and pnum != num:
 			entry['parent_number'] = pnum
 		turn_issues[url] = entry
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__is_eligible_post_failure_parent()`
+def dfh_resolve_issue_state(root: Path | None, repo: str, num: int | None, iss_obj: dict[str, Any] | None, state_hint: str='') -> str:
+	if None is not root and None is not num and (not dfh_is_temp_path(root)):
+		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
+		r = EvidenceWorkspace.evidence_issue_state(root, repo, num) or state_hint or 'open'
+	elif isinstance(iss_obj, dict) and iss_obj.get('state'):
+		r = str(iss_obj['state']).strip().lower()
+	else:
+		r = state_hint or 'open'
+	return r
 # @used-by :func:`agent_tools.issues.parity.verify_multi_subtask_counts()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.check_multi_subtask_decomposition()`
 def dfh_verify_multi_subtask_counts(impl_m_roots: list[str], per_repo: list[tuple[Path, str, list[str]]], total_child_urls: int, violations: list[str]) -> None:
@@ -92,3 +281,24 @@ def dfh_verify_multi_subtask_counts(impl_m_roots: list[str], per_repo: list[tupl
 					violations.append(f'EXEC-5 violation: touched repository {slug} in multi-repository M-* implementation lacks a parent-linked committed child subtask issue (--parent <N>)')
 			if total_child_urls < len(impl_m_roots):
 				violations.append(f'EXEC-5 violation: response implements {len(impl_m_roots)} autonomous M-* subtasks ({joined_m}) across {len(per_repo)} repositories, which requires at least {len(impl_m_roots)} parent-linked committed child subtask issues in total, found {total_child_urls}')
+# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.is_required()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.workspace_repo_slugs()`
+def dfh_workspace_repo_slugs(root: Path | str | None) -> set[str]:
+	slugs: set[str] = set()
+	if None is not root and str(root).strip():
+		from Df.Harness.Issue.RepoLocator import RepoLocator, V2_CODE_RELS
+		from agent_tools.path_registry import project_paths
+		root_p = Path(root).resolve()
+		cands: list[Path] = [root_p, root_p / 'code', *(root_p / rel for rel in V2_CODE_RELS)]
+		try:
+			cands = [*project_paths(root_p).code_repos, *cands]
+		except (OSError, ValueError):
+			pass
+		locator = RepoLocator()
+		for cand in cands:
+			if (cand / '.git').exists():
+				slug = locator.origin_repo_slug(cand)
+				if slug:
+					slugs.add(slug.lower())
+	return slugs

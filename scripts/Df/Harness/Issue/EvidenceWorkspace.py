@@ -149,9 +149,11 @@ class EvidenceWorkspace:
 		if hm.is_file() and hm not in ev_files:
 			ev_files.append(hm)
 		return ev_files
+	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_resolve_issue_state()`
 	# @used-by :func:`agent_tools.issue_lifecycle.evidence_issue_state()`
 	# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.__flag_unclosed_parent()`
 	# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.find_open_deferred_children()`
+	# @used-by :meth:`Df.Harness.Issue.TurnIssueDisclosureSpecification.TurnIssueDisclosureSpecification.validate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	@staticmethod
 	def evidence_issue_state(root: Path, repo_slug: str, number: int, candidate_repos=()) -> str | None:
@@ -186,6 +188,7 @@ class EvidenceWorkspace:
 	@staticmethod
 	def find_local_code_repo(repo: str, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, *, repo_root: str | Path | None=None) -> Path | None:
 		return RepoLocator().find_local_code_repo(repo, project_root=project_root, source_files=source_files, repo_root=repo_root)
+	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_has_tracked_children()`
 	# @used-by :func:`agent_tools.github_issue.find_tracked_child_issues()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.verify()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`

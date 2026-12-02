@@ -15,6 +15,9 @@ class ProblemReportEvaluator:
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__problem_report_messages()`
 	# @used-by :meth:`ProblemReportEvaluator.check_runner()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_problem_report_evaluator_answer_gates_preparer_and_stop_gate_pipeline()`
+	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_mixed_code_turn_causal_ordering_and_timestamp_fallback()`
+	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_readonly_scratch_paths_foreign_cid_and_precedence_isolation()`
+	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
 	def __init__(self, root: Path | None, turn: dict[str, Any] | None, turn_state: dict[str, Any] | None, response: str | None, *, requests: list | tuple=(), native: dict[str, Any] | None=None) -> None:
 		self.__root = root
 		self.__turn = turn
@@ -35,6 +38,9 @@ class ProblemReportEvaluator:
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__problem_report_messages()`
 	# @used-by :meth:`ProblemReportEvaluator.check_runner()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_problem_report_evaluator_answer_gates_preparer_and_stop_gate_pipeline()`
+	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_mixed_code_turn_causal_ordering_and_timestamp_fallback()`
+	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_readonly_scratch_paths_foreign_cid_and_precedence_isolation()`
+	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
 	def evaluate(self) -> dict[str, Any]:
 		turn_ctx = {'root': self.__root, 'turn': self.__turn, 'turn_state': self.__turn_state, 'native': self.__native}
 		violations = DfAnalysisValidator(self.__response, requests=self.__requests, mode='auto', turn_context=turn_ctx).validate()

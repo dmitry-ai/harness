@@ -59,6 +59,7 @@ class RAM:
 	# @used-by :func:`Df.Harness.lib.config_codex._run_codex_project_publish()`
 	# @used-by :func:`Df.Harness.lib.config_codex.dfh_native_config()`
 	# @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
+	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_workspace_repo_slugs()`
 	# @used-by :func:`Df.Harness.lib.journal_records._scan_orphan_candidates()`
 	# @used-by :func:`Df.Harness.lib.journal_records._validate_answer_group_files()`
 	# @used-by :func:`Df.Harness.lib.journal_records.dfh_get_existing_step_ids()`
@@ -136,8 +137,7 @@ class RAM:
 	# @used-by :meth:`Df.Harness.Git.WorktreeRemovalGuard.WorktreeRemovalGuard.remove()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeTransaction.WorktreeTransaction.__stage_into_worktree()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeTransaction.WorktreeTransaction.remove()`
-	# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__workspace_repo_slugs()`
-	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.workspace_repo_slugs()`
+	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__is_non_meta_touched_path()`
 	# @used-by :meth:`Df.Harness.Issue.DirtyIssueFirstScanner.DirtyIssueFirstScanner.scan()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__find_git_repo_root()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_repo_commits_and_files()`

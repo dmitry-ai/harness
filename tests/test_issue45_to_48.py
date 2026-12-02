@@ -574,8 +574,9 @@ class Issue45To48Tests(unittest.TestCase):
                 ],
                 'exec5_violations': [],
             }
+            # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
             lifecycle_ok = completion._code_and_issue_lifecycle_status(
-                root, fake_turn_with_open_issue, turn_state={}, response=diag_response
+                root, fake_turn_with_open_issue, turn_state={}, response=diag_response + '1. Filed `dmitry-ai/harness#45`.  \n'
             )
             self.assertTrue(lifecycle_ok['verified'], f'Expected verified=True, got violations: {lifecycle_ok["violations"]}')
             self.assertEqual(lifecycle_ok['violations'], [])

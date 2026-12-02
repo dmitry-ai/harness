@@ -133,6 +133,7 @@ class Doc5ReplayAuditor:
 		return checker_fn if None is not checker_fn else (lambda ctx: Doc5RequirementChecker(ctx).is_required())
 	# @used-by :func:`agent_tools.doc5_replay_audit.audit_feature_turn_corpus()`
 	# @used-by :meth:`test_df_harness_s11_final_338.DfHarnessS11Final338Tests.test_doc5_replay_auditor_corpus_and_subprocess()`
+	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_doc5_requirement_checker_answer_check_prepare_failures_and_corpus_invariants()`
 	@staticmethod
 	def audit_corpus(fixtures_dir: Path | str, *, checker_fn=None) -> dict[str, Any]:
 		root = Path(fixtures_dir).resolve()

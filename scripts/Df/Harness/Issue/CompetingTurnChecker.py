@@ -6,6 +6,7 @@ import json
 _SKIP_TURN_SUFFIXES = ('-checkpoint-recovery.json', '-violation-recovery.json', '-similar-exemptions.json', '-ratchet-ok.json', '-mechanical-exempt.json')
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class CompetingTurnChecker:
+	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_active_turn_state_issues()`
 	# @used-by :func:`agent_tools.issues.turn_scope.has_competing_open_turns()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
@@ -25,6 +26,7 @@ class CompetingTurnChecker:
 			if p not in cands:
 				cands.append(p)
 		return [d for d in cands if d.is_dir()]
+	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_active_turn_state_issues()`
 	# @used-by :func:`agent_tools.issues.turn_scope.has_competing_open_turns()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`

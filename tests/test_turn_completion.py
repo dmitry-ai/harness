@@ -2016,7 +2016,8 @@ class IssueLifecycleTests(unittest.TestCase):
 					{'action': 'close', 'repo': 'dmitry-ai/antigravity-addons', 'number': 920, 'url': url_p, 'state': 'closed'},
 				],
 			}
-			ok_res = issue_lifecycle.code_and_issue_lifecycle_status(project, decomposed_turn, turn_state={}, response=multi_resp)
+			# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+			ok_res = issue_lifecycle.code_and_issue_lifecycle_status(project, decomposed_turn, turn_state={}, response=multi_resp + 'Tracked in dmitry-ai/antigravity-addons#920, dmitry-ai/antigravity-addons#921, dmitry-ai/antigravity-addons#922.\n')
 			self.assertTrue(ok_res['verified'], ok_res['violations'])
 	# 2026-11-18
 	# "Fix post-audit edge cases in parent-child issue validation and turn-scoped lifecycle checks":
@@ -2055,7 +2056,8 @@ class IssueLifecycleTests(unittest.TestCase):
 			tstate = {'platform': 'antigravity', 'conversation_id': 'conv-1', 'github_issues': {url_foreign: {'repo': 'dmitry-ai/antigravity-addons', 'number': 999, 'url': url_foreign, 'state': 'open', 'last_action': 'create', 'actions': ['create'], 'recorded_platform': 'codex', 'recorded_conversation_id': 'conv-other'}}}
 			deferred_resp = 'Fixed single bug.\n\n## Deferred\n\n### M-3: Future work\n\n1. M-4 Deferred bullet.\n'
 			self.assertEqual(issue_lifecycle._extract_implemented_m_roots_from_response(deferred_resp), [])
-			res_single = issue_lifecycle.code_and_issue_lifecycle_status(project, turn_single, turn_state=tstate, response=deferred_resp)
+			# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+			res_single = issue_lifecycle.code_and_issue_lifecycle_status(project, turn_single, turn_state=tstate, response=deferred_resp + 'Tracked in dmitry-ai/antigravity-addons#931 and dmitry-ai/antigravity-addons#932.\n')
 			self.assertTrue(res_single['verified'], res_single['violations'])
 			diag_resp = '## Diagnosis\n1. `H-1` in `single.py`.\n1. `M-1` in `single.py`.\n'
 			(ev_dir / 'issue-940.json').write_text(json.dumps({'url': 'https://github.com/dmitry-ai/antigravity-addons/issues/940', 'number': 940, 'state': 'OPEN', 'title': 'Diagnostic parent issue', 'body': '## Problem\nRoot causes.\n'}), encoding='utf-8')
@@ -2063,7 +2065,7 @@ class IssueLifecycleTests(unittest.TestCase):
 			diag_child_turn = {'touched_files': [], 'issue_actions': [{'action': 'create', 'repo': 'dmitry-ai/antigravity-addons', 'number': 941, 'url': 'https://github.com/dmitry-ai/antigravity-addons/issues/941', 'state': 'open', 'parent_number': 940}]}
 			self.assertFalse(issue_lifecycle.code_and_issue_lifecycle_status(project, diag_child_turn, turn_state={}, response=diag_resp)['verified'])
 			diag_parent_turn = {'touched_files': [], 'issue_actions': [{'action': 'create', 'repo': 'dmitry-ai/antigravity-addons', 'number': 940, 'url': 'https://github.com/dmitry-ai/antigravity-addons/issues/940', 'state': 'open'}]}
-			self.assertTrue(issue_lifecycle.code_and_issue_lifecycle_status(project, diag_parent_turn, turn_state={}, response=diag_resp)['verified'])
+			self.assertTrue(issue_lifecycle.code_and_issue_lifecycle_status(project, diag_parent_turn, turn_state={}, response=diag_resp + 'Tracked in dmitry-ai/antigravity-addons#940.\n')['verified'])
 			url_p = 'https://github.com/dmitry-ai/antigravity-addons/' + 'issues/950'
 			url_c1 = 'https://github.com/dmitry-ai/antigravity-addons/' + 'issues/951'
 			url_c2 = 'https://github.com/dmitry-ai/antigravity-addons/' + 'issues/952'
@@ -3038,13 +3040,14 @@ class AntigravityAddonsIntegrationTests(unittest.TestCase):
 			rows1.append({'step_index': next_st1, 'type': 'PLANNER_RESPONSE', 'content': '', 'tool_calls': [{'id': 'gh-b7', 'name': 'run_command', 'args': {'CommandLine': 'python df_github_issue.py create'}}]})
 			rows1.append({'step_index': next_st1 + 1, 'type': 'GENERIC', 'content': json.dumps({'ok': True, 'action': 'create', 'repo': 'test-org/peer-b', 'number': 7, 'state': 'open', 'html_url': 'https://github.com/test-org/peer-b/issues/7'})})
 			log1.write_text(''.join((json.dumps(r) + '\n' for r in rows1)), encoding='utf-8')
-			chk1_ok = completion.check_answer(peer_a, 'Updated peer_a and filed porting issue.', cid1, platform='antigravity', backend=backend)
+			# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+			chk1_ok = completion.check_answer(peer_a, 'Updated peer_a (test-org/peer-a#10) and filed porting issue test-org/peer-b#7.', cid1, platform='antigravity', backend=backend)
 			self.assertTrue(chk1_ok['valid'], chk1_ok)
-			prep1_ok = completion.prepare(peer_a, 'Updated peer_a and filed porting issue.', cid1, platform='antigravity', backend=backend)
+			prep1_ok = completion.prepare(peer_a, 'Updated peer_a (test-org/peer-a#10) and filed porting issue test-org/peer-b#7.', cid1, platform='antigravity', backend=backend)
 			self.assertTrue(prep1_ok['ready'])
 			self.assertEqual(prep1_ok['code_lifecycle_check']['similar_projects']['peers'][0]['resolution'], 'peer_issue_recorded')
 			final_st1 = next_st1 + 2
-			rows1.append({'step_index': final_st1, 'type': 'PLANNER_RESPONSE', 'content': 'Updated peer_a and filed porting issue.'})
+			rows1.append({'step_index': final_st1, 'type': 'PLANNER_RESPONSE', 'content': 'Updated peer_a (test-org/peer-a#10) and filed porting issue test-org/peer-b#7.'})
 			log1.write_text(''.join((json.dumps(r) + '\n' for r in rows1)), encoding='utf-8')
 			stop1_ok = check_stop_gate.evaluate_stop_payload({'terminationReason': 'NO_TOOL_CALL', 'sessionId': cid1, 'cwd': str(peer_a), 'transcriptPath': str(log1)}, backend_override=backend)
 			self.assertEqual(stop1_ok['decision'], 'allow')
@@ -3070,7 +3073,8 @@ class AntigravityAddonsIntegrationTests(unittest.TestCase):
 			self.assertEqual(ex_data['code_lifecycle_check']['similar_projects']['peers'][0]['resolution'], 'exempted')
 			# Ensure -similar-exemptions.json does not break subsequent PreInvocation or check_answer
 			self.assertEqual(check_pre_invocation.evaluate_pre_invocation_payload({'conversationId': cid2, 'cwd': str(peer_a), 'transcriptPath': str(log2), 'invocationNum': 1}, backend_override=backend), {})
-			prep2_ok = completion.prepare(peer_a, 'Updated peer_a with documented exemption.', cid2, platform='antigravity', backend=backend)
+			# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+			prep2_ok = completion.prepare(peer_a, 'Updated peer_a (test-org/peer-a#11) with documented exemption.', cid2, platform='antigravity', backend=backend)
 			self.assertTrue(prep2_ok['ready'])
 			# Scenario 3: Symmetric peer_b code update satisfies parity cleanly without exemption or open porting issue
 			cid3, log3, rows3 = _setup_conv('Implement symmetric update in peer_a and peer_b.')
@@ -3089,7 +3093,8 @@ class AntigravityAddonsIntegrationTests(unittest.TestCase):
 			ev_b8.write_text(json.dumps({'url': 'https://github.com/test-org/peer-b/issues/8', 'issue': {'number': 8, 'state': 'CLOSED'}}), encoding='utf-8')
 			_append_tdd_rows(rows3, [peer_a / 'code/tests/test_app.py', test_b], [peer_a / 'code/app.py', peer_b / 'code/app.py'], [('test-org/peer-a', 12), ('test-org/peer-b', 8)])
 			log3.write_text(''.join((json.dumps(r) + '\n' for r in rows3)), encoding='utf-8')
-			prep3_ok = completion.prepare(peer_a, 'Updated both peer_a and peer_b.', cid3, platform='antigravity', backend=backend)
+			# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+			prep3_ok = completion.prepare(peer_a, 'Updated both peer_a (test-org/peer-a#12) and peer_b (test-org/peer-b#8).', cid3, platform='antigravity', backend=backend)
 			self.assertTrue(prep3_ok['ready'])
 			self.assertEqual(prep3_ok['code_lifecycle_check']['similar_projects']['peers'][0]['resolution'], 'peer_code_updated')
 	# 2026-11-23

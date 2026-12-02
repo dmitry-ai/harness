@@ -68,7 +68,9 @@ class TimestampFormatter:
 	def format_step_value(steps: list[int] | tuple[int, ...]) -> int | list[int] | None:
 		clean = sorted({int(s) for s in (steps or ()) if int is type(s) and 1 <= s})
 		return None if not clean else (clean[0] if 1 == len(clean) else clean)
+	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_issue_created_at()`
 	# @used-by :func:`agent_tools.meta.formatting.parse_timestamp()`
+	# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__state_failure_anchor()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__format_clarification_ts()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
 	# @used-by :meth:`TimestampFormatter.format_duration_timecode()`

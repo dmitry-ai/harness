@@ -31,11 +31,13 @@ class DfAnalysisValidator:
 		self.__requests = requests
 		self.__mode = mode
 		self.__turn_context = turn_context
+	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 	# @used-by :meth:`DfAnalysisValidator.__check_mixed_blocks()`
 	# @used-by :meth:`DfAnalysisValidator.__check_problem_blocks()`
 	def __check_issue_entries(self, issue_entries: list[dict], schema_mode: str) -> list[str]:
 		tc = self.__turn_context if isinstance(self.__turn_context, dict) else {}
-		return ProblemIssueSpecification(issue_entries, root=tc.get('root'), turn=tc.get('turn'), turn_state=tc.get('turn_state'), requests=self.__requests, schema_mode=schema_mode).validate()
+		has_turn = bool(tc.get('turn') or tc.get('turn_state'))
+		return ProblemIssueSpecification(issue_entries, root=tc.get('root'), turn=tc.get('turn'), turn_state=tc.get('turn_state'), requests=self.__requests, schema_mode=schema_mode, native=tc.get('native'), check_completeness=has_turn).validate()
 	# @used-by :meth:`DfAnalysisValidator.__check_item_group()`
 	@staticmethod
 	def __check_item_fields(label: str, body: str, *, require_link: bool, kind: str) -> list[str]:

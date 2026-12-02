@@ -149,6 +149,7 @@ def dfh_is_df_issue_command_text(cmd: str, direct_re=None) -> bool:
 		r = any((pat.match(s) and (not _PY_INLINE_C_RE.search(s)) for s in segs)) or _var_issue_matches(cmd, segs)
 	return r
 # @used-by :func:`agent_tools.issue_first_gate._is_excluded_meta_rel()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__is_non_meta_touched_path()`
 # @used-by :meth:`Df.Harness.Issue.DirtyIssueFirstScanner.DirtyIssueFirstScanner.__parse_dirty_porcelain()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`
 # @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`

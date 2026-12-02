@@ -42,11 +42,13 @@ class HeaderRenderer:
 		return bool(obj) and isinstance(obj, dict) and set(obj).issubset(HeaderRenderer.HARNESS_TOP_KEYS) and has_proj and any((k in obj for k in ('Time', 'Issue', 'Journal', 'Agent', 'Trace')))
 	# @used-by :func:`agent_tools.meta.headers.prepend_metadata_header()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_preamble_candidate_metadata_header_and_missing_legacy_package()`
+	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_turn_issue_disclosure_specification_rejects_omitted_mutations_and_allows_fetch_or_disclosed()`
 	@staticmethod
 	def prepend(body: str, data: dict[str, Any]) -> str:
 		return HeaderRenderer(data).render() + HeaderRenderer.strip_leading(body)
 	# @used-by :func:`agent_tools.meta.headers.strip_leading_metadata_header()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.extract_units()`
+	# @used-by :meth:`Df.Harness.Issue.TurnIssueDisclosureSpecification.TurnIssueDisclosureSpecification.validate()`
 	# @used-by :meth:`HeaderRenderer.prepend()`
 	@staticmethod
 	def strip_leading(text: str) -> str:

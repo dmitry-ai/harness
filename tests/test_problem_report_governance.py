@@ -29,7 +29,8 @@ class ProblemReportGovernanceTests(unittest.TestCase):
 			turn_ctx = {'root': ctx['root'], 'turn': ctx['turn'], 'turn_state': ctx['turn_state']}
 			good = b.mixed_problem_markdown([{'title': 'Сбой хука', 'issue': 'https://github.com/dmitry-ai/harness/issues/501'}, {'title': 'Пробел гейта', 'issue': 'https://github.com/dmitry-ai/harness/issues/502'}])
 			self.assertEqual([], statements.validate_df_analysis(good, requests=ctx['requests'], mode='auto', turn_context=turn_ctx))
-			ascii_good = b.mixed_problem_markdown([{'title': 'First issue', 'issue': 'https://github.com/dmitry-ai/harness/issues/501'}], part1_title='# I. Completed Work', part2_title='# II. New Problems')
+			# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+			ascii_good = b.mixed_problem_markdown([{'title': 'First issue', 'issue': 'https://github.com/dmitry-ai/harness/issues/501'}, {'title': 'Second issue', 'issue': 'https://github.com/dmitry-ai/harness/issues/502'}], part1_title='# I. Completed Work', part2_title='# II. New Problems')
 			self.assertEqual([], statements.validate_df_analysis(ascii_good, requests=ctx['requests'], mode='auto', turn_context=turn_ctx))
 			extra_h1 = b.mixed_problem_markdown([{'title': 'Сбой хука', 'issue': 'https://github.com/dmitry-ai/harness/issues/501'}], extra_h1='# Лишний верхний раздел')
 			errs_h1 = statements.validate_df_analysis(extra_h1, requests=ctx['requests'], mode='auto', turn_context=turn_ctx)
@@ -63,7 +64,8 @@ class ProblemReportGovernanceTests(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def test_standalone_four_track_accepts_nested_and_rejects_flat_h1_and_allows_user_requested_open_issue(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
-			b: ProblemReportFixtureBuilder = ProblemReportFixtureBuilder(Path(td)).with_git_repo().add_issue(601).add_issue(602).add_issue(603).add_issue(604, owner_cid=_FOREIGN_CID, owner_turn_key='tk-old', action='fetch')
+			# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+			b: ProblemReportFixtureBuilder = ProblemReportFixtureBuilder(Path(td)).with_git_repo().add_issue(601).add_issue(602).add_issue(604, owner_cid=_FOREIGN_CID, owner_turn_key='tk-old', action='fetch')
 			ctx = b.build_workspace(requests=[{'id': 'r1', 'text': 'Разбери открытый https://github.com/dmitry-ai/harness/issues/604'}])
 			reqs = ctx['requests']
 			turn_ctx = {'root': ctx['root'], 'turn': ctx['turn'], 'turn_state': ctx['turn_state']}

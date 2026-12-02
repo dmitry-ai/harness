@@ -249,6 +249,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.cli_domain_ops.dfh_execute_collect()`
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_factual_kb_note_issues()`
 	# @used-by :func:`Df.Harness.lib.completion_compaction.dfh_compaction_status()`
+	# @used-by :func:`Df.Harness.lib.issue_turn._evidence_roots()`
 	# @used-by :func:`Df.Harness.lib.trace_review.dfh_persist_review_proof()`
 	# @used-by :func:`test_df_harness_s11_wave2a_workflow._seed_project()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.ManifestPrimaryVerifier.ManifestPrimaryVerifier.__load_state()`
@@ -256,7 +257,6 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.__load_raw()`
 	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__write_run()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__evidence_dirs()`
-	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__evidence_roots()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__target_for_project_root()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.evidence_issue_files()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.issue_target_for_path()`
@@ -723,6 +723,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_text_native_binding`
 	# @used-by :mod:`test_turn_begin_status_and_auditors`
 	# @used-by :mod:`test_turn_completion`
+	# @used-by :mod:`test_turn_issue_disclosure`
 	# @used-by :mod:`test_turn_routing_and_handoff_m6`
 	# @used-by :mod:`test_upwork_card_and_red_flags`
 	# @used-by :mod:`test_upwork_data`

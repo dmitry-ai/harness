@@ -230,16 +230,17 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 			])
 			t_ok.write_text(''.join(json.dumps(r) + '\n' for r in rows_ok), encoding='utf-8')
 
-			chk_ok = completion.check_answer(proj, 'Implemented feature with Issue-First and TDD.  \n', cid_ok, platform='antigravity', backend=backend)
+			# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+			chk_ok = completion.check_answer(proj, 'Implemented feature with Issue-First and TDD (acme/demo#50, acme/demo#51).  \n', cid_ok, platform='antigravity', backend=backend)
 			self.assertTrue(chk_ok['valid'], chk_ok)
 			self.assertTrue(chk_ok['checks']['issue_first'])
 			self.assertTrue(chk_ok['checks']['tdd'])
 
-			prep_ok = completion.prepare(proj, 'Implemented feature with Issue-First and TDD.  \n', cid_ok, platform='antigravity', backend=backend)
+			prep_ok = completion.prepare(proj, 'Implemented feature with Issue-First and TDD (acme/demo#50, acme/demo#51).  \n', cid_ok, platform='antigravity', backend=backend)
 			self.assertTrue(prep_ok['ready'])
 			self.assertTrue(prep_ok['issue_first_check']['verified'])
 
-			rows_ok.append({'step_index': 17, 'type': 'PLANNER_RESPONSE', 'content': 'Implemented feature with Issue-First and TDD.  \n'})
+			rows_ok.append({'step_index': 17, 'type': 'PLANNER_RESPONSE', 'content': 'Implemented feature with Issue-First and TDD (acme/demo#50, acme/demo#51).  \n'})
 			t_ok.write_text(''.join(json.dumps(r) + '\n' for r in rows_ok), encoding='utf-8')
 			stop_ok = check_stop_gate.evaluate_stop_payload(
 				{'terminationReason': 'NO_TOOL_CALL', 'sessionId': cid_ok, 'cwd': str(proj), 'transcriptPath': str(t_ok)},
@@ -336,10 +337,11 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 				},
 			]
 			codex_home2, tid_ok, _ = _setup_codex_conv(base / 'c2', proj, 'Implement with Issue-First and TDD in Codex.', good_rows)
-			chk_ok = completion.check_answer(proj, 'Implemented in Codex with Issue-First and TDD.  \n', tid_ok, platform='codex', backend=codex_home2)
+			# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+			chk_ok = completion.check_answer(proj, 'Implemented in Codex with Issue-First and TDD (acme/demo#60).  \n', tid_ok, platform='codex', backend=codex_home2)
 			self.assertTrue(chk_ok['valid'], chk_ok)
 			self.assertTrue(chk_ok['checks']['issue_first'])
-			prep_ok = completion.prepare(proj, 'Implemented in Codex with Issue-First and TDD.  \n', tid_ok, platform='codex', backend=codex_home2)
+			prep_ok = completion.prepare(proj, 'Implemented in Codex with Issue-First and TDD (acme/demo#60).  \n', tid_ok, platform='codex', backend=codex_home2)
 			self.assertTrue(prep_ok['ready'])
 			self.assertTrue(prep_ok['issue_first_check']['verified'])
 
