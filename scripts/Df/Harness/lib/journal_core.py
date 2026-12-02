@@ -198,6 +198,7 @@ def dfh_journal_bucket_name(step: int, bucket_size: int=JOURNAL_BUCKET_SIZE) -> 
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_record_step()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_step_errors()`
 # @used-by :func:`dfh_resolve_migrated_step_file()`
+# @used-by :func:`test_turn_scanner_and_stop_gate_prose._setup_multi_request_scan()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.step_paths()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__resolve_segment_completion()`
@@ -279,6 +280,7 @@ def dfh_raw_state_dir(eff: Path, *, data_root: Path | None=None) -> Path:
 # @used-by :func:`Df.Harness.lib.shadow_clone.dfh_remap_shadow_state()`
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_stage_command_shadow_copies()`
 # @used-by :func:`agent_tools.completion._directory()`
+# @used-by :func:`test_turn_scanner_and_stop_gate_prose._setup_multi_request_scan()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__apply_issue_state_details()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_statuses_and_journal()`
 # @used-by :meth:`Df.Harness.Project.Rename.PostRenameVerifier.PostRenameVerifier.__collect_journal_errors()`
@@ -370,6 +372,7 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :func:`test_conflict_reservation_adopt._patch_reservation_steps()`
 # @used-by :func:`test_project_rename._assert_renamed_journal_and_state()`
 # @used-by :func:`test_project_rename._seed_project_artifacts()`
+# @used-by :func:`test_turn_scanner_and_stop_gate_prose._setup_multi_request_scan()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__resolve_issue_group_file()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__prepare_stage()`
@@ -405,6 +408,7 @@ def dfh_state_dir(directory: Path) -> Path:
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_matching_group_response()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_publish_step()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_step_errors()`
+# @used-by :func:`test_turn_scanner_and_stop_gate_prose._setup_multi_request_scan()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__load_existing_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__sync_step()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__write_pending_step()`

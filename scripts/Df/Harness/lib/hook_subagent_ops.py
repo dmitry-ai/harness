@@ -26,6 +26,9 @@ def _apply_call(segment: list[dict], pos: int, row: dict, call: dict, state: dic
 			state['completed_uuids'].discard(recip)
 			state['killed_all'] = False
 			state['spawned'] += 1
+			# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
+			state['subagent_activated'] = True
+			state['post_subagent_planner_text'] = ''
 # @used-by :func:`_record_invoke()`
 def _collect_invoke_outputs(segment: list[dict], pos: int) -> set[str]:
 	found: set[str] = set()
@@ -94,7 +97,11 @@ def _process_row_calls(segment: list[dict], pos: int, row: dict, state: dict) ->
 	for call in calls:
 		_apply_call(segment, pos, row, call, state)
 	if 'PLANNER_RESPONSE' == row.get('type') and (not calls) and str(row.get('content') or '').strip():
-		state['last_planner_text'] = str(row.get('content'))
+		text = str(row.get('content'))
+		state['last_planner_text'] = text
+		# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
+		if state.get('subagent_activated'):
+			state['post_subagent_planner_text'] = text
 # @used-by :func:`dfh_extract_segment_subagent_state()`
 def _process_row_message(row: dict, state: dict) -> None:
 	rtype = row.get('type')
@@ -123,6 +130,9 @@ def _record_invoke(segment: list[dict], pos: int, row: dict, args: dict, state: 
 	sub_list = args.get('Subagents')
 	state['spawned'] += len(sub_list) if isinstance(sub_list, list) and sub_list else 1
 	state['killed_all'] = False
+	# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
+	state['subagent_activated'] = True
+	state['post_subagent_planner_text'] = ''
 	if not state['first_spawn_ts'] and row.get('created_at'):
 		state['first_spawn_ts'] = str(row.get('created_at'))
 	state['spawned_uuids'].update(_collect_invoke_outputs(segment, pos))
@@ -159,9 +169,11 @@ def dfh_evaluate_schedule_subagent_block(transcript_path: str, args: dict, paylo
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_state_context()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_subagent_checker_and_schedule_block()`
 # @used-by :meth:`test_falsifier_default_send_message_and_schedule_m8.FalsifierDefaultSendMessageAndScheduleM8Tests.test_schedule_gate_blocks_after_send_message_and_ignores_task_sender()`
+# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_hook_subagent_ops_tracks_and_resets_post_subagent_planner_text()`
 # @used-by :mod:`agent_tools.stop_subagent_check`
 def dfh_extract_segment_subagent_state(segment: list[dict]) -> dict:
-	state = {'completed_uuids': set(), 'first_spawn_ts': '', 'killed_all': False, 'killed_uuids': set(), 'last_planner_text': '', 'legacy_completed': 0, 'spawned': 0, 'spawned_uuids': set()}
+	# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
+	state = {'completed_uuids': set(), 'first_spawn_ts': '', 'killed_all': False, 'killed_uuids': set(), 'last_planner_text': '', 'legacy_completed': 0, 'post_subagent_planner_text': '', 'spawned': 0, 'spawned_uuids': set(), 'subagent_activated': False}
 	for pos, row in enumerate(segment or ()):
 		if isinstance(row, dict):
 			_process_row_message(row, state)

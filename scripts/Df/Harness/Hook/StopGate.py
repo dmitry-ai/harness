@@ -12,6 +12,7 @@ class StopGate:
 	# @used-by :func:`check_stop_gate.evaluate_stop_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_stop_gate()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
+	# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_stop_gate_blocks_post_subagent_prose_and_allows_silent_wait()`
 	def __init__(self, payload: dict, *, backend_override: Path | None=None, settings_fn=None) -> None:
 		self.__payload = payload
 		self.__backend_override = backend_override
@@ -54,7 +55,9 @@ class StopGate:
 			rows, last_user_step, segment = dfh_read_last_user_segment(log_file, by_step_index=True)
 			if None is not last_user_step:
 				sub_state = dfh_extract_segment_subagent_state(segment)
-				if not SubagentChecker(sub_state, ctx['session_id'], ctx['conversations_db']).run():
+				# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
+				silent_wait = (not str(sub_state.get('post_subagent_planner_text') or '').strip()) and SubagentChecker(sub_state, ctx['session_id'], ctx['conversations_db']).run()
+				if not silent_wait:
 					t_dir = dfh_journal.dfh_turns_dir(ctx['canon_root'])
 					matched_state = dfh_find_turn_state(t_dir, ctx['session_id'], last_user_step, rows=rows)
 					if not dfh_is_journal_opt_out(self.__payload, rows, last_user_step, matched_state):
@@ -79,6 +82,7 @@ class StopGate:
 	# @used-by :func:`check_stop_gate.evaluate_stop_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_stop_gate()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
+	# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_stop_gate_blocks_post_subagent_prose_and_allows_silent_wait()`
 	def run(self) -> dict:
 		r = {'decision': 'allow'}
 		ctx = self.__resolve_tracked_context()

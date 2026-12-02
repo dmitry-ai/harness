@@ -18,6 +18,7 @@ CID = '8001de65-315f-4a56-b144-3ae8e4fdc4eb'
 # @used-by :meth:`StopGateContractTests.test_transcript_path_uuid_fallback_when_ids_absent()`
 # @used-by :meth:`test_stop_gate_subagents_m1.StopGateSubagentsM1Tests.test_ag2_system_message_fallback_without_db_and_killed_or_prior_children()`
 # @used-by :meth:`test_stop_gate_subagents_m1.StopGateSubagentsM1Tests.test_idle_children_in_summary_db_enforce_stop_gate_while_running_child_allows()`
+# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_stop_gate_blocks_post_subagent_prose_and_allows_silent_wait()`
 def make_ag2_stop_payload(cwd: Path, conversation_id: str | None, transcript_path: Path, *, continuation_active: bool=False, execution_num: int=0, fully_idle: bool=True, last_user_input: str='Analyze skill namespaces.', include_cwd: bool=True) -> dict:
 	payload: dict = {
 		'hookEventName': 'Stop',
@@ -36,13 +37,15 @@ def make_ag2_stop_payload(cwd: Path, conversation_id: str | None, transcript_pat
 	if None is not conversation_id:
 		payload['conversationId'] = conversation_id
 	return payload
+# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
 # @used-by :meth:`StopGateContractTests.test_ag2_conversation_id_without_session_id_enforces_stop_gate()`
 # @used-by :meth:`StopGateContractTests.test_continuation_active_guards_against_unchanged_readiness_loops_but_allows_progress()`
 # @used-by :meth:`StopGateContractTests.test_fully_idle_false_pending_subagent_and_scope1_opt_out_allow_stop()`
 # @used-by :meth:`StopGateContractTests.test_transcript_path_uuid_fallback_when_ids_absent()`
 # @used-by :meth:`test_stop_gate_subagents_m1.StopGateSubagentsM1Tests.test_ag2_system_message_fallback_without_db_and_killed_or_prior_children()`
 # @used-by :meth:`test_stop_gate_subagents_m1.StopGateSubagentsM1Tests.test_idle_children_in_summary_db_enforce_stop_gate_while_running_child_allows()`
-def _setup_fixture(base: Path, cid: str, *, user_text: str='Analyze skill namespaces.', extra_rows: list[dict] | None=None, turn_state: dict | None=None) -> tuple[Path, Path, Path, Path]:
+# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_stop_gate_blocks_post_subagent_prose_and_allows_silent_wait()`
+def _setup_fixture(base: Path, cid: str, *, user_text: str='Analyze skill namespaces.', extra_rows: list[dict] | None=None, turn_state: dict | None=None, include_draft_reply: bool=True) -> tuple[Path, Path, Path, Path]:
 	proj = base / 'proj'
 	backend = base / 'ag_backend'
 	(proj / '\ua66e/\u227a').mkdir(parents=True)
@@ -51,11 +54,9 @@ def _setup_fixture(base: Path, cid: str, *, user_text: str='Analyze skill namesp
 	logs = backend / 'brain' / cid / '.system_generated/logs'
 	logs.mkdir(parents=True)
 	log_file = logs / 'transcript_full.jsonl'
-	rows = [
-		{'step_index': 0, 'type': 'USER_INPUT', 'content': user_text},
-		*(extra_rows or ()),
-		{'step_index': 5, 'type': 'PLANNER_RESPONSE', 'content': 'Draft answer text.', 'tool_calls': []},
-	]
+	rows = [{'step_index': 0, 'type': 'USER_INPUT', 'content': user_text}, *(extra_rows or ())]
+	if include_draft_reply:
+		rows.append({'step_index': 5, 'type': 'PLANNER_RESPONSE', 'content': 'Draft answer text.', 'tool_calls': []})
 	log_file.write_text('\n'.join((json.dumps(r) for r in rows)) + '\n', encoding='utf-8')
 	state_file = turns_dir / 'turn001.json'
 	if None is not turn_state:
@@ -110,7 +111,8 @@ class StopGateContractTests(unittest.TestCase):
 			r_idle = check_stop_gate.evaluate_stop_payload(make_ag2_stop_payload(proj, CID, log_file, fully_idle=False), backend_override=backend)
 			self.assertEqual('allow', r_idle['decision'])
 			sub_rows = [{'step_index': 2, 'type': 'PLANNER_RESPONSE', 'content': '', 'tool_calls': [{'name': 'invoke_subagent', 'args': {}}]}]
-			proj_s, backend_s, log_s, _ = _setup_fixture(base / 'sub', CID, extra_rows=sub_rows, turn_state=state)
+			# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
+			proj_s, backend_s, log_s, _ = _setup_fixture(base / 'sub', CID, extra_rows=sub_rows, turn_state=state, include_draft_reply=False)
 			r_sub = check_stop_gate.evaluate_stop_payload(make_ag2_stop_payload(proj_s, CID, log_s), backend_override=backend_s)
 			self.assertEqual('allow', r_sub['decision'])
 			proj_ru, backend_ru, log_ru, _ = _setup_fixture(base / 'opt_ru', CID, user_text='\u041e\u0442\u0432\u0435\u0442\u044c \u043a\u0440\u0430\u0442\u043a\u043e, \u0431\u0435\u0437 \u0436\u0443\u0440\u043d\u0430\u043b\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f.', turn_state=state)

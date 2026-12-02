@@ -727,6 +727,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_turn_completion`
 	# @used-by :mod:`test_turn_issue_disclosure`
 	# @used-by :mod:`test_turn_routing_and_handoff_m6`
+	# @used-by :mod:`test_turn_scanner_and_stop_gate_prose`
 	# @used-by :mod:`test_upwork_card_and_red_flags`
 	# @used-by :mod:`test_upwork_data`
 	# @used-by :mod:`test_upwork_init_e2e`

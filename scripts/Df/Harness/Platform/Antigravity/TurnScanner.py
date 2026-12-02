@@ -24,6 +24,7 @@ class TurnScanner:
 	# @used-by :func:`agent_tools.platforms.antigravity.native_answers()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_platform_turn_scanner_and_ag_tail()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_antigravity_scanners_forward_untruncated_output_to_tdd_while_capping_tool_records()`
+	# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_turn_scanner_multi_request_returns_real_native_bytes_not_disk_fallback()`
 	def __init__(self, root, conversation_id: str, *, backend=None, instance=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops = _ops or {}
 		self.__root = root
@@ -224,12 +225,11 @@ class TurnScanner:
 		final, idle = self.__is_final_idle(start, last)
 		req_id = f'{self.__conversation_id}-{start}'
 		j_entry = self.__journal_groups.get(req_id)
-		has_single = None is not j_entry and 1 == len(j_entry[0].get('request_ids', []))
-		pending_work = seg['completed_subagents'] < seg['spawned_subagents'] or bool(seg.get('active_bg_tasks')) or dfh_is_waiting_status_stub(str(last.get('content') or ''))
-		if None is not end and (not seg['answer_prepared_in_segment']) and (not has_single) and pending_work:
+		# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
+		if TurnScanner.__should_defer_segment(end, seg, j_entry, req_id, last):
 			r = (False, None)
-		elif None is not j_entry and ((not final) or 1 < len(j_entry[0].get('request_ids', []))):
-			completed = req_id == j_entry[0]['request_ids'][-1] and (None is not end or idle)
+		elif None is not j_entry and (not final):
+			completed = None is not end or idle
 			_, res_dir = dfh_journal_pair_dirs(self.__jdir)
 			res_p = dfh_step_file(res_dir, j_entry[1], directory=self.__jdir)
 			r = (completed, res_p.read_bytes().decode('utf-8') if completed and res_p.is_file() else None)
@@ -274,6 +274,14 @@ class TurnScanner:
 		calls = [c for c in row.get('tool_calls') or () if isinstance(c, dict)]
 		if calls and isinstance(step_idx, int):
 			self.__record_tool_calls(step_idx, calls, self.__collect_outputs(segment, pos, step_idx=step_idx, file_reads=seg['file_reads']), seg)
+	# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
+	# @used-by :meth:`TurnScanner.__resolve_segment_completion()`
+	@staticmethod
+	def __should_defer_segment(end, seg: dict, j_entry, req_id: str, last: dict) -> bool:
+		req_ids = j_entry[0].get('request_ids', []) if None is not j_entry else ()
+		has_single = 1 == len(req_ids)
+		pending_work = seg['completed_subagents'] < seg['spawned_subagents'] or bool(seg.get('active_bg_tasks')) or dfh_is_waiting_status_stub(str(last.get('content') or ''))
+		return (bool(req_ids) and req_id != req_ids[-1]) or (None is not end and (not seg['answer_prepared_in_segment']) and (not has_single) and pending_work)
 	# @used-by :meth:`TurnScanner.__record_one_tool_call()`
 	def __update_bg_tasks(self, cname: str, args: dict, matched: list[str], seg: dict) -> None:
 		from agent_tools.tdd.outcomes import extract_bg_task_ids
@@ -299,6 +307,7 @@ class TurnScanner:
 	# @used-by :func:`agent_tools.platforms.antigravity.native_answers()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_platform_turn_scanner_and_ag_tail()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_antigravity_scanners_forward_untruncated_output_to_tdd_while_capping_tool_records()`
+	# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_turn_scanner_multi_request_returns_real_native_bytes_not_disk_fallback()`
 	def scan(self) -> dict[str, Any]:
 		self.__load_context()
 		grouped = self.__group_segments()

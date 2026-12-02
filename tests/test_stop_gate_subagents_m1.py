@@ -63,7 +63,8 @@ class StopGateSubagentsM1Tests(unittest.TestCase):
 			])
 			res_idle = check_stop_gate.evaluate_stop_payload(make_ag2_stop_payload(proj, PARENT_CID, log_file), backend_override=backend)
 			self.assertEqual('continue', res_idle['decision'])
-			proj_r, backend_r, log_r, _ = _setup_fixture(base / 'running', PARENT_CID, extra_rows=extra, turn_state=self._base_state())
+			# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
+			proj_r, backend_r, log_r, _ = _setup_fixture(base / 'running', PARENT_CID, extra_rows=extra, turn_state=self._base_state(), include_draft_reply=False)
 			_create_summary_db(backend_r, [
 				(PARENT_CID, '', 'CASCADE_RUN_STATUS_IDLE', 0, 0, '2026-11-22 23:22:00+00:00'),
 				(CHILD_A, PARENT_CID, 'CASCADE_RUN_STATUS_IDLE', 0, 0, '2026-11-22 23:19:00+00:00'),
