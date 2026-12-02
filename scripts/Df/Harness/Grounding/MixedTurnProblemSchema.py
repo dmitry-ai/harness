@@ -19,11 +19,13 @@ _SLOT_PATTERNS = (
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5ContextDetector.Doc5ContextDetector.detect()`
 class MixedTurnProblemSchema:
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__build_doc5_context()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__dispatch_mode()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_mixed_schema_edge_cases_and_tempdir_isolation()`
 	def __init__(self, roots: list[HeadingNode]) -> None:
 		self.__roots = roots
 	# @used-by :meth:`MixedTurnProblemSchema.__extract_problem()`
+	# @used-by :meth:`MixedTurnProblemSchema.extract_node_map()`
 	@staticmethod
 	def __classify_slot(title: str) -> int | None:
 		m = _SLOT_NUM_RE.match(title)
@@ -33,6 +35,7 @@ class MixedTurnProblemSchema:
 			r = next((slot for slot, pat in _SLOT_PATTERNS if pat.search(title)), None)
 		return r
 	# @used-by :meth:`MixedTurnProblemSchema.extract()`
+	# @used-by :meth:`MixedTurnProblemSchema.extract_node_map()`
 	@classmethod
 	def __extract_problem(cls, idx: int, pnode: HeadingNode, errs: list[str], method_bodies: list[str]) -> dict:
 		slots: dict[int, tuple[str, str]] = {}
@@ -59,6 +62,7 @@ class MixedTurnProblemSchema:
 		if 6 in slots and 15 > len(slots[6][1].strip()):
 			errs.append(f'[Problem #{idx}] DOC-5 / df-analysis: Subsection ### {idx}.6 (Recommended Plan) must provide a concrete remediation plan')
 	# @used-by :meth:`MixedTurnProblemSchema.extract()`
+	# @used-by :meth:`MixedTurnProblemSchema.extract_node_map()`
 	def __check_top_h1(self, errs: list[str]) -> list[HeadingNode]:
 		part2_nodes: list[HeadingNode] = []
 		for node in self.__roots:
@@ -71,7 +75,29 @@ class MixedTurnProblemSchema:
 		if 1 < len(part2_nodes):
 			errs.append('DOC-5 / df-analysis: Mixed-turn report must contain only one "# \U0001d678\U0001d678. Новые проблемы" top-level section')
 		return part2_nodes
+	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__build_doc5_context()`
+	def extract_node_map(self) -> dict:
+		block_by_node: dict[int, dict] = {}
+		containers: set[int] = set()
+		sol_containers: set[int] = set()
+		errs: list[str] = []
+		p2_nodes = self.__check_top_h1(errs)
+		if p2_nodes:
+			containers.add(id(p2_nodes[0]))
+			for idx, pnode in enumerate((ch for ch in p2_nodes[0].children if 2 == ch.level), 1):
+				blk = self.__extract_problem(idx, pnode, errs, [])
+				containers.add(id(pnode))
+				block_by_node[id(pnode)] = blk
+				for desc in pnode.iter_descendants():
+					block_by_node[id(desc)] = blk
+				for sub in pnode.children:
+					if 3 == sub.level and 5 == self.__classify_slot(sub.title):
+						containers.add(id(sub))
+						sol_containers.add(id(sub))
+		return {'block_by_node': block_by_node, 'containers': containers, 'sol_containers': sol_containers}
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._is_doc5_blocker_analysis()`
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__build_doc5_context()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ContextDetector.Doc5ContextDetector.detect()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__is_problem_response()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.has_problem_sections()`

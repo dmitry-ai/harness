@@ -202,6 +202,7 @@ class Enforcement:
 	def __symbol_matches(token: str, symbols: set[str]) -> bool:
 		return token in symbols or ('.' in token and token.rsplit('.', 1)[-1] in symbols)
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	# @used-by :meth:`Enforcement.verify_staged()`
 	@staticmethod
@@ -279,6 +280,7 @@ class Enforcement:
 		return bool(strict or payload.get('enforce_arch_audit') or has_idx or has_rule or (None is not base and (not Enforcement.__is_in_tempdir(base))))
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	@staticmethod
 	def load_merged_index(idx_paths: list[Path]) -> tuple[dict[str, Any], list[Path]]:
 		merged: dict[str, Any] = {'approved_modules': {}, 'approved_subjects': {}, 'open_findings': [], 'review_owners': {}}

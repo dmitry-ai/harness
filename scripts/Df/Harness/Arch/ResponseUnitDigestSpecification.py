@@ -1,0 +1,204 @@
+# 2026-12-02 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
+from __future__ import annotations
+from pathlib import Path
+from typing import Any
+from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
+from Df.Harness.Arch.SpecValidator import SpecValidator
+from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
+from Df.Harness.Grounding.HeadingNode import HeadingNode
+from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
+from Df.Harness.Grounding.MixedTurnProblemSchema import MixedTurnProblemSchema
+from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
+from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
+import hashlib
+import json
+import re
+_ARCH_HEAD_RE = re.compile(r'(?i)^#{1,6}\s+[^\n]*(?:\barchitecture\b|\btarget\s+architecture\b|\bsystem\s+design\b|\b\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440|\b\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0441\u0445\u0435\u043c\u0430)')
+_EMPTY_SHA = hashlib.sha256(b'').hexdigest()
+_M_HEAD_RE = re.compile(r'(?i)^#{1,6}\s+(?:M-(?:[A-Za-z]+-)*\d+)\b')
+class ResponseUnitDigestSpecification:
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__is_cached()`
+	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_preamble_candidate_metadata_header_and_missing_legacy_package()`
+	def __init__(self, response_text: str, *, roots: list[Path] | tuple[Path, ...]=()) -> None:
+		self.__response = response_text or ''
+		self.__roots = [Path(rt).resolve() for rt in (roots or ())]
+	# @used-by :meth:`ResponseUnitDigestSpecification.__record_ancestor_slice()`
+	@staticmethod
+	def __ancestor_slice_triggers(item: dict[str, Any]) -> bool:
+		text = str(item.get('text') or '')
+		if not text.strip():
+			r = False
+		else:
+			trig = TriggerClassifier.classify_markdown(text)
+			hits = len(trig['signals'])
+			min_hits = 1 if item.get('strict') else 2
+			r = bool(trig['triggered']) or bool(SpecValidator.extract_specs(text)) or min_hits <= hits
+		return r
+	# @used-by :meth:`ResponseUnitDigestSpecification.is_satisfied_by()`
+	def __approved_pairs(self, index: dict[str, Any], norm_pid: str, owners: dict[str, str]) -> set[tuple[str, str]]:
+		pairs: set[tuple[str, str]] = set()
+		for entry in (index.get('approved_subjects') or {}).values():
+			if not isinstance(entry, dict) or 'response' != entry.get('kind'):
+				continue
+			if norm_pid != ResponseUnitDigestSpecification.__subject_owner(entry, owners):
+				continue
+			raw_units = entry.get('arch_unit_hashes')
+			if isinstance(raw_units, list):
+				pairs.update(ResponseUnitDigestSpecification.__pairs_from_hashes(raw_units))
+			else:
+				pkg_resp = self.__load_legacy_response(entry.get('package'), entry.get('response_sha256'))
+				if None is not pkg_resp:
+					pairs.update(ResponseUnitDigestSpecification.__pairs_from_hashes(ResponseUnitDigestSpecification.extract_units(pkg_resp)['unit_hashes']))
+		return pairs
+	# @used-by :meth:`ResponseUnitDigestSpecification.extract_units()`
+	@staticmethod
+	def __build_doc5_context(roots: list[HeadingNode]) -> dict[str, Any]:
+		raw = MixedTurnProblemSchema(roots).extract_node_map() if MixedTurnProblemSchema.has_mixed_sections(roots) else StandaloneProblemSchema(roots).extract_node_map()
+		ctx_by_id = {nid: ResponseUnitDigestSpecification.__problem_ctx_sha(blk['sections']) for nid, blk in raw['block_by_node'].items()}
+		return {'containers': raw['containers'], 'ctx_by_id': ctx_by_id, 'sol_containers': raw['sol_containers']}
+	# @used-by :meth:`ResponseUnitDigestSpecification.extract_units()`
+	@staticmethod
+	def __collect_tree(node: HeadingNode, tree_ctx: dict[str, Any], leaf_units: list[dict[str, str]], ancestor_slices: list[dict[str, Any]], *, in_sol: bool=False, in_arch: bool=False) -> bool:
+		u_text = f'{node.raw_line}\n{node.full_body}'
+		if ResponseUnitDigestSpecification.__is_atomic_unit(node, u_text, tree_ctx['containers'], in_sol=in_sol, in_arch=in_arch):
+			leaf_units.append(ResponseUnitDigestSpecification.__make_unit(tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), u_text))
+			r = True
+		else:
+			child_sol = in_sol or (id(node) in tree_ctx['sol_containers'])
+			child_arch = in_arch or ((id(node) not in tree_ctx['containers']) and bool(_ARCH_HEAD_RE.match(node.raw_line.strip())))
+			has_cand = False
+			for child in node.children:
+				if ResponseUnitDigestSpecification.__collect_tree(child, tree_ctx, leaf_units, ancestor_slices, in_sol=child_sol, in_arch=child_arch):
+					has_cand = True
+			if has_cand:
+				ResponseUnitDigestSpecification.__record_ancestor_slice(node, tree_ctx, leaf_units, ancestor_slices)
+				r = True
+			else:
+				r = ResponseUnitDigestSpecification.__matches_unit_pred(u_text, in_sol=in_sol, in_arch=in_arch)
+				if r:
+					leaf_units.append(ResponseUnitDigestSpecification.__make_unit(tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), u_text))
+		return r
+	# @used-by :meth:`ResponseUnitDigestSpecification.is_satisfied_by()`
+	@staticmethod
+	def __exact_match(response_text: str, index: dict[str, Any], norm_pid: str, owners: dict[str, str]) -> bool:
+		resp_sha = hashlib.sha256(response_text.encode('utf-8')).hexdigest()
+		r = False
+		for entry in (index.get('approved_subjects') or {}).values():
+			if isinstance(entry, dict) and 'response' == entry.get('kind') and entry.get('response_sha256') == resp_sha:
+				owner = ResponseUnitDigestSpecification.__subject_owner(entry, owners)
+				if (not norm_pid) or (not owner) or norm_pid == owner:
+					r = True
+					break
+		return r
+	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
+	@staticmethod
+	def __is_atomic_unit(node: HeadingNode, u_text: str, containers: set[int], *, in_sol: bool, in_arch: bool) -> bool:
+		raw_s = node.raw_line.strip()
+		is_m = bool(_M_HEAD_RE.match(raw_s))
+		has_m_desc = any((bool(_M_HEAD_RE.match(d.raw_line.strip())) for d in node.iter_descendants()))
+		is_arch_atomic = (id(node) not in containers) and bool(_ARCH_HEAD_RE.match(raw_s)) and (not has_m_desc)
+		return (is_m or is_arch_atomic) and ResponseUnitDigestSpecification.__matches_unit_pred(u_text, in_sol=in_sol, in_arch=in_arch)
+	# @used-by :meth:`ResponseUnitDigestSpecification.__matches_unit_pred()`
+	# @used-by :meth:`ResponseUnitDigestSpecification.extract_units()`
+	@staticmethod
+	def __is_candidate(text: str) -> bool:
+		return bool(text.strip()) and (bool(TriggerClassifier.classify_markdown(text)['triggered']) or bool(SpecValidator.extract_specs(text)))
+	# @used-by :meth:`ResponseUnitDigestSpecification.__approved_pairs()`
+	def __load_legacy_response(self, pkg_rel: Any, expected_sha: Any=None) -> str | None:
+		rel, exp = (str(pkg_rel or '').strip(), str(expected_sha or '').strip().lower())
+		r: str | None = None
+		for rt in self.__roots if rel else ():
+			cand = (rt / rel).resolve()
+			if cand.is_file() and cand.is_relative_to(rt):
+				try:
+					data = json.loads(cand.read_text(encoding='utf-8'))
+				except (OSError, ValueError):
+					data = None
+				resp = data.get('response_text') if isinstance(data, dict) and isinstance(data.get('response_text'), str) else None
+				if None is not resp and ((not exp) or hashlib.sha256(resp.encode('utf-8')).hexdigest() == exp):
+					r = resp
+					break
+		return r
+	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
+	# @used-by :meth:`ResponseUnitDigestSpecification.__record_ancestor_slice()`
+	# @used-by :meth:`ResponseUnitDigestSpecification.extract_units()`
+	@staticmethod
+	def __make_unit(ctx_sha: str, u_text: str) -> dict[str, str]:
+		return {'arch_unit_sha256': hashlib.sha256(u_text.encode('utf-8')).hexdigest(), 'problem_context_sha256': ctx_sha}
+	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
+	# @used-by :meth:`ResponseUnitDigestSpecification.__is_atomic_unit()`
+	@staticmethod
+	def __matches_unit_pred(text: str, *, in_sol: bool, in_arch: bool) -> bool:
+		if ResponseUnitDigestSpecification.__is_candidate(text):
+			r = True
+		elif in_arch or in_sol:
+			hits = len(TriggerClassifier.classify_markdown(text)['signals'])
+			r = (1 <= hits) if in_arch else (2 <= hits)
+		else:
+			r = False
+		return r
+	# @used-by :meth:`ResponseUnitDigestSpecification.__approved_pairs()`
+	@staticmethod
+	def __pairs_from_hashes(raw_units: list[Any]) -> set[tuple[str, str]]:
+		return {(str(u['problem_context_sha256']), str(u['arch_unit_sha256'])) for u in raw_units if isinstance(u, dict) and u.get('problem_context_sha256') and u.get('arch_unit_sha256')}
+	# @used-by :meth:`ResponseUnitDigestSpecification.__build_doc5_context()`
+	@staticmethod
+	def __problem_ctx_sha(sections: dict[int, tuple[str, str]]) -> str:
+		parts = [sections[k][1] for k in (1, 2) if k in sections and sections[k][1]]
+		return hashlib.sha256('\n\n'.join(parts).encode('utf-8')).hexdigest()
+	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
+	@staticmethod
+	def __record_ancestor_slice(node: HeadingNode, tree_ctx: dict[str, Any], leaf_units: list[dict[str, str]], ancestor_slices: list[dict[str, Any]]) -> None:
+		body_txt = '\n'.join(node.body_lines)
+		if body_txt.strip():
+			is_arch = bool(_ARCH_HEAD_RE.match(node.raw_line.strip()))
+			in_doc5 = id(node) in tree_ctx['containers']
+			strict = is_arch or (id(node) in tree_ctx['sol_containers'])
+			sl = body_txt if in_doc5 and (not is_arch) else f'{node.raw_line}\n{body_txt}'
+			item = {'strict': strict, 'text': sl}
+			ancestor_slices.append(item)
+			if ResponseUnitDigestSpecification.__ancestor_slice_triggers(item):
+				leaf_units.append(ResponseUnitDigestSpecification.__make_unit(tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), f'ancestor_slice:{sl}'))
+	# @used-by :meth:`ResponseUnitDigestSpecification.__approved_pairs()`
+	# @used-by :meth:`ResponseUnitDigestSpecification.__exact_match()`
+	@staticmethod
+	def __subject_owner(entry: dict[str, Any], owners: dict[str, str]) -> str:
+		return str(entry.get('parent_id') or owners.get(str(entry.get('review_id') or '')) or '').strip().lower()
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__build_package_payload()`
+	# @used-by :meth:`ResponseUnitDigestSpecification.__approved_pairs()`
+	# @used-by :meth:`ResponseUnitDigestSpecification.is_satisfied_by()`
+	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_legacy_flat_doc5_and_non_chimera_lazy_package_extraction()`
+	@staticmethod
+	def extract_units(response_text: str) -> dict[str, Any]:
+		body = HeaderRenderer.strip_leading(response_text or '')
+		roots = HeadingTreeParser(body).parse()
+		lines = body.splitlines()
+		preamble = '\n'.join(lines[:roots[0].line_no - 1]) if roots else body
+		tree_ctx = ResponseUnitDigestSpecification.__build_doc5_context(roots)
+		leaf_units: list[dict[str, str]] = []
+		ancestor_slices: list[dict[str, Any]] = []
+		if ResponseUnitDigestSpecification.__is_candidate(preamble):
+			leaf_units.append(ResponseUnitDigestSpecification.__make_unit(_EMPTY_SHA, preamble))
+		for root_node in roots:
+			ResponseUnitDigestSpecification.__collect_tree(root_node, tree_ctx, leaf_units, ancestor_slices)
+		return {'ancestor_slices': ancestor_slices, 'leaf_units': leaf_units, 'unit_hashes': list(leaf_units)}
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__is_cached()`
+	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_preamble_candidate_metadata_header_and_missing_legacy_package()`
+	def is_satisfied_by(self, index: dict[str, Any], parent_id: str | None) -> bool:
+		norm_pid = str(parent_id or '').strip().lower()
+		owners = index.get('review_owners') or RepoReceiptSpecification.review_owners(index)
+		if ResponseUnitDigestSpecification.__exact_match(self.__response, index, norm_pid, owners):
+			r = True
+		elif not norm_pid:
+			r = False
+		else:
+			units = ResponseUnitDigestSpecification.extract_units(self.__response)['leaf_units']
+			if not units:
+				r = False
+			else:
+				approved = self.__approved_pairs(index, norm_pid, owners)
+				r = all(((u['problem_context_sha256'], u['arch_unit_sha256']) in approved for u in units))
+		return r

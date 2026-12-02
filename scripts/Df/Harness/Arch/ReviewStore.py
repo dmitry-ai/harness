@@ -6,8 +6,11 @@ from pathlib import Path
 from typing import Any
 import hashlib
 import json
+# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
+from Df.Harness.Arch.Enforcement import Enforcement
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
+from Df.Harness.Arch.ResponseUnitDigestSpecification import ResponseUnitDigestSpecification
 from Df.Harness.Arch.ReviewValidator import ReviewValidator
 from Df.Harness.Arch.SpecValidator import SpecValidator
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
@@ -37,13 +40,15 @@ class ReviewStore:
 	def __arch_dir(root: Path) -> Path:
 		return project_paths(root, exact_root=True).data_dir / 'arch-reviews'
 	# 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
+	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
 	def __build_package_payload(kind: str, parent_id: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None) -> dict[str, Any]:
 		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo)
 		spec_src = spec_text if None is not spec_text else (response_text or '')
 		spec_res = SpecValidator().validate(spec_src, require_full_fields='response' != kind)
-		return {'schema_version': 1, 'review_mode': 'falsifier', 'subject_kind': kind, 'subject_sha256': subj_sha, 'parent_id': parent_id, 'issue_url': issue_url, 'target_repo': target_repo, 'response_text': response_text, 'response_sha256': hashlib.sha256(response_text.encode('utf-8')).hexdigest() if None is not response_text else None, 'spec_text': spec_text, 'declared_participants': list(spec_res['participants']), 'spec_validation': spec_res, 'modules': modules, 'module_hashes': {k: v['sha256'] for k, v in modules.items()}}
+		unit_extra = {'arch_unit_hashes': ResponseUnitDigestSpecification.extract_units(response_text)['unit_hashes']} if 'response' == kind and None is not response_text else {}
+		return {'schema_version': 1, 'review_mode': 'falsifier', 'subject_kind': kind, 'subject_sha256': subj_sha, 'parent_id': parent_id, 'issue_url': issue_url, 'target_repo': target_repo, 'response_text': response_text, 'response_sha256': hashlib.sha256(response_text.encode('utf-8')).hexdigest() if None is not response_text else None, 'spec_text': spec_text, 'declared_participants': list(spec_res['participants']), 'spec_validation': spec_res, 'modules': modules, 'module_hashes': {k: v['sha256'] for k, v in modules.items()}, **unit_extra}
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
 	def __collect_modules(repo: Path | None, files: list[str] | None) -> dict[str, dict[str, Any]]:
@@ -64,18 +69,24 @@ class ReviewStore:
 	# @used-by :meth:`ReviewStore.__load_index()`
 	# @used-by :meth:`ReviewStore.__persist_review_index()`
 	# @used-by :meth:`ReviewStore.__register_package_index()`
+	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
 	def __index_path(root: Path) -> Path:
 		return ReviewStore.__arch_dir(root) / 'index.json'
 	# 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
+	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
-	def __is_cached(root: Path, index: dict[str, Any], subject_sha: str, modules: dict[str, dict[str, Any]], *, issue_url: str | None=None, target_repo: str | None=None) -> bool:
-		approved_mods = index.get('approved_modules') or {}
-		scope = ReviewStore.__module_scope(root, target_repo, issue_url)
-		by_subj = subject_sha in (index.get('approved_subjects') or {})
-		by_mods = bool(modules) and all(((approved_mods.get(f'{scope}::{rel}' if scope else rel) or {}).get('sha256') == meta['sha256'] for rel, meta in modules.items()))
-		return by_subj or by_mods
+	def __is_cached(root: Path, index: dict[str, Any], subject_sha: str, modules: dict[str, dict[str, Any]], *, issue_url: str | None=None, target_repo: str | None=None, kind: str | None=None, response_text: str | None=None, parent_id: str | None=None, roots: list[Path] | tuple[Path, ...]=()) -> bool:
+		if 'response' == kind and None is not response_text:
+			r = ResponseUnitDigestSpecification(response_text, roots=roots).is_satisfied_by(index, parent_id)
+		else:
+			approved_mods = index.get('approved_modules') or {}
+			scope = ReviewStore.__module_scope(root, target_repo, issue_url)
+			by_subj = subject_sha in (index.get('approved_subjects') or {})
+			by_mods = bool(modules) and all(((approved_mods.get(f'{scope}::{rel}' if scope else rel) or {}).get('sha256') == meta['sha256'] for rel, meta in modules.items()))
+			r = by_subj or by_mods
+		return r
 	# @used-by :meth:`ReviewStore.__is_cached()`
 	# @used-by :meth:`ReviewStore.__update_approved_state()`
 	@staticmethod
@@ -105,7 +116,6 @@ class ReviewStore:
 	# @used-by :meth:`ReviewStore.__persist_review_index()`
 	# @used-by :meth:`ReviewStore.__register_package_index()`
 	# @used-by :meth:`ReviewStore.inspect_status()`
-	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
 	def __load_index(root: Path) -> dict[str, Any]:
 		path = ReviewStore.__index_path(root)
@@ -172,7 +182,9 @@ class ReviewStore:
 		patterns = [c['pattern'] for c in verdict.get('pattern_checks') or () if isinstance(c, dict) and c.get('pattern')]
 		subj_sha = pkg['subject_sha256']
 		target_repo = pkg.get('target_repo')
-		index['approved_subjects'][subj_sha] = {'kind': pkg['subject_kind'], 'review_id': rev_id, 'parent_id': owner, 'package': verdict['package'], 'response_sha256': pkg.get('response_sha256'), 'issue_url': pkg.get('issue_url'), 'target_repo': target_repo, 'patterns': patterns, 'recorded_at': recorded_at}
+		# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
+		unit_extra = {'arch_unit_hashes': list(pkg['arch_unit_hashes'])} if 'response' == pkg['subject_kind'] and isinstance(pkg.get('arch_unit_hashes'), list) else {}
+		index['approved_subjects'][subj_sha] = {'kind': pkg['subject_kind'], 'review_id': rev_id, 'parent_id': owner, 'package': verdict['package'], 'response_sha256': pkg.get('response_sha256'), 'issue_url': pkg.get('issue_url'), 'target_repo': target_repo, 'patterns': patterns, 'recorded_at': recorded_at, **unit_extra}
 		scope = ReviewStore.__module_scope(root, target_repo, pkg.get('issue_url'))
 		cached: list[str] = []
 		covered_rels: set[str] = set()
@@ -231,6 +243,8 @@ class ReviewStore:
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_review_store_scopes_cross_repo_module_cache_and_finding_clearing()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_evaluator_checks_response_receipts_and_runner()`
+	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_legacy_flat_doc5_and_non_chimera_lazy_package_extraction()`
+	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_non_architectural_prose_edits_and_preamble_reuse_approved_receipt()`
 	@staticmethod
 	def prepare_package(root: Path, parent_id: str, *, kind: str, response_text: str | None=None, spec_text: str | None=None, repo: Path | None=None, files: list[str] | None=None, issue_url: str | None=None) -> dict[str, Any]:
 		if kind not in ReviewStore.__VALID_KINDS:
@@ -245,7 +259,13 @@ class ReviewStore:
 		target = write_immutable_bytes(ReviewStore.__arch_dir(root) / 'packages' / f'{kind}-{subj_sha[:16]}-{pkg_sha[:16]}.json', raw, diff_error='Immutable architecture review package differs')
 		pkg_rel = target.relative_to(pp.root).as_posix() if target.is_relative_to(pp.root) else target.as_posix()
 		ReviewStore.__register_package_index(root, pkg_rel, pkg_sha, payload)
-		cached = ReviewStore.__is_cached(root, ReviewStore.__load_index(root), subj_sha, modules, issue_url=issue_url, target_repo=target_repo)
+		# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
+		idx_paths = Enforcement.arch_index_paths(root, None)
+		local_idx = ReviewStore.__index_path(root)
+		if str(local_idx).lower() not in {str(p).lower() for p in idx_paths}:
+			idx_paths = [local_idx, *idx_paths]
+		merged_idx, idx_roots = Enforcement.load_merged_index(idx_paths)
+		cached = ReviewStore.__is_cached(root, merged_idx, subj_sha, modules, issue_url=issue_url, target_repo=target_repo, kind=kind, response_text=response_text, parent_id=parent_id, roots=idx_roots)
 		return {'valid': True, 'package': pkg_rel, 'package_sha256': pkg_sha, 'subject_kind': kind, 'subject_sha256': subj_sha, 'cached_approval': cached, 'module_hashes': payload['module_hashes']}
 	# @used-by :func:`agent_tools.arch.review_store.read_arch_review_input()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_review_input()`

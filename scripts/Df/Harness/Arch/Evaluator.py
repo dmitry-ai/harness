@@ -2,14 +2,16 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
-import hashlib
 from Df.Harness.Arch.Enforcement import Enforcement
+# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
+from Df.Harness.Arch.ResponseUnitDigestSpecification import ResponseUnitDigestSpecification
 from Df.Harness.Arch.SpecValidator import SpecValidator
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class Evaluator:
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
 	# @used-by :meth:`Evaluator.evaluate_response()`
 	@staticmethod
 	def __response_receipt_violations(root: Path | None, response: str, significant: bool, conversation_id: str | None) -> list[str]:
@@ -17,14 +19,12 @@ class Evaluator:
 		if None is not root:
 			root_p = Path(root).resolve()
 			idx_paths = Enforcement.arch_index_paths(root_p, None)
-			index, _ = Enforcement.load_merged_index(idx_paths)
+			index, roots = Enforcement.load_merged_index(idx_paths)
 			for item in Enforcement.blocking_findings(index, conversation_id=conversation_id):
 				fid, sev, desc = (item.get('id'), item.get('severity'), item.get('description'))
 				r.append(f'ARCH-2 (OPEN_ARCH_FINDING): Open arch-auditor finding {fid} ({sev}): {desc}')
 			if significant and Enforcement.is_arch_governed(root_p, None, {}, idx_paths):
-				resp_sha = hashlib.sha256(response.encode('utf-8')).hexdigest()
-				matched = any((isinstance(v, dict) and 'response' == v.get('kind') and v.get('response_sha256') == resp_sha for v in (index.get('approved_subjects') or {}).values()))
-				if not matched:
+				if not ResponseUnitDigestSpecification(response, roots=roots).is_satisfied_by(index, conversation_id):
 					r.append('ARCH-2 (MISSING_ARCH_AUDIT_RECEIPT): Significant architectural response requires an approved arch-auditor receipt matching response_sha256; run arch-prepare --kind response, invoke arch-auditor, and record with arch-record-review.')
 		return r
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
@@ -49,6 +49,12 @@ class Evaluator:
 	# @used-by :meth:`Evaluator.check_runner()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_resolves_legacy_review_owners_from_raw_index()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_evaluator_checks_response_receipts_and_runner()`
+	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_arch_titled_doc5_containers_and_approved_ancestor_intro_stay_cached()`
+	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_atomic_m_arch_units_and_ungrounded_ancestor_slices_fail_closed()`
+	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_legacy_flat_doc5_and_non_chimera_lazy_package_extraction()`
+	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_mutations_to_leaf_unit_problem_context_or_ancestor_slices_fail_closed()`
+	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_non_architectural_prose_edits_and_preamble_reuse_approved_receipt()`
+	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_preamble_candidate_metadata_header_and_missing_legacy_package()`
 	def evaluate_response(self, root: Path | None, turn: dict[str, Any] | None, response: str | None, *, blocked_report: bool=False, conversation_id: str | None=None) -> dict[str, Any]:
 		text = response or ''
 		trig = TriggerClassifier.classify_markdown(text, is_issue=False, is_parent_issue=False)

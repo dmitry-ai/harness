@@ -13,6 +13,7 @@ class HeadingNode:
 		self.line_no = int(line_no)
 		self.body_lines: list[str] = []
 		self.children: list[HeadingNode] = []
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__collect_tree()`
 	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.__extract_problem()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__parse_standalone()`
 	# @used-by :meth:`Df.Harness.Grounding.StandaloneProblemSchema.StandaloneProblemSchema.__add_flat_section()`
@@ -26,7 +27,10 @@ class HeadingNode:
 			if child_body:
 				parts.append(child_body)
 		return '\n'.join(parts)
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__is_atomic_unit()`
 	# @used-by :meth:`Df.Harness.Grounding.HeadingTreeParser.HeadingTreeParser.iter_all()`
+	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.extract_node_map()`
+	# @used-by :meth:`Df.Harness.Grounding.StandaloneProblemSchema.StandaloneProblemSchema.__record_node_map()`
 	def iter_descendants(self) -> list[HeadingNode]:
 		out: list[HeadingNode] = []
 		for child in self.children:

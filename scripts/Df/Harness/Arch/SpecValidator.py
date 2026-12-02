@@ -120,6 +120,8 @@ class SpecValidator:
 					found.append(cand)
 		return found
 	# @used-by :func:`agent_tools.arch.spec.extract_arch_specs()`
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__ancestor_slice_triggers()`
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__is_candidate()`
 	# @used-by :meth:`SpecValidator.validate()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_catalog_and_spec_validator_resolve_patterns_and_idiom_exceptions()`
 	@staticmethod
