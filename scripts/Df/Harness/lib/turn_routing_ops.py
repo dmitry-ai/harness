@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping # 2026-12-02 "Implement TurnBudgetPreToolGate with TurnBudgetCounter and code-workspace ceilings": https://github.com/dmitry-ai/harness/issues/521
 from pathlib import Path
 from Df.Harness.lib.ag_wire import dfh_extract_step_text
 from Df.Harness.lib.hook_runtime_ops import dfh_iter_turn_state_files, dfh_read_jsonl_dicts
@@ -43,7 +44,8 @@ def _extract_step_text_from_db(conversations_dir: Path, conversation_id: str, st
 def _extract_user_text(rows: list[dict] | None, last_user_step: int, conversations_dir: Path | None, conversation_id: str) -> str | None:
 	r: str | None = None
 	for row in rows or ():
-		if isinstance(row, dict) and 'USER_INPUT' == row.get('type') and last_user_step == row.get('step_index'):
+		# 2026-12-02 "Implement TurnBudgetPreToolGate with TurnBudgetCounter and code-workspace ceilings": https://github.com/dmitry-ai/harness/issues/521
+		if isinstance(row, Mapping) and 'USER_INPUT' == row.get('type') and last_user_step == row.get('step_index'):
 			r = str(row.get('content') or '')
 			break
 	if None is r and None is not conversations_dir:
@@ -98,6 +100,7 @@ def dfh_read_optional_transcript_rows(brain_dir: Path, conversation_id: str, t_p
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_find_turn_state()`
 # @used-by :func:`dfh_resolve_handoff_target_root()`
 # @used-by :meth:`Df.Harness.Completion.TurnRouter.TurnRouter.run()`
+# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_routed_state()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__find_reply_path()`
 def dfh_resolve_active_turn_state(t_dir: Path, session_id: str, last_user_step: int, *, rows: list[dict] | None=None, user_text: str | None=None) -> dict | None:
 	sid = str(session_id or '').strip().lower()
@@ -105,6 +108,7 @@ def dfh_resolve_active_turn_state(t_dir: Path, session_id: str, last_user_step: 
 	return _select_best_turn_candidate(best_exact, best_secondary, best_handoff)
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_routed_pre_invocation_root()`
 # @used-by :meth:`Df.Harness.Completion.TurnRouter.TurnRouter.run()`
+# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_routed_state()`
 def dfh_resolve_handoff_target_root(t_dir: Path, session_id: str, last_user_step: int, *, brain_dir: Path | None=None, conversations_dir: Path | None=None, t_path: Path | None=None, rows: list[dict] | None=None, user_text: str | None=None) -> Path | None:
 	eff_rows = rows if None is not rows else (dfh_read_optional_transcript_rows(brain_dir, session_id, t_path=t_path) if None is not brain_dir else [])
 	eff_text = user_text if None is not user_text else _extract_user_text(eff_rows, last_user_step, conversations_dir, session_id)

@@ -14,7 +14,8 @@ import sqlite3
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 SEQUENCE_RECOVERY_FILE = 'sequence-recovery.json'
 _OTHER_JOB_RE = re.compile('~(\\d{10,})')
-_TURN_AUX_SUFFIXES = ('-checkpoint-recovery.json', '-violation-recovery.json', '-similar-exemptions.json', '-ratchet-ok.json', '-mechanical-exempt.json')
+# 2026-12-02 "Implement TurnBudgetPreToolGate with TurnBudgetCounter and code-workspace ceilings": https://github.com/dmitry-ai/harness/issues/521
+_TURN_AUX_SUFFIXES = ('-checkpoint-recovery.json', '-violation-recovery.json', '-similar-exemptions.json', '-ratchet-ok.json', '-mechanical-exempt.json', '-budget.json')
 # @used-by :func:`dfh_validate_finalize_journal()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def _check_reconciliation_failures(root: Path, cids: set[str]) -> None:
@@ -307,6 +308,7 @@ def dfh_sync_begin_turn_state(root: Path, value: dict, native: dict, turn: dict,
 			value.pop('native_reconciliation', None)
 # @used-by :func:`_check_reconciliation_failures()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
+# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_aux_turn_suffixes_excludes_budget_sidecar_from_turn_state_iteration()`
 def dfh_turn_index_for_project(project_root: Path | None) -> tuple[dict[str, dict], dict[str, int]]:
 	by_key: dict[str, dict] = {}
 	max_start: dict[str, int] = {}

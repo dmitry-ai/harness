@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping # 2026-12-02 "Implement TurnBudgetPreToolGate with TurnBudgetCounter and code-workspace ceilings": https://github.com/dmitry-ai/harness/issues/521
 from pathlib import Path
 from typing import Any
 from Df.Core.lib.sha256 import df_sha256_file, df_sha256_text
@@ -156,6 +157,7 @@ def dfh_evaluate_prepared_match(matched_state: dict, last_planner_text: str) -> 
 			if not prep_text or (dfh_journal.dfh_strip_local_file_scheme(prep_text) != dfh_journal.dfh_strip_local_file_scheme(last_planner_text) and dfh_journal.dfh_strip_local_file_scheme(prep_body) != dfh_journal.dfh_strip_local_file_scheme(last_planner_text)):
 				r = {'decision': 'continue', 'reason': 'FILE-3 Stop Gate: Final response text does not match the prepared response in \u227a/<range>/<N>.md (or legacy res/<N>.md). Read back the prepared response file and output its exact bytes without post-prepare edits.'}
 	return r
+# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_tracked_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_tracked_context()`
 # @used-by :mod:`agent_tools.stop_hook_guard`
 def dfh_extract_stop_context(payload: dict) -> tuple[str, str, str]:
@@ -210,13 +212,15 @@ def dfh_handoff_matches_user_step(st: dict, rows: list[dict], last_user_step: in
 	r = True
 	target_job = str((st.get('handed_off_to') or {}).get('job_id') or '').strip()
 	if target_job:
-		matched_text = next((str(row.get('content') or '') for row in rows if isinstance(row, dict) and 'USER_INPUT' == row.get('type') and last_user_step == row.get('step_index')), user_text)
+		# 2026-12-02 "Implement TurnBudgetPreToolGate with TurnBudgetCounter and code-workspace ceilings": https://github.com/dmitry-ai/harness/issues/521
+		matched_text = next((str(row.get('content') or '') for row in rows if isinstance(row, Mapping) and 'USER_INPUT' == row.get('type') and last_user_step == row.get('step_index')), user_text)
 		if matched_text:
 			new_ids = dfh_extract_leading_upwork_init_ids(matched_text)
 			if new_ids and target_job not in new_ids:
 				r = False
 	return r
 # @used-by :func:`check_stop_gate._is_child_conversation()`
+# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_tracked_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_tracked_context()`
 def dfh_is_child_conversation(backend: Path, conversation_id: str, *, conversations_db: Path | None=None) -> bool:
 	db_path = Path(conversations_db) if None is not conversations_db else Path(backend) / 'conversation_summaries.db'
@@ -288,6 +292,7 @@ def dfh_record_emergency_locked(root: Path, native: dict[str, Any], turn: dict[s
 	return r
 # @used-by :func:`check_pre_invocation._resolve_ag_paths()`
 # @used-by :func:`check_stop_gate._resolve_stop_paths()`
+# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_ag_paths()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_ag_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_tracked_context()`
 def dfh_resolve_ag_hook_paths(conversation_id: str, t_path: Path | None=None, backend_override: Path | None=None, *, swallow_errors: bool=False, settings_fn=None) -> tuple[Path, Path, Path, Path, Path]:
@@ -315,6 +320,7 @@ def dfh_save_guard(path: Path, data: dict[str, Any]) -> None:
 		pass
 # @used-by :func:`check_pre_invocation._is_tracked_and_non_umbrella()`
 # @used-by :func:`check_stop_gate._tracked_workspace()`
+# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_tracked_context()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_ag_context()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_target()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_tracked_context()`

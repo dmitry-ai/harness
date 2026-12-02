@@ -26,6 +26,8 @@ class PreToolRegistry:
 		'server_hygiene': frozenset({'run_command', 'write_file', 'edit_file'}),
 		'subprocess_hygiene': frozenset({'write_file', 'edit_file'}),
 		'tdd': frozenset({'run_command', 'write_file', 'edit_file'}),
+		# 2026-12-02 "Implement TurnBudgetPreToolGate with TurnBudgetCounter and code-workspace ceilings": https://github.com/dmitry-ai/harness/issues/521
+		'turn_budget': frozenset({'write_file', 'edit_file', 'run_command', 'invoke_subagent'}),
 		'worktree_isolation': frozenset({'write_file', 'edit_file', 'run_command'}),
 		'xref': frozenset({'write_file', 'edit_file'}),
 	}
@@ -70,6 +72,7 @@ class PreToolRegistry:
 	# @uses :func:`agent_tools.gates.server_hygiene.check()`
 	# @uses :func:`agent_tools.gates.subprocess_hygiene.check()`
 	# @uses :func:`agent_tools.gates.tdd.check()`
+	# @uses :func:`agent_tools.gates.turn_budget.check()`
 	# @uses :func:`agent_tools.gates.worktree_isolation.check()`
 	# @uses :func:`agent_tools.gates.xref.check()`
 	def __load_builtin_entry(self, mod_name: str) -> dict | None:
