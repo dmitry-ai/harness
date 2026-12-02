@@ -31,6 +31,7 @@ class ReviewStore:
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_evaluator_checks_response_receipts_and_runner()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_store_roundtrip_auth_and_patch_seam()`
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_response_unit_digest_ignores_external_host_os_section_with_workspace_root()`
 	def __init__(self, root: Path, *, auth_fn: Callable[..., dict[str, Any]] | None=None) -> None:
 		self.__root = Path(root)
 		self.__auth_fn = ReviewStore.authenticate_report if None is auth_fn else auth_fn
@@ -44,13 +45,14 @@ class ReviewStore:
 		return project_paths(root, exact_root=True).data_dir / 'arch-reviews'
 	# 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
 	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
-	def __build_package_payload(kind: str, parent_id: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None) -> dict[str, Any]:
+	def __build_package_payload(kind: str, parent_id: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None, *, workspace_root: Path | None=None) -> dict[str, Any]:
 		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo)
 		spec_src = spec_text if None is not spec_text else (response_text or '')
 		spec_res = SpecValidator().validate(spec_src, require_full_fields='response' != kind)
-		unit_extra = {'arch_unit_hashes': ResponseUnitDigestSpecification.extract_units(response_text)['unit_hashes']} if 'response' == kind and None is not response_text else {}
+		unit_extra = {'arch_unit_hashes': ResponseUnitDigestSpecification.extract_units(response_text, workspace_root=workspace_root)['unit_hashes']} if 'response' == kind and None is not response_text else {}
 		return {'schema_version': 1, 'review_mode': 'falsifier', 'subject_kind': kind, 'subject_sha256': subj_sha, 'parent_id': parent_id, 'issue_url': issue_url, 'target_repo': target_repo, 'response_text': response_text, 'response_sha256': hashlib.sha256(response_text.encode('utf-8')).hexdigest() if None is not response_text else None, 'spec_text': spec_text, 'declared_participants': list(spec_res['participants']), 'spec_validation': spec_res, 'modules': modules, 'module_hashes': {k: v['sha256'] for k, v in modules.items()}, **unit_extra}
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`ReviewStore.prepare_package()`
@@ -79,11 +81,12 @@ class ReviewStore:
 		return ReviewStore.__arch_dir(root) / 'index.json'
 	# 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
 	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
 	def __is_cached(root: Path, index: dict[str, Any], subject_sha: str, modules: dict[str, dict[str, Any]], *, issue_url: str | None=None, target_repo: str | None=None, kind: str | None=None, response_text: str | None=None, parent_id: str | None=None, roots: list[Path] | tuple[Path, ...]=()) -> bool:
 		if 'response' == kind and None is not response_text:
-			r = ResponseUnitDigestSpecification(response_text, roots=roots).is_satisfied_by(index, parent_id)
+			r = ResponseUnitDigestSpecification(response_text, roots=roots, workspace_root=Path(root).resolve()).is_satisfied_by(index, parent_id)
 		else:
 			approved_mods = index.get('approved_modules') or {}
 			scope = ReviewStore.__module_scope(root, target_repo, issue_url)
@@ -266,6 +269,7 @@ class ReviewStore:
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_review_store_scopes_cross_repo_module_cache_and_finding_clearing()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_evaluator_checks_response_receipts_and_runner()`
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_response_unit_digest_ignores_external_host_os_section_with_workspace_root()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_legacy_flat_doc5_and_non_chimera_lazy_package_extraction()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_non_architectural_prose_edits_and_preamble_reuse_approved_receipt()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_cached_approval_persists_terminal_cached_state_without_deadlock()`
@@ -279,7 +283,7 @@ class ReviewStore:
 			raise ValueError(f'Unsupported architecture review subject kind: {kind}')
 		target_repo = ReviewStore.__normalize_repo(repo)
 		modules = ReviewStore.__collect_modules(repo, files)
-		payload = ReviewStore.__build_package_payload(kind, parent_id, response_text, spec_text, modules, issue_url, target_repo=target_repo)
+		payload = ReviewStore.__build_package_payload(kind, parent_id, response_text, spec_text, modules, issue_url, target_repo=target_repo, workspace_root=Path(root).resolve())
 		raw = json_data(payload)
 		pkg_sha = hashlib.sha256(raw).hexdigest()
 		subj_sha = payload['subject_sha256']
@@ -314,6 +318,7 @@ class ReviewStore:
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_evaluator_checks_response_receipts_and_runner()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_store_roundtrip_auth_and_patch_seam()`
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_response_unit_digest_ignores_external_host_os_section_with_workspace_root()`
 	def record_review(self, report_bytes: bytes, *, parent_id: str, reviewer_id: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None) -> dict[str, Any]:
 		verdict = json.loads(report_bytes.decode('utf-8'))
 		pkg_rel, pkg_sha, pkg = ReviewStore.__load_verified_package(self.__root, verdict)

@@ -1,5 +1,7 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+from pathlib import Path
 from Df.Harness.Issue.Linter import Linter
 from Df.Harness.lib.issue import dfh_resolve_title
 from agent_tools.cli_common import dump_json
@@ -18,9 +20,12 @@ class IssueLintRunner:
 		target_locale = getattr(self.__args, 'target_locale', 'en-US') or 'en-US'
 		repo = self.__linter.validate_repo(self.__args.repo) if getattr(self.__args, 'repo', None) else None
 		parent_num = self.__linter.parse_parent_arg(getattr(self.__args, 'parent', None), repo)
+		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+		raw_pr = getattr(self.__args, 'project_root', None)
+		ws_root = Path(raw_pr).resolve() if raw_pr else None
 		title = dfh_resolve_title(self.__args, consumable)
 		title_errors = self.__linter.lint(title, is_title=True, target_locale=target_locale) if None is not title else []
-		body_errors = self.__linter.lint(self.__linter.read_utf8_no_bom_file(self.__args.body_file)[2], is_title=False, target_locale=target_locale, parent_number=parent_num, repo=repo) if self.__args.body_file else []
+		body_errors = self.__linter.lint(self.__linter.read_utf8_no_bom_file(self.__args.body_file)[2], is_title=False, target_locale=target_locale, parent_number=parent_num, repo=repo, workspace_root=ws_root) if self.__args.body_file else []
 		valid = not title_errors and (not body_errors)
 		dump_json({'valid': valid, 'title_errors': title_errors, 'body_errors': body_errors})
 		return 0 if valid else 2

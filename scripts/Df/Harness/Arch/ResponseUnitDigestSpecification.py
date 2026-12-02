@@ -18,20 +18,22 @@ _ARCH_HEAD_RE = re.compile(r'(?i)^#{1,6}\s+[^\n]*(?:\barchitecture\b|\btarget\s+
 _EMPTY_SHA = hashlib.sha256(b'').hexdigest()
 _M_HEAD_RE = re.compile(r'(?i)^#{1,6}\s+(?:M-(?:[A-Za-z]+-)*\d+)\b')
 class ResponseUnitDigestSpecification:
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__is_cached()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_preamble_candidate_metadata_header_and_missing_legacy_package()`
-	def __init__(self, response_text: str, *, roots: list[Path] | tuple[Path, ...]=()) -> None:
+	def __init__(self, response_text: str, *, roots: list[Path] | tuple[Path, ...]=(), workspace_root: Path | None=None) -> None:
 		self.__response = response_text or ''
 		self.__roots = [Path(rt).resolve() for rt in (roots or ())]
+		self.__workspace_root = Path(workspace_root).resolve() if None is not workspace_root else None
 	# @used-by :meth:`ResponseUnitDigestSpecification.__record_ancestor_slice()`
 	@staticmethod
-	def __ancestor_slice_triggers(item: dict[str, Any]) -> bool:
+	def __ancestor_slice_triggers(item: dict[str, Any], *, workspace_root: Path | None=None) -> bool:
 		text = str(item.get('text') or '')
 		if not text.strip():
 			r = False
 		else:
-			trig = TriggerClassifier.classify_markdown(text)
+			trig = TriggerClassifier.classify_markdown(text, workspace_root=workspace_root)
 			hits = len(trig['signals'])
 			min_hits = 1 if item.get('strict') else 2
 			r = bool(trig['triggered']) or bool(SpecValidator.extract_specs(text)) or min_hits <= hits
@@ -50,7 +52,7 @@ class ResponseUnitDigestSpecification:
 			else:
 				pkg_resp = self.__load_legacy_response(entry.get('package'), entry.get('response_sha256'))
 				if None is not pkg_resp:
-					pairs.update(ResponseUnitDigestSpecification.__pairs_from_hashes(ResponseUnitDigestSpecification.extract_units(pkg_resp)['unit_hashes']))
+					pairs.update(ResponseUnitDigestSpecification.__pairs_from_hashes(ResponseUnitDigestSpecification.extract_units(pkg_resp, workspace_root=self.__workspace_root)['unit_hashes']))
 		return pairs
 	# @used-by :meth:`ResponseUnitDigestSpecification.extract_units()`
 	@staticmethod
@@ -62,7 +64,7 @@ class ResponseUnitDigestSpecification:
 	@staticmethod
 	def __collect_tree(node: HeadingNode, tree_ctx: dict[str, Any], leaf_units: list[dict[str, str]], ancestor_slices: list[dict[str, Any]], *, in_sol: bool=False, in_arch: bool=False) -> bool:
 		u_text = f'{node.raw_line}\n{node.full_body}'
-		if ResponseUnitDigestSpecification.__is_atomic_unit(node, u_text, tree_ctx['containers'], in_sol=in_sol, in_arch=in_arch):
+		if ResponseUnitDigestSpecification.__is_atomic_unit(node, u_text, tree_ctx['containers'], in_sol=in_sol, in_arch=in_arch, workspace_root=tree_ctx.get('workspace_root')):
 			leaf_units.append(ResponseUnitDigestSpecification.__make_unit(tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), u_text))
 			r = True
 		else:
@@ -76,7 +78,7 @@ class ResponseUnitDigestSpecification:
 				ResponseUnitDigestSpecification.__record_ancestor_slice(node, tree_ctx, leaf_units, ancestor_slices)
 				r = True
 			else:
-				r = ResponseUnitDigestSpecification.__matches_unit_pred(u_text, in_sol=in_sol, in_arch=in_arch)
+				r = ResponseUnitDigestSpecification.__matches_unit_pred(u_text, in_sol=in_sol, in_arch=in_arch, workspace_root=tree_ctx.get('workspace_root'))
 				if r:
 					leaf_units.append(ResponseUnitDigestSpecification.__make_unit(tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), u_text))
 		return r
@@ -94,17 +96,17 @@ class ResponseUnitDigestSpecification:
 		return r
 	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
 	@staticmethod
-	def __is_atomic_unit(node: HeadingNode, u_text: str, containers: set[int], *, in_sol: bool, in_arch: bool) -> bool:
+	def __is_atomic_unit(node: HeadingNode, u_text: str, containers: set[int], *, in_sol: bool, in_arch: bool, workspace_root: Path | None=None) -> bool:
 		raw_s = node.raw_line.strip()
 		is_m = bool(_M_HEAD_RE.match(raw_s))
 		has_m_desc = any((bool(_M_HEAD_RE.match(d.raw_line.strip())) for d in node.iter_descendants()))
 		is_arch_atomic = (id(node) not in containers) and bool(_ARCH_HEAD_RE.match(raw_s)) and (not has_m_desc)
-		return (is_m or is_arch_atomic) and ResponseUnitDigestSpecification.__matches_unit_pred(u_text, in_sol=in_sol, in_arch=in_arch)
+		return (is_m or is_arch_atomic) and ResponseUnitDigestSpecification.__matches_unit_pred(u_text, in_sol=in_sol, in_arch=in_arch, workspace_root=workspace_root)
 	# @used-by :meth:`ResponseUnitDigestSpecification.__matches_unit_pred()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.extract_units()`
 	@staticmethod
-	def __is_candidate(text: str) -> bool:
-		return bool(text.strip()) and (bool(TriggerClassifier.classify_markdown(text)['triggered']) or bool(SpecValidator.extract_specs(text)))
+	def __is_candidate(text: str, *, workspace_root: Path | None=None) -> bool:
+		return bool(text.strip()) and (bool(TriggerClassifier.classify_markdown(text, workspace_root=workspace_root)['triggered']) or bool(SpecValidator.extract_specs(text)))
 	# @used-by :meth:`ResponseUnitDigestSpecification.__approved_pairs()`
 	def __load_legacy_response(self, pkg_rel: Any, expected_sha: Any=None) -> str | None:
 		rel, exp = (str(pkg_rel or '').strip(), str(expected_sha or '').strip().lower())
@@ -130,11 +132,11 @@ class ResponseUnitDigestSpecification:
 	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.__is_atomic_unit()`
 	@staticmethod
-	def __matches_unit_pred(text: str, *, in_sol: bool, in_arch: bool) -> bool:
-		if ResponseUnitDigestSpecification.__is_candidate(text):
+	def __matches_unit_pred(text: str, *, in_sol: bool, in_arch: bool, workspace_root: Path | None=None) -> bool:
+		if ResponseUnitDigestSpecification.__is_candidate(text, workspace_root=workspace_root):
 			r = True
 		elif in_arch or in_sol:
-			hits = len(TriggerClassifier.classify_markdown(text)['signals'])
+			hits = len(TriggerClassifier.classify_markdown(text, workspace_root=workspace_root)['signals'])
 			r = (1 <= hits) if in_arch else (2 <= hits)
 		else:
 			r = False
@@ -159,27 +161,29 @@ class ResponseUnitDigestSpecification:
 			sl = body_txt if in_doc5 and (not is_arch) else f'{node.raw_line}\n{body_txt}'
 			item = {'strict': strict, 'text': sl}
 			ancestor_slices.append(item)
-			if ResponseUnitDigestSpecification.__ancestor_slice_triggers(item):
+			if ResponseUnitDigestSpecification.__ancestor_slice_triggers(item, workspace_root=tree_ctx.get('workspace_root')):
 				leaf_units.append(ResponseUnitDigestSpecification.__make_unit(tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), f'ancestor_slice:{sl}'))
 	# @used-by :meth:`ResponseUnitDigestSpecification.__approved_pairs()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.__exact_match()`
 	@staticmethod
 	def __subject_owner(entry: dict[str, Any], owners: dict[str, str]) -> str:
 		return str(entry.get('parent_id') or owners.get(str(entry.get('review_id') or '')) or '').strip().lower()
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__build_package_payload()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.__approved_pairs()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.is_satisfied_by()`
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_response_unit_digest_ignores_external_host_os_section_with_workspace_root()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_legacy_flat_doc5_and_non_chimera_lazy_package_extraction()`
 	@staticmethod
-	def extract_units(response_text: str) -> dict[str, Any]:
+	def extract_units(response_text: str, *, workspace_root: Path | None=None) -> dict[str, Any]:
 		body = HeaderRenderer.strip_leading(response_text or '')
 		roots = HeadingTreeParser(body).parse()
 		lines = body.splitlines()
 		preamble = '\n'.join(lines[:roots[0].line_no - 1]) if roots else body
-		tree_ctx = ResponseUnitDigestSpecification.__build_doc5_context(roots)
+		tree_ctx = {**ResponseUnitDigestSpecification.__build_doc5_context(roots), 'workspace_root': workspace_root}
 		leaf_units: list[dict[str, str]] = []
 		ancestor_slices: list[dict[str, Any]] = []
-		if ResponseUnitDigestSpecification.__is_candidate(preamble):
+		if ResponseUnitDigestSpecification.__is_candidate(preamble, workspace_root=workspace_root):
 			leaf_units.append(ResponseUnitDigestSpecification.__make_unit(_EMPTY_SHA, preamble))
 		for root_node in roots:
 			ResponseUnitDigestSpecification.__collect_tree(root_node, tree_ctx, leaf_units, ancestor_slices)
@@ -195,7 +199,7 @@ class ResponseUnitDigestSpecification:
 		elif not norm_pid:
 			r = False
 		else:
-			units = ResponseUnitDigestSpecification.extract_units(self.__response)['leaf_units']
+			units = ResponseUnitDigestSpecification.extract_units(self.__response, workspace_root=self.__workspace_root)['leaf_units']
 			if not units:
 				r = False
 			else:

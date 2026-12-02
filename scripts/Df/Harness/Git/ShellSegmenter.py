@@ -92,6 +92,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__extract_inline_block_refs()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.is_descriptive_title_label()`
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__match_entry_entities()`
+	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__matches_rel_py()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.has_enumerated_slop_title()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__extract_diff_header_path()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__parse_log_index()`

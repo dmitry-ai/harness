@@ -138,6 +138,7 @@ class RAM:
 	# @used-by :meth:`Df.Harness.Git.WorktreeTransaction.WorktreeTransaction.__stage_into_worktree()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeTransaction.WorktreeTransaction.remove()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__is_non_meta_touched_path()`
+	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__matches_rel_py()`
 	# @used-by :meth:`Df.Harness.Issue.DirtyIssueFirstScanner.DirtyIssueFirstScanner.scan()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__find_git_repo_root()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_repo_commits_and_files()`
@@ -308,6 +309,7 @@ class RAM:
 	# @used-by :meth:`test_native_profiles.NativeProfileTests.test_skill_parent_link_injected_during_backup_is_preserved_without_escape()`
 	# @used-by :meth:`test_native_profiles.NativeProfileTests.test_skill_parent_link_injected_immediately_before_creation_cannot_escape()`
 	# @used-by :meth:`test_native_profiles.NativeProfileTests.test_skill_rename_retires_owned_dangling_link_with_identity_backup()`
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_repo_link_resolver_survives_winerror_1920_on_reparse_point()`
 	# @used-by :meth:`test_onboarding.InitializationTests.test_cli_init_reuses_capture_without_browser()`
 	# @used-by :meth:`test_onboarding.InitializationTests.test_invalid_names_dates_and_capture_do_not_create_projects()`
 	# @used-by :meth:`test_onboarding.InitializationTests.test_native_manifests_and_full_initial_port()`

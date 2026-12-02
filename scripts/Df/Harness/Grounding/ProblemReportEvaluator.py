@@ -50,7 +50,7 @@ class ProblemReportEvaluator:
 		violations = DfAnalysisValidator(self.__response, requests=self.__requests, mode='auto', turn_context=turn_ctx).validate()
 		return {'verified': not violations, 'violations': violations}
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_response_documents_hook_crash_structured()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__is_diag_audit()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_diagnostic_audit_filing()`
 	@staticmethod
 	def has_problem_sections(text: str) -> bool:
 		roots = HeadingTreeParser(text or '').parse()

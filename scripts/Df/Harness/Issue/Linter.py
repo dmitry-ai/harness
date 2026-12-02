@@ -38,9 +38,10 @@ _TITLE_PLUS_SLASH_TRIPLE_RE = re.compile('(?:\\S+\\s+\\+\\s+[^+;:,]+?\\s+\\+\\s+
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class Linter:
 	__normalize_fn = None
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`Linter.lint()`
 	@staticmethod
-	def __check_body_blocks(text: str, out: list[dict[str, Any]], *, check_structure_policy: bool, parent_number: int | None, repo: str | None, self_number: int | None) -> None:
+	def __check_body_blocks(text: str, out: list[dict[str, Any]], *, check_structure_policy: bool, parent_number: int | None, repo: str | None, self_number: int | None, workspace_root: Path | None=None) -> None:
 		in_fence = False
 		for lno, line in enumerate(text.splitlines(), 1):
 			stripped = line.strip()
@@ -58,10 +59,11 @@ class Linter:
 			out.append({'code': 'MARKDOWN_TABLE_FORBIDDEN', 'line': tbl_ln, 'message': f'Line {tbl_ln} contains a Markdown table, which is forbidden by DOC-4; rewrite as structured prose or a list'})
 		for repo_err in chat_repo_link_issues(text):
 			out.append({'code': 'REPO_LINK_FORBIDDEN', 'message': repo_err})
-		Linter.__check_body_policy(text, out, check_structure_policy=check_structure_policy, parent_number=parent_number, repo=repo, self_number=self_number)
+		Linter.__check_body_policy(text, out, check_structure_policy=check_structure_policy, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=workspace_root)
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`Linter.__check_body_blocks()`
 	@staticmethod
-	def __check_body_policy(text: str, out: list[dict[str, Any]], *, check_structure_policy: bool, parent_number: int | None, repo: str | None, self_number: int | None) -> None:
+	def __check_body_policy(text: str, out: list[dict[str, Any]], *, check_structure_policy: bool, parent_number: int | None, repo: str | None, self_number: int | None, workspace_root: Path | None=None) -> None:
 		if 150 <= len(text) and '`' not in text and any((k in text for k in _TECH_MARKERS)):
 			out.append({'code': 'STRIPPED_ALL_BACKTICKS', 'message': 'Technical issue body contains 0 backticks (caused by unescaped backticks in PowerShell double-quoted string)'})
 		if None is not parent_number and (not Linter.body_references_parent(text, repo, parent_number)):
@@ -73,7 +75,7 @@ class Linter:
 				joined_m = ', '.join(m_roots)
 				out.append({'code': 'BUNDLED_SUBTASKS_IN_SINGLE_ISSUE', 'message': f'Issue body bundles multiple autonomous remediation subtasks ({joined_m}); document the original problem in a parent issue and create a separate child issue (--parent <N>) with its own commit for each autonomous subtask'})
 			if None is parent_number:
-				Linter.check_arch_policy(text, out)
+				Linter.check_arch_policy(text, out, workspace_root=workspace_root)
 	# @used-by :meth:`Linter.lint()`
 	@staticmethod
 	def __check_encoding_and_patterns(text: str, out: list[dict[str, Any]]) -> None:
@@ -156,11 +158,12 @@ class Linter:
 		pnum = int(parent_number)
 		url_hit = bool(repo and re.search(f'https://github\\.com/{re.escape(repo)}/issues/{pnum}(?![0-9])', clean, re.I))
 		return url_hit or bool(re.search(f'(?<![A-Za-z0-9_/])#{pnum}\\b', clean))
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :func:`agent_tools.issues.linter._check_arch_policy()`
 	# @used-by :meth:`Linter.__check_body_policy()`
 	@staticmethod
-	def check_arch_policy(text: str, out: list[dict[str, Any]]) -> None:
-		if TriggerClassifier().classify_markdown(text, is_issue=True, is_parent_issue=True)['triggered']:
+	def check_arch_policy(text: str, out: list[dict[str, Any]], *, workspace_root: Path | None=None) -> None:
+		if TriggerClassifier().classify_markdown(text, is_issue=True, is_parent_issue=True, workspace_root=workspace_root)['triggered']:
 			spec_res = SpecValidator().validate(text, require_full_fields=True)
 			for err in spec_res['issues']:
 				out.append({'code': err['code'], 'message': err['message']})
@@ -218,8 +221,10 @@ class Linter:
 			if not r:
 				r = any((Linter.__clause_has_triple_enumeration(part) for part in re.split('\\s*(?::|\\u2014|--)\\s*', s)))
 		return r
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :func:`agent_tools.github_issue.lint_issue_markdown()`
-	def lint(self, text: str, *, is_title: bool=False, target_locale: str='en-US', container_text: str | None=None, check_structure_policy: bool=True, parent_number: int | None=None, repo: str | None=None, self_number: int | None=None) -> list[dict[str, Any]]:
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
+	def lint(self, text: str, *, is_title: bool=False, target_locale: str='en-US', container_text: str | None=None, check_structure_policy: bool=True, parent_number: int | None=None, repo: str | None=None, self_number: int | None=None, workspace_root: Path | None=None) -> list[dict[str, Any]]:
 		from Df.Harness.Grounding.LocaleVerifier import LocaleVerifier
 		r: list[dict[str, Any]] = []
 		if not isinstance(text, str) or not text.strip():
@@ -229,7 +234,7 @@ class Linter:
 				r.append({'code': 'ENUMERATED_SLOP_TITLE', 'message': 'Issue title uses a multi-item enumeration ("X, Y, and Z"); state a single cohesive problem (parent issue) or a single autonomous subtask (child issue) instead of bundling multiple items'})
 			self.__check_encoding_and_patterns(text, r)
 			if not is_title:
-				self.__check_body_blocks(text, r, check_structure_policy=check_structure_policy, parent_number=parent_number, repo=repo, self_number=self_number)
+				self.__check_body_blocks(text, r, check_structure_policy=check_structure_policy, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=workspace_root)
 			r.extend(LocaleVerifier(text, target_locale=target_locale, container_text=container_text, is_title=is_title).verify())
 		return r
 	# @used-by :func:`agent_tools.github_issue.normalize_newlines()`

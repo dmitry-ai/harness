@@ -29,6 +29,7 @@ class Service:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_batch_runner_repo_auditor_and_transfer_runner()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 	def __init__(self, *, api_fn=None, linter: Linter | None=None, workspace: EvidenceWorkspace | None=None, conversation_id: str | None=None) -> None:
 		self.__api = api_fn if None is not api_fn else dfh_gh_api_call
 		self.linter = linter if None is not linter else Linter()
@@ -74,7 +75,8 @@ class Service:
 		fetched = self.__api(f'repos/{repo}/issues/{number}', method='GET')
 		remote_title, remote_body = (fetched.get('title') or '', fetched.get('body') or '')
 		t_errs = self.linter.lint(remote_title, is_title=True, target_locale=target_locale)
-		b_errs = self.linter.lint(remote_body, is_title=False, target_locale=target_locale, parent_number=parent_num, repo=repo, self_number=number)
+		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+		b_errs = self.linter.lint(remote_body, is_title=False, target_locale=target_locale, parent_number=parent_num, repo=repo, self_number=number, workspace_root=Path(project_root).resolve() if project_root else None)
 		if t_errs or b_errs:
 			self.__dump({'ok': False, 'action': 'edit', 'stage': 'pre_flight_lint', 'repo': repo, 'number': number, 'title_errors': t_errs, 'body_errors': b_errs})
 			r = 2
@@ -93,7 +95,8 @@ class Service:
 		return self.run_verified_mutation(action='create', repo=repo, consumable=consumable, target_locale=target_locale, container_text=None, expected_title=title, expected_body=body, expected_body_fn=lambda _i: state['body'], write_fn=lambda: self.__write_created_issue(repo, payload, body, eff_parent, no_meta, consumable, project_root, state), read_fn=lambda num: self.__api(f'repos/{repo}/issues/{num}', method='GET'), kind='issue', id_key='number', consume_input=args.consume_input, project_root=project_root, parent_number=eff_parent, post_write_fn=lambda _i, fetched: self.__after_create(repo, eff_parent, state, fetched))
 	# @used-by :meth:`Service.cmd_edit()`
 	def __execute_edit(self, args: argparse.Namespace, repo: str, number: int, title: str | None, body: str | None, parent_num: int | None, active_parent: int | None, eff_parent: int | None, consumable: list[tuple[Path, bytes]], target_locale: str, project_root: str | Path | None) -> int:
-		b_errs = self.__lint_remote_body_for_parent(repo, number, parent_num, target_locale) if None is not parent_num and None is body else []
+		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+		b_errs = self.__lint_remote_body_for_parent(repo, number, parent_num, target_locale, project_root=project_root) if None is not parent_num and None is body else []
 		if b_errs:
 			self.__dump({'ok': False, 'action': 'edit', 'stage': 'pre_flight_lint', 'repo': repo, 'number': number, 'body_errors': b_errs})
 			r = 2
@@ -121,10 +124,11 @@ class Service:
 			self.__dump(out)
 			r = 0
 		return r
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`Service.__execute_edit()`
-	def __lint_remote_body_for_parent(self, repo: str, number: int, parent_num: int, target_locale: str) -> list[dict[str, Any]]:
+	def __lint_remote_body_for_parent(self, repo: str, number: int, parent_num: int, target_locale: str, *, project_root: str | Path | None=None) -> list[dict[str, Any]]:
 		remote_body = self.__api(f'repos/{repo}/issues/{number}', method='GET').get('body') or ''
-		return self.linter.lint(remote_body, is_title=False, target_locale=target_locale, parent_number=parent_num, repo=repo, self_number=number)
+		return self.linter.lint(remote_body, is_title=False, target_locale=target_locale, parent_number=parent_num, repo=repo, self_number=number, workspace_root=Path(project_root).resolve() if project_root else None)
 	# @used-by :meth:`Service.verify_and_persist_parent_issue()`
 	def __load_cached_parent_issue(self, source_files: list[tuple[Path, bytes]], repo: str, pnum: int, project_root: str | Path | None) -> dict[str, Any] | None:
 		r, safe_repo = (None, repo.replace('/', '__'))
@@ -139,10 +143,11 @@ class Service:
 				except (OSError, ValueError):
 					continue
 		return r
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`Service.__verify_mutation_readback()`
-	def __mutation_readback_check(self, remote_title: str, remote_body: str, expected_title: str | None, eff_expected_body: str | None, target_locale: str, container_text: str | None, eff_struct: bool, parent_number: int | None, repo: str, eff_self: int | None) -> tuple[bool, list, list]:
+	def __mutation_readback_check(self, remote_title: str, remote_body: str, expected_title: str | None, eff_expected_body: str | None, target_locale: str, container_text: str | None, eff_struct: bool, parent_number: int | None, repo: str, eff_self: int | None, workspace_root: Path | None=None) -> tuple[bool, list, list]:
 		pt_errs = self.linter.lint(remote_title, is_title=True, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct) if None is not expected_title else []
-		pb_errs = self.linter.lint(remote_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=eff_self) if None is not eff_expected_body else []
+		pb_errs = self.linter.lint(remote_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=eff_self, workspace_root=workspace_root) if None is not eff_expected_body else []
 		exact = (None is expected_title or self.linter.normalize_newlines(remote_title) == self.linter.normalize_newlines(expected_title)) and (None is eff_expected_body or self.linter.normalize_newlines(remote_body) == self.linter.normalize_newlines(eff_expected_body))
 		return (exact, pt_errs, pb_errs)
 	# @used-by :meth:`Service.cmd_edit()`
@@ -180,7 +185,8 @@ class Service:
 	def __verify_mutation_readback(self, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, eff_expected_body: str | None, kind: str, id_key: str, ident: Any, fetched: dict[str, Any], consume_input: bool, project_root: str | Path | None, parent_number: int | None, self_number: int | None, eff_struct: bool, post_write_fn) -> int:
 		remote_title, remote_body = (fetched.get('title') or '', fetched.get('body') or '')
 		eff_self = self_number if None is not self_number else ident if 'issue' == kind and isinstance(ident, int) else None
-		exact, pt_errs, pb_errs = self.__mutation_readback_check(remote_title, remote_body, expected_title, eff_expected_body, target_locale, container_text, eff_struct, parent_number, repo, eff_self)
+		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+		exact, pt_errs, pb_errs = self.__mutation_readback_check(remote_title, remote_body, expected_title, eff_expected_body, target_locale, container_text, eff_struct, parent_number, repo, eff_self, Path(project_root).resolve() if project_root else None)
 		if exact and (not pt_errs) and (not pb_errs):
 			extra = post_write_fn(ident, fetched) if None is not post_write_fn else None
 			self.workspace.persist_issue_evidence(consumable, repo, fetched, kind=kind, action=action, project_root=project_root, parent_number=parent_number, conversation_id=self.__conversation_id)
@@ -301,6 +307,7 @@ class Service:
 		return IssueFetcher(self, args).fetch()
 	# @used-by :func:`agent_tools.github_issue.cmd_lint()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 	def cmd_lint(self, args: argparse.Namespace) -> int:
 		return IssueLintRunner(self.linter, args).run()
 	# @used-by :func:`agent_tools.github_issue.cmd_transfer_repo()`
@@ -310,10 +317,12 @@ class Service:
 	# @used-by :meth:`Service.__execute_create()`
 	# @used-by :meth:`Service.__execute_edit()`
 	# @used-by :meth:`Service.cmd_comment()`
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 	def run_verified_mutation(self, *, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, expected_body: str | None, write_fn, read_fn, kind: str, id_key: str, consume_input: bool, project_root: str | Path | None, parent_number: int | None=None, self_number: int | None=None, check_structure_policy: bool=True, post_write_fn=None, expected_body_fn=None) -> int:
 		eff_struct = check_structure_policy and ('comment' != kind)
 		t_errs = self.linter.lint(expected_title, is_title=True, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct) if None is not expected_title else []
-		b_errs = self.linter.lint(expected_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=self_number) if None is not expected_body else []
+		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+		b_errs = self.linter.lint(expected_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=Path(project_root).resolve() if project_root else None) if None is not expected_body else []
 		if t_errs or b_errs:
 			self.__dump({'ok': False, 'action': action, 'stage': 'pre_flight_lint', 'repo': repo, 'body_errors': b_errs, **({'title_errors': t_errs} if 'comment' != kind else {})})
 			r = 2

@@ -96,15 +96,27 @@ class RepoLinkResolver:
 			blob_text = RepoLinkResolver.__load_blob_text(local_repo, ref, rel_path)
 			r = [] if None is blob_text else RepoLinkResolver.__validate_blob_anchor(url, rel_path, blob_text, frag)
 		return r
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_file_uri()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_relative_cross_repo()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.check_file()`
+	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__path_targets_repo()`
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_repo_link_resolver_survives_winerror_1920_on_reparse_point()`
 	@staticmethod
 	def enclosing_github_repo(target: Path) -> tuple[Path | None, str | None]:
 		abs_p = Path(os.path.abspath(str(target)))
 		r: tuple[Path | None, str | None] = (None, None)
-		for anc in (abs_p, *abs_p.parents):
-			if (anc / '.git').exists():
+		try:
+			is_dir = abs_p.is_dir()
+		except OSError:
+			is_dir = False
+		start = (abs_p, *abs_p.parents) if is_dir else abs_p.parents
+		for anc in start:
+			try:
+				has_git = (anc / '.git').exists()
+			except OSError:
+				continue
+			if has_git:
 				slug = origin_repo_slug(anc)
 				if slug:
 					r = (anc.resolve(), slug)

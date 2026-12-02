@@ -5,6 +5,9 @@ from urllib.parse import unquote, urldefrag, urlsplit
 from Df.Core.lib.text.trim import df_trim_text_left
 from Df.Harness.lib.research import dfh_readable_reference
 import re
+# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+FILE_URI_RE = re.compile(r'<file:///[^>]+>|file:///[^\s)>`]+', re.I)
+_HEADING_LVL_RE = re.compile(r'^(#{1,6})\s+')
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 # @used-by :func:`dfh_iter_inline_segments()`
 def _consume_link(tokens, start: int, label_types: tuple[str, ...]) -> tuple[str, str, int]:
@@ -23,6 +26,8 @@ def _consume_link(tokens, start: int, label_types: tuple[str, ...]) -> tuple[str
 # @used-by :func:`Df.Harness.lib.grounding.dfh_resolve_local_href()`
 # @used-by :func:`agent_tools.links.decode_file_uri()`
 # @used-by :func:`agent_tools.markdown_links.decode_file_uri()`
+# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__resolve_workspace_uri()`
+# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__has_repo_uri_or_slug()`
 # @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
 def dfh_decode_file_uri(reference: str, *, reject_remote: bool=False) -> str:
 	raw = urldefrag((reference or '').strip())[0]
@@ -49,6 +54,24 @@ def dfh_display_address(href: str, *, trim_fn=None) -> str:
 	if value.port and value.port != {'http': 80, 'https': 443}.get(value.scheme):
 		host += ':' + str(value.port)
 	return host + value.path + ('?' + value.query if value.query else '') + ('#' + value.fragment if value.fragment else '')
+# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.classify_markdown()`
+# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__extract_diagnostic_sections()`
+def dfh_extract_markdown_sections(prose: str, marker_re: re.Pattern[str]) -> str:
+	kept: list[str] = []
+	active_lvl = 0
+	for line in (prose or '').splitlines():
+		m_hd = _HEADING_LVL_RE.match(line)
+		lvl = len(m_hd.group(1)) if m_hd else 0
+		if marker_re.search(line):
+			active_lvl = lvl or 7
+			kept.append(line)
+		elif active_lvl:
+			if lvl and lvl <= active_lvl:
+				active_lvl = 0
+			else:
+				kept.append(line)
+	return '\n'.join(kept)
 # @used-by :func:`agent_tools.markdown_links.inline_links()`
 # @used-by :meth:`Df.Harness.Text.Article.LinkStyleAuditor.LinkStyleAuditor.__check_inline_labels()`
 # @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`

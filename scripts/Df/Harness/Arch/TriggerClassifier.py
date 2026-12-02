@@ -4,7 +4,11 @@ from pathlib import Path
 import ast
 import re
 from Df.Harness.Arch.StructureVisitor import StructureVisitor
+# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+from Df.Harness.Issue.RepoLocator import V2_CODE_RELS
+from Df.Harness.lib.markdown import FILE_URI_RE, dfh_decode_file_uri, dfh_extract_markdown_sections
 from agent_tools.tdd.classifier import classify_code_path
+_WS_CODE_PFX = '|'.join((re.escape(f'{p}/') for p in ('code', *V2_CODE_RELS)))
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class TriggerClassifier:
 	REGISTRY_PATH_HINTS = (
@@ -25,12 +29,14 @@ class TriggerClassifier:
 	__MIN_NEW_MODULE_SLOC = 10
 	__MIN_SLOC_DELTA = 30
 	__STRUCT_TOKEN_PATS = (
-		('code_file', re.compile(r'(?:scripts/|src/|app/|lib/)[A-Za-z0-9_./-]+\.(?:py|js|ts|java|php|go|rs)\b')),
+		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+		('code_file', re.compile(rf'(?:https://github\.com/[^/\s]+/[^/\s]+/blob/[^/\s]+/(?:[^/\s]+/)*|(?<![A-Za-z0-9_./\\:\u2c0f\u227b\u2655\u26ef\ua616-])(?:\./|\ua616/data/worktrees/[^/\s]+/|{_WS_CODE_PFX})?)(?:scripts/|src/|app/|lib/)[A-Za-z0-9_./-]+\.(?:py|js|ts|java|php|go|rs)\b')),
 		('class_decl', re.compile(r'\b(?:class|Protocol|ABC|interface)\s+`?[A-Z][A-Za-z0-9_]*`?')),
 		('hook_registry', re.compile(r'\b(?:PreToolUse|ANSWER_GATES|STOP_GATES|cli_registry|staged_gates|gates/__init__|hooks\.json)\b')),
 		('subagent_role', re.compile(r'\b(?:subagent|arch-auditor|invoke_subagent|spawn_agent|\u0441\u0443\u0431\u0430\u0433\u0435\u043d\u0442)\b', re.I)),
 		('subsystem_noun', re.compile(r'\b(?:subsystem|plugin\s+registry|pipeline|middleware|dispatcher|router|layer(?:ed)?|\u043f\u043e\u0434\u0441\u0438\u0441\u0442\u0435\u043c|\u0440\u0435\u0435\u0441\u0442\u0440|\u043c\u043e\u0434\u0443\u043b|\u0433\u0435\u0439\u0442|\u0445\u0443\u043a)\b', re.I)),
 	)
+	__WORKTREE_PFX_RE = re.compile(r'^\ua616/data/worktrees/[^/]+/')
 	# @used-by :meth:`TriggerClassifier.__collect_code_trigger_reasons()`
 	@staticmethod
 	def __append_scale_reasons(reasons: list[str], added_sloc: int, changed_prod_files: list[str] | tuple[str, ...]) -> None:
@@ -56,6 +62,20 @@ class TriggerClassifier:
 			reasons.append(f"new_cross_module_imports:{','.join(added_cross[:5])}")
 		TriggerClassifier.__append_scale_reasons(reasons, added_sloc, changed_prod_files)
 		return (reasons, added_classes, added_cross, added_sloc)
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+	# @used-by :meth:`TriggerClassifier.classify_markdown()`
+	@staticmethod
+	def __collect_markdown_reasons(prose: str, has_flag: bool, arch_hits: list[str], m_hits: list[str], all_hits: list[str], is_parent_issue: bool) -> list[str]:
+		reasons: list[str] = []
+		if has_flag:
+			reasons.append('explicit_architecture_change_flag')
+		if 1 <= len(arch_hits):
+			reasons.append('architecture_section_with_components')
+		if 2 <= len(m_hits):
+			reasons.append('method_proposal_with_software_components')
+		if is_parent_issue and (not reasons) and bool(TriggerClassifier.__DESIGN_VERB_RE.search(prose)) and 3 <= len(all_hits):
+			reasons.append('structural_parent_issue_proposal')
+		return reasons
 	# @used-by :meth:`TriggerClassifier.__extract_python_symbols()`
 	# @used-by :meth:`TriggerClassifier.extract_symbols()`
 	@staticmethod
@@ -96,6 +116,34 @@ class TriggerClassifier:
 		else:
 			r = False
 		return r
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+	# @used-by :meth:`TriggerClassifier.__strip_external_uris()`
+	@staticmethod
+	def __resolve_workspace_uri(raw_uri: str, ws_base: Path) -> str:
+		raw_p = dfh_decode_file_uri(raw_uri.strip('<>'))
+		try:
+			resolved = Path(raw_p).resolve()
+			rel = resolved.relative_to(ws_base).as_posix() if resolved.is_relative_to(ws_base) else ''
+			r = TriggerClassifier.__WORKTREE_PFX_RE.sub('', rel) if rel else ''
+		except (OSError, ValueError):
+			r = ''
+		return r
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+	# @used-by :meth:`TriggerClassifier.classify_markdown()`
+	@staticmethod
+	def __scan_signals(text: str) -> list[str]:
+		return [label for label, pat in TriggerClassifier.__STRUCT_TOKEN_PATS if pat.search(text)] if text else []
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+	# @used-by :meth:`TriggerClassifier.classify_markdown()`
+	@staticmethod
+	def __strip_external_uris(prose: str, workspace_root: Path | None) -> str:
+		if None is workspace_root:
+			r = prose
+		else:
+			ws = Path(workspace_root).resolve()
+			base = ws.parent if '_' == ws.name else ws
+			r = FILE_URI_RE.sub(lambda m: TriggerClassifier.__resolve_workspace_uri(m.group(0), base), prose)
+		return r
 	# @used-by :func:`agent_tools.arch.triggers.classify_code_change_trigger()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__staged_code_entries()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.evaluate_pre_tool_use()`
@@ -113,6 +161,7 @@ class TriggerClassifier:
 			reasons, added_classes, added_cross, added_sloc = TriggerClassifier.__collect_code_trigger_reasons(norm, old_text, new_text, old_sym, new_sym, changed_prod_files)
 			r = {'triggered': bool(reasons), 'reasons': reasons, 'added_classes': added_classes, 'added_cross_imports': added_cross, 'added_sloc': added_sloc, 'symbols': sorted(new_sym['classes'] | new_sym['functions'])}
 		return r
+	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :func:`agent_tools.arch.triggers.classify_markdown_arch_trigger()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.evaluate_response()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__ancestor_slice_triggers()`
@@ -120,24 +169,19 @@ class TriggerClassifier:
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__matches_unit_pred()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.check_arch_policy()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_structure_visitor_and_trigger_classifier_detect_df_cross_imports()`
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_host_os_audit_does_not_trigger_arch_or_turn_auditor_while_real_repo_defects_still_do()`
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_trigger_classifier_code_file_prefix_and_uri_matrix()`
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_trigger_classifier_preserves_signals_for_headingless_slices_and_non_m_subsections()`
 	@staticmethod
-	def classify_markdown(text: str, *, is_issue: bool=False, is_parent_issue: bool=False) -> dict:
-		prose = TriggerClassifier.__FENCE_RE.sub('', text or '')
+	def classify_markdown(text: str, *, is_issue: bool=False, is_parent_issue: bool=False, workspace_root: Path | None=None) -> dict:
+		prose = TriggerClassifier.__strip_external_uris(TriggerClassifier.__FENCE_RE.sub('', text or ''), workspace_root)
 		has_flag = '"architecture_change"' in (text or '')
-		has_heading = bool(TriggerClassifier.__ARCH_HEADING_RE.search(prose))
-		has_m = bool(TriggerClassifier.__M_HEADING_RE.search(prose))
-		hits = [label for label, pat in TriggerClassifier.__STRUCT_TOKEN_PATS if pat.search(prose)]
-		reasons: list[str] = []
-		if has_flag:
-			reasons.append('explicit_architecture_change_flag')
-		if has_heading and 1 <= len(hits):
-			reasons.append('architecture_section_with_components')
-		if has_m and 2 <= len(hits):
-			reasons.append('method_proposal_with_software_components')
-		if is_parent_issue and (not reasons) and bool(TriggerClassifier.__DESIGN_VERB_RE.search(prose)) and 3 <= len(hits):
-			reasons.append('structural_parent_issue_proposal')
-		significant = has_flag or (has_heading and 2 <= len(hits)) or (has_m and 3 <= len(hits)) or (is_issue and bool(reasons))
-		return {'triggered': bool(reasons), 'significant': bool(reasons and significant), 'reasons': reasons, 'signals': hits}
+		arch_hits = TriggerClassifier.__scan_signals(dfh_extract_markdown_sections(prose, TriggerClassifier.__ARCH_HEADING_RE))
+		m_hits = TriggerClassifier.__scan_signals(dfh_extract_markdown_sections(prose, TriggerClassifier.__M_HEADING_RE))
+		all_hits = TriggerClassifier.__scan_signals(prose)
+		reasons = TriggerClassifier.__collect_markdown_reasons(prose, has_flag, arch_hits, m_hits, all_hits, is_parent_issue)
+		significant = has_flag or (2 <= len(arch_hits)) or (3 <= len(m_hits)) or (is_issue and bool(reasons))
+		return {'triggered': bool(reasons), 'significant': bool(reasons and significant), 'reasons': reasons, 'signals': all_hits}
 	# @used-by :func:`agent_tools.arch.triggers.extract_code_symbols()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__staged_code_entries()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
