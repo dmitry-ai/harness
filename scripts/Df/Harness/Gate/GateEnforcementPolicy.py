@@ -114,6 +114,7 @@ class GateEnforcementPolicy:
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_lite_lease()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__resolve_lite_lease()`
 	# @used-by :meth:`GateEnforcementPolicy.__load_if_present()`
+	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_04_lite_isolation_consent_and_post_turn_auto_expiration()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_01_policy_classification_invariants_and_fail_closed_defaults()`
 	@staticmethod
 	def load_active_lease(turns_dir: Path | None, conversation_id: str | None, turn_key: str | None, *, allow_prepared: bool=False, response_sha256: str | None=None) -> dict[str, Any] | None:

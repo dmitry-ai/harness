@@ -90,6 +90,7 @@ class LiteOverrideStore:
 			raise ValueError(f'Invalid turn_key for lite override lease: {turn_key!r}')
 		return tk
 	# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__activate_if_consented()`
+	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_04_lite_isolation_consent_and_post_turn_auto_expiration()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_01_policy_classification_invariants_and_fail_closed_defaults()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_03_causal_probability_relocation_rejects_strict_and_defers_under_lite()`
@@ -153,6 +154,7 @@ class LiteOverrideStore:
 	# @used-by :meth:`LiteOverrideStore.mark_prepared()`
 	# @used-by :meth:`LiteOverrideStore.record_deferred_gates()`
 	# @used-by :meth:`LiteOverrideStore.revoke()`
+	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_04_lite_isolation_consent_and_post_turn_auto_expiration()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_05_answer_preparer_and_reprepare_two_phase_header_telemetry()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_06_stop_gate_handoff_reconciler_consume_and_next_turn_strict()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_07_pre_tool_lease_resolution_and_registry_deferral_with_nw_enforcement()`

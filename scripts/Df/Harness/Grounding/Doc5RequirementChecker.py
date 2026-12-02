@@ -14,6 +14,7 @@ class Doc5RequirementChecker:
 	# @used-by :func:`agent_tools.doc5_context.turn_requires_doc5_problem_analysis()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ContextDetector.Doc5ContextDetector.__requires_doc5()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__resolve_checker()`
+	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_05_doc5_requirement_checker_excludes_arch_check_only()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
 	# @used-by :meth:`test_doc5_arch_check_exclusion.Doc5ArchCheckExclusionTests.test_arch_check_excluded_while_answer_check_and_prepare_stay_tracked()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_doc5_requirement_checker_answer_check_prepare_failures_and_corpus_invariants()`
@@ -172,6 +173,7 @@ class Doc5RequirementChecker:
 	# @used-by :func:`agent_tools.doc5_context.turn_requires_doc5_problem_analysis()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ContextDetector.Doc5ContextDetector.__requires_doc5()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__resolve_checker()`
+	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_05_doc5_requirement_checker_excludes_arch_check_only()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
 	# @used-by :meth:`test_doc5_arch_check_exclusion.Doc5ArchCheckExclusionTests.test_arch_check_excluded_while_answer_check_and_prepare_stay_tracked()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_doc5_requirement_checker_answer_check_prepare_failures_and_corpus_invariants()`

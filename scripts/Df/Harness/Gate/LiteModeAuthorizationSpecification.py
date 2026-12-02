@@ -157,6 +157,7 @@ class LiteModeAuthorizationSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__activate_if_consented()`
 	# @used-by :meth:`LiteModeAuthorizationSpecification.is_satisfied_by()`
+	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_04_lite_isolation_consent_and_post_turn_auto_expiration()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_authorization_spec_accepts_explicit_consent_en_and_ru()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_authorization_spec_rejects_missing_unrelated_and_refusals()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_r1_f1_f2_authorization_multi_answer_boundaries_strict_and_chronology()`

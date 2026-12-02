@@ -22,6 +22,7 @@ class ResponseUnitDigestSpecification:
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__is_cached()`
+	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_02_readonly_arch_trigger_and_response_unit_digest_caching()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_preamble_candidate_metadata_header_and_missing_legacy_package()`
 	def __init__(self, response_text: str, *, roots: list[Path] | tuple[Path, ...]=(), workspace_root: Path | None=None) -> None:
 		self.__response = response_text or ''
@@ -178,6 +179,7 @@ class ResponseUnitDigestSpecification:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__build_package_payload()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.__approved_pairs()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.is_satisfied_by()`
+	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_02_readonly_arch_trigger_and_response_unit_digest_caching()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_response_unit_digest_ignores_external_host_os_section_with_workspace_root()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_genuine_arch_proposals_stay_significant_and_cached_across_prose_edits()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`
@@ -199,6 +201,7 @@ class ResponseUnitDigestSpecification:
 		return {'ancestor_slices': ancestor_slices, 'leaf_units': leaf_units, 'unit_hashes': list(leaf_units)}
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__is_cached()`
+	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_02_readonly_arch_trigger_and_response_unit_digest_caching()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_preamble_candidate_metadata_header_and_missing_legacy_package()`
 	def is_satisfied_by(self, index: dict[str, Any], parent_id: str | None) -> bool:
 		norm_pid = str(parent_id or '').strip().lower()

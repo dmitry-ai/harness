@@ -14,6 +14,7 @@ class ProblemReportEvaluator:
 	# @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__problem_report_messages()`
 	# @used-by :meth:`ProblemReportEvaluator.check_runner()`
+	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_03_cross_turn_problem_issue_provenance_antireuse_and_omitted_disclosure()`
 	# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_admits_unreported_same_conversation_issue_from_earlier_turn()`
 	# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_preserves_check_completeness_omitted_created_problem_issue_with_earlier_turn_issue()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
@@ -40,6 +41,7 @@ class ProblemReportEvaluator:
 	# @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__problem_report_messages()`
 	# @used-by :meth:`ProblemReportEvaluator.check_runner()`
+	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_03_cross_turn_problem_issue_provenance_antireuse_and_omitted_disclosure()`
 	# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_admits_unreported_same_conversation_issue_from_earlier_turn()`
 	# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_preserves_check_completeness_omitted_created_problem_issue_with_earlier_turn_issue()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`

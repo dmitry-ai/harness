@@ -536,6 +536,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_conflict_reservation_adopt`
 	# @used-by :mod:`test_context_and_storage_determinism`
 	# @used-by :mod:`test_contract_invariants`
+	# @used-by :mod:`test_cross_gate_readonly_and_lite_regressions`
 	# @used-by :mod:`test_cross_repo_arch_audit`
 	# @used-by :mod:`test_cross_repo_issue_urls`
 	# @used-by :mod:`test_cross_turn_issue_provenance`

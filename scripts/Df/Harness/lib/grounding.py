@@ -72,6 +72,7 @@ def dfh_classify_provenance_tier(path: Path, root: Path | None=None) -> str:
 	return r
 # @used-by :func:`agent_tools.grounding_helpers.clean_line_for_number_grounding()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.line_grounded_numbers_check()`
+# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_01_local_source_auditor_thousand_grouping_and_bare_issue_refs()`
 def dfh_clean_line_for_number_grounding(sline: str, *, is_ticket: bool=False) -> str:
 	cleaned = re.sub(r'\[[^\]]*\]\([^)]*\)', ' ', sline)
 	cleaned = re.sub(r'https?://\S+|file://\S+', ' ', cleaned)
@@ -79,6 +80,8 @@ def dfh_clean_line_for_number_grounding(sline: str, *, is_ticket: bool=False) ->
 	cleaned = re.sub(r'\b\d+(?:[.,]\d+)?\s*%', ' ', cleaned)
 	cleaned = re.sub(r'(?i)\b(?:line|lines|\u0441\u0442\u0440\u043e\u043a\w*)\s+\d+(?:\s*[\u2013\u2014-]\s*\d+)?', ' ', cleaned)
 	if not is_ticket:
+		# 2026-12-03 "Fix LocalSourceAuditor numeric grounding and add cross-gate regression tests": https://github.com/dmitry-ai/harness/issues/526
+		cleaned = re.sub(r'(?<!\w)#(?!31\d{6,8}\b)\d+\b', ' ', cleaned)
 		for pat in _TEST_SUMMARY_RES:
 			cleaned = pat.sub(' ', cleaned)
 	return cleaned

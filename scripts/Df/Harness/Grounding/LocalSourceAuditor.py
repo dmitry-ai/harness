@@ -16,6 +16,7 @@ class LocalSourceAuditor:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
 	# @used-by :meth:`LocalSourceAuditor.__audit_linked_analyses()`
+	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_01_local_source_auditor_thousand_grouping_and_bare_issue_refs()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_active_corpus_builder_and_block_line_auditor()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_local_source_auditor_lazy_loads_ledger_tuples_only_when_accessed()`
 	def __init__(self, root: Path, content: str, *, doc_path: Path | None=None, observed_texts: dict | None=None, cache: dict | None=None, visited: set | None=None, dedupe: bool=True) -> None:
@@ -164,6 +165,7 @@ class LocalSourceAuditor:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
 	# @used-by :meth:`LocalSourceAuditor.__audit_linked_analyses()`
+	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_01_local_source_auditor_thousand_grouping_and_bare_issue_refs()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_active_corpus_builder_and_block_line_auditor()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_local_source_auditor_lazy_loads_ledger_tuples_only_when_accessed()`
 	def run(self) -> list[str]:
