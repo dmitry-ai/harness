@@ -202,6 +202,7 @@ def dfh_matches_recorded_response(recorded: Any, raw_response: str, raw_sha: str
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__verify_delivered_fast_path()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._record_journal_entry()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__try_record_turn()`
+# @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_builders_build_journal_emits_optional_issues_block_and_preserves_body_sha256()`
 def dfh_record(root: str | Path, native: dict, turn: dict, response: str, directory: Any, *, existing: dict | None=None, purpose: str='publication', allow_reprepare: bool=False, adopt_conflict: bool=False, ops: dict[str, Any] | None=None) -> tuple[dict, dict]:
 	from agent_tools.metadata import strip_leading_metadata_header
 	eff_ops = ops or {}

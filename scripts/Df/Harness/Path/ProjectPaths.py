@@ -641,6 +641,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_journal_clarifications_and_disclosure`
 	# @used-by :mod:`test_journal_idle_sync_and_liveness`
 	# @used-by :mod:`test_journal_integrity`
+	# @used-by :mod:`test_journal_metadata_issues_block`
 	# @used-by :mod:`test_journal_metadata`
 	# @used-by :mod:`test_js_xref`
 	# @used-by :mod:`test_landing_lease`

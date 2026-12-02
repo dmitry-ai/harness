@@ -306,6 +306,7 @@ class TurnAuditor:
 				ScopeCompletenessChecker(self, slug).check(code_repo, parent_nums)
 			dfh_verify_multi_subtask_counts(impl_m_roots, per_repo, total_child_urls, self.violations)
 	# @used-by :func:`agent_tools.issue_lifecycle._collect_turn_issues()`
+	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_issues()`
 	# @used-by :meth:`TurnAuditor.__collect_repos_and_issues()`
 	@staticmethod
 	def collect_turn_issues(turn: dict, turn_state: dict | None, *, has_competing_open_turns: bool=False) -> dict[str, dict]:

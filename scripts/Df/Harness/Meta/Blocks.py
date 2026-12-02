@@ -10,6 +10,8 @@ import re
 import sys
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class Blocks:
+	# 2026-12-02 "Project turn-mutated GitHub issues into journal response metadata headers": https://github.com/dmitry-ai/harness/issues/516
+	__ISSUE_ACTION_LABELS = (('create', 'Created'), ('edit', 'Edited'), ('comment', 'Commented'), ('close', 'Closed'))
 	# @used-by :func:`agent_tools.meta.blocks._journal_step_paths()`
 	# @used-by :meth:`Blocks.build_journal_trace()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
@@ -32,6 +34,15 @@ class Blocks:
 			res_paths = [TimestampFormatter.posix_path(journal.step_file(res_dir, st, directory=self.__journal_dir)) for st in clean]
 			r = (req_paths[0], res_paths[0]) if 1 == len(clean) else (req_paths, res_paths)
 		return r
+	# 2026-12-02 "Project turn-mutated GitHub issues into journal response metadata headers": https://github.com/dmitry-ai/harness/issues/516
+	# @used-by :meth:`Blocks.__group_issue_urls()`
+	@staticmethod
+	def __collect_issue_actions(info: dict[str, Any]) -> set[str]:
+		acts = {str(a).strip().lower() for a in (info.get('actions') or ()) if a}
+		last = str(info.get('last_action') or '').strip().lower()
+		if last:
+			acts.add(last)
+		return acts
 	# @used-by :meth:`Blocks.__format_clarification_entry()`
 	@staticmethod
 	def __format_clarification_answers(item: dict[str, Any]) -> list[dict[str, str]]:
@@ -50,6 +61,16 @@ class Blocks:
 		text = str(raw or '').strip()
 		dt = TimestampFormatter.parse_timestamp(text) if text else None
 		return TimestampFormatter(dt, tz=tz).format_local() if None is not dt else (text or None)
+	# 2026-12-02 "Project turn-mutated GitHub issues into journal response metadata headers": https://github.com/dmitry-ai/harness/issues/516
+	# @used-by :meth:`Blocks.build_issues()`
+	@staticmethod
+	def __group_issue_urls(turn_issues: dict[str, dict[str, Any]]) -> dict[str, list[str]] | None:
+		out: dict[str, list[str]] = {}
+		for act_key, label in Blocks.__ISSUE_ACTION_LABELS:
+			urls = sorted({u for u, info in turn_issues.items() if isinstance(info, dict) and act_key in Blocks.__collect_issue_actions(info)})
+			if urls:
+				out[label] = urls
+		return out or None
 	# @used-by :meth:`Blocks.build_clarifications()`
 	@staticmethod
 	def __load_turn_clarifications(turn: dict[str, Any], state_path: Path | None) -> list[dict[str, Any]]:
@@ -60,6 +81,19 @@ class Blocks:
 			except (OSError, ValueError):
 				raw = None
 		return [item for item in (raw or ()) if isinstance(item, dict)]
+	# 2026-12-02 "Project turn-mutated GitHub issues into journal response metadata headers": https://github.com/dmitry-ai/harness/issues/516
+	# @used-by :meth:`Blocks.build_issues()`
+	@staticmethod
+	def __load_turn_state(state_path: Path | None) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		if None is not state_path and state_path.is_file():
+			try:
+				parsed = json.loads(state_path.read_text(encoding='utf-8'))
+			except (OSError, ValueError):
+				parsed = None
+			if isinstance(parsed, dict):
+				r = parsed
+		return r
 	# @used-by :meth:`Blocks.build_journal_trace()`
 	# @used-by :meth:`Blocks.build_turn_trace()`
 	@staticmethod
@@ -95,6 +129,18 @@ class Blocks:
 		raw = Blocks.__load_turn_clarifications(turn, state_path)
 		items = [entry for item in raw if (entry := Blocks.__format_clarification_entry(item, tz))]
 		return items or None
+	# 2026-12-02 "Project turn-mutated GitHub issues into journal response metadata headers": https://github.com/dmitry-ai/harness/issues/516
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
+	# @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_blocks_build_issues_groups_mutating_actions_excludes_fetch_and_isolates_foreign_turns()`
+	@staticmethod
+	def build_issues(turn: dict[str, Any], state_path: Path | None, *, root: Path | None=None) -> dict[str, list[str]] | None:
+		from Df.Harness.Issue.CompetingTurnChecker import CompetingTurnChecker
+		from Df.Harness.Issue.TurnAuditor import TurnAuditor
+		turn_state = Blocks.__load_turn_state(state_path)
+		ts_cid = str((turn_state or {}).get('conversation_id') or '').strip()
+		competing = CompetingTurnChecker(root, ts_cid).has_competing() if None is not root else False
+		turn_issues = TurnAuditor.collect_turn_issues(turn if isinstance(turn, dict) else {}, turn_state, has_competing_open_turns=competing)
+		return Blocks.__group_issue_urls(turn_issues)
 	# @used-by :func:`agent_tools.meta.blocks._build_journal_block()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_github_issue()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`

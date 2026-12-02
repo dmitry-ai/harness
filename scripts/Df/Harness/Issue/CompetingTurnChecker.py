@@ -9,6 +9,7 @@ class CompetingTurnChecker:
 	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_active_turn_state_issues()`
 	# @used-by :func:`agent_tools.issues.turn_scope.has_competing_open_turns()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
+	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
 	def __init__(self, root: Path, current_cid: str) -> None:
 		self.__root = Path(root).resolve()
@@ -29,6 +30,7 @@ class CompetingTurnChecker:
 	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_active_turn_state_issues()`
 	# @used-by :func:`agent_tools.issues.turn_scope.has_competing_open_turns()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
+	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
 	def has_competing(self) -> bool:
 		open_cids: set[str] = set()
