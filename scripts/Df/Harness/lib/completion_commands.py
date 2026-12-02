@@ -167,14 +167,12 @@ def _try_launcher_handoff(root: Path, native: dict[str, Any], ops: dict[str, Any
 		except (OSError, ValueError):
 			r = []
 	return r
+# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 # @used-by :func:`dfh_prepare_once()`
+# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_03_causal_probability_relocation_rejects_strict_and_defers_under_lite()`
 def _validate_prepare_response(response: Any) -> None:
 	if not isinstance(response, str) or (not response.strip()):
 		raise ValueError('An exact nonempty UTF-8 final response is required')
-	from agent_tools.causal_checks import unsupported_probability_claims
-	issues = unsupported_probability_claims(response)
-	if issues:
-		raise ValueError('Unsupported causal probability basis: ' + '; '.join(issues))
 # @used-by :func:`Df.Harness.lib.cli_operation_defs._add_single_operation_parser()`
 # @used-by :func:`agent_tools.operations.add_parsers()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
@@ -227,7 +225,11 @@ def dfh_check_answer(root: Any, response: Any, conversation: Any=None, *, respon
 		role, turn_key, native, turn_obj, value_obj = _load_check_context(root_p, eff_conv, eff_plat, backend, journal_directory, eff_ops)
 		payload = _collect_check_payload(root_p, pp, role, turn_key, native, turn_obj, value_obj, response, response_path, journal_directory, blocked_report, eff_ops)
 		all_issues, checks = run_answer_gates(payload)
-	return {'valid': not all_issues, 'read_only': True, 'role': role, 'turn_key': turn_key, 'response_sha256': sha, 'issue_count': len(all_issues), 'issues': all_issues, 'checks': checks}
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	r: dict[str, Any] = {'valid': not all_issues, 'read_only': True, 'role': role, 'turn_key': turn_key, 'response_sha256': sha, 'issue_count': len(all_issues), 'issues': all_issues, 'checks': checks}
+	if payload.get('lite_deferred_diagnostics'):
+		r['lite_deferred_diagnostics'] = payload['lite_deferred_diagnostics']
+	return r
 # @used-by :func:`agent_tools.completion.execute()`
 # @used-by :meth:`Df.Harness.Cli.DomainExecutor.DomainExecutor.run()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`

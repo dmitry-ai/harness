@@ -26,6 +26,7 @@ class DfAnalysisValidator:
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.evaluate()`
 	# @used-by :meth:`DfAnalysisValidator.analysis_gate_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
 	def __init__(self, response: str, *, requests: list | tuple=(), mode: str='auto', turn_context: dict | None=None) -> None:
 		self.__response = response
 		self.__requests = requests
@@ -178,16 +179,19 @@ class DfAnalysisValidator:
 	@classmethod
 	def analysis_gate_issues(cls, response: str, *, requests: list | tuple=(), turn_context: dict | None=None) -> list[str]:
 		return [*dfh_markdown_table_issues(response), *cls(response, requests=requests, mode='auto', turn_context=turn_context).validate()]
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.statements.validate_df_analysis()`
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.evaluate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
-	def validate(self) -> list[str]:
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
+	def validate(self, *, include_scatter_banner: bool=True) -> list[str]:
 		from agent_tools.metadata import strip_leading_metadata_header
 		body = strip_leading_metadata_header(self.__response or '')
 		roots = HeadingTreeParser(body).parse()
 		st_res = StandaloneProblemSchema(roots).extract()
 		eff_mode = Doc5ContextDetector(body, st_res['blocks'], self.__requests, self.__mode, turn_context=self.__turn_context, prob_head_re=_PROB_HEAD_RE, req_cmd_fn=self.__requests_invoke_df_analysis, explicit_fn=dfh_parse_explicit_items, roots=roots).detect()
 		r, blocks, method_bodies = self.__dispatch_mode(eff_mode, body, roots, st_res)
-		r.extend(ScatterBannerAuditor(body, blocks=blocks, mode=eff_mode, method_bodies=method_bodies).audit())
+		if include_scatter_banner:
+			r.extend(ScatterBannerAuditor(body, blocks=blocks, mode=eff_mode, method_bodies=method_bodies).audit())
 		return r

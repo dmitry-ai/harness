@@ -16,6 +16,7 @@ class ProblemReportEvaluator:
 	# @used-by :meth:`ProblemReportEvaluator.check_runner()`
 	# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_admits_unreported_same_conversation_issue_from_earlier_turn()`
 	# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_preserves_check_completeness_omitted_created_problem_issue_with_earlier_turn_issue()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_problem_report_evaluator_answer_gates_preparer_and_stop_gate_pipeline()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_mixed_code_turn_causal_ordering_and_timestamp_fallback()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_readonly_scratch_paths_foreign_cid_and_precedence_isolation()`
@@ -41,13 +42,15 @@ class ProblemReportEvaluator:
 	# @used-by :meth:`ProblemReportEvaluator.check_runner()`
 	# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_admits_unreported_same_conversation_issue_from_earlier_turn()`
 	# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_preserves_check_completeness_omitted_created_problem_issue_with_earlier_turn_issue()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_problem_report_evaluator_answer_gates_preparer_and_stop_gate_pipeline()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_mixed_code_turn_causal_ordering_and_timestamp_fallback()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_readonly_scratch_paths_foreign_cid_and_precedence_isolation()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
 	def evaluate(self) -> dict[str, Any]:
 		turn_ctx = {'root': self.__root, 'turn': self.__turn, 'turn_state': self.__turn_state, 'native': self.__native}
-		violations = DfAnalysisValidator(self.__response, requests=self.__requests, mode='auto', turn_context=turn_ctx).validate()
+		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+		violations = DfAnalysisValidator(self.__response, requests=self.__requests, mode='auto', turn_context=turn_ctx).validate(include_scatter_banner=False)
 		return {'verified': not violations, 'violations': violations}
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_response_documents_hook_crash_structured()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_diagnostic_audit_filing()`

@@ -6,7 +6,8 @@ import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class HeaderRenderer:
 	# 2026-12-02 "Project turn-mutated GitHub issues into journal response metadata headers": https://github.com/dmitry-ai/harness/issues/516
-	HARNESS_TOP_KEYS = frozenset(('Time', 'Issue', 'Issues', 'Project', 'Journal', 'Agent', 'Clarifications', 'Trace'))
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	HARNESS_TOP_KEYS = frozenset(('Time', 'Issue', 'Issues', 'Lite Override', 'Project', 'Journal', 'Agent', 'Clarifications', 'Trace'))
 	LEADING_JSON_FENCE_RE = re.compile(r'^```json[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*(?:\r?\n\r?\n|\r?\n|$)')
 	# @used-by :func:`agent_tools.meta.headers.render_metadata_header()`
 	# @used-by :meth:`HeaderRenderer.prepend()`
@@ -24,6 +25,9 @@ class HeaderRenderer:
 	# @used-by :meth:`Df.Harness.Grounding.DeliveredIssueTracker.DeliveredIssueTracker.__extract_response_body_urls()`
 	# @used-by :meth:`HeaderRenderer.strip_leading()`
 	# @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_builders_build_journal_emits_optional_issues_block_and_preserves_body_sha256()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_05_answer_preparer_and_reprepare_two_phase_header_telemetry()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_09_journal_header_blocks_builders_renderer_telemetry_and_clean_body_sha()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_11_r1_header_body_sha_binding_and_stale_diagnostics_cleanup()`
 	@staticmethod
 	def extract_leading(text: str) -> tuple[dict[str, Any] | None, str]:
 		r: tuple[dict[str, Any] | None, str] = (None, text)
@@ -39,6 +43,7 @@ class HeaderRenderer:
 	# @used-by :func:`agent_tools.meta.headers._is_harness_metadata_obj()`
 	# @used-by :meth:`HeaderRenderer.extract_leading()`
 	# @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_builders_build_journal_emits_optional_issues_block_and_preserves_body_sha256()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_09_journal_header_blocks_builders_renderer_telemetry_and_clean_body_sha()`
 	@staticmethod
 	def is_harness_metadata_obj(obj: Any) -> bool:
 		proj = obj.get('Project') if isinstance(obj, dict) else None
@@ -47,6 +52,8 @@ class HeaderRenderer:
 	# @used-by :func:`agent_tools.meta.headers.prepend_metadata_header()`
 	# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_admits_unreported_same_conversation_issue_from_earlier_turn()`
 	# @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_builders_build_journal_emits_optional_issues_block_and_preserves_body_sha256()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_09_journal_header_blocks_builders_renderer_telemetry_and_clean_body_sha()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_11_r1_header_body_sha_binding_and_stale_diagnostics_cleanup()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_preamble_candidate_metadata_header_and_missing_legacy_package()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_turn_issue_disclosure_specification_rejects_omitted_mutations_and_allows_fetch_or_disclosed()`
 	@staticmethod
@@ -54,10 +61,16 @@ class HeaderRenderer:
 		return HeaderRenderer(data).render() + HeaderRenderer.strip_leading(body)
 	# @used-by :func:`agent_tools.meta.headers.strip_leading_metadata_header()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.extract_units()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_scatter_banner()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__clean_body_sha()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_lite_lease()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scatter_banner_messages()`
+	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_scatter_banner()`
 	# @used-by :meth:`Df.Harness.Issue.TurnIssueDisclosureSpecification.TurnIssueDisclosureSpecification.validate()`
 	# @used-by :meth:`HeaderRenderer.prepend()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
 	# @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_builders_build_journal_emits_optional_issues_block_and_preserves_body_sha256()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_09_journal_header_blocks_builders_renderer_telemetry_and_clean_body_sha()`
 	@staticmethod
 	def strip_leading(text: str) -> str:
 		return HeaderRenderer.extract_leading(text)[1]

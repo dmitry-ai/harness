@@ -1,6 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
+# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+from Df.Harness.Grounding.MixedTurnProblemSchema import MixedTurnProblemSchema
 from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
 from Df.Harness.lib.grounding import SCATTER_BANNER_LINES
 from Df.Harness.lib.grounding_md import dfh_parse_explicit_items, dfh_parse_section_items
@@ -17,8 +19,12 @@ _PROPOSAL_STOP_RE = re.compile(r'(?im)^\s*(?:(?:#{2,6}\s+)|(?:[-*+]\s+)?(?:\*\*|
 _REC_HEAD_RE = re.compile(r'(?i)^(?:\u0440\u0435\u043a\u043e\u043c\u0435\u043d\u0434\u0430\u0446\u0438\w*|\u043f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u0438\w*|recommendation\w*|proposal\w*|option\s*\d+|\u0432\u0430\u0440\u0438\u0430\u043d\u0442\s*\d+)\b')
 class ScatterBannerAuditor:
 	# @used-by :func:`agent_tools.scatter_banner.validate_scatter_banners()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_scatter_banner()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scatter_banner_messages()`
+	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_scatter_banner()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	def __init__(self, body: str, *, sections: dict[int, tuple[str, str]] | None=None, blocks: list[dict] | None=None, mode: str='auto', method_bodies: list[str] | None=None) -> None:
 		self.__body = body
 		self.__sections = sections
@@ -32,7 +38,8 @@ class ScatterBannerAuditor:
 	# @used-by :meth:`ScatterBannerAuditor.audit()`
 	def __collect_candidates(self, method_bodies: list[str]) -> list[tuple[str, str]]:
 		raw_items: list[tuple[str, str]] = []
-		if self.__mode in ('problem', 'mixed_problem'):
+		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+		if self.__mode in ('auto', 'problem', 'mixed_problem'):
 			for mb in method_bodies:
 				raw_items.extend(dfh_parse_section_items(mb))
 		_, explicit_mets = dfh_parse_explicit_items(self.__body)
@@ -83,11 +90,17 @@ class ScatterBannerAuditor:
 		elif None is not self.__sections:
 			r = [self.__sections[4][1]] if 4 in self.__sections else []
 		else:
-			r = StandaloneProblemSchema(HeadingTreeParser(self.__body).parse()).extract()['method_bodies']
+			# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+			roots = HeadingTreeParser(self.__body).parse()
+			r = [*StandaloneProblemSchema(roots).extract()['method_bodies'], *MixedTurnProblemSchema(roots).extract()['method_bodies']]
 		return r
 	# @used-by :func:`agent_tools.scatter_banner.validate_scatter_banners()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_scatter_banner()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scatter_banner_messages()`
+	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_scatter_banner()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	def audit(self) -> list[str]:
 		return [f'FILE-6 / DOC-3: Recommendation "{lbl}" proposes creating, moving, or storing project or tool files outside the project root without starting immediately with the mandatory uppercase FILE-6 warning banner.' for lbl, item in self.__collect_candidates(self.__resolve_method_bodies()) if self.proposes_external_scattering(item) and (not self.has_leading_banner(item))]
 	# @used-by :func:`agent_tools.scatter_banner.has_leading_scatter_banner()`

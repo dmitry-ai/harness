@@ -4,6 +4,8 @@ from __future__ import annotations
 class RulesServerGate:
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_08_markdown_slop_gate_and_rules_failfast_policy_enforcement()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
 	def __init__(self, payload: dict) -> None:
@@ -21,18 +23,29 @@ class RulesServerGate:
 				r = {'decision': 'allow', 'overwrite': ff_overwrite, 'reason': 'EXEC-2-TEST-FAILFAST-GATE: Normalized test command fail-fast and WaitMsBeforeAsync.'}
 		return r
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`RulesServerGate.run()`
 	@staticmethod
-	def __apply_markdown_slop(name: str, args: dict, decision: dict, payload: dict) -> dict:
+	def __apply_markdown_slop(name: str, args: dict, decision: dict, payload: dict, pending_deferrals: dict) -> dict:
 		r = decision
 		raw_p = str((args or {}).get('Path') or '').strip()
 		if 'allow' == decision.get('decision') and name in ('edit_file', 'write_file') and raw_p.lower().endswith('.md'):
 			from Df.Harness.Hook.MarkdownSlopGate import MarkdownSlopGate
-			r = MarkdownSlopGate(payload).run()
+			r = MarkdownSlopGate(payload).run(pending_deferrals=pending_deferrals)
 		return r
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`RulesServerGate.run()`
+	@staticmethod
+	def __flush_pending_deferrals(decision: dict, pending_deferrals: dict) -> None:
+		if 'allow' == decision.get('decision') and pending_deferrals.get('gates'):
+			from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+			GateEnforcementPolicy.flush_deferred_pre_tools(pending_deferrals)
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_08_markdown_slop_gate_and_rules_failfast_policy_enforcement()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
 	def run(self) -> dict:
@@ -40,13 +53,16 @@ class RulesServerGate:
 		from agent_tools.gates import run_pre_tool_gates
 		tool_call = self.__payload.get('toolCall', {})
 		name, args = (tool_call.get('name', ''), tool_call.get('args', {}))
+		pending: dict = {}
 		if name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit']:
 			from Df.Harness.Gate.StallCircuitGate import StallCircuitGate
 			from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
 			with TurnBudgetPreToolGate.scoped_turn_context():
-				dec = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False))
-				r = self.__apply_markdown_slop(name, args, dec, self.__payload)
+				dec = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending))
+				r = self.__apply_markdown_slop(name, args, dec, self.__payload, pending)
+				self.__flush_pending_deferrals(r, pending)
 				StallCircuitGate().record_outcome(name, args, self.__payload, r, denied_gate=StallCircuitGate.extract_denied_gate(r.get('reason')), denied_reason=r.get('reason'))
 		else:
-			r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False))
+			r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending))
+			self.__flush_pending_deferrals(r, pending)
 		return r

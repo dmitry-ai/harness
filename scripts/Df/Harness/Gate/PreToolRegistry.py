@@ -49,9 +49,23 @@ class PreToolRegistry:
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_analyzers_and_checkers()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_browser_bulk_read_external_write_and_registry_gates()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_gate_registry_repo_tag_and_rules_auditor()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_07_pre_tool_lease_resolution_and_registry_deferral_with_nw_enforcement()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
 	def __init__(self, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> None:
 		self.__pkg_name = pkg_name
 		self.__pkg_dir = Path(pkg_dir) if None is not pkg_dir else Path(__file__).resolve().parents[3] / 'agent_tools/gates'
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`PreToolRegistry.__try_defer_gate()`
+	def __builtin_mod_key(self, gate: dict) -> str | None:
+		r: str | None = None
+		mod_name = str(gate.get('module') or '')
+		prefix = 'agent_tools.gates.'
+		if 'agent_tools.gates' == self.__pkg_name and mod_name.startswith(prefix):
+			suffix = mod_name[len(prefix):]
+			if suffix and '.' not in suffix:
+				r = suffix
+		return r
 	# @used-by :meth:`PreToolRegistry.__load_builtin_entry()`
 	# @used-by :meth:`PreToolRegistry.__load_extra_dir()`
 	@staticmethod
@@ -62,6 +76,17 @@ class PreToolRegistry:
 		raw_tools = getattr(mod, 'TOOLS', None)
 		tools = frozenset((str(t) for t in raw_tools)) if isinstance(raw_tools, (set, frozenset, list, tuple)) else None
 		return {'name': str(name), 'priority': int(priority), 'check': check, 'module': getattr(mod, '__name__', ''), 'tools': tools} if isinstance(name, str) and isinstance(priority, int) and callable(check) else None
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`PreToolRegistry.__run_chain()`
+	@staticmethod
+	def __finalize_deferrals(decision: dict, lease_box: list, deferred_mods: list[str], pending_deferrals: dict | None) -> None:
+		if 'allow' == decision.get('decision') and deferred_mods and lease_box and None is not lease_box[0]:
+			if None is pending_deferrals:
+				from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+				GateEnforcementPolicy.record_deferred_pre_tools(lease_box[0][0], lease_box[0][1], lease_box[0][2], deferred_mods)
+			else:
+				pending_deferrals['resolved'] = lease_box[0]
+				pending_deferrals.setdefault('gates', []).extend(deferred_mods)
 	# @used-by :meth:`PreToolRegistry.__load_builtins()`
 	# @uses :func:`agent_tools.gates.arch_audit.check()`
 	# @uses :func:`agent_tools.gates.arch_thrash.check()`
@@ -129,17 +154,21 @@ class PreToolRegistry:
 			from Df.Harness.Gate.StallCircuitGate import StallCircuitGate
 			StallCircuitGate().record_outcome(name, args, payload, decision, denied_gate=denied_gate, denied_reason=denied_reason)
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`PreToolRegistry.run()`
-	def __run_chain(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None, record_stall: bool) -> dict:
+	def __run_chain(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None, record_stall: bool, pending_deferrals: dict | None) -> dict:
 		r = {'decision': 'allow'}
 		denied_gate: str | None = None
 		denied_reason: str | None = None
+		lease_box: list = []
+		deferred_mods: list[str] = []
 		for gate in PreToolRegistry.discover(tool_name=name, extra_dirs=extra_dirs, pkg_name=self.__pkg_name, pkg_dir=self.__pkg_dir):
 			err = gate['check'](name, args, payload)
-			if err:
+			if err and (not self.__try_defer_gate(gate, payload, lease_box, deferred_mods)):
 				denied_gate, denied_reason = (gate['name'], str(err))
 				r = {'decision': 'deny', 'reason': f"REJECTED ({gate['name']}): {err}"}
 				break
+		PreToolRegistry.__finalize_deferrals(r, lease_box, deferred_mods, pending_deferrals)
 		if record_stall:
 			self.__record_stall_outcome(name, args, payload, r, denied_gate, denied_reason)
 		return r
@@ -151,6 +180,20 @@ class PreToolRegistry:
 			r = True
 		else:
 			r = any((tool_name.startswith(pat[:-1]) if pat.endswith('*') else tool_name == pat for pat in tools))
+		return r
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`PreToolRegistry.__run_chain()`
+	def __try_defer_gate(self, gate: dict, payload: dict, lease_box: list, deferred_mods: list[str]) -> bool:
+		mod_key = self.__builtin_mod_key(gate)
+		r = False
+		if None is not mod_key:
+			from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+			if GateEnforcementPolicy.can_defer_pre_tool_module(mod_key):
+				if not lease_box:
+					lease_box.append(GateEnforcementPolicy.resolve_pre_tool_lease(payload))
+				if None is not lease_box[0]:
+					deferred_mods.append(mod_key)
+					r = True
 		return r
 	# @used-by :func:`agent_tools.gates.discover_pre_tool_gates()`
 	# @used-by :meth:`PreToolRegistry.__run_chain()`
@@ -164,6 +207,7 @@ class PreToolRegistry:
 				gates.extend(PreToolRegistry.__load_extra_dir(Path(d), tool_name=tool_name))
 			gates.sort(key=lambda item: (item['priority'], item['name']))
 		return gates
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_arch_thrash_gate_command_blocks_uncached_and_allows_cached_prepare()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_arch_thrash_gate_invoke_subagent_dispatch_blocking_and_non_arch_ignore()`
@@ -174,11 +218,14 @@ class PreToolRegistry:
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_gate_classes_enforce_python_and_pretool_checks()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_analyzers_and_checkers()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_browser_bulk_read_external_write_and_registry_gates()`
-	def run(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True) -> dict:
-		if 'agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and isinstance(payload, dict) and payload:
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_07_pre_tool_lease_resolution_and_registry_deferral_with_nw_enforcement()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
+	def run(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True, pending_deferrals: dict | None=None) -> dict:
+		if not ('agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and isinstance(payload, dict) and payload):
+			r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)
+		else:
 			from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
 			with TurnBudgetPreToolGate.scoped_turn_context():
-				r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall)
-		else:
-			r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall)
+				r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)
 		return r

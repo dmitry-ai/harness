@@ -275,6 +275,7 @@ class Builders:
 				raise ValueError('; '.join(errs))
 	# @used-by :func:`agent_tools.meta.builders.build_journal_metadata()`
 	# @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_builders_build_journal_emits_optional_issues_block_and_preserves_body_sha256()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_09_journal_header_blocks_builders_renderer_telemetry_and_clean_body_sha()`
 	@staticmethod
 	def build_journal(root: str | Path, native: dict[str, Any], turn: dict[str, Any], *, journal_dir: str | Path, steps: list[int], turn_key: str, turn_state_path: str | Path | None=None, group_file: str | Path | None=None, conversation_steps: list[int] | None=None, request_at: datetime | str | None=None, response_at: datetime | str | None=None, tz=None) -> dict[str, Any]:
 		from agent_tools.path_registry import canonicalize_root_dir, project_paths
@@ -293,7 +294,8 @@ class Builders:
 		journal_trace = Blocks.build_journal_trace(jdir, steps, group_file, canon_root=canon_root)
 		trace_block = Blocks.build_trace(cid=cid, turn_trace=turn_trace, journal_trace=journal_trace, transcript_path=native.get('source_file'))
 		# 2026-12-02 "Project turn-mutated GitHub issues into journal response metadata headers": https://github.com/dmitry-ai/harness/issues/516
-		extras = (('Journal', Blocks.build_journal(steps, conv_label)), ('Agent', Blocks.build_agent(platform, instance_id, state['model'], state['effort'])), ('Clarifications', Blocks.build_clarifications(turn, state_p, tz)), ('Issues', Blocks.build_issues(turn, state_p, root=canon_root)), ('Trace', trace_block))
+		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+		extras = (('Journal', Blocks.build_journal(steps, conv_label)), ('Agent', Blocks.build_agent(platform, instance_id, state['model'], state['effort'])), ('Clarifications', Blocks.build_clarifications(turn, state_p, tz)), ('Issues', Blocks.build_issues(turn, state_p, root=canon_root)), ('Lite Override', Blocks.build_lite_override(canon_root, state_p, cid=cid, turn_key=turn_key)), ('Trace', trace_block))
 		return Builders.__assemble_optional_blocks({'Time': time_block, 'Project': project_info}, extras)
 	# 2026-11-28 "Reject invalid or foreign GitHub issues in problem-metadata builder and CLI": https://github.com/dmitry-ai/harness/issues/429
 	# @used-by :func:`agent_tools.meta.builders.build_problem_metadata()`

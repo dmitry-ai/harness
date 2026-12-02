@@ -649,6 +649,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_journal_metadata`
 	# @used-by :mod:`test_js_xref`
 	# @used-by :mod:`test_landing_lease`
+	# @used-by :mod:`test_lite_gate_enforcement_policy`
 	# @used-by :mod:`test_lite_override_store_and_cli`
 	# @used-by :mod:`test_markdown_ratchet`
 	# @used-by :mod:`test_metadata_decomposition`

@@ -35,6 +35,8 @@ class AnswerChecksGate:
 			'issue_first': bool(ctx['issue_first_chk'].get('verified', True)), 'language_and_stub': not ctx['lang_errs'],
 			# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 			'links': not ctx['link_errs'], 'problem_report': bool((ctx.get('problem_report_chk') or {}).get('verified', True)),
+			# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+			'scatter_banner': bool((ctx.get('scatter_banner_chk') or {}).get('valid', True)),
 			'scope_deferral': bool((ctx.get('scope_deferral_chk') or {}).get('verified', True)),
 			'source_grounding': not ctx['source_errs'], 'tdd': bool(ctx['tdd_chk'].get('verified', True)),
 			'verification_observability': bool((ctx.get('verification_observability_chk') or {}).get('verified', True)), 'workflow': not ctx['wf_errs'],
@@ -108,6 +110,50 @@ class AnswerChecksGate:
 			chk = ProblemReportEvaluator(ctx.get('root'), turn, ctx.get('value'), ctx.get('response'), requests=reqs, native=ctx.get('native')).evaluate()
 			ctx['problem_report_chk'] = chk
 		return [] if (chk or {}).get('verified', True) else list((chk or {}).get('violations') or [])
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerChecksGate.run()`
+	@staticmethod
+	def __record_gate_messages(gate_id: str, code: str, msgs: list[str], defer_lite: bool, issues: list[dict], seen: set[str], lite_deferred: dict[str, list[str]]) -> None:
+		for msg in msgs:
+			if not msg:
+				continue
+			if defer_lite:
+				bucket = lite_deferred.setdefault(gate_id, [])
+				if msg not in bucket:
+					bucket.append(msg)
+			elif msg not in seen:
+				seen.add(msg)
+				issues.append({'code': code, 'gate_id': gate_id, 'message': msg})
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerChecksGate.run()`
+	@staticmethod
+	def __resolve_lite_lease(ctx: dict) -> dict | None:
+		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+		from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
+		from Df.Harness.lib.completion_core import dfh_hash, dfh_turns_folder
+		root = ctx.get('root')
+		turns_dir = ctx.get('turns_dir') or (dfh_turns_folder(root) if None is not root else None)
+		val = ctx.get('value') if isinstance(ctx.get('value'), dict) else {}
+		nat = ctx.get('native') if isinstance(ctx.get('native'), dict) else {}
+		cid = str(nat.get('conversation_id') or val.get('conversation_id') or ctx.get('conversation_id') or '').strip()
+		tk = str(val.get('key') or ctx.get('turn_key') or '').strip()
+		raw_resp = ctx.get('response')
+		body_sha = dfh_hash(HeaderRenderer.strip_leading(str(raw_resp)).encode('utf-8')) if None is not raw_resp else str(ctx.get('body_sha256') or '').strip()
+		return GateEnforcementPolicy.load_active_lease(turns_dir, cid, tk, allow_prepared=bool(body_sha), response_sha256=body_sha or None) if None is not turns_dir and cid and tk else None
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerChecksGate.run()`
+	@staticmethod
+	def __scatter_banner_messages(ctx: dict) -> list[str]:
+		chk = ctx.get('scatter_banner_chk')
+		if None is chk and None is not ctx.get('response'):
+			from Df.Harness.Grounding.ScatterBannerAuditor import ScatterBannerAuditor
+			from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
+			issues = ScatterBannerAuditor(HeaderRenderer.strip_leading(str(ctx.get('response') or ''))).audit()
+			chk = {'valid': not issues, 'issues': issues}
+			ctx['scatter_banner_chk'] = chk
+			if isinstance(ctx.get('value'), dict):
+				ctx['value']['scatter_banner_check'] = chk
+		return [] if (chk or {}).get('valid', True) else list((chk or {}).get('issues') or [])
 	# @used-by :meth:`AnswerChecksGate.run()`
 	@staticmethod
 	def __scope_deferral_messages(ctx: dict) -> list[str]:
@@ -132,6 +178,8 @@ class AnswerChecksGate:
 		('causal_probability', 'response.doc2', lambda c: list(c['prob_errs'])),
 		('source_grounding', 'response.grounding', lambda c: list(c['source_errs'])),
 		('problem_report', 'response.problem_report', __problem_report_messages),
+		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+		('scatter_banner', 'response.file6', __scatter_banner_messages),
 		('language_and_stub', 'response.language', lambda c: list(c['lang_errs'])),
 		('exec5', 'turn.exec5', __exec5_messages),
 		('hook_crash', 'turn.hook_crash', __hook_crash_messages),
@@ -149,8 +197,12 @@ class AnswerChecksGate:
 		('tdd', 'turn.tdd', lambda c: [] if c['tdd_chk'].get('verified', True) else list(c['tdd_chk'].get('violations') or [])),
 		('workflow', 'turn.workflow', lambda c: list(c['wf_errs'])),
 	)
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.answer_checks.run_answer_gates()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_04_answer_checks_gate_defers_deferrable_honors_prepared_sha_and_blocks_non_waivable()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_11_r1_header_body_sha_binding_and_stale_diagnostics_cleanup()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_cli_description_exclusion_blocker_detection_and_lazy_answer_gate()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__addon_observability_messages()`
@@ -164,17 +216,23 @@ class AnswerChecksGate:
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__lifecycle_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__partial_read_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__problem_report_messages()`
+	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scatter_banner_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scope_deferral_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__verification_obs_messages()`
 	def run(self, ctx: dict) -> tuple[list[dict], dict[str, bool]]:
+		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 		issues: list[dict] = []
 		seen: set[str] = set()
+		lite_deferred: dict[str, list[str]] = {}
 		deferred = AnswerChecksGate.__BLOCKED_REPORT_DEFERRED_GATES if ctx.get('blocked_report') else frozenset()
+		lite_lease = AnswerChecksGate.__resolve_lite_lease(ctx)
 		for gate_id, code, fn in AnswerChecksGate.ANSWER_GATES:
 			if gate_id in deferred:
 				continue
-			for msg in fn(ctx):
-				if msg and msg not in seen:
-					seen.add(msg)
-					issues.append({'code': code, 'gate_id': gate_id, 'message': msg})
+			defer_lite = None is not lite_lease and GateEnforcementPolicy.can_defer_answer_gate(gate_id)
+			AnswerChecksGate.__record_gate_messages(gate_id, code, fn(ctx), defer_lite, issues, seen, lite_deferred)
+		if lite_deferred:
+			ctx['lite_deferred_diagnostics'] = lite_deferred
+			if isinstance(ctx.get('value'), dict):
+				ctx['value']['lite_deferred_diagnostics'] = lite_deferred
 		return (issues, AnswerChecksGate.__build_checks_map(ctx))

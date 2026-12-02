@@ -15,9 +15,12 @@ def dfh_strip_local_file_scheme(text: str) -> str:
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_routed_pre_invocation_root()`
 # @used-by :func:`check_pre_invocation._turns_dir()`
 # @used-by :func:`check_stop_gate._turns_dir()`
+# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`
+# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__resolve_lite_lease()`
 # @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_routed_state()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_handoff()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_state_context()`
+# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_lite_override()`
 # @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_cli_journal_and_project_helpers()`
 # @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_hook_and_transcript_callers_delegate_to_df_harness()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_dfh_turns_dir_works_without_legacy_path_registry_import()`

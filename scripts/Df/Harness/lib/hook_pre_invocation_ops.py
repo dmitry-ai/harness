@@ -54,6 +54,7 @@ def dfh_binding_violation_message(exc: ValueError, canon_root: Path, conversatio
 		r = None
 	return r
 # @used-by :func:`check_pre_invocation._expected_turn_key()`
+# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
 def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int) -> str:
 	identity = ['antigravity', str(backend.resolve()), conversation_id, f'ag-{conversation_id}-{start_step}']

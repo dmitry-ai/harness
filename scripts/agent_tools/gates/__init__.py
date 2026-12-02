@@ -19,6 +19,7 @@ _BUILTIN_TOOLS_MANIFEST = PreToolRegistry.BUILTIN_TOOLS_MANIFEST
 def discover_pre_tool_gates(*, tool_name: str | None=None, extra_dirs: list[Path] | tuple[Path, ...] | None=None) -> list[dict]:
 	return PreToolRegistry.discover(tool_name=tool_name, extra_dirs=extra_dirs, pkg_name=__name__, pkg_dir=Path(__file__).resolve().parent)
 # 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 # @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
 # @used-by :meth:`test_ask_question_pre_tool_gate.AskQuestionPreToolGateTests.test_pre_tool_gate_blocks_q4_undisclosed_deferral_and_allows_q1_to_q3()`
 # @used-by :meth:`test_ask_question_pre_tool_gate.AskQuestionPreToolGateTests.test_pre_tool_gate_blocks_stop_gate_bypass_and_docs_codify_rule()`
@@ -40,6 +41,6 @@ def discover_pre_tool_gates(*, tool_name: str | None=None, extra_dirs: list[Path
 # @used-by :meth:`test_xref_gate.XrefGateTests._assert_pre_tool_allows_valid_and_legacy_ratchet()`
 # @used-by :meth:`test_xref_gate.XrefGateTests._assert_pre_tool_denies_bad_samples()`
 # @used-by :mod:`agent_tools.gates`
-def run_pre_tool_gates(name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True) -> dict:
-	return PreToolRegistry(pkg_name=__name__, pkg_dir=Path(__file__).resolve().parent).run(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall)
+def run_pre_tool_gates(name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True, pending_deferrals: dict | None=None) -> dict:
+	return PreToolRegistry(pkg_name=__name__, pkg_dir=Path(__file__).resolve().parent).run(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)
 __all__ = ['_BUILTIN_TOOLS_MANIFEST', 'discover_pre_tool_gates', 'run_answer_gates', 'run_pre_tool_gates', 'run_stop_gates']

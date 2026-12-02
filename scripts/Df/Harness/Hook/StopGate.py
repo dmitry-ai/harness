@@ -13,6 +13,7 @@ class StopGate:
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_stop_gate()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_06_stop_gate_handoff_reconciler_consume_and_next_turn_strict()`
 	# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_stop_gate_blocks_post_subagent_prose_and_allows_silent_wait()`
 	def __init__(self, payload: dict, *, backend_override: Path | None=None, settings_fn=None) -> None:
 		self.__payload = payload
@@ -27,11 +28,16 @@ class StopGate:
 			handoff_raw = str(handoff_info.get('project_root') or '').strip()
 			if handoff_raw:
 				handoff_root = Path(handoff_raw).resolve()
-				target_state = dfh_find_turn_state(dfh_journal.dfh_turns_dir(handoff_root), ctx['session_id'], state_ctx['last_user_step'])
+				# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+				handoff_t_dir = dfh_journal.dfh_turns_dir(handoff_root)
+				target_state = dfh_find_turn_state(handoff_t_dir, ctx['session_id'], state_ctx['last_user_step'])
 				if None is target_state:
 					reason = f'FILE-3 / SCOPE-3 Stop Gate: Launcher turn was handed off to {handoff_root}, which has no turn-begin / answer-prepare record for the active turn. Run turn-begin and answer-prepare (or answer-prepare --blocked-report after saving continuation.md if blocked) in {handoff_root} before finishing the response.'
 					r = ContinuationGuard(state_ctx['t_dir'], ctx['session_id'], state_ctx['last_user_step'], matched_state, {'decision': 'continue', 'reason': reason}, self.__payload, segment=state_ctx['segment']).run()
 				else:
+					# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+					ctx['canon_root'] = handoff_root
+					state_ctx['t_dir'] = handoff_t_dir
 					state_ctx['matched_state'] = target_state
 		return r
 	# @used-by :meth:`StopGate.run()`
@@ -42,7 +48,8 @@ class StopGate:
 		if None is matched_state:
 			decision = {'decision': 'continue', 'reason': 'FILE-3 / SCOPE-3 Stop Gate: Active turn has no turn-begin / answer-prepare record. Run turn-begin and answer-prepare (or answer-prepare --blocked-report after saving continuation.md for a pre-finalize blocker) before finishing the response.'}
 		else:
-			gate_hit = run_stop_gates(matched_state)
+			# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+			gate_hit = run_stop_gates(matched_state, turns_dir=state_ctx['t_dir'])
 			decision = gate_hit if None is not gate_hit else dfh_evaluate_prepared_match(matched_state, state_ctx['last_planner_text'])
 		return ContinuationGuard(state_ctx['t_dir'], ctx['session_id'], state_ctx['last_user_step'], matched_state, decision, self.__payload, segment=state_ctx['segment'], emergency_ctx=emergency_ctx).run()
 	# @used-by :meth:`StopGate.run()`
@@ -84,6 +91,7 @@ class StopGate:
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_stop_gate()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_06_stop_gate_handoff_reconciler_consume_and_next_turn_strict()`
 	# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_stop_gate_blocks_post_subagent_prose_and_allows_silent_wait()`
 	def run(self) -> dict:
 		r = {'decision': 'allow'}

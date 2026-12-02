@@ -1,7 +1,26 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+from pathlib import Path
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class StopChecksGate:
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`StopChecksGate.__check_scatter_banner()`
+	@staticmethod
+	def __audit_prepared_scatter_banner(state: dict) -> list[str]:
+		prep = state.get('prepared')
+		raw_file = str(prep.get('response_file') or '').strip() if isinstance(prep, dict) else ''
+		r: list[str] = []
+		if raw_file:
+			rf = Path(raw_file)
+			if rf.is_file():
+				try:
+					from Df.Harness.Grounding.ScatterBannerAuditor import ScatterBannerAuditor
+					from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
+					r = ScatterBannerAuditor(HeaderRenderer.strip_leading(rf.read_text(encoding='utf-8', errors='replace'))).audit()
+				except OSError:
+					r = []
+		return r
 	# @used-by :meth:`StopChecksGate.run()`
 	@staticmethod
 	def __check_arch_audit(state: dict) -> dict | None:
@@ -53,6 +72,17 @@ class StopChecksGate:
 			detail = '; '.join((str(v) for v in (prc.get('violations') or ()))) or 'DOC-5 problem report hierarchy or GitHub issue validity check failed'
 			r = {'decision': 'continue', 'reason': f'PROBLEM-REPORT Stop Gate: {detail}. Resolve DOC-5 structure or open parent GitHub issue errors and re-run harness.py answer-prepare.'}
 		return r
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`StopChecksGate.run()`
+	@staticmethod
+	def __check_scatter_banner(state: dict) -> dict | None:
+		sbc = state.get('scatter_banner_check') if isinstance(state.get('scatter_banner_check'), dict) else None
+		issues: list[str] = []
+		if None is sbc:
+			issues = StopChecksGate.__audit_prepared_scatter_banner(state)
+		elif False is sbc.get('valid') or False is sbc.get('verified'):
+			issues = [str(v) for v in (sbc.get('issues') or sbc.get('violations') or ())] or ['FILE-6 warning banner missing']
+		return None if not issues else {'decision': 'continue', 'reason': f"FILE-6 Stop Gate (scatter_banner): {'; '.join(issues)}. Add the mandatory uppercase FILE-6 warning banner and re-run harness.py answer-prepare."}
 	# @used-by :meth:`StopChecksGate.run()`
 	@staticmethod
 	def __check_tdd(state: dict) -> dict | None:
@@ -73,14 +103,29 @@ class StopChecksGate:
 		rc = state.get('readiness_check')
 		kind = state.get('completion_kind') or (prep.get('completion_kind') if isinstance(prep, dict) else None)
 		return state.get('status') in ('prepared', 'delivered') and isinstance(prep, dict) and isinstance(rc, dict) and (True is rc.get('verified')) and ('blocked_report' == kind)
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`StopChecksGate.run()`
+	@staticmethod
+	def __resolve_lite_lease(state: dict, turns_dir: Path | None) -> dict | None:
+		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+		from Df.Harness.lib import journal as dfh_journal
+		eff_dir = Path(turns_dir) if None is not turns_dir else (dfh_journal.dfh_turns_dir(Path(str(state['project_root']))) if state.get('project_root') else None)
+		cid = str(state.get('conversation_id') or '').strip()
+		tk = str(state.get('key') or '').strip()
+		prep = state.get('prepared') if isinstance(state.get('prepared'), dict) else {}
+		body_sha = str(prep.get('body_sha256') or '').strip()
+		return GateEnforcementPolicy.load_active_lease(eff_dir, cid, tk, allow_prepared=bool(body_sha), response_sha256=body_sha or None) if None is not eff_dir and cid and tk else None
 	STOP_GATES = (
 		(10, 'prepared', __check_prepared),
+		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+		(15, 'scatter_banner', __check_scatter_banner),
 		(20, 'issue_first', __check_issue_first),
 		(30, 'code_lifecycle', __check_code_lifecycle),
 		(35, 'arch_audit', __check_arch_audit),
 		(37, 'problem_report', __check_problem_report),
 		(40, 'tdd', __check_tdd),
 	)
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.stop_checks.run_stop_gates()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_full_lifecycle_through_pretool_commit_and_stop_gate()`
@@ -88,6 +133,10 @@ class StopChecksGate:
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_stop_checks_gate_blocked_report_matrix_preserves_non_deferred_guards()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_v4_arch_audit_and_pipeline_parity()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_06_stop_gate_handoff_reconciler_consume_and_next_turn_strict()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_11_r1_header_body_sha_binding_and_stale_diagnostics_cleanup()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_problem_report_evaluator_answer_gates_preparer_and_stop_gate_pipeline()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_arch_audit()`
@@ -95,10 +144,15 @@ class StopChecksGate:
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_issue_first()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_prepared()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_problem_report()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_scatter_banner()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_tdd()`
-	def run(self, state: dict) -> dict | None:
+	def run(self, state: dict, *, turns_dir: Path | None=None) -> dict | None:
+		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+		lite_lease = StopChecksGate.__resolve_lite_lease(state, turns_dir)
 		r = None
-		for _, _, fn in sorted(StopChecksGate.STOP_GATES, key=lambda item: item[0]):
+		for _, gate_id, fn in sorted(StopChecksGate.STOP_GATES, key=lambda item: item[0]):
+			if None is not lite_lease and GateEnforcementPolicy.can_defer_answer_gate(gate_id):
+				continue
 			hit = fn(state)
 			if None is not hit:
 				r = hit

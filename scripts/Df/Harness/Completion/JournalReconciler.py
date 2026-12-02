@@ -75,9 +75,25 @@ class JournalReconciler:
 			value['readiness_check'] = {'verified': True, 'checked_at': (self.__ops.get('now') or dfh_now)(), 'detail': 'Adopted into journal via --adopt-conflict'}
 		(self.__ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=self.__ops)))(path, value)
 		dfh_release_turn_steps((self.__ops.get('directory') or dfh_journal_dir)(self.root, value['journal']), value['key'], request_ids=[req['id'] for req in turn['requests']])
-		self.__prune_delivered_checkpoint_recovery(value['key'])
+		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+		self.__finalize_delivered_sidecars(value)
 		return {'turn_key': value['key'], 'status': 'delivered', 'delivery_verified': True, 'journal_steps': recorded['journal_steps'], 'completion_provenance': provenance, 'preparation_verified': prep_verified, 'recovered_after_delivery': value['recovered_after_delivery'], 'exec5_check': value['exec5_check'], 'admission_verification': admission_check}
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`JournalReconciler.__complete_turn_delivery()`
+	def __finalize_delivered_sidecars(self, value: dict) -> None:
+		self.__prune_delivered_checkpoint_recovery(value['key'])
+		cid = str(self.native.get('conversation_id') or value.get('conversation_id') or '').strip()
+		tk = str(value.get('key') or '').strip()
+		if cid and tk:
+			from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
+			folder = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
+			try:
+				has_lease = LiteOverrideStore.lease_path(folder, tk).is_file()
+			except ValueError:
+				has_lease = False
+			if has_lease:
+				LiteOverrideStore.mark_consumed(folder, cid, tk)
+	# @used-by :meth:`JournalReconciler.__finalize_delivered_sidecars()`
 	def __prune_delivered_checkpoint_recovery(self, key: str) -> None:
 		folder = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
 		rec_dir = folder / f'{key}-recovery'

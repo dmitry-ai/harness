@@ -61,6 +61,15 @@ class Blocks:
 		text = str(raw or '').strip()
 		dt = TimestampFormatter.parse_timestamp(text) if text else None
 		return TimestampFormatter(dt, tz=tz).format_local() if None is not dt else (text or None)
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`Blocks.build_lite_override()`
+	@staticmethod
+	def __format_lite_override(lease: dict[str, Any], ts: dict[str, Any]) -> dict[str, Any]:
+		diag = ts.get('lite_deferred_diagnostics') if isinstance(ts.get('lite_deferred_diagnostics'), dict) else {}
+		gates = list(dict.fromkeys([*(str(g).strip() for g in (lease.get('deferred_gates') or ()) if str(g).strip()), *(str(k).strip() for k in diag if str(k).strip())]))
+		consent_pairs = (('Source', lease.get('consent_source')), ('Step', lease.get('consent_step')), ('Answer ID', lease.get('consent_answer_id')), ('Text', str(lease.get('consent_text') or '').strip() or None))
+		consent = {k: v for k, v in consent_pairs if None is not v}
+		return {'Mode': 'lite', 'Status': str(lease.get('status') or ''), 'Reason': str(lease.get('reason') or '').strip(), 'Deferred Gates': gates, 'Consent': consent}
 	# 2026-12-02 "Project turn-mutated GitHub issues into journal response metadata headers": https://github.com/dmitry-ai/harness/issues/516
 	# @used-by :meth:`Blocks.build_issues()`
 	@staticmethod
@@ -83,6 +92,7 @@ class Blocks:
 		return [item for item in (raw or ()) if isinstance(item, dict)]
 	# 2026-12-02 "Project turn-mutated GitHub issues into journal response metadata headers": https://github.com/dmitry-ai/harness/issues/516
 	# @used-by :meth:`Blocks.build_issues()`
+	# @used-by :meth:`Blocks.build_lite_override()`
 	@staticmethod
 	def __load_turn_state(state_path: Path | None) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
@@ -163,6 +173,24 @@ class Blocks:
 			req_paths, res_paths = Blocks(jdir, steps).step_paths()
 			pairs = (('Request', req_paths), ('Response', res_paths), ('Group', Blocks.__resolve_optional_path(group_file, canon_root)))
 			r = (clean_null_fn if None is not clean_null_fn else df_clean_null)(dict(pairs))
+		return r
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_09_journal_header_blocks_builders_renderer_telemetry_and_clean_body_sha()`
+	@staticmethod
+	def build_lite_override(root: Path | None, turn_state: dict[str, Any] | Path | None, *, cid: str | None=None, turn_key: str | None=None) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		if None is not root:
+			from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
+			from Df.Harness.lib import journal as dfh_journal
+			ts = turn_state if isinstance(turn_state, dict) else (Blocks.__load_turn_state(turn_state) or {})
+			eff_cid = str(ts.get('conversation_id') or cid or '').strip().lower()
+			eff_key = str(ts.get('key') or turn_key or '').strip()
+			if eff_cid and eff_key:
+				lease = LiteOverrideStore.load_lease(dfh_journal.dfh_turns_dir(Path(root)), eff_key)
+				owner_ok = isinstance(lease, dict) and str(lease.get('conversation_id') or '').strip().lower() == eff_cid and str(lease.get('turn_key') or '').strip() == eff_key
+				if owner_ok and lease.get('status') in ('active', 'prepared_for_delivery', 'consumed'):
+					r = Blocks.__format_lite_override(lease, ts)
 		return r
 	# @used-by :func:`agent_tools.meta.blocks._build_time_block()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`

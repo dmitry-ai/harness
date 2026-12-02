@@ -2,6 +2,9 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
 from Df.Harness.lib.blocked_report_ops import dfh_audit_runner_workflow_scope, dfh_evaluate_runner_code_hygiene, dfh_prepare_and_sync_authorized_workflow, dfh_record_blocked_report_entry
 from Df.Harness.lib.completion_checks import dfh_factual_kb_note_issues, dfh_intermediate_or_language_issues, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_tdd_status
 from Df.Harness.lib.completion_compaction import dfh_compact_compaction_check, dfh_find_evicted_cited_files, dfh_write_compaction_index_file
@@ -33,6 +36,21 @@ class AnswerPreparer:
 		self.is_finalized = False
 		self.has_substantive_hm = False
 		self.admission_check: dict | None = None
+		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+		self.__lite_deferred: dict[str, list[str]] = {}
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerPreparer.__mark_lite_prepared()`
+	# @used-by :meth:`AnswerPreparer.__persist_lite_diagnostics()`
+	# @used-by :meth:`AnswerPreparer._fail_gate()`
+	def __active_lite_lease(self) -> dict[str, Any] | None:
+		turns_dir = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
+		cid, tk = self.__lite_owner()
+		body_sha = self.__clean_body_sha()
+		prep = self.value.get('prepared')
+		same_prep = isinstance(prep, dict) and (dfh_matches_recorded_response(prep, self.response, self.sha, ops=self.__ops) or body_sha == prep.get('body_sha256'))
+		allow_prep = self.allow_reprepare or same_prep
+		req_sha = None if self.allow_reprepare else body_sha
+		return GateEnforcementPolicy.load_active_lease(turns_dir, cid, tk, allow_prepared=allow_prep, response_sha256=req_sha)
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __audit_workflow_scope(self) -> None:
 		if self.workflow_path.exists():
@@ -58,23 +76,35 @@ class AnswerPreparer:
 			except (OSError, ValueError) as exc:
 				self._fail_gate('review_authorize', str(exc), cause=exc)
 			dfh_prepare_and_sync_authorized_workflow(self, approval, now_fn)
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
+	def __check_aa_partial_read(self) -> None:
+		aa_part_errs = self.value['delegation_check'].get('aa_partial_read_violations') or []
+		if aa_part_errs:
+			self._fail_gate('aa_partial_read', 'REVIEW-3 / REVIEW-4: Independent A.A reviewer subagent performed a partial/truncated read of the candidate response: ' + '; '.join(aa_part_errs))
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerPreparer.run()`
+	def __check_causal_probability(self) -> None:
+		from agent_tools.causal_checks import unsupported_probability_claims
+		issues = unsupported_probability_claims(self.response)
+		self.value['causal_probability_check'] = {'verified': not issues, 'issues': issues}
+		if issues:
+			self._fail_gate('causal_probability', 'Unsupported causal probability basis: ' + '; '.join(issues))
 	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
 	def __check_evicted_citations(self) -> None:
 		unreread_cited = dfh_find_evicted_cited_files(self.root, self.pp, self.result['turn_key'], self.value['compaction_check'], self.response)
 		if unreread_cited:
 			detail = 'COMPACT-1 / KB-3 violation in active turn: primary source file(s) read before CHECKPOINT were evicted from context and cited in response without re-reading after checkpoint: ' + ', '.join(unreread_cited)
 			self._fail_gate('evicted_citations', detail, extra={'cited_files': unreread_cited})
-	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
-	def __check_reprepare_and_conflict(self) -> None:
-		if self.value['prepared'] and (not dfh_matches_recorded_response(self.value['prepared'], self.response, self.sha, ops=self.__ops)):
-			if None is not self.value.get('delivery') or 'delivered' == self.value.get('status') or self.turn.get('completed'):
-				raise ValueError('Prepared response bytes are immutable after delivery; preserve the earlier version and reconcile before a corrective turn')
-			self.allow_reprepare = True
-		if 'conflict' == self.value['status']:
-			raise ValueError('Resolve the native delivery conflict without overwriting journal history')
-		aa_part_errs = self.value['delegation_check'].get('aa_partial_read_violations') or []
-		if aa_part_errs:
-			self._fail_gate('aa_partial_read', 'REVIEW-3 / REVIEW-4: Independent A.A reviewer subagent performed a partial/truncated read of the candidate response: ' + '; '.join(aa_part_errs))
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerPreparer.run()`
+	def __check_scatter_banner(self) -> None:
+		from Df.Harness.Grounding.ScatterBannerAuditor import ScatterBannerAuditor
+		from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
+		issues = ScatterBannerAuditor(HeaderRenderer.strip_leading(self.response or '')).audit()
+		self.value['scatter_banner_check'] = {'valid': not issues, 'issues': issues}
+		if issues:
+			self._fail_gate('scatter_banner', '; '.join(issues))
 	# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __check_source_grounding(self) -> None:
@@ -97,7 +127,8 @@ class AnswerPreparer:
 		self.value['language_and_stub_check'] = {'verified': not lang_issues, 'issues': lang_issues}
 		if lang_issues:
 			self._fail_gate('language_and_stub', '; '.join(lang_issues))
-		self.__check_reprepare_and_conflict()
+		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+		self.__check_aa_partial_read()
 	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
 	def __check_violation_gates(self) -> None:
 		if not self.value['exec5_check']['verified']:
@@ -110,6 +141,13 @@ class AnswerPreparer:
 			unreread_src = self.value['compaction_check'].get('unreread_analysis_sources') or []
 			detail = ('COMPACT-1 / KB-3 violation in active turn: analysis.md written after CHECKPOINT without re-reading evicted sibling source.md: ' + ', '.join(unreread_src)) if unreread_src else 'COMPACT-1 / KB-3 violation in active turn: context compaction (CHECKPOINT) occurred after tool calls without post-checkpoint recovery; run recover-checkpoint or inspect transcript_full.jsonl before answer-prepare'
 			self._fail_gate('compaction', detail)
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerPreparer.__active_lite_lease()`
+	# @used-by :meth:`AnswerPreparer.__mark_lite_prepared()`
+	def __clean_body_sha(self) -> str:
+		from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
+		clean = HeaderRenderer.strip_leading(self.response or '')
+		return (self.__ops.get('hash') or dfh_hash)(clean.encode('utf-8'))
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __finalize_prepared_state(self) -> dict[str, Any]:
 		now_fn = self.__ops.get('now') or dfh_now
@@ -121,11 +159,39 @@ class AnswerPreparer:
 		if self.value.get('compaction_check', {}).get('occurred') and (not self.turn.get('completed')):
 			self.value['compaction_check']['index_file'] = dfh_write_compaction_index_file(self.root, self.value['key'], self.turn, self.value['compaction_check'], folder_fn=self.__ops.get('folder') or dfh_turns_folder, now_fn=now_fn, json_fn=self.__ops.get('json') or dfh_json, hash_fn=self.__ops.get('hash') or dfh_hash)
 		persist_fn(self.path, self.value)
+		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+		self.__mark_lite_prepared()
 		title_sync = dfh_sync_antigravity_conversation_title(self.root, self.native, self.value['journal'], ops=self.__ops)
 		r = {**self.result, 'compaction_check': dfh_compact_compaction_check(self.value['compaction_check']), **self.value['prepared'], 'ready': True, 'status': 'prepared', 'delivery_verified': False, 'admission_verification': self.admission_check}
 		if None is not title_sync:
 			r['conversation_title_sync'] = title_sync
+		if self.value.get('lite_deferred_diagnostics'):
+			r['lite_deferred_diagnostics'] = dict(self.value['lite_deferred_diagnostics'])
 		return r
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerPreparer.__active_lite_lease()`
+	# @used-by :meth:`AnswerPreparer.__mark_lite_prepared()`
+	def __lite_owner(self) -> tuple[str, str]:
+		cid = str(self.native.get('conversation_id') or self.value.get('conversation_id') or '').strip()
+		tk = str(self.value.get('key') or self.result.get('turn_key') or '').strip()
+		return (cid, tk)
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerPreparer.__finalize_prepared_state()`
+	def __mark_lite_prepared(self) -> None:
+		if None is not self.__active_lite_lease():
+			turns_dir = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
+			cid, tk = self.__lite_owner()
+			LiteOverrideStore.mark_prepared(turns_dir, cid, tk, response_sha256=self.__clean_body_sha(), deferred_gates=list(self.__lite_deferred.keys()))
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerPreparer._record_journal_entry()`
+	def __persist_lite_diagnostics(self) -> None:
+		persist_fn = self.__ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=self.__ops))
+		if None is self.__active_lite_lease() or (not self.__lite_deferred):
+			if None is not self.value.pop('lite_deferred_diagnostics', None):
+				persist_fn(self.path, self.value)
+		else:
+			self.value['lite_deferred_diagnostics'] = {k: list(v) for k, v in self.__lite_deferred.items()}
+			persist_fn(self.path, self.value)
 	# @used-by :meth:`AnswerPreparer.__authorize_and_sync_workflow()`
 	def __post_finalize_workflow(self, now_fn) -> None:
 		from agent_tools.workflow import update
@@ -136,6 +202,32 @@ class AnswerPreparer:
 				if req['id'] in self.wf_identifiers and (not req.get('response_prepared') or self.allow_reprepare):
 					req['response_prepared'] = {'sha256': self.sha, 'prepared_at': now_fn()}
 		update(self.root, {'action': 'post_finalize_answer', 'request_ids': sorted(self.wf_identifiers)}, _change)
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerPreparer._fail_gate()`
+	def __record_and_raise_gate_failure(self, gate_id: str, detail: str, *, admission_failed: bool, status: str | None, extra: dict | None, cause: BaseException | None) -> None:
+		now_fn = self.__ops.get('now') or dfh_now
+		persist_fn = self.__ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=self.__ops))
+		if admission_failed:
+			self.value['admission_failure'] = {'detail': detail, 'checked_at': now_fn()}
+		if None is not status:
+			self.value['status'] = status
+		rc: dict[str, Any] = {'verified': False, 'gate_id': gate_id, 'checked_at': now_fn(), 'detail': detail}
+		if extra:
+			rc.update(extra)
+		self.value['readiness_check'] = rc
+		persist_fn(self.path, self.value)
+		if None is cause:
+			raise ValueError(detail)
+		raise cause
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerPreparer.run()`
+	def __resolve_reprepare_and_conflict(self) -> None:
+		if self.value['prepared'] and (not dfh_matches_recorded_response(self.value['prepared'], self.response, self.sha, ops=self.__ops)):
+			if None is not self.value.get('delivery') or 'delivered' == self.value.get('status') or self.turn.get('completed'):
+				raise ValueError('Prepared response bytes are immutable after delivery; preserve the earlier version and reconcile before a corrective turn')
+			self.allow_reprepare = True
+		if 'conflict' == self.value['status']:
+			raise ValueError('Resolve the native delivery conflict without overwriting journal history')
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __verify_delivered_fast_path(self) -> dict[str, Any] | None:
 		if 'delivered' != self.value['status']:
@@ -151,6 +243,7 @@ class AnswerPreparer:
 			recorded, admission_check = record_fn(self.root, self.native, self.turn, self.response, self.value['journal'], existing=recorded, purpose='observation')
 			r = {**self.result, **recorded, 'ready': True, 'status': 'delivered', 'delivery_verified': True, 'preparation_verified': self.value['delivery'].get('preparation_verified', False), 'admission_verification': admission_check}
 		return r
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._fail_hygiene_gates()`
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_audit_runner_workflow_scope()`
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_prepare_and_sync_authorized_workflow()`
@@ -158,8 +251,10 @@ class AnswerPreparer:
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_check_runner_hook_crashes()`
 	# @used-by :func:`Df.Harness.lib.hook_verif_ops.dfh_check_runner_verification_observability()`
 	# @used-by :meth:`AnswerPreparer.__authorize_and_sync_workflow()`
+	# @used-by :meth:`AnswerPreparer.__check_aa_partial_read()`
+	# @used-by :meth:`AnswerPreparer.__check_causal_probability()`
 	# @used-by :meth:`AnswerPreparer.__check_evicted_citations()`
-	# @used-by :meth:`AnswerPreparer.__check_reprepare_and_conflict()`
+	# @used-by :meth:`AnswerPreparer.__check_scatter_banner()`
 	# @used-by :meth:`AnswerPreparer.__check_source_grounding()`
 	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
 	# @used-by :meth:`AnswerPreparer.__check_violation_gates()`
@@ -169,25 +264,19 @@ class AnswerPreparer:
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.check_runner()`
 	# @used-by :meth:`Df.Harness.Grounding.ScopeDeferralEvaluator.ScopeDeferralEvaluator.check_runner()`
 	def _fail_gate(self, gate_id: str, detail: str, *, admission_failed: bool=False, status: str | None=None, extra: dict | None=None, cause: BaseException | None=None) -> None:
-		now_fn = self.__ops.get('now') or dfh_now
-		persist_fn = self.__ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=self.__ops))
-		if admission_failed:
-			self.value['admission_failure'] = {'detail': detail, 'checked_at': now_fn()}
-		if None is not status:
-			self.value['status'] = status
-		rc: dict[str, Any] = {'verified': False, 'gate_id': gate_id, 'checked_at': now_fn(), 'detail': detail}
-		if extra:
-			rc.update(extra)
-		self.value['readiness_check'] = rc
-		persist_fn(self.path, self.value)
-		if None is cause:
-			raise ValueError(detail)
-		raise cause
+		if not (GateEnforcementPolicy.can_defer_answer_gate(gate_id) and None is not self.__active_lite_lease()):
+			self.__record_and_raise_gate_failure(gate_id, detail, admission_failed=admission_failed, status=status, extra=extra, cause=cause)
+		else:
+			bucket = self.__lite_deferred.setdefault(gate_id, [])
+			if detail not in bucket:
+				bucket.append(detail)
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_prepare_and_sync_authorized_workflow()`
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_record_blocked_report_entry()`
 	# @used-by :meth:`AnswerPreparer.__authorize_and_sync_workflow()`
 	# @used-by :meth:`AnswerPreparer.__post_finalize_workflow()`
 	def _record_journal_entry(self) -> None:
+		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+		self.__persist_lite_diagnostics()
 		record_fn = self.__ops.get('record') or (lambda r_p, n, t, resp, d, **kw: dfh_record(r_p, n, t, resp, d, ops=self.__ops, **kw))
 		try:
 			self.value['prepared'], self.admission_check = record_fn(self.root, self.native, self.turn, self.response, self.value['journal'], existing=None if self.allow_reprepare else dfh_recorded(self.value), allow_reprepare=self.allow_reprepare)
@@ -201,6 +290,10 @@ class AnswerPreparer:
 		if None is not delivered:
 			r = delivered
 		else:
+			# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+			self.__resolve_reprepare_and_conflict()
+			self.__check_causal_probability()
+			self.__check_scatter_banner()
 			self.__check_turn_hygiene()
 			self.__audit_workflow_scope()
 			self.__check_source_grounding()

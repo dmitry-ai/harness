@@ -1,0 +1,147 @@
+# 2026-12-02 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+from __future__ import annotations
+from pathlib import Path
+from typing import Any
+from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
+# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._fail_gate()`
+# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.run()`
+# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.run()`
+# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
+# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.run()`
+class GateEnforcementPolicy:
+	DEFERRABLE_ANSWER_GATES = frozenset({
+		'aa_partial_read', 'addon_observability', 'arch_audit', 'architecture', 'causal_probability', 'code_lifecycle', 'compaction', 'delegation', 'doc4', 'evicted_citations', 'exec5', 'hook_crash', 'http_fetch', 'issue_first', 'links', 'problem_report', 'scope_deferral', 'source_grounding', 'tdd', 'verification_observability',
+	})
+	DEFERRABLE_HOOK_GATES = frozenset({'markdown_slop'})
+	DEFERRABLE_PRE_TOOL_MODULES = frozenset({
+		'arch_audit', 'arch_thrash', 'bulk_source_read', 'code_size', 'code_style', 'issue_comment', 'issue_first', 'rules_budget', 'stall_circuit', 'tdd', 'turn_budget', 'xref',
+	})
+	NON_WAIVABLE_ANSWER_GATES = frozenset({
+		'blocked_report', 'factual_kb_note', 'journal_admission', 'language_and_stub', 'prepared', 'review_authorize', 'scatter_banner', 'turn_unchanged', 'workflow', 'workflow_adoption',
+	})
+	NON_WAIVABLE_HOOK_GATES = frozenset({'test_failfast'})
+	NON_WAIVABLE_PRE_TOOL_MODULES = frozenset({
+		'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'external_write', 'git_write', 'journal_write', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subprocess_hygiene', 'worktree_isolation',
+	})
+	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
+	@classmethod
+	def __load_if_present(cls, turns_dir: Path, cid: str, turn_key: str, *, allow_prepared: bool) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		try:
+			exists = LiteOverrideStore.lease_path(turns_dir, turn_key).is_file()
+		except ValueError:
+			exists = False
+		if exists:
+			r = cls.load_active_lease(turns_dir, cid, turn_key, allow_prepared=allow_prepared)
+		return r
+	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
+	@staticmethod
+	def __resolve_log_file(brain_dir: Path, session_id: str, t_path: Path | None) -> Path | None:
+		logs_dir = t_path.parent if None is not t_path else (brain_dir / session_id / '.system_generated/logs')
+		full_t, compact_t = (logs_dir / 'transcript_full.jsonl', logs_dir / 'transcript.jsonl')
+		if full_t.is_file():
+			r: Path | None = full_t
+		elif None is not t_path and t_path.is_file():
+			r = t_path
+		else:
+			r = compact_t if compact_t.is_file() else None
+		return r
+	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
+	@staticmethod
+	def __resolve_routed_binding(ctx: dict[str, Any], payload: dict[str, Any], log_file: Path) -> tuple[Path, str, str] | None:
+		from Df.Harness.lib import journal as dfh_journal
+		from Df.Harness.lib.hook_pre_invocation_ops import dfh_expected_turn_key
+		from Df.Harness.lib.hook_runtime_ops import dfh_read_last_user_segment
+		from Df.Harness.lib.turn_routing_ops import dfh_resolve_active_turn_state, dfh_resolve_handoff_target_root
+		r: tuple[Path, str, str] | None = None
+		rows, last_user, _ = dfh_read_last_user_segment(log_file, by_step_index=True)
+		if None is not last_user:
+			turns_dir, sid = (dfh_journal.dfh_turns_dir(ctx['canon_root']), ctx['session_id'])
+			handoff = dfh_resolve_handoff_target_root(turns_dir, sid, last_user, brain_dir=ctx['brain_dir'], conversations_dir=ctx['conversations_dir'], t_path=log_file, rows=rows)
+			if None is not handoff:
+				turns_dir = dfh_journal.dfh_turns_dir(handoff)
+			matched = dfh_resolve_active_turn_state(turns_dir, sid, last_user, rows=rows)
+			if not (isinstance(matched, dict) and 'handed_off' == matched.get('status')):
+				raw_key = str((matched or {}).get('key') or payload.get('turnKey') or payload.get('turn_key') or '').strip()
+				turn_key = raw_key or dfh_expected_turn_key(ctx['backend'], sid, last_user)
+				if turn_key:
+					r = (turns_dir, sid, turn_key)
+		return r
+	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
+	@staticmethod
+	def __resolve_tracked_context(payload: dict[str, Any], *, backend_override: Path | None=None, settings_fn=None) -> dict[str, Any] | None:
+		from Df.Harness.lib.hook_stop_ops import dfh_extract_stop_context, dfh_is_child_conversation, dfh_resolve_ag_hook_paths, dfh_tracked_workspace
+		r: dict[str, Any] | None = None
+		cwd_raw, session_id, t_path_raw = dfh_extract_stop_context(payload)
+		if cwd_raw and session_id:
+			root = Path(cwd_raw).resolve()
+			t_path = Path(t_path_raw).resolve() if t_path_raw else None
+			fast_tracked, canon_root = dfh_tracked_workspace(root, projects_dirs=())
+			backend, brain_dir, conv_db, conv_dir, projects_dir = dfh_resolve_ag_hook_paths(session_id, t_path=t_path, backend_override=backend_override, swallow_errors=True, settings_fn=settings_fn)
+			tracked = fast_tracked
+			if not fast_tracked:
+				tracked, canon_root = dfh_tracked_workspace(root, projects_dirs=(projects_dir,))
+			if tracked and (not dfh_is_child_conversation(backend, session_id, conversations_db=conv_db)):
+				r = {'backend': backend, 'brain_dir': brain_dir, 'canon_root': canon_root, 'conversations_dir': conv_dir, 'session_id': session_id, 't_path': t_path}
+		return r
+	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._fail_gate()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.run()`
+	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_01_policy_classification_invariants_and_fail_closed_defaults()`
+	@staticmethod
+	def can_defer_answer_gate(gate_name: str | None) -> bool:
+		return str(gate_name or '').strip() in GateEnforcementPolicy.DEFERRABLE_ANSWER_GATES
+	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__resolve_violation_decision()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
+	@staticmethod
+	def can_defer_hook_gate(hook_gate_id: str | None) -> bool:
+		return str(hook_gate_id or '').strip() in GateEnforcementPolicy.DEFERRABLE_HOOK_GATES
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_defer_gate()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_01_policy_classification_invariants_and_fail_closed_defaults()`
+	@staticmethod
+	def can_defer_pre_tool_module(mod_key: str | None) -> bool:
+		return str(mod_key or '').strip() in GateEnforcementPolicy.DEFERRABLE_PRE_TOOL_MODULES
+	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__flush_pending_deferrals()`
+	@staticmethod
+	def flush_deferred_pre_tools(pending: dict[str, Any] | None) -> None:
+		if isinstance(pending, dict):
+			resolved = pending.get('resolved')
+			gates = list(pending.get('gates') or ())
+			if None is not resolved and gates:
+				LiteOverrideStore.record_deferred_gates(resolved[0], resolved[1], resolved[2], gates)
+	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__active_lite_lease()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_lite_lease()`
+	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__resolve_lite_lease()`
+	# @used-by :meth:`GateEnforcementPolicy.__load_if_present()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_01_policy_classification_invariants_and_fail_closed_defaults()`
+	@staticmethod
+	def load_active_lease(turns_dir: Path | None, conversation_id: str | None, turn_key: str | None, *, allow_prepared: bool=False, response_sha256: str | None=None) -> dict[str, Any] | None:
+		cid, tk = (str(conversation_id or '').strip(), str(turn_key or '').strip())
+		return LiteOverrideStore.load_effective_lease(Path(turns_dir), cid, tk, allow_prepared=allow_prepared, response_sha256=response_sha256) if None is not turns_dir and cid and tk else None
+	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__record_deferral()`
+	@staticmethod
+	def record_deferred_pre_tool(turns_dir: Path, conversation_id: str, turn_key: str, gate_id: str) -> None:
+		LiteOverrideStore.record_deferred_gate(turns_dir, conversation_id, turn_key, gate_id)
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__finalize_deferrals()`
+	@staticmethod
+	def record_deferred_pre_tools(turns_dir: Path, conversation_id: str, turn_key: str, gate_ids: list[str] | tuple[str, ...]) -> None:
+		LiteOverrideStore.record_deferred_gates(turns_dir, conversation_id, turn_key, gate_ids)
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_defer_gate()`
+	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__resolve_violation_decision()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_07_pre_tool_lease_resolution_and_registry_deferral_with_nw_enforcement()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_08_markdown_slop_gate_and_rules_failfast_policy_enforcement()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
+	@classmethod
+	def resolve_pre_tool_lease(cls, payload: dict[str, Any] | None, *, allow_prepared: bool=True, backend_override: Path | None=None, settings_fn=None) -> tuple[Path, str, str, dict[str, Any]] | None:
+		r: tuple[Path, str, str, dict[str, Any]] | None = None
+		ctx = cls.__resolve_tracked_context(payload, backend_override=backend_override, settings_fn=settings_fn) if isinstance(payload, dict) else None
+		if None is not ctx:
+			log_file = cls.__resolve_log_file(ctx['brain_dir'], ctx['session_id'], ctx['t_path'])
+			binding = cls.__resolve_routed_binding(ctx, payload, log_file) if None is not log_file else None
+			if None is not binding:
+				lease = cls.__load_if_present(binding[0], binding[1], binding[2], allow_prepared=allow_prepared)
+				if None is not lease:
+					r = (binding[0], binding[1], binding[2], lease)
+		return r

@@ -157,6 +157,7 @@ def dfh_evaluate_prepared_match(matched_state: dict, last_planner_text: str) -> 
 			if not prep_text or (dfh_journal.dfh_strip_local_file_scheme(prep_text) != dfh_journal.dfh_strip_local_file_scheme(last_planner_text) and dfh_journal.dfh_strip_local_file_scheme(prep_body) != dfh_journal.dfh_strip_local_file_scheme(last_planner_text)):
 				r = {'decision': 'continue', 'reason': 'FILE-3 Stop Gate: Final response text does not match the prepared response in \u227a/<range>/<N>.md (or legacy res/<N>.md). Read back the prepared response file and output its exact bytes without post-prepare edits.'}
 	return r
+# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_tracked_context()`
 # @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_tracked_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_tracked_context()`
 # @used-by :mod:`agent_tools.stop_hook_guard`
@@ -220,6 +221,7 @@ def dfh_handoff_matches_user_step(st: dict, rows: list[dict], last_user_step: in
 				r = False
 	return r
 # @used-by :func:`check_stop_gate._is_child_conversation()`
+# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_tracked_context()`
 # @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_tracked_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_tracked_context()`
 def dfh_is_child_conversation(backend: Path, conversation_id: str, *, conversations_db: Path | None=None) -> bool:
@@ -292,6 +294,7 @@ def dfh_record_emergency_locked(root: Path, native: dict[str, Any], turn: dict[s
 	return r
 # @used-by :func:`check_pre_invocation._resolve_ag_paths()`
 # @used-by :func:`check_stop_gate._resolve_stop_paths()`
+# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_tracked_context()`
 # @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_ag_paths()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_ag_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_tracked_context()`
@@ -320,6 +323,7 @@ def dfh_save_guard(path: Path, data: dict[str, Any]) -> None:
 		pass
 # @used-by :func:`check_pre_invocation._is_tracked_and_non_umbrella()`
 # @used-by :func:`check_stop_gate._tracked_workspace()`
+# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_tracked_context()`
 # @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_tracked_context()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_ag_context()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_target()`
