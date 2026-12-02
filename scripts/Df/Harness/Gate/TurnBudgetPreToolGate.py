@@ -23,23 +23,22 @@ class TurnBudgetPreToolGate:
 	NAME = 'EXEC-4-TURN-BUDGET-GATE'
 	PRIORITY = 107
 	TOOLS = frozenset({'edit_file', 'invoke_subagent', 'run_command', 'write_file'})
+	# 2026-12-02 "Disable hard code-workspace volume ceilings in BudgetEvaluator and TurnBudgetPreToolGate": https://github.com/dmitry-ai/harness/issues/535
 	# @used-by :func:`agent_tools.gates.turn_budget.check()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_blocks_on_trace_event_cache_compaction_ceiling()`
+	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_allows_long_code_runs_and_blocks_client_compaction_ceiling()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_latency_stays_fast_on_multi_megabyte_transcript()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_multi_job_launcher_with_lazy_proxy_binds_open_turn_not_stale_handoff()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_recovery_exemptions_pass_through_when_tripped_and_reject_chaining()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_recovery_exemptions_reject_attached_flags_glued_quotes_substitution_and_redirection()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_and_code_workspace_step_blocking()`
+	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_code_autonomy_and_client_blocking()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_routes_launcher_handoff_and_enforces_client_project_ceilings()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_skips_untracked_missing_context_and_child_conversations()`
-	def __init__(self, *, backend_override: Path | None=None, settings_fn=None, max_checkpoints: int=2, max_tool_steps: int=120, max_window_5h_steps: int=400, code_max_checkpoints: int=4, code_max_tool_steps: int=400) -> None:
+	def __init__(self, *, backend_override: Path | None=None, settings_fn=None, max_checkpoints: int=2, max_tool_steps: int=120, max_window_5h_steps: int=400) -> None:
 		self.__backend_override = backend_override
 		self.__settings_fn = settings_fn
 		self.__max_checkpoints = max_checkpoints
 		self.__max_tool_steps = max_tool_steps
 		self.__max_window_5h_steps = max_window_5h_steps
-		self.__code_max_checkpoints = code_max_checkpoints
-		self.__code_max_tool_steps = code_max_tool_steps
 	# @used-by :meth:`TurnBudgetPreToolGate.check()`
 	@staticmethod
 	def __format_rejection(status: dict[str, Any]) -> str:
@@ -177,12 +176,12 @@ class TurnBudgetPreToolGate:
 		turn_id = str((matched or {}).get('native_turn_id') or '').strip() or (f'ag-{session_id}-{last_user}' if None is not last_user else None)
 		return {'canon_root': canon_root, 'log_file': log_file, 'rows': rows, 'session_id': session_id, 'turn_id': turn_id, 'turn_key': turn_key, 'turns_dir': turns_dir} if turn_key else None
 	# @used-by :func:`agent_tools.gates.turn_budget.check()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_blocks_on_trace_event_cache_compaction_ceiling()`
+	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_allows_long_code_runs_and_blocks_client_compaction_ceiling()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_latency_stays_fast_on_multi_megabyte_transcript()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_multi_job_launcher_with_lazy_proxy_binds_open_turn_not_stale_handoff()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_recovery_exemptions_pass_through_when_tripped_and_reject_chaining()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_recovery_exemptions_reject_attached_flags_glued_quotes_substitution_and_redirection()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_and_code_workspace_step_blocking()`
+	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_code_autonomy_and_client_blocking()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_routes_launcher_handoff_and_enforces_client_project_ceilings()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_skips_untracked_missing_context_and_child_conversations()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
@@ -193,7 +192,8 @@ class TurnBudgetPreToolGate:
 			if None is not binding:
 				counter = TurnBudgetCounter(binding['canon_root'], binding['turns_dir'], binding['turn_key'], binding['session_id'], transcript_path=binding['log_file'], turn_id=binding['turn_id'])
 				turn_dict = counter.increment(rows=binding['rows'])
-				status = BudgetEvaluator(binding['canon_root'], turn_dict, turns_dir=binding['turns_dir'], max_checkpoints=self.__max_checkpoints, max_tool_steps=self.__max_tool_steps, max_window_5h_steps=self.__max_window_5h_steps, code_max_checkpoints=self.__code_max_checkpoints, code_max_tool_steps=self.__code_max_tool_steps, enforce_code_workspace=True).run()
+				# 2026-12-02 "Disable hard code-workspace volume ceilings in BudgetEvaluator and TurnBudgetPreToolGate": https://github.com/dmitry-ai/harness/issues/535
+				status = BudgetEvaluator(binding['canon_root'], turn_dict, turns_dir=binding['turns_dir'], max_checkpoints=self.__max_checkpoints, max_tool_steps=self.__max_tool_steps, max_window_5h_steps=self.__max_window_5h_steps).run()
 				if status.get('graceful_checkpoint_required'):
 					r = TurnBudgetPreToolGate.__format_rejection(status)
 		return r

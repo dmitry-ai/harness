@@ -25,11 +25,11 @@ def _create_child_db(backend: Path, child_cid: str, parent_cid: str) -> Path:
 	finally:
 		conn.close()
 	return db_path
-# @used-by :meth:`TurnBudgetPreToolGateTests.test_pre_tool_gate_blocks_on_trace_event_cache_compaction_ceiling()`
+# @used-by :meth:`TurnBudgetPreToolGateTests.test_pre_tool_gate_allows_long_code_runs_and_blocks_client_compaction_ceiling()`
 # @used-by :meth:`TurnBudgetPreToolGateTests.test_pre_tool_gate_latency_stays_fast_on_multi_megabyte_transcript()`
 # @used-by :meth:`TurnBudgetPreToolGateTests.test_pre_tool_gate_recovery_exemptions_pass_through_when_tripped_and_reject_chaining()`
 # @used-by :meth:`TurnBudgetPreToolGateTests.test_pre_tool_gate_recovery_exemptions_reject_attached_flags_glued_quotes_substitution_and_redirection()`
-# @used-by :meth:`TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_and_code_workspace_step_blocking()`
+# @used-by :meth:`TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_code_autonomy_and_client_blocking()`
 # @used-by :meth:`TurnBudgetPreToolGateTests.test_pre_tool_gate_routes_launcher_handoff_and_enforces_client_project_ceilings()`
 # @used-by :meth:`TurnBudgetPreToolGateTests.test_pre_tool_gate_skips_untracked_missing_context_and_child_conversations()`
 def _seed_tracked_turn(base: Path, name: str, *, client_project: bool=False, turn_key: str='turnkey001', checkpoints: int=0, prior_checkpoints: int=0, initial_steps: int | None=None) -> dict:
@@ -89,54 +89,56 @@ class TurnBudgetPreToolGateTests(unittest.TestCase):
 			by_key, _ = dfh_turn_index_for_project(proj)
 			self.assertEqual({'abc123'}, set(by_key.keys()))
 			self.assertEqual('open', by_key['abc123'].get('status'))
+	# 2026-12-02 "Disable hard code-workspace volume ceilings in BudgetEvaluator and TurnBudgetPreToolGate": https://github.com/dmitry-ai/harness/issues/535
 	# @used-by :mod:`unittest`
-	def test_budget_evaluator_enforces_code_workspace_ceilings_while_preserving_client_scoping(self) -> None:
+	def test_budget_evaluator_disables_code_workspace_ceilings_while_preserving_client_scoping(self) -> None:
 		from Df.Harness.Completion.BudgetEvaluator import BudgetEvaluator
 		import inspect
-		self.assertNotIn('code_max_window_5h_steps', inspect.signature(BudgetEvaluator.__init__).parameters)
+		params = inspect.signature(BudgetEvaluator.__init__).parameters
+		for removed in ('code_max_checkpoints', 'code_max_tool_steps', 'code_max_window_5h_steps', 'enforce_code_workspace'):
+			self.assertNotIn(removed, params)
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
 			code_proj = base / 'code-repo'
 			(code_proj / '\ua616/data/turns').mkdir(parents=True)
-			moderate = {'compaction': {'checkpoint_steps': [5, 10, 15]}, 'delegation': {'tool_step_count': 288}, 'touched_files': [], 'turn_id': 'ag-1'}
-			st_mod = BudgetEvaluator(code_proj, moderate).run()
-			self.assertFalse(st_mod['client_artifacts_scoped'])
-			self.assertFalse(st_mod['graceful_checkpoint_required'], st_mod)
-			self.assertEqual(4, st_mod['max_checkpoints'])
-			self.assertEqual(400, st_mod['max_tool_steps'])
-			self.assertEqual(400, st_mod['max_window_5h_tool_steps'])
-			runaway_steps = {'compaction': {'checkpoint_steps': []}, 'delegation': {'tool_step_count': 400}, 'touched_files': [], 'turn_id': 'ag-2'}
-			st_steps = BudgetEvaluator(code_proj, runaway_steps).run()
-			self.assertFalse(st_steps['client_artifacts_scoped'])
-			self.assertTrue(st_steps['graceful_checkpoint_required'], st_steps)
-			runaway_cp = {'compaction': {'checkpoint_steps': [1, 2, 3, 4]}, 'delegation': {'tool_step_count': 10}, 'touched_files': [], 'turn_id': 'ag-3'}
-			st_cp = BudgetEvaluator(code_proj, runaway_cp).run()
-			self.assertTrue(st_cp['graceful_checkpoint_required'], st_cp)
-			st_disabled = BudgetEvaluator(code_proj, runaway_steps, enforce_code_workspace=False).run()
-			self.assertFalse(st_disabled['graceful_checkpoint_required'], st_disabled)
+			long_run = {'compaction': {'checkpoint_steps': [1, 2, 3, 4, 5, 6, 7, 8]}, 'delegation': {'tool_step_count': 1200}, 'touched_files': [], 'turn_id': 'ag-1'}
+			st_code = BudgetEvaluator(code_proj, long_run).run()
+			self.assertFalse(st_code['client_artifacts_scoped'])
+			self.assertFalse(st_code['graceful_checkpoint_required'], st_code)
+			self.assertEqual(8, st_code['checkpoint_count'])
+			self.assertEqual(1200, st_code['tool_step_count'])
 			client_proj = base / 'client-job'
 			(client_proj / '\ua616/data/turns').mkdir(parents=True)
 			(client_proj / '\ua616/project.json').write_text(json.dumps({'job_id': '~55'}), encoding='utf-8')
-			client_turn = {'compaction': {'checkpoint_steps': []}, 'delegation': {'tool_step_count': 120}, 'touched_files': [], 'turn_id': 'ag-4'}
-			st_client = BudgetEvaluator(client_proj, client_turn).run()
+			client_steps = {'compaction': {'checkpoint_steps': []}, 'delegation': {'tool_step_count': 120}, 'touched_files': [], 'turn_id': 'ag-4'}
+			st_client = BudgetEvaluator(client_proj, client_steps).run()
 			self.assertTrue(st_client['client_artifacts_scoped'])
 			self.assertTrue(st_client['graceful_checkpoint_required'], st_client)
 			self.assertEqual(120, st_client['max_tool_steps'])
+			client_cp = {'compaction': {'checkpoint_steps': [10, 20]}, 'delegation': {'tool_step_count': 5}, 'touched_files': [], 'turn_id': 'ag-5'}
+			self.assertTrue(BudgetEvaluator(client_proj, client_cp).run()['graceful_checkpoint_required'])
 	# @used-by :mod:`unittest`
-	def test_pre_tool_gate_blocks_on_trace_event_cache_compaction_ceiling(self) -> None:
+	def test_pre_tool_gate_allows_long_code_runs_and_blocks_client_compaction_ceiling(self) -> None:
 		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
 		from Df.Harness.lib.hook_trace_cache import dfh_clear_in_process_trace_cache
+		import inspect
+		gate_params = inspect.signature(TurnBudgetPreToolGate.__init__).parameters
+		self.assertNotIn('code_max_checkpoints', gate_params)
+		self.assertNotIn('code_max_tool_steps', gate_params)
 		dfh_clear_in_process_trace_cache()
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
-			under = _seed_tracked_turn(base, 'under-cp', checkpoints=2, prior_checkpoints=3, initial_steps=5)
-			gate_under = TurnBudgetPreToolGate(backend_override=under['backend'])
-			self.assertIsNone(gate_under.check('edit_file', {'Path': str(under['proj'] / 'app.py')}, under['payload']))
-			over = _seed_tracked_turn(base, 'over-cp', checkpoints=4, prior_checkpoints=0, initial_steps=5)
-			gate_over = TurnBudgetPreToolGate(backend_override=over['backend'])
-			err = gate_over.check('write_file', {'Path': str(over['proj'] / 'app.py'), 'Content': 'x = 1\n'}, over['payload'])
+			long_code = _seed_tracked_turn(base, 'overnight-code', client_project=False, checkpoints=10, prior_checkpoints=5, initial_steps=1000)
+			gate_code = TurnBudgetPreToolGate(backend_override=long_code['backend'])
+			self.assertIsNone(gate_code.check('write_file', {'Path': str(long_code['proj'] / 'app.py'), 'Content': 'x = 1\n'}, long_code['payload']))
+			saved = json.loads((long_code['turns_dir'] / f"{long_code['turn_key']}-budget.json").read_text(encoding='utf-8'))
+			self.assertEqual(1001, saved['tool_step_count'])
+			under_client = _seed_tracked_turn(base, 'under-client-cp', client_project=True, checkpoints=1, prior_checkpoints=3, initial_steps=5)
+			self.assertIsNone(TurnBudgetPreToolGate(backend_override=under_client['backend']).check('edit_file', {'Path': str(under_client['proj'] / 'draft.md')}, under_client['payload']))
+			over_client = _seed_tracked_turn(base, 'over-client-cp', client_project=True, checkpoints=2, prior_checkpoints=0, initial_steps=5)
+			err = TurnBudgetPreToolGate(backend_override=over_client['backend']).check('write_file', {'Path': str(over_client['proj'] / 'draft.md'), 'Content': 'x\n'}, over_client['payload'])
 			self.assertIsNotNone(err)
-			self.assertIn('checkpoints=4/4', err or '')
+			self.assertIn('checkpoints=2/2', err or '')
 			self.assertIn('continuation.md', err or '')
 			self.assertIn('--blocked-report', err or '')
 	# @used-by :mod:`unittest`
@@ -206,7 +208,7 @@ class TurnBudgetPreToolGateTests(unittest.TestCase):
 		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
-			seeded = _seed_tracked_turn(base, 'tripped-repo', initial_steps=450)
+			seeded = _seed_tracked_turn(base, 'tripped-client', client_project=True, initial_steps=150)
 			gate = TurnBudgetPreToolGate(backend_override=seeded['backend'])
 			pay = seeded['payload']
 			proj_s = str(seeded['proj'])
@@ -225,7 +227,7 @@ class TurnBudgetPreToolGateTests(unittest.TestCase):
 		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
-			seeded = _seed_tracked_turn(base, 'hardened-repo', initial_steps=450)
+			seeded = _seed_tracked_turn(base, 'hardened-client', client_project=True, initial_steps=150)
 			gate = TurnBudgetPreToolGate(backend_override=seeded['backend'])
 			pay = seeded['payload']
 			proj_s = str(seeded['proj'])
@@ -264,7 +266,7 @@ class TurnBudgetPreToolGateTests(unittest.TestCase):
 			for cmd in blocked_cmds:
 				self.assertIsNotNone(gate.check('run_command', {'CommandLine': cmd}, pay), f'Must reject bypass command: {cmd}')
 	# @used-by :mod:`unittest`
-	def test_pre_tool_gate_registry_discovery_and_code_workspace_step_blocking(self) -> None:
+	def test_pre_tool_gate_registry_discovery_code_autonomy_and_client_blocking(self) -> None:
 		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
 		from agent_tools.gates import discover_pre_tool_gates, run_pre_tool_gates
@@ -276,18 +278,16 @@ class TurnBudgetPreToolGateTests(unittest.TestCase):
 		self.assertNotIn('EXEC-4-TURN-BUDGET-GATE', [g['name'] for g in discover_pre_tool_gates(tool_name='read_file')])
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
-			seeded = _seed_tracked_turn(base, 'code-repo', initial_steps=398)
-			pay = seeded['payload']
-			gate = TurnBudgetPreToolGate(backend_override=seeded['backend'])
-			self.assertIsNone(gate.check('write_file', {'Path': str(seeded['proj'] / 'app.py')}, pay))
-			err_400 = gate.check('invoke_subagent', {'TypeName': 'research', 'Role': 'Check', 'Prompt': 'Go'}, pay)
-			self.assertIsNotNone(err_400)
-			self.assertIn('tool_steps=400/400', err_400 or '')
-			self.assertNotIn('window_5h=', err_400 or '')
-			self.assertIn('lite', err_400 or '')
-			dec = run_pre_tool_gates('invoke_subagent', {'TypeName': 'research', 'Role': 'Check', 'Prompt': 'Go'}, pay)
+			code_seeded = _seed_tracked_turn(base, 'code-repo', client_project=False, checkpoints=6, initial_steps=500)
+			gate = TurnBudgetPreToolGate(backend_override=code_seeded['backend'])
+			self.assertIsNone(gate.check('write_file', {'Path': str(code_seeded['proj'] / 'app.py')}, code_seeded['payload']))
+			self.assertIsNone(gate.check('invoke_subagent', {'TypeName': 'research', 'Role': 'Check', 'Prompt': 'Go'}, code_seeded['payload']))
+			client_seeded = _seed_tracked_turn(base, 'client-repo', client_project=True, initial_steps=119)
+			dec = run_pre_tool_gates('invoke_subagent', {'TypeName': 'research', 'Role': 'Check', 'Prompt': 'Go'}, client_seeded['payload'])
 			self.assertEqual('deny', dec['decision'])
 			self.assertIn('EXEC-4-TURN-BUDGET-GATE', dec['reason'])
+			self.assertIn('tool_steps=120/120', dec['reason'])
+			self.assertIn('window_5h=120/400', dec['reason'])
 	# @used-by :mod:`unittest`
 	def test_pre_tool_gate_routes_launcher_handoff_and_enforces_client_project_ceilings(self) -> None:
 		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
