@@ -52,6 +52,7 @@ class ReviewStore:
 		spec_res = SpecValidator().validate(spec_src, require_full_fields='response' != kind)
 		unit_extra = {'arch_unit_hashes': ResponseUnitDigestSpecification.extract_units(response_text)['unit_hashes']} if 'response' == kind and None is not response_text else {}
 		return {'schema_version': 1, 'review_mode': 'falsifier', 'subject_kind': kind, 'subject_sha256': subj_sha, 'parent_id': parent_id, 'issue_url': issue_url, 'target_repo': target_repo, 'response_text': response_text, 'response_sha256': hashlib.sha256(response_text.encode('utf-8')).hexdigest() if None is not response_text else None, 'spec_text': spec_text, 'declared_participants': list(spec_res['participants']), 'spec_validation': spec_res, 'modules': modules, 'module_hashes': {k: v['sha256'] for k, v in modules.items()}, **unit_extra}
+	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
 	def __collect_modules(repo: Path | None, files: list[str] | None) -> dict[str, dict[str, Any]]:
@@ -59,7 +60,7 @@ class ReviewStore:
 		if None is not repo and files:
 			repo_p = Path(repo).resolve()
 			clf = TriggerClassifier()
-			for rel in sorted({f.replace('\\', '/').lstrip('./') for f in files if f}):
+			for rel in sorted({ReviewStore.__norm_rel(f) for f in files if f}):
 				target = inside(repo_p, rel)
 				if not target.is_file():
 					raise ValueError(f'Target module does not exist inside repo: {rel}')
@@ -102,6 +103,14 @@ class ReviewStore:
 				is_local = False
 			if not is_local:
 				r = RepoReceiptSpecification.issue_slug(issue_url) or str(target_repo).casefold()
+		return r
+	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# @used-by :meth:`ReviewStore.__collect_modules()`
+	@staticmethod
+	def __norm_rel(value: str) -> str:
+		r = value.strip().replace('\\', '/')
+		while r.startswith('./') or r.startswith('/'):
+			r = r[2:] if r.startswith('./') else r[1:]
 		return r
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
@@ -204,12 +213,14 @@ class ReviewStore:
 		return sorted(cached)
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
+	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`ReviewStore.__persist_review_index()`
 	@staticmethod
 	def __update_rejected_state(index: dict[str, Any], pkg: dict[str, Any], verdict: dict[str, Any], rev_entry: dict[str, Any]) -> None:
 		subj_sha = pkg['subject_sha256']
 		owner = rev_entry.get('parent_id') or pkg.get('parent_id')
-		kept = [f for f in index.get('open_findings') or () if not FindingScopeSpecification.is_superseded_by_rejection(f, pkg, owner, {})]
+		covered_rels = set((pkg.get('module_hashes') or {}).keys())
+		kept = [f for f in index.get('open_findings') or () if not FindingScopeSpecification.is_superseded_by_rejection(f, pkg, owner, {}, covered_rels=covered_rels)]
 		for item in verdict.get('findings') or ():
 			if isinstance(item, dict) and 'open' == item.get('status'):
 				kept.append({**item, 'review_id': rev_entry['review_id'], 'parent_id': owner, 'reviewer_id': rev_entry['reviewer_id'], 'subject_sha256': subj_sha, 'subject_kind': pkg['subject_kind'], 'issue_url': pkg.get('issue_url'), 'target_repo': pkg.get('target_repo'), 'recorded_at': rev_entry['recorded_at']})
@@ -248,6 +259,7 @@ class ReviewStore:
 	# @used-by :func:`agent_tools.arch.review_store.prepare_arch_package()`
 	# @used-by :func:`test_arch_finding_supersession.record()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare()`
+	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_review_store_collect_modules_preserves_dotfile_and_forwards_rejection_covered_rels()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_arch_role_allows_downward_target_repo_only_and_blocks_ancestors_and_aa()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`

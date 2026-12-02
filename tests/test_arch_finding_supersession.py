@@ -2,6 +2,7 @@
 # 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
 from __future__ import annotations
 from pathlib import Path
+from unittest.mock import patch
 import hashlib
 import json
 import subprocess
@@ -42,6 +43,7 @@ def index_data(root: Path) -> dict:
 # @used-by :meth:`FindingSupersessionTests.test_code_diff_partial_subset_and_same_issue_worktree_isolation()`
 # @used-by :meth:`FindingSupersessionTests.test_code_diff_rejection_preserves_other_issue_worktree_and_foreign_findings()`
 # @used-by :meth:`FindingSupersessionTests.test_legacy_findings_without_parent_id_are_superseded_via_reviews()`
+# @used-by :meth:`FindingSupersessionTests.test_review_store_collect_modules_preserves_dotfile_and_forwards_rejection_covered_rels()`
 # @used-by :meth:`FindingSupersessionTests.test_same_conversation_distinct_issue_designs_do_not_clear_each_other()`
 # @used-by :meth:`FindingSupersessionTests.test_same_issue_preserves_cross_kind_and_unreviewed_module_findings()`
 def open_ids(root: Path) -> set[str]:
@@ -59,6 +61,7 @@ def open_ids(root: Path) -> set[str]:
 # @used-by :meth:`FindingSupersessionTests.test_code_diff_rejection_preserves_other_issue_worktree_and_foreign_findings()`
 # @used-by :meth:`FindingSupersessionTests.test_legacy_findings_without_parent_id_are_superseded_via_reviews()`
 # @used-by :meth:`FindingSupersessionTests.test_rejected_verdict_persists_owner_on_findings_and_package()`
+# @used-by :meth:`FindingSupersessionTests.test_review_store_collect_modules_preserves_dotfile_and_forwards_rejection_covered_rels()`
 # @used-by :meth:`FindingSupersessionTests.test_same_conversation_distinct_issue_designs_do_not_clear_each_other()`
 # @used-by :meth:`FindingSupersessionTests.test_same_issue_preserves_cross_kind_and_unreviewed_module_findings()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_arch_check_parent_filters_foreign_findings()`
@@ -93,6 +96,7 @@ def record(root: Path, parent: str, fid: str | None=None, *, kind: str='response
 # @used-by :meth:`FindingSupersessionTests.test_code_diff_null_issue_and_slash_target_supersession()`
 # @used-by :meth:`FindingSupersessionTests.test_code_diff_partial_subset_and_same_issue_worktree_isolation()`
 # @used-by :meth:`FindingSupersessionTests.test_code_diff_rejection_preserves_other_issue_worktree_and_foreign_findings()`
+# @used-by :meth:`FindingSupersessionTests.test_review_store_collect_modules_preserves_dotfile_and_forwards_rejection_covered_rels()`
 def seed_worktree_pair(base: Path) -> tuple[Path, Path, Path]:
 	proj = base / 'proj'
 	repo = proj / 'code'
@@ -371,6 +375,27 @@ class FindingSupersessionTests(unittest.TestCase):
 			idx = index_data(proj)
 			self.assertEqual([CONV_A], [f.get('parent_id') for f in idx['open_findings']])
 			self.assertEqual(CONV_A, idx['packages'][prep['package_sha256']].get('parent_id'))
+	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# @used-by :mod:`unittest`
+	def test_review_store_collect_modules_preserves_dotfile_and_forwards_rejection_covered_rels(self) -> None:
+		from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
+		from Df.Harness.Arch.ReviewStore import ReviewStore
+		with tempfile.TemporaryDirectory() as td:
+			proj, wt_a, _ = seed_worktree_pair(Path(td).resolve())
+			(wt_a / '.dockerfile').write_text('FROM scratch\n', encoding='utf-8', newline='\n')
+			prep = ReviewStore.prepare_package(proj, CONV_A, kind='code_diff', spec_text=SPEC, repo=wt_a, files=['./.dockerfile', '.dockerfile'], issue_url=ISSUE)
+			self.assertEqual(['.dockerfile'], list(prep['module_hashes']))
+			r1 = [
+				{'id': 'DF-1', 'violation_class': 'other', 'severity': 'significant', 'target': '.dockerfile', 'description': 'Root dockerfile.', 'status': 'open'},
+				{'id': 'ENG-1', 'violation_class': 'other', 'severity': 'significant', 'target': 'src/engine.py', 'description': 'Engine.', 'status': 'open'},
+			]
+			record(proj, CONV_A, kind='code_diff', text=SPEC, issue=ISSUE, repo=wt_a, files=['.dockerfile', 'src/engine.py'], findings=r1)
+			with patch.object(FindingScopeSpecification, 'is_superseded_by_rejection', wraps=FindingScopeSpecification.is_superseded_by_rejection) as spy:
+				record(proj, CONV_A, 'DF-2', kind='code_diff', text=SPEC + 'R2.\n', issue=ISSUE, target='.dockerfile', repo=wt_a, files=['.dockerfile'])
+			self.assertTrue(any((kw.get('covered_rels') == {'.dockerfile'} for _, kw in spy.call_args_list)))
+			self.assertEqual({'DF-2', 'ENG-1'}, open_ids(proj))
+			record(proj, CONV_A, kind='code_diff', text=SPEC + 'R3.\n', issue=ISSUE, repo=wt_a, files=['.dockerfile', 'src/engine.py'])
+			self.assertEqual(set(), open_ids(proj))
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# @used-by :mod:`unittest`
 	def test_same_conversation_distinct_issue_designs_do_not_clear_each_other(self) -> None:
