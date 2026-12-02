@@ -133,6 +133,7 @@ class GateEnforcementPolicy:
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_08_markdown_slop_gate_and_rules_failfast_policy_enforcement()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_13_rules_server_gate_allow_flushes_deferred_gates_atomically()`
 	@classmethod
 	def resolve_pre_tool_lease(cls, payload: dict[str, Any] | None, *, allow_prepared: bool=True, backend_override: Path | None=None, settings_fn=None) -> tuple[Path, str, str, dict[str, Any]] | None:
 		r: tuple[Path, str, str, dict[str, Any]] | None = None

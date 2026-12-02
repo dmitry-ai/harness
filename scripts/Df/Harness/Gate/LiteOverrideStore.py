@@ -102,6 +102,7 @@ class LiteOverrideStore:
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_11_r1_header_body_sha_binding_and_stale_diagnostics_cleanup()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_13_rules_server_gate_allow_flushes_deferred_gates_atomically()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_lite_override_store_active_prepared_reprepare_and_consumed()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_lite_override_store_revocation_isolation_and_corrupt_handling()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_r1_f3_f4_f5_f6_prompt_hardening_store_invariants_cli_errors_and_evidence_scanners()`
@@ -158,6 +159,7 @@ class LiteOverrideStore:
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_08_markdown_slop_gate_and_rules_failfast_policy_enforcement()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_11_r1_header_body_sha_binding_and_stale_diagnostics_cleanup()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
+	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_13_rules_server_gate_allow_flushes_deferred_gates_atomically()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_lite_override_store_revocation_isolation_and_corrupt_handling()`
 	@classmethod
 	def load_lease(cls, turns_dir: Path, turn_key: str) -> dict[str, Any] | None:

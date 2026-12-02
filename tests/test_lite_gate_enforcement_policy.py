@@ -50,6 +50,7 @@ def _encode_wire(field: int, payload: bytes) -> bytes:
 # @used-by :meth:`LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 # @used-by :meth:`LiteGateEnforcementPolicyTests.test_11_r1_header_body_sha_binding_and_stale_diagnostics_cleanup()`
 # @used-by :meth:`LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
+# @used-by :meth:`LiteGateEnforcementPolicyTests.test_13_rules_server_gate_allow_flushes_deferred_gates_atomically()`
 def _seed_ag_turn_db(backend: Path, proj: Path, cid: str, turns: list[tuple[int, str, str | None]], *, parent_cid: str='') -> Path:
 	(backend / 'conversations').mkdir(parents=True, exist_ok=True)
 	logs = backend / 'brain' / cid / '.system_generated/logs'
@@ -88,6 +89,7 @@ def _seed_ag_turn_db(backend: Path, proj: Path, cid: str, turns: list[tuple[int,
 # @used-by :meth:`LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 # @used-by :meth:`LiteGateEnforcementPolicyTests.test_11_r1_header_body_sha_binding_and_stale_diagnostics_cleanup()`
 # @used-by :meth:`LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
+# @used-by :meth:`LiteGateEnforcementPolicyTests.test_13_rules_server_gate_allow_flushes_deferred_gates_atomically()`
 def _seed_project(base: Path, name: str) -> Path:
 	proj = base / name
 	(proj / '\ua66e/\u227a').mkdir(parents=True)
@@ -482,5 +484,28 @@ class LiteGateEnforcementPolicyTests(unittest.TestCase):
 				md_pl = {**pl, 'toolCall': {'name': 'write_file', 'args': {'Path': str(proj / 'note.md'), 'Content': '| a | b |\n| --- | --- |\n| 1 | 2 |\n'}}}
 				with patch.object(GateEnforcementPolicy, 'can_defer_hook_gate', return_value=False):
 					self.assertEqual('deny', MarkdownSlopGate(md_pl).run()['decision'])
+	# @used-by :mod:`unittest`
+	def test_13_rules_server_gate_allow_flushes_deferred_gates_atomically(self) -> None:
+		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+		from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
+		from Df.Harness.Gate.StallCircuitState import StallCircuitState
+		from Df.Harness.Hook.RulesServerGate import RulesServerGate
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			proj, backend = (_seed_project(base, 'r1_flush'), base / 'ag')
+			(proj / '.git').mkdir()
+			tx = _seed_ag_turn_db(backend, proj, CID_A, [(0, 'Write note.', None)])
+			t_dir = proj / '\ua616/data/turns'
+			(t_dir / 'tk-fl.json').write_text(json.dumps({'key': 'tk-fl', 'conversation_id': CID_A, 'native_start_step': 0, 'status': 'open'}), encoding='utf-8')
+			LiteOverrideStore.enable(t_dir, CID_A, 'tk-fl', consent=CONSENT, reason=REASON)
+			for _ in range(StallCircuitState.MAX_CONSECUTIVE_IDENTICAL_DENIALS):
+				StallCircuitState(t_dir, 'tk-fl', CID_A).record_denial('DEMO-GATE', 'same denial')
+			pl = {'cwd': str(proj), 'conversationId': CID_A, 'transcriptPath': str(tx)}
+			resolved = GateEnforcementPolicy.resolve_pre_tool_lease(pl, backend_override=backend)
+			md_pl = {**pl, 'toolCall': {'name': 'write_file', 'args': {'Path': str(proj / 'note.md'), 'Content': '| a | b |\n| --- | --- |\n| 1 | 2 |\n'}}}
+			binding = {'canon_root': proj, 'log_file': tx, 'rows': [], 'session_id': CID_A, 'turn_id': 't1', 'turn_key': 'tk-fl', 'turns_dir': t_dir}
+			with patch.object(GateEnforcementPolicy, 'resolve_pre_tool_lease', return_value=resolved), patch('Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.resolve_turn_context', return_value=binding):
+				self.assertEqual('allow', RulesServerGate(md_pl).run()['decision'])
+			self.assertEqual({'stall_circuit', 'markdown_slop'}, set(LiteOverrideStore.load_lease(t_dir, 'tk-fl')['deferred_gates']))
 if '__main__' == __name__:
 	unittest.main()
