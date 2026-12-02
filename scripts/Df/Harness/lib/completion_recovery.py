@@ -86,6 +86,7 @@ def _handoff_single_turn(sf: Path, launcher_p: Path, target_p: Path, job_str: st
 		r = {'turn_key': key, 'conversation_id': cur.get('conversation_id'), 'launcher_root': str(launcher_p), 'target_root': str(target_p), 'job_id': job_str, 'status': 'handed_off'}
 	return r
 # @used-by :func:`dfh_handoff_launcher_turn()`
+# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 def _is_handoff_candidate(sf: Path, cid_filter: str | None, job_str: str | None, prior_cids: set[str], read_fn: Any) -> str | None:
 	r: str | None = None
 	if not sf.name.endswith(NON_TURN_STATE_SUFFIXES):

@@ -29,10 +29,14 @@ def _register_analysis_builtins() -> None:
 	dfh_register_command('runtime-promote', 'Export, validate, and atomically activate an immutable HEAD runtime snapshot with LKG fallback', (('--primary', {'type': Path, 'help': 'Optional Harness code repository path (default: PRIMARY)'}), ('--store-dir', {'type': Path, 'help': 'Optional runtime snapshot store directory'}), ('--keep', {'type': int, 'default': 5, 'help': 'Number of recent releases to retain (default: 5)'})), dfh_exec_runtime_promote)
 # @used-by :func:`dfh_ensure_builtin_plugins()`
 def _register_builtins() -> None:
+	# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
+	from Df.Harness.Gate.LiteOverrideCli import LiteOverrideCli
 	from agent_tools.arch.review_cli import register_arch_commands
 	_register_analysis_builtins()
 	_register_runtime_builtins()
 	register_arch_commands(dfh_register_command)
+	# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
+	LiteOverrideCli.register_commands(dfh_register_command)
 # @used-by :func:`_register_builtins()`
 def _register_runtime_builtins() -> None:
 	dfh_register_command('runtime-status', 'Inspect active and LKG immutable runtime snapshots', (('--primary', {'type': Path, 'help': 'Optional Harness code repository path (default: PRIMARY)'}), ('--store-dir', {'type': Path, 'help': 'Optional runtime snapshot store directory'})), dfh_exec_runtime_status)
@@ -71,6 +75,7 @@ def dfh_register_command(name: str, help_text: str, specs: tuple | list, handler
 # @used-by :func:`_exec_cli_docs()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_cli_registry_and_send_message_gate_expose_arch_commands_and_block_verdict_duplication()`
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
+# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_cli_lite_enable_rejects_unauthorized_and_short_reason()`
 # @used-by :meth:`test_repo_tags.RepoTagsTests.test_cli_repo_tag_and_repo_tag_retro_registered()`
 # @used-by :meth:`test_repo_wait_and_retry.RepoWaitAndRetryTests.test_wait_repo_cli_and_registry_expose_wait_repo()`
 # @used-by :meth:`test_schema_help_and_analysis_merge_m10.SchemaHelpAndAnalysisMergeM10Tests.test_schema_help_command_returns_contract_for_all_topics()`

@@ -178,6 +178,8 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.__is_line_comment_prefix()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.__scan_record_code()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.__xml_span()`
+	# @used-by :meth:`Df.Harness.Gate.LiteModeAuthorizationSpecification.LiteModeAuthorizationSpecification.__parse_raw_answers()`
+	# @used-by :meth:`Df.Harness.Gate.LiteModeAuthorizationSpecification.LiteModeAuthorizationSpecification.__question_for_answer()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_relative_cross_repo()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditChecker.RulesAuditChecker.__is_blind_reference_line()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditChecker.RulesAuditChecker.__strip_frontmatter()`

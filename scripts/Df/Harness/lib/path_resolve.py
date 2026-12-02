@@ -152,6 +152,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :func:`dfh_var_value()`
 # @used-by :func:`dfh_workspace_override()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
+# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
 # @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__init__()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init__()`

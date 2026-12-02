@@ -3,13 +3,16 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Meta.TimestampFormatter import TimestampFormatter
+# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
+from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
 from Df.Harness.lib.trace import dfh_read_ag_rows
 import json
 import sqlite3
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class TranscriptReader:
 	__EMPTY_TRANSCRIPT_KEYS = ('request_timestamp', 'response_timestamp', 'model', 'effort', 'turn_index')
-	__SKIP_STATE_SUFFIXES = ('-checkpoint-recovery.json', '-violation-recovery.json', '-similar-exemptions.json', '-ratchet-ok.json', '-mechanical-exempt.json')
+	# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
+	__SKIP_STATE_SUFFIXES = AUX_TURN_SUFFIXES
 	# @used-by :func:`agent_tools.meta.transcripts._extract_ag_transcript_info()`
 	# @used-by :meth:`TranscriptReader.resolve_ag_model_and_effort()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
@@ -180,6 +183,7 @@ class TranscriptReader:
 	# @used-by :func:`agent_tools.meta.transcripts._find_turn_state_for_conversation()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__find_issue_state_pair()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_blocks_clarifications_builders_problem_codex_and_turn_state()`
+	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 	@staticmethod
 	def find_turn_state_for_conversation(turns_dir: Path, conversation_id: str) -> tuple[Path, dict[str, Any]] | None:
 		r: tuple[Path, dict[str, Any]] | None = None

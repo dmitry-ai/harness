@@ -62,6 +62,8 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.__check_serp()`
 	# @used-by :meth:`Df.Harness.Gate.ArchThrashGate.ArchThrashGate.__consume_opt()`
 	# @used-by :meth:`Df.Harness.Gate.ArchThrashGate.ArchThrashGate.__parse_prepare_commands()`
+	# @used-by :meth:`Df.Harness.Gate.LiteModeAuthorizationSpecification.LiteModeAuthorizationSpecification.__is_auth_question()`
+	# @used-by :meth:`Df.Harness.Gate.LiteModeAuthorizationSpecification.LiteModeAuthorizationSpecification.__is_diagnostic_question()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__collect_defined_globals()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_relative_cross_repo()`
 	# @used-by :meth:`Df.Harness.Gate.RepoTagGate.RepoTagGate.__read_local_tag_map()`

@@ -2,8 +2,11 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
+from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
 import json
-_SKIP_TURN_SUFFIXES = ('-checkpoint-recovery.json', '-violation-recovery.json', '-similar-exemptions.json', '-ratchet-ok.json', '-mechanical-exempt.json')
+# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
+_SKIP_TURN_SUFFIXES = AUX_TURN_SUFFIXES
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class CompetingTurnChecker:
 	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_active_turn_state_issues()`
@@ -11,6 +14,7 @@ class CompetingTurnChecker:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
+	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 	def __init__(self, root: Path, current_cid: str) -> None:
 		self.__root = Path(root).resolve()
 		self.__cur_low = str(current_cid or '').strip().lower()
@@ -32,6 +36,7 @@ class CompetingTurnChecker:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
+	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 	def has_competing(self) -> bool:
 		open_cids: set[str] = set()
 		open_total = 0

@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from Df.Core.lib.git import df_git_root
 from Df.Core.lib.state import df_is_windows
+# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
+from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
 import json
 import time
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
@@ -36,7 +38,8 @@ class WorktreeIsolationGate:
 		except OSError:
 			entries = []
 		for path in entries:
-			if not path.name.endswith('-checkpoint-recovery.json'):
+			# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
+			if not path.name.endswith(AUX_TURN_SUFFIXES):
 				tid = WorktreeIsolationGate.__active_turn_id(path, cutoff)
 				if None is not tid:
 					active.add(tid)

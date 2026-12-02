@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from Df.Harness.Runtime.SettingsLoader import SettingsLoader
+# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
+from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
 from Df.Harness.lib.journal_core import dfh_resolve_journal_dir, dfh_same_journal_identity
 from Df.Harness.lib.journal_integrity_ops import dfh_collect_conversation_journal_steps
 from Df.Harness.lib.journal_records import dfh_iter_answer_group_records
@@ -27,7 +29,8 @@ DEL_MAX_TOTAL_STEPS_WITHOUT_SUBAGENTS = 60
 DEL_MAX_UNPERSISTED_SOURCE_READS = 10
 DEL_MAX_UNPERSISTED_STEPS = 40
 # 2026-12-02 "Implement TurnBudgetPreToolGate with TurnBudgetCounter and code-workspace ceilings": https://github.com/dmitry-ai/harness/issues/521
-NON_TURN_STATE_SUFFIXES = ('-checkpoint-recovery.json', '-violation-recovery.json', '-similar-exemptions.json', '-ratchet-ok.json', '-mechanical-exempt.json', 'pending-sync.json', '-budget.json')
+# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
+NON_TURN_STATE_SUFFIXES = AUX_TURN_SUFFIXES
 RULE_REQUIREMENTS = {'FILE-3': 'Before publication, the primary agent saves the exact request and complete final response via answer-prepare.', 'EXEC-5': 'Run read-only Git checks with `--no-optional-locks` to avoid updating the index as a side effect.', 'DOC-2': 'Frame any unknown or unproven explanation as a hypothesis with arguments for/against and an expert score in %.'}
 RULES = {'FILE-3': ('rules/01-file-boundaries.md', 'file-3'), 'EXEC-5': ('rules/08-execution-and-tools.md', 'exec-5'), 'DOC-2': ('rules/04-statement-structure.md', 'doc-2')}
 # @used-by :func:`dfh_sync_antigravity_conversation_title()`
@@ -66,6 +69,7 @@ def _scan_native_for_platform(root_p: Path, platform: str, conversation: str, ba
 # @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_persist_turn_recovery()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
+# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__resolve_turn_key()`
 # @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_historical_explicit_project_root_receipt_reconciles_without_rewriting_saved_state()`
 def dfh_active_turn(native: dict[str, Any]) -> dict[str, Any] | None:
@@ -179,6 +183,7 @@ def dfh_json(value: Any) -> bytes:
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
 # @used-by :func:`agent_tools.completion._native()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
+# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
 def dfh_native_scan(root: str | Path, conversation: str | None=None, *, platform: str | None=None, backend: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
@@ -207,6 +212,11 @@ def dfh_native_scan(root: str | Path, conversation: str | None=None, *, platform
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._fail_gate()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__build_delivery()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
+# @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.enable()`
+# @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.mark_consumed()`
+# @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.mark_prepared()`
+# @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.record_deferred_gate()`
+# @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.revoke()`
 def dfh_now() -> str:
 	return datetime.now(timezone.utc).isoformat()
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
@@ -262,6 +272,7 @@ def dfh_policy(*, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 # @used-by :func:`dfh_conversation_journal_steps()`
 # @used-by :func:`dfh_persist()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__sync_delivered_title()`
+# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 def dfh_read_meta(path: Path) -> dict[str, Any]:
 	value = json.loads(path.read_bytes().decode('utf-8'))
 	if not isinstance(value, dict):
@@ -313,6 +324,7 @@ def dfh_sync_antigravity_conversation_title(root: str | Path, native: dict[str, 
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.run()`
+# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__resolve_turn_key()`
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
@@ -362,6 +374,10 @@ def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__prune_delivered_checkpoint_recovery()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__sync_delivered_title()`
+# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__activate_if_consented()`
+# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__exec_lite_disable()`
+# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__exec_lite_status()`
+# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__read_turn_state_readonly()`
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_prepared_or_missing_tail_turn_remains_rejected()`
 def dfh_turns_folder(root: str | Path) -> Path:

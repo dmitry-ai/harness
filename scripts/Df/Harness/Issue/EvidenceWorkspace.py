@@ -6,10 +6,11 @@ from Df.Harness.Issue.Linter import Linter
 from Df.Harness.Issue.RepoLocator import RepoLocator
 from Df.Harness.Issue.SessionDetector import SessionDetector
 from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
+# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
+from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES as _SKIP_TURN_SUFFIXES
 from agent_tools.storage import locked, replace_bytes
 import json
 import re
-_SKIP_TURN_SUFFIXES = ('-checkpoint-recovery.json', '-violation-recovery.json', '-similar-exemptions.json')
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class EvidenceWorkspace:
 	# @used-by :meth:`EvidenceWorkspace.persist_issue_evidence()`
