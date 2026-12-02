@@ -10,12 +10,15 @@ _BUILTIN_TOOLS_MANIFEST = PreToolRegistry.BUILTIN_TOOLS_MANIFEST
 # @used-by :meth:`test_ask_question_pre_tool_gate.AskQuestionPreToolGateTests.test_hooks_manifest_and_canonical_hooks_include_ask_question()`
 # @used-by :meth:`test_gate_registry.GateRegistryTests.test_builtin_pre_tool_gates_discovered_in_strict_priority_order()`
 # @used-by :meth:`test_hook_lazy_imports.HookLazyImportsTests.test_discover_pre_tool_gates_tool_filtering_and_manifest_parity()`
+# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_eight_consecutive_identical_denials_trip_stall_and_block_mutating_calls()`
+# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_read_only_untracked_and_child_conversations_skip_with_zero_files()`
 # @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_code_autonomy_and_client_blocking()`
 # @used-by :meth:`test_worktree_isolation_gate.WorktreeIsolationGateTests.test_harness_main_blocks_write_and_edit_while_linked_worktree_allows()`
 # @used-by :meth:`test_xref_gate.XrefGateTests.test_pre_tool_use_blocks_unannotated_new_python_js_java_and_forbidden_syntax()`
 # @used-by :mod:`agent_tools.gates`
 def discover_pre_tool_gates(*, tool_name: str | None=None, extra_dirs: list[Path] | tuple[Path, ...] | None=None) -> list[dict]:
 	return PreToolRegistry.discover(tool_name=tool_name, extra_dirs=extra_dirs, pkg_name=__name__, pkg_dir=Path(__file__).resolve().parent)
+# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 # @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
 # @used-by :meth:`test_ask_question_pre_tool_gate.AskQuestionPreToolGateTests.test_pre_tool_gate_blocks_q4_undisclosed_deferral_and_allows_q1_to_q3()`
 # @used-by :meth:`test_ask_question_pre_tool_gate.AskQuestionPreToolGateTests.test_pre_tool_gate_blocks_stop_gate_bypass_and_docs_codify_rule()`
@@ -25,6 +28,10 @@ def discover_pre_tool_gates(*, tool_name: str | None=None, extra_dirs: list[Path
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_in_process_cache_shares_single_disk_read_across_pre_tool_gates()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_clients_accept_mapping_and_skip_read_file_hydration()`
 # @used-by :meth:`test_issue_comment_gate.IssueCommentGateTests.test_pre_tool_use_and_pre_commit_enforce_issue_comment_gate()`
+# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_eight_consecutive_identical_denials_trip_stall_and_block_mutating_calls()`
+# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_productive_overnight_run_and_progress_resets_denial_streak()`
+# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_read_only_untracked_and_child_conversations_skip_with_zero_files()`
+# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_recovery_operations_pass_through_when_tripped_without_resetting_stall()`
 # @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_code_autonomy_and_client_blocking()`
 # @used-by :meth:`test_worktree_cleanup_guard.WorktreeCleanupGuardTests.test_pre_tool_use_blocks_raw_git_worktree_remove()`
 # @used-by :meth:`test_worktree_cleanup_guard.WorktreeCleanupGuardTests.test_pre_tool_use_blocks_silent_shell_deletion_of_managed_worktrees()`
@@ -33,6 +40,6 @@ def discover_pre_tool_gates(*, tool_name: str | None=None, extra_dirs: list[Path
 # @used-by :meth:`test_xref_gate.XrefGateTests._assert_pre_tool_allows_valid_and_legacy_ratchet()`
 # @used-by :meth:`test_xref_gate.XrefGateTests._assert_pre_tool_denies_bad_samples()`
 # @used-by :mod:`agent_tools.gates`
-def run_pre_tool_gates(name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None) -> dict:
-	return PreToolRegistry(pkg_name=__name__, pkg_dir=Path(__file__).resolve().parent).run(name, args, payload, extra_dirs=extra_dirs)
+def run_pre_tool_gates(name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True) -> dict:
+	return PreToolRegistry(pkg_name=__name__, pkg_dir=Path(__file__).resolve().parent).run(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall)
 __all__ = ['_BUILTIN_TOOLS_MANIFEST', 'discover_pre_tool_gates', 'run_answer_gates', 'run_pre_tool_gates', 'run_stop_gates']

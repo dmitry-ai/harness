@@ -6,14 +6,20 @@ from Df.Harness.lib.hook_markdown_ops import dfh_check_markdown_content, dfh_is_
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class MarkdownSlopGate:
 	# @used-by :func:`check_markdown_slop._evaluate_payload()`
+	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_markdown_slop()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_hook_subsystem_classes()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_markdown_slop_gate_ratchets_legacy_edits_blocks_new_blocks_and_handles_cwd_and_mismatch()`
+	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
+	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
 	# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
 	# @used-by :func:`check_markdown_slop._evaluate_payload()`
+	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_markdown_slop()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_hook_subsystem_classes()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_markdown_slop_gate_ratchets_legacy_edits_blocks_new_blocks_and_handles_cwd_and_mismatch()`
+	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
+	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
 	def run(self) -> dict:
 		tool_call = self.__payload.get('toolCall', {})
 		name, args = (tool_call.get('name', ''), tool_call.get('args', {}))

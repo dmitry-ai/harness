@@ -145,6 +145,8 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.mark_prepared()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.record_deferred_gate()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.revoke()`
+# @used-by :meth:`Df.Harness.Gate.StallCircuitState.StallCircuitState.record_denial()`
+# @used-by :meth:`Df.Harness.Gate.StallCircuitState.StallCircuitState.record_progress()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.run()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__register_single()`
@@ -197,6 +199,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__commit()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__write_backups_and_planned()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.__persist_lease()`
+# @used-by :meth:`Df.Harness.Gate.StallCircuitState.StallCircuitState.__write_state()`
 # @used-by :meth:`Df.Harness.Gate.TurnBudgetCounter.TurnBudgetCounter.__write_step_count()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__load_existing_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.run()`

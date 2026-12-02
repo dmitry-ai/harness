@@ -26,6 +26,8 @@ class PreToolRegistry:
 		'schedule_gate': frozenset({'schedule'}),
 		'send_message_gate': frozenset({'send_message'}),
 		'server_hygiene': frozenset({'run_command', 'write_file', 'edit_file'}),
+		# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+		'stall_circuit': frozenset({'write_file', 'edit_file', 'run_command', 'invoke_subagent'}),
 		'subprocess_hygiene': frozenset({'write_file', 'edit_file'}),
 		'tdd': frozenset({'run_command', 'write_file', 'edit_file'}),
 		# 2026-12-02 "Implement TurnBudgetPreToolGate with TurnBudgetCounter and code-workspace ceilings": https://github.com/dmitry-ai/harness/issues/521
@@ -79,6 +81,7 @@ class PreToolRegistry:
 	# @uses :func:`agent_tools.gates.schedule_gate.check()`
 	# @uses :func:`agent_tools.gates.send_message_gate.check()`
 	# @uses :func:`agent_tools.gates.server_hygiene.check()`
+	# @uses :func:`agent_tools.gates.stall_circuit.check()`
 	# @uses :func:`agent_tools.gates.subprocess_hygiene.check()`
 	# @uses :func:`agent_tools.gates.tdd.check()`
 	# @uses :func:`agent_tools.gates.turn_budget.check()`
@@ -119,6 +122,27 @@ class PreToolRegistry:
 				if None is not entry and PreToolRegistry.__tool_matches(tool_name, entry['tools']):
 					out.append(entry)
 		return out
+	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+	# @used-by :meth:`PreToolRegistry.__run_chain()`
+	def __record_stall_outcome(self, name: str, args: dict, payload: dict, decision: dict, denied_gate: str | None, denied_reason: str | None) -> None:
+		if 'agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and isinstance(payload, dict) and payload:
+			from Df.Harness.Gate.StallCircuitGate import StallCircuitGate
+			StallCircuitGate().record_outcome(name, args, payload, decision, denied_gate=denied_gate, denied_reason=denied_reason)
+	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+	# @used-by :meth:`PreToolRegistry.run()`
+	def __run_chain(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None, record_stall: bool) -> dict:
+		r = {'decision': 'allow'}
+		denied_gate: str | None = None
+		denied_reason: str | None = None
+		for gate in PreToolRegistry.discover(tool_name=name, extra_dirs=extra_dirs, pkg_name=self.__pkg_name, pkg_dir=self.__pkg_dir):
+			err = gate['check'](name, args, payload)
+			if err:
+				denied_gate, denied_reason = (gate['name'], str(err))
+				r = {'decision': 'deny', 'reason': f"REJECTED ({gate['name']}): {err}"}
+				break
+		if record_stall:
+			self.__record_stall_outcome(name, args, payload, r, denied_gate, denied_reason)
+		return r
 	# @used-by :meth:`PreToolRegistry.__load_builtins()`
 	# @used-by :meth:`PreToolRegistry.__load_extra_dir()`
 	@staticmethod
@@ -129,7 +153,7 @@ class PreToolRegistry:
 			r = any((tool_name.startswith(pat[:-1]) if pat.endswith('*') else tool_name == pat for pat in tools))
 		return r
 	# @used-by :func:`agent_tools.gates.discover_pre_tool_gates()`
-	# @used-by :meth:`PreToolRegistry.run()`
+	# @used-by :meth:`PreToolRegistry.__run_chain()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_gate_registry_repo_tag_and_rules_auditor()`
 	@staticmethod
 	def discover(*, tool_name: str | None=None, extra_dirs: list[Path] | tuple[Path, ...] | None=None, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> list[dict]:
@@ -150,11 +174,11 @@ class PreToolRegistry:
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_gate_classes_enforce_python_and_pretool_checks()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_analyzers_and_checkers()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_browser_bulk_read_external_write_and_registry_gates()`
-	def run(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None) -> dict:
-		r = {'decision': 'allow'}
-		for gate in PreToolRegistry.discover(tool_name=name, extra_dirs=extra_dirs, pkg_name=self.__pkg_name, pkg_dir=self.__pkg_dir):
-			err = gate['check'](name, args, payload)
-			if err:
-				r = {'decision': 'deny', 'reason': f"REJECTED ({gate['name']}): {err}"}
-				break
+	def run(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True) -> dict:
+		if 'agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and isinstance(payload, dict) and payload:
+			from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
+			with TurnBudgetPreToolGate.scoped_turn_context():
+				r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall)
+		else:
+			r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall)
 		return r

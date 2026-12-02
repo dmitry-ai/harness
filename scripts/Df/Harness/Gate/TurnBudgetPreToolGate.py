@@ -1,7 +1,9 @@
 # 2026-12-02 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-02 "Implement TurnBudgetPreToolGate with TurnBudgetCounter and code-workspace ceilings": https://github.com/dmitry-ai/harness/issues/521
 from __future__ import annotations
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 from Df.Harness.Completion.BudgetEvaluator import BudgetEvaluator
@@ -23,8 +25,10 @@ class TurnBudgetPreToolGate:
 	NAME = 'EXEC-4-TURN-BUDGET-GATE'
 	PRIORITY = 107
 	TOOLS = frozenset({'edit_file', 'invoke_subagent', 'run_command', 'write_file'})
+	__SCOPED_BINDINGS: ContextVar[dict[int, dict[str, Any] | None] | None] = ContextVar('df_turn_budget_scoped_bindings', default=None)
 	# 2026-12-02 "Disable hard code-workspace volume ceilings in BudgetEvaluator and TurnBudgetPreToolGate": https://github.com/dmitry-ai/harness/issues/535
 	# @used-by :func:`agent_tools.gates.turn_budget.check()`
+	# @used-by :meth:`TurnBudgetPreToolGate.resolve_turn_context()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_allows_long_code_runs_and_blocks_client_compaction_ceiling()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_latency_stays_fast_on_multi_megabyte_transcript()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_multi_job_launcher_with_lazy_proxy_binds_open_turn_not_stale_handoff()`
@@ -65,7 +69,7 @@ class TurnBudgetPreToolGate:
 	@staticmethod
 	def __is_clean_prefix_token(tok: str) -> bool:
 		return '"' not in tok or (2 <= len(tok) and '"' == tok[0] and '"' == tok[-1] and '"' not in tok[1:-1])
-	# @used-by :meth:`TurnBudgetPreToolGate.__is_recovery_exempt()`
+	# @used-by :meth:`TurnBudgetPreToolGate.is_recovery_exempt()`
 	@staticmethod
 	def __is_recovery_command(args: dict) -> bool:
 		cmd = str(args.get('CommandLine') or args.get('command') or '').strip()
@@ -78,17 +82,7 @@ class TurnBudgetPreToolGate:
 			if 2 <= len(tokens):
 				r = TurnBudgetPreToolGate.__matches_harness_recovery(tokens)
 		return r
-	# @used-by :meth:`TurnBudgetPreToolGate.check()`
-	@staticmethod
-	def __is_recovery_exempt(name: str, args: dict) -> bool:
-		if 'run_command' == name:
-			r = TurnBudgetPreToolGate.__is_recovery_command(args)
-		elif name in ('edit_file', 'write_file'):
-			r = TurnBudgetPreToolGate.__is_recovery_write(args)
-		else:
-			r = False
-		return r
-	# @used-by :meth:`TurnBudgetPreToolGate.__is_recovery_exempt()`
+	# @used-by :meth:`TurnBudgetPreToolGate.is_recovery_exempt()`
 	@staticmethod
 	def __is_recovery_write(args: dict) -> bool:
 		raw = str(args.get('Path') or args.get('path') or args.get('TargetFile') or '').strip()
@@ -148,7 +142,7 @@ class TurnBudgetPreToolGate:
 				canon_root, turns_dir = (handoff_root, dfh_journal.dfh_turns_dir(handoff_root))
 				matched = dfh_resolve_active_turn_state(turns_dir, session_id, last_user, rows=rows, user_text=u_text)
 		return (canon_root, turns_dir, matched)
-	# @used-by :meth:`TurnBudgetPreToolGate.check()`
+	# @used-by :meth:`TurnBudgetPreToolGate.resolve_turn_context()`
 	def __resolve_tracked_context(self, payload: dict[str, Any]) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
 		cwd_raw, session_id, t_path_raw = dfh_extract_stop_context(payload)
@@ -163,7 +157,7 @@ class TurnBudgetPreToolGate:
 			if tracked and (not dfh_is_child_conversation(backend, session_id, conversations_db=conversations_db)):
 				r = {'backend': backend, 'brain_dir': brain_dir, 'canon_root': canon_root, 'conversations_db': conversations_db, 'conversations_dir': conversations_dir, 'session_id': session_id, 't_path': t_path}
 		return r
-	# @used-by :meth:`TurnBudgetPreToolGate.check()`
+	# @used-by :meth:`TurnBudgetPreToolGate.resolve_turn_context()`
 	def __resolve_turn_binding(self, ctx: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any] | None:
 		session_id = ctx['session_id']
 		log_file = TurnBudgetPreToolGate.__resolve_log_file(ctx['brain_dir'], session_id, ctx['t_path'])
@@ -186,9 +180,9 @@ class TurnBudgetPreToolGate:
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_skips_untracked_missing_context_and_child_conversations()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
-		if name in TurnBudgetPreToolGate.TOOLS and isinstance(payload, dict) and (not TurnBudgetPreToolGate.__is_recovery_exempt(name, args or {})):
-			ctx = self.__resolve_tracked_context(payload)
-			binding = self.__resolve_turn_binding(ctx, payload) if None is not ctx else None
+		# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+		if name in TurnBudgetPreToolGate.TOOLS and isinstance(payload, dict) and (not TurnBudgetPreToolGate.is_recovery_exempt(name, args or {})):
+			binding = TurnBudgetPreToolGate.resolve_turn_context(payload, backend_override=self.__backend_override, settings_fn=self.__settings_fn)
 			if None is not binding:
 				counter = TurnBudgetCounter(binding['canon_root'], binding['turns_dir'], binding['turn_key'], binding['session_id'], transcript_path=binding['log_file'], turn_id=binding['turn_id'])
 				turn_dict = counter.increment(rows=binding['rows'])
@@ -197,3 +191,44 @@ class TurnBudgetPreToolGate:
 				if status.get('graceful_checkpoint_required'):
 					r = TurnBudgetPreToolGate.__format_rejection(status)
 		return r
+	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
+	# @used-by :meth:`TurnBudgetPreToolGate.check()`
+	@staticmethod
+	def is_recovery_exempt(name: str, args: dict | None) -> bool:
+		eff_args = args or {}
+		if 'run_command' == name:
+			r = TurnBudgetPreToolGate.__is_recovery_command(eff_args)
+		elif name in ('edit_file', 'write_file'):
+			r = TurnBudgetPreToolGate.__is_recovery_write(eff_args)
+		else:
+			r = False
+		return r
+	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
+	# @used-by :meth:`TurnBudgetPreToolGate.check()`
+	@staticmethod
+	def resolve_turn_context(payload: dict[str, Any], *, backend_override: Path | None=None, settings_fn=None) -> dict[str, Any] | None:
+		cache = TurnBudgetPreToolGate.__SCOPED_BINDINGS.get() if None is backend_override and None is settings_fn else None
+		key = id(payload)
+		if None is not cache and key in cache:
+			r = cache[key]
+		else:
+			gate = TurnBudgetPreToolGate(backend_override=backend_override, settings_fn=settings_fn)
+			ctx = gate.__resolve_tracked_context(payload)
+			r = gate.__resolve_turn_binding(ctx, payload) if None is not ctx else None
+			if None is not cache:
+				cache[key] = r
+		return r
+	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.run()`
+	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
+	@staticmethod
+	@contextmanager
+	def scoped_turn_context() -> Iterator[None]:
+		tok = TurnBudgetPreToolGate.__SCOPED_BINDINGS.set({}) if None is TurnBudgetPreToolGate.__SCOPED_BINDINGS.get() else None
+		try:
+			yield
+		finally:
+			if None is not tok:
+				TurnBudgetPreToolGate.__SCOPED_BINDINGS.reset(tok)

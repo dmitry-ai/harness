@@ -4,6 +4,8 @@ from __future__ import annotations
 class RulesServerGate:
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
+	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
+	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
 	# @used-by :meth:`RulesServerGate.run()`
@@ -18,10 +20,33 @@ class RulesServerGate:
 			elif ff_overwrite:
 				r = {'decision': 'allow', 'overwrite': ff_overwrite, 'reason': 'EXEC-2-TEST-FAILFAST-GATE: Normalized test command fail-fast and WaitMsBeforeAsync.'}
 		return r
+	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+	# @used-by :meth:`RulesServerGate.run()`
+	@staticmethod
+	def __apply_markdown_slop(name: str, args: dict, decision: dict, payload: dict) -> dict:
+		r = decision
+		raw_p = str((args or {}).get('Path') or '').strip()
+		if 'allow' == decision.get('decision') and name in ('edit_file', 'write_file') and raw_p.lower().endswith('.md'):
+			from Df.Harness.Hook.MarkdownSlopGate import MarkdownSlopGate
+			r = MarkdownSlopGate(payload).run()
+		return r
+	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
+	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
+	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
 	def run(self) -> dict:
+		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 		from agent_tools.gates import run_pre_tool_gates
 		tool_call = self.__payload.get('toolCall', {})
 		name, args = (tool_call.get('name', ''), tool_call.get('args', {}))
-		return self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload))
+		if name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit']:
+			from Df.Harness.Gate.StallCircuitGate import StallCircuitGate
+			from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
+			with TurnBudgetPreToolGate.scoped_turn_context():
+				dec = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False))
+				r = self.__apply_markdown_slop(name, args, dec, self.__payload)
+				StallCircuitGate().record_outcome(name, args, self.__payload, r, denied_gate=StallCircuitGate.extract_denied_gate(r.get('reason')), denied_reason=r.get('reason'))
+		else:
+			r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False))
+		return r

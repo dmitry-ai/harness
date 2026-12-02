@@ -708,6 +708,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_snapshot_latency_and_delegation_policy`
 	# @used-by :mod:`test_source_diagnostics_scanner`
 	# @used-by :mod:`test_source_grounding`
+	# @used-by :mod:`test_stall_circuit_breaker`
 	# @used-by :mod:`test_stop_emergency_capture_and_foreign_sync`
 	# @used-by :mod:`test_stop_gate_contract`
 	# @used-by :mod:`test_stop_gate_subagents_m1`

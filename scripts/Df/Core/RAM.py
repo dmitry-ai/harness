@@ -348,6 +348,9 @@ class RAM:
 	# @used-by :meth:`test_resume_exports.ResumeExportTests.test_failed_extraction_keeps_saved_observation_and_reuses_it()`
 	# @used-by :meth:`test_rules_architecture_m2.RulesArchitectureM2Tests.test_always_on_budget_and_three_layer_partition()`
 	# @used-by :meth:`test_shadow_replay_m3.ShadowReplayM3Tests.test_shadow_replay_cli_executes_downstream_pipeline_and_cleans_scratch()`
+	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_distinct_consecutive_denials_reset_streak_and_fingerprint_normalization()`
+	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_productive_overnight_run_and_progress_resets_denial_streak()`
+	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_read_only_untracked_and_child_conversations_skip_with_zero_files()`
 	# @used-by :meth:`test_stop_emergency_capture_and_foreign_sync.StopEmergencyCaptureAndForeignSyncTests.test_begin_syncs_idle_open_foreign_reservation_and_skips_conflict_failed_and_running()`
 	# @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.test_cli_ratchet_ok_and_tdd_check_commands()`
 	# @used-by :meth:`test_text_integration.TextReviewTests.test_independent_routine_verdict_apply_and_exact_journal()`
@@ -401,6 +404,7 @@ class RAM:
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_read_only_grounding()`
 	# @used-by :func:`Df.Harness.lib.runtime_cache.dfh_skip_shell_violations()`
 	# @used-by :func:`Df.Harness.lib.runtime_context.dfh_using()`
+	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.scoped_turn_context()`
 	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cache_dfc_dfcf_and_ram()`
 	def reset(self) -> None:
 		self.__data = {}
@@ -412,6 +416,7 @@ class RAM:
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_read_only_grounding()`
 	# @used-by :func:`Df.Harness.lib.runtime_cache.dfh_skip_shell_violations()`
 	# @used-by :func:`Df.Harness.lib.runtime_context.dfh_using()`
+	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.scoped_turn_context()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__stop_siblings()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__run_unittest_suite()`
 	# @used-by :meth:`test_context_and_storage_determinism.ContextAndStorageDeterminismTests.test_locked_create_on_held_zero_byte_lock_waits_without_permission_error()`
