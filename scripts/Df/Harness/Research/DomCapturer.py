@@ -54,7 +54,8 @@ class DomCapturer:
 		identity = guard.inspect()
 		if urldefrag(identity['target'].get('url', ''))[0] != urldefrag(self.__url)[0]:
 			raise ValueError('Explicit tab ID must match the requested URL; no navigation or account fallback')
-		id_ref, id_hash = dfh_save_cdp_identity(self.__root, {'schema_version': 1, 'observed_at': datetime.now(timezone.utc).isoformat(timespec='microseconds'), 'session_id': self.__session_id, 'target_id': self.__tab_id, 'browser_websocket': identity['browser']['websocket_url'], 'profile': identity['profile'], 'account': identity['account']})
+		# 2026-12-05 "Implement read-only access to secondary-profile tabs with Default-only creation": https://github.com/dmitry-ai/harness/issues/539
+		id_ref, id_hash = dfh_save_cdp_identity(self.__root, {'schema_version': 1, 'observed_at': datetime.now(timezone.utc).isoformat(timespec='microseconds'), 'session_id': self.__session_id, 'target_id': self.__tab_id, 'browser_websocket': identity['browser']['websocket_url'], 'profile': identity['profile'], 'account': identity['account'], 'target': {key: identity['target'].get(key) for key in ('browser_context_id', 'secondary_profile')}})
 		obs_ctx = dict(self.__context or {})
 		obs_ctx.setdefault('session_id', self.__session_id)
 		obs = Collector(self.__root, self.__url, scope=f'CDP-session:{self.__session_id}:tab:{self.__tab_id}:identity:{id_ref}', max_age=0, refresh_reason=self.__refresh_reason, fetcher=lambda target, _h, _t: self.__read_dom(guard, identity, target), observation_kind='dom', context=obs_ctx, extra_meta={'cdp_identity': id_ref, 'cdp_identity_sha256': id_hash}).collect()

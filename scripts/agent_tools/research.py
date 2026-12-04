@@ -33,6 +33,7 @@ def bounded_metrics(value):
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_capture_dom()`
 # @used-by :meth:`test_experiments.ExperimentTests.test_dom_is_fresh_and_never_proves_click()`
 # @used-by :meth:`test_resume_exports.ResumeExportTests.test_exact_dom_tab_is_read_without_inventing_http_status()`
+# @used-by :meth:`test_secondary_profile_read.SecondaryProfileReadTests.test_capture_dom_identity_records_secondary_profile_context()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_dom_collector_does_not_issue_content_proof_if_browser_identity_changes()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_dom_collector_exact_url_and_guard_project_cannot_be_substituted()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_dom_collector_requires_verified_profile_before_native_dom_evaluation()`

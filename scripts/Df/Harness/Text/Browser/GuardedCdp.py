@@ -23,6 +23,7 @@ class GuardedCdp:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_dom_capturer_and_network_link_checker_fetch()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cross_wave.DfHarnessS11Wave2CCrossWaveTests.test_link_audit_accepts_wave2c_call_sites_and_guarded_cdp_class_seam()`
+	# @used-by :meth:`test_secondary_profile_read.SecondaryProfileReadTests.__guard()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.guard()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
 	def __init__(self, root, spec, *, config=None, http_get=None, cdp_call=None):
@@ -213,7 +214,8 @@ class GuardedCdp:
 			browser_ws = report['browser']['websocket_url']
 			identifier, ext_tab_id = self.__create_target_id(report, url, background, hidden)
 			created = PreflightChecker({**self.spec, 'target_id': identifier, 'target_url': url}, config=self.config, http_get=self.get, cdp_call=self.__cdp_override).check()
-			if not created['valid'] or created['browser']['websocket_url'] != browser_ws:
+			# 2026-12-05 "Implement read-only access to secondary-profile tabs with Default-only creation": https://github.com/dmitry-ai/harness/issues/539
+			if not created['valid'] or created['browser']['websocket_url'] != browser_ws or created['target'].get('secondary_profile'):
 				raise RuntimeError('Created target could not be verified in the same browser; it was left open without ownership')
 			self.__owned[identifier] = {'browser': browser_ws, 'url': url, 'ext_tab_id': ext_tab_id}
 			r = {'target_id': identifier, 'owner': 'this-guard', 'session_id': self.spec['session_id'], 'new_window': not (background or hidden), 'background': bool(background or hidden), 'browser': browser_ws}

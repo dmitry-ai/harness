@@ -521,9 +521,10 @@ class TextBrowserTests(unittest.TestCase):
 						return {'result': {'value': {'ok': True, 'removed': True, 'tabId': payload['tabId']}}}
 				return {'result': {'value': {'url': 'https://portal.example.invalid/dashboard', 'html': '<html><body><h1>Default Portal</h1></body></html>', 'title': 'Portal', 'readyState': 'complete', 'textLen': 14}}}
 			return {'ok': True}
+		# 2026-12-05 "Implement read-only access to secondary-profile tabs with Default-only creation": https://github.com/dmitry-ai/harness/issues/539
 		bad_guard = GuardedCDP(self.root, {'session_id': 'chrome-default', 'target_id': 'tab-prof7'}, config=cfg, http_get=get, cdp_call=call)
-		with self.assertRaises(PermissionError):
-			bad_guard.call('DOM.getDocument')
+		self.assertEqual(bad_guard.call('DOM.getDocument'), {'ok': True})
+		self.assertRaises(PermissionError, bad_guard.call, 'Page.navigate', {'url': 'https://example.invalid/elsewhere'})
 		ok_guard = GuardedCDP(self.root, {'session_id': 'chrome-default', 'target_id': 'tab-default'}, config=cfg, http_get=get, cdp_call=call)
 		self.assertEqual(ok_guard.call('DOM.getDocument'), {'ok': True})
 		auth_obs = collect_browser(self.root, 'https://portal.example.invalid/dashboard', session_id='chrome-default', config=cfg, http_get=get, cdp_call=call)

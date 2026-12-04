@@ -235,6 +235,7 @@ class PreflightChecker:
 		else:
 			r = None
 		return r
+	# 2026-12-05 "Implement read-only access to secondary-profile tabs with Default-only creation": https://github.com/dmitry-ai/harness/issues/539
 	# @used-by :meth:`PreflightChecker.__check_target()`
 	def __validate_target_fields(self, target: dict, patterns: list, identifier: str, target_infos: list, endpoint: str, report: dict) -> None:
 		err = self.__target_error(target, patterns)
@@ -246,10 +247,9 @@ class PreflightChecker:
 			if verified_ctx:
 				t_info = next((ti for ti in target_infos if (ti.get('targetId') or ti.get('id')) == identifier), None)
 				actual_ctx = (t_info or {}).get('browserContextId') or target.get('browserContextId')
-			if verified_ctx and actual_ctx != verified_ctx:
-				report['issues'].append('Selected target belongs to a secondary browser profile (browserContextId mismatch)')
-			else:
-				self.__verify_target_ws(target, endpoint, actual_ctx if verified_ctx else None, report)
+			self.__verify_target_ws(target, endpoint, actual_ctx if verified_ctx else None, report)
+			if verified_ctx:
+				report['target']['secondary_profile'] = actual_ctx != verified_ctx
 	# @used-by :meth:`PreflightChecker.__check_context_isolation()`
 	def __verify_context_anchor(self, prof_cfg: dict, target_infos: list, targets: list, endpoint: str, cdp_sess, report: dict) -> None:
 		ext_id = prof_cfg.get('extension_id')

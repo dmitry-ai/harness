@@ -30,6 +30,7 @@ def decode_page(page, job_id):
 def download_attachment(attachment, directory: Path, cookies=(), user_agent='UpworkOnboarding/2'):
 	return AttachmentDownloader(attachment, directory, cookies, user_agent).download()
 # @used-by :func:`agent_tools.upwork_project.run()`
+# @used-by :meth:`test_secondary_profile_read.SecondaryProfileReadTests.test_upwork_extract_keeps_refusing_secondary_profile_tab()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_m2b_zero_extension_sentinel_skips_discarded_tabs_never_enumerates_cookies_and_guards_upwork_extract()`
 # @used-by :mod:`agent_tools.upwork_extract`
 # @used-by :mod:`agent_tools.upwork_project`
