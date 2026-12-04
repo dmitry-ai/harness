@@ -9,12 +9,48 @@ from pathlib import Path
 class DoctorAuditor:
 	# @used-by :func:`agent_tools.upwork_project.doctor()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__init__()`
+	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_rejects_missing_or_writable_arch_auditor_tools()`
+	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_validates_read_only_shell_tools_for_arch_auditor()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_global_custom_and_doctor()`
 	def __init__(self, primary=None, *, git_ignore_path=None, settings_fn=None, platform_settings_fn=None, check_global_fn=None) -> None:
 		self.__primary, self.__git_ignore_path = (primary, git_ignore_path)
 		self.__settings_fn = settings if None is settings_fn else settings_fn
 		self.__platform_settings_fn = platform_settings if None is platform_settings_fn else platform_settings_fn
 		self.__check_global_fn = check_global_fn
+	# 2026-12-05 "Declare Antigravity arch-auditor tools frontmatter and validate in DoctorAuditor": https://github.com/dmitry-ai/harness/issues/541
+	# @used-by :meth:`DoctorAuditor.audit()`
+	@staticmethod
+	def __check_arch_auditor_role(primary: Path, active: str, roles_cfg: dict) -> dict:
+		if 'antigravity' != active or 'ARCH' not in roles_cfg:
+			r = {'valid': True, 'checked': False, 'tools': [], 'issues': []}
+		else:
+			target = primary / 'agents/arch-auditor.md'
+			issues: list[str] = []
+			tools: list[str] = []
+			if not target.is_file():
+				issues.append('Missing Antigravity agents/arch-auditor.md')
+			else:
+				tools = DoctorAuditor.__parse_frontmatter_tools(target.read_text(encoding='utf-8'))
+				issues.extend((f'Antigravity arch-auditor.md frontmatter tools must include {req}' for req in ('read_file', 'run_command') if req not in tools))
+				issues.extend((f'Read-only arch-auditor.md frontmatter tools must not include {bad}' for bad in ('edit_file', 'write_file') if bad in tools))
+			r = {'valid': not issues, 'checked': True, 'tools': tools, 'issues': issues}
+		return r
+	# 2026-12-05 "Declare Antigravity arch-auditor tools frontmatter and validate in DoctorAuditor": https://github.com/dmitry-ai/harness/issues/541
+	# @used-by :meth:`DoctorAuditor.__check_arch_auditor_role()`
+	@staticmethod
+	def __parse_frontmatter_tools(text: str) -> list[str]:
+		lines = text.splitlines()
+		r: list[str] = []
+		if lines and '---' == lines[0].strip():
+			for line in lines[1:]:
+				s = line.strip()
+				if '---' == s:
+					break
+				if s.startswith('tools:'):
+					raw = s.split(':', 1)[1].strip().strip('[]')
+					r = [tok.strip().strip('\'"') for tok in raw.split(',') if tok.strip().strip('\'"')]
+					break
+		return r
 	# @used-by :meth:`DoctorAuditor.audit()`
 	@staticmethod
 	def __paths_map(primary: Path, files: list[Path]) -> dict:
@@ -33,6 +69,8 @@ class DoctorAuditor:
 		return hashlib.sha256(b''.join((p.relative_to(primary).as_posix().encode() + hashlib.sha256(p.read_bytes()).digest() for p in version_files))).hexdigest()
 	# @used-by :func:`agent_tools.upwork_project.doctor()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__init__()`
+	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_rejects_missing_or_writable_arch_auditor_tools()`
+	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_validates_read_only_shell_tools_for_arch_auditor()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_global_custom_and_doctor()`
 	def audit(self) -> dict:
 		from agent_tools.operations import COMMANDS
@@ -44,5 +82,7 @@ class DoctorAuditor:
 		roles_cfg, env_inv = (plat_cfg.get('roles') or {}, all_instances(config=doc_cfg or None, check_exists=True))
 		glob = GlobalCustomizationManager.check_global(primary=primary, git_ignore_path=self.__git_ignore_path) if None is self.__check_global_fn else self.__check_global_fn(primary=primary, git_ignore_path=self.__git_ignore_path)
 		p_rep = paths_report(check=True, registry=load_registry((primary / 'paths.json') if (primary / 'paths.json').is_file() else None, primary=primary))
-		r = {'tool_version': self.__tool_version(primary), 'rules': len(files), 'rule_bytes': sum(sizes.values()), 'per_file_bytes': sizes, **rule_meta, 'skills': sorted((p.parent.name for p in (primary / 'skills').glob('*/SKILL.md'))), 'resolved_role_defaults': {role: role_settings(active, role) for role in ('AA', 'AF') if role in roles_cfg}, 'subagent_policy': plat_cfg.get('subagents', {'selection': 'configured_roles'}), 'surface': plat_cfg.get('surface'), 'delegation': plat_cfg.get('delegation'), 'actual_session_models_verified': False, 'environments': env_inv['environments'], 'enabled_environments': env_inv['enabled_environments'], 'instances': env_inv['instances'], 'available_handoff_targets': env_inv['available_handoff_targets'], 'paths': self.__paths_map(primary, files), 'workflow_commands': list(COMMANDS), 'internal_knowledge': 'ꘖ/KB', 'context_purpose': 'complete external export for Gemini DeepThink or another external agent', 'global_customizations': glob, 'git_ignore': glob.get('git_ignore'), 'paths_registry': {'file': p_rep['registry_file'], 'valid': p_rep['valid'], 'overlays': len(p_rep['discovered_overlays']), 'issues': p_rep['issues']}, 'valid': glob['valid'] and p_rep['valid']}
+		# 2026-12-05 "Declare Antigravity arch-auditor tools frontmatter and validate in DoctorAuditor": https://github.com/dmitry-ai/harness/issues/541
+		arch_rep = DoctorAuditor.__check_arch_auditor_role(primary, active, roles_cfg)
+		r = {'tool_version': self.__tool_version(primary), 'rules': len(files), 'rule_bytes': sum(sizes.values()), 'per_file_bytes': sizes, **rule_meta, 'skills': sorted((p.parent.name for p in (primary / 'skills').glob('*/SKILL.md'))), 'resolved_role_defaults': {role: role_settings(active, role) for role in ('AA', 'AF') if role in roles_cfg}, 'subagent_policy': plat_cfg.get('subagents', {'selection': 'configured_roles'}), 'surface': plat_cfg.get('surface'), 'delegation': plat_cfg.get('delegation'), 'actual_session_models_verified': False, 'environments': env_inv['environments'], 'enabled_environments': env_inv['enabled_environments'], 'instances': env_inv['instances'], 'available_handoff_targets': env_inv['available_handoff_targets'], 'paths': self.__paths_map(primary, files), 'workflow_commands': list(COMMANDS), 'internal_knowledge': 'ꘖ/KB', 'context_purpose': 'complete external export for Gemini DeepThink or another external agent', 'global_customizations': glob, 'git_ignore': glob.get('git_ignore'), 'paths_registry': {'file': p_rep['registry_file'], 'valid': p_rep['valid'], 'overlays': len(p_rep['discovered_overlays']), 'issues': p_rep['issues']}, 'arch_auditor': arch_rep, 'valid': glob['valid'] and p_rep['valid'] and arch_rep['valid']}
 		return r

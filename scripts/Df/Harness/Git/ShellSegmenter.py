@@ -139,6 +139,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.__check_against()`
 	# @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.__similarity()`
 	# @used-by :meth:`Df.Harness.Text.WorkspaceScopeChecker.WorkspaceScopeChecker.__permitted_sections()`
+	# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__parse_frontmatter_tools()`
 	# @used-by :meth:`Df.Harness.Upwork.JobUrlParser.JobUrlParser.extract_upwork_job_url_id()`
 	# @used-by :meth:`Df.Harness.Upwork.LoomVideoExtractor.LoomVideoExtractor.parse_webvtt_phrases()`
 	# @used-by :meth:`Df.Harness.Upwork.MarkdownTableSanitizer.MarkdownTableSanitizer.__is_heading()`

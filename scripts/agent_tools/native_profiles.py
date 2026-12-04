@@ -129,6 +129,7 @@ def legacy_project_projection_paths(root, primary=PRIMARY):
 # @used-by :meth:`test_native_profiles.NativeProfileTests.test_project_retirement_skips_a_linked_source_directory()`
 def retire_owned_project_projections(root, *, check=False, primary=PRIMARY):
 	return dfh_retire_owned_project_projections(root, check=check, primary=primary, settings_fn=_active_settings, ops=_facade_ops())
+# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_native_role_and_canonical_arch_auditor_declare_shell_tools_and_bare_json()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_native_profiles_generates_arch_auditor_for_antigravity_and_codex()`
 # @used-by :meth:`test_arch_rules_contract.ArchRulesContractTests.test_architecture_rule_is_compact_always_on_and_passes_doctor_and_rules_audit()`
 # @used-by :meth:`test_code_formatting_rules.CodeFormattingRulesContractTests.test_general_rule_passes_doctor_native_bootstrap_and_lint()`
