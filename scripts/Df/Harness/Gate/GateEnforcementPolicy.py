@@ -35,7 +35,7 @@ class GateEnforcementPolicy:
 		if exists:
 			r = cls.load_active_lease(turns_dir, cid, turn_key, allow_prepared=allow_prepared)
 		return r
-	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
+	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_turn_binding()`
 	@staticmethod
 	def __resolve_log_file(brain_dir: Path, session_id: str, t_path: Path | None) -> Path | None:
 		logs_dir = t_path.parent if None is not t_path else (brain_dir / session_id / '.system_generated/logs')
@@ -47,7 +47,7 @@ class GateEnforcementPolicy:
 		else:
 			r = compact_t if compact_t.is_file() else None
 		return r
-	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
+	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_turn_binding()`
 	@staticmethod
 	def __resolve_routed_binding(ctx: dict[str, Any], payload: dict[str, Any], log_file: Path) -> tuple[Path, str, str] | None:
 		from Df.Harness.lib import journal as dfh_journal
@@ -68,7 +68,7 @@ class GateEnforcementPolicy:
 				if turn_key:
 					r = (turns_dir, sid, turn_key)
 		return r
-	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
+	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_turn_binding()`
 	@staticmethod
 	def __resolve_tracked_context(payload: dict[str, Any], *, backend_override: Path | None=None, settings_fn=None) -> dict[str, Any] | None:
 		from Df.Harness.lib.hook_stop_ops import dfh_extract_stop_context, dfh_is_child_conversation, dfh_resolve_ag_hook_paths, dfh_tracked_workspace
@@ -97,11 +97,25 @@ class GateEnforcementPolicy:
 	@staticmethod
 	def can_defer_hook_gate(hook_gate_id: str | None) -> bool:
 		return str(hook_gate_id or '').strip() in GateEnforcementPolicy.DEFERRABLE_HOOK_GATES
-	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_defer_gate()`
+	# @used-by :meth:`GateEnforcementPolicy.can_defer_pre_tool_violation()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_01_policy_classification_invariants_and_fail_closed_defaults()`
 	@staticmethod
 	def can_defer_pre_tool_module(mod_key: str | None) -> bool:
 		return str(mod_key or '').strip() in GateEnforcementPolicy.DEFERRABLE_PRE_TOOL_MODULES
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_defer_gate()`
+	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_05_transcript_bound_and_multi_scope_write_gating()`
+	@staticmethod
+	def can_defer_pre_tool_violation(mod_key: str | None, reason: str | None='', *, tool_name: str | None=None) -> bool:
+		key = str(mod_key or '').strip()
+		if not GateEnforcementPolicy.can_defer_pre_tool_module(key):
+			r = False
+		elif 'arch_thrash' == key:
+			msg = str(reason or '')
+			r = tool_name in ('edit_file', 'write_file') and 'TRIPPED_LOCKED' not in msg and 'HALF_OPEN' not in msg
+		else:
+			r = True
+		return r
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__flush_pending_deferrals()`
 	@staticmethod
 	def flush_deferred_pre_tools(pending: dict[str, Any] | None) -> None:
@@ -138,12 +152,20 @@ class GateEnforcementPolicy:
 	@classmethod
 	def resolve_pre_tool_lease(cls, payload: dict[str, Any] | None, *, allow_prepared: bool=True, backend_override: Path | None=None, settings_fn=None) -> tuple[Path, str, str, dict[str, Any]] | None:
 		r: tuple[Path, str, str, dict[str, Any]] | None = None
+		binding = cls.resolve_pre_tool_turn_binding(payload, backend_override=backend_override, settings_fn=settings_fn)
+		if None is not binding:
+			lease = cls.__load_if_present(binding[0], binding[1], binding[2], allow_prepared=allow_prepared)
+			if None is not lease:
+				r = (binding[0], binding[1], binding[2], lease)
+		return r
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+	# @used-by :meth:`Df.Harness.Gate.ArchThrashGate.ArchThrashGate.__resolve_bound_lite_turn_key()`
+	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
+	@classmethod
+	def resolve_pre_tool_turn_binding(cls, payload: dict[str, Any] | None, *, backend_override: Path | None=None, settings_fn=None) -> tuple[Path, str, str] | None:
+		r: tuple[Path, str, str] | None = None
 		ctx = cls.__resolve_tracked_context(payload, backend_override=backend_override, settings_fn=settings_fn) if isinstance(payload, dict) else None
 		if None is not ctx:
 			log_file = cls.__resolve_log_file(ctx['brain_dir'], ctx['session_id'], ctx['t_path'])
-			binding = cls.__resolve_routed_binding(ctx, payload, log_file) if None is not log_file else None
-			if None is not binding:
-				lease = cls.__load_if_present(binding[0], binding[1], binding[2], allow_prepared=allow_prepared)
-				if None is not lease:
-					r = (binding[0], binding[1], binding[2], lease)
+			r = cls.__resolve_routed_binding(ctx, payload, log_file) if None is not log_file else None
 		return r

@@ -424,7 +424,9 @@ class ArchThrashCircuitBreakerTests(unittest.TestCase):
 			self.assertTrue(v2_idx.is_file())
 			self.assertFalse(_idx_path(v2).exists())
 			abs_pv1 = f"{v2.as_posix()}/{pv1['package']}"
-			self.assertEqual(v2.resolve(), ArchThrashGate._ArchThrashGate__prefix_root_for_pkg_path(abs_pv1))
+			# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+			from Df.Harness.Gate.ArchThrashCommandParser import ArchThrashCommandParser
+			self.assertEqual(v2.resolve(), ArchThrashCommandParser.prefix_root_for_pkg_path(abs_pv1))
 			other = _seed_governed_repo(base / 'other_ws')
 			ReviewStore.prepare_package(other, CONV_A, kind='design', spec_text=SPEC_TEXT, issue_url=ISSUE_A)
 			dec = PreToolRegistry().run('invoke_subagent', {'TypeName': 'arch-auditor', 'Prompt': f'Audit `{abs_pv1}` strictly.'}, {'cwd': str(other), 'conversationId': CONV_A})
@@ -476,7 +478,8 @@ class ArchThrashCircuitBreakerTests(unittest.TestCase):
 	def test_thrash_circuit_state_transitions_scope_isolation_and_escape_detection(self) -> None:
 		from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
 		from Df.Harness.Arch.ThrashCircuitState import ThrashCircuitState
-		self.assertEqual(frozenset({'OPEN', 'TRIPPED_LOCKED', 'WARN_1'}), ThrashCircuitState.VALID_STATES)
+		# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+		self.assertEqual(frozenset({'HALF_OPEN', 'OPEN', 'TRIPPED_LOCKED', 'WARN_1'}), ThrashCircuitState.VALID_STATES)
 		self.assertEqual(2, ThrashCircuitState.MAX_CONSECUTIVE_REJECTIONS)
 		self.assertEqual(3, ThrashCircuitState.MAX_CONSECUTIVE_ESCAPE_EDITS)
 		idx: dict = {'packages': {}}

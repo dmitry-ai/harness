@@ -505,6 +505,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_agent_tools`
 	# @used-by :mod:`test_arch_audit_gates`
 	# @used-by :mod:`test_arch_auditor_tools`
+	# @used-by :mod:`test_arch_cross_issue_design_isolation`
 	# @used-by :mod:`test_arch_finding_scope`
 	# @used-by :mod:`test_arch_finding_supersession`
 	# @used-by :mod:`test_arch_review_cli`

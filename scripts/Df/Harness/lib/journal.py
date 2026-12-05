@@ -13,6 +13,9 @@ def dfh_strip_local_file_scheme(text: str) -> str:
 # Resolve the canonical turns state directory for a Harness workspace root.
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_resolve_pre_invocation_target()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_routed_pre_invocation_root()`
+# @used-by :func:`Df.Harness.lib.lite_lease.dfh_follow_handoff_turns_dir()`
+# @used-by :func:`Df.Harness.lib.lite_lease.dfh_resolve_effective_turns_dir()`
+# @used-by :func:`Df.Harness.lib.lite_lease.dfh_same_turns_root()`
 # @used-by :func:`check_pre_invocation._turns_dir()`
 # @used-by :func:`check_stop_gate._turns_dir()`
 # @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`

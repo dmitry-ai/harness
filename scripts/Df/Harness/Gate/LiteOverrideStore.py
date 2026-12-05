@@ -54,7 +54,6 @@ class LiteOverrideStore:
 		tk = LiteOverrideStore.__validate_turn_key(turn_key)
 		return Path(turns_dir) / f'{tk}-lite-override.lock'
 	# @used-by :meth:`LiteOverrideStore.__load_existing_for_enable()`
-	# @used-by :meth:`LiteOverrideStore.load_effective_lease()`
 	# @used-by :meth:`LiteOverrideStore.mark_consumed()`
 	# @used-by :meth:`LiteOverrideStore.mark_prepared()`
 	# @used-by :meth:`LiteOverrideStore.record_deferred_gates()`
@@ -90,6 +89,7 @@ class LiteOverrideStore:
 			raise ValueError(f'Invalid turn_key for lite override lease: {turn_key!r}')
 		return tk
 	# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__activate_if_consented()`
+	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.__seed_turn_and_lease()`
 	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_04_lite_isolation_consent_and_post_turn_auto_expiration()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_01_policy_classification_invariants_and_fail_closed_defaults()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
@@ -129,27 +129,19 @@ class LiteOverrideStore:
 	def lease_path(turns_dir: Path, turn_key: str) -> Path:
 		tk = LiteOverrideStore.__validate_turn_key(turn_key)
 		return Path(turns_dir) / f'{tk}-lite-override.json'
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.load_active_lease()`
 	# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__exec_lite_status()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_lite_override_store_active_prepared_reprepare_and_consumed()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_lite_override_store_revocation_isolation_and_corrupt_handling()`
 	@classmethod
-	def load_effective_lease(cls, turns_dir: Path, conversation_id: str | None, turn_key: str | None, *, allow_prepared: bool=True, response_sha256: str | None=None) -> dict[str, Any] | None:
-		r: dict[str, Any] | None = None
-		if conversation_id and turn_key:
-			lease = cls.load_lease(turns_dir, str(turn_key).strip())
-			if cls.__matches_owner(lease, conversation_id, turn_key):
-				st = lease.get('status')
-				if 'active' == st:
-					r = lease
-				elif allow_prepared and 'prepared_for_delivery' == st and (None is response_sha256 or lease.get('prepared_response_sha256') == response_sha256):
-					r = lease
-		return r
+	def load_effective_lease(cls, turns_dir: Path, conversation_id: str | None, turn_key: str | None, *, allow_prepared: bool=True, response_sha256: str | None=None, require_on_disk_turn: bool=False) -> dict[str, Any] | None:
+		from Df.Harness.lib.lite_lease import dfh_resolve_turn_lite_lease
+		return dfh_resolve_turn_lite_lease(turns_dir, conversation_id, turn_key, allow_prepared=allow_prepared, response_sha256=response_sha256, require_on_disk_turn=require_on_disk_turn)
 	# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__exec_lite_disable()`
 	# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__exec_lite_status()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_lite_override()`
 	# @used-by :meth:`LiteOverrideStore.__load_existing_for_enable()`
-	# @used-by :meth:`LiteOverrideStore.load_effective_lease()`
 	# @used-by :meth:`LiteOverrideStore.mark_consumed()`
 	# @used-by :meth:`LiteOverrideStore.mark_prepared()`
 	# @used-by :meth:`LiteOverrideStore.record_deferred_gates()`

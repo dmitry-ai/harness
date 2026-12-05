@@ -1,34 +1,67 @@
 # 2026-12-01 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
+from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
+from Df.Harness.Issue.RepoLocator import V2_CODE_RELS
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
+import keyword
 import os
 import re
 # 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
 class FindingScopeSpecification:
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+	__CODE_PREFIXES = tuple((f'{p}/' for p in (*V2_CODE_RELS, 'code')))
+	__CONFIG_NAMES = frozenset({'hooks.json', 'paths.json', 'runtime.json'})
+	__DOTTED_BAD_FIRST = frozenset({'cls', 'http', 'https', 'self', 'super', 'this', 'www'})
 	__HOOK_DIRS = frozenset({'git_hooks', 'hooks'})
+	__NON_CODE_LAST = frozenset({'adoc', 'ai', 'app', 'bak', 'biz', 'cfg', 'cloud', 'co', 'com', 'conf', 'csv', 'db', 'de', 'dev', 'dll', 'dylib', 'edu', 'exe', 'fr', 'gg', 'gif', 'gov', 'gz', 'htm', 'html', 'ico', 'info', 'ini', 'io', 'jpeg', 'jpg', 'json', 'jsonl', 'lock', 'log', 'ly', 'map', 'md', 'me', 'net', 'online', 'org', 'pdf', 'png', 'rst', 'ru', 'site', 'so', 'sqlite', 'sqlite3', 'svg', 'tar', 'tips', 'tmp', 'to', 'toml', 'tsv', 'tv', 'txt', 'uk', 'webp', 'whl', 'xml', 'xyz', 'yaml', 'yml', 'zip'})
 	__PATH_TOKEN_RE = re.compile(r'[A-Za-z0-9_.\-/\\\u2c0f\u227b\u2655\u26ef\ua616\ua66e\U0001f56e]+')
 	__ROUND_KINDS = frozenset({'design', 'response'})
 	__SKIP_DIRS = CodeClassifier.SKIP_SCAN_DIRS | frozenset({'.agents'})
 	__URL_RE = re.compile(r'https?://\S+', re.I)
+	__WT_PREFIX_RE = re.compile(r'^(?:_/)?\ua616/data/worktrees/[^/]+/')
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+	# @used-by :meth:`FindingScopeSpecification.__extract_target_groups()`
+	@staticmethod
+	def __dotted_candidates(tok: str) -> tuple[tuple[str, bool], ...]:
+		parts = tok.split('.')
+		cands: list[tuple[str, bool]] = []
+		if 4 <= len(parts) and (parts[-2] == parts[-3] or (parts[-2][:1].isupper() and (not parts[-1][:1].isupper()))):
+			cands.append(('/'.join(parts[:-2]) + '.py', False))
+		for end in (len(parts) - 1, len(parts)):
+			pair = ('/'.join(parts[:end]) + '.py', False)
+			if pair not in cands:
+				cands.append(pair)
+		return tuple(cands)
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`FindingScopeSpecification.__is_module_target()`
 	# @used-by :meth:`FindingScopeSpecification.__target_modules_covered()`
 	# @used-by :meth:`FindingScopeSpecification.target_matches()`
 	@staticmethod
-	def __extract_module_targets(target: Any) -> tuple[str, ...]:
+	def __extract_target_groups(target: Any) -> tuple[tuple[tuple[str, bool], ...], ...]:
 		cleaned = FindingScopeSpecification.__URL_RE.sub(' ', str(target or ''))
-		seen: list[str] = []
+		groups: list[tuple[tuple[str, bool], ...]] = []
 		for raw_tok in FindingScopeSpecification.__PATH_TOKEN_RE.findall(cleaned):
 			tok = FindingScopeSpecification.__norm_rel(raw_tok.strip('`"\'(),;:[]{}').rstrip('.'))
-			if tok and FindingScopeSpecification.__is_code_token(tok) and tok not in seen:
-				seen.append(tok)
-		return tuple(seen)
+			if not tok:
+				continue
+			is_base = '/' not in tok
+			stripped = FindingScopeSpecification.__strip_code_prefixes(tok)
+			if stripped and (FindingScopeSpecification.__is_code_token(stripped) or FindingScopeSpecification.__is_config_target(stripped)):
+				grp: tuple[tuple[str, bool], ...] = ((stripped, is_base),)
+			elif FindingScopeSpecification.__is_dotted_python_target(tok):
+				grp = FindingScopeSpecification.__dotted_candidates(tok)
+			else:
+				grp = ()
+			if grp and grp not in groups:
+				groups.append(grp)
+		return tuple(groups)
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
-	# @used-by :meth:`FindingScopeSpecification.__extract_module_targets()`
+	# @used-by :meth:`FindingScopeSpecification.__extract_target_groups()`
 	@staticmethod
 	def __is_code_token(tok: str) -> bool:
 		p = Path(tok)
@@ -41,20 +74,45 @@ class FindingScopeSpecification:
 			is_hook = (not suffix) and name_low in CodeClassifier.GIT_HOOK_SCRIPT_NAMES and any((seg in FindingScopeSpecification.__HOOK_DIRS for seg in parts_low[:-1]))
 			r = suffix in CodeClassifier.SOFTWARE_CODE_SUFFIXES or name_low in CodeClassifier.EXTENSIONLESS_CODE_NAMES or is_hook
 		return r
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+	# @used-by :meth:`FindingScopeSpecification.__extract_target_groups()`
+	@staticmethod
+	def __is_config_target(stripped: str) -> bool:
+		p = Path(stripped)
+		parts_low = [part.lower() for part in p.parts]
+		if any((part in FindingScopeSpecification.__SKIP_DIRS for part in parts_low)):
+			r = False
+		else:
+			low = stripped.lower()
+			r = p.name.lower() in FindingScopeSpecification.__CONFIG_NAMES or any((low == h.lower() or low.endswith('/' + h.lower()) for h in TriggerClassifier.REGISTRY_PATH_HINTS))
+		return r
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`FindingScopeSpecification.applies_to_commit()`
 	# @used-by :meth:`FindingScopeSpecification.applies_to_write()`
 	@staticmethod
-	def __is_disjoint_code_diff(finding: Mapping[str, Any], repo_root: Path | str | None) -> bool:
+	def __is_disjoint_repo(finding: Mapping[str, Any], repo_root: Path | str | None) -> bool:
 		f_repo = FindingScopeSpecification.__norm_repo(finding.get('target_repo'))
 		r_repo = FindingScopeSpecification.__norm_repo(repo_root)
-		return 'code_diff' == finding.get('subject_kind') and bool(f_repo) and bool(r_repo) and f_repo != r_repo
+		return finding.get('subject_kind') in ('code_diff', 'design') and bool(f_repo) and bool(r_repo) and f_repo != r_repo
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+	# @used-by :meth:`FindingScopeSpecification.__extract_target_groups()`
+	@staticmethod
+	def __is_dotted_python_target(tok: str) -> bool:
+		if '/' in tok:
+			r = False
+		else:
+			parts = tok.split('.')
+			r = 3 <= len(parts) and parts[0].lower() not in FindingScopeSpecification.__DOTTED_BAD_FIRST and parts[-1].lower() not in FindingScopeSpecification.__NON_CODE_LAST and all((part.isidentifier() and (not keyword.iskeyword(part)) and 2 <= len(part) for part in parts))
+		return r
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# @used-by :meth:`FindingScopeSpecification.applies_to_commit()`
+	# @used-by :meth:`FindingScopeSpecification.applies_to_write()`
 	# @used-by :meth:`FindingScopeSpecification.is_superseded_by_approval()`
 	@staticmethod
 	def __is_module_target(target: Any) -> bool:
-		return bool(FindingScopeSpecification.__extract_module_targets(target))
+		return bool(FindingScopeSpecification.__extract_target_groups(target))
 	# @used-by :meth:`FindingScopeSpecification.applies_to_commit()`
 	# @used-by :meth:`FindingScopeSpecification.applies_to_response()`
 	# @used-by :meth:`FindingScopeSpecification.applies_to_write()`
@@ -76,24 +134,29 @@ class FindingScopeSpecification:
 		cid = FindingScopeSpecification.__norm(conversation_id)
 		return bool(cid) and bool(owner) and cid == owner
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`FindingScopeSpecification.__target_modules_covered()`
 	@staticmethod
-	def __mod_covered(mod: str, covered: set[str], repo_root: Path | str | None) -> bool:
-		covered_cf = {rel.casefold() for rel in covered}
-		mod_cf = mod.casefold()
-		if '/' in mod_cf:
+	def __mod_covered(cand: tuple[str, bool], covered: set[str], repo_root: Path | str | None) -> bool:
+		mod_path, is_base = cand
+		covered_cf = {FindingScopeSpecification.__strip_code_prefixes(rel).casefold() for rel in covered}
+		mod_cf = mod_path.casefold()
+		if not is_base:
 			r = mod_cf in covered_cf
 		else:
-			repo_hits = {hit.casefold() for hit in FindingScopeSpecification.__repo_basename_matches(repo_root, mod)}
-			r = repo_hits.issubset(covered_cf) if repo_hits else any((FindingScopeSpecification.__mod_matches_rel(mod, crel) for crel in covered))
+			repo_hits = {FindingScopeSpecification.__strip_code_prefixes(hit).casefold() for hit in FindingScopeSpecification.__repo_basename_matches(repo_root, mod_path)}
+			r = repo_hits.issubset(covered_cf) if repo_hits else any((FindingScopeSpecification.__mod_matches_rel(cand, crel) for crel in covered))
 		return r
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`FindingScopeSpecification.__mod_covered()`
 	# @used-by :meth:`FindingScopeSpecification.target_matches()`
 	@staticmethod
-	def __mod_matches_rel(mod: str, rel: str) -> bool:
-		mod_cf, rel_cf = (mod.casefold(), rel.casefold())
-		return mod_cf == rel_cf or ('/' not in mod_cf and rel_cf.endswith(f'/{mod_cf}'))
+	def __mod_matches_rel(cand: tuple[str, bool], rel: str) -> bool:
+		mod_path, is_base = cand
+		mod_cf = mod_path.casefold()
+		rel_cf = FindingScopeSpecification.__strip_code_prefixes(rel).casefold()
+		return mod_cf == rel_cf or (is_base and '/' not in mod_cf and rel_cf.endswith(f'/{mod_cf}'))
 	# @used-by :meth:`FindingScopeSpecification.__is_owned_or_unknown()`
 	# @used-by :meth:`FindingScopeSpecification.__is_strictly_owned()`
 	# @used-by :meth:`FindingScopeSpecification.__same_code_diff_round()`
@@ -104,7 +167,8 @@ class FindingScopeSpecification:
 	def __norm(value: Any) -> str:
 		return str(value or '').strip().lower()
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
-	# @used-by :meth:`FindingScopeSpecification.__extract_module_targets()`
+	# @used-by :meth:`FindingScopeSpecification.__extract_target_groups()`
+	# @used-by :meth:`FindingScopeSpecification.__strip_code_prefixes()`
 	# @used-by :meth:`FindingScopeSpecification.__target_modules_covered()`
 	# @used-by :meth:`FindingScopeSpecification.is_superseded_by_approval()`
 	# @used-by :meth:`FindingScopeSpecification.target_matches()`
@@ -115,9 +179,10 @@ class FindingScopeSpecification:
 			r = r[2:] if r.startswith('./') else r[1:]
 		return r
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
-	# @used-by :meth:`FindingScopeSpecification.__is_disjoint_code_diff()`
+	# @used-by :meth:`FindingScopeSpecification.__is_disjoint_repo()`
 	# @used-by :meth:`FindingScopeSpecification.__same_code_diff_round()`
 	# @used-by :meth:`FindingScopeSpecification.__same_repo_scope()`
+	# @used-by :meth:`FindingScopeSpecification.__same_round()`
 	@staticmethod
 	def __norm_repo(value: Any) -> str:
 		if None is value:
@@ -168,49 +233,90 @@ class FindingScopeSpecification:
 			r = True
 		return r
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`FindingScopeSpecification.is_superseded_by_approval()`
 	# @used-by :meth:`FindingScopeSpecification.is_superseded_by_rejection()`
 	@staticmethod
 	def __same_round(finding: Mapping[str, Any], pkg: Mapping[str, Any], parent_id: str | None, owners: Mapping[str, Any]) -> bool:
 		kind = pkg.get('subject_kind')
 		owner = FindingScopeSpecification.finding_owner(finding, owners)
-		f_issue = FindingScopeSpecification.__norm(finding.get('issue_url'))
-		p_issue = FindingScopeSpecification.__norm(pkg.get('issue_url'))
-		f_repo = str(finding.get('target_repo') or '').casefold()
+		f_issue, p_issue = (FindingScopeSpecification.__norm(finding.get('issue_url')), FindingScopeSpecification.__norm(pkg.get('issue_url')))
+		f_repo, p_repo = (FindingScopeSpecification.__norm_repo(finding.get('target_repo')), FindingScopeSpecification.__norm_repo(pkg.get('target_repo')))
 		same_owner = bool(owner) and FindingScopeSpecification.__norm(parent_id) == owner
-		same_scope = (f_issue == p_issue or ('response' == kind and (not f_issue))) and f_repo in ('', str(pkg.get('target_repo') or '').casefold())
+		design_null_repo = 'design' == kind and bool(f_issue) and f_issue == p_issue and ((not f_repo) or (not p_repo))
+		same_scope = (f_issue == p_issue or ('response' == kind and (not f_issue))) and (f_repo in ('', p_repo) or design_null_repo)
 		return kind in FindingScopeSpecification.__ROUND_KINDS and kind == finding.get('subject_kind') and same_owner and same_scope
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+	# @used-by :meth:`FindingScopeSpecification.__extract_target_groups()`
+	# @used-by :meth:`FindingScopeSpecification.__mod_covered()`
+	# @used-by :meth:`FindingScopeSpecification.__mod_matches_rel()`
+	@staticmethod
+	def __strip_code_prefixes(path: str) -> str:
+		r = FindingScopeSpecification.__norm_rel(path)
+		m_wt = FindingScopeSpecification.__WT_PREFIX_RE.match(r)
+		if None is not m_wt:
+			r = r[m_wt.end():]
+		for pfx in FindingScopeSpecification.__CODE_PREFIXES:
+			if r.startswith(pfx):
+				r = r[len(pfx):]
+				break
+		if r.startswith('scripts/') and '/' in r[len('scripts/'):]:
+			r = r[len('scripts/'):]
+		return r
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`FindingScopeSpecification.applies_to_commit()`
 	@staticmethod
 	def __target_matches_any(target: Any, rels: Collection[str]) -> bool:
 		return any((FindingScopeSpecification.target_matches(target, rel) for rel in rels))
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`FindingScopeSpecification.__same_code_diff_round()`
 	# @used-by :meth:`FindingScopeSpecification.is_superseded_by_approval()`
 	@staticmethod
 	def __target_modules_covered(target: Any, covered_rels: Collection[str], *, repo_root: Path | str | None=None) -> bool:
 		covered = {rel for rel in (FindingScopeSpecification.__norm_rel(item) for item in covered_rels) if rel}
-		return bool(covered) and all((FindingScopeSpecification.__mod_covered(mod, covered, repo_root) for mod in FindingScopeSpecification.__extract_module_targets(target)))
+		groups = FindingScopeSpecification.__extract_target_groups(target)
+		return bool(covered) and all((any((FindingScopeSpecification.__mod_covered(cand, covered, repo_root) for cand in group)) for group in groups))
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__commit_finding_messages()`
+	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_02_design_finding_isolation_across_null_repo_and_disjoint_worktrees()`
 	@staticmethod
 	def applies_to_commit(finding: Mapping[str, Any], conversation_id: str | None, staged_rels: Collection[str], owners: Mapping[str, Any], *, repo_root: Path | str | None=None) -> bool:
-		applicable = (not FindingScopeSpecification.__is_response(finding)) and (not FindingScopeSpecification.__is_disjoint_code_diff(finding, repo_root))
-		return applicable and (FindingScopeSpecification.__target_matches_any(finding.get('target'), staged_rels) or FindingScopeSpecification.__is_owned_or_unknown(finding, conversation_id, owners))
+		target, kind = (finding.get('target'), finding.get('subject_kind'))
+		has_mod = FindingScopeSpecification.__is_module_target(target)
+		if FindingScopeSpecification.__is_response(finding):
+			r = False
+		elif FindingScopeSpecification.__is_disjoint_repo(finding, repo_root):
+			r = 'design' == kind and has_mod and FindingScopeSpecification.__target_matches_any(target, staged_rels)
+		elif FindingScopeSpecification.__target_matches_any(target, staged_rels):
+			r = True
+		else:
+			r = False if 'design' == kind and has_mod else FindingScopeSpecification.__is_owned_or_unknown(finding, conversation_id, owners)
+		return r
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.blocking_findings()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
 	@staticmethod
 	def applies_to_response(finding: Mapping[str, Any], conversation_id: str | None, owners: Mapping[str, Any]) -> bool:
 		return FindingScopeSpecification.__is_owned_or_unknown(finding, conversation_id, owners)
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_against_index()`
+	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_02_design_finding_isolation_across_null_repo_and_disjoint_worktrees()`
 	@staticmethod
 	def applies_to_write(finding: Mapping[str, Any], conversation_id: str | None, rel: str, triggered: bool, owners: Mapping[str, Any], *, repo_root: Path | str | None=None) -> bool:
-		target = finding.get('target')
-		remediating = 'code_diff' == finding.get('subject_kind') and FindingScopeSpecification.__is_strictly_owned(finding, conversation_id, owners)
-		applicable = (not FindingScopeSpecification.__is_response(finding)) and (not FindingScopeSpecification.__is_disjoint_code_diff(finding, repo_root)) and (not remediating)
-		return applicable and (FindingScopeSpecification.target_matches(target, rel) or ((triggered or (not target)) and FindingScopeSpecification.__is_owned_or_unknown(finding, conversation_id, owners)))
+		target, kind = (finding.get('target'), finding.get('subject_kind'))
+		remediating = 'code_diff' == kind and FindingScopeSpecification.__is_strictly_owned(finding, conversation_id, owners)
+		has_mod = FindingScopeSpecification.__is_module_target(target)
+		if FindingScopeSpecification.__is_response(finding) or remediating:
+			r = False
+		elif FindingScopeSpecification.__is_disjoint_repo(finding, repo_root):
+			r = 'design' == kind and has_mod and FindingScopeSpecification.target_matches(target, rel)
+		elif FindingScopeSpecification.target_matches(target, rel):
+			r = True
+		else:
+			r = False if 'design' == kind and has_mod else (triggered or (not target)) and FindingScopeSpecification.__is_owned_or_unknown(finding, conversation_id, owners)
+		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__persist_review_index()`
 	# @used-by :meth:`FindingScopeSpecification.__is_owned_or_unknown()`
 	# @used-by :meth:`FindingScopeSpecification.__is_strictly_owned()`
@@ -238,14 +344,17 @@ class FindingScopeSpecification:
 		return finding.get('subject_sha256') == pkg.get('subject_sha256') or by_module or by_issue or FindingScopeSpecification.__same_round(finding, pkg, parent_id, owners) or FindingScopeSpecification.__same_code_diff_round(finding, pkg, parent_id, owners, covered_rels)
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__update_rejected_state()`
+	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_02_design_finding_isolation_across_null_repo_and_disjoint_worktrees()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_review_store_collect_modules_preserves_dotfile_and_forwards_rejection_covered_rels()`
 	@staticmethod
 	def is_superseded_by_rejection(finding: Mapping[str, Any], pkg: Mapping[str, Any], parent_id: str | None, owners: Mapping[str, Any], *, covered_rels: Collection[str] | None=None) -> bool:
 		return finding.get('subject_sha256') == pkg.get('subject_sha256') or FindingScopeSpecification.__same_round(finding, pkg, parent_id, owners) or FindingScopeSpecification.__same_code_diff_round(finding, pkg, parent_id, owners, covered_rels)
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_against_index()`
 	# @used-by :meth:`FindingScopeSpecification.__target_matches_any()`
 	# @used-by :meth:`FindingScopeSpecification.applies_to_write()`
+	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_01_finding_scope_prefix_worktree_config_and_dotted_target_parsing()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_dotfile_entrypoints_and_dockerfile_match_code_classifier()`
 	@staticmethod
 	def target_matches(target: Any, rel: str | None) -> bool:
@@ -253,6 +362,6 @@ class FindingScopeSpecification:
 		if not rel_norm:
 			r = False
 		else:
-			targets = FindingScopeSpecification.__extract_module_targets(target)
-			r = any((FindingScopeSpecification.__mod_matches_rel(mod, rel_norm) for mod in targets)) or FindingScopeSpecification.__norm_rel(target).casefold() == rel_norm.casefold()
+			groups = FindingScopeSpecification.__extract_target_groups(target)
+			r = any((any((FindingScopeSpecification.__mod_matches_rel(cand, rel_norm) for cand in grp)) for grp in groups)) or FindingScopeSpecification.__norm_rel(target).casefold() == rel_norm.casefold()
 		return r

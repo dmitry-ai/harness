@@ -39,6 +39,7 @@ class PreToolRegistry:
 	__NON_PRE_TOOL_MODULES = frozenset({'answer_checks', 'stop_checks'})
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
 	# @used-by :meth:`PreToolRegistry.discover()`
+	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_06_half_open_abort_and_pretool_registry_deferral_plumbing()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_arch_thrash_gate_command_blocks_uncached_and_allows_cached_prepare()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_arch_thrash_gate_invoke_subagent_dispatch_blocking_and_non_arch_ignore()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r1_remediation_spec_file_cache_idempotent_prepare_chained_cmd_and_multi_pkg_prompt()`
@@ -164,7 +165,8 @@ class PreToolRegistry:
 		deferred_mods: list[str] = []
 		for gate in PreToolRegistry.discover(tool_name=name, extra_dirs=extra_dirs, pkg_name=self.__pkg_name, pkg_dir=self.__pkg_dir):
 			err = gate['check'](name, args, payload)
-			if err and (not self.__try_defer_gate(gate, payload, lease_box, deferred_mods)):
+			# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+			if err and (not self.__try_defer_gate(gate, payload, lease_box, deferred_mods, tool_name=name, reason=str(err))):
 				denied_gate, denied_reason = (gate['name'], str(err))
 				r = {'decision': 'deny', 'reason': f"REJECTED ({gate['name']}): {err}"}
 				break
@@ -182,13 +184,14 @@ class PreToolRegistry:
 			r = any((tool_name.startswith(pat[:-1]) if pat.endswith('*') else tool_name == pat for pat in tools))
 		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`PreToolRegistry.__run_chain()`
-	def __try_defer_gate(self, gate: dict, payload: dict, lease_box: list, deferred_mods: list[str]) -> bool:
+	def __try_defer_gate(self, gate: dict, payload: dict, lease_box: list, deferred_mods: list[str], *, tool_name: str | None=None, reason: str='') -> bool:
 		mod_key = self.__builtin_mod_key(gate)
 		r = False
 		if None is not mod_key:
 			from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-			if GateEnforcementPolicy.can_defer_pre_tool_module(mod_key):
+			if GateEnforcementPolicy.can_defer_pre_tool_violation(mod_key, reason, tool_name=tool_name):
 				if not lease_box:
 					lease_box.append(GateEnforcementPolicy.resolve_pre_tool_lease(payload))
 				if None is not lease_box[0]:
@@ -209,6 +212,7 @@ class PreToolRegistry:
 		return gates
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
+	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_06_half_open_abort_and_pretool_registry_deferral_plumbing()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_arch_thrash_gate_command_blocks_uncached_and_allows_cached_prepare()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_arch_thrash_gate_invoke_subagent_dispatch_blocking_and_non_arch_ignore()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r1_remediation_spec_file_cache_idempotent_prepare_chained_cmd_and_multi_pkg_prompt()`

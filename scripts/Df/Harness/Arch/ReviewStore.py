@@ -9,6 +9,8 @@ import json
 # 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
 from Df.Harness.Arch.Enforcement import Enforcement
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
+# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+from Df.Harness.Arch.LiteRecoveryCoordinator import LiteRecoveryCoordinator
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.ResponseUnitDigestSpecification import ResponseUnitDigestSpecification
 # 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
@@ -35,6 +37,7 @@ class ReviewStore:
 	# @used-by :func:`test_cross_repo_arch_audit._record()`
 	# @used-by :func:`test_review_package_state._record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
+	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.__record()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_unblocks_thrash_gate_and_reenters_lifecycle()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_record_review_rejects_fenced_json_input_with_clear_error()`
@@ -195,19 +198,29 @@ class ReviewStore:
 	# 2026-12-02 "Add ReviewPackageState lifecycle tracking in ReviewStore": https://github.com/dmitry-ai/harness/issues/519
 	# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
 	# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
 	def __register_package_index(root: Path, raw: bytes, pkg_sha: str, payload: dict[str, Any], cached: bool) -> tuple[str, str]:
 		# @used-by :meth:`ReviewStore.__register_package_index()`
 		def _apply(index: dict[str, Any]) -> tuple[tuple[str, str], bool]:
-			guard_err = ThrashCircuitState.check_prepare_allowed(index, parent_id=payload.get('parent_id'), issue_url=payload.get('issue_url'), subject_kind=payload['subject_kind'], pkg_sha=pkg_sha, cached_approval=cached)
+			guard_err = ThrashCircuitState.check_prepare_allowed(index, parent_id=payload.get('parent_id'), issue_url=payload.get('issue_url'), subject_kind=payload['subject_kind'], pkg_sha=pkg_sha, cached_approval=cached, project_root=root)
 			if None is not guard_err:
 				raise ValueError(guard_err)
+			sk = ReviewPackageState.scope_key(payload.get('parent_id'), payload.get('issue_url'), payload['subject_kind'])
+			circ = ThrashCircuitState.get_circuit(index, sk)
+			if (not cached) and ThrashCircuitState.TRIPPED_LOCKED == circ.get('state'):
+				tk = LiteRecoveryCoordinator.find_eligible_turn_key(root, payload.get('parent_id'), index, sk)
+				if None is tk or (not ReviewPackageState.can_enter_recovery(index, pkg_sha)):
+					raise ValueError(LiteRecoveryCoordinator.format_tripped_guidance(sk, circ, action='prepare'))
+				ThrashCircuitState.begin_lite_recovery(index, sk, turn_key=tk, recovery_package_sha256=pkg_sha)
 			pp = project_paths(root, exact_root=True)
 			target = write_immutable_bytes(ReviewIndexRepository.arch_dir(root) / 'packages' / f"{payload['subject_kind']}-{payload['subject_sha256'][:16]}-{pkg_sha[:16]}.json", raw, diff_error='Immutable architecture review package differs')
 			pkg_rel = target.relative_to(pp.root).as_posix() if target.is_relative_to(pp.root) else target.as_posix()
 			# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
 			state = ReviewPackageState.register_package(index, pkg_rel, pkg_sha, payload, cached_approval=cached)
+			if cached and ThrashCircuitState.HALF_OPEN == circ.get('state') and pkg_sha == circ.get('recovery_package_sha256') and ReviewPackageState.CACHED == state:
+				ThrashCircuitState.complete_cached_recovery(index, sk, pkg_sha)
 			return ((pkg_rel, state), True)
 		return ReviewIndexRepository.locked_update(root, _apply)
 	# @used-by :meth:`ReviewStore.__build_package_payload()`
@@ -278,21 +291,23 @@ class ReviewStore:
 			raise ValueError(VerdictDecoder.diagnose_digest_mismatch(report_bytes, proof.get('final_response_sha256')))
 		return proof
 	# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`Df.Harness.Gate.ArchThrashGate.ArchThrashGate.__check_command()`
 	@staticmethod
-	def check_prepare_command_thrash(root: Path, parent_id: str | None, *, issue_url: str | None=None, subject_kind: str | None=None, repo: Path | None=None, files: list[str] | None=None, response_file: Path | None=None, spec_file: Path | None=None) -> str | None:
+	def check_prepare_command_thrash(root: Path, parent_id: str | None, *, issue_url: str | None=None, subject_kind: str | None=None, repo: Path | None=None, files: list[str] | None=None, response_file: Path | None=None, spec_file: Path | None=None, bound_lite_turn_key: str | None=None) -> str | None:
 		merged_idx, idx_roots = ReviewStore.__merged_index(root)
 		cached, pkg_sha = ReviewStore.__probe_command_package(root, merged_idx, idx_roots, parent_id=parent_id, issue_url=issue_url, subject_kind=subject_kind, repo=repo, files=files, response_file=response_file, spec_file=spec_file)
-		return None if cached else ThrashCircuitState.check_prepare_allowed(ReviewIndexRepository.load(root), parent_id=parent_id, issue_url=issue_url, subject_kind=subject_kind, pkg_sha=pkg_sha, cached_approval=False)
+		return None if cached else ThrashCircuitState.check_prepare_allowed(ReviewIndexRepository.load(root), parent_id=parent_id, issue_url=issue_url, subject_kind=subject_kind, pkg_sha=pkg_sha, cached_approval=False, project_root=root, bound_lite_turn_key=bound_lite_turn_key)
 	# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
 	# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
-	# @used-by :meth:`Df.Harness.Gate.ArchThrashGate.ArchThrashGate.__check_write()`
+	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+	# @used-by :meth:`Df.Harness.Gate.ArchThrashGate.ArchThrashGate.__eval_governed_write()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r3_f1_reverse_cross_repo_and_stale_worktree_write_isolation()`
 	@staticmethod
-	def check_write_thrash(root: Path, parent_id: str | None, rel_path: str, old_text: str | None, new_text: str | None, *, read_index: dict[str, Any] | None=None, repo_root: Path | None=None, repo_slug: str | None=None) -> str | None:
-		r = ThrashCircuitState.tripped_write_message(read_index, parent_id, rel_path, repo_root=repo_root, repo_slug=repo_slug)
+	def check_write_thrash(root: Path, parent_id: str | None, rel_path: str, old_text: str | None, new_text: str | None, *, read_index: dict[str, Any] | None=None, repo_root: Path | None=None, repo_slug: str | None=None, bound_lite_turn_key: str | None=None) -> str | None:
+		r = ThrashCircuitState.tripped_write_message(read_index, parent_id, rel_path, repo_root=repo_root, repo_slug=repo_slug, project_root=root, bound_lite_turn_key=bound_lite_turn_key)
 		if None is r and (ReviewIndexRepository.index_path(root).is_file() or ((not ThrashCircuitState.is_codec_path(rel_path)) and ThrashCircuitState.is_escape_churn_edit(old_text, new_text))):
-			r = ReviewIndexRepository.locked_update(root, lambda idx: ThrashCircuitState.evaluate_write_thrash(idx, parent_id, rel_path, old_text, new_text, repo_root=repo_root, repo_slug=repo_slug, store_root=root))
+			r = ReviewIndexRepository.locked_update(root, lambda idx: ThrashCircuitState.evaluate_write_thrash(idx, parent_id, rel_path, old_text, new_text, repo_root=repo_root, repo_slug=repo_slug, store_root=root, bound_lite_turn_key=bound_lite_turn_key))
 		return r
 	# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
 	# 2026-12-02 "Add ReviewPackageState lifecycle tracking in ReviewStore": https://github.com/dmitry-ai/harness/issues/519
@@ -317,6 +332,7 @@ class ReviewStore:
 			issues.extend([f"ARCH-1 ({it['code']}): {it['message']}" for it in spec_res['issues']])
 		return {'valid': not issues, 'approved_module_count': len(index.get('approved_modules') or {}), 'approved_subject_count': len(index.get('approved_subjects') or {}), 'blocking_findings': blocking, 'dispatched_packages': ReviewPackageState.all_dispatched(index, parent_id=parent_id, issue_url=issue_url), 'tripped_circuits': ThrashCircuitState.tripped_scopes(index, parent_id=parent_id), 'issues': issues, 'approved_modules': index.get('approved_modules') or {}, 'approved_subjects': index.get('approved_subjects') or {}}
 	# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
+	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_04_half_open_lifecycle_pinning_cached_promotion_and_abort()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r1_remediation_escape_extraction_worktree_store_and_idempotent_replay()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r3_f2_external_repo_escape_churn_no_untracked_index_and_counter_isolation()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_review_store_blocks_uncached_prepare_on_dispatched_or_tripped_and_allows_cached()`
@@ -325,6 +341,7 @@ class ReviewStore:
 		index = ReviewIndexRepository.load(root)
 		return {'dispatched_packages': ReviewPackageState.all_dispatched(index, parent_id=parent_id), 'tripped_circuits': ThrashCircuitState.tripped_scopes(index, parent_id=parent_id), 'thrash_circuits': dict(index.get('thrash_circuits') or {}), 'escape_churn': dict(index.get('escape_churn') or {})}
 	# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
+	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_04_half_open_lifecycle_pinning_cached_promotion_and_abort()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_arch_thrash_gate_command_blocks_uncached_and_allows_cached_prepare()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r2_f2_crlf_probe_global_cli_flags_and_py_flags()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_review_store_blocks_uncached_prepare_on_dispatched_or_tripped_and_allows_cached()`
@@ -352,6 +369,8 @@ class ReviewStore:
 	# @used-by :func:`agent_tools.arch.review_store.prepare_arch_package()`
 	# @used-by :func:`test_arch_finding_supersession.record()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare()`
+	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.__trip_design_scope()`
+	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_04_half_open_lifecycle_pinning_cached_promotion_and_abort()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_review_store_collect_modules_preserves_dotfile_and_forwards_rejection_covered_rels()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_arch_thrash_gate_command_blocks_uncached_and_allows_cached_prepare()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_arch_thrash_gate_invoke_subagent_dispatch_blocking_and_non_arch_ignore()`
@@ -416,6 +435,7 @@ class ReviewStore:
 	# @used-by :func:`test_cross_repo_arch_audit._record()`
 	# @used-by :func:`test_review_package_state._record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
+	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.__record()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_unblocks_thrash_gate_and_reenters_lifecycle()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_record_review_rejects_fenced_json_input_with_clear_error()`
