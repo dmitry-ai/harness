@@ -18,7 +18,8 @@ MAX_BYTES = 16 * 1024 * 1024
 METRIC_KEYS = ('uses', 'cache_hits', 'fresh_attempts', 'failed_attempts', 'http_unavailable')
 PROFILES = ('html', 'shopify', 'tracking', 'document')
 VOID_ELEMENTS = ('area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr')
-_ALLOWED_CTX_KEYS = frozenset({'session', 'egress', 'url_country', 'language', 'selected_country', 'currency', 'session_id', 'state_fingerprint'})
+# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+_ALLOWED_CTX_KEYS = frozenset({'browser_context_id', 'chrome_profile', 'currency', 'egress', 'language', 'selected_country', 'session', 'session_id', 'state_fingerprint', 'url_country'})
 # @used-by :func:`dfh_extract_github_blob_lines()`
 def _blob_lines_from_embedded(raw_text: str) -> list[str]:
 	r: list[str] = []
@@ -299,6 +300,7 @@ def dfh_readable_reference(value: str | Path) -> str:
 # @used-by :func:`agent_tools.research.request_context()`
 # @used-by :func:`dfh_request_key()`
 # @used-by :meth:`Df.Harness.Research.Collector.Collector.__prepare_headers_and_keys()`
+# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
 def dfh_request_context(value=None) -> dict:
 	if None is value:
 		r = {'session': {'mode': 'unknown', 'verification': 'unverified'}, 'egress': {'country': None, 'verification': 'unverified'}}

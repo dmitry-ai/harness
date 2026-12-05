@@ -75,6 +75,7 @@ class SourceAdmissionTests(TextWorkspaceCase):
 	# @used-by :func:`Df.Harness.lib.cli_domain_ops._op_prepare_review()`
 	# @used-by :func:`Df.Harness.lib.cli_domain_ops._op_question_add()`
 	# @used-by :func:`Df.Harness.lib.cli_domain_ops._op_record_experiment()`
+	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__browser_check_spec()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__workspace_handlers()`
 	# @used-by :meth:`SourceAdmissionTests.saved()`

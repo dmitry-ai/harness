@@ -8,20 +8,26 @@ from Df.Harness.Text.Browser.CdpSession import CdpSession
 from Df.Harness.Text.Browser.DomPoller import DomPoller
 from Df.Harness.Text.Browser.GuardedCdp import GuardedCdp
 from Df.Harness.Text.Browser.HeadlessDomCollector import HeadlessDomCollector
-from Df.Harness.lib.browser import dfh_argument_values, dfh_checked_ws, dfh_discover_cdp_browser, dfh_endpoint, dfh_endpoint_lock, dfh_http_json, dfh_probe_cdp_arguments, dfh_resolve_cdp_port, dfh_save_cdp_identity, dfh_transport
+# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+from Df.Harness.lib.browser import dfh_argument_values, dfh_checked_ws, dfh_discover_cdp_browser, dfh_endpoint, dfh_endpoint_lock, dfh_http_json, dfh_probe_cdp_arguments, dfh_resolve_cdp_port, dfh_save_cdp_identity, dfh_transport, dfh_validate_profile_selector_args
 from agent_tools.runtime import settings
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class CdpDomCollector:
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.text_browser.collect_cdp_dom()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__lazy_headless_fetch()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__read_dom()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_cdp_dom_collector_and_cdp_session_pipe_lifecycle()`
-	def __init__(self, root, url, *, cdp_port=None, session_id=None, timeout=15, config=None, http_get=None, cdp_call=None, headless_shell=None):
+	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_01_cdp_dom_and_browser_collector_profile_isolation_and_scope()`
+	def __init__(self, root, url, *, cdp_port=None, session_id=None, chrome_profile=None, profile_directory=None, browser_context_id=None, timeout=15, config=None, http_get=None, cdp_call=None, headless_shell=None):
 		self.__root = root
 		self.__url = url
 		self.__cdp_port = cdp_port
 		self.__session_id = session_id
+		self.__chrome_profile = chrome_profile
+		self.__profile_directory = profile_directory
+		self.__browser_context_id = browser_context_id
 		self.__timeout = timeout
 		self.__config = config
 		self.__http_get = http_get
@@ -80,11 +86,25 @@ class CdpDomCollector:
 		current_targets = get(endpoint + '/json/list')
 		matches = [t for t in current_targets if isinstance(t, dict) and t.get('id') == target_id and t.get('webSocketDebuggerUrl')] if isinstance(current_targets, list) else []
 		return dfh_checked_ws(matches[0].get('webSocketDebuggerUrl'), endpoint) if matches else None
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :meth:`CdpDomCollector.collect()`
+	def __resolve_guarded_spec(self, cfg: dict) -> dict | None:
+		sel = dfh_validate_profile_selector_args(chrome_profile=self.__chrome_profile, profile_directory=self.__profile_directory, browser_context_id=self.__browser_context_id)
+		has_prof = bool(sel['chrome_profile'] or sel['browser_context_id'])
+		sid = self.__session_id.strip() if isinstance(self.__session_id, str) and self.__session_id.strip() else ''
+		if not sid and has_prof:
+			raw_prim = cfg.get('text', {}).get('browser', {}).get('primary_session_id')
+			sid = raw_prim.strip() if isinstance(raw_prim, str) else ''
+		if has_prof and not sid:
+			raise PermissionError('Explicit Chrome profile DOM capture requires an authorized session_id or primary_session_id')
+		return {'session_id': sid, **({'chrome_profile': sel['chrome_profile']} if sel['chrome_profile'] else {}), **({'browser_context_id': sel['browser_context_id']} if sel['browser_context_id'] else {})} if sid else None
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.text_browser.collect_cdp_dom()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__lazy_headless_fetch()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__read_dom()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_cdp_dom_collector_and_cdp_session_pipe_lifecycle()`
+	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_01_cdp_dom_and_browser_collector_profile_isolation_and_scope()`
 	def collect(self) -> dict:
 		if None is self.__root or not str(self.__root).strip():
 			raise ValueError('An explicit project root is required')
@@ -92,8 +112,9 @@ class CdpDomCollector:
 		if not root_path.is_dir():
 			raise ValueError('Project root is not a directory')
 		cfg = settings() if None is self.__config else deepcopy(self.__config)
-		if isinstance(self.__session_id, str) and self.__session_id.strip():
-			r = GuardedCdp(root_path, {'session_id': self.__session_id.strip()}, config=cfg, http_get=self.__http_get, cdp_call=self.__cdp_call).capture_authenticated_dom(self.__url, timeout=self.__timeout)
+		spec = self.__resolve_guarded_spec(cfg)
+		if None is not spec:
+			r = GuardedCdp(root_path, spec, config=cfg, http_get=self.__http_get, cdp_call=self.__cdp_call).capture_authenticated_dom(self.__url, timeout=self.__timeout)
 		elif None is self.__http_get and None is self.__cdp_call and (None is self.__cdp_port or int(self.__cdp_port) == dfh_resolve_cdp_port(cfg)):
 			if None is not self.__cdp_port:
 				raise PermissionError('Public DOM collection cannot connect to the user Chrome CDP port; omit --cdp-port to use managed chrome-headless-shell or pass --session-id for authenticated capture')

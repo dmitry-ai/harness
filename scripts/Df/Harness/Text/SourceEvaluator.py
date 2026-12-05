@@ -14,6 +14,7 @@ class SourceEvaluator:
 	# @used-by :func:`agent_tools.text_sources._evaluate()`
 	# @used-by :meth:`Df.Harness.Text.SourceReceiptReader.SourceReceiptReader.read()`
 	# @used-by :meth:`Df.Harness.Text.SourceReceiptStore.SourceReceiptStore.save()`
+	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
 	def __init__(self, root, candidate: str, spec) -> None:
 		self.__root = root
 		self.__candidate = candidate
@@ -34,6 +35,59 @@ class SourceEvaluator:
 			raise ValueError('Source observation needs a nonfuture timezone-aware timestamp')
 		if 'current' == self.__spec['currency'] and SOURCE_MAX_AGE < (dt.now(timezone.utc) - observed).total_seconds():
 			raise ValueError('Current-source observation is older than 24 hours; collect a justified refresh')
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :meth:`SourceEvaluator.__dom_mode_auth()`
+	# @used-by :meth:`SourceEvaluator.__dom_mode_tab()`
+	@staticmethod
+	def __dom_context_matches_profile(reported_ctx: dict, target_profile, meta: dict) -> bool:
+		ctx_cp, ctx_bctx = (reported_ctx.get('chrome_profile'), reported_ctx.get('browser_context_id'))
+		meta_tp = meta.get('target_profile')
+		tp_ok = None is meta_tp or meta_tp == target_profile
+		cp_ok = None is ctx_cp or (isinstance(target_profile, dict) and target_profile.get('chrome_profile') == ctx_cp)
+		bctx_ok = None is ctx_bctx or (isinstance(target_profile, dict) and target_profile.get('browser_context_id') == ctx_bctx)
+		return tp_ok and cp_ok and bctx_ok
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :meth:`SourceEvaluator.__verify_dom_identity()`
+	@staticmethod
+	def __dom_mode_auth(data: dict, meta: dict, reported_ctx: dict, identity: str, raw_sha: str) -> bool:
+		sid, req_scope = (data.get('session_id'), meta.get('request_scope') or '')
+		tp = data.get('target_profile')
+		base_ok = isinstance(sid, str) and bool(sid) and reported_ctx.get('session_id') == sid and data.get('target_mode') in ('hidden_session_target', 'm2a_extension_background_tab') and meta.get('cdp_identity') == identity and meta.get('cdp_identity_sha256') in (None, raw_sha) and SourceEvaluator.__dom_context_matches_profile(reported_ctx, tp, meta)
+		if not base_ok:
+			r = False
+		else:
+			prof_pfx = f'CDP-session:{sid}:profile:'
+			if req_scope.startswith(prof_pfx):
+				tok = req_scope[len(prof_pfx):]
+				ctx_cp, ctx_bctx = (reported_ctx.get('chrome_profile'), reported_ctx.get('browser_context_id'))
+				r = isinstance(tp, dict) and bool(tok) and tok in (tp.get('chrome_profile'), tp.get('browser_context_id')) and (None is ctx_cp or tok == ctx_cp) and (None is ctx_bctx or tok == ctx_bctx or tp.get('chrome_profile') == tok)
+			elif req_scope == f'CDP-session:{sid}':
+				r = not ((isinstance(tp, dict) and True is tp.get('secondary_profile')) or (None is not reported_ctx.get('chrome_profile') and 'Default' != reported_ctx.get('chrome_profile')) or None is not reported_ctx.get('browser_context_id'))
+			else:
+				r = not req_scope.startswith('CDP-session:') and (not req_scope.startswith('CDP-profile:'))
+		return r
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :meth:`SourceEvaluator.__verify_dom_identity()`
+	@staticmethod
+	def __dom_mode_public(data: dict, meta: dict, reported_ctx: dict, identity: str, raw_sha: str) -> bool:
+		req_scope = meta.get('request_scope') or ''
+		no_prof = None is reported_ctx.get('chrome_profile') and None is reported_ctx.get('browser_context_id') and None is data.get('target_profile') and (not req_scope.startswith('CDP-profile:'))
+		return None is data.get('session_id') and None is reported_ctx.get('session_id') and bool(req_scope) and (not req_scope.startswith('CDP-session:')) and no_prof and data.get('target_mode') in ('ephemeral_headless_context', 'hidden_session_target') and meta.get('cdp_identity') == identity and meta.get('cdp_identity_sha256') in (None, raw_sha)
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :meth:`SourceEvaluator.__verify_dom_identity()`
+	@staticmethod
+	def __dom_mode_tab(data: dict, meta: dict, reported_ctx: dict, identity: str, raw_sha: str) -> bool:
+		sid, req_scope = (data.get('session_id'), meta.get('request_scope') or '')
+		tp, tgt = (data.get('target_profile'), data.get('target'))
+		base_ok = isinstance(sid, str) and bool(sid) and reported_ctx.get('session_id') == sid and req_scope == f"CDP-session:{sid}:tab:{data.get('target_id')}:identity:{identity}" and meta.get('cdp_identity') in (None, identity) and meta.get('cdp_identity_sha256') in (None, raw_sha) and SourceEvaluator.__dom_context_matches_profile(reported_ctx, tp, meta)
+		if not base_ok:
+			r = False
+		else:
+			pair_ok = (not (isinstance(tgt, dict) and isinstance(tp, dict))) or (tgt.get('browser_context_id') == tp.get('browser_context_id') and tgt.get('secondary_profile') is tp.get('secondary_profile'))
+			ctx_bctx = reported_ctx.get('browser_context_id')
+			tgt_bctx_ok = None is ctx_bctx or (isinstance(tgt, dict) and tgt.get('browser_context_id') == ctx_bctx)
+			r = pair_ok and tgt_bctx_ok
+		return r
 	# @used-by :meth:`SourceEvaluator.evaluate()`
 	def __validate_http_ref(self, ref) -> None:
 		loc = ref.get('locator') if isinstance(ref, dict) else None
@@ -50,6 +104,7 @@ class SourceEvaluator:
 			raise ValueError('Declare current/historical currency and its applicability basis')
 		if 'historical' == self.__spec['currency'] and (not isinstance(self.__spec.get('edition'), str) or not self.__spec['edition'].strip()):
 			raise ValueError('A historical source requires its explicit edition; it is not a current-source fallback')
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :meth:`SourceEvaluator.evaluate()`
 	def __verify_dom_identity(self, meta: dict, inputs: dict) -> None:
 		from agent_tools.path_registry import project_paths
@@ -61,17 +116,15 @@ class SourceEvaluator:
 		prof = data.get('profile')
 		if 1 != data.get('schema_version') or any((not isinstance(data.get(key), str) or not data[key] for key in ('target_id', 'browser_websocket', 'observed_at'))) or ('read-only-dom' != meta.get('collector')) or ('READ_DOM' != meta.get('method')) or (not isinstance(prof, dict)) or ('verified' != prof.get('status')):
 			raise ValueError('DOM identity does not bind this exact observation')
-		sid, req_scope = (data.get('session_id'), meta.get('request_scope') or '')
-		ctx_sid, raw_sha = (meta.get('conditions', {}).get('reported_context', {}).get('session_id'), dfh_text_digest(raw))
-		mode_tab = isinstance(sid, str) and bool(sid) and (ctx_sid == sid) and (req_scope == f"CDP-session:{sid}:tab:{data.get('target_id')}:identity:{identity}") and (meta.get('cdp_identity') in (None, identity)) and (meta.get('cdp_identity_sha256') in (None, raw_sha))
-		mode_auth = isinstance(sid, str) and bool(sid) and (ctx_sid == sid) and (req_scope == f'CDP-session:{sid}' or (not req_scope.startswith('CDP-session:'))) and (data.get('target_mode') in ('hidden_session_target', 'm2a_extension_background_tab')) and (meta.get('cdp_identity') == identity) and (meta.get('cdp_identity_sha256') in (None, raw_sha))
-		mode_public = None is sid and None is ctx_sid and bool(req_scope) and (not req_scope.startswith('CDP-session:')) and (data.get('target_mode') in ('ephemeral_headless_context', 'hidden_session_target')) and (meta.get('cdp_identity') == identity) and (meta.get('cdp_identity_sha256') in (None, raw_sha))
-		if not (mode_tab or mode_auth or mode_public):
+		reported_ctx = meta.get('conditions', {}).get('reported_context') or {}
+		raw_sha = dfh_text_digest(raw)
+		if not (SourceEvaluator.__dom_mode_tab(data, meta, reported_ctx, identity, raw_sha) or SourceEvaluator.__dom_mode_auth(data, meta, reported_ctx, identity, raw_sha) or SourceEvaluator.__dom_mode_public(data, meta, reported_ctx, identity, raw_sha)):
 			raise ValueError('DOM identity does not bind this exact observation')
 		inputs[path.relative_to(Path(self.__root).resolve()).as_posix()] = raw_sha
 	# @used-by :func:`agent_tools.text_sources._evaluate()`
 	# @used-by :meth:`Df.Harness.Text.SourceReceiptReader.SourceReceiptReader.read()`
 	# @used-by :meth:`Df.Harness.Text.SourceReceiptStore.SourceReceiptStore.save()`
+	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
 	def evaluate(self) -> dict:
 		from agent_tools.claims import _verify_quote
 		self.__validate_spec()

@@ -132,6 +132,7 @@ def dfh_read_input_bytes(path: Any) -> bytes:
 	return r
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_metrics()`
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_question_finish()`
+# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__browser_check_spec()`
 # @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__dispatch()`
 # @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__handle_lint()`
 # @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`

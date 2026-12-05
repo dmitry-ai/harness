@@ -35,6 +35,8 @@ _DOC_SPECS = {
 	'source': ((('-o', '--output'), {'type': Path}), ('--expected-sha256', {})),
 }
 _EXTRA_FLOW = {
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	'browser-check': (('--chrome-profile', {'help': 'Optional explicit Chrome profile name override'}), ('--profile-directory', {'help': 'Optional explicit Chrome profile directory override'}), ('--browser-context-id', {'help': 'Optional explicit Chrome browserContextId override'}), ('--allow-secondary-profile', {'action': 'store_true'}), ('--allow-target-mutation', {'action': 'store_true'})),
 	'check': (('--run-replay', {'action': 'store_true'}),),
 	'finalize': (('--publication', {'action': 'store_true'}),),
 	'record-answer': (('--request-file', {'action': 'append', 'required': True}),),
@@ -61,9 +63,23 @@ class CliRunner:
 	# @used-by :func:`agent_tools.text_cli.main()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_text.DfHarnessS11Wave2CCovTextTests.test_cli_runner_source_render_and_text_helpers()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_claims_sources_and_cli_runner_classes()`
+	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 	def __init__(self, argv=None, *, default_kind: str | None='article') -> None:
 		self.__argv = argv
 		self.__default_kind = default_kind
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :meth:`CliRunner.__review_source_handlers()`
+	@staticmethod
+	def __browser_check_spec(args) -> dict:
+		spec = dict(read_input_json(args.spec))
+		for attr, key in (('chrome_profile', 'chrome_profile'), ('profile_directory', 'profile_directory'), ('browser_context_id', 'browser_context_id')):
+			val = getattr(args, attr, None)
+			if None is not val:
+				spec[key] = val
+		for attr in ('allow_secondary_profile', 'allow_target_mutation'):
+			if True is getattr(args, attr, False):
+				spec[attr] = True
+		return spec
 	# @used-by :meth:`CliRunner.run()`
 	def __build_parser(self) -> argparse.ArgumentParser:
 		parser = argparse.ArgumentParser(prog='df_' + ('text' if None is self.__default_kind else self.__default_kind) + '.py', description=__doc__)
@@ -138,7 +154,8 @@ class CliRunner:
 	def __review_source_handlers(args) -> dict:
 		from agent_tools import review
 		return {
-			'browser-check': lambda: PreflightChecker(read_input_json(args.spec)).check(),
+			# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+			'browser-check': lambda: PreflightChecker(CliRunner.__browser_check_spec(args)).check(),
 			'claims-save': lambda: ClaimRegistryStore(args.project, read_input_json(args.candidate), expected_sha256=args.expected_sha256, **({'reference': args.registry} if args.registry else {})).save(),
 			'diagnose': lambda: DiagnosticsScanner(args.project, platform=args.platform, profile=args.profile).run(),
 			'review-input': lambda: review.input_receipt(args.project, args.package),
@@ -196,6 +213,7 @@ class CliRunner:
 	# @used-by :func:`agent_tools.text_cli.main()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_text.DfHarnessS11Wave2CCovTextTests.test_cli_runner_source_render_and_text_helpers()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_claims_sources_and_cli_runner_classes()`
+	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 	def run(self) -> int:
 		if hasattr(sys.stdout, 'reconfigure'):
 			sys.stdout.reconfigure(encoding='utf-8')

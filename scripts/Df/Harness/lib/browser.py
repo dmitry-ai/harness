@@ -230,6 +230,7 @@ def dfh_profile(session, config):
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__check_context_isolation()`
 # @used-by :meth:`Df.Harness.Text.Browser.TabCreator.TabCreator.__wait_target_id()`
 # @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__resolve_target()`
+# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__verify_created_temp_context()`
 def dfh_query_target_infos(cdp_sess, fallback_targets):
 	infos = []
 	try:
@@ -333,9 +334,18 @@ def dfh_transport(config, override):
 		r = call
 	return r
 # 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__validate_plan_selectors()`
+# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.collect_browser_batch()`
+# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.collect_http_batch()`
+# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__resolve_profile_context()`
+# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.__resolve_guard()`
+# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`
+# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.__validate_selectors()`
 # @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__init__()`
+# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__resolve_guarded_spec()`
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__init__()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__run_checks()`
+# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__init__()`
 # @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_01_selector_validation_and_collision_resistant_sentinel_coords()`
 def dfh_validate_profile_selector_args(*, chrome_profile=None, profile_directory=None, browser_context_id=None, allow_secondary_profile=None, allow_target_mutation=None, context=None) -> dict:
 	if None is not allow_secondary_profile and (not isinstance(allow_secondary_profile, bool)):

@@ -21,9 +21,11 @@ def _poll_dom_on_session(cdp_sess, session_id, timeout, *, single_pass=False):
 # @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_06_browser_anchor_cli_accepts_chrome_profile_flag()`
 def browser_anchor_status(*, session_id=None, chrome_profile=None, init_sentinel_tab=None, config=None, http_get=None, cdp_call=None):
 	return AnchorStatusChecker(session_id=session_id, chrome_profile=chrome_profile, init_sentinel_tab=init_sentinel_tab, config=config, http_get=http_get, cdp_call=cdp_call).check()
+# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 # @used-by :mod:`agent_tools.text_browser`
-def collect_cdp_dom(root, url, *, cdp_port=None, session_id=None, timeout=15, config=None, http_get=None, cdp_call=None, headless_shell=None):
-	return CdpDomCollector(root, url, cdp_port=cdp_port, session_id=session_id, timeout=timeout, config=config, http_get=http_get, cdp_call=cdp_call, headless_shell=headless_shell).collect()
+def collect_cdp_dom(root, url, *, cdp_port=None, session_id=None, chrome_profile=None, profile_directory=None, browser_context_id=None, timeout=15, config=None, http_get=None, cdp_call=None, headless_shell=None):
+	return CdpDomCollector(root, url, cdp_port=cdp_port, session_id=session_id, chrome_profile=chrome_profile, profile_directory=profile_directory, browser_context_id=browser_context_id, timeout=timeout, config=config, http_get=http_get, cdp_call=cdp_call, headless_shell=headless_shell).collect()
 collect_cdp_dom._df_default_browser_facade = True
 # @used-by unused
 def collect_headless_dom(root, url, *, timeout=15, config=None, headless_shell=None):

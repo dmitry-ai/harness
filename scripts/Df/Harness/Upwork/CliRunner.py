@@ -23,6 +23,7 @@ class CliRunner:
 	# @used-by :func:`agent_tools.upwork_project.run()`
 	# @used-by :meth:`CliRunner.main()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_cli_runner_dispatch_coverage()`
+	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 	def __init__(self, args, *, doctor_fn=None, configure_fn=None, check_cfg_fn=None, init_fn=None, extract_fn=None, instances_fn=None, register_fn=None, platform_settings_fn=None, incoming_fn=None, commit_capture_fn=None, drain_incoming_fn=None) -> None:
 		self.__args = args
 		self.__doctor_fn = (lambda: DoctorAuditor().audit()) if None is doctor_fn else doctor_fn
@@ -73,7 +74,8 @@ class CliRunner:
 			raise FileExistsError('Capture exists; reuse it with init --from-json')
 		a.output.parent.mkdir(parents=True, exist_ok=True)
 		port = a.cdp_port or self.__platform_settings_fn().get('browser', {}).get('cdp_port', 9222)
-		kw = {'cdp_port': port, 'tab_id': a.tab_id, 'session_id': getattr(a, 'session_id', None), 'attachments_dir': a.output.parent / 'attachments'}
+		# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+		kw = {'cdp_port': port, 'tab_id': a.tab_id, 'session_id': getattr(a, 'session_id', None), 'chrome_profile': getattr(a, 'chrome_profile', None), 'profile_directory': getattr(a, 'profile_directory', None), 'browser_context_id': getattr(a, 'browser_context_id', None), 'attachments_dir': a.output.parent / 'attachments'}
 		captured = JobExtractor(a.url, **kw).extract() if None is self.__extract_fn else self.__extract_fn(a.url, **kw)
 		create_bytes(a.output, OnceFileWriter.json_bytes(captured))
 		return {'capture': str(a.output), 'job_id': captured['job_id'], 'coverage': captured['coverage']}
@@ -215,7 +217,8 @@ class CliRunner:
 	@staticmethod
 	def __subcommand_specs(daily_root: Path, all_profiles: tuple[str, ...], platforms_map: dict) -> dict:
 		return {
-			'inspect': ('Capture the selected tab once, including attachments', (('url', {}), ('--output', {'required': True, 'type': Path}), ('--tab-id', {}), ('--session-id', {'help': 'Authorized runtime text.browser.sessions entry (default: primary session)'}), ('--cdp-port', {'type': int}))),
+			# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+			'inspect': ('Capture the selected tab once, including attachments', (('url', {}), ('--output', {'required': True, 'type': Path}), ('--tab-id', {}), ('--session-id', {'help': 'Authorized runtime text.browser.sessions entry (default: primary session)'}), ('--chrome-profile', {'help': 'Optional explicit Chrome profile name (e.g. Default or Profile 4)'}), ('--profile-directory', {'help': 'Optional explicit Chrome profile directory name'}), ('--browser-context-id', {'help': 'Optional explicit Chrome browserContextId'}), ('--cdp-port', {'type': int}))),
 			# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 			'browser-anchor': ('Verify primary or named Chrome profile M-2A/M-2B isolation or initialize a profile sentinel on an explicit tab', (('--session-id', {}), ('--chrome-profile', {'help': 'Optional explicit Chrome profile name (e.g. Default or Profile 4)'}), ('--init-sentinel-tab', {'help': 'Explicit profile tab_id on which to set the isolated profile sentinel cookie'}))),
 			'init': ('Initialize from an existing capture without browser requests', (('url', {}), ('--from-json', {'required': True, 'type': Path}), ('--domain', {'help': 'Verified target domain hostname without scheme or www.'}), ('--topic', {'help': 'Provisional human-readable topic title when no domain is yet verified'}), ('--date', {}), ('--site-hypothesis', {'type': Path, 'help': 'Four-part identity hypothesis with evidence and expert probability'}), ('--daily-root', {'type': Path, 'default': daily_root}), ('--no-register', {'action': 'store_true'}), ('--launcher-root', {'type': Path, 'help': 'Optional launcher workspace root whose open /upwork-init turn should be handed off to the created daily project (default: current working directory)'}), ('--conversation', {'help': 'Optional native conversation UUID to narrow launcher turn handoff'}))),
@@ -235,6 +238,7 @@ class CliRunner:
 		}
 	# @used-by :func:`agent_tools.upwork_project.main()`
 	# @used-by :func:`test_lite_override_store_and_cli._run_cli_main()`
+	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 	@classmethod
 	def main(cls, argv=None, *, settings_fn=None, daily_root: Path | None=None, run_fn=None, description=None) -> int:
 		cfg = (settings if None is settings_fn else settings_fn)()
@@ -245,6 +249,7 @@ class CliRunner:
 		return r
 	# @used-by :func:`agent_tools.upwork_project.run()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_cli_runner_dispatch_coverage()`
+	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 	def run(self) -> int:
 		from agent_tools.cli_common import dump_json, operation_error_payload, result_exit_code
 		from agent_tools.operations import COMMANDS, analysis_root, execute

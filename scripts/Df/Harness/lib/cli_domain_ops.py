@@ -40,10 +40,11 @@ def _merge_prior_collection(project: Any, target: Path, receipts_file: Path, res
 def _op_adopt_requests(args: Any) -> Any:
 	from agent_tools import workflow as flow
 	return flow.adopt_requests(args.project, args.conversation, allow_finalized=getattr(args, 'allow_finalized', False))
+# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 # @used-by :mod:`Df.Harness.lib.cli_domain_ops`
 def _op_capture_dom(args: Any) -> Any:
 	from agent_tools.research import capture_dom
-	return capture_dom(args.project, args.url, args.tab_id, session_id=args.session_id, refresh_reason=args.refresh_reason)
+	return capture_dom(args.project, args.url, args.tab_id, session_id=args.session_id, chrome_profile=getattr(args, 'chrome_profile', None), browser_context_id=getattr(args, 'browser_context_id', None), refresh_reason=args.refresh_reason)
 # @used-by :mod:`Df.Harness.lib.cli_domain_ops`
 def _op_check_project(args: Any) -> Any:
 	from agent_tools import workflow as flow
@@ -51,18 +52,20 @@ def _op_check_project(args: Any) -> Any:
 # @used-by :mod:`Df.Harness.lib.cli_domain_ops`
 def _op_collect(args: Any) -> Any:
 	return dfh_execute_collect(args)
+# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 # @used-by :mod:`Df.Harness.lib.cli_domain_ops`
 def _op_collect_browser(args: Any) -> Any:
 	from agent_tools.research import collect_browser, collect_browser_batch
 	urls = dfh_collect_urls(args, require_nonempty=True)
 	fn = collect_browser if 1 == len(urls) else collect_browser_batch
-	return fn(args.project, urls[0] if 1 == len(urls) else urls, profile=args.profile, scope=args.scope, session_id=getattr(args, 'session_id', None), refresh_reason=args.refresh_reason, cdp_port=getattr(args, 'cdp_port', None))
+	return fn(args.project, urls[0] if 1 == len(urls) else urls, profile=args.profile, scope=args.scope, session_id=getattr(args, 'session_id', None), chrome_profile=getattr(args, 'chrome_profile', None), browser_context_id=getattr(args, 'browser_context_id', None), refresh_reason=args.refresh_reason, cdp_port=getattr(args, 'cdp_port', None))
+# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 # @used-by :mod:`Df.Harness.lib.cli_domain_ops`
 def _op_collect_http(args: Any) -> Any:
 	from agent_tools.research import collect_http, collect_http_batch
 	urls = dfh_collect_urls(args, require_nonempty=True)
 	fn = collect_http if 1 == len(urls) else collect_http_batch
-	return fn(args.project, urls[0] if 1 == len(urls) else urls, profile=args.profile, scope=args.scope, session_id=getattr(args, 'session_id', None), refresh_reason=args.refresh_reason, browser=getattr(args, 'browser', 'auto'), cdp_port=getattr(args, 'cdp_port', None))
+	return fn(args.project, urls[0] if 1 == len(urls) else urls, profile=args.profile, scope=args.scope, session_id=getattr(args, 'session_id', None), chrome_profile=getattr(args, 'chrome_profile', None), browser_context_id=getattr(args, 'browser_context_id', None), refresh_reason=args.refresh_reason, browser=getattr(args, 'browser', 'auto'), cdp_port=getattr(args, 'cdp_port', None))
 # @used-by :mod:`Df.Harness.lib.cli_domain_ops`
 def _op_evidence_query(args: Any) -> Any:
 	from agent_tools.research import evidence_query
@@ -231,11 +234,13 @@ def dfh_analysis_root(file: str | Path) -> Path:
 			break
 	return r
 # @used-by :func:`_op_collect()`
+# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 def dfh_execute_collect(args: Any) -> Any:
 	from agent_tools.research import collect_plan, compute_site_summary, inside, json_data
 	payload = dfh_load_operation_input(args, args.plan)
 	plan = json.loads(payload.decode('utf-8-sig'))
-	result = collect_plan(args.project, plan, browser=getattr(args, 'browser', 'auto'), cdp_port=getattr(args, 'cdp_port', None), session_id=getattr(args, 'session_id', None))
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	result = collect_plan(args.project, plan, browser=getattr(args, 'browser', 'auto'), cdp_port=getattr(args, 'cdp_port', None), session_id=getattr(args, 'session_id', None), chrome_profile=getattr(args, 'chrome_profile', None), browser_context_id=getattr(args, 'browser_context_id', None))
 	if not args.output:
 		r = result
 	else:

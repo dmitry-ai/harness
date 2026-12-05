@@ -164,8 +164,9 @@ Primary evidence remains in `KB/Evidence`; temporary inputs may be deleted once 
 
 ## CDP
 
-`browser-check <root> --spec <session.json>` reads live `/json/version` and `/json/list` endpoints, verifies the profile and target via native CDP, and returns `unknown` when proof is unavailable.  
-Specification fields: `session_id`, current `target_id`, and optional exact `target_url`.  
+<!-- 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545 -->  
+`browser-check <root> --spec <session.json> [--chrome-profile <name>] [--profile-directory <dir>] [--browser-context-id <id>] [--allow-secondary-profile] [--allow-target-mutation]` reads live `/json/version` and `/json/list` endpoints, verifies the profile and target via native CDP, and returns `unknown` when proof is unavailable.  
+Specification fields: `session_id`, current `target_id`, optional exact `target_url`, and optional explicit profile selectors (`chrome_profile`, `profile_directory`, `browser_context_id`).  
 <!-- 2026-11-16 "Isolate public DOM captures in chrome-headless-shell, enforce fail-closed primary Chrome profile verification, and block loopback CDP bypasses": https://github.com/dmitry-ai/harness/issues/80 -->  
 Permitted sessions are defined exclusively in `runtime.json → text.browser.sessions`; each entry specifies surface (`browser|codex|antigravity`), loopback endpoint or `devtools_active_port` (with optional `fallback_endpoint`), profile verification (`Browser.getBrowserCommandLine` when `--enable-automation` is set, or single-directory `Default` `browserContextId` isolation via `M-2A` unpacked MV3 `offscreen.html` anchor and `M-2B` `https://harness-profile.invalid` sentinel), and `target_url_patterns`.  
 The client window and account are selected according to the instruction and live observation; this document never authorizes picking an arbitrary profile.  

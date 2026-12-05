@@ -30,16 +30,18 @@ def _summarize_json_collections(value):
 # @used-by :mod:`agent_tools.research`
 def bounded_metrics(value):
 	return dfh_bounded_metrics(value)
+# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_capture_dom()`
 # @used-by :meth:`test_experiments.ExperimentTests.test_dom_is_fresh_and_never_proves_click()`
+# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 # @used-by :meth:`test_resume_exports.ResumeExportTests.test_exact_dom_tab_is_read_without_inventing_http_status()`
 # @used-by :meth:`test_secondary_profile_read.SecondaryProfileReadTests.test_capture_dom_identity_records_secondary_profile_context()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_dom_collector_does_not_issue_content_proof_if_browser_identity_changes()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_dom_collector_exact_url_and_guard_project_cannot_be_substituted()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_dom_collector_requires_verified_profile_before_native_dom_evaluation()`
 # @used-by :mod:`agent_tools.research`
-def capture_dom(root, url, tab_id, *, session_id=None, refresh_reason=None, context=None, config=None, guard=None):
-	return DomCapturer(root, url, tab_id, session_id=session_id, refresh_reason=refresh_reason, context=context, config=config, guard=guard).capture()
+def capture_dom(root, url, tab_id, *, session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, context=None, config=None, guard=None):
+	return DomCapturer(root, url, tab_id, session_id=session_id, chrome_profile=chrome_profile, browser_context_id=browser_context_id, refresh_reason=refresh_reason, context=context, config=config, guard=guard).capture()
 # @used-by :meth:`Df.Harness.Analysis.HtmlQuoteVerifier.HtmlQuoteVerifier.verify()`
 # @used-by :meth:`Df.Harness.Analysis.ObservationBundleLoader.ObservationBundleLoader.__extract_html()`
 # @used-by :meth:`test_source_admission.SourceAdmissionTests.test_m3_passive_cloudflare_jsd_script_is_admitted_while_real_interstitial_is_blocked()`
@@ -82,40 +84,47 @@ def classify_network_error(exc):
 # @used-by :mod:`agent_tools.research`
 def collect(root, url, *, headers=None, scope='public', max_age=86400, refresh_reason=None, timeout=15, fetcher=None, observation_kind='http', context=None, extra_meta=None):
 	return Collector(root, url, headers=headers, scope=scope, max_age=max_age, refresh_reason=refresh_reason, timeout=timeout, fetcher=fetcher, observation_kind=observation_kind, context=context, extra_meta=extra_meta).collect()
+# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_collect_browser()`
+# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 # @used-by :meth:`test_source_admission.SourceAdmissionTests.test_m4_collect_browser_public_and_authenticated_cdp_identity_provenance()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_collect_browser_never_hijacks_open_user_tab_without_tab_id_and_uses_hidden_target()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_m1_live_headless_shell_public_isolation_and_h_chs_6_static_skip()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
 # @used-by :mod:`agent_tools.research`
-def collect_browser(root, url, *, profile='html', scope='public', session_id=None, refresh_reason=None, max_age=86400, cdp_port=None, timeout=15, context=None, config=None, http_get=None, cdp_call=None, cdp_fetcher=None, headless_shell=None):
-	return BrowserCollector(root, url, profile=profile, scope=scope, session_id=session_id, refresh_reason=refresh_reason, max_age=max_age, cdp_port=cdp_port, timeout=timeout, context=context, config=config, http_get=http_get, cdp_call=cdp_call, cdp_fetcher=cdp_fetcher, headless_shell=headless_shell).collect()
+def collect_browser(root, url, *, profile='html', scope='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age=86400, cdp_port=None, timeout=15, context=None, config=None, http_get=None, cdp_call=None, cdp_fetcher=None, headless_shell=None):
+	return BrowserCollector(root, url, profile=profile, scope=scope, session_id=session_id, chrome_profile=chrome_profile, browser_context_id=browser_context_id, refresh_reason=refresh_reason, max_age=max_age, cdp_port=cdp_port, timeout=timeout, context=context, config=config, http_get=http_get, cdp_call=cdp_call, cdp_fetcher=cdp_fetcher, headless_shell=headless_shell).collect()
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_collect_browser()`
+# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 # @used-by :mod:`agent_tools.research`
-def collect_browser_batch(root, urls, *, profile='html', scope='public', session_id=None, refresh_reason=None, max_age=86400, cdp_port=None, timeout=15, context=None, config=None, http_get=None, cdp_call=None, cdp_fetcher=None):
-	return BatchCollector.collect_browser_batch(root, urls, profile=profile, scope=scope, session_id=session_id, refresh_reason=refresh_reason, max_age=max_age, cdp_port=cdp_port, timeout=timeout, context=context, config=config, http_get=http_get, cdp_call=cdp_call, cdp_fetcher=cdp_fetcher)
+def collect_browser_batch(root, urls, *, profile='html', scope='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age=86400, cdp_port=None, timeout=15, context=None, config=None, http_get=None, cdp_call=None, cdp_fetcher=None):
+	return BatchCollector.collect_browser_batch(root, urls, profile=profile, scope=scope, session_id=session_id, chrome_profile=chrome_profile, browser_context_id=browser_context_id, refresh_reason=refresh_reason, max_age=max_age, cdp_port=cdp_port, timeout=timeout, context=context, config=config, http_get=http_get, cdp_call=cdp_call, cdp_fetcher=cdp_fetcher)
+# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_collect_http()`
 # @used-by :meth:`test_analysis_workflow.MetricsTests.test_collect_http_positional_batch_extract_profile_and_14_url_evidence_query()`
 # @used-by :meth:`test_df_analysis.DfAnalysisGatesTests.test_documentation_link_requires_anchor_when_observation_has_anchors()`
+# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_collect_http_auto_fallback_to_browser_on_reddit_js_challenge_shell()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_m1_live_headless_shell_public_isolation_and_h_chs_6_static_skip()`
 # @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_adhoc_http_fetch_in_shell_blocks_and_collect_http_persists()`
 # @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_universal_source_kb_check_blocks_reddit_js_shell_unverified_short_links_missing_anchors_and_fake_quotes()`
 # @used-by :mod:`agent_tools.research`
-def collect_http(root, url, *, profile='html', scope='public', session_id=None, refresh_reason=None, max_age=86400, headers=None, context=None, fetcher=None, browser='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None, headless_shell=None):
-	return HttpCollector(root, url, profile=profile, scope=scope, session_id=session_id, refresh_reason=refresh_reason, max_age=max_age, headers=headers, context=context, fetcher=fetcher, browser=browser, cdp_port=cdp_port, cdp_fetcher=cdp_fetcher, http_get=http_get, cdp_call=cdp_call, headless_shell=headless_shell).collect()
+def collect_http(root, url, *, profile='html', scope='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age=86400, headers=None, context=None, fetcher=None, browser='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None, headless_shell=None):
+	return HttpCollector(root, url, profile=profile, scope=scope, session_id=session_id, chrome_profile=chrome_profile, browser_context_id=browser_context_id, refresh_reason=refresh_reason, max_age=max_age, headers=headers, context=context, fetcher=fetcher, browser=browser, cdp_port=cdp_port, cdp_fetcher=cdp_fetcher, http_get=http_get, cdp_call=cdp_call, headless_shell=headless_shell).collect()
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_collect_http()`
+# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 # @used-by :mod:`agent_tools.research`
-def collect_http_batch(root, urls, *, profile='auto', scope='public', session_id=None, refresh_reason=None, max_age=86400, headers=None, context=None, fetcher=None, browser='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None):
-	return BatchCollector.collect_http_batch(root, urls, profile=profile, scope=scope, session_id=session_id, refresh_reason=refresh_reason, max_age=max_age, headers=headers, context=context, fetcher=fetcher, browser=browser, cdp_port=cdp_port, cdp_fetcher=cdp_fetcher, http_get=http_get, cdp_call=cdp_call)
+def collect_http_batch(root, urls, *, profile='auto', scope='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age=86400, headers=None, context=None, fetcher=None, browser='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None):
+	return BatchCollector.collect_http_batch(root, urls, profile=profile, scope=scope, session_id=session_id, chrome_profile=chrome_profile, browser_context_id=browser_context_id, refresh_reason=refresh_reason, max_age=max_age, headers=headers, context=context, fetcher=fetcher, browser=browser, cdp_port=cdp_port, cdp_fetcher=cdp_fetcher, http_get=http_get, cdp_call=cdp_call)
 # @used-by :func:`Df.Harness.lib.cli_domain_ops.dfh_execute_collect()`
 # @used-by :meth:`test_analysis_workflow.ResearchTests.test_http_error_observation_is_completed_and_preserved()`
+# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 # @used-by :meth:`test_resume_exports.ResumeExportTests.test_failed_extraction_keeps_saved_observation_and_reuses_it()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_collect_plan_delegates_to_collect_http_and_shared_cdp_primitives()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_m1_live_headless_shell_public_isolation_and_h_chs_6_static_skip()`
 # @used-by :mod:`agent_tools.research`
-def collect_plan(root, plan, *, fetcher=None, browser='auto', cdp_port=None, session_id=None, cdp_fetcher=None, http_get=None, cdp_call=None):
-	return BatchCollector(root, plan, fetcher=fetcher, browser=browser, cdp_port=cdp_port, session_id=session_id, cdp_fetcher=cdp_fetcher, http_get=http_get, cdp_call=cdp_call).run()
+def collect_plan(root, plan, *, fetcher=None, browser='auto', cdp_port=None, session_id=None, chrome_profile=None, browser_context_id=None, cdp_fetcher=None, http_get=None, cdp_call=None):
+	return BatchCollector(root, plan, fetcher=fetcher, browser=browser, cdp_port=cdp_port, session_id=session_id, chrome_profile=chrome_profile, browser_context_id=browser_context_id, cdp_fetcher=cdp_fetcher, http_get=http_get, cdp_call=cdp_call).run()
 # @used-by :mod:`agent_tools.research`
 def compact_extraction_for_disk(data):
 	return dfh_compact_extraction_for_disk(data)

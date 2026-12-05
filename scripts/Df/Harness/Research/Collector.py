@@ -40,6 +40,9 @@ class Collector:
 			for k in ('cdp_identity', 'cdp_identity_sha256'):
 				if isinstance(self.__extra_meta.get(k), str) and self.__extra_meta[k]:
 					meta[k] = self.__extra_meta[k]
+			# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+			if isinstance(self.__extra_meta.get('target_profile'), dict):
+				meta['target_profile'] = self.__extra_meta['target_profile']
 		return meta
 	# @used-by :meth:`Collector.__persist_fresh()`
 	def __execute_fetch(self, url: str, headers: dict) -> tuple[Response, str | None, str | None, bool | None]:

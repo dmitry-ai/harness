@@ -15,6 +15,7 @@ class PreregistrationAuditor:
 	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__audit_run()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_plan_and_run_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_experiment_extra_branches()`
+	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
 	def __init__(self, root, run: dict, events=None) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__pp = project_paths(root, exact_root=True)
@@ -34,7 +35,8 @@ class PreregistrationAuditor:
 	def __check_conditions(self, plan: dict, issues: list[str]) -> None:
 		expected = plan['requirement']['conditions']
 		actual = self.__run.get('conditions', {})
-		for key in ('url_country', 'language', 'selected_country', 'currency', 'session_id'):
+		# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+		for key in ('url_country', 'language', 'selected_country', 'currency', 'session_id', 'chrome_profile', 'browser_context_id'):
 			if key in expected and actual.get(key) != expected[key]:
 				issues.append('Actual experimental condition differs from preregistered ' + key)
 		for key, field in (('session', 'mode'), ('egress', 'country')):
