@@ -11,6 +11,8 @@ from Df.Harness.Arch.EscapeChurnTracker import EscapeChurnTracker
 from Df.Harness.Arch.LiteRecoveryCoordinator import LiteRecoveryCoordinator
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
+# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+from Df.Harness.Arch.VerdictProgressTracker import VerdictProgressTracker
 class ThrashCircuitState:
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	HALF_OPEN = 'HALF_OPEN'
@@ -18,6 +20,8 @@ class ThrashCircuitState:
 	MAX_CONSECUTIVE_ABORTS = 2
 	MAX_CONSECUTIVE_ESCAPE_EDITS = EscapeChurnTracker.MAX_CONSECUTIVE_ESCAPE_EDITS
 	MAX_CONSECUTIVE_REJECTIONS = 2
+	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+	MAX_PROGRESSING_REJECTIONS = 4
 	OPEN = 'OPEN'
 	TRIPPED_LOCKED = 'TRIPPED_LOCKED'
 	VALID_STATES = frozenset({HALF_OPEN, OPEN, TRIPPED_LOCKED, 'WARN_1'})
@@ -29,6 +33,20 @@ class ThrashCircuitState:
 		TRIPPED_LOCKED: {'approved': OPEN, 'needs_changes': TRIPPED_LOCKED},
 		WARN_1: {'approved': OPEN, 'needs_changes': TRIPPED_LOCKED},
 	}
+	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+	# @used-by :meth:`ThrashCircuitState.record_verdict()`
+	@staticmethod
+	def __next_rejection_state(cur_state: str, prev: dict[str, Any], cnt: int, verdict_snapshot: dict[str, Any] | None) -> tuple[str, str, dict[str, Any]]:
+		progressing = ThrashCircuitState.WARN_1 == cur_state and VerdictProgressTracker.has_monotonic_progress(prev, verdict_snapshot)
+		if progressing and ThrashCircuitState.MAX_PROGRESSING_REJECTIONS > cnt:
+			next_state, reason = (ThrashCircuitState.WARN_1, '')
+		elif ThrashCircuitState.MAX_PROGRESSING_REJECTIONS <= cnt:
+			next_state = ThrashCircuitState.TRIPPED_LOCKED
+			reason = str(prev.get('tripped_reason') or 'consecutive_needs_changes') if ThrashCircuitState.TRIPPED_LOCKED == cur_state else ('max_progressing_rejections' if progressing else 'consecutive_needs_changes')
+		else:
+			next_state = ThrashCircuitState.TRIPPED_LOCKED if ThrashCircuitState.MAX_CONSECUTIVE_REJECTIONS <= cnt else ThrashCircuitState.__VERDICT_TRANSITIONS.get(cur_state, {}).get('needs_changes', ThrashCircuitState.WARN_1)
+			reason = str(prev.get('tripped_reason') or 'consecutive_needs_changes') if ThrashCircuitState.TRIPPED_LOCKED == cur_state else 'consecutive_needs_changes'
+		return (next_state, reason, VerdictProgressTracker.state_extra(prev, verdict_snapshot, progressing=progressing))
 	# @used-by :meth:`ThrashCircuitState.__scopes_by_states()`
 	# @used-by :meth:`ThrashCircuitState.locked_scopes_for_file()`
 	# @used-by :meth:`ThrashCircuitState.merge_scoped_index()`
@@ -303,15 +321,18 @@ class ThrashCircuitState:
 			reviews.append(rev_entry)
 			ReviewPackageState.mark_recorded(index, rev_entry['package_sha256'], result=verdict['result'], review_id=rev_entry['review_id'], recorded_at=rev_entry['recorded_at'])
 			scope = ReviewPackageState.scope_key(rev_entry.get('parent_id') or pkg.get('parent_id'), pkg.get('issue_url'), pkg.get('subject_kind'))
-			ThrashCircuitState.record_verdict(index, scope, verdict['result'], review_id=rev_entry['review_id'], package_sha256=rev_entry['package_sha256'], recorded_at=rev_entry['recorded_at'])
+			# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+			ThrashCircuitState.record_verdict(index, scope, verdict['result'], review_id=rev_entry['review_id'], package_sha256=rev_entry['package_sha256'], recorded_at=rev_entry['recorded_at'], verdict_snapshot=VerdictProgressTracker.snapshot(verdict))
 		return dup
 	# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
 	# @used-by :meth:`ThrashCircuitState.record_review_transition()`
 	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_06_half_open_abort_and_pretool_registry_deferral_plumbing()`
+	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_progress_aware_circuit_trips_on_stall_oscillation_regression_half_open_and_ceiling()`
 	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_thrash_circuit_state_transitions_scope_isolation_and_escape_detection()`
 	@staticmethod
-	def record_verdict(index: dict[str, Any], scope_key: str, result: str, *, review_id: str | None=None, package_sha256: str | None=None, recorded_at: str | None=None) -> dict[str, Any]:
+	def record_verdict(index: dict[str, Any], scope_key: str, result: str, *, review_id: str | None=None, package_sha256: str | None=None, recorded_at: str | None=None, verdict_snapshot: dict[str, Any] | None=None) -> dict[str, Any]:
 		circuits = index.setdefault('thrash_circuits', {})
 		prev = circuits.get(scope_key) if isinstance(circuits.get(scope_key), dict) else {}
 		if review_id and package_sha256 and prev.get('last_review_id') == review_id and prev.get('last_package_sha256') == package_sha256:
@@ -323,9 +344,8 @@ class ThrashCircuitState:
 				entry = {'scope_key': scope_key, 'state': next_state, 'consecutive_rejections': 0, 'consecutive_aborts': 0, 'last_result': 'approved', 'last_review_id': review_id, 'last_package_sha256': package_sha256, 'updated_at': stamp, **consumed}
 			else:
 				cnt = int(prev.get('consecutive_rejections') or 0) + 1
-				next_state = ThrashCircuitState.TRIPPED_LOCKED if ThrashCircuitState.MAX_CONSECUTIVE_REJECTIONS <= cnt else ThrashCircuitState.__VERDICT_TRANSITIONS.get(cur_state, {}).get('needs_changes', ThrashCircuitState.WARN_1)
-				reason = str(prev.get('tripped_reason') or 'consecutive_needs_changes') if ThrashCircuitState.TRIPPED_LOCKED == cur_state else 'consecutive_needs_changes'
-				entry = {'scope_key': scope_key, 'state': next_state, 'consecutive_rejections': cnt, 'consecutive_aborts': int(prev.get('consecutive_aborts') or 0), 'last_result': result, 'last_review_id': review_id, 'last_package_sha256': package_sha256, 'updated_at': stamp, **consumed, **({'tripped_reason': reason} if ThrashCircuitState.TRIPPED_LOCKED == next_state else {})}
+				next_state, reason, prog_extra = ThrashCircuitState.__next_rejection_state(cur_state, prev, cnt, verdict_snapshot)
+				entry = {'scope_key': scope_key, 'state': next_state, 'consecutive_rejections': cnt, 'consecutive_aborts': int(prev.get('consecutive_aborts') or 0), 'last_result': result, 'last_review_id': review_id, 'last_package_sha256': package_sha256, 'updated_at': stamp, **consumed, **prog_extra, **({'tripped_reason': reason} if ThrashCircuitState.TRIPPED_LOCKED == next_state else {})}
 			circuits[scope_key] = entry
 		return entry
 	# @used-by :meth:`ThrashCircuitState.evaluate_write_thrash()`

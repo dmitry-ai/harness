@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+from Df.Harness.Grounding.ContinuationBlockerSpecification import ContinuationBlockerSpecification
 # 2026-12-02 "Admit unreported same-conversation issues in ProblemIssueSpecification": https://github.com/dmitry-ai/harness/issues/523
 from Df.Harness.Grounding.DeliveredIssueTracker import DeliveredIssueTracker
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
@@ -14,9 +16,11 @@ _REQ_URL_RE = re.compile(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/i
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_issue_entries()`
 class ProblemIssueSpecification:
 	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_issue_entries()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_problem_issue()`
-	def __init__(self, entries: list[dict[str, Any]], *, root: Path | str | None=None, turn: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, requests: list | tuple=(), schema_mode: str='problem', strict_evidence: bool=False, conversation_id: str | None=None, native: dict[str, Any] | None=None, check_completeness: bool=False) -> None:
+	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
+	def __init__(self, entries: list[dict[str, Any]], *, root: Path | str | None=None, turn: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, requests: list | tuple=(), schema_mode: str='problem', strict_evidence: bool=False, conversation_id: str | None=None, native: dict[str, Any] | None=None, check_completeness: bool=False, blocked_report: bool=False) -> None:
 		self.__entries = entries
 		self.__root = Path(root).resolve() if None is not root and str(root).strip() else None
 		self.__turn = turn if isinstance(turn, dict) else None
@@ -26,6 +30,7 @@ class ProblemIssueSpecification:
 		self.__strict_evidence = bool(strict_evidence)
 		self.__native = native if isinstance(native, dict) else None
 		self.__check_completeness = bool(check_completeness)
+		self.__blocked_report = bool(blocked_report)
 		# 2026-12-02 "Admit unreported same-conversation issues in ProblemIssueSpecification": https://github.com/dmitry-ai/harness/issues/523
 		raw_cid = conversation_id or (self.__turn_state.get('conversation_id') if None is not self.__turn_state else '') or (self.__native.get('conversation_id') if None is not self.__native else '')
 		self.__cid = str(raw_cid or '').strip()
@@ -117,16 +122,21 @@ class ProblemIssueSpecification:
 					if ctx['enforce_evidence']:
 						cls.__check_evidence(prefix, clean_url, norm_url, repo_slug, num, ctx, errs)
 	# 2026-12-02 "Admit unreported same-conversation issues in ProblemIssueSpecification": https://github.com/dmitry-ai/harness/issues/523
+	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
 	# @used-by :meth:`ProblemIssueSpecification.__check_evidence()`
 	@classmethod
 	def __check_provenance(cls, prefix: str, url: str, norm_url: str, iss_obj: dict[str, Any], ctx: dict[str, Any], errs: list[str]) -> None:
-		if norm_url not in ctx['requested_urls']:
+		if norm_url not in (ctx['requested_urls'] | ctx.get('continuation_blocker_urls', frozenset())):
 			active_cid = ctx['active_cid']
 			issue_cid, _ = dfh_issue_trace_meta(iss_obj)
 			if active_cid and issue_cid and issue_cid.lower() != active_cid.lower():
 				errs.append(f'{prefix}DOC-5 / FOREIGN_PROBLEM_ISSUE: GitHub issue {url} belongs to foreign conversation {issue_cid} (active conversation: {active_cid})')
 			elif 'mixed_problem' == ctx['schema_mode'] and ctx['has_turn'] and (norm_url not in ctx['created_urls']):
 				cls.__check_cross_turn_provenance(prefix, url, norm_url, iss_obj, active_cid, issue_cid, ctx['delivered_tracker'], errs)
+	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+	# @used-by :meth:`ProblemIssueSpecification.validate()`
+	def __continuation_blocker_urls(self) -> set[str]:
+		return ContinuationBlockerSpecification(self.__root).active_blocker_urls() if self.__blocked_report and 'problem' == self.__schema_mode else set()
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	@staticmethod
 	def __has_local_evidence_dir(root: Path | None) -> bool:
@@ -265,6 +275,7 @@ class ProblemIssueSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_issue_entries()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_problem_issue()`
+	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
 	def validate(self) -> list[str]:
 		errs: list[str] = []
 		self.__check_null_policy(self.__entries, self.__root, self.__schema_mode, errs)
@@ -277,7 +288,8 @@ class ProblemIssueSpecification:
 		cur_key = str((self.__turn_state or {}).get('key') or '').strip()
 		cur_tid = str((self.__turn or {}).get('turn_id') or (self.__turn_state or {}).get('native_turn_id') or '').strip()
 		tracker = DeliveredIssueTracker(self.__root, self.__cid, current_turn_key=cur_key, current_turn_id=cur_tid)
-		ctx = {'root': self.__root, 'active_cid': self.__cid, 'schema_mode': self.__schema_mode, 'has_turn': None is not self.__turn or None is not self.__turn_state, 'enforce_evidence': enforce_ev, 'created_urls': created_urls, 'state_created': state_created, 'requested_urls': self.__requested_urls(self.__requests), 'delivered_tracker': tracker}
+		# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+		ctx = {'root': self.__root, 'active_cid': self.__cid, 'schema_mode': self.__schema_mode, 'has_turn': None is not self.__turn or None is not self.__turn_state, 'enforce_evidence': enforce_ev, 'created_urls': created_urls, 'state_created': state_created, 'requested_urls': self.__requested_urls(self.__requests), 'continuation_blocker_urls': self.__continuation_blocker_urls(), 'delivered_tracker': tracker}
 		seen: set[str] = set()
 		for entry in self.__entries:
 			self.__check_one_issue(entry, seen, ctx, errs)

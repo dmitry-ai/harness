@@ -57,9 +57,20 @@ def _record_verdict(root: Path, prep: dict, parent_id: str, *, result: str='appr
 	check = {'pattern': 'State', 'category': 'Behavioral', 'participants_verified': ok, 'overengineering_risk': 'low', 'outcome': 'grounded' if ok else 'missing_pattern', 'evidence': 'Checked.'}
 	raw = json.dumps({'schema_version': 1, 'review_mode': 'falsifier', 'package': prep['package'], 'package_sha256': prep['package_sha256'], 'result': result, 'summary': 'Verdict.', 'pattern_checks': [check], 'findings': findings}).encode('utf-8')
 	return ReviewStore(root, auth_fn=lambda *a, **kw: {'final_response_sha256': hashlib.sha256(raw).hexdigest(), 'proof': 'ok'}).record_review(raw, parent_id=parent_id, reviewer_id=REVIEWER)
+# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+# @used-by :meth:`ArchThrashCircuitBreakerTests.test_progress_aware_circuit_allows_monotonic_convergence_and_resets_on_approval()`
+# @used-by :meth:`ArchThrashCircuitBreakerTests.test_progress_aware_circuit_trips_on_stall_oscillation_regression_half_open_and_ceiling()`
+def _record_verdict_specs(root: Path, prep: dict, parent_id: str, *, result: str, finding_specs: list[tuple[str, str, str]], grounded_count: int=0, total_patterns: int=2) -> dict:
+	from Df.Harness.Arch.ReviewStore import ReviewStore
+	findings = [{'id': f'F-{idx}', 'target': tgt, 'violation_class': vcls, 'severity': sev, 'description': f'Finding {idx}.', 'status': 'open'} for idx, (tgt, vcls, sev) in enumerate(finding_specs, 1)]
+	checks = [{'pattern': 'State', 'category': 'Behavioral', 'participants_verified': idx < grounded_count, 'overengineering_risk': 'low', 'outcome': 'grounded' if idx < grounded_count else 'missing_pattern', 'evidence': 'Checked.'} for idx in range(total_patterns)]
+	raw = json.dumps({'schema_version': 1, 'review_mode': 'falsifier', 'package': prep['package'], 'package_sha256': prep['package_sha256'], 'result': result, 'summary': 'Verdict.', 'pattern_checks': checks, 'findings': findings}).encode('utf-8')
+	return ReviewStore(root, auth_fn=lambda *a, **kw: {'final_response_sha256': hashlib.sha256(raw).hexdigest(), 'proof': 'ok'}).record_review(raw, parent_id=parent_id, reviewer_id=REVIEWER)
 # @used-by :meth:`ArchThrashCircuitBreakerTests.test_arch_thrash_gate_command_blocks_uncached_and_allows_cached_prepare()`
 # @used-by :meth:`ArchThrashCircuitBreakerTests.test_arch_thrash_gate_invoke_subagent_dispatch_blocking_and_non_arch_ignore()`
 # @used-by :meth:`ArchThrashCircuitBreakerTests.test_arch_thrash_gate_write_and_edit_escape_churn_codec_exemption_and_tripped_lock()`
+# @used-by :meth:`ArchThrashCircuitBreakerTests.test_progress_aware_circuit_allows_monotonic_convergence_and_resets_on_approval()`
+# @used-by :meth:`ArchThrashCircuitBreakerTests.test_progress_aware_circuit_trips_on_stall_oscillation_regression_half_open_and_ceiling()`
 # @used-by :meth:`ArchThrashCircuitBreakerTests.test_r1_remediation_escape_extraction_worktree_store_and_idempotent_replay()`
 # @used-by :meth:`ArchThrashCircuitBreakerTests.test_r1_remediation_spec_file_cache_idempotent_prepare_chained_cmd_and_multi_pkg_prompt()`
 # @used-by :meth:`ArchThrashCircuitBreakerTests.test_r2_f1_f4_atomic_multi_ref_dispatch_nested_v2_and_backtick_sha()`
@@ -511,5 +522,82 @@ class ArchThrashCircuitBreakerTests(unittest.TestCase):
 		self.assertEqual(ThrashCircuitState.TRIPPED_LOCKED, ThrashCircuitState.record_file_edit(idx, CONV_A, 'src/a.py', True)['state'])
 		self.assertEqual(ThrashCircuitState.TRIPPED_LOCKED, ThrashCircuitState.record_file_edit(idx, CONV_A, 'src/a.py', False)['state'])
 		self.assertEqual((ThrashCircuitState.OPEN, 0), (ThrashCircuitState.record_file_edit(idx, CONV_A, 'src/a.py', False, reset_tripped=True)['state'], ThrashCircuitState.record_file_edit(idx, CONV_A, 'src/a.py', False, reset_tripped=True)['consecutive_escape_edits']))
+	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+	# @used-by :mod:`unittest`
+	def test_progress_aware_circuit_allows_monotonic_convergence_and_resets_on_approval(self) -> None:
+		from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
+		from Df.Harness.Arch.ReviewStore import ReviewStore
+		from Df.Harness.Arch.ThrashCircuitState import ThrashCircuitState
+		self.assertEqual(4, ThrashCircuitState.MAX_PROGRESSING_REJECTIONS)
+		with tempfile.TemporaryDirectory() as td:
+			repo = _seed_governed_repo(Path(td).resolve())
+			sk = ReviewPackageState.scope_key(CONV_A, ISSUE_A, 'design')
+			p1 = ReviewStore.prepare_package(repo, CONV_A, kind='design', spec_text=SPEC_TEXT + 'P1.\n', issue_url=ISSUE_A)
+			_record_verdict_specs(repo, p1, CONV_A, result='needs_changes', finding_specs=[('Participants', 'pattern_washing', 'significant'), ('scripts/a.py', 'missing_pattern', 'significant')], grounded_count=0)
+			p2 = ReviewStore.prepare_package(repo, CONV_A, kind='design', spec_text=SPEC_TEXT + 'P2.\n', issue_url=ISSUE_A)
+			_record_verdict_specs(repo, p2, CONV_A, result='needs_changes', finding_specs=[('scripts/b.py', 'other', 'significant')], grounded_count=2)
+			st2 = ReviewStore.inspect_thrash_state(repo, parent_id=CONV_A)
+			self.assertEqual([], st2['tripped_circuits'])
+			self.assertEqual((ThrashCircuitState.WARN_1, 2, 1), (st2['thrash_circuits'][sk]['state'], st2['thrash_circuits'][sk]['consecutive_rejections'], st2['thrash_circuits'][sk]['progress_streak']))
+			p3 = ReviewStore.prepare_package(repo, CONV_A, kind='design', spec_text=SPEC_TEXT + 'P3.\n', issue_url=ISSUE_A)
+			_record_verdict_specs(repo, p3, CONV_A, result='approved', finding_specs=[], grounded_count=2)
+			c_done = ReviewStore.inspect_thrash_state(repo, parent_id=CONV_A)['thrash_circuits'][sk]
+			self.assertEqual((ThrashCircuitState.OPEN, 0), (c_done['state'], c_done['consecutive_rejections']))
+			self.assertNotIn('last_signatures', c_done)
+			p4 = ReviewStore.prepare_package(repo, CONV_A, kind='design', spec_text=SPEC_TEXT + 'S1.\n', issue_url=ISSUE_B)
+			_record_verdict_specs(repo, p4, CONV_A, result='needs_changes', finding_specs=[('scripts/x.py', 'other', 'significant'), ('scripts/y.py', 'other', 'significant')], grounded_count=2)
+			p5 = ReviewStore.prepare_package(repo, CONV_A, kind='design', spec_text=SPEC_TEXT + 'S2.\n', issue_url=ISSUE_B)
+			_record_verdict_specs(repo, p5, CONV_A, result='needs_changes', finding_specs=[('scripts/x.py', 'other', 'significant')], grounded_count=2)
+			sk_b = ReviewPackageState.scope_key(CONV_A, ISSUE_B, 'design')
+			self.assertEqual(ThrashCircuitState.WARN_1, ReviewStore.inspect_thrash_state(repo, parent_id=CONV_A)['thrash_circuits'][sk_b]['state'])
+	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+	# @used-by :mod:`unittest`
+	def test_progress_aware_circuit_trips_on_stall_oscillation_regression_half_open_and_ceiling(self) -> None:
+		from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
+		from Df.Harness.Arch.ReviewStore import ReviewStore
+		from Df.Harness.Arch.ThrashCircuitState import ThrashCircuitState
+		from Df.Harness.Arch.VerdictProgressTracker import VerdictProgressTracker
+		with tempfile.TemporaryDirectory() as td:
+			repo = _seed_governed_repo(Path(td).resolve())
+			sk_osc = ReviewPackageState.scope_key(CONV_A, ISSUE_A, 'design')
+			for tag, target in (('O1', 'scripts/a.py'), ('O2', 'scripts/b.py'), ('O3', 'scripts/a.py')):
+				pkg = ReviewStore.prepare_package(repo, CONV_A, kind='design', spec_text=SPEC_TEXT + f'{tag}.\n', issue_url=ISSUE_A)
+				_record_verdict_specs(repo, pkg, CONV_A, result='needs_changes', finding_specs=[(target, 'other', 'significant')], grounded_count=1)
+			self.assertEqual(ThrashCircuitState.TRIPPED_LOCKED, ReviewStore.inspect_thrash_state(repo, parent_id=CONV_A)['thrash_circuits'][sk_osc]['state'])
+			sk_reg = ReviewPackageState.scope_key(CONV_B, ISSUE_A, 'design')
+			pr1 = ReviewStore.prepare_package(repo, CONV_B, kind='design', spec_text=SPEC_TEXT + 'G1.\n', issue_url=ISSUE_A)
+			_record_verdict_specs(repo, pr1, CONV_B, result='needs_changes', finding_specs=[('scripts/a.py', 'other', 'significant')], grounded_count=2)
+			pr2 = ReviewStore.prepare_package(repo, CONV_B, kind='design', spec_text=SPEC_TEXT + 'G2.\n', issue_url=ISSUE_A)
+			_record_verdict_specs(repo, pr2, CONV_B, result='needs_changes', finding_specs=[('scripts/b.py', 'other', 'significant')], grounded_count=0)
+			self.assertEqual(ThrashCircuitState.TRIPPED_LOCKED, ReviewStore.inspect_thrash_state(repo, parent_id=CONV_B)['thrash_circuits'][sk_reg]['state'])
+			sk_ceil = ReviewPackageState.scope_key(CONV_A, ISSUE_B, 'design')
+			for step in range(1, 5):
+				pc = ReviewStore.prepare_package(repo, CONV_A, kind='design', spec_text=SPEC_TEXT + f'C{step}.\n', issue_url=ISSUE_B)
+				_record_verdict_specs(repo, pc, CONV_A, result='needs_changes', finding_specs=[(f'scripts/m{step}.py', 'other', 'significant')], grounded_count=2)
+			c_ceil = ReviewStore.inspect_thrash_state(repo, parent_id=CONV_A)['thrash_circuits'][sk_ceil]
+			self.assertEqual((ThrashCircuitState.TRIPPED_LOCKED, 4, 'max_progressing_rejections'), (c_ceil['state'], c_ceil['consecutive_rejections'], c_ceil.get('tripped_reason')))
+			idx_ho = {'thrash_circuits': {sk_ceil: {'state': ThrashCircuitState.HALF_OPEN, 'consecutive_rejections': 0, 'last_signatures': ['scripts/a.py|other|significant'], 'seen_signatures': ['scripts/a.py|other|significant'], 'last_grounded_count': 0}}}
+			snap_ok = VerdictProgressTracker.snapshot({'findings': [{'target': 'scripts/z.py', 'violation_class': 'other', 'severity': 'significant', 'status': 'open'}], 'pattern_checks': [{'outcome': 'grounded', 'participants_verified': True}]})
+			self.assertEqual(ThrashCircuitState.TRIPPED_LOCKED, ThrashCircuitState.record_verdict(idx_ho, sk_ceil, 'needs_changes', review_id='r-ho', package_sha256='d' * 64, verdict_snapshot=snap_ok)['state'])
+	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+	# @used-by :mod:`unittest`
+	def test_progress_aware_circuit_rejects_escalation_tier_regression_high_risk_and_ungrounded_growth(self) -> None:
+		from Df.Harness.Arch.VerdictProgressTracker import VerdictProgressTracker
+		mk_f = lambda t, c, s: {'target': t, 'violation_class': c, 'severity': s, 'status': 'open'}
+		mk_c = lambda ok, risk='low': {'outcome': 'grounded' if ok else 'missing_pattern', 'participants_verified': ok, 'overengineering_risk': risk}
+		prev_sig = VerdictProgressTracker.state_extra({}, VerdictProgressTracker.snapshot({'findings': [mk_f('scripts/a.py', 'pattern_washing', 'significant')], 'pattern_checks': [mk_c(True)]}))
+		snap_esc = VerdictProgressTracker.snapshot({'findings': [mk_f('scripts/a.py', 'pattern_washing', 'critical')], 'pattern_checks': [mk_c(True)]})
+		self.assertFalse(VerdictProgressTracker.has_monotonic_progress(prev_sig, snap_esc))
+		prev_min = VerdictProgressTracker.state_extra({}, VerdictProgressTracker.snapshot({'findings': [mk_f('scripts/a.py', 'other', 'minor'), mk_f('scripts/b.py', 'other', 'minor')], 'pattern_checks': [mk_c(True)]}))
+		snap_crit = VerdictProgressTracker.snapshot({'findings': [mk_f('scripts/c.py', 'other', 'critical')], 'pattern_checks': [mk_c(True)]})
+		self.assertFalse(VerdictProgressTracker.has_monotonic_progress(prev_min, snap_crit))
+		snap_high = VerdictProgressTracker.snapshot({'findings': [mk_f('scripts/b.py', 'other', 'significant')], 'pattern_checks': [mk_c(True, 'high')]})
+		self.assertEqual((0, 1), (snap_high['grounded_count'], snap_high['ungrounded_count']))
+		self.assertFalse(VerdictProgressTracker.has_monotonic_progress(prev_sig, snap_high))
+		snap_ung = VerdictProgressTracker.snapshot({'findings': [mk_f('scripts/b.py', 'other', 'significant')], 'pattern_checks': [mk_c(True), mk_c(False), mk_c(False)]})
+		self.assertFalse(VerdictProgressTracker.has_monotonic_progress(prev_sig, snap_ung))
+		prev_one = VerdictProgressTracker.state_extra({}, VerdictProgressTracker.snapshot({'findings': [mk_f('scripts/a.py', 'missing_pattern', 'significant')], 'pattern_checks': [mk_c(False), mk_c(False)]}))
+		snap_boom = VerdictProgressTracker.snapshot({'findings': [mk_f('scripts/b.py', 'other', 'significant'), mk_f('scripts/c.py', 'other', 'significant'), mk_f('scripts/d.py', 'other', 'significant')], 'pattern_checks': [mk_c(True), mk_c(True)]})
+		self.assertFalse(VerdictProgressTracker.has_monotonic_progress(prev_one, snap_boom))
 if '__main__' == __name__:
 	unittest.main()

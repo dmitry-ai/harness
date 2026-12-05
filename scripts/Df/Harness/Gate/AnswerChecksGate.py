@@ -107,7 +107,8 @@ class AnswerChecksGate:
 			from Df.Harness.Grounding.ProblemReportEvaluator import ProblemReportEvaluator
 			turn = ctx.get('turn')
 			reqs = list(turn.get('requests') or ()) if isinstance(turn, dict) and 'primary' == ctx.get('role') else []
-			chk = ProblemReportEvaluator(ctx.get('root'), turn, ctx.get('value'), ctx.get('response'), requests=reqs, native=ctx.get('native')).evaluate()
+			# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+			chk = ProblemReportEvaluator(ctx.get('root'), turn, ctx.get('value'), ctx.get('response'), requests=reqs, native=ctx.get('native'), blocked_report=bool(ctx.get('blocked_report'))).evaluate()
 			ctx['problem_report_chk'] = chk
 		return [] if (chk or {}).get('verified', True) else list((chk or {}).get('violations') or [])
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
@@ -199,6 +200,7 @@ class AnswerChecksGate:
 	)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.answer_checks.run_answer_gates()`
+	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_04_answer_checks_gate_defers_deferrable_honors_prepared_sha_and_blocks_non_waivable()`

@@ -15,7 +15,10 @@ TESTS = WT_ROOT / 'tests'
 for _p in (SCRIPTS, TESTS):
 	if str(_p) not in sys.path:
 		sys.path.insert(0, str(_p))
+from Df.Harness.Gate.AnswerChecksGate import AnswerChecksGate
 from Df.Harness.Gate.StopChecksGate import StopChecksGate
+from Df.Harness.Grounding.ContinuationBlockerSpecification import ContinuationBlockerSpecification
+from Df.Harness.Grounding.ProblemIssueSpecification import ProblemIssueSpecification
 from Df.Harness.Hook.StopGate import StopGate
 from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
 from agent_tools import blocked_report, completion
@@ -23,6 +26,8 @@ from agent_tools.path_registry import project_paths
 from test_blocked_report_hygiene_and_doc5_m2 import DOC5_HARNESS_BLOCKER
 from test_stop_emergency_capture_and_foreign_sync import _seed_ag_conversation
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
+# @used-by :meth:`BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_admits_documented_prior_conversation_blocker_issue_e2e()`
+# @used-by :meth:`BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_repo_local_evidence_passes_end_to_end_check_and_prepare()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_allows_4track_doc5_with_local_open_parent_issue_and_e2e_prepare()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_rejects_finalized_untracked_missing_cont_and_bad_issues()`
@@ -33,7 +38,21 @@ def _doc5_with_issue(url: str | None) -> str:
 # @used-by :func:`_seed_code_ws()`
 def _git(repo: Path, *args: str) -> None:
 	subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+# @used-by :meth:`BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_admits_documented_prior_conversation_blocker_issue_e2e()`
+# @used-by :meth:`BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
+def _seed_traced_issue(proj: Path, num: int, owner_cid: str) -> str:
+	url = f'https://github.com/acme/demo/issues/{num}'
+	ev_dir = proj / '\ua616/KB/Evidence/GitHub/acme__demo'
+	ev_dir.mkdir(parents=True, exist_ok=True)
+	meta = {'Time': '2026-12-05 03:00:00 UTC+3', 'Issue': url, 'Trace': {'Conversation ID': owner_cid, 'Turn': {'Number': 1, 'Key': f'tk-prior-{num}'}}}
+	body = f"```json\n{json.dumps(meta, ensure_ascii=False, indent='\t')}\n```\n\n## Problem\nActive blocker #{num}.\n"
+	rec = {'body': body, 'html_url': url, 'issue_number': num, 'kind': 'issue', 'number': num, 'repo': 'acme/demo', 'state': 'open', 'title': f'Blocker issue {num}', 'url': url}
+	(ev_dir / f'issue-{num}.json').write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding='utf-8')
+	return url
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
+# @used-by :meth:`BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_admits_documented_prior_conversation_blocker_issue_e2e()`
+# @used-by :meth:`BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_repo_local_evidence_passes_end_to_end_check_and_prepare()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_allows_4track_doc5_with_local_open_parent_issue_and_e2e_prepare()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_rejects_finalized_untracked_missing_cont_and_bad_issues()`
@@ -209,5 +228,77 @@ class BlockedReportCodeWorkspaceTests(unittest.TestCase):
 				self.assertIsNotNone(hit, key)
 				self.assertEqual('continue', hit['decision'])
 				self.assertIn(fragment, hit['reason'])
+	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+	# @used-by :mod:`unittest`
+	def test_continuation_blocked_report_admits_documented_prior_conversation_blocker_issue_e2e(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			proj = _seed_code_ws(base, write_issue=False)
+			conv_a = '11111111-1111-4111-8111-111111111111'
+			conv_b = '22222222-2222-4222-8222-222222222222'
+			url_active = _seed_traced_issue(proj, 10, conv_a)
+			url_done = _seed_traced_issue(proj, 11, conv_a)
+			url_unlisted = _seed_traced_issue(proj, 12, conv_a)
+			cont_md = f'# Continuation Plan\n\n## Active Blocker\n\n1. Primary blocker: [Issue #10]({url_active})\n```text\nhttps://github.com/acme/demo/issues/12\n```\n\n## Completed\n\n- Fixed blocker {url_done}\n'
+			(proj / '\ua616/data/continuation.md').write_text(cont_md, encoding='utf-8')
+			self.assertEqual({url_active.lower()}, ContinuationBlockerSpecification(proj).active_blocker_urls())
+			backend = base / 'ag_backend'
+			_seed_ag_conversation(backend, proj, conv_b, 'Continue steps 375-378', None, status='CASCADE_RUN_STATUS_RUNNING', not_fully_idle=1)
+			fake_if = {'repos': {}, 'verified': False, 'violations': ['EXEC-5 ISSUE-FIRST-GATE: fake.py']}
+			fake_tdd = {'scopes': {}, 'verified': False, 'violations': ['EXEC-2 TDD-RED-GATE: fake.py']}
+			fake_lc = {'verified': False, 'violations': ['EXEC-5 code lifecycle incomplete']}
+			with patch.object(completion, '_issue_first_status', return_value=fake_if), patch.object(completion, '_tdd_status', return_value=fake_tdd), patch.object(completion, '_code_and_issue_lifecycle_status', return_value=fake_lc):
+				chk_ok = completion.check_answer(proj, _doc5_with_issue(url_active), conv_b, platform='antigravity', backend=backend, blocked_report=True)
+				self.assertTrue(chk_ok['valid'], chk_ok)
+				res = completion.prepare(proj, _doc5_with_issue(url_active), conv_b, platform='antigravity', backend=backend, blocked_report=True)
+				self.assertTrue(res['ready'], res)
+				self.assertEqual('blocked_report', res.get('completion_kind'))
+				for bad_url in (url_done, url_unlisted):
+					chk_bad = completion.check_answer(proj, _doc5_with_issue(bad_url), conv_b, platform='antigravity', backend=backend, blocked_report=True)
+					self.assertFalse(chk_bad['valid'], chk_bad)
+					self.assertTrue(any(('FOREIGN_PROBLEM_ISSUE' in str(it.get('message') or '') for it in chk_bad['issues'])), chk_bad['issues'])
+	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+	# @used-by :mod:`unittest`
+	def test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			proj = _seed_code_ws(base, write_issue=False)
+			conv_a = '11111111-1111-4111-8111-111111111111'
+			conv_b = '22222222-2222-4222-8222-222222222222'
+			url_active = _seed_traced_issue(proj, 10, conv_a)
+			url_inline = _seed_traced_issue(proj, 13, conv_a)
+			cont_md = f'# Continuation\n\nBlocker tracked in {url_inline}.\n\n## Active Blocker\n\n- Unresolved {url_active}\n\n## Next Steps\n\n- Keep watching https://github.com/acme/demo/issues/14\n'
+			(proj / '\ua616/data/continuation.md').write_text(cont_md, encoding='utf-8')
+			self.assertEqual({url_active.lower(), url_inline.lower()}, ContinuationBlockerSpecification(proj).active_blocker_urls())
+			self.assertEqual([], ProblemIssueSpecification([{'issue': url_active}], root=proj, schema_mode='problem', conversation_id=conv_b, blocked_report=True).validate())
+			errs_normal = ProblemIssueSpecification([{'issue': url_active}], root=proj, schema_mode='problem', conversation_id=conv_b, blocked_report=False).validate()
+			self.assertTrue(any(('FOREIGN_PROBLEM_ISSUE' in e for e in errs_normal)), errs_normal)
+			errs_mixed = ProblemIssueSpecification([{'issue': url_active}], root=proj, schema_mode='mixed_problem', conversation_id=conv_b, blocked_report=True).validate()
+			self.assertTrue(any(('FOREIGN_PROBLEM_ISSUE' in e for e in errs_mixed)), errs_mixed)
+			lazy_ctx = {'role': 'primary', 'root': proj, 'turn': {'requests': [{'id': 'r1', 'text': 'Continue 375-378'}]}, 'value': {'conversation_id': conv_b}, 'native': {'conversation_id': conv_b}, 'response': _doc5_with_issue(url_active), 'blocked_report': True, 'doc4_errs': [], 'link_errs': [], 'prob_errs': [], 'source_errs': [], 'lang_errs': [], 'exec5_chk': {'verified': True}, 'http_chk': {'verified': True}, 'comp_chk': {'verified': True}, 'evicted_cited': [], 'del_chk': {'verified': True}, 'issue_first_chk': {'verified': True}, 'lifecycle_chk': {'verified': True}, 'tdd_chk': {'verified': True}, 'wf_errs': []}
+			_, lazy_checks = AnswerChecksGate().run(lazy_ctx)
+			self.assertTrue(lazy_checks['problem_report'])
+	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+	# @used-by :mod:`unittest`
+	def test_continuation_blocker_specification_scopes_latest_h1_and_excludes_archived_russian_and_h1_leak(self) -> None:
+		text = (
+			'  # Continuation Blocker Plan (Step 382)\n\n'
+			'  ## Active Blocker\n\n'
+			'- Current: https://github.com/acme/demo/issues/10\n\n'
+			'## Notes\n\n'
+			'- Unrelated ref https://github.com/acme/demo/issues/20\n\n'
+			'## Archived Blockers\n\n'
+			'- Old blocker https://github.com/acme/demo/issues/21\n\n'
+			'## Архивные блокеры\n\n'
+			'- Старый блокер https://github.com/acme/demo/issues/22\n\n'
+			'## Закрытые блокеры\n\n'
+			'- Закрыто https://github.com/acme/demo/issues/23\n\n'
+			'## Следующие шаги\n\n'
+			'- Ошибка в плане https://github.com/acme/demo/issues/24\n\n'
+			'# Continuation Plan (Step 379 Historical)\n\n'
+			'## Active Blocker\n\n'
+			'- Historical blocker https://github.com/acme/demo/issues/25\n'
+		)
+		self.assertEqual({'https://github.com/acme/demo/issues/10'}, ContinuationBlockerSpecification.extract_from_text(text))
 if '__main__' == __name__:
 	unittest.main()
