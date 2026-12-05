@@ -59,6 +59,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Arch.Catalog.Catalog.__candidate_pattern_keys()`
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__dotted_candidates()`
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__is_dotted_python_target()`
+	# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__circuit_matches()`
 	# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__merge_modules()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__normalize_arg_token()`
 	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.__check_serp()`

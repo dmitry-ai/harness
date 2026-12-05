@@ -49,11 +49,13 @@ class Enforcement:
 		return os.environ.get('ANTIGRAVITY_CONVERSATION_ID') or os.environ.get('CODEX_THREAD_ID') or None
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# 2026-12-05 "Allow cross-conversation code_diff remediation writes in FindingScopeSpecification": https://github.com/dmitry-ai/harness/issues/550
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	@staticmethod
 	def __evaluate_write_against_index(rel: str, new_text: str, trig: dict[str, Any], index: dict[str, Any], conversation_id: str | None, *, repo_root: Path | None=None) -> str | None:
 		owners = Enforcement.__index_owners(index)
-		open_f = sorted((f for f in Enforcement.blocking_findings(index) if FindingScopeSpecification.applies_to_write(f, conversation_id, rel, bool(trig['triggered']), owners, repo_root=repo_root)), key=lambda f: not FindingScopeSpecification.target_matches(f.get('target'), rel))
+		circuits = index.get('thrash_circuits')
+		open_f = sorted((f for f in Enforcement.blocking_findings(index) if FindingScopeSpecification.applies_to_write(f, conversation_id, rel, bool(trig['triggered']), owners, repo_root=repo_root, thrash_circuits=circuits)), key=lambda f: not FindingScopeSpecification.target_matches(f.get('target'), rel))
 		if open_f:
 			fid, desc = (open_f[0].get('id'), open_f[0].get('description'))
 			r: str | None = f'ARCH-AUDIT-GATE: Open arch-auditor finding {fid} blocks editing "{rel}": {desc}. Resolve and record an approved arch-auditor verdict.'
@@ -250,6 +252,7 @@ class Enforcement:
 	# @used-by :func:`agent_tools.arch.enforcement.evaluate_pre_tool_use_arch_audit()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
+	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_cross_conversation_tripped_code_diff_remediation_in_same_worktree()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_pre_tool_use_scopes_findings_by_conversation_and_target()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_ambiguous_basename_zero_files_and_suffixes()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_case_insensitive_module_matching_and_basename_coverage()`
@@ -318,6 +321,7 @@ class Enforcement:
 	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
+	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_cross_conversation_tripped_code_diff_remediation_in_same_worktree()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_verify_staged_scopes_findings_by_conversation_and_staged_target()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_full_lifecycle_through_pretool_commit_and_stop_gate()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`

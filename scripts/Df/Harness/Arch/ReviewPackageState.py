@@ -223,6 +223,7 @@ class ReviewPackageState:
 		return state
 	# @used-by :func:`test_arch_finding_supersession.reset_thrash()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
+	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__is_continuation_remediating()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__register_package_index()`
 	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.__package_locked_scope()`
 	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.__validate_active_dispatches()`
