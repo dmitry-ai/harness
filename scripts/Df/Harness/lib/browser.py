@@ -35,6 +35,31 @@ _NAVIGATE = frozenset({'Page.navigate', 'Page.reload', 'Page.navigateToHistoryEn
 _NEVER = frozenset({'Browser.close', 'Target.createTarget', 'Target.disposeBrowserContext', 'Target.createBrowserContext', 'Target.attachToTarget', 'Target.sendMessageToTarget', 'Browser.crash', 'Page.crash'})
 _READ = frozenset({'DOM.getDocument', 'DOM.getOuterHTML', 'DOM.describeNode', 'DOM.querySelector', 'DOM.querySelectorAll', 'DOM.getAttributes', 'DOM.getBoxModel', 'Page.getFrameTree', 'Page.getLayoutMetrics', 'Page.getResourceTree', 'Page.getNavigationHistory', 'Network.getResponseBody', 'Runtime.getProperties', 'Accessibility.getFullAXTree', 'Accessibility.getPartialAXTree', 'Browser.getWindowForTarget'})
 _STATIC_OPS = {**{m: 'forbidden' for m in _NEVER}, **{m: 'read' for m in _READ}, 'Page.captureScreenshot': 'screenshot', **{m: 'navigate' for m in _NAVIGATE}, **{m: 'close' for m in _CLOSE}}
+# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+# @used-by :func:`_validate_selector_context()`
+# @used-by :func:`dfh_validate_profile_selector_args()`
+def _norm_selector_str(name: str, value, *, canon_default: bool=False) -> str | None:
+	r: str | None = None
+	if None is not value:
+		if not isinstance(value, str) or not value.strip():
+			raise ValueError(f'{name} must be a non-empty string')
+		s = value.strip()
+		r = 'Default' if canon_default and 'default' == s.casefold() else s
+	return r
+# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+# @used-by :func:`dfh_validate_profile_selector_args()`
+def _validate_selector_context(context, norm_profile: str | None, norm_ctx: str | None) -> None:
+	if None is not context:
+		if not isinstance(context, dict):
+			raise ValueError('context must be a dict')
+		if 'chrome_profile' in context and None is not context['chrome_profile']:
+			c_prof = _norm_selector_str('context.chrome_profile', context['chrome_profile'], canon_default=True)
+			if None is norm_profile or c_prof != norm_profile:
+				raise ValueError('context.chrome_profile must match explicit chrome_profile selector')
+		if 'browser_context_id' in context and None is not context['browser_context_id']:
+			c_ctx = _norm_selector_str('context.browser_context_id', context['browser_context_id'])
+			if None is norm_ctx or c_ctx != norm_ctx:
+				raise ValueError('context.browser_context_id must match explicit browser_context_id selector')
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__check_additional_args()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__check_cmdline()`
@@ -200,6 +225,8 @@ def dfh_profile(session, config):
 	if not isinstance(path, str) or not path.strip() or (not isinstance(argument, str)) or (not argument.startswith('--')):
 		raise ValueError('Session needs a profile path/reference and its observable command-line argument')
 	return (path, argument)
+# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__require_secondary_context()`
+# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__verify_created_auth_context()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__check_context_isolation()`
 # @used-by :meth:`Df.Harness.Text.Browser.TabCreator.TabCreator.__wait_target_id()`
 # @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__resolve_target()`
@@ -305,3 +332,23 @@ def dfh_transport(config, override):
 			return json.loads(result.stdout)
 		r = call
 	return r
+# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__init__()`
+# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__init__()`
+# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__run_checks()`
+# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_01_selector_validation_and_collision_resistant_sentinel_coords()`
+def dfh_validate_profile_selector_args(*, chrome_profile=None, profile_directory=None, browser_context_id=None, allow_secondary_profile=None, allow_target_mutation=None, context=None) -> dict:
+	if None is not allow_secondary_profile and (not isinstance(allow_secondary_profile, bool)):
+		raise ValueError('allow_secondary_profile must be a boolean')
+	if None is not allow_target_mutation and (not isinstance(allow_target_mutation, bool)):
+		raise ValueError('allow_target_mutation must be a boolean')
+	cp = _norm_selector_str('chrome_profile', chrome_profile, canon_default=True)
+	pd = _norm_selector_str('profile_directory', profile_directory, canon_default=True)
+	bctx = _norm_selector_str('browser_context_id', browser_context_id)
+	if cp and pd and cp != pd:
+		raise ValueError('chrome_profile and profile_directory conflict')
+	norm_profile = cp or pd
+	if 'Default' == norm_profile and True is allow_secondary_profile:
+		raise ValueError('Canonical Default profile conflicts with allow_secondary_profile=True')
+	_validate_selector_context(context, norm_profile, bctx)
+	return {'chrome_profile': norm_profile, 'browser_context_id': bctx, 'allow_secondary_profile': allow_secondary_profile, 'allow_target_mutation': allow_target_mutation}

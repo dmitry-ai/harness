@@ -6,11 +6,14 @@ import subprocess
 from urllib.error import URLError
 from urllib.parse import urlsplit
 from Df.Harness.Text.Browser.CdpSession import CdpSession
-from Df.Harness.lib.browser import dfh_argument_values, dfh_checked_ws, dfh_discover_cdp_browser, dfh_endpoint, dfh_endpoint_with_meta, dfh_http_json, dfh_normal_path, dfh_probe_cdp_arguments, dfh_profile, dfh_query_target_infos, dfh_session, dfh_transport
+# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+from Df.Harness.Text.Browser.ProfileTargetResolver import ProfileTargetResolver
+from Df.Harness.lib.browser import dfh_argument_values, dfh_checked_ws, dfh_discover_cdp_browser, dfh_endpoint, dfh_endpoint_with_meta, dfh_http_json, dfh_normal_path, dfh_probe_cdp_arguments, dfh_profile, dfh_query_target_infos, dfh_session, dfh_transport, dfh_validate_profile_selector_args
 from agent_tools.runtime import settings
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class PreflightChecker:
 	# @used-by :func:`agent_tools.text_browser.preflight()`
+	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__verify_default_for_secondary()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.check()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__check()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__refresh_owned()`
@@ -18,6 +21,9 @@ class PreflightChecker:
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_02_non_circular_anchor_bootstrap_and_explicit_profile_resolution()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_03_cmdline_only_session_retains_verified_status_with_selector()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
 	def __init__(self, spec, *, config=None, http_get=None, cdp_call=None, require_target=True, cdp_session=None):
 		self.__spec = spec
 		self.__config = settings() if None is config else config
@@ -73,20 +79,23 @@ class PreflightChecker:
 			if not needs_iso:
 				report['issues'].append('Profile cannot be verified: ' + str(exc))
 		return r
-	# @used-by :meth:`PreflightChecker.__run_checks()`
-	def __check_context_isolation(self, prof_cfg: dict, browser_ws: str, targets: list, endpoint: str, used_active_port: bool, active_ws_path: str | None, cmdline_exc, report: dict) -> list:
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+	# @used-by :meth:`PreflightChecker.__resolve_target_infos()`
+	def __check_context_isolation(self, prof_cfg: dict, browser_ws: str, targets: list, endpoint: str, used_active_port: bool, active_ws_path: str | None, cmdline_exc, needs_iso: bool, selectors: dict, report: dict) -> list:
 		r = []
-		if None is not cmdline_exc and used_active_port and active_ws_path and (urlsplit(browser_ws).path != active_ws_path):
+		if needs_iso and None is not cmdline_exc and used_active_port and active_ws_path and (urlsplit(browser_ws).path != active_ws_path):
 			report['profile']['status'] = 'mismatch'
 			report['issues'].append('DevToolsActivePort websocket path does not match discovered browser endpoint')
 		else:
-			if 'verified' == report['profile']['status']:
+			if needs_iso and 'verified' == report['profile']['status']:
 				report['profile']['status'] = 'unknown'
 			with self.__mux(browser_ws) as mux:
 				r = dfh_query_target_infos(mux, targets)
-				self.__verify_context_anchor(prof_cfg, r, targets, endpoint, mux, report)
-				if 'verified' == report['profile']['status'] and None is not cmdline_exc and used_active_port:
-					report['profile']['devtools_active_port_verified'] = True
+				if needs_iso:
+					self.__verify_context_anchor(prof_cfg, r, targets, endpoint, mux, report)
+					if 'verified' == report['profile']['status'] and None is not cmdline_exc and used_active_port:
+						report['profile']['devtools_active_port_verified'] = True
+				ProfileTargetResolver.resolve(self.__spec, selectors, prof_cfg, r, needs_iso, lambda o, c: self.__matching_sentinel_contexts(o, c, r, targets, endpoint, mux), report)
 		return r
 	# @used-by :meth:`PreflightChecker.__verify_context_anchor()`
 	def __check_extension_anchor(self, ext_id: str, target_infos: list, report: dict) -> bool:
@@ -107,13 +116,7 @@ class PreflightChecker:
 	# @used-by :meth:`PreflightChecker.__verify_context_anchor()`
 	def __check_sentinel_origin(self, sentinel_origin: str, sentinel_cookie: str, target_infos: list, targets: list, endpoint: str, cdp_sess, report: dict) -> bool:
 		origin = sentinel_origin.strip().rstrip('/')
-		ws_by_id = {t.get('id'): t.get('webSocketDebuggerUrl') for t in (targets or []) if isinstance(t, dict) and t.get('id') and t.get('webSocketDebuggerUrl')}
-		by_ctx: dict[str, list[str]] = {}
-		for t in target_infos:
-			tid, ctx = (t.get('targetId') or t.get('id'), t.get('browserContextId'))
-			if 'page' == t.get('type') and isinstance(tid, str) and tid and isinstance(ctx, str) and ctx and (not str(t.get('url') or '').startswith('devtools://')):
-				by_ctx.setdefault(ctx, []).append(tid)
-		matched = {ctx_id for ctx_id, page_ids in by_ctx.items() if self.__probe_context_pages(origin, sentinel_cookie, page_ids, ws_by_id, endpoint, cdp_sess)}
+		matched = self.__matching_sentinel_contexts(origin, sentinel_cookie, target_infos, targets, endpoint, cdp_sess)
 		if 1 < len(matched):
 			report['profile']['status'] = 'mismatch'
 			report['issues'].append('Sentinel origin marker found in multiple browser contexts')
@@ -125,7 +128,7 @@ class PreflightChecker:
 			r = False
 		return r
 	# @used-by :meth:`PreflightChecker.__run_checks()`
-	def __check_target(self, session: dict, targets: list, target_infos: list, endpoint: str, report: dict) -> None:
+	def __check_target(self, session: dict, targets: list, target_infos: list, endpoint: str, selectors: dict, report: dict) -> None:
 		identifier = self.__spec.get('target_id')
 		matches = [item for item in targets if isinstance(item, dict) and item.get('id') == identifier]
 		if not self.__require_target and (not isinstance(identifier, str) or not identifier):
@@ -136,7 +139,23 @@ class PreflightChecker:
 			target, patterns = (matches[0], session.get('target_url_patterns', []))
 			report['target'] = {key: target.get(key) for key in ('id', 'type', 'url', 'title')}
 			report['target']['status'] = 'mismatch'
-			self.__validate_target_fields(target, patterns, identifier, target_infos, endpoint, report)
+			self.__validate_target_fields(target, patterns, identifier, target_infos, endpoint, selectors, report)
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+	# @used-by :meth:`PreflightChecker.__validate_target_fields()`
+	@staticmethod
+	def __check_target_profile_match(actual_ctx: str | None, selectors: dict, report: dict) -> None:
+		tp = report.get('target_profile') or {}
+		tp_ctx = tp.get('browser_context_id')
+		explicit = bool(selectors['chrome_profile'] or selectors['browser_context_id'])
+		if explicit and (None is tp_ctx or actual_ctx != tp_ctx):
+			report['target']['status'] = 'mismatch'
+			report['issues'].append('Selected target browserContextId does not match resolved target_profile')
+		elif True is selectors['allow_target_mutation']:
+			ctx_bad = None is not tp_ctx and actual_ctx != tp_ctx
+			sec_bad = True is report['target'].get('secondary_profile') and True is not tp.get('secondary_profile')
+			if ctx_bad or sec_bad:
+				report['target']['status'] = 'mismatch'
+				report['issues'].append('Target mutation requires matching explicit profile selection')
 	# @used-by :meth:`PreflightChecker.__run_checks()`
 	def __discover(self, session: dict, get):
 		endpoint, active_ws_path, used_active_port = dfh_endpoint_with_meta(session)
@@ -150,6 +169,18 @@ class PreflightChecker:
 			active_ws_path, used_active_port = (None, False)
 			version, targets, browser_ws = dfh_discover_cdp_browser(endpoint, get)
 		return (endpoint, active_ws_path, used_active_port, version, targets, browser_ws)
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+	# @used-by :meth:`PreflightChecker.__check_context_isolation()`
+	# @used-by :meth:`PreflightChecker.__check_sentinel_origin()`
+	def __matching_sentinel_contexts(self, origin: str, sentinel_cookie: str, target_infos: list, targets: list, endpoint: str, cdp_sess) -> set[str]:
+		norm_origin = origin.strip().rstrip('/')
+		ws_by_id = {t.get('id'): t.get('webSocketDebuggerUrl') for t in (targets or []) if isinstance(t, dict) and t.get('id') and t.get('webSocketDebuggerUrl')}
+		by_ctx: dict[str, list[str]] = {}
+		for t in target_infos:
+			tid, ctx = (t.get('targetId') or t.get('id'), t.get('browserContextId'))
+			if 'page' == t.get('type') and isinstance(tid, str) and tid and isinstance(ctx, str) and ctx and (not str(t.get('url') or '').startswith('devtools://')):
+				by_ctx.setdefault(ctx, []).append(tid)
+		return {ctx_id for ctx_id, page_ids in by_ctx.items() if self.__probe_context_pages(norm_origin, sentinel_cookie, page_ids, ws_by_id, endpoint, cdp_sess)}
 	# @used-by :meth:`PreflightChecker.__check_context_isolation()`
 	@contextmanager
 	def __mux(self, browser_ws: str):
@@ -178,7 +209,7 @@ class PreflightChecker:
 			report['account'].update(observed=value, status='unknown' if not isinstance(value, str) or not value else 'verified' if value == account['expected'] else 'mismatch', evidence_method='Runtime.evaluate(throwOnSideEffect:true)', limitation='This establishes only the configured application account marker, not server authorization internals')
 		except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
 			report['issues'].append('Account cannot be verified: ' + str(exc))
-	# @used-by :meth:`PreflightChecker.__check_sentinel_origin()`
+	# @used-by :meth:`PreflightChecker.__matching_sentinel_contexts()`
 	def __probe_context_pages(self, origin: str, sentinel_cookie: str, page_ids: list[str], ws_by_id: dict, endpoint: str, cdp_sess) -> bool:
 		r = False
 		for pid in page_ids:
@@ -205,8 +236,20 @@ class PreflightChecker:
 			if sid:
 				cdp_sess.detach_target(sid)
 		return r
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+	# @used-by :meth:`PreflightChecker.__run_checks()`
+	def __resolve_target_infos(self, prof_cfg: dict, browser_ws: str, targets: list, endpoint: str, used_active_port: bool, active_ws_path: str | None, cmdline_exc, needs_iso: bool, selectors: dict, report: dict) -> list:
+		has_sel = bool(selectors['chrome_profile'] or selectors['browser_context_id'] or selectors['allow_secondary_profile'])
+		if (needs_iso or has_sel) and 'mismatch' != report['profile']['status']:
+			r = self.__check_context_isolation(prof_cfg, browser_ws, targets, endpoint, used_active_port, active_ws_path, cmdline_exc, needs_iso, selectors, report)
+		else:
+			report['target_profile'] = {'chrome_profile': 'Default', 'browser_context_id': None, 'secondary_profile': None, 'selector_source': 'default'}
+			r = []
+		return r
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`PreflightChecker.check()`
 	def __run_checks(self, report: dict) -> None:
+		selectors = dfh_validate_profile_selector_args(chrome_profile=self.__spec.get('chrome_profile'), profile_directory=self.__spec.get('profile_directory'), browser_context_id=self.__spec.get('browser_context_id'), allow_secondary_profile=self.__spec.get('allow_secondary_profile'), allow_target_mutation=self.__spec.get('allow_target_mutation'))
 		session = dfh_session(self.__spec, self.__config)
 		report['surface'] = session['surface']
 		endpoint, active_ws_path, used_active_port, version, targets, browser_ws = self.__discover(session, self.__http_get or dfh_http_json)
@@ -217,8 +260,8 @@ class PreflightChecker:
 		needs_iso = bool(prof_cfg.get('extension_id') or prof_cfg.get('sentinel_origin'))
 		report['profile'].update(expected=expected, argument=argument)
 		cmdline_exc = self.__check_cmdline(browser_ws, call, expected, argument, prof_cfg, needs_iso, report)
-		target_infos = self.__check_context_isolation(prof_cfg, browser_ws, targets, endpoint, used_active_port, active_ws_path, cmdline_exc, report) if needs_iso and 'mismatch' != report['profile']['status'] else []
-		self.__check_target(session, targets, target_infos, endpoint, report)
+		target_infos = self.__resolve_target_infos(prof_cfg, browser_ws, targets, endpoint, used_active_port, active_ws_path, cmdline_exc, needs_iso, selectors, report)
+		self.__check_target(session, targets, target_infos, endpoint, selectors, report)
 		self.__check_account(session, call, report)
 		target_ok = 'verified' == report['target']['status'] if self.__require_target else report['target']['status'] in ('verified', 'omitted')
 		report['valid'] = 'verified' == report['profile']['status'] and target_ok and (not report['issues'])
@@ -236,20 +279,19 @@ class PreflightChecker:
 			r = None
 		return r
 	# 2026-12-05 "Implement read-only access to secondary-profile tabs with Default-only creation": https://github.com/dmitry-ai/harness/issues/539
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`PreflightChecker.__check_target()`
-	def __validate_target_fields(self, target: dict, patterns: list, identifier: str, target_infos: list, endpoint: str, report: dict) -> None:
+	def __validate_target_fields(self, target: dict, patterns: list, identifier: str, target_infos: list, endpoint: str, selectors: dict, report: dict) -> None:
 		err = self.__target_error(target, patterns)
 		if None is not err:
 			report['issues'].append(err)
 		else:
-			verified_ctx = report['profile'].get('browser_context_id')
-			actual_ctx = None
-			if verified_ctx:
-				t_info = next((ti for ti in target_infos if (ti.get('targetId') or ti.get('id')) == identifier), None)
-				actual_ctx = (t_info or {}).get('browserContextId') or target.get('browserContextId')
-			self.__verify_target_ws(target, endpoint, actual_ctx if verified_ctx else None, report)
-			if verified_ctx:
-				report['target']['secondary_profile'] = actual_ctx != verified_ctx
+			default_ctx = report['profile'].get('browser_context_id')
+			t_info = next((ti for ti in target_infos if (ti.get('targetId') or ti.get('id')) == identifier), None)
+			actual_ctx = (t_info or {}).get('browserContextId') or target.get('browserContextId')
+			self.__verify_target_ws(target, endpoint, actual_ctx, report)
+			report['target']['secondary_profile'] = (actual_ctx != default_ctx) if default_ctx else None
+			PreflightChecker.__check_target_profile_match(actual_ctx, selectors, report)
 	# @used-by :meth:`PreflightChecker.__check_context_isolation()`
 	def __verify_context_anchor(self, prof_cfg: dict, target_infos: list, targets: list, endpoint: str, cdp_sess, report: dict) -> None:
 		ext_id = prof_cfg.get('extension_id')
@@ -268,6 +310,7 @@ class PreflightChecker:
 		extra = {'browser_context_id': actual_ctx} if None is not actual_ctx else {}
 		report['target'].update(status='verified', websocket_url=target_ws, **extra)
 	# @used-by :func:`agent_tools.text_browser.preflight()`
+	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__verify_default_for_secondary()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.check()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__check()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__refresh_owned()`
@@ -275,6 +318,9 @@ class PreflightChecker:
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_02_non_circular_anchor_bootstrap_and_explicit_profile_resolution()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_03_cmdline_only_session_retains_verified_status_with_selector()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
 	def check(self) -> dict:
 		report = {'schema_version': 1, 'session_id': self.__spec.get('session_id'), 'valid': False, 'profile': {'status': 'unknown'}, 'target': {'status': 'unknown'}, 'account': {'status': 'unknown'}, 'issues': [], 'independent_http_allowed': True, 'limitation': 'Cooperative check of the configured live CDP endpoint; it does not prove server internals, model reading, or ownership of external calls'}
 		try:

@@ -9,14 +9,18 @@ from Df.Harness.Text.Browser.GuardedCdp import GuardedCdp as GuardedCDP
 from Df.Harness.Text.Browser.HeadlessDomCollector import HeadlessDomCollector
 from Df.Harness.Text.Browser.HeadlessShell import HeadlessShell as ManagedHeadlessShell
 from Df.Harness.Text.Browser.PreflightChecker import PreflightChecker
-from Df.Harness.lib.browser import DOM_CAPTURE_EXPR, MINIMAL_DOM_CAPTURE_EXPR, READ_ONLY_CDP_EXPRESSIONS, UPWORK_PAGE_STATE_EXPR, USER_AGENT_EXPR, dfh_argument_values as _argument_values, dfh_checked_ws as _checked_ws, dfh_discover_cdp_browser as discover_cdp_browser, dfh_endpoint as _endpoint, dfh_endpoint_lock as _endpoint_lock, dfh_endpoint_with_meta as _endpoint_with_meta, dfh_headless_mcp_args as headless_mcp_args, dfh_http_json as _http_json, dfh_node_binary as _node_binary, dfh_normal_path as _normal_path, dfh_operation as operation, dfh_probe_cdp_arguments as probe_cdp_arguments, dfh_profile as _profile, dfh_query_target_infos as _query_target_infos, dfh_read_active_port_file as _read_active_port_file, dfh_resolve_cdp_port as resolve_cdp_port, dfh_resolve_headless_shell as resolve_headless_shell, dfh_save_cdp_identity as save_cdp_identity, dfh_session as _session, dfh_transport as _transport
+# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+from Df.Harness.Text.Browser.ProfileTargetResolver import ProfileTargetResolver
+from Df.Harness.lib.browser import DOM_CAPTURE_EXPR, MINIMAL_DOM_CAPTURE_EXPR, READ_ONLY_CDP_EXPRESSIONS, UPWORK_PAGE_STATE_EXPR, USER_AGENT_EXPR, dfh_argument_values as _argument_values, dfh_checked_ws as _checked_ws, dfh_discover_cdp_browser as discover_cdp_browser, dfh_endpoint as _endpoint, dfh_endpoint_lock as _endpoint_lock, dfh_endpoint_with_meta as _endpoint_with_meta, dfh_headless_mcp_args as headless_mcp_args, dfh_http_json as _http_json, dfh_node_binary as _node_binary, dfh_normal_path as _normal_path, dfh_operation as operation, dfh_probe_cdp_arguments as probe_cdp_arguments, dfh_profile as _profile, dfh_query_target_infos as _query_target_infos, dfh_read_active_port_file as _read_active_port_file, dfh_resolve_cdp_port as resolve_cdp_port, dfh_resolve_headless_shell as resolve_headless_shell, dfh_save_cdp_identity as save_cdp_identity, dfh_session as _session, dfh_transport as _transport, dfh_validate_profile_selector_args as validate_profile_selector_args
 _DOM_CAPTURE_EXPR = DOM_CAPTURE_EXPR
 # @used-by unused
 def _poll_dom_on_session(cdp_sess, session_id, timeout, *, single_pass=False):
 	return DomPoller(cdp_sess, session_id, timeout, single_pass=single_pass).poll()
+# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_browser_anchor()`
-def browser_anchor_status(*, session_id=None, init_sentinel_tab=None, config=None, http_get=None, cdp_call=None):
-	return AnchorStatusChecker(session_id=session_id, init_sentinel_tab=init_sentinel_tab, config=config, http_get=http_get, cdp_call=cdp_call).check()
+# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_06_browser_anchor_cli_accepts_chrome_profile_flag()`
+def browser_anchor_status(*, session_id=None, chrome_profile=None, init_sentinel_tab=None, config=None, http_get=None, cdp_call=None):
+	return AnchorStatusChecker(session_id=session_id, chrome_profile=chrome_profile, init_sentinel_tab=init_sentinel_tab, config=config, http_get=http_get, cdp_call=cdp_call).check()
 # @used-by :mod:`agent_tools.text_browser`
 def collect_cdp_dom(root, url, *, cdp_port=None, session_id=None, timeout=15, config=None, http_get=None, cdp_call=None, headless_shell=None):
 	return CdpDomCollector(root, url, cdp_port=cdp_port, session_id=session_id, timeout=timeout, config=config, http_get=http_get, cdp_call=cdp_call, headless_shell=headless_shell).collect()

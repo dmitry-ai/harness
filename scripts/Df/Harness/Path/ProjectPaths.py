@@ -615,6 +615,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_evidence_unification`
 	# @used-by :mod:`test_executor_metadata`
 	# @used-by :mod:`test_experiments`
+	# @used-by :mod:`test_explicit_chrome_profile`
 	# @used-by :mod:`test_failfast_and_schedule_gate`
 	# @used-by :mod:`test_falsifier_and_schedule_subagent_gate_m8`
 	# @used-by :mod:`test_falsifier_default_send_message_and_schedule_m8`

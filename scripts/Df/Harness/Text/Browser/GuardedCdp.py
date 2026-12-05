@@ -11,7 +11,8 @@ from Df.Harness.Text.Browser.DomPoller import DomPoller
 from Df.Harness.Text.Browser.PreflightChecker import PreflightChecker
 from Df.Harness.Text.Browser.TabCreator import TabCreator
 from Df.Harness.Text.Browser.TabRemover import TabRemover
-from Df.Harness.lib.browser import dfh_checked_ws, dfh_endpoint, dfh_endpoint_lock, dfh_http_json, dfh_operation, dfh_save_cdp_identity, dfh_session, dfh_transport
+# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+from Df.Harness.lib.browser import dfh_checked_ws, dfh_endpoint, dfh_endpoint_lock, dfh_http_json, dfh_operation, dfh_query_target_infos, dfh_save_cdp_identity, dfh_session, dfh_transport, dfh_validate_profile_selector_args
 from agent_tools.runtime import settings
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class GuardedCdp:
@@ -23,6 +24,9 @@ class GuardedCdp:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_dom_capturer_and_network_link_checker_fetch()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cross_wave.DfHarnessS11Wave2CCrossWaveTests.test_link_audit_accepts_wave2c_call_sites_and_guarded_cdp_class_seam()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
 	# @used-by :meth:`test_secondary_profile_read.SecondaryProfileReadTests.__guard()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.guard()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
@@ -32,6 +36,8 @@ class GuardedCdp:
 		self.root = Path(root).resolve()
 		if not self.root.is_dir():
 			raise ValueError('Project root is not a directory')
+		# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+		dfh_validate_profile_selector_args(chrome_profile=spec.get('chrome_profile'), profile_directory=spec.get('profile_directory'), browser_context_id=spec.get('browser_context_id'), allow_secondary_profile=spec.get('allow_secondary_profile'), allow_target_mutation=spec.get('allow_target_mutation'))
 		self.config = settings() if None is config else deepcopy(config)
 		self.spec = deepcopy(spec)
 		self.session = dfh_session(spec, self.config)
@@ -56,20 +62,23 @@ class GuardedCdp:
 		if not report['valid']:
 			raise PermissionError('; '.join(report['issues']) or 'CDP profile/target is unknown')
 		return report
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	def __create_auth_target(self, mux, report: dict, url: str) -> tuple[str, object, str]:
-		verified_ctx, anchor_tid = (report['profile'].get('browser_context_id'), report['profile'].get('anchor_target_id'))
-		create_params = {'url': url, 'background': True, 'hidden': True, **({'browserContextId': verified_ctx} if verified_ctx else {})}
+		tp = report.get('target_profile') or {}
+		eff_ctx, allow_m2a = (tp.get('browser_context_id'), False is tp.get('secondary_profile'))
+		anchor_tid = report['profile'].get('anchor_target_id') if allow_m2a else None
+		create_params = {'url': url, 'background': True, 'hidden': True, **({'browserContextId': eff_ctx} if eff_ctx else {})}
 		ext_tab_id, target_mode = (None, 'hidden_session_target')
 		try:
 			res = mux.send('Target.createTarget', create_params)
 			target_id = res.get('targetId') if isinstance(res, dict) else None
 		except RuntimeError as exc:
-			if not verified_ctx:
+			if not eff_ctx:
 				raise
 			if not anchor_tid:
-				raise PermissionError('Primary Chrome profile Default is verified via M-2B, but a secondary Chrome profile window was focused last; focus a Default window or load code/browser_extension (M-2A) in Default') from exc
-			target_id, ext_tab_id = self.__broker_create_tab(mux, anchor_tid, verified_ctx, url, report['endpoint'])
+				raise PermissionError('Target profile cannot create a tab while another Chrome profile window is focused without M-2A anchor extension in Default') from exc
+			target_id, ext_tab_id = self.__broker_create_tab(mux, anchor_tid, eff_ctx, url, report['endpoint'])
 			target_mode = 'm2a_extension_background_tab'
 		if not isinstance(target_id, str) or not target_id:
 			raise RuntimeError('Browser did not return a created target ID for authenticated capture')
@@ -82,20 +91,23 @@ class GuardedCdp:
 		if verified_ctx:
 			r['browserContextId'] = verified_ctx
 		return r
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`GuardedCdp.create_target()`
 	def __create_target_id(self, report: dict, url: str, background: bool, hidden: bool) -> tuple[str, object]:
-		browser_ws, verified_ctx, anchor_tid = (report['browser']['websocket_url'], report['profile'].get('browser_context_id'), report['profile'].get('anchor_target_id'))
+		tp = report.get('target_profile') or {}
+		browser_ws, eff_ctx = (report['browser']['websocket_url'], tp.get('browser_context_id'))
+		anchor_tid = report['profile'].get('anchor_target_id') if False is tp.get('secondary_profile') else None
 		ext_tab_id = None
 		try:
-			result = self.call_native(browser_ws, 'Target.createTarget', self.__create_params(url, background, hidden, verified_ctx))
+			result = self.call_native(browser_ws, 'Target.createTarget', self.__create_params(url, background, hidden, eff_ctx))
 			identifier = result.get('targetId') if isinstance(result, dict) else None
 		except RuntimeError as exc:
-			if not verified_ctx:
+			if not eff_ctx:
 				raise
 			if not anchor_tid or (not background and (not hidden)):
-				raise PermissionError('Cannot create tab in primary profile Default while another Chrome profile is focused without M-2A anchor extension loaded') from exc
+				raise PermissionError('Cannot create tab in target profile while another Chrome profile is focused without M-2A anchor extension in Default') from exc
 			with CdpSession(browser_ws, self.config, cdp_call=self.__cdp_override) as mux:
-				identifier, ext_tab_id = self.__broker_create_tab(mux, anchor_tid, verified_ctx, url, report['endpoint'])
+				identifier, ext_tab_id = self.__broker_create_tab(mux, anchor_tid, eff_ctx, url, report['endpoint'])
 		if not isinstance(identifier, str) or not identifier or identifier == report['target'].get('id'):
 			raise RuntimeError('Browser did not return a distinct created target ID; no ownership is assigned')
 		return (identifier, ext_tab_id)
@@ -151,20 +163,42 @@ class GuardedCdp:
 			raise ValueError('A valid HTTP(S) URL is required for CDP DOM collection')
 		if not any((fnmatchcase(url, pattern) for pattern in self.session.get('target_url_patterns', []))):
 			raise PermissionError('Target URL is outside the authorized session patterns')
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`GuardedCdp.call()`
-	def __validate_call(self, method: str, params: dict, op: str, target: dict, browser: dict, owned: dict | None) -> None:
+	def __validate_call(self, method: str, params: dict, op: str, target: dict, browser: dict, owned: dict | None, target_profile: dict) -> None:
 		if op in ('navigate', 'write', 'close'):
-			if 'browser' != self.session['surface'] or not owned:
-				raise PermissionError('Existing user/app targets permit only authorized reads and screenshots')
-			if owned['browser'] != browser['websocket_url'] or owned['url'] != target['url']:
-				raise PermissionError('Owned target changed outside this guard; inspect ownership again')
+			self.__validate_mutation(target, browser, owned, target_profile)
 		if 'targetId' in params and params['targetId'] != target['id']:
 			raise PermissionError('CDP targetId differs from the verified selection')
 		if any((key in params for key in ('sessionId', 'browserContextId'))):
 			raise PermissionError('Caller-supplied CDP context/session routing is unsupported')
 		if 'navigate' == op and 'Page.navigate' == method and (not any((fnmatchcase(params.get('url', ''), p) for p in self.session['target_url_patterns']))):
 			raise PermissionError('Navigation URL is outside the authorized session')
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+	# @used-by :meth:`GuardedCdp.__validate_call()`
+	def __validate_mutation(self, target: dict, browser: dict, owned: dict | None, target_profile: dict) -> None:
+		if 'browser' != self.session['surface']:
+			raise PermissionError('Existing user/app targets permit only authorized reads and screenshots')
+		if owned:
+			if owned['browser'] != browser['websocket_url'] or owned['url'] != target['url']:
+				raise PermissionError('Owned target changed outside this guard; inspect ownership again')
+		else:
+			tp_ctx, t_ctx = (target_profile.get('browser_context_id'), target.get('browser_context_id'))
+			ctx_bad = (None is not tp_ctx or None is not t_ctx) and t_ctx != tp_ctx
+			sec_bad = True is target.get('secondary_profile') and True is not target_profile.get('secondary_profile')
+			if True is not self.spec.get('allow_target_mutation') or target['id'] != self.spec.get('target_id') or ctx_bad or sec_bad:
+				raise PermissionError('Existing user/app targets permit only authorized reads and screenshots')
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
+	def __verify_created_auth_context(self, mux, endpoint: str, target_id: str, effective_ctx: str | None) -> None:
+		if effective_ctx:
+			infos = dfh_query_target_infos(mux, self.get(endpoint + '/json/list'))
+			t_info = next((ti for ti in infos if (ti.get('targetId') or ti.get('id')) == target_id), None)
+			if None is t_info or t_info.get('browserContextId') != effective_ctx:
+				raise PermissionError(f'Created authenticated target landed outside expected browserContextId {effective_ctx}')
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
 	def call(self, method, params=None, *, include_identity=False):
 		params = deepcopy(params or {})
@@ -176,7 +210,7 @@ class GuardedCdp:
 			report = self.__check()
 			target, browser = (report['target'], report['browser'])
 			owned = self.__owned.get(target['id'])
-			self.__validate_call(method, params, op, target, browser, owned)
+			self.__validate_call(method, params, op, target, browser, owned, report.get('target_profile') or {})
 			endpoint = browser['websocket_url'] if method.startswith(('Target.', 'Browser.')) else target['websocket_url']
 			if method in ('Target.closeTarget', 'Browser.getWindowForTarget'):
 				params['targetId'] = target['id']
@@ -184,24 +218,34 @@ class GuardedCdp:
 			self.__refresh_owned(op, target, owned)
 			r = (result, deepcopy(report)) if include_identity else result
 		return r
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
 	def capture_authenticated_dom(self, url, *, timeout=15):
 		self.__validate_auth_url(url)
 		with self.__lock():
 			report = self.__check(require_target=False)
-			browser_ws, endpoint, anchor_tid, single_pass = (report['browser']['websocket_url'], report['endpoint'], report['profile'].get('anchor_target_id'), None is not self.__cdp_override)
+			tp = report.get('target_profile') or {}
+			allow_m2a, eff_ctx = (False is tp.get('secondary_profile'), tp.get('browser_context_id'))
+			browser_ws, endpoint, anchor_tid, single_pass = (report['browser']['websocket_url'], report['endpoint'], report['profile'].get('anchor_target_id') if allow_m2a else None, None is not self.__cdp_override)
 			with CdpSession(browser_ws, self.config, cdp_call=self.__cdp_override) as mux:
 				target_id, ext_tab_id, target_mode = self.__create_auth_target(mux, report, url)
 				try:
+					self.__verify_created_auth_context(mux, endpoint, target_id, eff_ctx)
 					data = self.__poll_target(mux, target_id, endpoint, timeout, single_pass)
 				finally:
-					closed = self.__broker_remove_tab(mux, anchor_tid, ext_tab_id, target_id)
+					closed = self.__broker_remove_tab(mux, anchor_tid, ext_tab_id if allow_m2a else None, target_id)
 			if not isinstance(data, dict) or not isinstance(data.get('html'), str) or (not data['html'].strip()):
 				raise RuntimeError('Authenticated CDP DOM capture returned empty or invalid HTML')
-			id_ref, id_hash = dfh_save_cdp_identity(self.root, {'schema_version': 1, 'observed_at': datetime.now(timezone.utc).isoformat(timespec='microseconds'), 'session_id': self.spec['session_id'], 'endpoint': endpoint, 'browser': report['browser']['product'], 'browser_websocket': browser_ws, 'target_id': target_id, 'target_mode': target_mode, 'closed_after_capture': closed, 'profile': report['profile']})
-			r = {'url': data.get('url') or url, 'html': data['html'], 'title': data.get('title') or '', 'target_id': target_id, 'target_mode': target_mode, 'closed_after_capture': closed, 'cdp_identity': id_ref, 'cdp_identity_sha256': id_hash, 'endpoint': endpoint}
+			id_ref, id_hash = dfh_save_cdp_identity(self.root, {'schema_version': 1, 'observed_at': datetime.now(timezone.utc).isoformat(timespec='microseconds'), 'session_id': self.spec['session_id'], 'endpoint': endpoint, 'browser': report['browser']['product'], 'browser_websocket': browser_ws, 'target_id': target_id, 'target_mode': target_mode, 'closed_after_capture': closed, 'profile': report['profile'], 'target_profile': report.get('target_profile')})
+			r = {'url': data.get('url') or url, 'html': data['html'], 'title': data.get('title') or '', 'target_id': target_id, 'target_mode': target_mode, 'closed_after_capture': closed, 'cdp_identity': id_ref, 'cdp_identity_sha256': id_hash, 'endpoint': endpoint, 'target_profile': report.get('target_profile')}
 		return r
+	# 2026-12-05 "Implement read-only access to secondary-profile tabs with Default-only creation": https://github.com/dmitry-ai/harness/issues/539
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_only_real_created_target_can_be_mutated_and_ownership_change_stops_close()`
 	def create_target(self, url, *, background=False, hidden=False):
 		if 'browser' != self.session['surface']:
@@ -211,14 +255,14 @@ class GuardedCdp:
 			raise PermissionError('New target URL is outside the authorized session')
 		with self.__lock():
 			report = self.__check(require_target=bool(self.spec.get('target_id')))
-			browser_ws = report['browser']['websocket_url']
+			browser_ws, eff_ctx = (report['browser']['websocket_url'], (report.get('target_profile') or {}).get('browser_context_id'))
 			identifier, ext_tab_id = self.__create_target_id(report, url, background, hidden)
 			created = PreflightChecker({**self.spec, 'target_id': identifier, 'target_url': url}, config=self.config, http_get=self.get, cdp_call=self.__cdp_override).check()
-			# 2026-12-05 "Implement read-only access to secondary-profile tabs with Default-only creation": https://github.com/dmitry-ai/harness/issues/539
-			if not created['valid'] or created['browser']['websocket_url'] != browser_ws or created['target'].get('secondary_profile'):
+			ctx_mismatch = bool(eff_ctx) and created['target'].get('browser_context_id') != eff_ctx
+			if not created['valid'] or created['browser']['websocket_url'] != browser_ws or ctx_mismatch:
 				raise RuntimeError('Created target could not be verified in the same browser; it was left open without ownership')
 			self.__owned[identifier] = {'browser': browser_ws, 'url': url, 'ext_tab_id': ext_tab_id}
-			r = {'target_id': identifier, 'owner': 'this-guard', 'session_id': self.spec['session_id'], 'new_window': not (background or hidden), 'background': bool(background or hidden), 'browser': browser_ws}
+			r = {'target_id': identifier, 'owner': 'this-guard', 'session_id': self.spec['session_id'], 'new_window': not (background or hidden), 'background': bool(background or hidden), 'browser': browser_ws, 'target_profile': report.get('target_profile')}
 		return r
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
@@ -227,6 +271,8 @@ class GuardedCdp:
 			r = self.__check(require_target=require_target)
 		return r
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_only_real_created_target_can_be_mutated_and_ownership_change_stops_close()`
 	def select_owned(self, identifier):
 		with self.__lock():

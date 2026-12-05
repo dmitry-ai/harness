@@ -170,10 +170,11 @@ class CliRunner:
 			if not Path(asset['path']).resolve().is_relative_to(from_json.parent.resolve()):
 				raise ValueError('Attachment must belong to the capture directory')
 		return data
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __run_browser_anchor(self) -> dict:
 		from agent_tools.text_browser import browser_anchor_status
-		return browser_anchor_status(session_id=self.__args.session_id, init_sentinel_tab=self.__args.init_sentinel_tab)
+		return browser_anchor_status(session_id=self.__args.session_id, chrome_profile=getattr(self.__args, 'chrome_profile', None), init_sentinel_tab=self.__args.init_sentinel_tab)
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __run_build_native(self) -> dict:
 		from agent_tools.configuration import build_native
@@ -215,7 +216,8 @@ class CliRunner:
 	def __subcommand_specs(daily_root: Path, all_profiles: tuple[str, ...], platforms_map: dict) -> dict:
 		return {
 			'inspect': ('Capture the selected tab once, including attachments', (('url', {}), ('--output', {'required': True, 'type': Path}), ('--tab-id', {}), ('--session-id', {'help': 'Authorized runtime text.browser.sessions entry (default: primary session)'}), ('--cdp-port', {'type': int}))),
-			'browser-anchor': ('Verify primary Chrome profile M-2A/M-2B isolation or initialize M-2B sentinel on an explicit Default tab', (('--session-id', {}), ('--init-sentinel-tab', {'help': 'Explicit Default profile tab_id on which to set the isolated https://harness-profile.invalid sentinel cookie'}))),
+			# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+			'browser-anchor': ('Verify primary or named Chrome profile M-2A/M-2B isolation or initialize a profile sentinel on an explicit tab', (('--session-id', {}), ('--chrome-profile', {'help': 'Optional explicit Chrome profile name (e.g. Default or Profile 4)'}), ('--init-sentinel-tab', {'help': 'Explicit profile tab_id on which to set the isolated profile sentinel cookie'}))),
 			'init': ('Initialize from an existing capture without browser requests', (('url', {}), ('--from-json', {'required': True, 'type': Path}), ('--domain', {'help': 'Verified target domain hostname without scheme or www.'}), ('--topic', {'help': 'Provisional human-readable topic title when no domain is yet verified'}), ('--date', {}), ('--site-hypothesis', {'type': Path, 'help': 'Four-part identity hypothesis with evidence and expert probability'}), ('--daily-root', {'type': Path, 'default': daily_root}), ('--no-register', {'action': 'store_true'}), ('--launcher-root', {'type': Path, 'help': 'Optional launcher workspace root whose open /upwork-init turn should be handed off to the created daily project (default: current working directory)'}), ('--conversation', {'help': 'Optional native conversation UUID to narrow launcher turn handoff'}))),
 			'intake-drain': ('Verify and commit managed staging evidence; dry-run unless --apply', (('capture', {'nargs': '?', 'type': Path, 'help': 'One immediate capture directory; default: all managed incoming'}), ('--daily-root', {'type': Path, 'default': daily_root}), ('--apply', {'action': 'store_true', 'help': 'Drain only after durable evidence and receipt verification'}))),
 			'cleanup': ('Remove empty native Upwork projects older than 72 hours; keep the entire daily archive', (('--apply', {'action': 'store_true', 'help': 'Apply cleanup; default is a read-only preview'}), ('--daily-root', {'type': Path, 'default': daily_root}))),
