@@ -220,7 +220,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Analysis.OwnedPublisher.OwnedPublisher.publish()`
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.sync()`
 	# @used-by :meth:`Df.Harness.Analysis.Saver.Saver.__commit_locked()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__arch_dir()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.arch_dir()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 	# @used-by :meth:`Df.Harness.Git.PolyglotTestRunner.PolyglotTestRunner.__sandbox_root()`
@@ -511,6 +511,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_rules_contract`
 	# @used-by :mod:`test_arch_spec_and_triggers`
 	# @used-by :mod:`test_arch_thrash_circuit_breaker`
+	# @used-by :mod:`test_arch_verdict_and_abort`
 	# @used-by :mod:`test_ask_question_clarifications_m8`
 	# @used-by :mod:`test_ask_question_pre_tool_gate`
 	# @used-by :mod:`test_atomic_prepare_and_narrowed_reconcile_m7`

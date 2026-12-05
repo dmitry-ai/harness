@@ -4,17 +4,21 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 class ReviewPackageState:
+	# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
+	ABORTED = 'aborted'
 	CACHED = 'cached'
 	DISPATCHED = 'dispatched'
 	FROZEN = 'frozen'
 	RECORDED = 'recorded'
-	VALID_STATES = frozenset({CACHED, DISPATCHED, FROZEN, RECORDED})
+	VALID_STATES = frozenset({ABORTED, CACHED, DISPATCHED, FROZEN, RECORDED})
 	__TRANSITIONS: dict[str, frozenset[str]] = {
+		ABORTED: frozenset({CACHED, DISPATCHED, FROZEN, RECORDED}),
 		CACHED: frozenset(),
-		DISPATCHED: frozenset({CACHED, RECORDED}),
+		DISPATCHED: frozenset({ABORTED, CACHED, RECORDED}),
 		FROZEN: frozenset({CACHED, DISPATCHED, RECORDED}),
 		RECORDED: frozenset(),
 	}
+	# @used-by :meth:`ReviewPackageState.mark_aborted()`
 	# @used-by :meth:`ReviewPackageState.mark_dispatched()`
 	# @used-by :meth:`ReviewPackageState.mark_recorded()`
 	# @used-by :meth:`ReviewPackageState.register_package()`
@@ -28,6 +32,7 @@ class ReviewPackageState:
 	def __entry_scope_key(entry: dict[str, Any]) -> str:
 		raw = entry.get('scope_key')
 		return str(raw) if raw else ReviewPackageState.scope_key(entry.get('parent_id'), entry.get('issue_url'), entry.get('subject_kind'))
+	# @used-by :meth:`ReviewPackageState.mark_aborted()`
 	# @used-by :meth:`ReviewPackageState.mark_recorded()`
 	@staticmethod
 	def __lookup_package(index: Any, pkg_sha: str) -> dict[str, Any] | None:
@@ -90,6 +95,7 @@ class ReviewPackageState:
 	@staticmethod
 	def __to_dispatched_item(pkg_sha: str, entry: dict[str, Any]) -> dict[str, Any]:
 		return {**entry, 'package_sha256': pkg_sha, 'scope_key': ReviewPackageState.__entry_scope_key(entry)}
+	# @used-by :meth:`ReviewPackageState.mark_aborted()`
 	# @used-by :meth:`ReviewPackageState.mark_dispatched()`
 	# @used-by :meth:`ReviewPackageState.mark_recorded()`
 	# @used-by :meth:`ReviewPackageState.register_package()`
@@ -106,6 +112,8 @@ class ReviewPackageState:
 		out = [ReviewPackageState.__to_dispatched_item(sha, e) for sha, e in ReviewPackageState.__package_items(index) if ReviewPackageState.DISPATCHED == e.get('state') and ReviewPackageState.__matches_filter(e, pid, iss)]
 		return ReviewPackageState.__sort_dispatched(out)
 	# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
+	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
+	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__load_dispatched_target()`
 	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.__resolve_dispatch_targets()`
 	@staticmethod
 	def find_package(index: dict[str, Any], package_ref: str) -> tuple[str, dict[str, Any]] | None:
@@ -122,6 +130,20 @@ class ReviewPackageState:
 	@staticmethod
 	def initial_state(cached_approval: bool) -> str:
 		return ReviewPackageState.CACHED if cached_approval else ReviewPackageState.FROZEN
+	# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
+	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
+	@staticmethod
+	def mark_aborted(index: dict[str, Any], pkg_sha: str, *, reason: str='', reviewer_id: str | None=None, aborted_at: str | None=None) -> bool:
+		entry = ReviewPackageState.__lookup_package(index, pkg_sha)
+		r = None is not entry and ReviewPackageState.__can_transition(entry.get('state'), ReviewPackageState.ABORTED)
+		if r:
+			entry['state'] = ReviewPackageState.ABORTED
+			entry['aborted_at'] = aborted_at or ReviewPackageState.__utc_now()
+			if reason:
+				entry['abort_reason'] = reason
+			if None is not reviewer_id:
+				entry['aborted_reviewer_id'] = reviewer_id
+		return r
 	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.apply_dispatches()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_cached_approval_persists_terminal_cached_state_without_deadlock()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_full_lifecycle_frozen_dispatched_recorded_and_inspect_status()`
@@ -179,6 +201,7 @@ class ReviewPackageState:
 		pkgs[pkg_sha] = {**existing, 'package': pkg_rel, 'subject_kind': payload['subject_kind'], 'subject_sha256': payload['subject_sha256'], 'parent_id': payload.get('parent_id'), 'issue_url': payload.get('issue_url'), 'target_repo': payload.get('target_repo'), 'module_hashes': payload['module_hashes'], 'state': state, 'scope_key': scope, 'created_at': stamp}
 		return state
 	# @used-by :func:`test_arch_finding_supersession.reset_thrash()`
+	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
 	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.__validate_active_dispatches()`
 	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.check_dispatch_allowed()`
 	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.check_prepare_allowed()`

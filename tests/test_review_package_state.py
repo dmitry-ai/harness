@@ -155,7 +155,8 @@ class ReviewPackageStateTests(unittest.TestCase):
 	def test_scope_key_and_pending_dispatched_isolation(self) -> None:
 		from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
 		from Df.Harness.Arch.ReviewStore import ReviewStore
-		self.assertEqual(frozenset({'cached', 'dispatched', 'frozen', 'recorded'}), ReviewPackageState.VALID_STATES)
+		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
+		self.assertEqual(frozenset({'aborted', 'cached', 'dispatched', 'frozen', 'recorded'}), ReviewPackageState.VALID_STATES)
 		self.assertEqual(ReviewPackageState.CACHED, ReviewPackageState.initial_state(True))
 		self.assertEqual(ReviewPackageState.FROZEN, ReviewPackageState.initial_state(False))
 		sk_iss_design = ReviewPackageState.scope_key(CONV_A.upper(), ISSUE_A + '/', 'design')

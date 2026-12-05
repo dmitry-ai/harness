@@ -79,6 +79,7 @@ class ReviewValidator:
 			if 'needs_changes' == result and (not open_items):
 				r.append('needs_changes verdict must include at least one open finding')
 		return r
+	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__reject_if_valid_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
 	# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_validator_rejects_pattern_washing_and_rubber_stamp_approvals()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_validator_and_facade_alias()`

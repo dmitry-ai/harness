@@ -82,6 +82,8 @@ def dfh_codex_selection(parent_rows: list, child_meta: dict, invocation=None) ->
 		effort = parent['effort']
 	return {'model': model, 'effort': effort, 'invocation_call_id': call_id, 'task_name': arguments['task_name'], 'selection': 'explicit-parent-spawn' if arguments.get('model') or arguments.get('reasoning_effort') else 'inherit'}
 # @used-by :func:`dfh_codex_selection()`
+# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__codex_proof_spawn_args()`
+# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__validate_codex_child_arch()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.run()`
 def dfh_codex_spawn(parent_rows: list, child_meta: dict) -> tuple:

@@ -193,7 +193,8 @@ class DfHarnessArchWave2eTests(unittest.TestCase):
 		def _reg(name, _help, _args, handler, **kw):
 			cmds[name] = (handler, kw)
 		ReviewCli().register(_reg)
-		self.assertEqual({'arch-check', 'arch-prepare', 'arch-record-review', 'arch-review-input'}, set(cmds))
+		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
+		self.assertEqual({'arch-abort-dispatch', 'arch-check', 'arch-prepare', 'arch-record-review', 'arch-review-input'}, set(cmds))
 		facade_cmds: dict[str, tuple] = {}
 		register_arch_commands(lambda n, h, a, fn, **kw: facade_cmds.setdefault(n, (fn, kw)))
 		self.assertEqual(set(cmds), set(facade_cmds))

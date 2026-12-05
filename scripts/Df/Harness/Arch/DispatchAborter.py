@@ -1,0 +1,340 @@
+# 2026-12-05 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
+from __future__ import annotations
+from collections.abc import Callable, Sequence
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
+from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
+from Df.Harness.Arch.ReviewValidator import ReviewValidator
+from Df.Harness.Arch.ThrashCircuitState import ThrashCircuitState
+from Df.Harness.Arch.VerdictDecoder import VerdictDecoder
+from Df.Harness.Platform.Antigravity.RetryableProofError import RetryableProofError
+from Df.Harness.lib.ag_review_wait import _is_reviewer_in_flight, dfh_reviewer_assigned_package
+from Df.Harness.lib.codex_metadata import dfh_codex_spawn
+from Df.Harness.lib.codex_trace import dfh_extract_codex_target_subagents
+from Df.Harness.lib.runtime_context import dfh_platform_settings
+from Df.Harness.lib.trace_common import dfh_open_readonly_sqlite, dfh_parse_tool_args, dfh_read_jsonl_objects
+from agent_tools.path_registry import project_paths
+from agent_tools.research import inside
+import hashlib
+import json
+import re
+import sqlite3
+class DispatchAborter:
+	__LIFECYCLE_EVENTS = frozenset({'task_complete', 'task_started', 'turn_aborted'})
+	__SURFACE_PLATFORMS = {'antigravity-ui': 'antigravity', 'codex-ui': 'codex'}
+	__UUID_RE = re.compile(r'[a-f0-9-]{36}')
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
+	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_codex_spoofed_agent_type_on_completed_paths()`
+	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_cross_package_and_unknown_surface_replay()`
+	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
+	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_crashed_antigravity_and_codex_fallback_guards()`
+	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_refuses_to_discard_valid_needs_changes_verdict()`
+	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_trips_circuit_after_max_consecutive_aborts_and_cli_registers_command()`
+	def __init__(self, root: Path, *, proof_fn: Callable[..., dict[str, Any]] | None=None, assign_fn: Callable[..., bool] | None=None) -> None:
+		self.__root = Path(root)
+		self.__proof_fn = proof_fn
+		self.__assign_fn = assign_fn
+	# @used-by :meth:`DispatchAborter.__verify_crashed_codex()`
+	@staticmethod
+	def __codex_plaintext_prompts(parent_rows: list, reviewer_id: str, assignment: Any) -> list[str]:
+		r: list[str] = []
+		if isinstance(assignment, str) and assignment.strip() and (not assignment.startswith('gAAAAA')):
+			r.append(assignment)
+		rev_low = reviewer_id.lower()
+		for _, p_item in parent_rows:
+			p_pay = p_item.get('payload', {}) if isinstance(p_item, dict) else {}
+			if 'response_item' == p_item.get('type') and p_pay.get('type') in ('function_call', 'custom_tool_call') and str(p_pay.get('name') or '').endswith(('send_input', 'send_message')):
+				p_args = p_pay.get('arguments', p_pay.get('input', {}))
+				if rev_low in dfh_extract_codex_target_subagents(p_args):
+					parsed = dfh_parse_tool_args(p_args)
+					msg = parsed.get('message') or parsed.get('Message') or parsed.get('input')
+					if isinstance(msg, str) and msg.strip() and (not msg.startswith('gAAAAA')):
+						r.append(msg)
+		return r
+	# @used-by :meth:`DispatchAborter.__verify_codex_proof_agent_type()`
+	@staticmethod
+	def __codex_proof_spawn_args(p_log: Path, c_log: Path | None, call_id: Any) -> dict[str, Any]:
+		p_rows = [(idx, row) for idx, row in enumerate(dfh_read_jsonl_objects(p_log)) if isinstance(row, dict)]
+		r = DispatchAborter.__codex_spawn_by_call_id(p_rows, call_id)
+		if not r and None is not c_log and c_log.is_file():
+			c_rows = [row for row in dfh_read_jsonl_objects(c_log) if isinstance(row, dict)]
+			meta = next((row.get('payload') for row in c_rows if 'session_meta' == row.get('type')), None)
+			if isinstance(meta, dict) and isinstance((meta.get('source') or {}).get('subagent', {}).get('thread_spawn'), dict):
+				r = dfh_codex_spawn(p_rows, meta)[2] or {}
+		return r
+	# @used-by :meth:`DispatchAborter.__codex_proof_spawn_args()`
+	@staticmethod
+	def __codex_spawn_by_call_id(p_rows: list[tuple[int, dict[str, Any]]], call_id: Any) -> dict[str, Any]:
+		r: dict[str, Any] = {}
+		if call_id:
+			for _, item in p_rows:
+				pay = item.get('payload')
+				if isinstance(pay, dict) and pay.get('call_id') == call_id and str(pay.get('name') or '').endswith('spawn_agent'):
+					r = dfh_parse_tool_args(pay.get('arguments', pay.get('input', '{}')))
+					break
+		return r
+	# @used-by :meth:`DispatchAborter.abort()`
+	def __commit_abort(self, pkg_rel: str, pkg_sha: str, parent_id: str, reviewer_id: str, reason: str, evidence_mode: str) -> dict[str, Any]:
+		# @used-by :meth:`DispatchAborter.__commit_abort()`
+		def _apply(index: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+			found = ReviewPackageState.find_package(index, pkg_sha)
+			if None is found or ReviewPackageState.DISPATCHED != found[1].get('state'):
+				raise ValueError(f'Architecture review package is no longer DISPATCHED: {pkg_rel}')
+			entry = found[1]
+			if entry.get('parent_id') and str(entry['parent_id']).strip().lower() != parent_id.lower():
+				raise ValueError('Dispatched architecture review package belongs to a different parent conversation')
+			if DispatchAborter.__is_reviewer_consumed(index, reviewer_id):
+				raise ValueError(f'Reviewer conversation UUID {reviewer_id} was already consumed by an earlier review or abort')
+			stamp = datetime.now(timezone.utc).isoformat()
+			if not ReviewPackageState.mark_aborted(index, pkg_sha, reason=reason, reviewer_id=reviewer_id, aborted_at=stamp):
+				raise ValueError(f'Cannot transition package {pkg_rel} to ABORTED')
+			sk = str(entry.get('scope_key') or ReviewPackageState.scope_key(entry.get('parent_id') or parent_id, entry.get('issue_url'), entry.get('subject_kind')))
+			index.setdefault('aborted_dispatches', []).append({'package': pkg_rel, 'package_sha256': pkg_sha, 'parent_id': parent_id, 'reviewer_id': reviewer_id, 'reason': reason, 'evidence_mode': evidence_mode, 'scope_key': sk, 'aborted_at': stamp})
+			circ = ThrashCircuitState.record_abort(index, sk, reviewer_id=reviewer_id, package_sha256=pkg_sha, aborted_at=stamp)
+			return ({'aborted': True, 'package': pkg_rel, 'package_sha256': pkg_sha, 'state': ReviewPackageState.ABORTED, 'reviewer_id': reviewer_id, 'reason': reason, 'evidence_mode': evidence_mode, 'scope_key': sk, 'circuit_state': circ['state'], 'consecutive_aborts': circ['consecutive_aborts'], 'aborted_at': stamp}, True)
+		return ReviewIndexRepository.locked_update(self.__root, _apply)
+	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
+	def __fetch_proof(self, parent_id: str, reviewer_id: str, *, wait_timeout: float, platform: str | None, instance: str | None) -> dict[str, Any]:
+		if None is not self.__proof_fn:
+			r = self.__proof_fn(self.__root, parent_id, reviewer_id, write=False, platform=platform, instance=instance, wait_timeout=wait_timeout, role='ARCH')
+		else:
+			from agent_tools import metrics
+			r = metrics.native_review_proof(self.__root, parent_id, reviewer_id, write=False, platform=platform, instance=instance, wait_timeout=wait_timeout, role='ARCH')
+		return r
+	# @used-by :meth:`DispatchAborter.__commit_abort()`
+	@staticmethod
+	def __is_reviewer_consumed(index: dict[str, Any], reviewer_id: str) -> bool:
+		rev_low = reviewer_id.lower()
+		aborted = any((isinstance(it, dict) and str(it.get('reviewer_id') or '').strip().lower() == rev_low for it in index.get('aborted_dispatches') or ()))
+		recorded = any((isinstance(it, dict) and str(it.get('reviewer_id') or '').strip().lower() == rev_low for it in index.get('reviews') or ()))
+		return aborted or recorded
+	# @used-by :meth:`DispatchAborter.abort()`
+	def __load_dispatched_target(self, package_ref: str, parent_id: str) -> tuple[str, str, dict[str, Any]]:
+		index = ReviewIndexRepository.load(self.__root)
+		found = ReviewPackageState.find_package(index, package_ref)
+		if None is found:
+			raise ValueError(f'Architecture review package not found: {package_ref}')
+		pkg_sha, entry = found
+		if ReviewPackageState.DISPATCHED != entry.get('state'):
+			raise ValueError(f"Architecture review package is not DISPATCHED (state={entry.get('state')})")
+		if entry.get('parent_id') and str(entry['parent_id']).strip().lower() != parent_id.lower():
+			raise ValueError('Dispatched architecture review package belongs to a different parent conversation')
+		pkg_rel = str(entry.get('package') or '').strip()
+		pp = project_paths(self.__root, exact_root=True)
+		pkg_path = inside(pp.root, pkg_rel)
+		if not pkg_path.is_file() or not pkg_path.resolve().is_relative_to((ReviewIndexRepository.arch_dir(self.__root) / 'packages').resolve()):
+			raise ValueError(f'Frozen architecture review package not found: {pkg_rel}')
+		raw = pkg_path.read_bytes()
+		if hashlib.sha256(raw).hexdigest() != pkg_sha:
+			raise ValueError(f'Frozen architecture review package digest mismatch: {pkg_rel}')
+		return (pkg_rel, pkg_sha, json.loads(raw.decode('utf-8')))
+	# @used-by :meth:`DispatchAborter.__verify_evidence_arch_role()`
+	@staticmethod
+	def __matches_arch_agent(surface: Any, agent_name: str) -> bool:
+		plat = DispatchAborter.__SURFACE_PLATFORMS.get(str(surface or ''))
+		if not plat or not agent_name:
+			r = False
+		else:
+			exp = str(dfh_platform_settings(plat).get('roles', {}).get('ARCH', {}).get('agent') or 'arch-auditor')
+			r = agent_name == exp or ('codex' == plat and agent_name.endswith('/' + exp))
+		return r
+	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
+	# @used-by :meth:`DispatchAborter.__verify_crashed_antigravity()`
+	# @used-by :meth:`DispatchAborter.__verify_crashed_codex()`
+	# @used-by :meth:`DispatchAborter.__verify_saved_evidence()`
+	@staticmethod
+	def __reject_any_valid_verdict(texts: Sequence[Any], pkg: dict[str, Any], pkg_rel: str, pkg_sha: str) -> None:
+		for raw_text in texts:
+			DispatchAborter.__reject_if_valid_verdict(raw_text, pkg, pkg_rel, pkg_sha)
+	# @used-by :meth:`DispatchAborter.__reject_any_valid_verdict()`
+	@staticmethod
+	def __reject_if_valid_verdict(raw_text: Any, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str) -> None:
+		if isinstance(raw_text, str) and raw_text.strip():
+			try:
+				parsed = json.loads(VerdictDecoder.strip_fence_if_present(raw_text))
+			except ValueError:
+				parsed = None
+			if isinstance(parsed, dict) and (not ReviewValidator().validate(parsed, pkg, package_rel=pkg_rel, package_sha256=pkg_sha)):
+				raise ValueError('Dispatched arch-auditor already produced a schema-valid verdict; record it via harness.py arch-record-review instead of aborting')
+	# @used-by :meth:`DispatchAborter.__verify_crashed_fallback()`
+	@staticmethod
+	def __resolve_fallback_adapter(res_plat: str | None) -> str:
+		from agent_tools.runtime import platform_adapter_name, platform_name
+		try:
+			r = platform_adapter_name(platform_name(res_plat))
+		except (KeyError, ValueError) as exc:
+			raise ValueError(f'Unsupported platform for crashed-reviewer abort fallback: {res_plat!r}') from exc
+		return r
+	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
+	# @used-by :meth:`DispatchAborter.__verify_saved_evidence()`
+	@staticmethod
+	def __trace_response_texts(surface: Any, native_log: Any) -> list[str]:
+		r: list[str] = []
+		if isinstance(native_log, (str, Path)) and str(native_log).strip():
+			log_p = Path(native_log)
+			if log_p.is_file():
+				rows = dfh_read_jsonl_objects(log_p)
+				if 'antigravity-ui' == surface:
+					r = [str(row.get('content')) for row in rows if isinstance(row, dict) and 'PLANNER_RESPONSE' == row.get('type') and str(row.get('content') or '').strip()]
+				elif 'codex-ui' == surface:
+					r = [str(pay.get('last_agent_message')) for row in rows if isinstance(row, dict) and 'event_msg' == row.get('type') and isinstance(pay := row.get('payload'), dict) and 'task_complete' == pay.get('type') and str(pay.get('last_agent_message') or '').strip()]
+		return r
+	# @used-by :meth:`DispatchAborter.__verify_crashed_codex()`
+	@staticmethod
+	def __validate_codex_child_arch(parent_id: str, c_row: dict[str, Any], p_rows: list, c_rows: list) -> tuple:
+		exp_agent = str(dfh_platform_settings('codex').get('roles', {}).get('ARCH', {}).get('agent') or 'arch-auditor')
+		meta = c_rows[0][1]['payload']
+		spawn = (meta.get('source') or {}).get('subagent', {}).get('thread_spawn', {}) if isinstance(meta.get('source'), dict) else {}
+		if spawn.get('parent_thread_id') != parent_id or (c_row.get('agent_path') and c_row['agent_path'] != spawn.get('agent_path')):
+			raise ValueError('Codex trace does not establish this parent/child relationship')
+		inv = dfh_codex_spawn(p_rows, meta)
+		a_path, a_type = (str(spawn.get('agent_path') or '').strip(), str((inv[2] or {}).get('agent_type') or '').strip())
+		ok_arch = (a_type == exp_agent) if a_type else (a_path == exp_agent or a_path.endswith('/' + exp_agent))
+		if not ok_arch:
+			raise ValueError('Crashed Codex subagent is not an ARCH role reviewer')
+		return inv
+	# @used-by :meth:`DispatchAborter.abort()`
+	@staticmethod
+	def __validate_inputs(package_ref: str, parent_id: str, reviewer_id: str, reason: str) -> tuple[str, str, str, str]:
+		n_ref, n_par, n_rev, n_rsn = (str(package_ref or '').strip(), str(parent_id or '').strip(), str(reviewer_id or '').strip(), str(reason or '').strip())
+		if not n_ref or not n_par or not n_rev or not n_rsn:
+			raise ValueError('arch-abort-dispatch requires non-empty --package, --parent, --reviewer, and --reason')
+		if n_par.lower() == n_rev.lower():
+			raise ValueError('Reviewer conversation UUID must differ from parent conversation UUID')
+		return (n_ref, n_par, n_rev, n_rsn)
+	# @used-by :meth:`DispatchAborter.abort()`
+	def __verify_abort_eligibility(self, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, *, native_evidence: Path | None, wait_timeout: float, platform: str | None, instance: str | None) -> str:
+		if None is not native_evidence:
+			self.__verify_saved_evidence(native_evidence, parent_id, reviewer_id, pkg, pkg_rel, pkg_sha)
+			r = 'native_evidence'
+		else:
+			try:
+				proof = self.__fetch_proof(parent_id, reviewer_id, wait_timeout=wait_timeout, platform=platform, instance=instance)
+			except RetryableProofError:
+				raise
+			except ValueError:
+				self.__verify_crashed_fallback(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, platform=platform, instance=instance)
+				r = 'crashed_trace'
+			else:
+				self.__verify_proof_assignment(proof, pkg_rel, pkg_sha, parent_id)
+				DispatchAborter.__verify_evidence_arch_role(proof)
+				DispatchAborter.__reject_any_valid_verdict([proof.get('final_response'), *DispatchAborter.__trace_response_texts(proof.get('surface'), proof.get('native_log'))], pkg, pkg_rel, pkg_sha)
+				r = 'native_proof'
+		return r
+	# @used-by :meth:`DispatchAborter.__verify_evidence_arch_role()`
+	@staticmethod
+	def __verify_codex_proof_agent_type(proof: dict[str, Any]) -> None:
+		exp_agent = str(dfh_platform_settings('codex').get('roles', {}).get('ARCH', {}).get('agent') or 'arch-auditor')
+		direct_type = str(proof.get('agent_type') or '').strip()
+		if direct_type and exp_agent != direct_type:
+			raise ValueError('Native Codex evidence does not establish an ARCH role reviewer')
+		p_raw, c_raw = (proof.get('parent_log'), proof.get('native_log'))
+		p_log = Path(p_raw) if isinstance(p_raw, (str, Path)) and str(p_raw).strip() else None
+		c_log = Path(c_raw) if isinstance(c_raw, (str, Path)) and str(c_raw).strip() else None
+		if None is not p_log and p_log.is_file():
+			sel = proof.get('model_selection')
+			call_id = sel.get('invocation_call_id') if isinstance(sel, dict) else None
+			spawn_type = str(DispatchAborter.__codex_proof_spawn_args(p_log, c_log, call_id).get('agent_type') or '').strip()
+			if spawn_type and exp_agent != spawn_type:
+				raise ValueError('Native Codex spawn_agent does not establish an ARCH role reviewer')
+	# @used-by :meth:`DispatchAborter.__verify_crashed_fallback()`
+	@staticmethod
+	def __verify_crashed_antigravity(parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, backend: Any, instance: str | None) -> None:
+		from Df.Harness.lib.ag_inputs import dfh_antigravity_paths, dfh_transcript_path
+		exp_agent = str(dfh_platform_settings('antigravity').get('roles', {}).get('ARCH', {}).get('agent') or 'arch-auditor')
+		paths = dfh_antigravity_paths(backend=backend, instance=instance, conversation_id=reviewer_id)
+		conv_db = Path(paths['conversations_db'])
+		with dfh_open_readonly_sqlite(conv_db, row_factory=sqlite3.Row) as conn:
+			child = conn.execute('SELECT parent_conversation_id,agent_name FROM conversation_summaries WHERE conversation_id=?', (reviewer_id,)).fetchone()
+		if None is child or str(child['parent_conversation_id'] or '').lower() != parent_id.lower() or exp_agent != child['agent_name']:
+			raise ValueError('Antigravity trace does not establish an independent ARCH child of this parent')
+		if _is_reviewer_in_flight(conv_db, reviewer_id):
+			raise RetryableProofError('Antigravity arch-auditor is still running; wait before aborting')
+		log = dfh_transcript_path(paths['brain_dir'], reviewer_id)
+		if not log.is_file() or (not (dfh_reviewer_assigned_package(log, Path(pkg_rel).name, parent_id=parent_id) or dfh_reviewer_assigned_package(log, pkg_sha, parent_id=parent_id))):
+			raise ValueError('Crashed Antigravity reviewer was not assigned this frozen package')
+		resps = [row.get('content') for row in dfh_read_jsonl_objects(log) if isinstance(row, dict) and 'PLANNER_RESPONSE' == row.get('type') and str(row.get('content') or '').strip()]
+		DispatchAborter.__reject_any_valid_verdict(resps, pkg, pkg_rel, pkg_sha)
+	# @used-by :meth:`DispatchAborter.__verify_crashed_fallback()`
+	@staticmethod
+	def __verify_crashed_codex(parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, backend: Any, instance: str | None) -> None:
+		from Df.Harness.lib.codex_trace import dfh_codex_paths, dfh_codex_trace
+		paths = dfh_codex_paths(backend, profile=instance, conversation_id=reviewer_id)
+		_, _, _, p_rows = dfh_codex_trace(paths['home'], parent_id, paths=paths)
+		c_row, _, _, c_rows = dfh_codex_trace(paths['home'], reviewer_id, paths=paths)
+		inv = DispatchAborter.__validate_codex_child_arch(parent_id, c_row, p_rows, c_rows)
+		events = [item['payload'] for _, item in c_rows if 'event_msg' == item.get('type') and isinstance(item.get('payload'), dict)]
+		lifecycle = [ev for ev in events if ev.get('type') in DispatchAborter.__LIFECYCLE_EVENTS]
+		if lifecycle and 'task_started' == lifecycle[-1].get('type'):
+			raise RetryableProofError('Codex arch-auditor is still running; wait before aborting')
+		prompts = DispatchAborter.__codex_plaintext_prompts(p_rows, reviewer_id, inv[2].get('message'))
+		if not any((Path(pkg_rel).name in txt or pkg_sha in txt for txt in prompts)):
+			raise ValueError('Crashed Codex reviewer was not assigned this frozen package')
+		done = [ev.get('last_agent_message') for ev in events if 'task_complete' == ev.get('type') and str(ev.get('last_agent_message') or '').strip()]
+		DispatchAborter.__reject_any_valid_verdict(done, pkg, pkg_rel, pkg_sha)
+	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
+	@staticmethod
+	def __verify_crashed_fallback(parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, *, platform: str | None, instance: str | None) -> None:
+		if not all((DispatchAborter.__UUID_RE.fullmatch(x.lower()) for x in (parent_id, reviewer_id))):
+			raise ValueError('Native parent/reviewer UUIDs required for crashed-reviewer abort')
+		from Df.Harness.Meta.MetricsSummarizer import MetricsSummarizer
+		res_plat, res_backend, res_inst = MetricsSummarizer.resolve_target(platform, None, instance, conversation_id=reviewer_id)
+		plat_adapter = DispatchAborter.__resolve_fallback_adapter(res_plat)
+		if 'antigravity' == plat_adapter:
+			DispatchAborter.__verify_crashed_antigravity(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst)
+		elif 'codex' == plat_adapter:
+			DispatchAborter.__verify_crashed_codex(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst)
+		else:
+			raise ValueError(f'Unsupported platform for crashed-reviewer abort fallback: {plat_adapter!r}')
+	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
+	# @used-by :meth:`DispatchAborter.__verify_saved_evidence()`
+	@staticmethod
+	def __verify_evidence_arch_role(proof: dict[str, Any]) -> None:
+		meta = proof.get('executor_metadata')
+		meta_role = meta.get('role') if isinstance(meta, dict) else None
+		if None is not meta_role and 'ARCH' != meta_role:
+			raise ValueError('Native evidence does not establish an ARCH role reviewer')
+		if not DispatchAborter.__matches_arch_agent(proof.get('surface'), str(proof.get('agent_name') or '').strip()):
+			raise ValueError('Native evidence does not establish an ARCH role reviewer')
+		if 'codex-ui' == proof.get('surface'):
+			DispatchAborter.__verify_codex_proof_agent_type(proof)
+	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
+	def __verify_proof_assignment(self, proof: dict[str, Any], pkg_rel: str, pkg_sha: str, parent_id: str) -> None:
+		pkg_name = Path(pkg_rel).name
+		if None is not self.__assign_fn:
+			ok = bool(self.__assign_fn(proof, pkg_rel, pkg_sha, parent_id))
+		elif 'antigravity-ui' == proof.get('surface'):
+			log = proof.get('native_log')
+			step = proof.get('final_step')
+			ok = bool(log) and (dfh_reviewer_assigned_package(log, pkg_name, parent_id=parent_id, final_step=step) or dfh_reviewer_assigned_package(log, pkg_sha, parent_id=parent_id, final_step=step))
+		elif 'codex-ui' == proof.get('surface'):
+			inputs = proof.get('review_inputs') if isinstance(proof.get('review_inputs'), list) else []
+			ok = any((isinstance(it, dict) and (Path(str(it.get('package') or '')).name == pkg_name or it.get('package_sha256') == pkg_sha) for it in inputs))
+		else:
+			raise ValueError(f"Unsupported or missing native review proof surface: {proof.get('surface')!r}")
+		if not ok:
+			raise ValueError('Dispatched arch-auditor was not assigned this frozen package')
+	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
+	def __verify_saved_evidence(self, native_evidence: Path, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str) -> None:
+		from agent_tools import metrics
+		raw_ev = json.loads(Path(native_evidence).read_text(encoding='utf-8'))
+		proof = metrics.verify_native_proof(self.__root, raw_ev, package=Path(pkg_rel).name)
+		if str(proof.get('parent_id') or '').strip().lower() != parent_id.lower() or str(proof.get('reviewer_id') or '').strip().lower() != reviewer_id.lower():
+			raise ValueError('Native evidence parent_id/reviewer_id does not match abort request')
+		DispatchAborter.__verify_evidence_arch_role(proof)
+		DispatchAborter.__reject_any_valid_verdict([proof.get('final_response'), *DispatchAborter.__trace_response_texts(proof.get('surface'), proof.get('native_log'))], pkg, pkg_rel, pkg_sha)
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
+	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_codex_spoofed_agent_type_on_completed_paths()`
+	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_cross_package_and_unknown_surface_replay()`
+	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
+	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_crashed_antigravity_and_codex_fallback_guards()`
+	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_refuses_to_discard_valid_needs_changes_verdict()`
+	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_trips_circuit_after_max_consecutive_aborts_and_cli_registers_command()`
+	def abort(self, package_ref: str, *, parent_id: str, reviewer_id: str, reason: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None) -> dict[str, Any]:
+		n_ref, n_par, n_rev, n_rsn = DispatchAborter.__validate_inputs(package_ref, parent_id, reviewer_id, reason)
+		pkg_rel, pkg_sha, pkg = self.__load_dispatched_target(n_ref, n_par)
+		ev_mode = self.__verify_abort_eligibility(n_par, n_rev, pkg, pkg_rel, pkg_sha, native_evidence=native_evidence, wait_timeout=wait_timeout, platform=platform, instance=instance)
+		return self.__commit_abort(pkg_rel, pkg_sha, n_par, n_rev, n_rsn, ev_mode)

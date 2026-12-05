@@ -84,6 +84,7 @@ def instance_paths(instance_id, *, platform=None, config=None, include_disabled=
 def platform_active(platform, *, config=None):
 	return dfh_platform_active(platform, config=config, settings_fn=settings)
 # @used-by :func:`agent_tools.platforms.adapter()`
+# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__resolve_fallback_adapter()`
 def platform_adapter_name(platform, plat_cfg=None, *, config=None):
 	return dfh_platform_adapter_name(platform, plat_cfg, config=config, settings_fn=settings)
 # @used-by unused
@@ -124,6 +125,7 @@ def platform_key_for_adapter(adapter_name, config=None):
 	return dfh_platform_key_for_adapter(adapter_name, config=config, settings_fn=settings)
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :func:`agent_tools.platforms.adapter()`
+# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__resolve_fallback_adapter()`
 # @used-by :meth:`Df.Harness.Project.RegistrationStore.RegistrationStore.__init__()`
 # @used-by :meth:`Df.Harness.Project.Registry.Registry.register()`
 # @used-by :meth:`Df.Harness.Review.InputReceiptBuilder.InputReceiptBuilder.build()`

@@ -23,6 +23,7 @@ def native_requests(root, conversation_id, *, backend=None, platform=None, insta
 	return MetricsSummarizer.native_requests(root, conversation_id, backend=backend, platform=platform, instance=instance)
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_native_review_proof()`
 # @used-by :func:`test_finalized_project_contract._complete_review_and_finalize()`
+# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__fetch_proof()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.authenticate_report()`
 # @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_af_or_terminal_quota_error_is_not_an_independent_completed_aa_review()`
 # @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_full_workflow_requires_native_review_and_current_kb_then_exports_complete_context()`
@@ -61,6 +62,7 @@ def summarize(paths, bindings=None):
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_cross_instance_handoff_and_audit_resolve_antigravity_and_disabled_codex_traces()`
 def summarize_instance(conversation_id, *, instance=None, platform=None, bindings=None):
 	return MetricsSummarizer.summarize_instance(conversation_id, instance=instance, platform=platform, bindings=bindings)
+# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_saved_evidence()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.authenticate_report()`
 # @used-by :meth:`Df.Harness.Review.NativeProofVerifier.NativeProofVerifier.verify()`
 # @used-by :meth:`Df.Harness.Review.ReportAuthenticator.ReportAuthenticator.__auth_independent()`
