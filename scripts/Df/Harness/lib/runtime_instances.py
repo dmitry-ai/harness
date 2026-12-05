@@ -181,6 +181,7 @@ def dfh_extract_platform_instances(plat_cfg: Any, *, platform: str='', include_d
 # @used-by :func:`Df.Harness.lib.runtime_resolve._resolve_codex_home_choice()`
 # @used-by :func:`agent_tools.runtime.instance_entry()`
 # @used-by :func:`dfh_instance_paths()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__is_antigravity_active()`
 # @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_runtime_cache_context_and_resolve()`
 def dfh_instance_entry(instance_id: str, *, platform: str | None=None, config: dict | None=None, include_disabled: bool=True, settings_fn: Any=None, instances_fn: Any=None) -> dict:
 	cfg_all = _load_cfg(config, settings_fn)
@@ -231,6 +232,7 @@ def dfh_platform_active(platform: str, *, config: dict | None=None, settings_fn:
 # @used-by :func:`dfh_default_system_paths()`
 # @used-by :func:`dfh_platform_key_for_adapter()`
 # @used-by :meth:`Df.Harness.Cleanup.StoreResolver.StoreResolver.__platform_ids()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__is_antigravity_active()`
 def dfh_platform_adapter_name(platform: str, plat_cfg: dict | None=None, *, config: dict | None=None, settings_fn: Any=None) -> str:
 	pc = plat_cfg if None is not plat_cfg else (_load_cfg(config, settings_fn).get('platforms', {}).get(platform) or {})
 	return pc.get('adapter') or platform

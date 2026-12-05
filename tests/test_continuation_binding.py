@@ -155,6 +155,7 @@ class CodexContinuationTests(ProjectCase):
 		self.assertEqual(len(codex.native_requests(self.project, self.parent, backend=self.home)), 1)
 		with self.assertRaises(ValueError):
 			codex.require_current_binding(self.project, self.parent, backend=self.home)
+# @used-by :func:`test_antigravity_child_parent_binding_549._user_step_payload()`
 # @used-by :func:`test_native_review_binding_m4._chip_payload()`
 # @used-by :meth:`AntigravityContinuationTests.inputs()`
 # @used-by :meth:`AntigravityContinuationTests.test_quoted_and_non_leading_upwork_init_never_override_or_poison_and_support_cross_platform_commands()`

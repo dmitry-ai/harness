@@ -503,6 +503,7 @@ class ProjectPaths:
 	# @used-by :mod:`split_project_rules`
 	# @used-by :mod:`test_addon_observability`
 	# @used-by :mod:`test_agent_tools`
+	# @used-by :mod:`test_antigravity_child_parent_binding_549`
 	# @used-by :mod:`test_arch_audit_gates`
 	# @used-by :mod:`test_arch_auditor_tools`
 	# @used-by :mod:`test_arch_cross_issue_design_isolation`

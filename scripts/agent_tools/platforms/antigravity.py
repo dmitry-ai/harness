@@ -98,6 +98,10 @@ def native_executor_metadata(root, conversation_id, *, role='primary', parent_id
 def native_requests(root, conversation_id, *, backend=None, instance=None):
 	return dfh_native_requests(root, conversation_id, backend=backend, instance=instance, settings_fn=settings)
 # @used-by :func:`_ag_ops()`
+# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`
+# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_02_multi_hop_ancestor_chain_binds_cleanly()`
+# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_03_fail_closed_on_foreign_ancestor_mismatched_workspace_cycle_and_empty_top_level()`
+# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_04_r1_fixes_cli_symmetry_upwork_workspace_guard_and_null_payload_ancestor()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_antigravity_arch_record_review_works_on_bare_code_workspace_without_text_marker()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_antigravity_native_review_proof_supports_arch_auditor_role()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_cli_prepare_input_record_needs_changes_and_check_text_roundtrip()`
@@ -147,6 +151,7 @@ def require_current_binding(root, conversation_id, *, backend=None, instance=Non
 # @used-by :func:`agent_tools.shadow_replay_clone._legacy_shadow_patch_ctx()`
 def update_conversation_title(conversation_id: str, title: str, *, backend=None, instance=None, paths=None, timeout: float=2.0) -> dict:
 	return TitleSyncer(conversation_id, title, backend=backend, instance=instance, paths=paths, timeout=timeout, _ops=_ag_ops()).run()
+# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_antigravity_arch_record_review_works_on_bare_code_workspace_without_text_marker()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_antigravity_verify_native_proof_tool_trace_and_custom_system_paths()`
 # @used-by :meth:`test_reused_reviewer_and_metadata_drift_m5.ReusedReviewerAndMetadataDriftM5Tests.test_verify_native_proof_accepts_reused_reviewer_send_message_and_rejects_self_mention()`

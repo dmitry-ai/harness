@@ -8,19 +8,6 @@ import time
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 MAX_REVIEW_WAIT_SECONDS = 300.0
 _TERMINAL_SUMMARY_STATES = frozenset({'CASCADE_RUN_STATUS_IDLE', 'IDLE', 'COMPLETED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'KILLED'})
-# @used-by :func:`dfh_reviewer_assigned_package()`
-def _is_incoming_assignment_row(idx: int, row: dict, parent_id: str | None) -> bool:
-	rtype = row.get('type')
-	content = str(row.get('content') or '')
-	if 0 == idx and rtype in ('USER_INPUT', 'SYSTEM_MESSAGE', None):
-		r = True
-	elif 'USER_INPUT' == rtype:
-		r = True
-	elif 'SYSTEM_MESSAGE' == rtype:
-		r = (not parent_id) or (f'sender={parent_id}' in content)
-	else:
-		r = False
-	return r
 # @used-by :func:`dfh_wait_for_reviewer_final_step()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
@@ -55,7 +42,25 @@ def _probe_reviewer_final(paths: dict, backend: Path, reviewer_id: str, *, trans
 		else:
 			r = ((log, raw, rows, last), '', False)
 	return r
-# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__build_extra_fields()`
+# 2026-12-05 "Allow child subagent parent binding in Antigravity ReviewProver": https://github.com/dmitry-ai/harness/issues/549
+# @used-by :func:`dfh_reviewer_assigned_package()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__first_assignment_input()`
+# @used-by :mod:`Df.Harness.lib.ag_review_wait`
+def dfh_is_incoming_assignment_row(idx: int, row: dict, parent_id: str | None) -> bool:
+	rtype = row.get('type')
+	content = str(row.get('content') or '')
+	if 0 == idx and rtype in ('USER_INPUT', 'SYSTEM_MESSAGE', None):
+		r = True
+	elif 'USER_INPUT' == rtype:
+		r = True
+	elif 'SYSTEM_MESSAGE' == rtype:
+		r = (not parent_id) or (f'sender={parent_id}' in content)
+	else:
+		r = False
+	return r
+_is_incoming_assignment_row = dfh_is_incoming_assignment_row
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__ancestor_inputs()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.resolve_inputs()`
 def dfh_resolve_parent_binding_inputs(backend, parent_id: str, parent_inputs: list, *, paths, native_inputs_fn, extract_transcript_fn) -> list:
 	try:
 		loaded = native_inputs_fn(backend, parent_id, paths=paths, include_meta=True)
@@ -79,7 +84,7 @@ def dfh_reviewer_assigned_package(native_log: str | Path, package: str, *, paren
 		step_idx = row.get('step_index')
 		if None is not final_step and isinstance(step_idx, int) and step_idx >= final_step:
 			continue
-		if _is_incoming_assignment_row(idx, row, parent_id) and package in str(row.get('content') or ''):
+		if dfh_is_incoming_assignment_row(idx, row, parent_id) and package in str(row.get('content') or ''):
 			r = True
 			break
 	return r

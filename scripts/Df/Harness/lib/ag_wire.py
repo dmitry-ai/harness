@@ -139,7 +139,7 @@ def dfh_extract_step_text(payload) -> str | None:
 		r = None
 	return r
 # @used-by :func:`dfh_decode_user_step_entry()`
-# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__build_extra_fields()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.resolve_inputs()`
 def dfh_extract_transcript_user_input(t_row) -> str | None:
 	r: str | None = None
 	if isinstance(t_row, dict):

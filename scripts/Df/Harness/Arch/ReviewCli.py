@@ -17,12 +17,13 @@ class ReviewCli:
 	def __exec_arch_check(args) -> dict:
 		resp_txt = read_input_text(args.response_file, encoding='utf-8') if args.response_file else None
 		return ReviewStore.inspect_status(args.project, repo=args.repo, response_text=resp_txt, issue_url=args.issue, parent_id=getattr(args, 'parent', None))
+	# 2026-12-05 "Allow child subagent parent binding in Antigravity ReviewProver": https://github.com/dmitry-ai/harness/issues/549
 	# @used-by :meth:`ReviewCli.register()`
 	@staticmethod
 	def __exec_arch_prepare(args) -> dict:
 		resp_bytes = load_operation_input(args, args.response_file) if args.response_file else None
 		spec_bytes = load_operation_input(args, args.spec_file) if args.spec_file else None
-		res = ReviewStore.prepare_package(args.project, args.parent, kind=args.kind, response_text=resp_bytes.decode('utf-8') if None is not resp_bytes else None, spec_text=spec_bytes.decode('utf-8') if None is not spec_bytes else None, repo=args.repo, files=args.file or None, issue_url=args.issue)
+		res = ReviewStore.prepare_package(args.project, args.parent, kind=args.kind, response_text=resp_bytes.decode('utf-8') if None is not resp_bytes else None, spec_text=spec_bytes.decode('utf-8') if None is not spec_bytes else None, repo=args.repo, files=args.file or None, issue_url=args.issue, platform=getattr(args, 'platform', None), instance=getattr(args, 'instance', None))
 		if None is not resp_bytes:
 			res = consume_scratch_input(args, args.response_file, resp_bytes, res)
 		if None is not spec_bytes:

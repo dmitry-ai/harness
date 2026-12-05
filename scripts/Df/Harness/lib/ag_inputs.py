@@ -83,10 +83,12 @@ def _uuids_from_generic_text(cand_text: str, uuid_re) -> list[str]:
 # @used-by :func:`dfh_workspace_context()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.run()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.validate_if_present()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.run()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TitleSyncer.TitleSyncer.run()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ToolTraceReader.ToolTraceReader.__resolve_paths()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__init__()`
+# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_04_r1_fixes_cli_symmetry_upwork_workspace_guard_and_null_payload_ancestor()`
 def dfh_antigravity_paths(backend=None, *, instance=None, conversation_id=None, settings_fn=None) -> dict:
 	load_cfg = settings_fn if None is not settings_fn else (lambda: SettingsLoader().run())
 	try:
@@ -135,7 +137,7 @@ def dfh_load_transcript_inputs(backend, conversation_id: str, *, paths=None) -> 
 			r = {}
 	return r
 # @used-by :func:`dfh_request_scope()`
-# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__build_extra_fields()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.resolve_inputs()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_context()`
 def dfh_native_inputs(backend, conversation_id: str, *, paths=None, include_meta: bool=False) -> list:
 	db_path = dfh_conversation_db_path(backend, conversation_id, error_msg='Exact current native conversation UUID required', paths=paths)
@@ -178,7 +180,8 @@ def dfh_request_scope(root, conversation_id: str, backend, *, inputs=None, until
 	eff_contexts = dfh_workspace_context(backend, conversation_id, paths=resolved, settings_fn=settings_fn) if None is contexts else contexts
 	return dfh_scoped_inputs(root, job_id, eff_inputs, eff_contexts, until=until)
 # @used-by :func:`agent_tools.platforms.antigravity.require_current_binding()`
-# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__build_extra_fields()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.resolve_inputs()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.verify_parent_binding()`
 def dfh_require_current_binding(root, conversation_id: str, *, backend=None, instance=None, inputs=None, until=None, role: str='AA', settings_fn=None):
 	paths = dfh_antigravity_paths(backend=backend, instance=instance, conversation_id=conversation_id, settings_fn=settings_fn)
 	job_id = dfh_review_project_id(root, role=role)
@@ -188,6 +191,8 @@ def dfh_require_current_binding(root, conversation_id: str, *, backend=None, ins
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_native_invocation()`
 # @used-by :func:`dfh_load_transcript_inputs()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__ancestor_inputs()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.validate_if_present()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.run()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ToolTraceReader.ToolTraceReader.run()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_context()`
@@ -199,6 +204,7 @@ def dfh_transcript_path(brain_dir, conversation_id: str) -> Path:
 	return full_trace if full_trace.is_file() else (compact_trace if compact_trace.is_file() else full_trace)
 # @used-by :func:`agent_tools.platforms.antigravity._workspace_context()`
 # @used-by :func:`dfh_request_scope()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__hop_workspace_matches()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_context()`
 def dfh_workspace_context(backend, conversation_id: str, *, paths=None, settings_fn=None) -> list:
 	resolved = paths or dfh_antigravity_paths(backend=backend, conversation_id=conversation_id, settings_fn=settings_fn)

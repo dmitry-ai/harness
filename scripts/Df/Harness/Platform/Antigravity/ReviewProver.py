@@ -3,11 +3,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Platform.Antigravity.ExecutorMetadataReader import ExecutorMetadataReader
+# 2026-12-05 "Allow child subagent parent binding in Antigravity ReviewProver": https://github.com/dmitry-ai/harness/issues/549
+from Df.Harness.Platform.Antigravity.ParentBindingSpecification import ParentBindingSpecification
 from Df.Harness.Runtime.SettingsLoader import SettingsLoader
-from Df.Harness.lib.ag_inputs import COMPLETED_STEP_STATUSES, dfh_antigravity_paths, dfh_conversation_db_path, dfh_find_subagent_invocations, dfh_native_inputs, dfh_require_current_binding, dfh_transcript_path
+from Df.Harness.lib.ag_inputs import COMPLETED_STEP_STATUSES, dfh_antigravity_paths, dfh_conversation_db_path, dfh_find_subagent_invocations, dfh_transcript_path
 from Df.Harness.lib.ag_metadata import dfh_query_step_model_ids
-from Df.Harness.lib.ag_review_wait import dfh_resolve_parent_binding_inputs, dfh_wait_for_reviewer_final_step
-from Df.Harness.lib.ag_wire import dfh_extract_transcript_user_input
+from Df.Harness.lib.ag_review_wait import dfh_wait_for_reviewer_final_step
 from Df.Harness.lib.runtime_context import dfh_platform_settings
 from Df.Harness.lib.trace_common import dfh_open_readonly_sqlite, dfh_read_jsonl_objects
 from Df.Harness.lib.trace_review import dfh_build_native_review_proof
@@ -27,9 +28,10 @@ class ReviewProver:
 		self.__wait_timeout = wait_timeout
 		self.__role = role
 		self.__ops = _ops or {}
+	# 2026-12-05 "Allow child subagent parent binding in Antigravity ReviewProver": https://github.com/dmitry-ai/harness/issues/549
 	# @used-by :meth:`ReviewProver.run()`
 	def __build_extra_fields(self, backend: Path, paths: dict, parent_inputs: list, invocation: int, requested_model: str, resolved_inst) -> dict[str, Any]:
-		dfh_require_current_binding(self.__root, self.__parent_id, backend=backend, instance=resolved_inst, inputs=dfh_resolve_parent_binding_inputs(backend, self.__parent_id, parent_inputs, paths=paths, native_inputs_fn=dfh_native_inputs, extract_transcript_fn=dfh_extract_transcript_user_input), until=invocation, role=self.__role, settings_fn=self.__ops.get('settings'))
+		ParentBindingSpecification(self.__root, self.__parent_id, backend=backend, paths=paths, instance=resolved_inst, role=self.__role, settings_fn=self.__ops.get('settings')).verify_parent_binding(parent_inputs, until=invocation)
 		parent_models = dfh_query_step_model_ids(backend, self.__parent_id, step=invocation, paths=paths)
 		child_models = dfh_query_step_model_ids(backend, self.__reviewer_id, paths=paths)
 		if 'inherit' == requested_model.lower() and parent_models and child_models and (not child_models.issubset(parent_models)):

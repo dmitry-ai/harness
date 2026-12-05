@@ -239,6 +239,7 @@ def dfh_review_project_id(root, *, role: str='AA') -> str:
 	return dfh_completion_project_id(root) if 'ARCH' == role else dfh_native_project_id(root)
 # @used-by :func:`_validate_text_project_marker()`
 # @used-by :func:`dfh_scoped_inputs()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__hop_workspace_matches()`
 # @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_git_folder_project_id_fallback_and_relocated_root_canonicalization()`
 def dfh_same_root(value, root) -> bool:
 	if not isinstance(value, str) or (not value.strip()) or (not Path(value).is_absolute()):
