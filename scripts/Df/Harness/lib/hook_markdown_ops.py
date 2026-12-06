@@ -34,8 +34,10 @@ def dfh_check_doc_grounding_and_links(proj_root: Path, content: str, p_obj: Path
 		issues = MarkdownRatchet.new_grounding_issues(_raw_doc_grounding_and_links(proj_root, baseline, p_obj, dedupe=False), issues)
 	return _format_grounding_issues(issues) if issues else None
 # 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
+# 2026-12-06 "Consolidate doc4-anti-slop-gate into RulesServerGate and skip scratch root scan": https://github.com/dmitry-ai/harness/issues/557
 # @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.run()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
+# @used-by :meth:`test_hook_consolidation_and_scratch_fastpath.HookConsolidationAndScratchFastpathTests.test_scratch_markdown_draft_enforces_doc4_without_root_inference_or_budget_scan()`
 # @used-by :meth:`test_onboarding.InitializationTests.test_native_manifests_and_full_initial_port()`
 # @used-by :meth:`test_repo_link_gate.RepoLinkGateTests.test_issue_linter_staged_gate_and_markdown_hook_enforce_repo_link_ban()`
 # @used-by :meth:`test_scratch_slop_and_grounding_loc_m7.ScratchSlopAndGroundingLocM7Tests.test_non_scratch_md_reports_all_unique_grounding_issues_with_line_numbers_and_relpaths()`
@@ -49,10 +51,10 @@ def dfh_check_markdown_content(content, path=None, *, baseline: str | None=None)
 			path_str = str(path)
 			p_obj = Path(path_str)
 			norm_p = path_str.replace('\\', '/').lower()
-			if not dfh_is_request_journal_file(norm_p) and '/source/' not in norm_p and 'source.md' != p_obj.name.lower():
+			if not dfh_is_request_journal_file(norm_p) and (not dfh_is_scratch_draft_file(norm_p)) and '/source/' not in norm_p and 'source.md' != p_obj.name.lower():
 				proj_root = dfh_infer_project_root(p_obj)
 				r = dfh_check_turn_budget_gate(proj_root, p_obj)
-				if None is r and (not dfh_is_scratch_draft_file(norm_p)):
+				if None is r:
 					r = dfh_check_doc_grounding_and_links(proj_root, content, p_obj, baseline=baseline)
 	return r
 # @used-by :func:`dfh_check_markdown_content()`

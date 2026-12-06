@@ -40,10 +40,12 @@ def _manifest_filter_entries(entries: list, config: Path, legacy_dirs: list[Path
 		elif has_extra:
 			raise ValueError('Filtered legacy Harness discovery entry needs explicit reconciliation; preserved')
 	return remaining
+# 2026-12-06 "Consolidate doc4-anti-slop-gate into RulesServerGate and skip scratch root scan": https://github.com/dmitry-ai/harness/issues/557
 # @used-by :func:`_plan_ag_hooks()`
 def _merge_ag_hooks(plan: Any, name: str, path: Path, hooks: dict, primary: Path, config: Path, previous: dict, profile: dict) -> None:
 	from agent_tools.upwork_project import canonical_global_hooks, legacy_direct_global_hooks, legacy_runner_global_hooks
 	owned_legacy = [legacy_direct_global_hooks(cand) for cand in (primary, *dfh_relocated_primaries(primary))] + [legacy_runner_global_hooks(primary), canonical_global_hooks(primary)]
+	_retire_ag_hooks(hooks, owned_legacy, previous)
 	for hook, desired in canonical_global_hooks(primary, config_dir=config).items():
 		is_leg = hook in hooks and any((hooks[hook] == variant.get(hook) for variant in owned_legacy))
 		if hook in hooks and hooks[hook] != desired and (not is_leg) and (previous.get('hook_hashes', {}).get(hook) != dfh_hash(dfh_json_bytes(hooks[hook]))):
@@ -157,6 +159,16 @@ def _resolve_shared_owned_hash(plan: Any, shared_state: dict, path: Path, prim_a
 			owned_hash = shared_state[old_key] if None is owned_hash else owned_hash
 			plan.removed_shared.add(old_key)
 	return owned_hash
+# 2026-12-06 "Consolidate doc4-anti-slop-gate into RulesServerGate and skip scratch root scan": https://github.com/dmitry-ai/harness/issues/557
+# @used-by :func:`_merge_ag_hooks()`
+def _retire_ag_hooks(hooks: dict, owned_legacy: list[dict], previous: dict) -> None:
+	from Df.Harness.Upwork.GlobalCustomizationManager import GlobalCustomizationManager
+	prev_hashes = previous.get('hook_hashes') or {}
+	for retired in GlobalCustomizationManager.RETIRED_GLOBAL_HOOKS:
+		if retired in hooks:
+			current = hooks[retired]
+			if any((current == variant.get(retired) for variant in owned_legacy)) or prev_hashes.get(retired) == dfh_hash(dfh_json_bytes(current)):
+				hooks.pop(retired, None)
 # @used-by :func:`_plan_ag_mcp_json()`
 def _rewrite_mcp_chrome_servers(servers: dict, primary: Path, settings_fn: Any) -> bool:
 	from agent_tools.text_browser import headless_mcp_args

@@ -646,7 +646,8 @@ class RegistrationTests(TemporaryCase):
 		for kind in ('skills', 'agents'):
 			self.put(f'A6/.gemini/config/{kind}.json', json.dumps({'entries': [{'path': (primary / kind).as_posix()}]}))
 		custom = {'type': 'command', 'command': 'python custom.py'}
-		hooks = {'doc4-anti-slop-gate': up.canonical_global_hooks(primary)['doc4-anti-slop-gate'], 'my-hook': {'Stop': [custom]}}
+		# 2026-12-06 "Consolidate doc4-anti-slop-gate into RulesServerGate and skip scratch root scan": https://github.com/dmitry-ai/harness/issues/557
+		hooks = {'doc4-anti-slop-gate': up.legacy_runner_global_hooks(primary)['doc4-anti-slop-gate'], 'my-hook': {'Stop': [custom]}}
 		self.put('A6/.gemini/config/hooks.json', json.dumps(hooks))
 		profiles = {'A0': a0, 'A6': a6}
 		before = up.check_global_customizations(profiles, primary)
@@ -670,6 +671,7 @@ class RegistrationTests(TemporaryCase):
 		self.assertEqual(again['profiles']['A6']['added_hooks'], [])
 		self.assertEqual({p: p.read_bytes() for p in sorted(a6.glob('*.json'))}, snapshot)
 		merged = json.loads((a6 / 'hooks.json').read_text(encoding='utf-8'))
+		self.assertNotIn('doc4-anti-slop-gate', merged)
 		self.assertEqual(merged['my-hook'], hooks['my-hook'])
 		self.assertIn({'path': (primary / 'platforms/antigravity/rules.json').as_posix()}, json.loads((a6 / 'rules.json').read_text(encoding='utf-8'))['inherits'])
 		self.assertNotIn({'path': (primary / 'rules').as_posix()}, json.loads((a6 / 'rules.json').read_text(encoding='utf-8')).get('entries', []))

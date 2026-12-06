@@ -951,14 +951,14 @@ class NativeProfileTests(TemporaryCase):
 		v2_primary = self.root / 'v2_harness/\u2c0f/\u227b/\u2655/\u26ef'
 		shutil.copytree(self.primary, v2_primary)
 		# 2026-11-26 "Extract general duplicated helpers into Df/Core and Df/Qa": https://github.com/dmitry-ai/harness/issues/378
+		# 2026-12-06 "Consolidate doc4-anti-slop-gate into RulesServerGate and skip scratch root scan": https://github.com/dmitry-ai/harness/issues/557
 		shutil.copytree(runtime.PRIMARY / 'scripts/Df', v2_primary / 'scripts/Df', ignore=shutil.ignore_patterns('__pycache__'), dirs_exist_ok=True)
-		for rel in ('scripts/check_markdown_slop.py', 'scripts/agent_tools/path_registry.py', 'scripts/agent_tools/source_grounding.py', 'paths.json'):
+		shutil.copytree(runtime.PRIMARY / 'scripts/agent_tools', v2_primary / 'scripts/agent_tools', ignore=shutil.ignore_patterns('__pycache__'), dirs_exist_ok=True)
+		for rel in ('scripts/check_markdown_slop.py', 'scripts/check_rules_and_server_gate.py', 'paths.json'):
 			src = runtime.PRIMARY / rel
 			dst = v2_primary / rel
 			dst.parent.mkdir(parents=True, exist_ok=True)
 			shutil.copyfile(src, dst)
-		for py_src in (runtime.PRIMARY / 'scripts/agent_tools').glob('*.py'):
-			shutil.copyfile(py_src, v2_primary / 'scripts/agent_tools' / py_src.name)
 		old_primary = self.root / 'v2_harness/Artifacts/\u227b/Deliverables/\u26ef'
 		self.write(self.gravity['A6'] / 'hooks.json', json.dumps(up.legacy_direct_global_hooks(old_primary)))
 		res = native.install_native_profiles(('A6',), primary=v2_primary)
@@ -967,7 +967,8 @@ class NativeProfileTests(TemporaryCase):
 		self.assertTrue(runner_file.is_file())
 		self.assertTrue(runner_file.read_text(encoding='utf-8').isascii())
 		hooks = json.loads((self.gravity['A6'] / 'hooks.json').read_text(encoding='utf-8'))
-		slop_cmd = hooks['doc4-anti-slop-gate']['PreToolUse'][0]['hooks'][0]['command']
+		self.assertNotIn('doc4-anti-slop-gate', hooks)
+		slop_cmd = hooks['rules-and-server-gate']['PreToolUse'][0]['hooks'][0]['command']
 		self.assertTrue(slop_cmd.isascii(), slop_cmd)
 		self.assertNotIn('\u2c0f', slop_cmd)
 		payload = json.dumps({'toolCall': {'name': 'write_file', 'args': {'Path': str(self.root / 'sample.md'), 'Content': 'First short sentence. Second sentence on same line.\n'}}})

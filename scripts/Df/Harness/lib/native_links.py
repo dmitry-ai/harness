@@ -122,6 +122,7 @@ def dfh_file_link(target: str | Path, path: str | Path, primary: str | Path) -> 
 # @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_manifests()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_mcp_json()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_runner()`
+# @used-by :func:`Df.Harness.lib.native_ag_plan._retire_ag_hooks()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_shared_plan()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_agents_md()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_config_toml()`
@@ -155,6 +156,7 @@ def dfh_is_relocated_owned_link(path: str | Path, prior_target: Any, current_tar
 # @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_manifests()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_mcp_json()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan._populate_ag_shared_outputs()`
+# @used-by :func:`Df.Harness.lib.native_ag_plan._retire_ag_hooks()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_retire_owned_project_projections()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__commit_receipt()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`

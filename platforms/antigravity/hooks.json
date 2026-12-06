@@ -1,18 +1,4 @@
 {
-  "doc4-anti-slop-gate": {
-    "PreToolUse": [
-      {
-        "matcher": "write_file|edit_file",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python harness_hook_runner.py check_markdown_slop.py",
-            "timeout": 10
-          }
-        ]
-      }
-    ]
-  },
   "rules-and-server-gate": {
     "PreToolUse": [
       {

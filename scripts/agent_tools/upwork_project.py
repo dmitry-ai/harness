@@ -39,7 +39,6 @@ def antigravity_global_config_dirs():
 # @used-by :meth:`test_ask_question_pre_tool_gate.AskQuestionPreToolGateTests.test_hooks_manifest_and_canonical_hooks_include_ask_question()`
 # @used-by :meth:`test_failfast_and_schedule_gate.FailFastAndScheduleGateTests.test_hooks_manifest_and_canonical_hooks_match_schedule()`
 # @used-by :meth:`test_native_profiles.NativeProfileTests.test_build_native_publishes_shared_hooks_and_upgrades_stop_only_final_turn_gate()`
-# @used-by :meth:`test_onboarding.RegistrationTests.test_global_install_repairs_profile_without_rules_and_merges_missing_hooks()`
 # @used-by :mod:`agent_tools.upwork_project`
 def canonical_global_hooks(primary=PRIMARY_AGENTS_DIR, *, config_dir: str | Path | None=None):
 	return GlobalCustomizationManager.canonical_global_hooks(primary, config_dir=config_dir)
@@ -148,6 +147,7 @@ def legacy_direct_global_hooks(primary=PRIMARY_AGENTS_DIR):
 # @used-by :func:`Df.Harness.lib.native_ag_plan._merge_ag_hooks()`
 # @used-by :meth:`test_failfast_and_schedule_gate.FailFastAndScheduleGateTests.test_hooks_manifest_and_canonical_hooks_match_schedule()`
 # @used-by :meth:`test_native_profiles.NativeProfileTests.test_build_native_publishes_shared_hooks_and_upgrades_stop_only_final_turn_gate()`
+# @used-by :meth:`test_onboarding.RegistrationTests.test_global_install_repairs_profile_without_rules_and_merges_missing_hooks()`
 # @used-by :mod:`agent_tools.upwork_project`
 def legacy_runner_global_hooks(primary=PRIMARY_AGENTS_DIR):
 	return GlobalCustomizationManager.legacy_runner_global_hooks(primary)

@@ -630,6 +630,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_github_issue`
 	# @used-by :mod:`test_grounding_corpus_cache_m9`
 	# @used-by :mod:`test_harness_xref_compliance`
+	# @used-by :mod:`test_hook_consolidation_and_scratch_fastpath`
 	# @used-by :mod:`test_hook_lazy_imports`
 	# @used-by :mod:`test_hook_runner_e2e_budget`
 	# @used-by :mod:`test_hook_runner_watchdog`
