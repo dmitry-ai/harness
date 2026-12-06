@@ -160,6 +160,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__init__()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_hook_emergency_and_path_tail()`
+# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | Path | None=None, env: dict[str, str] | None=None, default_registry_file: Path=DEFAULT_REGISTRY_FILE) -> Registry:
 	target = _resolve_registry_target(registry_path, primary, env, default_registry_file)
 	target_abs, lst = _stat_unlinked_registry(target)
@@ -278,6 +279,7 @@ def dfh_resolve_journal_data_dir(eff: Path) -> Path:
 # @used-by :func:`_build_or_fetch_project_paths()`
 # @used-by :func:`agent_tools.path_registry.resolve_project_root()`
 # @used-by :func:`dfh_is_tracked_workspace()`
+# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 def dfh_resolve_project_root(target: str | Path, *, registry: Any=None, env: dict[str, str] | None=None, default_registry_file: Path=DEFAULT_REGISTRY_FILE) -> Path:
 	reg = registry or dfh_load_registry(env=env)
 	resolved = Path(target).resolve()

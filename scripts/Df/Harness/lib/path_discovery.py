@@ -212,6 +212,7 @@ def _runtime_ag_projects_dirs() -> list[Path]:
 		pass
 	return dirs
 # @used-by :func:`dfh_refresh_known_overlay_links()`
+# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 def _scan_overlay_links(candidate_roots: tuple[Path, ...], reg: Any) -> tuple[dict[str, Path], dict[str, list[Path]]]:
 	from Df.Harness.Path.ProjectPaths import ProjectPaths
 	links, similar_links = ({}, {})
@@ -232,6 +233,7 @@ def _scan_overlay_links(candidate_roots: tuple[Path, ...], reg: Any) -> tuple[di
 	return (links, similar_links)
 # @used-by :func:`agent_tools.path_registry._candidate_discovery_roots()`
 # @used-by :func:`dfh_refresh_known_overlay_links()`
+# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 def dfh_candidate_discovery_roots(reg: Any) -> tuple[tuple, tuple[Path, ...]]:
 	idx_str, daily_str = (reg.harness_stores.get('upwork_projects_index'), reg.resolved_variables.get('UPWORK_DAILY_ROOT'))
 	try:

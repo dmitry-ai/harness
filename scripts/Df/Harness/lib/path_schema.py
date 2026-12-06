@@ -267,6 +267,7 @@ def dfh_infer_default_profile(root: Path, overlay_file: Path | None, reg: Any, *
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init_journal()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__resolve_effective_journal_dir()`
 # @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
+# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 def dfh_inspect_journal_dir_on_disk(j_dir: Path, reg: Any) -> tuple[int | None, tuple[str, str] | None]:
 	rv = reg.resolved_variables
 	j_out, j_in, b_raw = (rv.get('JOURNAL_OUT_DIR_NAME', '\u227b'), rv.get('JOURNAL_IN_DIR_NAME', '\u227a'), rv.get('JOURNAL_BUCKET_SIZE', '20'))

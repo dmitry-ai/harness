@@ -20,6 +20,7 @@ def _git(repo: Path, *args: str) -> None:
 # @used-by :meth:`TddPreToolUsePerfTests.test_code_and_test_writes_stay_o1_subprocesses_across_25_committed_files()`
 # @used-by :meth:`TddPreToolUsePerfTests.test_mechanical_exemption_spawns_zero_subprocesses_without_recipes()`
 # @used-by :meth:`TddPreToolUsePerfTests.test_non_code_write_and_non_writing_command_spawn_zero_subprocesses()`
+# @used-by :meth:`test_hook_runner_e2e_budget.HookRunnerE2EBudgetTests.test_all_four_hooks_cold_start_budget_and_single_write_dispatch()`
 # @used-by :meth:`test_hook_runner_e2e_budget.HookRunnerE2EBudgetTests.test_cold_start_runner_stays_within_25_percent_of_hooks_json_timeout()`
 def _seed_multicommit_transcript(base: Path, file_count: int) -> tuple[Path, Path]:
 	repo = base / f'repo_{file_count}'

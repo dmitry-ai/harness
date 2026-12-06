@@ -1,10 +1,15 @@
 # 2026-11-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-07 "Add importtime cold-start probes and non-temp path regression tests": https://github.com/dmitry-ai/harness/issues/560
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 import io
 import json
 import os
+# 2026-12-07 "Add importtime cold-start probes and non-temp path regression tests": https://github.com/dmitry-ai/harness/issues/560
+import re
+import shlex
 import sqlite3
 import sys
 import tempfile
@@ -15,6 +20,39 @@ if str(SCRIPTS) not in sys.path:
 	sys.path.insert(0, str(SCRIPTS))
 _CID = '11111111-2222-3333-4444-555555555555'
 _SUB_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+# 2026-12-07 "Add importtime cold-start probes and non-temp path regression tests": https://github.com/dmitry-ai/harness/issues/560
+# @used-by :func:`_seed_turn_begin_workspace()`
+def _encode_wire(field: int, payload: bytes) -> bytes:
+	out = bytearray()
+	for val in ((field << 3) | 2, len(payload)):
+		while True:
+			b = val & 127
+			val >>= 7
+			out.append(b | 128 if val else b)
+			if not val:
+				break
+	return bytes(out) + payload
+# 2026-12-07 "Add importtime cold-start probes and non-temp path regression tests": https://github.com/dmitry-ai/harness/issues/560
+# @used-by :meth:`DfHarnessS11Wave2dHookCovTests.test_turn_begin_message_answer_prepare_cmd_executes_first_try()`
+def _seed_turn_begin_workspace(base: Path) -> tuple[Path, Path]:
+	proj = base / 'turn_begin_proj'
+	for rel in ('\ua616/data/turns', '\ua616/data/scratch', '\ua66e/\u227a', '\ua66e/\u227b'):
+		(proj / rel).mkdir(parents=True, exist_ok=True)
+	backend = base / 'ag_backend'
+	(backend / 'conversations').mkdir(parents=True, exist_ok=True)
+	prompt = 'Multiply 4879 by 3589.'
+	log_file = backend / 'brain' / _CID / '.system_generated/logs/transcript_full.jsonl'
+	log_file.parent.mkdir(parents=True, exist_ok=True)
+	log_file.write_text(json.dumps({'step_index': 0, 'type': 'USER_INPUT', 'content': prompt, 'created_at': '2026-12-06T15:51:37Z'}) + '\n', encoding='utf-8')
+	with closing(sqlite3.connect(backend / 'conversation_summaries.db')) as conn:
+		conn.execute('CREATE TABLE conversation_summaries(conversation_id TEXT, parent_conversation_id TEXT, workspace_uris TEXT, status TEXT, not_fully_idle INTEGER, killed INTEGER, last_user_input_step_index INTEGER, agent_name TEXT)')
+		conn.execute('INSERT INTO conversation_summaries VALUES(?,?,?,?,?,?,?,?)', (_CID, '', json.dumps([proj.as_uri()]), 'CASCADE_RUN_STATUS_RUNNING', 1, 0, 0, 'primary'))
+		conn.commit()
+	with closing(sqlite3.connect(backend / 'conversations' / f'{_CID}.db')) as conn:
+		conn.execute('CREATE TABLE steps(idx INTEGER, step_type INTEGER, status INTEGER, step_format INTEGER, step_payload BLOB)')
+		conn.execute('INSERT INTO steps VALUES(0, 14, 3, 0, ?)', (_encode_wire(19, _encode_wire(2, prompt.encode('utf-8'))),))
+		conn.commit()
+	return (proj, backend)
 # 2026-11-27 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # @used-by :mod:`unittest`
 class DfHarnessS11Wave2dHookCovTests(unittest.TestCase):
@@ -153,6 +191,39 @@ class DfHarnessS11Wave2dHookCovTests(unittest.TestCase):
 			r2, s2 = TraceEventCache(comp, cwd=root, return_stats=True).run()
 			self.assertEqual(len(r2), 2)
 			self.assertIsInstance(s2, dict)
+	# 2026-12-07 "Add importtime cold-start probes and non-temp path regression tests": https://github.com/dmitry-ai/harness/issues/560
+	# @used-by :mod:`unittest`
+	def test_turn_begin_message_answer_prepare_cmd_executes_first_try(self) -> None:
+		from Df.Harness.Upwork.CliRunner import CliRunner
+		from Df.Harness.lib import hook_pre_invocation_ops as hpi
+		from agent_tools import completion
+		with tempfile.TemporaryDirectory() as td:
+			proj, backend = _seed_turn_begin_workspace(Path(td).resolve())
+			begin_res = completion.begin(proj, _CID, platform='antigravity', backend=backend)
+			out = hpi.dfh_format_turn_begin_message(proj, begin_res)
+			msg = out['injectSteps'][0]['systemMessage']['systemMessage']
+			self.assertIn(f'conversation_id={_CID}', msg)
+			m_cmd = re.search(r'answer_prepare_cmd=(.+)\)\.$', msg)
+			self.assertIsNotNone(m_cmd, msg)
+			tokens = shlex.split(m_cmd.group(1), posix=True)
+			for required in ('answer-prepare', '--response-file', '--consume-input', '--conversation', _CID, '--platform', 'antigravity'):
+				self.assertIn(required, tokens)
+			scratch_p = Path(tokens[tokens.index('--response-file') + 1])
+			scratch_p.parent.mkdir(parents=True, exist_ok=True)
+			scratch_p.write_text('4879 x 3589 = 17510731.  \n', encoding='utf-8')
+			orig_native = completion._native
+			# @used-by :meth:`DfHarnessS11Wave2dHookCovTests.test_turn_begin_message_answer_prepare_cmd_executes_first_try()`
+			def _bound_native(r_p, conv=None, *, platform=None, backend=None):
+				return orig_native(r_p, conv, platform=platform, backend=backend or backend_ref)
+			backend_ref = backend
+			with patch.object(completion, '_native', side_effect=_bound_native):
+				rc = CliRunner.main(tokens[tokens.index('answer-prepare'):])
+			self.assertEqual(0, rc)
+			self.assertFalse(scratch_p.exists())
+			self.assertIn('Multiply 4879 by 3589.', (proj / '\ua66e/\u227b/1\u201320/1.md').read_text(encoding='utf-8'))
+			self.assertIn('4879 x 3589 = 17510731.', (proj / '\ua66e/\u227a/1\u201320/1.md').read_text(encoding='utf-8'))
+			state = json.loads((proj / f"\ua616/data/turns/{begin_res['turn_key']}.json").read_text(encoding='utf-8'))
+			self.assertEqual('prepared', state['status'])
 	# @used-by :mod:`unittest`
 	def test_verif_pre_invocation_and_crash_ops(self) -> None:
 		from Df.Harness.lib import hook_crash_ops as hco, hook_pre_invocation_ops as hpi, hook_verif_ops as hvo
