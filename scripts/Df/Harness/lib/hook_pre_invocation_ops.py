@@ -3,7 +3,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from pathlib import Path
 from Df.Harness.lib import journal as dfh_journal
-from Df.Harness.lib.path_resolve import dfh_project_paths
+from Df.Harness.lib.path_resolve import dfh_project_paths, dfh_var_value
 from Df.Harness.lib.runtime_context import dfh_default_user_locale
 import hashlib
 import json
@@ -26,6 +26,15 @@ def _diagnose_no_active_turn(msg: str, canon_root: Path, conversation_id: str, b
 	except Exception:
 		r = None
 	return r
+# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+# @used-by :func:`dfh_format_turn_begin_message()`
+def _format_answer_prepare_cmd(canon_root: Path, scratch_ans: str, turn_key: str, cid: str) -> str:
+	try:
+		cli_path = (Path(dfh_var_value('HARNESS_SCRIPTS_DIR')) / 'harness.py').as_posix()
+	except Exception:
+		cli_path = (Path(__file__).resolve().parents[3] / 'harness.py').as_posix()
+	target_flag = f'--conversation {cid}' if cid else f'--turn-key {turn_key}'
+	return f'python "{cli_path}" answer-prepare "{canon_root.as_posix()}" --response-file "{scratch_ans}" --consume-input {target_flag} --platform antigravity'
 # @used-by :func:`dfh_pre_flush_begin_context()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
 def _has_planner_steps(conversations_dir: Path, conversation_id: str) -> bool:
@@ -60,23 +69,26 @@ def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int) 
 	identity = ['antigravity', str(backend.resolve()), conversation_id, f'ag-{conversation_id}-{start_step}']
 	raw = (json.dumps(identity, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
 	return hashlib.sha256(raw).hexdigest()[:40]
+# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`check_pre_invocation._format_turn_begin_message()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
-def dfh_format_turn_begin_message(canon_root: Path, res: dict) -> dict:
+def dfh_format_turn_begin_message(canon_root: Path, res: dict, *, conversation_id: str | None=None) -> dict:
 	from Df.Harness.lib.hook_addon_ops import dfh_format_pre_invocation_companion_warning
 	turn_key = str(res['turn_key'])
+	cid = str(res.get('conversation_id') or conversation_id or '').strip()
+	cid_part = f', conversation_id={cid}' if cid else ''
 	scratch_ans = dfh_scratch_answer_path(canon_root, turn_key)
 	title_info = res.get('conversation_title_sync') if isinstance(res.get('conversation_title_sync'), dict) else {}
 	title_val = title_info.get('title')
 	title_part = f', journal_title={title_val}' if title_val else ''
 	sim_peers = [str(p) for p in (res.get('similar_project_repos') or res.get('similar_projects') or ()) if str(p).strip()]
-	peers_csv = ','.join(sim_peers)
-	peer_part = f', similar_peers={peers_csv}' if sim_peers else ''
+	peer_part = f", similar_peers={','.join(sim_peers)}" if sim_peers else ''
 	def_loc = dfh_default_user_locale()
 	loc_part = f', user_default_locale={def_loc}' if def_loc else ''
 	comp_part = dfh_format_pre_invocation_companion_warning()
-	return {'injectSteps': [{'systemMessage': {'systemMessage': f'Harness PreInvocation: turn-begin initialized (turn_key={turn_key}{title_part}{peer_part}{loc_part}{comp_part}, scratch_answer={scratch_ans}).'}}]}
+	prep_cmd = _format_answer_prepare_cmd(canon_root, scratch_ans, turn_key, cid)
+	return {'injectSteps': [{'systemMessage': {'systemMessage': f'Harness PreInvocation: turn-begin initialized (turn_key={turn_key}{cid_part}{title_part}{peer_part}{loc_part}{comp_part}, scratch_answer={scratch_ans}, answer_prepare_cmd={prep_cmd}).'}}]}
 # @used-by :func:`check_pre_invocation._latest_completed_user_step()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_target()`
 def dfh_latest_completed_user_step(conversations_dir: Path, conversation_id: str) -> int | None:

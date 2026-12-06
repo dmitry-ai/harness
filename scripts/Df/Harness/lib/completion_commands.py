@@ -4,6 +4,8 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Completion.AnswerPreparer import AnswerPreparer
 from Df.Harness.Completion.JournalReconciler import JournalReconciler
+# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+from Df.Harness.Completion.TurnReceiptRepository import TurnReceiptRepository
 from Df.Harness.Journal.OpenTurnSyncer import OpenTurnSyncer
 from Df.Harness.lib.blocked_report_ops import dfh_evaluate_check_workflow_errors
 from Df.Harness.lib.cli_input import dfh_add_arg_specs, dfh_consume_scratch_input, dfh_load_operation_input
@@ -23,12 +25,16 @@ from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths, df
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
 from Df.Harness.lib.request_binding import dfh_native_project_id
 from Df.Harness.lib.runtime_context import dfh_platform_name
+# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
 from Df.Harness.lib.storage import dfh_locked
 import os
+import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 _COMMAND_ARG_SPECS: dict[str, tuple[tuple[str, dict[str, Any]], ...]] = {
-	'answer-check': (('--response-file', {'type': Path, 'required': True, 'help': 'Candidate UTF-8 response file to validate, or - for stdin'}), ('--expected-sha256', {'help': 'Optional expected SHA-256 hex digest of response file'}), ('--blocked-report', {'action': 'store_true', 'help': 'Validate as a pre-finalize blocker report requiring continuation.md and forbidding H-*/M-* claims'})),
-	'answer-prepare': (('--no-watch', {'action': 'store_true', 'help': 'Compatibility option; all completion operations are foreground-only'}), ('--response-file', {'type': Path, 'required': True, 'help': 'Exact UTF-8 final response, or - for stdin'}), ('--consume-input', {'action': 'store_true'}), ('--expected-sha256', {'help': 'Optional expected SHA-256 hex digest of response file'}), ('--wait-timeout', {'type': float, 'default': 180.0, 'help': 'Seconds to wait reactively on transient repo/journal contention (default: 180)'}), ('--blocked-report', {'action': 'store_true', 'help': 'Record a pre-finalize blocker report in the journal without closing workflow review/finalize gates'})),
+	# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+	'answer-check': (('--response-file', {'type': Path, 'required': True, 'help': 'Candidate UTF-8 response file to validate, or - for stdin'}), ('--expected-sha256', {'help': 'Optional expected SHA-256 hex digest of response file'}), ('--blocked-report', {'action': 'store_true', 'help': 'Validate as a pre-finalize blocker report requiring continuation.md and forbidding H-*/M-* claims'}), ('--turn-key', {'help': 'Optional 40-char turn_key from PreInvocation to resolve conversation_id 1:1 from saved turn receipt'})),
+	'answer-prepare': (('--no-watch', {'action': 'store_true', 'help': 'Compatibility option; all completion operations are foreground-only'}), ('--response-file', {'type': Path, 'required': True, 'help': 'Exact UTF-8 final response, or - for stdin'}), ('--consume-input', {'action': 'store_true'}), ('--expected-sha256', {'help': 'Optional expected SHA-256 hex digest of response file'}), ('--wait-timeout', {'type': float, 'default': 180.0, 'help': 'Seconds to wait reactively on transient repo/journal contention (default: 180)'}), ('--blocked-report', {'action': 'store_true', 'help': 'Record a pre-finalize blocker report in the journal without closing workflow review/finalize gates'}), ('--turn-key', {'help': 'Optional 40-char turn_key from PreInvocation to resolve conversation_id 1:1 from saved turn receipt'})),
 	'journal-sync': (('--from-step', {'type': int, 'default': 0}), ('--adopt-conflict', {'action': 'store_true', 'help': 'Adopt turns that experienced preparation or admission failures into the journal as recovered deliveries'}), ('--all-open', {'action': 'store_true', 'help': 'Reconcile all eligible idle open turn reservations across conversations in this project'})),
 	'ratchet-ok': (('--file', {'required': True, 'help': 'Relative path or filename of the tracked test file whose expectation is intentionally changing'}), ('--reason', {'required': True, 'help': 'Audited justification (>= 30 chars) citing the requirement/user decision behind the test change'})),
 	'reconcile-unprepared-delivery': (('--from-step', {'type': int, 'default': 0}),),
@@ -39,6 +45,8 @@ _COMMAND_ARG_SPECS: dict[str, tuple[tuple[str, dict[str, Any]], ...]] = {
 	'turn-begin': (('--no-watch', {'action': 'store_true', 'help': 'Compatibility option; all completion operations are foreground-only'}), ('--dry-run', {'action': 'store_true', 'help': 'Validate native turn ownership and hygiene checks without writing receipts or upgrading journals'})),
 }
 _NO_JOURNAL_COMMANDS = frozenset({'issue-first-check', 'ratchet-ok', 'recover-checkpoint', 'recover-turn-violation', 'similar-project-exempt', 'tdd-check'})
+# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+_SCRATCH_ANSWER_RE = re.compile(r'^answer-([0-9a-f]{40})\.md$', re.I)
 # @used-by :func:`_attach_begin_extras()`
 def _apply_reconcile_and_title(result: dict[str, Any], root: Path, native: dict[str, Any], value: dict[str, Any], native_rec: dict | None, ops: dict[str, Any]) -> None:
 	if None is not native_rec:
@@ -49,6 +57,14 @@ def _apply_reconcile_and_title(result: dict[str, Any], root: Path, native: dict[
 	title_sync = None if 'handed_off' == value.get('status') else dfh_sync_antigravity_conversation_title(root, native, value['journal'], ops=ops)
 	if None is not title_sync:
 		result['conversation_title_sync'] = title_sync
+# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+# @used-by :func:`dfh_check_answer()`
+# @used-by :func:`dfh_prepare_once()`
+def _assert_expected_turn_key(expected_turn_key: str | None, actual_turn_key: Any) -> None:
+	if None is not expected_turn_key:
+		actual = str(actual_turn_key or '').strip().lower()
+		if actual != expected_turn_key.strip().lower():
+			raise ValueError(f'Resolved turn_key={expected_turn_key} does not match active native turn {actual_turn_key!r}')
 # @used-by :func:`_begin_live()`
 def _attach_begin_extras(result: dict[str, Any], root: Path, native: dict[str, Any], value: dict[str, Any], launcher_handoff: list[dict], foreign_rec: list[dict], native_rec: dict | None, ops: dict[str, Any]) -> dict[str, Any]:
 	optional = (('reserved_journal_steps', list(value['reserved_journal_steps']) if value.get('reserved_journal_steps') else None), ('handed_off_to', value.get('handed_off_to')), ('launcher_handoff', launcher_handoff), ('foreign_reconciliation', foreign_rec))
@@ -57,6 +73,17 @@ def _attach_begin_extras(result: dict[str, Any], root: Path, native: dict[str, A
 			result[field] = item
 	_apply_reconcile_and_title(result, root, native, value, native_rec, ops)
 	return result
+# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+# @used-by :func:`_resolve_cli_turn_context()`
+def _bind_cli_turn_receipt(repo: TurnReceiptRepository, command: str, eff_conv: str | None, eff_plat: str, cand_tk: str, is_explicit: bool) -> tuple[str | None, str | None]:
+	if not is_explicit and (not repo.exists(cand_tk)) and (None is not eff_conv or 'answer-check' == command):
+		r: tuple[str | None, str | None] = (eff_conv, None)
+	else:
+		resolved = repo.resolve_conversation_id(cand_tk, expected_platform=eff_plat)
+		if None is not eff_conv and resolved.lower() != eff_conv.lower():
+			raise ValueError(f'Conflicting conversation {eff_conv} and turn_key {cand_tk} receipt conversation_id {resolved}')
+		r = (resolved, cand_tk)
+	return r
 # @used-by :func:`dfh_begin()`
 def _begin_live(root: Path, native: dict[str, Any], turn: dict[str, Any], journal_directory: Any, ops: dict[str, Any]) -> dict[str, Any]:
 	launcher_handoff = _try_launcher_handoff(root, native, ops)
@@ -82,6 +109,9 @@ def _build_begin_result(root: Path, path: Path, value: dict[str, Any], turn: dic
 	r: dict[str, Any] = {'ok': True, 'turn_key': value['key'], 'state': state_rel, 'role': 'primary', 'journal_required': True, 'status': value['status'], 'native_requests_sha256': hash_fn(json_fn(turn['requests'])), 'applicable_rules': value['applicable_rules'], 'git_optional_locks_env': value['git_optional_locks_env'], 'exec5_check': value['exec5_check'], 'http_fetch_check': value['http_fetch_check'], 'compaction_check': dfh_compact_compaction_check(value['compaction_check']), 'delegation_check': value['delegation_check'], 'budget_check': value['budget_check'], 'issue_first_check': value.get('issue_first_check', {'verified': True, 'repos': {}, 'violations': []}), 'code_lifecycle_check': value['code_lifecycle_check'], 'tdd_check': value.get('tdd_check', {'verified': True, 'scopes': {}, 'violations': []}), 'rule_comprehension_verified': False, 'required_completion': value['required_completion'], 'execution_mode': 'foreground-only'}
 	if dry_run:
 		r['dry_run'] = True
+	# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+	if value.get('conversation_id'):
+		r['conversation_id'] = value['conversation_id']
 	for field in ('similar_projects', 'similar_project_repos'):
 		if value.get(field):
 			r[field] = list(value[field])
@@ -132,13 +162,25 @@ def _dispatch_completion_table(args: Any, ops: dict[str, Any]) -> dict[str, Any]
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
 def _execute_prepare_or_check(args: Any, ops: dict[str, Any]) -> dict[str, Any]:
 	payload = dfh_load_operation_input(args, args.response_file)
+	# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+	eff_conv, exp_key = _resolve_cli_turn_context(args, ops)
+	extra = {'expected_turn_key': exp_key} if None is not exp_key else {}
 	if 'answer-check' == args.command:
 		check_fn = ops.get('check_answer') or (lambda r, resp, conv, **kw: dfh_check_answer(r, resp, conv, ops=ops, **kw))
-		r = check_fn(args.project, payload.decode('utf-8'), args.conversation, response_path=args.response_file, journal_directory=args.journal, blocked_report=bool(getattr(args, 'blocked_report', False)))
+		r = check_fn(args.project, payload.decode('utf-8'), eff_conv, response_path=args.response_file, journal_directory=args.journal, blocked_report=bool(getattr(args, 'blocked_report', False)), **extra)
 	else:
 		prep_fn = ops.get('prepare') or (lambda r, resp, conv, **kw: dfh_prepare(r, resp, conv, ops=ops, **kw))
-		result = prep_fn(args.project, payload.decode('utf-8'), args.conversation, watch=not args.no_watch, journal_directory=args.journal, wait_timeout=float(getattr(args, 'wait_timeout', 180.0)), blocked_report=bool(getattr(args, 'blocked_report', False)))
+		result = prep_fn(args.project, payload.decode('utf-8'), eff_conv, watch=not args.no_watch, journal_directory=args.journal, wait_timeout=float(getattr(args, 'wait_timeout', 180.0)), blocked_report=bool(getattr(args, 'blocked_report', False)), **extra)
 		r = dfh_consume_scratch_input(args, args.response_file, payload, result)
+	return r
+# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+# @used-by :func:`_resolve_cli_turn_context()`
+def _extract_scratch_turn_key(response_file: Any) -> str | None:
+	r: str | None = None
+	if None is not response_file and '-' != str(response_file):
+		m = _SCRATCH_ANSWER_RE.fullmatch(Path(response_file).name)
+		if None is not m:
+			r = m.group(1).lower()
 	return r
 # @used-by :func:`dfh_check_answer()`
 def _load_check_context(root_p: Path, eff_conv: str | None, eff_plat: str, backend: Any, journal_directory: Any, ops: dict[str, Any]) -> tuple[str, str | None, dict | None, dict[str, Any], dict[str, Any]]:
@@ -156,6 +198,29 @@ def _load_check_context(root_p: Path, eff_conv: str | None, eff_plat: str, backe
 			turn_obj = dfh_scan_child_trace_turn(root_p, eff_conv, native)
 			turn_key = (ops.get('key') or dfh_turn_key)(native, turn_obj)
 			r = ('child', turn_key, native, turn_obj, _child_check_value(root_p, native, turn_key, turn_obj, ops))
+	return r
+# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+# @used-by :func:`_execute_prepare_or_check()`
+# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_cli_turn_resolution_codex_context_and_multiturn_binding()`
+# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_cli_turn_resolution_stdin_standalone_and_conflicts()`
+def _resolve_cli_turn_context(args: Any, ops: dict[str, Any]) -> tuple[str | None, str | None]:
+	settings_fn = ops.get('settings')
+	plat_fn = ops.get('platform_name') or (lambda p: dfh_platform_name(p, settings_fn=settings_fn))
+	eff_plat = plat_fn(getattr(args, 'platform', None))
+	eff_adapter = dfh_platform_adapter_name(eff_plat, settings_fn=settings_fn)
+	raw_conv = str(getattr(args, 'conversation', None) or '').strip()
+	env_conv = str(os.environ.get('CODEX_THREAD_ID') or '').strip() if 'codex' == eff_adapter else ''
+	eff_conv = raw_conv or env_conv or None
+	explicit_tk = str(getattr(args, 'turn_key', None) or '').strip().lower() or None
+	scratch_tk = _extract_scratch_turn_key(args.response_file)
+	if None is not explicit_tk and None is not scratch_tk and explicit_tk != scratch_tk:
+		raise ValueError(f'Conflicting turn keys: --turn-key={explicit_tk} disagrees with scratch file answer-{scratch_tk}.md')
+	cand_tk = explicit_tk if None is not explicit_tk else scratch_tk
+	if None is cand_tk:
+		r: tuple[str | None, str | None] = (eff_conv, None)
+	else:
+		repo = TurnReceiptRepository(args.project, folder_fn=ops.get('folder'), read_fn=ops.get('read'), settings_fn=settings_fn)
+		r = _bind_cli_turn_receipt(repo, args.command, eff_conv, eff_plat, cand_tk, None is not explicit_tk)
 	return r
 # @used-by :func:`_begin_live()`
 def _try_launcher_handoff(root: Path, native: dict[str, Any], ops: dict[str, Any]) -> list[dict[str, Any]]:
@@ -207,23 +272,24 @@ def dfh_begin(root: Any, conversation: Any=None, *, platform: Any=None, backend:
 	else:
 		r = _begin_live(root_p, native, turn, journal_directory, eff_ops)
 	return r
+# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`_execute_prepare_or_check()`
 # @used-by :func:`agent_tools.completion.check_answer()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_answer_check()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
-def dfh_check_answer(root: Any, response: Any, conversation: Any=None, *, response_path: Any=None, platform: Any=None, backend: Any=None, journal_directory: Any=None, blocked_report: bool=False, ops: dict[str, Any] | None=None) -> dict[str, Any]:
+def dfh_check_answer(root: Any, response: Any, conversation: Any=None, *, response_path: Any=None, platform: Any=None, backend: Any=None, journal_directory: Any=None, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	if not isinstance(response, str) or (not response.strip()):
 		raise ValueError('An exact nonempty UTF-8 candidate response is required')
 	from agent_tools.gates import run_answer_gates
 	from agent_tools.source_grounding import read_only_grounding
 	eff_ops = ops or {}
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
-	pp = dfh_project_paths(root_p, exact_root=True)
-	sha = (eff_ops.get('hash') or dfh_hash)(response.encode('utf-8'))
+	pp, sha = (dfh_project_paths(root_p, exact_root=True), (eff_ops.get('hash') or dfh_hash)(response.encode('utf-8')))
 	eff_plat = (eff_ops.get('platform_name') or (lambda p: dfh_platform_name(p, settings_fn=eff_ops.get('settings'))))(platform)
 	eff_conv = conversation or (os.environ.get('CODEX_THREAD_ID') if 'codex' == eff_plat else None)
 	with read_only_grounding():
 		role, turn_key, native, turn_obj, value_obj = _load_check_context(root_p, eff_conv, eff_plat, backend, journal_directory, eff_ops)
+		_assert_expected_turn_key(expected_turn_key, turn_key)
 		payload = _collect_check_payload(root_p, pp, role, turn_key, native, turn_obj, value_obj, response, response_path, journal_directory, blocked_report, eff_ops)
 		all_issues, checks = run_answer_gates(payload)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
@@ -239,25 +305,28 @@ def dfh_execute_completion(args: Any, *, ops: dict[str, Any] | None=None) -> Any
 	if None is handler:
 		raise ValueError('Unknown completion operation')
 	return handler()
+# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`_execute_prepare_or_check()`
 # @used-by :func:`agent_tools.completion.prepare()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_answer_prepare()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
-def dfh_prepare(root: Any, response: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, wait_timeout: float=0.0, wait_poll: float=1.0, blocked_report: bool=False, ops: dict[str, Any] | None=None) -> dict[str, Any]:
+def dfh_prepare(root: Any, response: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, wait_timeout: float=0.0, wait_poll: float=1.0, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	from agent_tools.repo_wait import run_with_transient_wait
 	eff_ops = ops or {}
 	once_fn = eff_ops.get('prepare_once') or (lambda r, resp, conv, **kw: dfh_prepare_once(r, resp, conv, ops=eff_ops, **kw))
-	return run_with_transient_wait(Path(root), lambda: once_fn(root, response, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, blocked_report=blocked_report), wait_timeout=wait_timeout, poll_interval=wait_poll, conversation=conversation, platform=platform, backend=backend)
+	extra = {'expected_turn_key': expected_turn_key} if None is not expected_turn_key else {}
+	return run_with_transient_wait(Path(root), lambda: once_fn(root, response, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, blocked_report=blocked_report, **extra), wait_timeout=wait_timeout, poll_interval=wait_poll, conversation=conversation, platform=platform, backend=backend)
 # @used-by :func:`agent_tools.completion._prepare_once()`
 # @used-by :func:`dfh_prepare()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
-def dfh_prepare_once(root: Any, response: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, blocked_report: bool=False, ops: dict[str, Any] | None=None) -> dict[str, Any]:
+def dfh_prepare_once(root: Any, response: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	_validate_prepare_response(response)
 	eff_ops = ops or {}
 	begin_fn = eff_ops.get('begin') or (lambda r, c=None, **kw: dfh_begin(r, c, ops=eff_ops, **kw))
 	result = begin_fn(root, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory)
 	if not result['journal_required']:
 		raise ValueError('A child executor cannot prepare the primary user journal')
+	_assert_expected_turn_key(expected_turn_key, result.get('turn_key'))
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
 	key_fn, hash_fn, json_fn = (eff_ops.get('key') or dfh_turn_key, eff_ops.get('hash') or dfh_hash, eff_ops.get('json') or dfh_json)
 	with (eff_ops.get('locked') or dfh_locked)(dfh_turn_lock(root_p, result['turn_key'], ops=eff_ops)):

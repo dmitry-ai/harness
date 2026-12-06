@@ -118,6 +118,8 @@ def _matches_recorded_response(recorded, raw_response: str, raw_sha: str) -> boo
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_prepared_or_missing_tail_turn_remains_rejected()`
 # @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_historical_explicit_project_root_receipt_reconciles_without_rewriting_saved_state()`
 # @used-by :meth:`test_runtime_cache_and_evidence_fastpath_m9.RuntimeCacheAndEvidenceFastpathM9Tests.test_tdd_and_issue_first_check_skip_shell_violation_scanning()`
+# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_begin_result_and_pre_invocation_emit_conversation_id_and_runnable_command()`
+# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_cli_turn_resolution_codex_context_and_multiturn_binding()`
 # @used-by :meth:`test_turn_completion.CompletionCase.test_legacy_complete_group_without_turn_state_exposes_proof_gap_without_readmission()`
 def _native(root, conversation=None, *, platform=None, backend=None):
 	return dfh_native_scan(root, conversation, platform=platform, backend=backend, ops=_completion_ops())
@@ -139,9 +141,10 @@ def _persist_turn_recovery(root, conversation, suffix, build_receipt, *, platfor
 # @used-by :func:`_completion_ops()`
 def _policy():
 	return dfh_policy(ops=_completion_ops())
+# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`_completion_ops()`
-def _prepare_once(root, response, conversation=None, *, platform=None, backend=None, watch=False, watch_dir=None, journal_directory=None, blocked_report=False):
-	return dfh_prepare_once(root, response, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, blocked_report=blocked_report, ops=_completion_ops())
+def _prepare_once(root, response, conversation=None, *, platform=None, backend=None, watch=False, watch_dir=None, journal_directory=None, blocked_report=False, expected_turn_key=None):
+	return dfh_prepare_once(root, response, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, blocked_report=blocked_report, expected_turn_key=expected_turn_key, ops=_completion_ops())
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`_completion_ops()`
 # @used-by :meth:`test_turn_completion.CompletionCase.test_steering_during_journal_write_preserves_history_without_granting_readiness()`
@@ -197,6 +200,8 @@ def _write_compaction_index_file(root: Path, key: str, turn: dict, comp_check: d
 # @used-by :meth:`test_stop_emergency_capture_and_foreign_sync.StopEmergencyCaptureAndForeignSyncTests.test_begin_syncs_idle_open_foreign_reservation_and_skips_conflict_failed_and_running()`
 # @used-by :meth:`test_stop_emergency_capture_and_foreign_sync.StopEmergencyCaptureAndForeignSyncTests.test_stop_gate_fail_open_persists_emergency_capture_and_sync_avoids_duplicate()`
 # @used-by :meth:`test_turn_begin_status_and_auditors.TurnBeginStatusAndAuditorsTests.test_begin_returns_top_level_ok_true_for_primary_dry_run_and_child_with_foreign_reconciliation()`
+# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_begin_result_and_pre_invocation_emit_conversation_id_and_runnable_command()`
+# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_cli_turn_resolution_codex_context_and_multiturn_binding()`
 # @used-by :meth:`test_turn_completion.AnswerPreparationRunnerTests.test_automatic_journal_only_upgrade_and_cli_subcommand()`
 # @used-by :meth:`test_turn_completion.AnswerPreparationRunnerTests.test_gate_id_auto_clearing_and_resolve_journal_dir()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_antigravity_journal_conversation_auto_titling_and_comma_append()`
@@ -220,6 +225,7 @@ def _write_compaction_index_file(root: Path, key: str, turn: dict, comp_check: d
 # @used-by :meth:`test_turn_completion.CompletionCase.test_switching_active_native_turn_during_prepare_records_no_answer()`
 def begin(root, conversation=None, *, platform=None, backend=None, watch=False, watch_dir=None, journal_directory=None, dry_run=False):
 	return dfh_begin(root, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, dry_run=dry_run, ops=_completion_ops())
+# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`_completion_ops()`
 # @used-by :func:`test_contract_invariants._run_parity_defect_case()`
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_answer_check_and_prepare_reject_misaligned_pending_without_writing_journal()`
@@ -247,11 +253,12 @@ def begin(root, conversation=None, *, platform=None, backend=None, watch=False, 
 # @used-by :meth:`test_snapshot_canary_and_hook_crash_audit.SnapshotCanaryAndHookCrashAuditTests.test_answer_check_enforces_hook_crash_gate()`
 # @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.test_antigravity_tdd_gate_blocks_violations_and_passes_full_bg_green()`
 # @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.test_codex_apply_patch_and_exec_command_tdd_gate()`
+# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_cli_turn_resolution_codex_context_and_multiturn_binding()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_answer_check_detects_link5_doc4_verify1_and_exec5_without_disk_side_effects()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_similar_projects_parity_gate_stop_hook_pre_invocation_and_exemption()`
 # @used-by :meth:`test_verification_observability.VerificationObservabilityTests.test_failed_shadow_replay_blocks_silent_reply_and_issue_close_and_passes_on_disclosure_or_rerun()`
-def check_answer(root, response, conversation=None, *, response_path=None, platform=None, backend=None, journal_directory=None, blocked_report=False):
-	return dfh_check_answer(root, response, conversation, response_path=response_path, platform=platform, backend=backend, journal_directory=journal_directory, blocked_report=blocked_report, ops=_completion_ops())
+def check_answer(root, response, conversation=None, *, response_path=None, platform=None, backend=None, journal_directory=None, blocked_report=False, expected_turn_key=None):
+	return dfh_check_answer(root, response, conversation, response_path=response_path, platform=platform, backend=backend, journal_directory=journal_directory, blocked_report=blocked_report, expected_turn_key=expected_turn_key, ops=_completion_ops())
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.resolve_conversation_steps()`
 # @used-by :meth:`test_journal_integrity.JournalIntegrityM4Tests.test_record_answer_subtracts_overlapping_request_ids_and_excludes_stale_steps_from_title()`
 def conversation_journal_steps(root, journal_directory, conversation_id: str) -> list[int]:
@@ -268,6 +275,7 @@ def handoff_launcher_turn(launcher_root, target_root, job_id, *, conversation_id
 # @used-by :meth:`test_runtime_cache_and_evidence_fastpath_m9.RuntimeCacheAndEvidenceFastpathM9Tests.test_tdd_and_issue_first_check_skip_shell_violation_scanning()`
 def issue_first_check_turn(root, conversation=None, *, platform=None, backend=None):
 	return dfh_issue_first_check_turn(root, conversation, platform=platform, backend=backend, ops=_completion_ops())
+# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`_completion_ops()`
 # @used-by :func:`test_contract_invariants._run_parity_defect_case()`
 # @used-by :func:`test_finalized_project_contract._complete_review_and_finalize()`
@@ -302,6 +310,7 @@ def issue_first_check_turn(root, conversation=None, *, platform=None, backend=No
 # @used-by :meth:`test_repo_wait_and_retry.RepoWaitAndRetryTests.test_answer_prepare_wait_timeout_retries_transient_lock_and_recovers()`
 # @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.test_antigravity_tdd_gate_blocks_violations_and_passes_full_bg_green()`
 # @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.test_codex_apply_patch_and_exec_command_tdd_gate()`
+# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_cli_turn_resolution_codex_context_and_multiturn_binding()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_antigravity_journal_conversation_auto_titling_and_comma_append()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_compaction_index_offload_stdout_bounds_delivery_cleanup_and_dry_run_non_bypass()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_registered_empty_launcher_project_tracks_pre_init_failures_and_hands_off_to_daily_project()`
@@ -330,8 +339,8 @@ def issue_first_check_turn(root, conversation=None, *, platform=None, backend=No
 # @used-by :meth:`test_turn_completion.CompletionCase.prepare()`
 # @used-by :meth:`test_turn_completion.CompletionCase.test_begin_and_prepare_cannot_register_or_start_a_daemon_even_with_legacy_watch_true()`
 # @used-by :meth:`test_verification_observability.VerificationObservabilityTests.test_prepare_enforces_verification_observability_check()`
-def prepare(root, response, conversation=None, *, platform=None, backend=None, watch=False, watch_dir=None, journal_directory=None, wait_timeout: float=0.0, wait_poll: float=1.0, blocked_report: bool=False):
-	return dfh_prepare(root, response, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, wait_timeout=wait_timeout, wait_poll=wait_poll, blocked_report=blocked_report, ops=_completion_ops())
+def prepare(root, response, conversation=None, *, platform=None, backend=None, watch=False, watch_dir=None, journal_directory=None, wait_timeout: float=0.0, wait_poll: float=1.0, blocked_report: bool=False, expected_turn_key=None):
+	return dfh_prepare(root, response, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, wait_timeout=wait_timeout, wait_poll=wait_poll, blocked_report=blocked_report, expected_turn_key=expected_turn_key, ops=_completion_ops())
 # @used-by unused
 def ratchet_ok(root, file_path, reason, conversation=None, *, platform=None, backend=None):
 	return dfh_ratchet_ok(root, file_path, reason, conversation, platform=platform, backend=backend, ops=_completion_ops())

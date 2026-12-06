@@ -187,6 +187,7 @@ def dfh_json(value: Any) -> bytes:
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
+# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_native_scan_missing_conversation_preserves_refusal_and_adds_hint()`
 def dfh_native_scan(root: str | Path, conversation: str | None=None, *, platform: str | None=None, backend: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	settings_fn = eff_ops.get('settings')
@@ -194,7 +195,8 @@ def dfh_native_scan(root: str | Path, conversation: str | None=None, *, platform
 	eff_plat = plat_fn(platform)
 	eff_conv = conversation or (os.environ.get('CODEX_THREAD_ID') if 'codex' == eff_plat else None)
 	if not eff_conv:
-		raise ValueError('Select the actual current native conversation; no summary or neighbouring chat fallback')
+		# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+		raise ValueError('Select the actual current native conversation; no summary or neighbouring chat fallback. Pass --conversation <native-uuid> (for answer-prepare and answer-check, --turn-key <40-hex> or a scratch answer-<turn_key>.md file is also accepted)')
 	return _scan_native_for_platform(Path(root).resolve(), eff_plat, eff_conv, backend, eff_ops)
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_instruction_snapshot()`
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
@@ -275,6 +277,7 @@ def dfh_policy(*, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 # @used-by :func:`dfh_conversation_journal_steps()`
 # @used-by :func:`dfh_persist()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__sync_delivered_title()`
+# @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__init__()`
 # @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 def dfh_read_meta(path: Path) -> dict[str, Any]:
 	value = json.loads(path.read_bytes().decode('utf-8'))
@@ -380,6 +383,7 @@ def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__finalize_delivered_sidecars()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__prune_delivered_checkpoint_recovery()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__sync_delivered_title()`
+# @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__init__()`
 # @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_lite_lease()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__activate_if_consented()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__exec_lite_disable()`

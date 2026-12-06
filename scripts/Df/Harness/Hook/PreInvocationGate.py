@@ -70,7 +70,8 @@ class PreInvocationGate:
 				r = {}
 			else:
 				if 'primary' == res.get('role') and res.get('turn_key') and 'handed_off' != res.get('status'):
-					r = dfh_format_turn_begin_message(canon_root, res)
+					# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+					r = dfh_format_turn_begin_message(canon_root, res, conversation_id=conversation_id)
 		return r
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`

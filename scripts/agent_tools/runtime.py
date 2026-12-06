@@ -336,6 +336,7 @@ def settings(path=None):
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_future_environment_claude_code_is_supported_without_roles_or_adapters()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.selected()`
 # @used-by :meth:`test_registration_portability.RegistrationProfileTests.test_registration_only_fallback_does_not_relax_native_evidence_profile()`
+# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_cli_turn_resolution_codex_context_and_multiturn_binding()`
 # @used-by :mod:`agent_tools.upwork_project`
 def using(platform=None, profile=None, instance=None):
 	return dfh_using(platform=platform, profile=profile, instance=instance, settings_fn=settings)

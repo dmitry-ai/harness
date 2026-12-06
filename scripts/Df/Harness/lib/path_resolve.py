@@ -152,6 +152,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :func:`dfh_var_value()`
 # @used-by :func:`dfh_workspace_override()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
+# @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__init__()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
 # @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__init__()`
@@ -298,6 +299,7 @@ def dfh_resolve_project_root(target: str | Path, *, registry: Any=None, env: dic
 # @used-by :func:`Df.Harness.lib.completion_state._verify_turn_owner_and_journal()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_same_saved_request()`
 # @used-by :func:`agent_tools.path_registry.same_project_root()`
+# @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__validate_receipt()`
 def dfh_same_project_root(first: str | Path | None, second: str | Path | None, *, registry: Any=None) -> bool:
 	from agent_tools.project_rename_state import same_project_root_check
 	reg = registry or dfh_load_registry()
@@ -359,6 +361,7 @@ def dfh_tool_value(name: str, *, project_root: str | Path | None=None, registry:
 # @used-by :func:`Df.Harness.lib.completion_core.dfh_policy()`
 # @used-by :func:`Df.Harness.lib.config_codex.dfh_configure_codex_project()`
 # @used-by :func:`Df.Harness.lib.config_codex.dfh_primary_settings()`
+# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._format_answer_prepare_cmd()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_legacy_project_projection_paths()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_shared_native_outputs()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_build_shared_native()`

@@ -71,6 +71,7 @@ def dfh_default_user_locale(config: dict | None=None, *, settings_fn: Any=None) 
 	if isinstance(val, str) and val.strip():
 		r = val.strip()
 	return r
+# @used-by :func:`Df.Harness.lib.completion_commands._resolve_cli_turn_context()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_check_answer()`
 # @used-by :func:`Df.Harness.lib.completion_core.dfh_native_scan()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`

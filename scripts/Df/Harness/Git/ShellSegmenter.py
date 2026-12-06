@@ -188,6 +188,7 @@ class ShellSegmenter:
 	# @used-by :meth:`test_tdd_rules_contract.TddRulesAndDocumentationContractTests.test_failfast_defaults_and_schedule_prohibition_contract()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
 	# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_used_leaf_does_not_make_unused_sibling_a_premise()`
+	# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_begin_result_and_pre_invocation_emit_conversation_id_and_runnable_command()`
 	def split(self) -> list[str]:
 		r: list[str] = []
 		curr: list[str] = []

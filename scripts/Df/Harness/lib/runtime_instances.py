@@ -221,6 +221,7 @@ def dfh_platform_active(platform: str, *, config: dict | None=None, settings_fn:
 # @used-by :func:`Df.Harness.lib.cleanup_lifecycle_ops._disabled_ag_history()`
 # @used-by :func:`Df.Harness.lib.cleanup_lifecycle_ops._disabled_codex_history()`
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_instruction_snapshot()`
+# @used-by :func:`Df.Harness.lib.completion_commands._resolve_cli_turn_context()`
 # @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 # @used-by :func:`Df.Harness.lib.completion_core.dfh_sync_antigravity_conversation_title()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_is_conversation_running_live()`
@@ -232,6 +233,7 @@ def dfh_platform_active(platform: str, *, config: dict | None=None, settings_fn:
 # @used-by :func:`dfh_default_system_paths()`
 # @used-by :func:`dfh_platform_key_for_adapter()`
 # @used-by :meth:`Df.Harness.Cleanup.StoreResolver.StoreResolver.__platform_ids()`
+# @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__validate_platform_and_cid()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__is_antigravity_active()`
 def dfh_platform_adapter_name(platform: str, plat_cfg: dict | None=None, *, config: dict | None=None, settings_fn: Any=None) -> str:
 	pc = plat_cfg if None is not plat_cfg else (_load_cfg(config, settings_fn).get('platforms', {}).get(platform) or {})
