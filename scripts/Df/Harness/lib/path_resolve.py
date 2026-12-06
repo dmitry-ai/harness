@@ -373,6 +373,7 @@ def dfh_tool_value(name: str, *, project_root: str | Path | None=None, registry:
 # @used-by :func:`agent_tools.path_registry.var_value()`
 # @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.harness_arch_root()`
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.run()`
+# @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__resolve_store()`
 # @used-by :meth:`Df.Harness.Runtime.SettingsLoader.SettingsLoader.__resolve_file()`
 def dfh_var_value(name: str, *, registry: Any=None) -> str:
 	reg = registry or dfh_load_registry()

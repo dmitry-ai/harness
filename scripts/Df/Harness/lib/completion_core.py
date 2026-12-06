@@ -504,6 +504,7 @@ def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__read_turn_state_readonly()`
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_prepared_or_missing_tail_turn_remains_rejected()`
+# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_05_journal_reconciler_records_delivery_timing_without_mutating_journal_markdown()`
 def dfh_turns_folder(root: str | Path) -> Path:
 	pp = dfh_project_paths(root, exact_root=True)
 	return pp.turns_dir if pp.has_explicit_path('turns_dir') else (pp.data_dir / 'turns')

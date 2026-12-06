@@ -20,6 +20,8 @@ class JournalReconciler:
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
 	# @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_05_journal_reconciler_records_delivery_timing_without_mutating_journal_markdown()`
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_07_journal_reconciler_omits_none_delivery_timing_keys_when_timestamps_absent()`
 	# @used-by :meth:`test_turn_completion.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
 	def __init__(self, root: str | Path, conversation: str | None=None, *, platform: str | None=None, backend: Any=None, from_step: int=0, journal_directory: Any=None, adopt_conflict: bool=False, preloaded_native: dict | None=None, _ops: dict[str, Any] | None=None) -> None:
 		if int is not type(from_step) or 0 > from_step:
@@ -35,6 +37,12 @@ class JournalReconciler:
 	def __build_delivery(self, value: dict, turn: dict, recorded: dict, sha: str, provenance: str, preparation_verified: bool) -> dict[str, Any]:
 		now_fn = self.__ops.get('now') or dfh_now
 		delivery: dict[str, Any] = {**recorded, 'verified': True, 'source_file': self.native['source_file'], 'final_step': turn['final_step'], 'completion_step': turn['completion_step'], 'native_response_sha256': sha, 'completion_provenance': provenance, 'preparation_verified': preparation_verified, 'exec5_check': value['exec5_check']}
+		# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+		deliv_at, deliv_dur = self.__resolve_delivery_timing(turn)
+		if None is not deliv_at:
+			delivery['delivered_completed_at'] = deliv_at
+		if None is not deliv_dur:
+			delivery['delivered_duration_s'] = deliv_dur
 		previous_delivery = value.get('delivery') or {}
 		prior_verified = value.get('prior_verified_delivery') or {}
 		if 'delivered' == value['status'] and all((previous_delivery.get(name) == expected for name, expected in delivery.items())):
@@ -77,7 +85,15 @@ class JournalReconciler:
 		dfh_release_turn_steps((self.__ops.get('directory') or dfh_journal_dir)(self.root, value['journal']), value['key'], request_ids=[req['id'] for req in turn['requests']])
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 		self.__finalize_delivered_sidecars(value)
-		return {'turn_key': value['key'], 'status': 'delivered', 'delivery_verified': True, 'journal_steps': recorded['journal_steps'], 'completion_provenance': provenance, 'preparation_verified': prep_verified, 'recovered_after_delivery': value['recovered_after_delivery'], 'exec5_check': value['exec5_check'], 'admission_verification': admission_check}
+		# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+		return {'turn_key': value['key'], 'status': 'delivered', 'delivery_verified': True, 'journal_steps': recorded['journal_steps'], 'completion_provenance': provenance, 'preparation_verified': prep_verified, 'recovered_after_delivery': value['recovered_after_delivery'], 'exec5_check': value['exec5_check'], 'admission_verification': admission_check, **JournalReconciler.__delivery_timing_fields(value.get('delivery'))}
+	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+	# @used-by :meth:`JournalReconciler.__complete_turn_delivery()`
+	# @used-by :meth:`JournalReconciler.__try_record_turn()`
+	@staticmethod
+	def __delivery_timing_fields(delivery: dict | None) -> dict[str, Any]:
+		d = delivery if isinstance(delivery, dict) else {}
+		return {k: d[k] for k in ('delivered_completed_at', 'delivered_duration_s') if None is not d.get(k)}
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`JournalReconciler.__complete_turn_delivery()`
 	def __finalize_delivered_sidecars(self, value: dict) -> None:
@@ -125,6 +141,17 @@ class JournalReconciler:
 	def __record_conflict(self, path: Path, value: dict, turn: dict, response: str, detail: str, *, retryable: bool=False) -> dict[str, Any]:
 		conflict_fn = self.__ops.get('conflict') or (lambda r_p, p, v, n, t, resp, d, **kw: dfh_conflict(r_p, p, v, n, t, resp, d, ops=self.__ops, **kw))
 		return conflict_fn(self.root, path, value, self.native, turn, response, detail, retryable=retryable)
+	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+	# @used-by :meth:`JournalReconciler.__build_delivery()`
+	def __resolve_delivery_timing(self, turn: dict) -> tuple[str | None, float | None]:
+		deliv_at, deliv_dur = self.__resolve_sqlite_delivery_timing(turn)
+		raw_resp = turn.get('response_timestamp')
+		if None is deliv_at and isinstance(raw_resp, str) and raw_resp.strip():
+			from Df.Harness.Perf.TimesheetCommon import TimesheetCommon
+			deliv_at = raw_resp.strip()
+			t0, t1 = (TimesheetCommon.parse_iso_ts(turn.get('request_timestamp')), TimesheetCommon.parse_iso_ts(deliv_at))
+			deliv_dur = round(max(0.0, t1 - t0), 3) if None is not t0 and None is not t1 else None
+		return (deliv_at, deliv_dur)
 	# @used-by :meth:`JournalReconciler.__try_record_turn()`
 	def __resolve_effective_response(self, value: dict, turn: dict, response: str, sha: str) -> tuple[str, str | None]:
 		effective_response, conflict_detail = (response, None)
@@ -142,6 +169,18 @@ class JournalReconciler:
 			elif not self.adopt_conflict:
 				conflict_detail = 'Prepared and delivered response bytes differ'
 		return (effective_response, conflict_detail)
+	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+	# @used-by :meth:`JournalReconciler.__resolve_delivery_timing()`
+	def __resolve_sqlite_delivery_timing(self, turn: dict) -> tuple[str | None, float | None]:
+		r: tuple[str | None, float | None] = (None, None)
+		s_step, c_step = (turn.get('start_step'), turn.get('completion_step'))
+		if 'antigravity' == self.native.get('platform') and isinstance(s_step, int) and isinstance(c_step, int):
+			from Df.Harness.Perf.AntigravitySqliteTimelineAdapter import AntigravitySqliteTimelineAdapter
+			conv_db = AntigravitySqliteTimelineAdapter.resolve_conversation_db(Path(self.native['source_file']) if self.native.get('source_file') else None, self.native.get('conversation_id'), backend_dir=Path(self.native['native_backend']) if self.native.get('native_backend') else None)
+			bounds = AntigravitySqliteTimelineAdapter(conv_db).turn_bounds(s_step, c_step) if None is not conv_db else None
+			if None is not bounds:
+				r = (bounds.get('completed_utc'), bounds.get('duration_s'))
+		return r
 	# @used-by :meth:`JournalReconciler.run()`
 	def __sync_delivered_title(self, results: list[dict]) -> None:
 		if any(('delivered' == item.get('status') for item in results)):
@@ -176,12 +215,15 @@ class JournalReconciler:
 		if None is not conflict_res:
 			r = conflict_res
 		elif 'legacy_proof_gap' == admission_check['status'] and value['status'] in ('delivered', 'conflict'):
-			r = {'turn_key': value['key'], 'status': value['status'], 'delivery_verified': bool(value.get('delivery', {}).get('verified')), 'journal_steps': recorded['journal_steps'], 'completion_provenance': value.get('delivery', {}).get('completion_provenance'), 'preparation_verified': value.get('delivery', {}).get('preparation_verified', False), 'recovered_after_delivery': value['recovered_after_delivery'], 'exec5_check': value['exec5_check'], 'admission_verification': admission_check}
+			# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+			r = {'turn_key': value['key'], 'status': value['status'], 'delivery_verified': bool(value.get('delivery', {}).get('verified')), 'journal_steps': recorded['journal_steps'], 'completion_provenance': value.get('delivery', {}).get('completion_provenance'), 'preparation_verified': value.get('delivery', {}).get('preparation_verified', False), 'recovered_after_delivery': value['recovered_after_delivery'], 'exec5_check': value['exec5_check'], 'admission_verification': admission_check, **JournalReconciler.__delivery_timing_fields(value.get('delivery'))}
 		else:
 			r = self.__complete_turn_delivery(path, value, turn, recorded, sha, admission_check)
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
 	# @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_05_journal_reconciler_records_delivery_timing_without_mutating_journal_markdown()`
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_07_journal_reconciler_omits_none_delivery_timing_keys_when_timestamps_absent()`
 	# @used-by :meth:`test_turn_completion.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
 	def run(self) -> dict[str, Any]:
 		if not self.native['primary']:

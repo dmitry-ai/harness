@@ -14,6 +14,8 @@ RUNNER_COMMON = (
 	'import subprocess\n'
 	'import sys\n'
 	'import threading\n'
+	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+	'import time\n'
 	'_CHILD_RUNPY = (\n'
 	'\t"import pathlib, runpy, sys\\n"\n'
 	'\t"sp = pathlib.Path(sys.argv[1]).resolve()\\n"\n'
@@ -38,9 +40,10 @@ RUNNER_COMMON = (
 	'\t\texcept ValueError:\n'
 	'\t\t\tpass\n'
 	'\treturn _WATCHDOG_DEFAULTS.get(script_name, 6.0)\n'
-	'def _timeout_fallback_exit(store: Path, script_name: str, cur_sha: str, prev_sha: str, extra_argv: list[str], raw_stdin: str, timeout_s: float, orig_out, orig_err) -> None:\n'
+	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+	'def _timeout_fallback_exit(store: Path, script_name: str, cur_sha: str, prev_sha: str, extra_argv: list[str], raw_stdin: str, timeout_s: float, orig_out, orig_err, *, t0: float | None=None) -> None:\n'
 	"\t_log_fallback(store, script_name, cur_sha, prev_sha, TimeoutError(f'Hook watchdog timeout after {timeout_s:g}s'), err_stream=orig_err)\n"
-	'\trc = 1\n'
+	"\trc, lkg_out = (1, '')\n"
 	'\tif prev_sha and prev_sha != cur_sha:\n'
 	"\t\tlkg_path = (store / 'releases' / prev_sha / 'scripts' / script_name).resolve()\n"
 	'\t\tif lkg_path.is_file():\n'
@@ -50,16 +53,19 @@ RUNNER_COMMON = (
 	"\t\t\t\tlazy_flags = ('-X', 'lazy_imports=all') if (3, 15) <= sys.version_info[:2] else ()\n"
 	"\t\t\t\tproc = subprocess.run([sys.executable, *lazy_flags, '-c', _CHILD_RUNPY, str(lkg_path), *extra_argv], input=raw_stdin, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=max(10.0, timeout_s), check=False, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))\n"
 	'\t\t\t\tif proc.stdout:\n'
+	'\t\t\t\t\tlkg_out = proc.stdout\n'
 	'\t\t\t\t\torig_out.write(proc.stdout)\n'
 	'\t\t\t\tif proc.stderr:\n'
 	'\t\t\t\t\torig_err.write(proc.stderr)\n'
 	'\t\t\t\trc = int(proc.returncode or 0)\n'
 	'\t\t\texcept (OSError, subprocess.SubprocessError) as exc:\n'
 	'\t\t\t\torig_err.write(f"{type(exc).__name__}: {exc}\\n")\n'
+	"\tif '_append_hook_timing' in globals() and None is not t0:\n"
+	"\t\t_append_hook_timing(store, script_name, raw_stdin, lkg_out, rc, (time.perf_counter() - t0) * 1000.0, prev_sha or cur_sha, decision_override='timeout_fallback')\n"
 	'\torig_out.flush()\n'
 	'\torig_err.flush()\n'
 	'\tos._exit(rc)\n'
-	'def _exec_release_watchdog(store: Path, cur_sha: str, prev_sha: str, script_name: str, extra_argv: list[str], raw_stdin: str, timeout_s: float) -> tuple[str, int]:\n'
+	'def _exec_release_watchdog(store: Path, cur_sha: str, prev_sha: str, script_name: str, extra_argv: list[str], raw_stdin: str, timeout_s: float, *, t0: float | None=None) -> tuple[str, int]:\n'
 	'\torig_out, orig_err = (sys.stdout, sys.stderr)\n'
 	'\tdone = threading.Event()\n'
 	"\tbox: dict = {'result': ('', 0), 'exc': None}\n"
@@ -72,7 +78,7 @@ RUNNER_COMMON = (
 	'\t\t\tdone.set()\n'
 	'\tthreading.Thread(target=_worker, daemon=True).start()\n'
 	'\tif not done.wait(timeout_s):\n'
-	'\t\t_timeout_fallback_exit(store, script_name, cur_sha, prev_sha, extra_argv, raw_stdin, timeout_s, orig_out, orig_err)\n'
+	'\t\t_timeout_fallback_exit(store, script_name, cur_sha, prev_sha, extra_argv, raw_stdin, timeout_s, orig_out, orig_err, t0=t0)\n'
 	"\tif None is not box['exc']:\n"
 	"\t\traise box['exc']\n"
 	"\treturn box['result']\n"
@@ -117,7 +123,8 @@ RUNNER_COMMON = (
 	'\tfinally:\n'
 	'\t\tsys.path, sys.argv, sys.stdin, sys.stdout = (orig_path, orig_argv, orig_in, orig_out)\n'
 	"\treturn (buf.getvalue() if None is not buf else '', rc)\n"
-	'def _run_from_snapshot(store: Path, script_name: str, extra_argv: list[str], raw_stdin: str, *, capture_stdout: bool, watchdog_s: float | None=None) -> tuple[bool, int]:\n'
+	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+	'def _run_from_snapshot(store: Path, script_name: str, extra_argv: list[str], raw_stdin: str, *, capture_stdout: bool, watchdog_s: float | None=None, meta: dict | None=None, t0: float | None=None) -> tuple[bool, int]:\n'
 	"\tptr_file = store / 'current.json'\n"
 	"\tif '1' == os.environ.get('HARNESS_DEV_LIVE_HOOKS') or (not ptr_file.is_file()):\n"
 	'\t\treturn (False, 0)\n'
@@ -129,17 +136,21 @@ RUNNER_COMMON = (
 	"\tprev_sha = str(ptr.get('previous') or '').strip() if isinstance(ptr, dict) else ''\n"
 	'\tif not cur_sha:\n'
 	'\t\treturn (False, 0)\n'
+	'\tused_sha = cur_sha\n'
 	'\ttry:\n'
 	'\t\tif capture_stdout and None is not watchdog_s and 0.0 < watchdog_s:\n'
-	'\t\t\tout, rc = _exec_release_watchdog(store, cur_sha, prev_sha, script_name, extra_argv, raw_stdin, watchdog_s)\n'
+	'\t\t\tout, rc = _exec_release_watchdog(store, cur_sha, prev_sha, script_name, extra_argv, raw_stdin, watchdog_s, t0=t0)\n'
 	'\t\telse:\n'
 	"\t\t\tout, rc = _exec_release_script(store / 'releases' / cur_sha, script_name, extra_argv, raw_stdin, capture_stdout=capture_stdout)\n"
 	'\texcept Exception as exc:\n'
 	'\t\tif prev_sha and prev_sha != cur_sha:\n'
 	'\t\t\t_log_fallback(store, script_name, cur_sha, prev_sha, exc)\n'
+	'\t\t\tused_sha = prev_sha\n'
 	"\t\t\tout, rc = _exec_release_script(store / 'releases' / prev_sha, script_name, extra_argv, raw_stdin, capture_stdout=capture_stdout)\n"
 	'\t\telse:\n'
 	'\t\t\traise\n'
+	'\tif None is not meta:\n'
+	"\t\tmeta['out'], meta['sha'] = (out, used_sha)\n"
 	'\tif out:\n'
 	'\t\tsys.stdout.write(out)\n'
 	'\treturn (True, rc)\n'
@@ -193,33 +204,117 @@ HOOK_DISCOVERY = (
 	'\t\t\tout.append(c)\n'
 	'\treturn out\n'
 )
-HOOK_MAIN = (
-	'def main() -> None:\n'
-	'\tif 2 > len(sys.argv):\n'
-	'\t\traise SystemExit(2)\n'
-	'\tscript_name = Path(sys.argv[1]).name\n'
-	'\textra_argv = list(sys.argv[2:])\n'
-	"\traw_stdin = '' if sys.stdin.isatty() else sys.stdin.read()\n"
-	"\tstore_raw = os.environ.get('HARNESS_RUNTIME_STORE') or RUNTIME_STORE\n"
-	'\thandled, rc = _run_from_snapshot(Path(store_raw), script_name, extra_argv, raw_stdin, capture_stdout=True, watchdog_s=_watchdog_seconds(script_name))\n'
-	'\tif handled:\n'
-	'\t\tif 0 != rc:\n'
-	'\t\t\traise SystemExit(rc)\n'
-	'\t\treturn\n'
-	'\tfor prim in _discover_primaries():\n'
-	"\t\tscript_path = prim / 'scripts' / script_name\n"
-	'\t\tif script_path.is_file():\n'
-	'\t\t\tout, lrc = _exec_release_script(prim, script_name, extra_argv, raw_stdin, capture_stdout=True)\n'
-	'\t\t\tif out:\n'
-	'\t\t\t\tsys.stdout.write(out)\n'
-	'\t\t\tif 0 != lrc:\n'
-	'\t\t\t\traise SystemExit(lrc)\n'
-	'\t\t\treturn\n'
-	"\tsys.stderr.write(f'Harness hook script not found: {script_name}\\n')\n"
-	'\traise SystemExit(2)\n'
-	"if '__main__' == __name__:\n"
-	'\tmain()\n'
-)
+# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+HOOK_TIMING = '\n'.join((
+	"_EVENT_BY_SCRIPT = {'check_markdown_slop.py': 'PreToolUse', 'check_pre_invocation.py': 'PreInvocation', 'check_rules_and_server_gate.py': 'PreToolUse', 'check_stop_gate.py': 'Stop'}",
+	'def _extract_timing_cid(raw_stdin: str) -> str | None:',
+	'\tr = None',
+	'\ttry:',
+	'\t\tdata = json.loads(raw_stdin) if raw_stdin.strip() else {}',
+	'\texcept ValueError:',
+	'\t\tdata = {}',
+	'\tif isinstance(data, dict):',
+	"\t\traw_cid = str(data.get('conversationId') or data.get('sessionId') or '').strip().lower()",
+	'\t\tif raw_cid:',
+	'\t\t\tr = raw_cid',
+	'\t\telse:',
+	"\t\t\ttp = str(data.get('transcriptPath') or '').strip()",
+	'\t\t\tif tp:',
+	'\t\t\t\tpts = Path(tp).parts',
+	'\t\t\t\tfor i, seg in enumerate(pts):',
+	"\t\t\t\t\tif 'brain' == seg.lower() and i + 1 < len(pts) and 36 == len(pts[i + 1]) and 4 == pts[i + 1].count('-'):",
+	'\t\t\t\t\t\tr = pts[i + 1].lower()',
+	'\t\t\t\t\t\tbreak',
+	'\treturn r',
+	'def _extract_timing_decision(out: str, rc: int) -> str:',
+	"\tr = 'allow' if 0 == rc else 'error'",
+	'\ttry:',
+	'\t\tobj = json.loads(out) if out.strip() else None',
+	'\texcept ValueError:',
+	'\t\tobj = None',
+	'\tif isinstance(obj, dict):',
+	"\t\tdec = obj.get('decision')",
+	'\t\tif isinstance(dec, str) and dec.strip():',
+	'\t\t\tr = dec.strip()',
+	"\t\telif 'terminate' == obj.get('terminationBehavior'):",
+	"\t\t\tr = 'terminate'",
+	"\t\telif obj.get('injectSteps'):",
+	"\t\t\tr = 'inject'",
+	'\treturn r',
+	'def _write_timing_bytes(lp: Path, line: bytes) -> None:',
+	"\tflags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, 'O_BINARY', 0)",
+	'\tfd = os.open(str(lp), flags, 0o666)',
+	'\ttry:',
+	"\t\tif 'nt' == os.name:",
+	'\t\t\timport msvcrt',
+	'\t\t\tlocked = False',
+	'\t\t\tfor _ in range(25):',
+	'\t\t\t\ttry:',
+	'\t\t\t\t\tos.lseek(fd, 0, os.SEEK_SET)',
+	'\t\t\t\t\tmsvcrt.locking(fd, msvcrt.LK_NBLCK, 1)',
+	'\t\t\t\t\tlocked = True',
+	'\t\t\t\t\tbreak',
+	'\t\t\t\texcept OSError:',
+	'\t\t\t\t\ttime.sleep(0.002)',
+	'\t\t\tif locked:',
+	'\t\t\t\ttry:',
+	'\t\t\t\t\tos.lseek(fd, 0, os.SEEK_END)',
+	'\t\t\t\t\tos.write(fd, line)',
+	'\t\t\t\tfinally:',
+	'\t\t\t\t\tos.lseek(fd, 0, os.SEEK_SET)',
+	'\t\t\t\t\tmsvcrt.locking(fd, msvcrt.LK_UNLCK, 1)',
+	'\t\telse:',
+	'\t\t\tos.write(fd, line)',
+	'\tfinally:',
+	'\t\tos.close(fd)',
+	'def _append_hook_timing(store: Path, script_name: str, raw_stdin: str, out: str, rc: int, elapsed_ms: float, snapshot_sha: str, *, decision_override: str | None=None) -> None:',
+	'\ttry:',
+	'\t\tstore.mkdir(parents=True, exist_ok=True)',
+	'\t\tlp = store / TIMING_LOG_FILENAME',
+	'\t\tif lp.is_file() and TIMING_MAX_BYTES <= lp.stat().st_size:',
+	'\t\t\ttry:',
+	'\t\t\t\tos.replace(lp, store / TIMING_BACKUP_FILENAME)',
+	'\t\t\texcept OSError:',
+	'\t\t\t\tpass',
+	"\t\tts = datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')",
+	"\t\tvals = (ts, script_name, _EVENT_BY_SCRIPT.get(script_name, 'Hook'), _extract_timing_cid(raw_stdin), round(max(0.0, float(elapsed_ms)), 3), decision_override if decision_override else _extract_timing_decision(out, rc), snapshot_sha)",
+	'\t\trec = dict(zip(TIMING_SCHEMA_FIELDS, vals))',
+	"\t\tline = (json.dumps(rec, ensure_ascii=True, separators=(',', ':')) + '\\n').encode('utf-8')",
+	'\t\t_write_timing_bytes(lp, line)',
+	'\texcept Exception:',
+	'\t\tpass',
+)) + '\n'
+HOOK_MAIN = '\n'.join((
+	'def main() -> None:',
+	'\tt0 = time.perf_counter()',
+	'\tif 2 > len(sys.argv):',
+	'\t\traise SystemExit(2)',
+	'\tscript_name = Path(sys.argv[1]).name',
+	'\textra_argv = list(sys.argv[2:])',
+	"\traw_stdin = '' if sys.stdin.isatty() else sys.stdin.read()",
+	"\tstore = Path(os.environ.get('HARNESS_RUNTIME_STORE') or RUNTIME_STORE)",
+	'\tmeta: dict = {}',
+	'\thandled, rc = _run_from_snapshot(store, script_name, extra_argv, raw_stdin, capture_stdout=True, watchdog_s=_watchdog_seconds(script_name), meta=meta, t0=t0)',
+	'\tif handled:',
+	"\t\t_append_hook_timing(store, script_name, raw_stdin, str(meta.get('out') or ''), rc, (time.perf_counter() - t0) * 1000.0, str(meta.get('sha') or ''))",
+	'\t\tif 0 != rc:',
+	'\t\t\traise SystemExit(rc)',
+	'\t\treturn',
+	'\tfor prim in _discover_primaries():',
+	"\t\tscript_path = prim / 'scripts' / script_name",
+	'\t\tif script_path.is_file():',
+	'\t\t\tout, lrc = _exec_release_script(prim, script_name, extra_argv, raw_stdin, capture_stdout=True)',
+	'\t\t\tif out:',
+	'\t\t\t\tsys.stdout.write(out)',
+	"\t\t\t_append_hook_timing(store, script_name, raw_stdin, out, lrc, (time.perf_counter() - t0) * 1000.0, 'live')",
+	'\t\t\tif 0 != lrc:',
+	'\t\t\t\traise SystemExit(lrc)',
+	'\t\t\treturn',
+	"\tsys.stderr.write(f'Harness hook script not found: {script_name}\\n')",
+	'\traise SystemExit(2)',
+	"if '__main__' == __name__:",
+	'\tmain()',
+)) + '\n'
 GIT_MAIN = (
 	'def main() -> None:\n'
 	'\textra_argv = list(sys.argv[1:])\n'

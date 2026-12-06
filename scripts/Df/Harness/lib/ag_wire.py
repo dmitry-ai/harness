@@ -181,6 +181,11 @@ def dfh_generation_matches_executor(generation_model, executor_model) -> bool:
 # @used-by :func:`_parse_structured_item()`
 # @used-by :func:`_wire_step_values()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.wire_fields()`
+# @used-by :meth:`Df.Harness.Perf.AntigravitySqliteTimelineAdapter.AntigravitySqliteTimelineAdapter.__decode_hook_decision()`
+# @used-by :meth:`Df.Harness.Perf.AntigravitySqliteTimelineAdapter.AntigravitySqliteTimelineAdapter.__decode_metadata()`
+# @used-by :meth:`Df.Harness.Perf.AntigravitySqliteTimelineAdapter.AntigravitySqliteTimelineAdapter.__decode_status_done()`
+# @used-by :meth:`Df.Harness.Perf.AntigravitySqliteTimelineAdapter.AntigravitySqliteTimelineAdapter.__decode_status_item()`
+# @used-by :meth:`Df.Harness.Perf.AntigravitySqliteTimelineAdapter.AntigravitySqliteTimelineAdapter.__decode_timestamp()`
 def dfh_wire_fields(data: bytes) -> list[tuple]:
 	offset, r = (0, [])
 	while offset < len(data):

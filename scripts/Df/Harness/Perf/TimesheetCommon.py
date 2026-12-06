@@ -109,34 +109,39 @@ class TimesheetCommon:
 		return gaps[:max(1, int(limit))]
 	# @used-by :func:`agent_tools.perf.timesheet_common.format_timesheet_text()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_perf_analyzers_and_timesheet_cli()`
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_04_timesheet_builder_joins_sqlite_milliseconds_and_hook_timings_including_post_reply_stop()`
 	@staticmethod
 	def format_text(report: dict[str, Any]) -> str:
 		ts = report.get('timestamps') or {}
 		toks = report.get('tokens') or {}
 		cmds = (report.get('commands') or {}).get('categories') or {}
+		# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+		exact_part = f" exact: {ts.get('exact_span_s')}s" if None is not ts.get('exact_span_s') else ''
 		lines = [
 			f"Surface: {report.get('surface')}",
 			f"Conversation: {report.get('conversation_id') or 'unknown'}",
 			f"Step count: {report.get('step_count')}",
-			f"Wall span (steps): {ts.get('total_span_to_last_step_s')}s (last_modified: {ts.get('total_span_to_last_modified_s')}s)",
+			f"Wall span (steps): {ts.get('total_span_to_last_step_s')}s (last_modified: {ts.get('total_span_to_last_modified_s')}s{exact_part})",
 			f"Tokens: fresh={toks.get('fresh_input_tokens')} cache_read={toks.get('cache_read_tokens')} output={toks.get('output_tokens')} plan_mode={toks.get('plan_mode_output_tokens')}",
 			f"Checkpoints: {len(report.get('checkpoints') or ())}",
 		]
+		hooks = report.get('hooks')
+		if isinstance(hooks, dict):
+			lines.append(f"Hooks: count={hooks.get('total_count', 0)} total_ms={hooks.get('total_ms', 0.0)} sqlite_decisions={hooks.get('sqlite_hook_decisions_total', 0)}")
 		for cat, info in sorted(cmds.items()):
 			lines.append(f"Command[{cat}]: count={info['count']} wall_s={info['wall_s']}")
 		return '\n'.join(lines) + '\n'
 	# @used-by :func:`agent_tools.perf.timesheet_common.parse_iso_ts()`
+	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_delivery_timing()`
 	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__ag_timestamps()`
-	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__bg_match_records()`
-	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__command_wall_and_bg()`
 	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__extract_step_end_ts()`
-	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__process_planner_step()`
-	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__record_checkpoint()`
-	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__record_generic_step()`
+	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__step_created_ts()`
 	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__sync_generic_dur()`
 	# @used-by :meth:`Df.Harness.Perf.CodexTimesheetAnalyzer.CodexTimesheetAnalyzer.__build_codex_result()`
 	# @used-by :meth:`Df.Harness.Perf.CodexTimesheetAnalyzer.CodexTimesheetAnalyzer.__process_codex_row()`
 	# @used-by :meth:`Df.Harness.Perf.CodexTimesheetAnalyzer.CodexTimesheetAnalyzer.__record_codex_event()`
+	# @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__matches()`
+	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__row_epoch()`
 	@staticmethod
 	def parse_iso_ts(raw: str | None) -> float | None:
 		r: float | None = None
@@ -209,7 +214,7 @@ class TimesheetCommon:
 			raise FileNotFoundError(f'Trace file not found: {tpath}')
 		return {'trace_path': Path(tpath).resolve(), 'conversation_id': cid, 'summary_db': Path(sdb).resolve() if sdb else None, 'turn_start_step': s_step}
 	# @used-by :func:`agent_tools.perf.timesheet_common.round_opt()`
-	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__ag_timestamps()`
+	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__span_s()`
 	# @used-by :meth:`Df.Harness.Perf.CodexTimesheetAnalyzer.CodexTimesheetAnalyzer.__build_codex_result()`
 	@staticmethod
 	def round_opt(val: float | None, digits: int=3) -> float | None:

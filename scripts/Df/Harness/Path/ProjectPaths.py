@@ -717,6 +717,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_path_registry`
 	# @used-by :mod:`test_perf_improvement_skill_contract`
 	# @used-by :mod:`test_perf_profile_tests`
+	# @used-by :mod:`test_perf_sqlite_and_hook_telemetry`
 	# @used-by :mod:`test_perf_timesheet`
 	# @used-by :mod:`test_polyglot_land`
 	# @used-by :mod:`test_problem_metadata`

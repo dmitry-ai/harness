@@ -1,0 +1,168 @@
+# 2026-12-07 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from statistics import median
+from typing import Any
+from Df.Harness.Perf.TimesheetCommon import TimesheetCommon
+from Df.Harness.lib.path_resolve import dfh_var_value
+from Df.Harness.lib.storage import dfh_data_dir_for
+import json
+import os
+import time
+# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+class HookTimingLogRepository:
+	BACKUP_FILENAME = 'hook-timings.jsonl.1'
+	LOG_FILENAME = 'hook-timings.jsonl'
+	MAX_BYTES = 2_097_152
+	SCHEMA_FIELDS = ('ts', 'script', 'event', 'conversation_id', 'elapsed_ms', 'decision', 'snapshot_sha')
+	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_02_launcher_runner_logs_hook_timings_fail_open_rotates_and_handles_concurrency()`
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_04_timesheet_builder_joins_sqlite_milliseconds_and_hook_timings_including_post_reply_stop()`
+	def __init__(self, store_dir: str | Path | None=None, *, max_bytes: int=MAX_BYTES) -> None:
+		self.__store_dir = HookTimingLogRepository.__resolve_store(store_dir)
+		self.__max_bytes = max(1, int(max_bytes))
+	# @used-by :meth:`HookTimingLogRepository.query()`
+	@staticmethod
+	def __matches(rec: dict[str, Any], cid: str | None, start_ts: float | None, end_ts: float | None) -> bool:
+		r = True
+		if None is not cid:
+			rec_cid = str(rec.get('conversation_id') or '').strip().lower()
+			r = rec_cid == cid
+		if r and (None is not start_ts or None is not end_ts):
+			rec_ts = TimesheetCommon.parse_iso_ts(rec.get('ts'))
+			if None is rec_ts:
+				r = False
+			else:
+				r = (None is start_ts or rec_ts >= start_ts) and (None is end_ts or rec_ts <= end_ts)
+		return r
+	# @used-by :meth:`HookTimingLogRepository.query()`
+	@staticmethod
+	def __read_file(path: Path) -> list[dict[str, Any]]:
+		r: list[dict[str, Any]] = []
+		if path.is_file():
+			try:
+				raw = path.read_text(encoding='utf-8', errors='replace')
+			except OSError:
+				raw = ''
+			for line in raw.splitlines():
+				if line.strip():
+					try:
+						obj = json.loads(line)
+					except ValueError:
+						obj = None
+					if isinstance(obj, dict):
+						r.append(obj)
+		return r
+	# @used-by :meth:`HookTimingLogRepository.__init__()`
+	@staticmethod
+	def __resolve_store(store_dir: str | Path | None) -> Path:
+		env_store = os.environ.get('HARNESS_RUNTIME_STORE', '').strip()
+		if None is not store_dir:
+			r = Path(store_dir).resolve()
+		elif env_store:
+			r = Path(env_store).resolve()
+		else:
+			r = (dfh_data_dir_for(Path(dfh_var_value('HARNESS_CODE')).resolve()) / 'runtime-snapshots').resolve()
+		return r
+	# @used-by :meth:`HookTimingLogRepository.summarize()`
+	@staticmethod
+	def __summarize_bucket(items: list[dict[str, Any]], *, include_decisions: bool=False) -> dict[str, Any]:
+		vals = [float(x.get('elapsed_ms') or 0.0) for x in items]
+		total_ms = round(sum(vals), 3)
+		r: dict[str, Any] = {'count': len(items), 'total_ms': total_ms, 'total_s': round(total_ms / 1000.0, 3), 'median_ms': round(float(median(vals)), 3) if vals else 0.0, 'max_ms': round(max(vals), 3) if vals else 0.0}
+		if include_decisions:
+			decs: dict[str, int] = {}
+			for item in items:
+				key = str(item.get('decision') or 'unknown')
+				decs[key] = decs.get(key, 0) + 1
+			r['decisions'] = dict(sorted(decs.items()))
+		return r
+	# @used-by :meth:`HookTimingLogRepository.append_record()`
+	@staticmethod
+	def __write_locked_nt(fd: int, line: bytes) -> bool:
+		import msvcrt
+		locked = False
+		for _ in range(25):
+			try:
+				os.lseek(fd, 0, os.SEEK_SET)
+				msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+				locked = True
+				break
+			except OSError:
+				time.sleep(0.002)
+		if locked:
+			try:
+				os.lseek(fd, 0, os.SEEK_END)
+				os.write(fd, line)
+			finally:
+				os.lseek(fd, 0, os.SEEK_SET)
+				msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+		return locked
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_04_timesheet_builder_joins_sqlite_milliseconds_and_hook_timings_including_post_reply_stop()`
+	def append_record(self, record: dict[str, Any]) -> bool:
+		r = False
+		try:
+			self.__store_dir.mkdir(parents=True, exist_ok=True)
+			self.rotate_if_needed()
+			payload = {k: record.get(k) for k in self.SCHEMA_FIELDS}
+			line = (json.dumps(payload, ensure_ascii=True, separators=(',', ':')) + '\n').encode('utf-8')
+			flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, 'O_BINARY', 0)
+			fd = os.open(str(self.log_path()), flags, 0o666)
+			try:
+				if 'nt' == os.name:
+					r = HookTimingLogRepository.__write_locked_nt(fd, line)
+				else:
+					os.write(fd, line)
+					r = True
+			finally:
+				os.close(fd)
+		except OSError:
+			r = False
+		return r
+	# @used-by :meth:`HookTimingLogRepository.query()`
+	# @used-by :meth:`HookTimingLogRepository.rotate_if_needed()`
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
+	def backup_path(self) -> Path:
+		return self.__store_dir / self.BACKUP_FILENAME
+	# @used-by :meth:`HookTimingLogRepository.append_record()`
+	# @used-by :meth:`HookTimingLogRepository.query()`
+	# @used-by :meth:`HookTimingLogRepository.rotate_if_needed()`
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
+	def log_path(self) -> Path:
+		return self.__store_dir / self.LOG_FILENAME
+	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_02_launcher_runner_logs_hook_timings_fail_open_rotates_and_handles_concurrency()`
+	def query(self, *, conversation_id: str | None=None, start_ts: float | None=None, end_ts: float | None=None) -> list[dict[str, Any]]:
+		norm_cid = str(conversation_id).strip().lower() if conversation_id else None
+		rows = HookTimingLogRepository.__read_file(self.backup_path()) + HookTimingLogRepository.__read_file(self.log_path())
+		matched = [rec for rec in rows if HookTimingLogRepository.__matches(rec, norm_cid, start_ts, end_ts)]
+		matched.sort(key=lambda item: str(item.get('ts') or ''))
+		return matched
+	# @used-by :meth:`HookTimingLogRepository.append_record()`
+	def rotate_if_needed(self) -> bool:
+		r = False
+		lp = self.log_path()
+		try:
+			if lp.is_file() and self.__max_bytes <= lp.stat().st_size:
+				os.replace(lp, self.backup_path())
+				r = True
+		except OSError:
+			r = False
+		return r
+	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__build_hooks_section()`
+	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
+	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
+	@staticmethod
+	def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
+		by_event: dict[str, list[dict[str, Any]]] = {}
+		by_script: dict[str, list[dict[str, Any]]] = {}
+		for rec in records:
+			by_event.setdefault(str(rec.get('event') or 'Unknown'), []).append(rec)
+			by_script.setdefault(str(rec.get('script') or 'unknown'), []).append(rec)
+		total_ms = round(sum((float(x.get('elapsed_ms') or 0.0) for x in records)), 3)
+		ev_sum = {k: HookTimingLogRepository.__summarize_bucket(v, include_decisions=True) for k, v in sorted(by_event.items())}
+		sc_sum = {k: HookTimingLogRepository.__summarize_bucket(v) for k, v in sorted(by_script.items())}
+		return {'total_count': len(records), 'total_ms': total_ms, 'total_s': round(total_ms / 1000.0, 3), 'by_event': ev_sum, 'by_script': sc_sum, 'invocations': list(records)}

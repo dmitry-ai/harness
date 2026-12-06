@@ -100,6 +100,7 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.latest_commit_urls_for_files()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.upstream_unpushed()`
 	# @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.origin_repo_slug()`
+	# @used-by :meth:`Df.Harness.Perf.AntigravitySqliteTimelineAdapter.AntigravitySqliteTimelineAdapter.__decode_hook_decision()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetCommon.TimesheetCommon.load_jsonl_rows()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__register_single()`
 	# @used-by :meth:`Df.Harness.Project.CardSyncer.CardSyncer.__read_state()`
