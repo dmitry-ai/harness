@@ -10,6 +10,18 @@ class GlobalCustomizationManager:
 	# 2026-12-06 "Consolidate doc4-anti-slop-gate into RulesServerGate and skip scratch root scan": https://github.com/dmitry-ai/harness/issues/557
 	RETIRED_GLOBAL_HOOKS = ('doc4-anti-slop-gate',)
 	UNDECLARED_ANTIGRAVITY_HOME = 'current-undeclared'
+	# 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
+	# @used-by :meth:`GlobalCustomizationManager.canonical_global_hooks()`
+	# @used-by :meth:`GlobalCustomizationManager.pre_lazy_global_hooks()`
+	@staticmethod
+	def __build_runner_hooks(python_cmd: str) -> dict:
+		return {
+			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|run_command|read_file|mcp_.*|invoke_subagent|schedule|send_message|ask_question', 'hooks': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 10}]}]},
+			'final-turn-gate': {
+				'PreInvocation': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_pre_invocation.py', 'timeout': 15}],
+				'Stop': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_stop_gate.py', 'timeout': 15}],
+			},
+		}
 	# @used-by :func:`agent_tools.upwork_project.antigravity_global_config_dirs()`
 	# @used-by :meth:`GlobalCustomizationManager.check_global()`
 	# @used-by :meth:`GlobalCustomizationManager.install_global()`
@@ -30,18 +42,16 @@ class GlobalCustomizationManager:
 				r[cls.UNDECLARED_ANTIGRAVITY_HOME] = current
 		return r
 	# 2026-12-06 "Consolidate doc4-anti-slop-gate into RulesServerGate and skip scratch root scan": https://github.com/dmitry-ai/harness/issues/557
+	# 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
 	# @used-by :func:`agent_tools.upwork_project.canonical_global_hooks()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_project_management_classes()`
 	# @used-by :meth:`test_hook_consolidation_and_scratch_fastpath.HookConsolidationAndScratchFastpathTests.test_canonical_hooks_and_manifest_omit_doc4_anti_slop_gate()`
+	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_canonical_hooks_manifest_git_wrapper_runner_and_pre_invocation_emit_lazy_imports()`
+	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_install_native_profiles_upgrades_pre_lazy_current_matcher_hooks_without_conflict()`
 	@staticmethod
 	def canonical_global_hooks(primary=PRIMARY_AGENTS_DIR, *, config_dir: str | Path | None=None) -> dict:
-		return {
-			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|run_command|read_file|mcp_.*|invoke_subagent|schedule|send_message|ask_question', 'hooks': [{'type': 'command', 'command': 'python harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 10}]}]},
-			'final-turn-gate': {
-				'PreInvocation': [{'type': 'command', 'command': 'python harness_hook_runner.py check_pre_invocation.py', 'timeout': 15}],
-				'Stop': [{'type': 'command', 'command': 'python harness_hook_runner.py check_stop_gate.py', 'timeout': 15}],
-			},
-		}
+		from Df.Harness.lib.runtime_launcher_templates import dfh_python_cmd_prefix
+		return GlobalCustomizationManager.__build_runner_hooks(dfh_python_cmd_prefix())
 	# @used-by :func:`agent_tools.upwork_project.check_global_customizations()`
 	# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
 	# @used-by :meth:`GlobalCustomizationManager.install_global()`
@@ -101,6 +111,7 @@ class GlobalCustomizationManager:
 	# @used-by :func:`agent_tools.upwork_project.legacy_runner_global_hooks()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_project_management_classes()`
 	# @used-by :meth:`test_hook_consolidation_and_scratch_fastpath.HookConsolidationAndScratchFastpathTests.test_install_native_profiles_retires_owned_doc4_hook_and_preserves_custom_hook()`
+	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_install_native_profiles_upgrades_pre_lazy_current_matcher_hooks_without_conflict()`
 	@staticmethod
 	def legacy_runner_global_hooks(primary=PRIMARY_AGENTS_DIR) -> dict:
 		return {
@@ -108,3 +119,9 @@ class GlobalCustomizationManager:
 			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|run_command|read_file|mcp_.*|invoke_subagent', 'hooks': [{'type': 'command', 'command': 'python harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 10}]}]},
 			'final-turn-gate': {'Stop': [{'type': 'command', 'command': 'python harness_hook_runner.py check_stop_gate.py', 'timeout': 15}]},
 		}
+	# 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
+	# @used-by :func:`Df.Harness.lib.native_ag_plan._merge_ag_hooks()`
+	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_install_native_profiles_upgrades_pre_lazy_current_matcher_hooks_without_conflict()`
+	@staticmethod
+	def pre_lazy_global_hooks(primary=PRIMARY_AGENTS_DIR) -> dict:
+		return GlobalCustomizationManager.__build_runner_hooks('python')

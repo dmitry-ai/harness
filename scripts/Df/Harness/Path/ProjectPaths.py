@@ -688,6 +688,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_project_rename_verification`
 	# @used-by :mod:`test_project_rename`
 	# @used-by :mod:`test_pytest_xdist_runner`
+	# @used-by :mod:`test_python315_lazy_imports_launchers`
 	# @used-by :mod:`test_python_integrity_gate`
 	# @used-by :mod:`test_python_xref`
 	# @used-by :mod:`test_readonly_arch_triggers_and_provenance`

@@ -41,10 +41,12 @@ def _manifest_filter_entries(entries: list, config: Path, legacy_dirs: list[Path
 			raise ValueError('Filtered legacy Harness discovery entry needs explicit reconciliation; preserved')
 	return remaining
 # 2026-12-06 "Consolidate doc4-anti-slop-gate into RulesServerGate and skip scratch root scan": https://github.com/dmitry-ai/harness/issues/557
+# 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
 # @used-by :func:`_plan_ag_hooks()`
 def _merge_ag_hooks(plan: Any, name: str, path: Path, hooks: dict, primary: Path, config: Path, previous: dict, profile: dict) -> None:
+	from Df.Harness.Upwork.GlobalCustomizationManager import GlobalCustomizationManager
 	from agent_tools.upwork_project import canonical_global_hooks, legacy_direct_global_hooks, legacy_runner_global_hooks
-	owned_legacy = [legacy_direct_global_hooks(cand) for cand in (primary, *dfh_relocated_primaries(primary))] + [legacy_runner_global_hooks(primary), canonical_global_hooks(primary)]
+	owned_legacy = [legacy_direct_global_hooks(cand) for cand in (primary, *dfh_relocated_primaries(primary))] + [legacy_runner_global_hooks(primary), GlobalCustomizationManager.pre_lazy_global_hooks(primary), canonical_global_hooks(primary)]
 	_retire_ag_hooks(hooks, owned_legacy, previous)
 	for hook, desired in canonical_global_hooks(primary, config_dir=config).items():
 		is_leg = hook in hooks and any((hooks[hook] == variant.get(hook) for variant in owned_legacy))

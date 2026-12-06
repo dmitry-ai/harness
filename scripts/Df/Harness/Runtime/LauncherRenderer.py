@@ -11,6 +11,7 @@ class LauncherRenderer:
 	# @used-by :func:`agent_tools.runtime_launchers.git_hook_launcher_source()`
 	# @used-by :func:`agent_tools.runtime_launchers.harness_hook_runner_source()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_runtime_and_shadow_subsystem_classes()`
+	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_canonical_hooks_manifest_git_wrapper_runner_and_pre_invocation_emit_lazy_imports()`
 	def __init__(self, primary: str | Path, *, store_dir: str | Path | None=None, kind: str='hook_runner') -> None:
 		self.__primary = Path(primary).resolve()
 		self.__store_dir = store_dir
@@ -23,6 +24,7 @@ class LauncherRenderer:
 	# @used-by :func:`agent_tools.runtime_launchers.git_hook_launcher_source()`
 	# @used-by :func:`agent_tools.runtime_launchers.harness_hook_runner_source()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_runtime_and_shadow_subsystem_classes()`
+	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_canonical_hooks_manifest_git_wrapper_runner_and_pre_invocation_emit_lazy_imports()`
 	def run(self) -> str:
 		fb_lit = json.dumps(self.__primary.as_posix(), ensure_ascii=True)
 		st_lit = json.dumps(self.__resolve_store().as_posix(), ensure_ascii=True)

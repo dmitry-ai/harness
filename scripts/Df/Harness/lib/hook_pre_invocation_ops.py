@@ -27,14 +27,16 @@ def _diagnose_no_active_turn(msg: str, canon_root: Path, conversation_id: str, b
 		r = None
 	return r
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+# 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
 # @used-by :func:`dfh_format_turn_begin_message()`
 def _format_answer_prepare_cmd(canon_root: Path, scratch_ans: str, turn_key: str, cid: str) -> str:
+	from Df.Harness.lib.runtime_launcher_templates import dfh_python_cmd_prefix
 	try:
 		cli_path = (Path(dfh_var_value('HARNESS_SCRIPTS_DIR')) / 'harness.py').as_posix()
 	except Exception:
 		cli_path = (Path(__file__).resolve().parents[3] / 'harness.py').as_posix()
 	target_flag = f'--conversation {cid}' if cid else f'--turn-key {turn_key}'
-	return f'python "{cli_path}" answer-prepare "{canon_root.as_posix()}" --response-file "{scratch_ans}" --consume-input {target_flag} --platform antigravity'
+	return f'{dfh_python_cmd_prefix()} "{cli_path}" answer-prepare "{canon_root.as_posix()}" --response-file "{scratch_ans}" --consume-input {target_flag} --platform antigravity'
 # @used-by :func:`dfh_pre_flush_begin_context()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
 def _has_planner_steps(conversations_dir: Path, conversation_id: str) -> bool:
@@ -73,6 +75,7 @@ def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int) 
 # @used-by :func:`check_pre_invocation._format_turn_begin_message()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
+# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_canonical_hooks_manifest_git_wrapper_runner_and_pre_invocation_emit_lazy_imports()`
 def dfh_format_turn_begin_message(canon_root: Path, res: dict, *, conversation_id: str | None=None) -> dict:
 	from Df.Harness.lib.hook_addon_ops import dfh_format_pre_invocation_companion_warning
 	turn_key = str(res['turn_key'])
