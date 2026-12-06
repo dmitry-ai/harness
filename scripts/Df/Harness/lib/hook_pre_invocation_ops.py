@@ -75,6 +75,7 @@ def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int) 
 # @used-by :func:`check_pre_invocation._format_turn_begin_message()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
+# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_04_turn_begin_command_spec_validates_source_and_runtime_message()`
 # @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_canonical_hooks_manifest_git_wrapper_runner_and_pre_invocation_emit_lazy_imports()`
 def dfh_format_turn_begin_message(canon_root: Path, res: dict, *, conversation_id: str | None=None) -> dict:
 	from Df.Harness.lib.hook_addon_ops import dfh_format_pre_invocation_companion_warning

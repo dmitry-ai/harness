@@ -176,6 +176,7 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Arch.VerdictDecoder.VerdictDecoder.strip_fence_if_present()`
 	# @used-by :meth:`Df.Harness.Experiment.CallChainParser.CallChainParser.__tokenize()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.missing_timeout_guard()`
+	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__matched_tools()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.__check_header_placement()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.__is_line_comment_prefix()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.__scan_record_code()`
@@ -296,6 +297,9 @@ class Regex(O):
 	# Return True iff the subject matches the pattern without error.
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Text/Regex.php#L63-L67
 	# @used-by :func:`Df.Core.lib.text.regex.df_preg_test()`
+	# @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.__collect_child_blocks()`
+	# @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.__iter_exec_nodes()`
+	# @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.__stmt_header_calls()`
 	# @used-by :meth:`Regex.matchInt()`
 	def test(self) -> bool:
 		return dfc(self, lambda: None is not self.match() and False is not self.match())

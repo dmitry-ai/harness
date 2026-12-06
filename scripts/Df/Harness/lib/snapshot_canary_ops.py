@@ -2,6 +2,8 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
+# 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
+import json
 import subprocess
 import sys
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
@@ -9,6 +11,100 @@ CANARY_COMMITTED_FILES = 20
 CANARY_MAX_SECONDS = 2.0
 CANARY_MAX_SUBPROCESSES = 5
 DEFAULT_FALLBACK_SPIKE_THRESHOLD = 5
+# 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
+HOOK_SPEC_CANARY_PROBE = '\n'.join((
+	'import hashlib, importlib, json, pathlib, sqlite3, subprocess, sys, tempfile',
+	'staging = pathlib.Path(sys.argv[1]).resolve()',
+	"sdir = staging / 'scripts'",
+	"cid = '11111111-2222-4333-8444-555555555555'",
+	"nw = getattr(subprocess, 'CREATE_NO_WINDOW', 0)",
+	"out = {'canonical_hooks': None, 'errors': [], 'hook_modules': {}, 'probe_cid': cid, 'probe_turn_key': None, 'rules_server_gate_source': None, 'turn_begin_message': None}",
+	'if not sdir.is_dir():',
+	'\tprint(json.dumps(out))',
+	'\traise SystemExit(0)',
+	'sys.path.insert(0, str(sdir))',
+	'def _parse_imp(stderr_s):',
+	'\tmods = []',
+	'\tfor ln in (stderr_s or "").splitlines():',
+	'\t\tif ln.startswith("import time:") and "|" in ln:',
+	'\t\t\tpts = ln.split("|")',
+	'\t\t\tif 3 <= len(pts):',
+	'\t\t\t\tm = pts[2].strip()',
+	'\t\t\t\tif m and "imported package" != m and m not in mods:',
+	'\t\t\t\t\tmods.append(m)',
+	'\treturn mods',
+	'with tempfile.TemporaryDirectory() as td:',
+	'\tbase = pathlib.Path(td).resolve()',
+	"\tproj = base / 'canary_proj'",
+	"\ttdir = proj / '\\ua616/data/turns'",
+	'\ttdir.mkdir(parents=True)',
+	"\tbackend = base / 'ag_backend'",
+	"\t(backend / 'conversations').mkdir(parents=True)",
+	"\tlog = backend / 'brain' / cid / '.system_generated/logs/transcript_full.jsonl'",
+	'\tlog.parent.mkdir(parents=True)',
+	"\tlog.write_text(json.dumps({'step_index': 0, 'type': 'USER_INPUT', 'content': 'canary'}) + '\\n', encoding='utf-8')",
+	"\tc1 = sqlite3.connect(backend / 'conversation_summaries.db')",
+	"\tc1.execute('CREATE TABLE conversation_summaries(conversation_id TEXT, parent_conversation_id TEXT)')",
+	"\tc1.execute('INSERT INTO conversation_summaries VALUES(?, ?)', (cid, ''))",
+	'\tc1.commit()',
+	'\tc1.close()',
+	"\tc2 = sqlite3.connect(backend / 'conversations' / f'{cid}.db')",
+	"\tc2.execute('CREATE TABLE steps(idx INTEGER, step_type INTEGER, status INTEGER)')",
+	"\tc2.execute('INSERT INTO steps VALUES(0, 14, 3)')",
+	'\tc2.commit()',
+	'\tc2.close()',
+	"\tident = ['antigravity', str(backend.resolve()), cid, f'ag-{cid}-0']",
+	"\tkey = hashlib.sha256((json.dumps(ident, ensure_ascii=False, indent=2) + '\\n').encode('utf-8')).hexdigest()[:40]",
+	"\t(tdir / f'{key}.json').write_text(json.dumps({'key': key, 'conversation_id': cid, 'native_turn_id': f'ag-{cid}-0', 'native_start_step': 0, 'status': 'open'}), encoding='utf-8')",
+	"\tout['probe_turn_key'] = key",
+	'\tprobes = (',
+	"\t\t('check_pre_invocation.py', json.dumps({'conversationId': cid, 'cwd': str(proj), 'transcriptPath': str(log)})),",
+	"\t\t('check_rules_and_server_gate.py', json.dumps({'toolCall': {'name': 'read_file', 'args': {'Path': str(base / 'demo.py')}}})),",
+	"\t\t('check_markdown_slop.py', json.dumps({'toolCall': {'name': 'edit_file', 'args': {'Path': str(base / 'demo.py')}}})),",
+	"\t\t('check_stop_gate.py', '{}'),",
+	'\t)',
+	'\tstaged_startup = None',
+	"\tif (sdir / 'Df/Harness/Gate/HookStartupBudgetSpecification.py').is_file():",
+	"\t\tstaged_startup = importlib.import_module('Df.Harness.Gate.HookStartupBudgetSpecification').HookStartupBudgetSpecification",
+	'\tfor hname, pay in probes:',
+	'\t\thp = sdir / hname',
+	'\t\tif not hp.is_file():',
+	"\t\t\tif (sdir / 'check_rules_and_server_gate.py').is_file():",
+	"\t\t\t\tout['errors'].append(f'HookStartupBudgetSpecification: missing hook entrypoint {hname}')",
+	'\t\t\tcontinue',
+	"\t\tp = subprocess.run([sys.executable, '-I', '-X', 'importtime', str(hp)], input=pay, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30, check=False, creationflags=nw)",
+	'\t\tif 0 != p.returncode:',
+	"\t\t\tout['errors'].append(f'{hname} exited with code {p.returncode}: {(p.stderr or p.stdout or \"\").strip()[:200]}')",
+	'\t\telse:',
+	'\t\t\tmods = list(staged_startup.parse_importtime(p.stderr)) if None is not staged_startup else _parse_imp(p.stderr)',
+	"\t\t\tout['hook_modules'][hname] = mods",
+	'\t\t\tif None is not staged_startup:',
+	"\t\t\t\tout['errors'].extend(staged_startup.evaluate_importtime(hname, mods))",
+	"\trg_p = sdir / 'Df/Harness/Hook/RulesServerGate.py'",
+	"\trg_src = rg_p.read_text(encoding='utf-8', errors='replace') if rg_p.is_file() else None",
+	"\tout['rules_server_gate_source'] = rg_src",
+	"\tif (sdir / 'Df/Harness/Upwork/GlobalCustomizationManager.py').is_file():",
+	'\t\ttry:',
+	"\t\t\tgcm = importlib.import_module('Df.Harness.Upwork.GlobalCustomizationManager').GlobalCustomizationManager",
+	'\t\t\thooks = gcm.canonical_global_hooks(staging)',
+	"\t\t\tout['canonical_hooks'] = hooks",
+	"\t\t\tif (sdir / 'Df/Harness/Gate/HookManifestOverlapSpecification.py').is_file():",
+	"\t\t\t\tspec_m = importlib.import_module('Df.Harness.Gate.HookManifestOverlapSpecification').HookManifestOverlapSpecification",
+	"\t\t\t\tout['errors'].extend(spec_m.evaluate_manifest(hooks, rg_src, source_label='GlobalCustomizationManager.canonical_global_hooks()'))",
+	'\t\texcept Exception as exc:',
+	"\t\t\tout['errors'].append(f'canonical_global_hooks probe failed: {type(exc).__name__}: {exc}')",
+	"\tif (sdir / 'Df/Harness/lib/hook_pre_invocation_ops.py').is_file():",
+	'\t\ttry:',
+	"\t\t\tfmt_fn = importlib.import_module('Df.Harness.lib.hook_pre_invocation_ops').dfh_format_turn_begin_message",
+	"\t\t\tmsg = fmt_fn(proj, {'turn_key': key, 'conversation_id': cid}, conversation_id=cid)",
+	"\t\t\tout['turn_begin_message'] = msg",
+	"\t\t\tif (sdir / 'Df/Harness/Gate/TurnBeginCommandSpecification.py').is_file():",
+	"\t\t\t\tspec_t = importlib.import_module('Df.Harness.Gate.TurnBeginCommandSpecification').TurnBeginCommandSpecification",
+	"\t\t\t\tout['errors'].extend(spec_t.evaluate_message(msg, expected_turn_key=key, expected_conversation_id=cid))",
+	'\t\texcept Exception as exc:',
+	"\t\t\tout['errors'].append(f'dfh_format_turn_begin_message probe failed: {type(exc).__name__}: {exc}')",
+	'print(json.dumps(out, ensure_ascii=False))',
+))
 LARGE_CANARY_MAX_MEDIAN_SECONDS = 1.5
 LARGE_CANARY_RUNS = 3
 LARGE_TRANSCRIPT_BYTES = 2_500_000
@@ -176,6 +272,20 @@ LARGE_CANARY_PROBE = (
 	"\t\traise SystemExit(f'Large-transcript PreToolUse canary exceeded latency budget: median {median_s:.3f}s > {max_med:.2f}s across {runs} runs ({tx_bytes} bytes)')\n"
 	"\tprint(json.dumps({'median_seconds': round(median_s, 4), 'runs': runs, 'transcript_bytes': tx_bytes}))\n"
 )
+# 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
+# @used-by :func:`dfh_run_hook_spec_canary()`
+def _evaluate_hook_spec_report(report: dict) -> list[str]:
+	from Df.Harness.Gate.HookManifestOverlapSpecification import HookManifestOverlapSpecification
+	from Df.Harness.Gate.HookStartupBudgetSpecification import HookStartupBudgetSpecification
+	from Df.Harness.Gate.TurnBeginCommandSpecification import TurnBeginCommandSpecification
+	errs: list[str] = list(report.get('errors') or ())
+	for hname, mods in (report.get('hook_modules') or {}).items():
+		errs.extend(HookStartupBudgetSpecification.evaluate_importtime(hname, mods))
+	if None is not report.get('canonical_hooks'):
+		errs.extend(HookManifestOverlapSpecification.evaluate_manifest(report['canonical_hooks'], report.get('rules_server_gate_source'), source_label='GlobalCustomizationManager.canonical_global_hooks()'))
+	if None is not report.get('turn_begin_message'):
+		errs.extend(TurnBeginCommandSpecification.evaluate_message(report['turn_begin_message'], expected_turn_key=report.get('probe_turn_key'), expected_conversation_id=report.get('probe_cid')))
+	return list(dict.fromkeys(errs))
 # @used-by :func:`dfh_inspect_fallback_timeout_spike()`
 def _parse_iso_ts(raw: str | None) -> datetime | None:
 	r: datetime | None = None
@@ -221,6 +331,23 @@ def dfh_inspect_fallback_timeout_spike(store: Path, *, since_iso: str | None=Non
 				if None is since_dt or (None is not line_dt and line_dt > since_dt):
 					count += 1
 	return {'new_timeout_count': count, 'since': since_iso, 'spike_detected': count >= threshold, 'threshold': threshold}
+# 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
+# @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.run()`
+# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
+def dfh_run_hook_spec_canary(staging: Path, *, timeout_seconds: float=60.0) -> tuple[bool, str]:
+	try:
+		proc = subprocess.run([sys.executable, '-I', '-c', HOOK_SPEC_CANARY_PROBE, str(Path(staging).resolve())], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout_seconds, check=False, creationflags=NO_WINDOW)
+		raw = (proc.stdout or '').strip()
+		if 0 != proc.returncode or not raw:
+			r = (False, (proc.stderr or raw or f'Hook specification canary exited with code {proc.returncode}').strip())
+		else:
+			report = json.loads(raw)
+			errs = _evaluate_hook_spec_report(report)
+			summary = json.dumps({'hook_module_counts': {k: len(v) for k, v in (report.get('hook_modules') or {}).items()}, 'manifest_checked': None is not report.get('canonical_hooks'), 'turn_begin_checked': None is not report.get('turn_begin_message')}, sort_keys=True)
+			r = (False, '; '.join(errs)) if errs else (True, summary)
+	except (subprocess.TimeoutExpired, ValueError) as exc:
+		r = (False, f'Hook specification canary failed: {exc}')
+	return r
 # @used-by :func:`agent_tools.snapshot_canary._large_canary_via_facade()`
 # @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.run()`
 # @used-by :meth:`test_snapshot_latency_and_delegation_policy.SnapshotLatencyAndDelegationPolicyTests.test_live_worktree_passes_large_transcript_latency_canary()`
