@@ -8,11 +8,13 @@ from Df.Harness.Completion.JournalReconciler import JournalReconciler
 from Df.Harness.Completion.TurnReceiptRepository import TurnReceiptRepository
 from Df.Harness.Journal.OpenTurnSyncer import OpenTurnSyncer
 from Df.Harness.lib.blocked_report_ops import dfh_evaluate_check_workflow_errors
-from Df.Harness.lib.cli_input import dfh_add_arg_specs, dfh_consume_scratch_input, dfh_load_operation_input
+from Df.Harness.lib.cli_input import dfh_consume_scratch_input, dfh_load_operation_input
 from Df.Harness.lib.completion_checks import dfh_delegation_status, dfh_exec5_status, dfh_factual_kb_note_issues, dfh_hook_crash_status, dfh_http_fetch_status, dfh_intermediate_or_language_issues, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_tdd_status
 from Df.Harness.lib.completion_child_trace import dfh_scan_child_trace_turn
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+from Df.Harness.lib.completion_cli_defs import COMMAND_ARG_SPECS as _COMMAND_ARG_SPECS, NO_JOURNAL_COMMANDS as _NO_JOURNAL_COMMANDS, dfh_add_completion_parser_arguments
 from Df.Harness.lib.completion_compaction import dfh_compact_compaction_check, dfh_compaction_status, dfh_find_evicted_cited_files, dfh_write_compaction_index_file
-from Df.Harness.lib.completion_core import dfh_active_turn, dfh_hash, dfh_journal_dir, dfh_json, dfh_native_scan, dfh_now, dfh_persist, dfh_read_meta, dfh_recorded, dfh_sync_antigravity_conversation_title, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
+from Df.Harness.lib.completion_core import dfh_active_native_capture, dfh_active_turn, dfh_hash, dfh_is_default_native_ops, dfh_journal_dir, dfh_json, dfh_native_scan, dfh_native_stat_fingerprint, dfh_now, dfh_persist, dfh_prepare_native_scope, dfh_read_meta, dfh_recorded, dfh_sync_antigravity_conversation_title, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
 from Df.Harness.lib.completion_links import dfh_response_link_issues
 from Df.Harness.lib.completion_recovery import dfh_handoff_launcher_turn, dfh_issue_first_check_turn, dfh_ratchet_ok, dfh_recover_checkpoint, dfh_recover_turn_violation, dfh_similar_project_exempt, dfh_sync_conversation_title, dfh_tdd_check_turn
 from Df.Harness.lib.completion_state import dfh_load_turn_state
@@ -30,21 +32,6 @@ from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
 from Df.Harness.lib.storage import dfh_locked
 import os
 import re
-# 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-_COMMAND_ARG_SPECS: dict[str, tuple[tuple[str, dict[str, Any]], ...]] = {
-	# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
-	'answer-check': (('--response-file', {'type': Path, 'required': True, 'help': 'Candidate UTF-8 response file to validate, or - for stdin'}), ('--expected-sha256', {'help': 'Optional expected SHA-256 hex digest of response file'}), ('--blocked-report', {'action': 'store_true', 'help': 'Validate as a pre-finalize blocker report requiring continuation.md and forbidding H-*/M-* claims'}), ('--turn-key', {'help': 'Optional 40-char turn_key from PreInvocation to resolve conversation_id 1:1 from saved turn receipt'})),
-	'answer-prepare': (('--no-watch', {'action': 'store_true', 'help': 'Compatibility option; all completion operations are foreground-only'}), ('--response-file', {'type': Path, 'required': True, 'help': 'Exact UTF-8 final response, or - for stdin'}), ('--consume-input', {'action': 'store_true'}), ('--expected-sha256', {'help': 'Optional expected SHA-256 hex digest of response file'}), ('--wait-timeout', {'type': float, 'default': 180.0, 'help': 'Seconds to wait reactively on transient repo/journal contention (default: 180)'}), ('--blocked-report', {'action': 'store_true', 'help': 'Record a pre-finalize blocker report in the journal without closing workflow review/finalize gates'}), ('--turn-key', {'help': 'Optional 40-char turn_key from PreInvocation to resolve conversation_id 1:1 from saved turn receipt'})),
-	'journal-sync': (('--from-step', {'type': int, 'default': 0}), ('--adopt-conflict', {'action': 'store_true', 'help': 'Adopt turns that experienced preparation or admission failures into the journal as recovered deliveries'}), ('--all-open', {'action': 'store_true', 'help': 'Reconcile all eligible idle open turn reservations across conversations in this project'})),
-	'ratchet-ok': (('--file', {'required': True, 'help': 'Relative path or filename of the tracked test file whose expectation is intentionally changing'}), ('--reason', {'required': True, 'help': 'Audited justification (>= 30 chars) citing the requirement/user decision behind the test change'})),
-	'reconcile-unprepared-delivery': (('--from-step', {'type': int, 'default': 0}),),
-	'recover-checkpoint': (('--dry-run', {'action': 'store_true', 'help': 'Inspect read-only pre-checkpoint file SHA-256/line index and step summary without writing receipts or bypassing COMPACT-1'}),),
-	'recover-turn-violation': (('--reason', {'help': 'Audit note for retrospective turn violation recovery'}),),
-	'similar-project-exempt': (('--peer', {'required': True, 'help': 'Declared similar project root or GitHub owner/repo slug'}), ('--reason', {'required': True, 'help': 'Technical justification (>= 30 chars) why peer changes do not apply'})),
-	'sync-conversation-title': (('--dry-run', {'action': 'store_true', 'help': 'Compute target journal-numbered conversation title without calling Antigravity UpdateConversationAnnotations'}),),
-	'turn-begin': (('--no-watch', {'action': 'store_true', 'help': 'Compatibility option; all completion operations are foreground-only'}), ('--dry-run', {'action': 'store_true', 'help': 'Validate native turn ownership and hygiene checks without writing receipts or upgrading journals'})),
-}
-_NO_JOURNAL_COMMANDS = frozenset({'issue-first-check', 'ratchet-ok', 'recover-checkpoint', 'recover-turn-violation', 'similar-project-exempt', 'tdd-check'})
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 _SCRATCH_ANSWER_RE = re.compile(r'^answer-([0-9a-f]{40})\.md$', re.I)
 # @used-by :func:`_attach_begin_extras()`
@@ -85,6 +72,7 @@ def _bind_cli_turn_receipt(repo: TurnReceiptRepository, command: str, eff_conv: 
 		r = (resolved, cand_tk)
 	return r
 # @used-by :func:`dfh_begin()`
+# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_begin_live_window_mutation_invalidates_cached_native_and_blocks_superseded_prepare()`
 def _begin_live(root: Path, native: dict[str, Any], turn: dict[str, Any], journal_directory: Any, ops: dict[str, Any]) -> dict[str, Any]:
 	launcher_handoff = _try_launcher_handoff(root, native, ops)
 	dfh_ensure_project_journal_upgraded(root, selected=journal_directory)
@@ -116,6 +104,12 @@ def _build_begin_result(root: Path, path: Path, value: dict[str, Any], turn: dic
 		if value.get(field):
 			r[field] = list(value[field])
 	return r
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+# @used-by :func:`dfh_begin()`
+def _capture_begin_native(native: dict[str, Any], result: dict[str, Any], ops: dict[str, Any], pre_fp: tuple[tuple[str, int, int], ...] | None=None) -> None:
+	cap = dfh_active_native_capture()
+	if None is not cap and None is not pre_fp and dfh_is_default_native_ops(ops) and (not result.get('native_reconciliation')) and (not result.get('launcher_handoff')) and dfh_native_stat_fingerprint(native, ops=ops) == pre_fp:
+		cap.update({'fingerprint': pre_fp, 'native': native})
 # @used-by :func:`_load_check_context()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
 def _child_check_value(root_p: Path, native: dict[str, Any], turn_key: str, turn_obj: dict[str, Any], ops: dict[str, Any]) -> dict[str, Any]:
@@ -222,6 +216,19 @@ def _resolve_cli_turn_context(args: Any, ops: dict[str, Any]) -> tuple[str | Non
 		repo = TurnReceiptRepository(args.project, folder_fn=ops.get('folder'), read_fn=ops.get('read'), settings_fn=settings_fn)
 		r = _bind_cli_turn_receipt(repo, args.command, eff_conv, eff_plat, cand_tk, None is not explicit_tk)
 	return r
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+# @used-by :func:`dfh_prepare_once()`
+def _resolve_prepare_native(root_p: Path, conversation: Any, platform: Any, backend: Any, capture: dict[str, Any], ops: dict[str, Any]) -> dict[str, Any]:
+	cached, saved_fp = (capture.get('native'), capture.get('fingerprint'))
+	if None is not cached and None is not saved_fp and dfh_is_default_native_ops(ops) and dfh_native_stat_fingerprint(cached, ops=ops) == saved_fp:
+		r = cached
+	else:
+		r = (ops.get('native') or (lambda r_p, c, **kw: dfh_native_scan(r_p, c, ops=ops, **kw)))(root_p, conversation, platform=platform, backend=backend)
+		fp = dfh_native_stat_fingerprint(r, ops=ops) if dfh_is_default_native_ops(ops) else None
+		capture.clear()
+		if None is not fp:
+			capture.update({'fingerprint': fp, 'native': r})
+	return r
 # @used-by :func:`_begin_live()`
 def _try_launcher_handoff(root: Path, native: dict[str, Any], ops: dict[str, Any]) -> list[dict[str, Any]]:
 	r: list[dict[str, Any]] = []
@@ -239,16 +246,6 @@ def _try_launcher_handoff(root: Path, native: dict[str, Any], ops: dict[str, Any
 def _validate_prepare_response(response: Any) -> None:
 	if not isinstance(response, str) or (not response.strip()):
 		raise ValueError('An exact nonempty UTF-8 final response is required')
-# @used-by :func:`Df.Harness.lib.cli_operation_defs._add_single_operation_parser()`
-# @used-by :func:`agent_tools.operations.add_parsers()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
-# @used-by :meth:`test_service_finalization_exempt_and_sync_all_open.ServiceFinalizationAndSyncAllOpenTests.test_journal_sync_all_open_reconciles_idle_turns_and_honors_adopt_conflict()`
-def dfh_add_completion_parser_arguments(parser: Any, command: str) -> None:
-	specs: list[tuple[str, dict[str, Any]]] = [('project', {'type': Path}), ('--conversation', {'help': 'Actual current native conversation UUID; Codex can use CODEX_THREAD_ID'})]
-	if command not in _NO_JOURNAL_COMMANDS:
-		specs.append(('--journal', {'type': Path, 'help': 'User-selected journal; otherwise preserve the turn binding or use \ua66e/1 - Analysis'}))
-	specs.extend(_COMMAND_ARG_SPECS.get(command, ()))
-	dfh_add_arg_specs(parser, specs)
 # @used-by :func:`_dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.begin()`
 # @used-by :func:`dfh_prepare_once()`
@@ -270,7 +267,10 @@ def dfh_begin(root: Any, conversation: Any=None, *, platform: Any=None, backend:
 			path, value = (eff_ops.get('state') or (lambda r, n, t, **kw: dfh_load_turn_state(r, n, t, ops=eff_ops, **kw)))(root_p, native, turn, journal_directory=journal_directory, strict_journal=True)
 		r = _build_begin_result(root_p, path, value, turn, dry_run=True, ops=eff_ops)
 	else:
+		# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+		pre_fp = dfh_native_stat_fingerprint(native, ops=eff_ops) if None is not dfh_active_native_capture() and dfh_is_default_native_ops(eff_ops) else None
 		r = _begin_live(root_p, native, turn, journal_directory, eff_ops)
+		_capture_begin_native(native, r, eff_ops, pre_fp)
 	return r
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`_execute_prepare_or_check()`
@@ -323,18 +323,20 @@ def dfh_prepare_once(root: Any, response: Any, conversation: Any=None, *, platfo
 	_validate_prepare_response(response)
 	eff_ops = ops or {}
 	begin_fn = eff_ops.get('begin') or (lambda r, c=None, **kw: dfh_begin(r, c, ops=eff_ops, **kw))
-	result = begin_fn(root, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory)
-	if not result['journal_required']:
-		raise ValueError('A child executor cannot prepare the primary user journal')
-	_assert_expected_turn_key(expected_turn_key, result.get('turn_key'))
-	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
-	key_fn, hash_fn, json_fn = (eff_ops.get('key') or dfh_turn_key, eff_ops.get('hash') or dfh_hash, eff_ops.get('json') or dfh_json)
-	with (eff_ops.get('locked') or dfh_locked)(dfh_turn_lock(root_p, result['turn_key'], ops=eff_ops)):
-		native = (eff_ops.get('native') or (lambda r, c, **kw: dfh_native_scan(r, c, ops=eff_ops, **kw)))(root_p, conversation, platform=platform, backend=backend)
-		turn = dfh_active_turn(native)
-		if None is turn or key_fn(native, turn) != result['turn_key'] or hash_fn(json_fn(turn['requests'])) != result['native_requests_sha256']:
-			raise ValueError('The active native turn changed during preparation; no answer was recorded')
-		r = AnswerPreparer(root_p, response, result, native, turn, blocked_report=blocked_report, _ops=eff_ops).run()
+	# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+	with dfh_prepare_native_scope() as capture:
+		result = begin_fn(root, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory)
+		if not result['journal_required']:
+			raise ValueError('A child executor cannot prepare the primary user journal')
+		_assert_expected_turn_key(expected_turn_key, result.get('turn_key'))
+		root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
+		key_fn, hash_fn, json_fn = (eff_ops.get('key') or dfh_turn_key, eff_ops.get('hash') or dfh_hash, eff_ops.get('json') or dfh_json)
+		with (eff_ops.get('locked') or dfh_locked)(dfh_turn_lock(root_p, result['turn_key'], ops=eff_ops)):
+			native = _resolve_prepare_native(root_p, conversation, platform, backend, capture, eff_ops)
+			turn = dfh_active_turn(native)
+			if None is turn or key_fn(native, turn) != result['turn_key'] or hash_fn(json_fn(turn['requests'])) != result['native_requests_sha256']:
+				raise ValueError('The active native turn changed during preparation; no answer was recorded')
+			r = AnswerPreparer(root_p, response, result, native, turn, blocked_report=blocked_report, _ops=eff_ops).run()
 	return r
 # @used-by :func:`_dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.reconcile_unprepared_delivery()`

@@ -68,13 +68,11 @@ def _validate_receipt(receipt, capture, project, state):
 # @used-by :mod:`agent_tools.intake`
 def _within(root, relative):
 	return IntakePathGuard.within(root, relative)
-# @used-by :func:`agent_tools.upwork_project.run()`
 # @used-by :func:`drain_incoming()`
 # @used-by :meth:`test_intake.IntakeTests.commit()`
 # @used-by :mod:`agent_tools.intake`
 def commit_capture(capture, *, incoming_root=None, daily_root=None, apply=False):
 	return CaptureCommitter(capture, incoming_root=INCOMING if None is incoming_root else incoming_root, daily_root=DAILY if None is daily_root else daily_root, apply=apply, create_bytes_fn=create_bytes, index_fn=_index, rename_fn=os.rename, default_daily_root=DAILY).commit()
-# @used-by :func:`agent_tools.upwork_project.run()`
 # @used-by :mod:`agent_tools.intake`
 def drain_incoming(capture=None, *, incoming_root=None, daily_root=None, apply=False):
 	return CaptureCommitter.drain_incoming(capture, incoming_root=INCOMING if None is incoming_root else incoming_root, daily_root=DAILY if None is daily_root else daily_root, apply=apply, commit_fn=commit_capture)

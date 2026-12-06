@@ -41,6 +41,7 @@ class RAM:
 	# 2017-08-11
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/RAM.php#L38-L42
 	# @used-by :func:`Df.Harness.lib.cleanup_store_ops.dfh_codex_glob_scope()`
+	# @used-by :func:`Df.Harness.lib.completion_core.dfh_prepare_native_scope()`
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_read_only_grounding()`
 	# @used-by :func:`Df.Harness.lib.runtime_cache.dfh_skip_shell_violations()`
 	# @used-by :func:`Df.Harness.lib.runtime_context.dfh_using()`
@@ -53,6 +54,7 @@ class RAM:
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/RAM.php#L44-L65
 	# @used-by :func:`Df.Core.lib.cache.dfcf.dfcf()`
 	# @used-by :func:`Df.Harness.lib.cleanup_store_ops.dfh_codex_glob_scope()`
+	# @used-by :func:`Df.Harness.lib.completion_core.dfh_prepare_native_scope()`
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_read_only_grounding()`
 	# @used-by :func:`Df.Harness.lib.runtime_cache.dfh_skip_shell_violations()`
 	# @used-by :func:`Df.Harness.lib.runtime_context.dfh_using()`

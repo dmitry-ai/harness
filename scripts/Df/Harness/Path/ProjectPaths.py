@@ -16,6 +16,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.path_resolve._build_or_fetch_project_paths()`
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__discover_overlays()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_path_subsystem_classes()`
+	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
 	def __init__(self, root: str | Path, *, registry: Any=None, env: dict[str, str] | None=None, _register_links: bool=True) -> None:
 		from Df.Harness.lib.path_resolve import dfh_load_registry
 		self.registry = registry or dfh_load_registry(env=env)
@@ -25,7 +26,10 @@ class ProjectPaths:
 		self.__variables = merged_vars
 		self.paths_str = SlotResolver(self.root, raw_paths, merged_vars, self.registry.env).run()
 		self.__init_tools_and_repos(prof_spec, merged_vars, _register_links)
-		self.__init_journal(prof_spec)
+		# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+		self.__journal_prof_spec = prof_spec
+		self.__journal_version: int | None = None
+		self.__journal_initialized = False
 		self.deliverable_segments = tuple((self.overlay['deliverable_segments'] if self.overlay and self.overlay['deliverable_segments'] else ('/letters/', '/result/', '/defects/', '/articles/', '/\u2c3f/\u227b/\u2655/', '/artifacts/\u227b/deliverables/')))
 		self.source_dirs = tuple((Path(self.__resolve_rel_to_root(item)) for item in (self.overlay['source_dirs'] if self.overlay else ())))
 		if _register_links and (self.has_overlay or self.direct_similar_projects):
@@ -42,19 +46,28 @@ class ProjectPaths:
 					merged_vars['DELIVERABLES_DIR_NAME'] = 'Deliverables'
 				if 'INTERMEDIARY_DIR_NAME' not in ov_vars and (self.root / 'Artifacts' / art_out / 'Intermediary').is_dir():
 					merged_vars['INTERMEDIARY_DIR_NAME'] = 'Intermediary'
+	# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+	# @used-by :meth:`ProjectPaths.journal_dir()`
+	# @used-by :meth:`ProjectPaths.journal_version()`
+	# @used-by :meth:`ProjectPaths.path()`
+	# @used-by :meth:`ProjectPaths.to_dict()`
+	def __ensure_journal_initialized(self) -> None:
+		if not self.__journal_initialized:
+			self.__init_journal(self.__journal_prof_spec)
+			self.__journal_initialized = True
 	# @used-by unused
 	def __getattr__(self, name: str) -> Any:
 		if '_direct_similar_projects' == name:
 			return self.direct_similar_projects
 		raise AttributeError(f'{type(self).__name__!r} object has no attribute {name!r}')
-	# @used-by :meth:`ProjectPaths.__init__()`
+	# @used-by :meth:`ProjectPaths.__ensure_journal_initialized()`
 	def __init_journal(self, prof_spec: dict[str, Any]) -> None:
 		ov_j_ver = self.overlay.get('journal_version') if self.overlay else None
 		cfg_j_ver = ov_j_ver if None is not ov_j_ver else prof_spec['journal_version']
 		j_eff = self.__resolve_effective_journal_dir()
 		disk_j_ver, disk_j_pair = dfh_inspect_journal_dir_on_disk(j_eff, self.registry)
-		self.journal_version = disk_j_ver if None is not disk_j_ver else cfg_j_ver
-		eff_j_pair = disk_j_pair if None is not disk_j_pair else ((self.registry.resolved_variables.get('JOURNAL_OUT_DIR_NAME', '\u227b'), self.registry.resolved_variables.get('JOURNAL_IN_DIR_NAME', '\u227a')) if 2 <= self.journal_version else ('req', 'res'))
+		self.__journal_version = disk_j_ver if None is not disk_j_ver else cfg_j_ver
+		eff_j_pair = disk_j_pair if None is not disk_j_pair else ((self.registry.resolved_variables.get('JOURNAL_OUT_DIR_NAME', '\u227b'), self.registry.resolved_variables.get('JOURNAL_IN_DIR_NAME', '\u227a')) if 2 <= self.__journal_version else ('req', 'res'))
 		if 'journal_req_dir' not in self.__explicit_overlay_paths:
 			self.paths_str['journal_req_dir'] = dfh_normalize_path_str(f'{j_eff.as_posix()}/{eff_j_pair[0]}')
 		if 'journal_res_dir' not in self.__explicit_overlay_paths:
@@ -127,9 +140,15 @@ class ProjectPaths:
 	@staticmethod
 	def __path_exists(p_str: str) -> bool:
 		return any((Path(m).exists() for m in glob.glob(p_str, recursive=True))) if '*' in p_str or '?' in p_str else Path(p_str).exists()
+	# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+	# @used-by :meth:`ProjectPaths.__resolve_effective_journal_dir()`
+	# @used-by :meth:`ProjectPaths.journal_dir()`
+	def __raw_journal_dir(self) -> Path:
+		matches = sorted((Path(m).resolve() for m in glob.glob(self.journal_glob, recursive=True) if Path(m).is_dir())) if (not self.has_explicit_path('journal_dir')) and self.journal_glob else []
+		return matches[-1] if matches else Path(self.paths_str['journal_dir'])
 	# @used-by :meth:`ProjectPaths.__init_journal()`
 	def __resolve_effective_journal_dir(self) -> Path:
-		j_root, j_cur = (Path(self.paths_str['journal_root_dir']), self.journal_dir)
+		j_root, j_cur = (Path(self.paths_str['journal_root_dir']), self.__raw_journal_dir())
 		if self.has_explicit_path('journal_dir') or self.journal_glob:
 			if not j_cur.is_dir() and j_cur.parent == j_root and j_cur.name in ('1 - Analysis', '1 - \u0410\u043d\u0430\u043b\u0438\u0437') and (None is not dfh_inspect_journal_dir_on_disk(j_root, self.registry)[0]):
 				self.paths_str['journal_dir'] = j_root.as_posix()
@@ -242,6 +261,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__find_snapshot()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__sync_context_config()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_path_subsystem_classes()`
+	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
 	@property
 	def data_dir(self) -> Path:
@@ -308,8 +328,8 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.completion_core.dfh_turns_folder()`
 	# @used-by :func:`Df.Harness.lib.journal.dfh_turns_dir()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
+	# @used-by :meth:`ProjectPaths.__raw_journal_dir()`
 	# @used-by :meth:`ProjectPaths.__resolve_effective_journal_dir()`
-	# @used-by :meth:`ProjectPaths.journal_dir()`
 	def has_explicit_path(self, name: str) -> bool:
 		return name in self.__explicit_overlay_paths
 	# @used-by :meth:`Df.Harness.Analysis.ObservationResolver.ObservationResolver.__lookup_index()`
@@ -318,6 +338,7 @@ class ProjectPaths:
 	@property
 	def http_index_json(self) -> Path:
 		return Path(self.paths_str['http_index_json'])
+	# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 	# @used-by :func:`Df.Harness.lib.journal_core.dfh_canonicalize_journal_dir_identity()`
 	# @used-by :func:`Df.Harness.lib.journal_core.dfh_journal_pair_names()`
 	# @used-by :func:`Df.Harness.lib.journal_core.dfh_resolve_journal_dir()`
@@ -328,18 +349,17 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_journal_upgrade()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.default_context_config()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
-	# @used-by :meth:`ProjectPaths.__resolve_effective_journal_dir()`
 	# @used-by :meth:`ProjectPaths.to_dict()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_v1_journal_only_upgrade_preserves_v1_project_layout_and_historical_receipts()`
 	@property
 	def journal_dir(self) -> Path:
-		matches = sorted((Path(m).resolve() for m in glob.glob(self.journal_glob, recursive=True) if Path(m).is_dir())) if (not self.has_explicit_path('journal_dir')) and self.journal_glob else []
-		return matches[-1] if matches else Path(self.paths_str['journal_dir'])
+		self.__ensure_journal_initialized()
+		return self.__raw_journal_dir()
 	# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_ensure_project_journal_upgraded()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_journal_upgrade()`
+	# @used-by :meth:`ProjectPaths.__raw_journal_dir()`
 	# @used-by :meth:`ProjectPaths.__resolve_effective_journal_dir()`
-	# @used-by :meth:`ProjectPaths.journal_dir()`
 	@property
 	def journal_glob(self) -> str | None:
 		return self.paths_str.get('journal_glob')
@@ -351,6 +371,20 @@ class ProjectPaths:
 	@property
 	def journal_root_dir(self) -> Path:
 		return Path(self.paths_str['journal_root_dir'])
+	# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+	# @used-by :func:`Df.Harness.lib.journal_core.dfh_journal_pair_names()`
+	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__discover_overlays()`
+	# @used-by :meth:`ProjectPaths.to_dict()`
+	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
+	# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
+	# @used-by :meth:`test_path_registry.PathRegistryTests.test_v1_journal_only_upgrade_preserves_v1_project_layout_and_historical_receipts()`
+	# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
+	# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_project_paths_fast_cache_hits_and_invalidates_on_fs_mutations()`
+	# @used-by :meth:`test_turn_completion.AnswerPreparationRunnerTests.test_automatic_journal_only_upgrade_and_cli_subcommand()`
+	@property
+	def journal_version(self) -> int:
+		self.__ensure_journal_initialized()
+		return int(self.__journal_version)
 	# @used-by :func:`Df.Harness.lib.browser.dfh_save_cdp_identity()`
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_factual_kb_note_issues()`
 	# @used-by :func:`Df.Harness.lib.text_claims.dfh_registry_path()`
@@ -420,6 +454,7 @@ class ProjectPaths:
 	@property
 	def metrics_json(self) -> Path:
 		return Path(self.paths_str['metrics_json'])
+	# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 	# @used-by :func:`Df.Core.lib.fs.df_uri_file_decode()`
 	# @used-by :func:`Df.Harness.lib.browser.dfh_endpoint_with_meta()`
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_is_client_deliverable_path()`
@@ -482,6 +517,7 @@ class ProjectPaths:
 	# @used-by :meth:`test_df_dotpy_bootstrap.DfDotPyBootstrapTests.test_df_bootstrap_loads_dotpy_packages_and_sibling_modules()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_in_process_cache_shares_single_disk_read_across_pre_tool_gates()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`
+	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_transitive_escapes_literal_dollar_in_env_and_relative_slot_anchoring()`
@@ -658,6 +694,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_journal_metadata`
 	# @used-by :mod:`test_js_xref`
 	# @used-by :mod:`test_landing_lease`
+	# @used-by :mod:`test_lazy_startup_and_native_reuse`
 	# @used-by :mod:`test_lite_gate_enforcement_policy`
 	# @used-by :mod:`test_lite_override_store_and_cli`
 	# @used-by :mod:`test_markdown_ratchet`
@@ -772,6 +809,8 @@ class ProjectPaths:
 	# @used-by :mod:`validate_statements`
 	# @used-by :mod:`validate_step`
 	def path(self, name: str, default: str | Path | None=None) -> Path | None:
+		if name in ('journal_dir', 'journal_req_dir', 'journal_res_dir'):
+			self.__ensure_journal_initialized()
 		return Path(self.paths_str[name]) if name in self.paths_str else (Path(default) if None is not default else None)
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._needs_upwork_adoption()`
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_delegation_status()`
@@ -860,6 +899,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Project.FinalizeDriftGuard.FinalizeDriftGuard.require()`
 	# @used-by :meth:`Df.Harness.Project.Rename.StateRewriter.StateRewriter.rewrite()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.run()`
+	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
 	@property
 	def scratch_dir(self) -> Path:
 		return Path(self.paths_str['scratch_dir'])
@@ -897,10 +937,13 @@ class ProjectPaths:
 	@property
 	def text_project_json(self) -> Path:
 		return Path(self.paths_str['text_project_json'])
+	# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__build_project_report()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
+	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_similar_projects_groups_symmetric_overlays_affiliated_paths_and_validation()`
 	def to_dict(self, *, check_exists: bool=True) -> dict[str, Any]:
+		self.__ensure_journal_initialized()
 		paths_view = {**self.paths_str, 'journal_dir': self.journal_dir.as_posix()}
 		sim = self.similar_projects
 		out: dict[str, Any] = {'auxiliary_repos': {k: p.as_posix() for k, p in self.auxiliary_repos.items()}, 'code_repos': [p.as_posix() for p in self.code_repos], 'fs_version': self.fs_version, 'has_overlay': self.has_overlay, 'journal_version': self.journal_version, 'linked_roots': [p.as_posix() for p in self.linked_roots], 'overlay_file': self.overlay_file.as_posix() if self.overlay_file else None, 'paths': paths_view, 'profile': self.profile, 'project_root': self.root.as_posix(), 'similar_projects': [p.as_posix() for p in sim], 'tools': deepcopy(self.tools)}
@@ -935,6 +978,7 @@ class ProjectPaths:
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_allows_4track_doc5_with_local_open_parent_issue_and_e2e_prepare()`
 	# @used-by :meth:`test_blocked_report_hygiene_and_doc5_m2.BlockedReportHygieneAndDoc5M2Tests.test_blocked_report_records_journal_despite_hygiene_failures_and_allows_doc5()`
+	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
 	@property

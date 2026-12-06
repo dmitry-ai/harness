@@ -10,7 +10,7 @@ from pathlib import Path
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ProjectConfigurator:
 	# @used-by :func:`agent_tools.upwork_project.configure_project()`
-	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__init__()`
+	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_configure()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__run_configure()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_docx_pdf_csv_and_config_coverage()`
 	def __init__(self, project_root, primary_agents_dir=PRIMARY_AGENTS_DIR, job_url=None, domain_or_topic=None, *, platform=None, settings_fn=None) -> None:
@@ -68,7 +68,7 @@ class ProjectConfigurator:
 					existing['entries'] = [*cur, *missing]
 					replace_bytes(path, OnceFileWriter.json_bytes(existing))
 	# @used-by :func:`agent_tools.upwork_project.configure_project()`
-	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__init__()`
+	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_configure()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__run_configure()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_docx_pdf_csv_and_config_coverage()`
 	def configure(self) -> Path:

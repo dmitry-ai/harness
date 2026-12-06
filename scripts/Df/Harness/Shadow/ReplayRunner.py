@@ -13,7 +13,6 @@ import uuid
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 NOT_RUN_STAGES = ('live_llm_generation', 'live_upwork_browser_capture', 'live_antigravity_rpc_title_sync')
 class ReplayRunner:
-	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_shadow_replay()`
 	# @used-by :func:`agent_tools.shadow_replay.run_shadow_replay()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_shadow_pipeline_and_runner()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_shadow_tail()`
@@ -75,7 +74,6 @@ class ReplayRunner:
 			backend_dir, native_tx = self.__resolve_native_paths()
 			resp_p = Path(self.__response_file).resolve() if None is not self.__response_file else None
 			ReplayPipeline(shadow_project, shadow_launcher, shadow_root, self.__cid, self.__platform, backend_dir, native_tx, resp_p, checks, verified, errors).run()
-	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_shadow_replay()`
 	# @used-by :func:`agent_tools.shadow_replay.run_shadow_replay()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_shadow_pipeline_and_runner()`
 	def run(self) -> dict:

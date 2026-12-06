@@ -4,7 +4,8 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Runtime.SettingsLoader import SettingsLoader
 from Df.Harness.lib.cli_input import dfh_add_arg_specs
-from Df.Harness.lib.completion_core import COMMANDS as COMPLETION_COMMANDS
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+from Df.Harness.lib.completion_cli_defs import COMPLETION_COMMANDS, dfh_add_completion_parser_arguments
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 COMMAND_HELP = {'answer-check': 'Read-only pre-flight validation of candidate response (LINK-4/5, DOC-4, DOC-2, VERIFY-1, EXEC-2, EXEC-5)', 'check-project': 'All saved-source and local KB diagnostics; no network calls', 'collect': 'Batch GET/DOM observations and extraction with persistent project cache', 'collect-browser': 'Single- or multi-URL CDP browser DOM observation in headless shell or verified primary profile', 'collect-http': 'Single- or multi-URL GET/DOM observation and extraction with persistent Evidence cache', 'evidence-query': 'Compact read-only lookup of titles, h1, anchors, GitHub line ranges, and grep windows in Evidence/HTTP', 'issue-first-check': 'Read-only active-turn Issue-First chronological diagnostics (parent issue before tests and code)', 'ratchet-ok': 'Record an audited RATCHET-OK approval for an intentional requirement-driven test expectation change in the active turn', 'render-analysis': 'Publish tracked Markdown; preserve unknown/manual edits', 'resume': 'Continue the selected current-chat project from saved agent KB; no inspect/init', 'similar-project-exempt': 'Record an audited technical exemption for an unapplicable similar_projects peer in the active turn', 'status': 'Read-only current stage and agent KB navigation', 'sync-attachments': 'Sync client attachments to source/ and both KBs, including document/video/image transcriptions', 'sync-conversation-title': 'Synchronize an Antigravity conversation title to its project journal step numbers (e.g., 191, 204)', 'tdd-check': 'Read-only active-turn TDD Red-First and Full-Suite-Green diagnostics'}
 COMMANDS = ('status', 'resume', 'collect', 'collect-http', 'collect-browser', 'capture-dom', 'extract', 'extract-file', 'evidence-query', 'sync-attachments', 'check-project', 'stage', 'question-add', 'question-claim', 'question-handoff', 'question-finish', 'question-search', 'prepare-review', 'review-input', 'native-review-proof', 'record-review', 'review-disposition', 'prepare-experiment', 'record-experiment', 'native-executor-metadata', 'adopt-requests', 'unadopt-requests', 'record-answer', 'metrics', 'source-ref', 'save-analysis', 'render-analysis', 'git-read', *COMPLETION_COMMANDS)
@@ -46,7 +47,6 @@ def _add_single_operation_parser(sub: Any, command: str, standalone: dict, stage
 		if None is not add_completion_fn:
 			add_completion_fn(parser, command)
 		else:
-			from Df.Harness.lib.completion_commands import dfh_add_completion_parser_arguments
 			dfh_add_completion_parser_arguments(parser, command)
 	elif command in standalone:
 		dfh_add_arg_specs(parser, standalone[command])
@@ -56,15 +56,18 @@ def _add_single_operation_parser(sub: Any, command: str, standalone: dict, stage
 			specs.append(('--consume-input', {'action': 'store_true', 'help': 'After success remove an unchanged input only from project \ua616/data/scratch; use - for stdin'}))
 		specs.extend(stage_specs if 'stage' == command else PROJECT_SPECS.get(command, ()))
 		dfh_add_arg_specs(parser, specs)
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`agent_tools.operations.add_parsers()`
-def dfh_add_operation_parsers(sub: Any, *, add_completion_fn=None, settings_fn=None) -> None:
-	from agent_tools.workflow import STAGES
-	cfg = (settings_fn or (lambda: SettingsLoader().run()))()
-	standalone = {
-		'git-read': (('project', {'nargs': '?', 'type': Path, 'default': Path(cfg['workspace_root']).resolve()}), ('git_subcommand', {'choices': ('status', 'diff', 'log', 'rev-parse', 'show', 'ls-files'), 'nargs': '?', 'default': 'status'}), ('--short', {'action': 'store_true'}), ('--stat', {'action': 'store_true'}), ('--check', {'action': 'store_true'}), ('--arg', {'dest': 'git_args', 'action': 'append', 'default': []})),
-		'metrics': (('traces', {'nargs': '*', 'type': Path}), ('--bindings', {'type': Path, 'help': 'conversation ID -> stage/first_step/last_step intervals'}), ('--project', {'type': Path, 'help': 'Optional exact project: observed cache/search/review metrics'}), ('--conversation', {'help': 'Conversation UUID resolved via runtime.json instances (or audit)'})),
-		'render-analysis': (('input', {'type': Path}), ('--output', {'type': Path}), ('--promote-domain', {'action': 'store_true', 'help': 'Automatically promote a provisional topic folder to the resolved target domain'})),
-	}
-	stage_specs = (('stage', {'choices': STAGES}), ('--input', {'action': 'append', 'required': True}), ('--output', {'action': 'append', 'required': True}), ('--note', {}))
-	for command in COMMANDS:
+# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__add_targeted_subparser()`
+def dfh_add_operation_parsers(sub: Any, *, add_completion_fn=None, settings_fn=None, target_cmd: str | None=None) -> None:
+	selected = (target_cmd,) if None is not target_cmd and target_cmd in COMMANDS else COMMANDS
+	standalone: dict[str, Any] = {'metrics': (('traces', {'nargs': '*', 'type': Path}), ('--bindings', {'type': Path, 'help': 'conversation ID -> stage/first_step/last_step intervals'}), ('--project', {'type': Path, 'help': 'Optional exact project: observed cache/search/review metrics'}), ('--conversation', {'help': 'Conversation UUID resolved via runtime.json instances (or audit)'})), 'render-analysis': (('input', {'type': Path}), ('--output', {'type': Path}), ('--promote-domain', {'action': 'store_true', 'help': 'Automatically promote a provisional topic folder to the resolved target domain'}))}
+	if 'git-read' in selected:
+		cfg = (settings_fn or (lambda: SettingsLoader().run()))()
+		standalone['git-read'] = (('project', {'nargs': '?', 'type': Path, 'default': Path(cfg['workspace_root']).resolve()}), ('git_subcommand', {'choices': ('status', 'diff', 'log', 'rev-parse', 'show', 'ls-files'), 'nargs': '?', 'default': 'status'}), ('--short', {'action': 'store_true'}), ('--stat', {'action': 'store_true'}), ('--check', {'action': 'store_true'}), ('--arg', {'dest': 'git_args', 'action': 'append', 'default': []}))
+	stage_specs: tuple = ()
+	if 'stage' in selected:
+		from agent_tools.workflow import STAGES
+		stage_specs = (('stage', {'choices': STAGES}), ('--input', {'action': 'append', 'required': True}), ('--output', {'action': 'append', 'required': True}), ('--note', {}))
+	for command in selected:
 		_add_single_operation_parser(sub, command, standalone, stage_specs, add_completion_fn)

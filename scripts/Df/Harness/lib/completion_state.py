@@ -6,7 +6,7 @@ from typing import Any
 from Df.Harness.Completion.NarrowReconciler import NarrowReconciler
 from Df.Harness.lib.completion_checks import dfh_budget_status, dfh_delegation_status, dfh_exec5_status, dfh_gate_resolved, dfh_http_fetch_status, dfh_instruction_snapshot, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_similar_projects_metadata, dfh_tdd_status
 from Df.Harness.lib.completion_compaction import dfh_compaction_status
-from Df.Harness.lib.completion_core import dfh_active_turn, dfh_hash, dfh_journal_dir, dfh_json, dfh_native_scan, dfh_now, dfh_persist, dfh_policy, dfh_read_meta, dfh_recorded, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
+from Df.Harness.lib.completion_core import dfh_active_native_capture, dfh_active_turn, dfh_hash, dfh_is_default_native_ops, dfh_journal_dir, dfh_json, dfh_native_scan, dfh_native_stat_fingerprint, dfh_now, dfh_persist, dfh_policy, dfh_read_meta, dfh_recorded, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
 from Df.Harness.lib.journal_core import dfh_same_journal_identity
 from Df.Harness.lib.journal_integrity_ops import dfh_finalize_conflict_turn
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_same_project_root
@@ -221,13 +221,18 @@ def dfh_same_saved_request(old_req: Any, cur_req: Any, root: Path) -> bool:
 		old_b, cur_b = (old_req.get('project_binding'), cur_req.get('project_binding'))
 		r = isinstance(old_b, dict) and isinstance(cur_b, dict) and _same_binding_kind(old_b, cur_b) and dfh_same_project_root(old_b.get('root'), root) and dfh_same_project_root(cur_b.get('root'), root)
 	return r
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`agent_tools.completion._unchanged()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.run()`
 def dfh_unchanged(root: str | Path, native: dict, turn: dict, *, ops: dict[str, Any] | None=None) -> None:
 	eff_ops = ops or {}
-	native_fn = eff_ops.get('native') or (lambda r, c, **kw: dfh_native_scan(r, c, ops=eff_ops, **kw))
+	cap = dfh_active_native_capture()
+	if None is not cap and cap.get('native') is native and None is not cap.get('fingerprint') and dfh_is_default_native_ops(eff_ops) and dfh_native_stat_fingerprint(native, ops=eff_ops) == cap.get('fingerprint'):
+		latest = native
+	else:
+		native_fn = eff_ops.get('native') or (lambda r, c, **kw: dfh_native_scan(r, c, ops=eff_ops, **kw))
+		latest = native_fn(root, native['conversation_id'], platform=native['platform'], backend=native['native_backend'])
 	key_fn = eff_ops.get('key') or dfh_turn_key
-	latest = native_fn(root, native['conversation_id'], platform=native['platform'], backend=native['native_backend'])
 	current = dfh_active_turn(latest)
 	if None is current or key_fn(latest, current) != key_fn(native, turn) or current['requests'] != turn['requests']:
 		raise ValueError('The active native turn or requests changed during preparation; readiness was not granted')

@@ -26,10 +26,12 @@ def _check_parallel_answer_md_guard(args: Any, path: Any) -> None:
 					raise ValueError('Shared \ua616/data/scratch/answer.md is prohibited when parallel turns are active; write to \ua616/data/scratch/answer-<turn_key>.md')
 # @used-by :func:`Df.Harness.lib.cli_operation_defs._add_single_operation_parser()`
 # @used-by :func:`Df.Harness.lib.cli_registry_defs.dfh_add_registered_parsers()`
-# @used-by :func:`Df.Harness.lib.completion_commands.dfh_add_completion_parser_arguments()`
+# @used-by :func:`Df.Harness.lib.completion_cli_defs.dfh_add_completion_parser_arguments()`
 # @used-by :meth:`Df.Harness.Cli.Dispatcher.Dispatcher.__build_parser()`
 # @used-by :meth:`Df.Harness.Issue.BatchRunner.BatchRunner.register_subparsers()`
 # @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__build_parser()`
+# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__add_all_subparsers()`
+# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__add_targeted_subparser()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__build_parser()`
 # @used-by :meth:`test_cli_common.CliCommonTests.test_declarative_arg_specs_and_routers_parse_expected_flags()`
 def dfh_add_arg_specs(parser: Any, specs: tuple | list) -> None:

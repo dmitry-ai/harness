@@ -76,6 +76,7 @@ def _uuids_from_generic_text(cand_text: str, uuid_re) -> list[str]:
 # @used-by :func:`Df.Harness.lib.ag_metadata._match_log_path_to_instance()`
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_native_invocation()`
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_proof_paths()`
+# @used-by :func:`Df.Harness.lib.completion_core._native_companion_dbs()`
 # @used-by :func:`agent_tools.platforms.antigravity._antigravity_paths()`
 # @used-by :func:`dfh_native_requests()`
 # @used-by :func:`dfh_request_scope()`

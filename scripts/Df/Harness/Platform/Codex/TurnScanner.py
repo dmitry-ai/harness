@@ -317,7 +317,8 @@ class TurnScanner:
 		for t_idx, (turn, acc) in enumerate(self.__turn_entries):
 			turn['turn_index'] = t_idx + 1
 			self.__finalize_turn(t_idx, turn, acc)
-		out: dict[str, Any] = {'platform': 'codex', 'conversation_id': self.__conversation_id, 'native_backend': str(self.__home or (self.__paths.get('sessions_dir') or '')), 'source_file': str(self.__path), 'primary': not self.__child, 'turns': [turn for turn, _ in self.__turn_entries], 'active_turn_id': self.__current_turn['turn_id'] if self.__current_turn and (not self.__current_turn['completion_step']) else None, 'binding_diagnostic': {'active': self.__scope_active, 'binding': self.__scope_binding, 'expected_root': str(self.__root_p), 'expected_job_id': self.__expected_job_id}}
+		# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+		out: dict[str, Any] = {'platform': 'codex', 'conversation_id': self.__conversation_id, 'native_backend': str(self.__home or (self.__paths.get('sessions_dir') or '')), 'source_file': str(self.__path), 'primary': not self.__child, 'has_subagent_threads': bool(self.__completed_turn_sub_ids or self.__child_parent_map.get(self.__conversation_id)), 'turns': [turn for turn, _ in self.__turn_entries], 'active_turn_id': self.__current_turn['turn_id'] if self.__current_turn and (not self.__current_turn['completion_step']) else None, 'binding_diagnostic': {'active': self.__scope_active, 'binding': self.__scope_binding, 'expected_root': str(self.__root_p), 'expected_job_id': self.__expected_job_id}}
 		if self.__paths.get('instance'):
 			out['instance'] = self.__paths['instance']
 		return out

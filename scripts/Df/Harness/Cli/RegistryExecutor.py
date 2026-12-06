@@ -40,12 +40,13 @@ class RegistryExecutor:
 			ec_fn = entry.get('exit_code_fn')
 			r = (True, res, int(ec_fn(res)) if ec_fn else None)
 		return r
+	# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 	# @used-by :func:`agent_tools.cli_registry.dispatch_registered()`
 	# @used-by :func:`agent_tools.cli_registry.execute_registered()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_cli_lite_enable_rejects_unauthorized_and_short_reason()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_r1_f3_f4_f5_f6_prompt_hardening_store_invariants_cli_errors_and_evidence_scanners()`
 	def run(self) -> Any:
-		dfh_ensure_builtin_plugins()
+		dfh_ensure_builtin_plugins(target_cmd=self.__args.command)
 		entry = REGISTRY.get(self.__args.command)
 		return self.__dispatch(entry) if 'dispatch' == self.__mode else self.__execute(entry)

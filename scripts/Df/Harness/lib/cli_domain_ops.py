@@ -223,7 +223,6 @@ def _resolve_project_input(project: Any, raw_path: Any) -> Any:
 			r = str(proj_cand)
 	return r
 # @used-by :func:`_op_render_analysis()`
-# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.run()`
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_domain_ops_all_handlers_and_collect_merge()`
 def dfh_analysis_root(file: str | Path) -> Path:
 	file_p = Path(file).resolve()
@@ -234,6 +233,7 @@ def dfh_analysis_root(file: str | Path) -> Path:
 			break
 	return r
 # @used-by :func:`_op_collect()`
+# @used-by :func:`agent_tools.operations.__getattr__()`
 # @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 def dfh_execute_collect(args: Any) -> Any:
 	from agent_tools.research import collect_plan, compute_site_summary, inside, json_data

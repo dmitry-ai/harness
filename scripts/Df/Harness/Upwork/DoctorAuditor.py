@@ -8,7 +8,7 @@ from pathlib import Path
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class DoctorAuditor:
 	# @used-by :func:`agent_tools.upwork_project.doctor()`
-	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__init__()`
+	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_doctor()`
 	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_rejects_missing_or_writable_arch_auditor_tools()`
 	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_validates_read_only_shell_tools_for_arch_auditor()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_global_custom_and_doctor()`
@@ -68,7 +68,7 @@ class DoctorAuditor:
 		version_files = sorted((p for p in primary.rglob('*') if p.is_file() and (p.suffix in ('.py', '.md', '.json') or p.name in ('.py', '.md')) and ('__pycache__' not in p.parts)))
 		return hashlib.sha256(b''.join((p.relative_to(primary).as_posix().encode() + hashlib.sha256(p.read_bytes()).digest() for p in version_files))).hexdigest()
 	# @used-by :func:`agent_tools.upwork_project.doctor()`
-	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__init__()`
+	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_doctor()`
 	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_rejects_missing_or_writable_arch_auditor_tools()`
 	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_validates_read_only_shell_tools_for_arch_auditor()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_global_custom_and_doctor()`

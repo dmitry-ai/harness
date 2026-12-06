@@ -176,7 +176,7 @@ def _violation_recovery(root, key):
 def _write_compaction_index_file(root: Path, key: str, turn: dict, comp_check: dict, *, step_records: list[dict] | None=None) -> str:
 	return dfh_write_compaction_index_file(root, key, turn, comp_check, folder_fn=_folder, now_fn=_now, json_fn=_json, hash_fn=_hash, step_records=step_records)
 # @used-by :func:`_completion_ops()`
-# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
+# @used-by :func:`check_pre_invocation._lazy_begin()`
 # @used-by :func:`test_finalized_project_contract._seed_pre_review()`
 # @used-by :func:`test_stop_emergency_capture_and_foreign_sync._reserve_foreign()`
 # @used-by :func:`test_turn_completion.completed_tail_is_immutable()`
@@ -301,6 +301,8 @@ def issue_first_check_turn(root, conversation=None, *, platform=None, backend=No
 # @used-by :meth:`test_journal_idle_sync_and_liveness.JournalIdleSyncAndLivenessTests.test_idle_prepared_turn_transitions_to_delivered_via_foreign_sync_and_all_open_without_mutating_journal()`
 # @used-by :meth:`test_journal_metadata.JournalMetadataIntegrationTests.test_antigravity_prepare_prepends_metadata_and_stop_gate_and_sync_accept_clean_chat_reply()`
 # @used-by :meth:`test_journal_metadata.JournalMetadataIntegrationTests.test_codex_prepare_reprepare_and_unprepared_recovery_prepend_metadata()`
+# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_begin_live_window_mutation_invalidates_cached_native_and_blocks_superseded_prepare()`
+# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_prepare_once_reuses_begin_native_scan_and_invalidates_on_mutation()`
 # @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_03_causal_probability_relocation_rejects_strict_and_defers_under_lite()`
 # @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_05_answer_preparer_and_reprepare_two_phase_header_telemetry()`
 # @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_06_stop_gate_handoff_reconciler_consume_and_next_turn_strict()`

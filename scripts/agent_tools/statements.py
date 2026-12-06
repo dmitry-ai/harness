@@ -37,14 +37,6 @@ def markdown_table_issues(text: str) -> list[str]:
 # @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_admits_unreported_same_conversation_issue_from_earlier_turn()`
 # @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_rejects_foreign_conversation_missing_metadata_and_same_turn_fetch()`
 # @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_rejects_same_conversation_issue_already_reported_in_prior_delivered_turn()`
-# @used-by :meth:`test_df_analysis.DfAnalysisGatesTests.test_general_df_analysis_requires_multiple_hypotheses_methods_and_template_fields()`
-# @used-by :meth:`test_df_analysis.DfAnalysisGatesTests.test_problem_analysis_auto_triggers_and_enforces_all_five_sections()`
-# @used-by :meth:`test_df_analysis_companion_tracks.DfAnalysisCompanionTracksTests.test_bundled_companion_topics_inside_single_block_still_rejected()`
-# @used-by :meth:`test_df_analysis_companion_tracks.DfAnalysisCompanionTracksTests.test_four_blocks_missing_or_merged_companion_track_rejected()`
-# @used-by :meth:`test_df_analysis_companion_tracks.DfAnalysisCompanionTracksTests.test_four_separate_problem_analyses_validated_independently_ru_and_en()`
-# @used-by :meth:`test_df_analysis_companion_tracks.DfAnalysisCompanionTracksTests.test_general_mode_and_non_problem_responses_unaffected()`
-# @used-by :meth:`test_df_analysis_companion_tracks.DfAnalysisCompanionTracksTests.test_scatter_banner_enforced_in_earlier_problem_blocks()`
-# @used-by :meth:`test_df_analysis_companion_tracks.DfAnalysisCompanionTracksTests.test_single_problem_block_rejected_when_companion_tracks_missing()`
 # @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_mixed_schema_edge_cases_and_tempdir_isolation()`
 # @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_mixed_turn_hierarchical_schema_accepts_valid_and_rejects_flat_or_missing_sections()`
 # @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_problem_issue_specification_rejects_duplicate_closed_child_unverified_null_and_foreign_issues()`

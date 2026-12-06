@@ -83,6 +83,7 @@ def dfh_codex_native_requests(root, conversation_id: str, *, backend=None, insta
 	home = paths['home']
 	selected, _, _ = dfh_codex_request_scope(root, dfh_codex_trace(home, conversation_id, paths=paths, platform_settings_fn=platform_settings_fn, settings_fn=settings_fn)[3])
 	return dfh_current_turn_requests(selected, conversation_id, 'codex-ui', 'Native Codex requests do not identify this project; open the session in the exact project directory or pass its /upwork-init URL', id_fmt='codex:{cid}:{idx}', extra={'native_profile_home': str(home)})
+# @used-by :func:`Df.Harness.lib.completion_core._native_companion_dbs()`
 # @used-by :func:`agent_tools.platforms.codex._paths()`
 # @used-by :func:`dfh_codex_native_requests()`
 # @used-by :func:`dfh_codex_require_current_binding()`
@@ -171,6 +172,7 @@ def dfh_extract_codex_target_subagents(raw_args) -> list[str]:
 	if isinstance(ids_val, list):
 		candidates.extend((item.strip().lower() for item in ids_val if isinstance(item, str)))
 	return [u for u in dict.fromkeys(candidates) if re.fullmatch(UUID_PATTERN, u)]
+# @used-by :func:`Df.Harness.lib.completion_core._native_companion_dbs()`
 # @used-by :func:`_find_codex_thread_row()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__index_profile_subagents()`
 def dfh_state_db_files(paths_or_home) -> list[Path]:

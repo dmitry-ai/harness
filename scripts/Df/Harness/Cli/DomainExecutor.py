@@ -1,8 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from typing import Any
-from Df.Harness.lib.cli_domain_ops import OPERATION_HANDLERS
-from Df.Harness.lib.completion_core import COMMANDS as COMPLETION_COMMANDS
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+from Df.Harness.lib.completion_cli_defs import COMPLETION_COMMANDS
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class DomainExecutor:
 	# @used-by :func:`agent_tools.operations.execute()`
@@ -10,7 +10,7 @@ class DomainExecutor:
 	def __init__(self, args: Any, *, completion_execute_fn=None, handlers: dict[str, Any] | None=None) -> None:
 		self.__args = args
 		self.__completion_execute_fn = completion_execute_fn
-		self.__handlers = handlers if None is not handlers else OPERATION_HANDLERS
+		self.__handlers = handlers
 	# @used-by :func:`agent_tools.operations.execute()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_domain_ops_all_handlers_and_collect_merge()`
 	def run(self) -> Any:
@@ -22,7 +22,12 @@ class DomainExecutor:
 				from Df.Harness.lib.completion_commands import dfh_execute_completion
 				r = dfh_execute_completion(self.__args)
 		else:
-			handler = self.__handlers.get(command)
+			if None is not self.__handlers:
+				handlers = self.__handlers
+			else:
+				from Df.Harness.lib.cli_domain_ops import OPERATION_HANDLERS
+				handlers = OPERATION_HANDLERS
+			handler = handlers.get(command)
 			if None is handler:
 				raise ValueError('Unknown workflow command')
 			r = handler(self.__args)

@@ -90,6 +90,8 @@ def platform_adapter_name(platform, plat_cfg=None, *, config=None):
 # @used-by unused
 def platform_enabled(platform, *, config=None):
 	return dfh_platform_enabled(platform, config=config, settings_fn=settings)
+# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__add_all_subparsers()`
+# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__add_targeted_subparser()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__build_parser()`
 # @used-by :mod:`agent_tools.upwork_project`
 def platform_homes(platform, *, config=None, include_disabled=False):
@@ -234,6 +236,8 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :func:`agent_tools.registration.register_project()`
 # @used-by :func:`agent_tools.registration.register_projects()`
 # @used-by :func:`agent_tools.repo_tags.commit_date_day()`
+# @used-by :func:`agent_tools.upwork_project.__getattr__()`
+# @used-by :func:`agent_tools.upwork_project._daily_proposals_root()`
 # @used-by :func:`agent_tools.upwork_project.antigravity_global_config_dirs()`
 # @used-by :func:`agent_tools.upwork_project.check_configuration()`
 # @used-by :func:`agent_tools.upwork_project.configure_project()`
@@ -242,8 +246,8 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :func:`agent_tools.upwork_project.main()`
 # @used-by :func:`agent_tools.upwork_project.register_project()`
 # @used-by :func:`all_instances()`
+# @used-by :func:`check_pre_invocation._lazy_settings()`
 # @used-by :func:`check_pre_invocation._resolve_ag_paths()`
-# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
 # @used-by :func:`check_stop_gate._resolve_stop_paths()`
 # @used-by :func:`check_stop_gate.evaluate_stop_payload()`
 # @used-by :func:`default_user_locale()`

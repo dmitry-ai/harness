@@ -1,9 +1,13 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from Df.Harness.Runtime.SettingsLoader import SettingsLoader
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+from Df.Harness.lib.completion_cli_defs import COMPLETION_COMMANDS as COMMANDS
 # 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
 from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
 from Df.Harness.lib.journal_core import dfh_resolve_journal_dir, dfh_same_journal_identity
@@ -23,7 +27,6 @@ import os
 BUDGET_MAX_CHECKPOINTS = 2
 BUDGET_MAX_TOOL_STEPS = 120
 BUDGET_WINDOW_5H_MAX_STEPS = 400
-COMMANDS = ('turn-begin', 'answer-check', 'answer-prepare', 'recover-checkpoint', 'recover-turn-violation', 'similar-project-exempt', 'ratchet-ok', 'tdd-check', 'issue-first-check', 'journal-sync', 'reconcile-unprepared-delivery', 'sync-conversation-title')
 DEL_MAX_ISSUE_ACTIONS_WITHOUT_SUBAGENTS = 3
 DEL_MAX_TOTAL_STEPS_WITHOUT_SUBAGENTS = 60
 DEL_MAX_UNPERSISTED_SOURCE_READS = 10
@@ -33,6 +36,43 @@ DEL_MAX_UNPERSISTED_STEPS = 40
 NON_TURN_STATE_SUFFIXES = AUX_TURN_SUFFIXES
 RULE_REQUIREMENTS = {'FILE-3': 'Before publication, the primary agent saves the exact request and complete final response via answer-prepare.', 'EXEC-5': 'Run read-only Git checks with `--no-optional-locks` to avoid updating the index as a side effect.', 'DOC-2': 'Frame any unknown or unproven explanation as a hypothesis with arguments for/against and an expert score in %.'}
 RULES = {'FILE-3': ('rules/01-file-boundaries.md', 'file-3'), 'EXEC-5': ('rules/08-execution-and-tools.md', 'exec-5'), 'DOC-2': ('rules/04-statement-structure.md', 'doc-2')}
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+_PREPARE_NATIVE_CAPTURE: ContextVar[dict[str, Any] | None] = ContextVar('dfh_prepare_native_capture', default=None)
+# 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+# @used-by :func:`dfh_native_stat_fingerprint()`
+def _native_companion_dbs(native: dict[str, Any], *, settings_fn: Any=None) -> list[Path] | None:
+	backend_raw = str(native.get('native_backend') or '').strip()
+	cid = str(native.get('conversation_id') or '').strip()
+	plat = str(native.get('platform') or '').strip().lower()
+	inst = native.get('instance')
+	r: list[Path] | None = None
+	try:
+		if 'antigravity' == plat and backend_raw and cid:
+			from Df.Harness.lib.ag_inputs import dfh_antigravity_paths
+			paths = dfh_antigravity_paths(backend=backend_raw, instance=inst, conversation_id=cid, settings_fn=settings_fn)
+			r = [Path(paths['conversations_db']), Path(paths['conversations_dir']) / f'{cid}.db']
+		elif 'codex' == plat and backend_raw and False is native.get('has_subagent_threads'):
+			from Df.Harness.lib.codex_trace import dfh_codex_paths, dfh_state_db_files
+			paths = dfh_codex_paths(backend_raw, profile=inst, conversation_id=cid or None, settings_fn=settings_fn)
+			dbs = list(dfh_state_db_files(paths))
+			r = dbs if dbs else None
+	except (OSError, ValueError):
+		r = None
+	return r
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+# @used-by :func:`dfh_native_stat_fingerprint()`
+def _native_source_sig(native: dict[str, Any], src_raw: str) -> tuple[tuple[str, int, int], ...] | None:
+	src_p = Path(src_raw)
+	try:
+		src_st = src_p.stat()
+	except OSError:
+		r: tuple[tuple[str, int, int], ...] | None = None
+	else:
+		is_ag_short = 'antigravity' == str(native.get('platform') or '').strip().lower() and 'transcript.jsonl' == src_p.name
+		extra = (_stat_optional_file(src_p.with_name('transcript_full.jsonl')),) if is_ag_short else ()
+		r = ((src_p.as_posix(), src_st.st_mtime_ns, src_st.st_size), *extra)
+	return r
 # @used-by :func:`dfh_sync_antigravity_conversation_title()`
 def _run_ag_title_sync(cid: str, title: str, steps: list[int], backend: Any, ops: dict[str, Any]) -> dict[str, Any]:
 	try:
@@ -62,6 +102,37 @@ def _scan_native_for_platform(root_p: Path, platform: str, conversation: str, ba
 			from Df.Harness.Platform.Antigravity.TurnScanner import TurnScanner as AgScanner
 			r = AgScanner(root_p, conversation, backend=backend).scan()
 	return r
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+# @used-by :func:`_native_source_sig()`
+# @used-by :func:`_stat_sig_with_wal()`
+def _stat_optional_file(path: Path) -> tuple[str, int, int]:
+	try:
+		st = path.stat()
+		r = (path.as_posix(), st.st_mtime_ns, st.st_size)
+	except OSError:
+		r = (path.as_posix(), 0, 0)
+	return r
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+# @used-by :func:`dfh_native_stat_fingerprint()`
+def _stat_sig_with_wal(paths: list[Path]) -> tuple[tuple[str, int, int], ...] | None:
+	out: list[tuple[str, int, int]] = []
+	ok = True
+	for p in paths:
+		try:
+			pst = p.stat()
+		except OSError:
+			ok = False
+			break
+		out.append((p.as_posix(), pst.st_mtime_ns, pst.st_size))
+		out.append(_stat_optional_file(Path(f'{p}-wal')))
+		out.append(_stat_optional_file(Path(f'{p}-shm')))
+	return tuple(out) if ok else None
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+# @used-by :func:`Df.Harness.lib.completion_commands._capture_begin_native()`
+# @used-by :func:`Df.Harness.lib.completion_commands.dfh_begin()`
+# @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
+def dfh_active_native_capture() -> dict[str, Any] | None:
+	return _PREPARE_NATIVE_CAPTURE.get()
 # @used-by :func:`Df.Harness.lib.completion_commands._load_check_context()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_begin()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
@@ -136,6 +207,16 @@ def dfh_format_conversation_journal_title(steps: Any) -> str:
 # @used-by :meth:`test_turn_completion.CompletionCase.test_tracked_prepare_preserves_finalizer_receipt_without_duplicate_pair()`
 def dfh_hash(value: bytes) -> str:
 	return hashlib.sha256(value).hexdigest()
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+# @used-by :func:`Df.Harness.lib.completion_commands._capture_begin_native()`
+# @used-by :func:`Df.Harness.lib.completion_commands._resolve_prepare_native()`
+# @used-by :func:`Df.Harness.lib.completion_commands.dfh_begin()`
+# @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
+def dfh_is_default_native_ops(ops: dict[str, Any]) -> bool:
+	native_fn, adapter_fn = (ops.get('native'), ops.get('adapter'))
+	nat_ok = None is native_fn or native_fn is dfh_native_scan or ('function' == type(native_fn).__name__ and 'agent_tools.completion' == getattr(native_fn, '__module__', '') and '_native' == getattr(native_fn, '__name__', ''))
+	adp_ok = None is adapter_fn or ('function' == type(adapter_fn).__name__ and 'agent_tools.platforms' == getattr(adapter_fn, '__module__', '') and 'adapter' == getattr(adapter_fn, '__name__', ''))
+	return nat_ok and adp_ok
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
 # @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
@@ -176,14 +257,15 @@ def dfh_journal_lock(root: str | Path, *, ops: dict[str, Any] | None=None) -> Pa
 def dfh_json(value: Any) -> bytes:
 	return (json.dumps(value, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
 # @used-by :func:`Df.Harness.lib.completion_commands._load_check_context()`
+# @used-by :func:`Df.Harness.lib.completion_commands._resolve_prepare_native()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_begin()`
-# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._load_active_turn()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_sync_conversation_title()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_persist_turn_recovery()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
 # @used-by :func:`agent_tools.completion._native()`
+# @used-by :func:`dfh_is_default_native_ops()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
@@ -198,6 +280,27 @@ def dfh_native_scan(root: str | Path, conversation: str | None=None, *, platform
 		# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 		raise ValueError('Select the actual current native conversation; no summary or neighbouring chat fallback. Pass --conversation <native-uuid> (for answer-prepare and answer-check, --turn-key <40-hex> or a scratch answer-<turn_key>.md file is also accepted)')
 	return _scan_native_for_platform(Path(root).resolve(), eff_plat, eff_conv, backend, eff_ops)
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+# @used-by :func:`Df.Harness.lib.completion_commands._capture_begin_native()`
+# @used-by :func:`Df.Harness.lib.completion_commands._resolve_prepare_native()`
+# @used-by :func:`Df.Harness.lib.completion_commands.dfh_begin()`
+# @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
+# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_native_stat_fingerprint_hardens_missing_dbs_transcript_promotion_and_codex_subagents()`
+# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_native_stat_fingerprint_honors_ops_settings_for_antigravity_and_codex()`
+def dfh_native_stat_fingerprint(native: dict[str, Any] | None, *, ops: dict[str, Any] | None=None) -> tuple[tuple[str, int, int], ...] | None:
+	r: tuple[tuple[str, int, int], ...] | None = None
+	if isinstance(native, dict) and native.get('primary'):
+		src_raw = str(native.get('source_file') or '').strip()
+		active_id = native.get('active_turn_id')
+		active = next((t for t in (native.get('turns') or ()) if isinstance(t, dict) and t.get('turn_id') == active_id), None)
+		del_d = active.get('delegation') if isinstance(active, dict) and isinstance(active.get('delegation'), dict) else {}
+		settings_fn = (ops or {}).get('settings')
+		dbs = _native_companion_dbs(native, settings_fn=settings_fn) if src_raw and None is not active and 0 == int(del_d.get('subagent_step_count') or 0) else None
+		db_sig = _stat_sig_with_wal(dbs) if None is not dbs else None
+		src_sig = _native_source_sig(native, src_raw) if None is not db_sig else None
+		if None is not src_sig and None is not db_sig:
+			r = (*src_sig, *db_sig)
+	return r
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_instruction_snapshot()`
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
 # @used-by :func:`Df.Harness.lib.completion_record._build_record_receipt()`
@@ -251,6 +354,16 @@ def dfh_policy(*, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	primary = Path(eff_ops.get('primary') or dfh_var_value('HARNESS_CODE')).resolve()
 	hash_fn = eff_ops.get('hash') or dfh_hash
 	return {ident: {'source': rel, 'anchor': anchor, 'sha256': hash_fn((primary / rel).read_bytes()), 'requirement': RULE_REQUIREMENTS[ident]} for ident, (rel, anchor) in RULES.items()}
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+@contextmanager
+def dfh_prepare_native_scope():
+	capture: dict[str, Any] = {}
+	tok = _PREPARE_NATIVE_CAPTURE.set(capture)
+	try:
+		yield capture
+	finally:
+		_PREPARE_NATIVE_CAPTURE.reset(tok)
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_budget_status()`
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_violation_recovery()`
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`

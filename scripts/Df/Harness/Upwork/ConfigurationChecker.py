@@ -7,7 +7,7 @@ from pathlib import Path
 class ConfigurationChecker:
 	# @used-by :func:`agent_tools.upwork_project.check_configuration()`
 	# @used-by :meth:`Df.Harness.Project.Rename.PostRenameVerifier.PostRenameVerifier.__check_config_status()`
-	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__init__()`
+	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_configure()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_project_management_classes()`
 	def __init__(self, project_root, primary_agents_dir=PRIMARY_AGENTS_DIR, *, settings_fn=None) -> None:
 		self.__root, self.__primary = (Path(project_root).resolve(), Path(primary_agents_dir).resolve())
@@ -29,7 +29,7 @@ class ConfigurationChecker:
 				result['issues'].append({'file': str(path), 'message': 'Antigravity common/local discovery entry is missing; run configure'})
 	# @used-by :func:`agent_tools.upwork_project.check_configuration()`
 	# @used-by :meth:`Df.Harness.Project.Rename.PostRenameVerifier.PostRenameVerifier.__check_config_status()`
-	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__init__()`
+	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_configure()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_project_management_classes()`
 	def check(self) -> dict:
 		from agent_tools.path_registry import project_paths, relocated_harness_code_dirs

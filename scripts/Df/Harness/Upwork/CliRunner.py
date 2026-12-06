@@ -1,61 +1,79 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from agent_tools.runtime import instance_entry, platform_homes, platform_settings, settings, using
-from agent_tools.storage import create_bytes
-import argparse
-from Df.Harness.Analysis.EvidenceAuditor import EvidenceAuditor
-from Df.Harness.Analysis.Publisher import Publisher
-from Df.Harness.Analysis.Validator import Validator
-from Df.Harness.Project.LabelError import LabelError
-from Df.Harness.Project.Registry import Registry
-from Df.Harness.Upwork.ConfigurationChecker import ConfigurationChecker
-from Df.Harness.Upwork.DoctorAuditor import DoctorAuditor
-from Df.Harness.Upwork.InstancesReporter import InstancesReporter
-from Df.Harness.Upwork.JobExtractor import JobExtractor
-from Df.Harness.Upwork.ProjectConfigurator import ProjectConfigurator
-from Df.Harness.Upwork.ProjectInitializer import ProjectInitializer
-import os
 from pathlib import Path
+import argparse
+import os
 import sqlite3
 import sys
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 class CliRunner:
+	__BUILTIN_COMMANDS = frozenset({'browser-anchor', 'build-native', 'cleanup', 'cleanup-report', 'configure', 'doctor', 'init', 'inspect', 'install-global', 'instances', 'intake-drain', 'journal-upgrade', 'paths', 'policy-instructions', 'register'})
 	# @used-by :func:`agent_tools.upwork_project.run()`
 	# @used-by :meth:`CliRunner.main()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_cli_runner_dispatch_coverage()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 	def __init__(self, args, *, doctor_fn=None, configure_fn=None, check_cfg_fn=None, init_fn=None, extract_fn=None, instances_fn=None, register_fn=None, platform_settings_fn=None, incoming_fn=None, commit_capture_fn=None, drain_incoming_fn=None) -> None:
 		self.__args = args
-		self.__doctor_fn = (lambda: DoctorAuditor().audit()) if None is doctor_fn else doctor_fn
-		self.__configure_fn = (lambda p: ProjectConfigurator(p).configure()) if None is configure_fn else configure_fn
-		self.__check_cfg_fn = (lambda p: ConfigurationChecker(p).check()) if None is check_cfg_fn else check_cfg_fn
+		self.__doctor_fn = doctor_fn
+		self.__configure_fn = configure_fn
+		self.__check_cfg_fn = check_cfg_fn
 		self.__init_fn, self.__extract_fn, self.__instances_fn, self.__register_fn = (init_fn, extract_fn, instances_fn, register_fn)
 		self.__platform_settings_fn = platform_settings if None is platform_settings_fn else platform_settings_fn
 		self.__incoming_fn, self.__commit_capture_fn, self.__drain_incoming_fn = (incoming_fn, commit_capture_fn, drain_incoming_fn)
-	# @used-by :meth:`CliRunner.main()`
+	# @used-by :meth:`CliRunner.__build_parser()`
 	@classmethod
-	def __build_parser(cls, cfg: dict, daily_root: Path | None, description) -> argparse.ArgumentParser:
+	def __add_all_subparsers(cls, sub, cfg: dict, d_root: Path, platforms_map: dict) -> None:
 		from agent_tools.cli_common import add_arg_specs
 		from agent_tools.cli_registry import add_registered_parsers
 		from agent_tools.operations import add_parsers
-		platforms_map = cfg['platforms']
 		all_profiles = tuple(dict.fromkeys((h for p_name in platforms_map for h in platform_homes(p_name, config=cfg, include_disabled=True))))
-		codex_profiles = tuple(platform_homes('codex', config=cfg, include_disabled=True)) if 'codex' in platforms_map else ()
-		d_root = Path(cfg['workspace_root']).resolve() / cfg['daily_root'] if None is daily_root else daily_root
-		parser = argparse.ArgumentParser(description=description)
-		sub = parser.add_subparsers(dest='command', required=True)
 		for cmd_name, (help_text, specs) in cls.__subcommand_specs(d_root, all_profiles, platforms_map).items():
 			add_arg_specs(sub.add_parser(cmd_name, help=help_text), specs)
 		add_registered_parsers(sub)
 		add_parsers(sub)
+	# @used-by :meth:`CliRunner.__build_parser()`
+	@classmethod
+	def __add_targeted_subparser(cls, sub, target_cmd: str, cfg: dict, d_root: Path, platforms_map: dict) -> bool:
+		from Df.Harness.lib.cli_operation_defs import COMMANDS as OP_COMMANDS, dfh_add_operation_parsers
+		from Df.Harness.lib.completion_cli_defs import dfh_add_completion_parser_arguments
+		from agent_tools.cli_common import add_arg_specs
+		r = False
+		if target_cmd in OP_COMMANDS:
+			dfh_add_operation_parsers(sub, add_completion_fn=dfh_add_completion_parser_arguments, settings_fn=lambda: cfg, target_cmd=target_cmd)
+			r = True
+		else:
+			all_profiles = tuple(dict.fromkeys((h for p_name in platforms_map for h in platform_homes(p_name, config=cfg, include_disabled=True)))) if 'install-global' == target_cmd else ()
+			builtin = cls.__subcommand_specs(d_root, all_profiles, platforms_map)
+			if target_cmd in builtin:
+				help_text, specs = builtin[target_cmd]
+				add_arg_specs(sub.add_parser(target_cmd, help=help_text), specs)
+				r = True
+			else:
+				from agent_tools.cli_registry import add_registered_parsers
+				r = bool(add_registered_parsers(sub, target_cmd=target_cmd))
+		return r
+	# @used-by :meth:`CliRunner.main()`
+	@classmethod
+	def __build_parser(cls, cfg: dict, daily_root: Path | None, description, *, target_cmd: str | None=None) -> argparse.ArgumentParser:
+		from agent_tools.cli_common import add_arg_specs
+		platforms_map = cfg['platforms']
+		codex_profiles = tuple(platform_homes('codex', config=cfg, include_disabled=True)) if 'codex' in platforms_map else ()
+		d_root = Path(cfg['workspace_root']).resolve() / cfg['daily_root'] if None is daily_root else daily_root
+		parser = argparse.ArgumentParser(description=description)
+		sub = parser.add_subparsers(dest='command', required=True)
+		if None is target_cmd or (not cls.__add_targeted_subparser(sub, target_cmd, cfg, d_root, platforms_map)):
+			cls.__add_all_subparsers(sub, cfg, d_root, platforms_map)
 		for child in sub.choices.values():
 			add_arg_specs(child, (('--platform', {'choices': tuple(platforms_map)}), ('--codex-profile', {'choices': codex_profiles}), ('--instance', {'help': 'Optional target instance ID from runtime.json'})))
 		return parser
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __cmd_init(self) -> dict:
+		from Df.Harness.Project.Intake.CaptureCommitter import CaptureCommitter
+		from Df.Harness.Upwork.ProjectInitializer import ProjectInitializer
 		from agent_tools.cli_common import read_input_json
 		from agent_tools.path_registry import store_path
-		from Df.Harness.Project.Intake.CaptureCommitter import CaptureCommitter
 		a = self.__args
 		data = self.__load_init_capture(read_input_json, a.from_json)
 		site_h = read_input_json(a.site_hypothesis, encoding='utf-8') if a.site_hypothesis else None
@@ -69,6 +87,8 @@ class CliRunner:
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __cmd_inspect(self) -> dict:
 		from Df.Harness.Project.OnceFileWriter import OnceFileWriter
+		from Df.Harness.Upwork.JobExtractor import JobExtractor
+		from agent_tools.storage import create_bytes
 		a = self.__args
 		if a.output.exists():
 			raise FileExistsError('Capture exists; reuse it with init --from-json')
@@ -96,6 +116,7 @@ class CliRunner:
 		return r
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __cmd_register(self) -> dict:
+		from Df.Harness.Project.Registry import Registry
 		a = self.__args
 		if not a.project.is_dir():
 			raise FileNotFoundError(a.project)
@@ -105,12 +126,15 @@ class CliRunner:
 			r = Registry(a.project, a.domain).register(single=False)
 		return r
 	# @used-by :meth:`CliRunner.__execute()`
-	def __cmd_validate_analysis(self, dump_json, analysis_root) -> int:
+	def __cmd_validate_analysis(self, dump_json) -> int:
+		from Df.Harness.Analysis.EvidenceAuditor import EvidenceAuditor
+		from Df.Harness.Analysis.Validator import Validator
 		from agent_tools.cli_common import read_input_json
 		a = self.__args
 		value = read_input_json(a.input)
 		issues = Validator(value).issues()
 		if a.evidence and isinstance(value, dict):
+			from agent_tools.operations import analysis_root
 			issues.extend(EvidenceAuditor(analysis_root(a.input), value).issues())
 		for issue in issues:
 			if not issue.get('file'):
@@ -120,7 +144,7 @@ class CliRunner:
 	# @used-by :meth:`CliRunner.__execute()`
 	def __dispatch_builtin(self) -> dict:
 		a = self.__args
-		handlers = {'doctor': self.__doctor_fn, 'paths': self.__run_paths, 'journal-upgrade': self.__cmd_journal_upgrade, 'instances': self.__run_instances, 'build-native': self.__run_build_native, 'policy-instructions': self.__run_policy_instructions, 'install-global': self.__run_install_global, 'configure': lambda: self.__check_cfg_fn(a.project) if a.check else {'configuration': str(self.__configure_fn(a.project))}, 'register': self.__cmd_register, 'inspect': self.__cmd_inspect, 'browser-anchor': self.__run_browser_anchor, 'init': self.__cmd_init, 'intake-drain': self.__run_intake_drain, 'cleanup': self.__run_cleanup, 'cleanup-report': self.__run_cleanup_report}
+		handlers = {'doctor': self.__run_doctor, 'paths': self.__run_paths, 'journal-upgrade': self.__cmd_journal_upgrade, 'instances': self.__run_instances, 'build-native': self.__run_build_native, 'policy-instructions': self.__run_policy_instructions, 'install-global': self.__run_install_global, 'configure': self.__run_configure, 'register': self.__cmd_register, 'inspect': self.__cmd_inspect, 'browser-anchor': self.__run_browser_anchor, 'init': self.__cmd_init, 'intake-drain': self.__run_intake_drain, 'cleanup': self.__run_cleanup, 'cleanup-report': self.__run_cleanup_report}
 		if a.command not in handlers:
 			raise ValueError(f'Unknown command: {a.command}')
 		return handlers[a.command]()
@@ -135,6 +159,7 @@ class CliRunner:
 			r = 1
 		else:
 			if a.render:
+				from Df.Harness.Analysis.Publisher import Publisher
 				result['publication'] = Publisher(a.input, a.render).publish()
 			if a.render and 'conflict' == result['publication']['status']:
 				dump_json(result)
@@ -145,22 +170,24 @@ class CliRunner:
 				r = 0
 		return r
 	# @used-by :meth:`CliRunner.run()`
-	def __execute(self, dump_json, result_exit_code, commands, analysis_root, execute_fn) -> int:
-		from agent_tools.cli_registry import dispatch_registered
+	def __execute(self, dump_json, result_exit_code, commands, execute_fn) -> int:
 		a = self.__args
-		reg_hit, reg_rc = dispatch_registered(a, dump_json, result_exit_code)
-		if reg_hit:
-			r = reg_rc
-		elif a.command in commands:
+		if a.command in commands:
 			result = execute_fn(a)
 			dump_json(result)
 			r = result_exit_code(result, extra_failures=(False is result.get('content_available_for_all'), bool(result.get('error')), bool(result.get('extraction_error')), True is result.get('browser_check_required'), 'conflict' == (result.get('publication') or {}).get('status')))
 		elif 'validate-analysis' == a.command:
-			r = self.__cmd_validate_analysis(dump_json, analysis_root)
-		else:
+			r = self.__cmd_validate_analysis(dump_json)
+		elif a.command in self.__BUILTIN_COMMANDS:
 			result = self.__dispatch_builtin()
 			dump_json(result)
 			r = result_exit_code(result, extra_failures=(False is (result.get('registration') or {}).get('complete'), 'retained' == (result.get('intake') or {}).get('status')))
+		else:
+			from agent_tools.cli_registry import dispatch_registered
+			reg_hit, reg_rc = dispatch_registered(a, dump_json, result_exit_code)
+			if not reg_hit:
+				raise ValueError(f'Unknown command: {a.command}')
+			r = reg_rc
 		return r
 	# @used-by :meth:`CliRunner.__cmd_init()`
 	@staticmethod
@@ -190,18 +217,42 @@ class CliRunner:
 		from agent_tools.cleanup_audit import run_cleanup_report_cli
 		return run_cleanup_report_cli(self.__args)
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
+	def __run_configure(self) -> dict:
+		a = self.__args
+		if a.check:
+			if None is self.__check_cfg_fn:
+				from Df.Harness.Upwork.ConfigurationChecker import ConfigurationChecker
+				r = ConfigurationChecker(a.project).check()
+			else:
+				r = self.__check_cfg_fn(a.project)
+		elif None is self.__configure_fn:
+			from Df.Harness.Upwork.ProjectConfigurator import ProjectConfigurator
+			r = {'configuration': str(ProjectConfigurator(a.project).configure())}
+		else:
+			r = {'configuration': str(self.__configure_fn(a.project))}
+		return r
+	# @used-by :meth:`CliRunner.__dispatch_builtin()`
+	def __run_doctor(self) -> dict:
+		if None is not self.__doctor_fn:
+			r = self.__doctor_fn()
+		else:
+			from Df.Harness.Upwork.DoctorAuditor import DoctorAuditor
+			r = DoctorAuditor().audit()
+		return r
+	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __run_install_global(self) -> dict:
 		from agent_tools.native_profiles import install_native_profiles
 		return install_native_profiles(self.__args.target_profile, check=self.__args.check)
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __run_instances(self) -> dict:
+		from Df.Harness.Upwork.InstancesReporter import InstancesReporter
 		a = self.__args
 		kw = {'platform': a.platform, 'instance': getattr(a, 'instance', None), 'conversation': getattr(a, 'conversation', None), 'include_disabled': not getattr(a, 'only_enabled', False), 'check_exists': not getattr(a, 'no_exists_check', False)}
 		return InstancesReporter(**kw).report() if None is self.__instances_fn else self.__instances_fn(**kw)
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __run_intake_drain(self) -> dict:
-		from agent_tools.path_registry import store_path
 		from Df.Harness.Project.Intake.CaptureCommitter import CaptureCommitter
+		from agent_tools.path_registry import store_path
 		incoming = store_path('incoming_dir') if None is self.__incoming_fn else self.__incoming_fn()
 		return CaptureCommitter.drain_incoming(self.__args.capture, incoming_root=incoming, daily_root=self.__args.daily_root, apply=self.__args.apply) if None is self.__drain_incoming_fn else self.__drain_incoming_fn(self.__args.capture, incoming_root=incoming, daily_root=self.__args.daily_root, apply=self.__args.apply)
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
@@ -213,7 +264,8 @@ class CliRunner:
 	def __run_policy_instructions(self) -> dict:
 		from agent_tools.configuration import global_codex_instructions
 		return global_codex_instructions()
-	# @used-by :meth:`CliRunner.__build_parser()`
+	# @used-by :meth:`CliRunner.__add_all_subparsers()`
+	# @used-by :meth:`CliRunner.__add_targeted_subparser()`
 	@staticmethod
 	def __subcommand_specs(daily_root: Path, all_profiles: tuple[str, ...], platforms_map: dict) -> dict:
 		return {
@@ -245,7 +297,9 @@ class CliRunner:
 	@classmethod
 	def main(cls, argv=None, *, settings_fn=None, daily_root: Path | None=None, run_fn=None, description=None) -> int:
 		cfg = (settings if None is settings_fn else settings_fn)()
-		args = cls.__build_parser(cfg, daily_root, description).parse_args(argv)
+		raw_argv = list(sys.argv[1:] if None is argv else argv)
+		target_cmd = raw_argv[0] if raw_argv and (not str(raw_argv[0]).startswith('-')) else None
+		args = cls.__build_parser(cfg, daily_root, description, target_cmd=target_cmd).parse_args(raw_argv)
 		eff_platform = instance_entry(args.instance, include_disabled=True)['platform'] if None is args.platform and getattr(args, 'instance', None) and 'instances' != args.command else args.platform
 		with using(eff_platform, args.codex_profile, getattr(args, 'instance', None)):
 			r = cls(args).run() if None is run_fn else run_fn(args)
@@ -255,14 +309,14 @@ class CliRunner:
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 	def run(self) -> int:
 		from agent_tools.cli_common import dump_json, operation_error_payload, result_exit_code
-		from agent_tools.operations import COMMANDS, analysis_root, execute
+		from agent_tools.operations import COMMANDS, execute
 		a = self.__args
 		try:
-			r = self.__execute(dump_json, result_exit_code, COMMANDS, analysis_root, execute)
+			r = self.__execute(dump_json, result_exit_code, COMMANDS, execute)
 		except (OSError, ValueError, KeyError, TypeError, RuntimeError, sqlite3.Error) as exc:
 			if a.command in COMMANDS or 'json' == getattr(a, 'format', None):
 				dump_json(operation_error_payload(exc))
 			else:
 				print(f'ERROR: {type(exc).__name__}: {exc}', file=sys.stderr)
-			r = 2 if isinstance(exc, LabelError) else 1
+			r = 2 if 'LabelError' == type(exc).__name__ else 1
 		return r

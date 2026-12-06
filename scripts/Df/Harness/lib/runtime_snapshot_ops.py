@@ -52,7 +52,7 @@ VALIDATION_PROBE = (
 	'\tif pi_errs:\n'
 	"\t\traise SystemExit('; '.join(pi_errs[:5]))\n"
 )
-# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_runtime_status()`
+# @used-by :func:`Df.Harness.lib.cli_registry_handlers.__getattr__()`
 # @used-by :func:`dfh_finalize_native_install()`
 # @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_runtime_cache_context_and_resolve()`
 # @used-by :mod:`agent_tools.runtime_snapshot`

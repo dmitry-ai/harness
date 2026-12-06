@@ -12,7 +12,6 @@ import shutil
 import uuid
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class SnapshotPromoter:
-	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_runtime_promote()`
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_finalize_native_install()`
 	# @used-by :func:`agent_tools.runtime_snapshot.promote_runtime_snapshot()`
 	def __init__(self, primary: str | Path, *, store_dir: str | Path | None=None, keep: int=5, entrypoints: tuple[str, ...]=(), configure_repo_hooks: bool=True, fail_on_fallback_spike: bool=False, base_ref: str | None=None, canary_fn: Any=None) -> None:
@@ -57,7 +56,6 @@ class SnapshotPromoter:
 		finally:
 			shutil.rmtree(staging, ignore_errors=True)
 		return r
-	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_runtime_promote()`
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_finalize_native_install()`
 	# @used-by :func:`agent_tools.runtime_snapshot.promote_runtime_snapshot()`
 	def run(self) -> dict:
