@@ -143,6 +143,7 @@ class RepoReceiptSpecification:
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_prepare_cmd()`
+	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	@staticmethod
 	def resolve_default_repo(root: Path | str | None, repo: Path | str | None, *, kind: str) -> Path | None:

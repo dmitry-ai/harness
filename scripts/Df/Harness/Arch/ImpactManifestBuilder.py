@@ -314,6 +314,7 @@ class ImpactManifestBuilder:
 	# 2026-12-07 "Use lightweight derive_allowed_cross_imports in DesignProxyEvaluator fallback": https://github.com/dmitry-ai/harness/issues/580
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__allowed_imports_for_pkg()`
 	# @used-by :meth:`ImpactManifestBuilder.build()`
+	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	@staticmethod
 	def derive_allowed_cross_imports(repo: Path, targets: Sequence[str], declared_participants: Sequence[str], spec_text: str | None) -> list[str]:
 		from Df.Harness.Arch.TriggerClassifier import TriggerClassifier

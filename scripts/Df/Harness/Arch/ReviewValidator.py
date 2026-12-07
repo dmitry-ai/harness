@@ -1,12 +1,14 @@
 # 2026-11-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from typing import Any
+# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
+from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class ReviewValidator:
-	__FINDING_CLASSES = frozenset({'missing_pattern', 'other', 'overengineering', 'participant_mismatch', 'pattern_washing'})
+	__FINDING_CLASSES = frozenset({'missing_pattern', 'other', 'overengineering', 'participant_mismatch', 'pattern_washing', 'suboptimal_paradigm'})
 	__FINDING_SEVERITIES = frozenset({'critical', 'minor', 'significant'})
 	__FINDING_STATUSES = frozenset({'open', 'resolved'})
-	__OUTCOMES = frozenset({'grounded', 'missing_pattern', 'overengineered', 'pattern_washing'})
+	__OUTCOMES = frozenset({'grounded', 'missing_pattern', 'overengineered', 'pattern_washing', 'suboptimal_paradigm'})
 	__RESULTS = frozenset({'approved', 'needs_changes'})
 	__RISKS = frozenset({'high', 'low', 'medium'})
 	__VALID_CATS = frozenset({'Architectural', 'Behavioral', 'Concurrency', 'Creational', 'Structural', 'idiom_exception'})
@@ -42,6 +44,48 @@ class ReviewValidator:
 			r.append('result must be approved or needs_changes')
 		if not isinstance(verdict.get('summary'), str) or not verdict['summary'].strip():
 			r.append('summary must be a non-empty string')
+		return r
+	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
+	# @used-by :meth:`ReviewValidator.validate()`
+	def __validate_invariant_checks(self, verdict: dict[str, Any], package: dict[str, Any] | None) -> list[str]:
+		req = isinstance(package, dict) and True is package.get('paradigm_invariants_required')
+		checks = verdict.get('invariant_checks')
+		r: list[str] = []
+		if None is checks:
+			if req:
+				r.append('invariant_checks is required when package.paradigm_invariants_required is true')
+		elif not isinstance(checks, list):
+			r.append('invariant_checks must be a JSON list')
+		else:
+			seen: set[str] = set()
+			for idx, item in enumerate(checks):
+				r.extend(self.__validate_invariant_item(idx, item, verdict.get('result'), seen))
+			if req:
+				missing = [inv for inv in ParadigmInvariantSpecification.CANONICAL_INVARIANTS if inv not in seen]
+				if missing:
+					r.append(f"invariant_checks missing required canonical invariant(s): {', '.join(missing)}")
+		return r
+	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
+	# @used-by :meth:`ReviewValidator.__validate_invariant_checks()`
+	@staticmethod
+	def __validate_invariant_item(idx: int, item: Any, result: Any, seen: set[str]) -> list[str]:
+		if not isinstance(item, dict):
+			r = [f'invariant_checks[{idx}] must be a JSON object']
+		else:
+			r = []
+			inv, status, ev = (item.get('invariant'), item.get('status'), item.get('evidence'))
+			if inv not in ParadigmInvariantSpecification.CANONICAL_INVARIANTS:
+				r.append(f'invariant_checks[{idx}].invariant is invalid')
+			elif inv in seen:
+				r.append(f'invariant_checks[{idx}].invariant duplicates {inv}')
+			else:
+				seen.add(inv)
+			if status not in ParadigmInvariantSpecification.INVARIANT_STATUSES:
+				r.append(f'invariant_checks[{idx}].status must be satisfied, violated, or not_applicable')
+			if not isinstance(ev, str) or not ev.strip():
+				r.append(f'invariant_checks[{idx}].evidence must be a non-empty string')
+			if 'approved' == result and 'violated' == status:
+				r.append(f'approved verdict conflicts with invariant_checks[{idx}] ({inv} is violated)')
 		return r
 	# @used-by :meth:`ReviewValidator.validate()`
 	def __validate_pattern_check(self, idx: int, item: Any, *, result: Any) -> list[str]:
@@ -80,6 +124,7 @@ class ReviewValidator:
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_01_finding_signature_normalizer_and_validator_symbol_rule_id()`
 	# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_validator_rejects_pattern_washing_and_rubber_stamp_approvals()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_validator_and_facade_alias()`
+	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_02_review_validator_delta_pinned_audit_and_dispatch_aborter_suboptimal_paradigm()`
 	def validate(self, verdict: Any, package: dict[str, Any] | None=None, *, package_rel: str='', package_sha256: str='') -> list[str]:
 		if not isinstance(verdict, dict):
 			r = ['verdict must be a JSON object']
@@ -96,4 +141,6 @@ class ReviewValidator:
 			if isinstance(findings, list):
 				for idx, item in enumerate(findings):
 					r.extend(self.__validate_finding(idx, item))
+			# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
+			r.extend(self.__validate_invariant_checks(verdict, package))
 		return r

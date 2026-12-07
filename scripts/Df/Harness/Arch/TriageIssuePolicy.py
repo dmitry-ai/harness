@@ -202,6 +202,7 @@ class TriageIssuePolicy:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__is_verified_open_parent()`
 	# @used-by :meth:`TriageIssuePolicy.assert_design_ready()`
 	# @used-by :meth:`TriageIssuePolicy.validate_problem_mode()`
+	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_01_triage_policy_canonical_markers_upgrade_and_live_sidecar_fatigue()`
 	@classmethod
 	def is_triage_only_record(cls, record: Mapping[str, Any] | None) -> bool:

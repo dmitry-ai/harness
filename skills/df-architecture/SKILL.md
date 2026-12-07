@@ -32,6 +32,9 @@ In every structural parent GitHub issue (`## Architecture (Software Design Patte
 - **Consequences:** concrete architectural benefits, trade-offs, and constraints accepted.  
 
 Localized Russian field labels (`Паттерн`, `Категория`, `Назначение` / `Суть`, `Участники`, `Взаимодействие`, `Последствия`) are accepted equivalently.  
+<!-- 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581 -->  
+In comparative architectural designs or `/df-analysis` method evaluations (`M-*`) that mark one winning option (`(Selected)`, `(Выбранный)`, `(Целевая архитектура)`, or `## Architecture (Software Design Patterns)`) alongside rejected counter-options (`(Rejected)`, `(Отклонён)`, or `## Paradigm Matrix`), `SpecValidator` enforces the full six GoF fields only on the selected winner and excludes rejected alternatives from `declared_participants`.  
+Multi-module (`>= 3` production modules), hook/registry, and regression-escalated `design` specifications must include `## Paradigm Matrix` (`>= 3` alternatives spanning `>= 3` distinct taxonomic boundary classes from `ParadigmInvariantSpecification.BOUNDARY_CLASSES`, rejecting degenerate same-class triplets such as `regex` vs. `shlex` vs. `split`) and `## System Invariants` covering all five canonical invariants (`source_of_truth_boundary`, `external_spec_conformance`, `producer_consumer_roundtrip`, `liveness_no_self_lock`, `runtime_budget`) with `>= 20`-character rationales (`not_applicable` permitted with concrete justification).  
 
 ## 3. Controlled `idiom_exception` Against Cargo-Cult Overengineering
 
@@ -61,12 +64,13 @@ Immutable packages and verdict receipts live exclusively inside `<project>/ꘖ/d
 
 1. **Freeze package:** run `python <scripts>/harness.py arch-prepare <project> --parent <conversation-uuid> --kind design|code_diff|response [--response-file <path>] [--spec-file <path>] [--repo <path>] [--issue <url>]` to run Tier-0 static preflight (`PrePrepareStaticGate` and `ImpactManifestBuilder`), compute `audit_clusters` when `> 8` modules/participants are present, and freeze the candidate specification, code diff, or response under `package_sha256` and `module_hashes`.  
 1. **Invoke neutral read-only auditor:** pass only the exact project root and frozen package path to `arch-auditor` without pre-filling `"approved"` or biasing the verdict.  
-1. **Verify package inside auditor:** `arch-auditor` runs `python <scripts>/harness.py arch-review-input <project> --package <rel-path>`, reads the full frozen spec/diff/response without truncation (including `impact_manifest`, `audit_clusters`, and `delta_verify_context` when present), and falsifies four violation classes:  
+1. **Verify package inside auditor:** `arch-auditor` runs `python <scripts>/harness.py arch-review-input <project> --package <rel-path>`, reads the full frozen spec/diff/response without truncation (including `impact_manifest`, `audit_clusters`, `external_spec_excerpts`, `paradigm_matrix`, and `delta_verify_context` when present), and falsifies five violation classes:  
    - `missing_pattern`: architecture lacks canonical Software design / architectural pattern grounding.  
    - `pattern_washing`: declared `Participants` or `Collaboration` disagree with real classes, functions, or dependencies in code or design.  
    - `disguised_refactor`: structural change disguised as a minor fix or backed by an unjustified `idiom_exception`.  
    - `cargo_cult`: unnecessary GoF complexity where a simpler pattern or native language idiom is objectively better.  
-1. **Single final verdict:** `arch-auditor` returns one JSON verdict (`schema_version: 1`, `review_mode: "falsifier"`, `package`, `package_sha256`, `result`, `summary`, `pattern_checks`, `findings`, with optional `"symbol"` and `"rule_id"` per finding for canonical 3-part signature normalization) directly in its final native response without duplicating it via `send_message`.  
+   - `suboptimal_paradigm`: architecture selects the wrong source of truth, contradicts collected external specs, breaks producer-consumer round-trip invariants, risks self-locking liveness failures, or violates hook runtime budgets.  
+1. **Single final verdict:** `arch-auditor` returns one JSON verdict (`schema_version: 1`, `review_mode: "falsifier"`, `package`, `package_sha256`, `result`, `summary`, `pattern_checks`, `findings`, with optional `"symbol"` and `"rule_id"` per finding and `"invariant_checks"` covering all five canonical invariants whenever `paradigm_invariants_required` is `true`) directly in its final native response without duplicating it via `send_message`.  
 1. **Record verified verdict:** the primary agent runs `python <scripts>/harness.py arch-record-review <project> --report <path> --parent <parent-uuid> --reviewer <reviewer-uuid> [--wait-timeout <S>] --consume-input`, verifying native provenance (`role='ARCH'`), read-only isolation, and schema integrity.  
 1. **Inspect status:** run `python <scripts>/harness.py arch-check <project> [--repo <path>] [--response-file <path>] [--issue <url>]` at any time for read-only diagnostics.  
 

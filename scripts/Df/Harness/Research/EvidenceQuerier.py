@@ -16,6 +16,7 @@ class EvidenceQuerier:
 	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.hydrate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
 	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_01_evidence_querier_exact_match_valid_only_and_bounded_excerpts()`
+	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	def __init__(self, root, *, urls=None, include_anchors: bool=False, grep_pattern: str | None=None, context_lines: int=2, max_matches: int=20, include_excerpts: bool=False, max_excerpt_chars: int=1500, exact_url_match: bool=False, valid_only: bool=False) -> None:
 		self.__root = root
 		self.__urls = urls
@@ -219,6 +220,7 @@ class EvidenceQuerier:
 	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.hydrate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
 	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_01_evidence_querier_exact_match_valid_only_and_bounded_excerpts()`
+	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	def query(self) -> dict:
 		from agent_tools.path_registry import project_paths
 		pp = project_paths(self.__root, exact_root=True)

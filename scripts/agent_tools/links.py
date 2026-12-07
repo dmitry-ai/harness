@@ -119,6 +119,7 @@ def validate_content(content: str, *, local_anchors: bool=False, unique_urls: bo
 # @used-by :meth:`test_onboarding.EvidenceTests.test_cross_file_markdown_anchors_and_missing_file()`
 # @used-by :meth:`test_onboarding.EvidenceTests.test_json_pointer_is_checked()`
 # @used-by :meth:`test_onboarding.EvidenceTests.test_windows_file_uris_and_absolute_paths()`
+# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_05_executable_lazy_import_layer_and_protocol_contract_locks()`
 # @used-by :meth:`test_perf_improvement_skill_contract.PerfImprovementSkillContractTests.test_adapters_and_readme_document_skill_and_perf_cli_and_pass_lint()`
 # @used-by :meth:`test_perf_improvement_skill_contract.PerfImprovementSkillContractTests.test_perf_improvement_skill_discovered_and_references_pass_lint()`
 # @used-by :meth:`test_publication_lifecycle.PublicationLifecycleTests.test_creation_publishes_supplied_site_and_reinit_keeps_the_card()`

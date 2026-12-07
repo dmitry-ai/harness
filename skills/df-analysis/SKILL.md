@@ -32,6 +32,8 @@ For every candidate solution method (`M-*`), always specify all four elements pe
 - Arguments for, grounded in architecture and observed evidence.  
 - Arguments against, stating trade-offs, risks, and applicability limitations.  
 - Analyst score in `%` with an explicit evaluation criterion, basis, and observable verification condition.  
+<!-- 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581 -->  
+- When comparing architectural solution methods (`M-*`), distinguish competing approaches across orthogonal architectural boundary classes (`ParadigmInvariantSpecification.BOUNDARY_CLASSES`) rather than minor variations within one parser/patching class, and reserve full six-field GoF blocks (`ARCH-1`) for the explicitly marked winning option (`(Selected)` / `(Выбранный)` / `(Целевая архитектура)`).  
 <!-- 2026-11-24 "Add FILE-6 warning banner rule for out-of-workspace file-scattering recommendations": https://github.com/dmitry-ai/harness/issues/200 -->  
 - Mandatory warning banner per [FILE-6](../../rules/01-file-boundaries.md#file-6): whenever a candidate method proposes creating, moving, or storing project or tool files outside the project root across the user's computer (such as `%LOCALAPPDATA%`, `%APPDATA%`, `%TEMP%`, `/tmp`, `%ProgramData%`, `%USERPROFILE%`, `$HOME`, `~/`, or `../`), begin the method immediately after its heading with the verbatim uppercase `FILE-6` banner.  
 
@@ -80,6 +82,8 @@ Inside each `## N. <Problem>` block:
 1. `### N.4. Виновник` (`Culprit`): accountable provenance (who/what introduced or triggered the defect), why existing tests/gates missed it, and Unified Journal `ꙮ` (`FILE-3`) reporting integrity status.  
 1. `### N.5. Способы устранения` (`Solutions`): at least two competing systemic solution methods (`#### M-N-1`, `#### M-N-2`, …) per §1.2 (including `ARCH-1` patterns and mandatory `FILE-6` warning banner when applicable).  
 1. `### N.6. Рекомендуемый план устранения` (`Recommended Plan`): concrete next-step remediation plan linked to the open parent issue.  
+<!-- 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581 -->  
+On fatigued or compacted mixed turns (`compaction` occurred or `tool_step_count >= 80`), incidental problems in `# 𝙸𝙸. Новые проблемы` may be filed in `triage_only` mode (`"Mode": "triage_only"` in `### N.1` and `Status: triage_only` in the parent issue), recording verified forensics (`### N.1`–`### N.4`) without premature `### N.5`/`### N.6` or `## Architecture` patches; implementation, inheritance, child `--parent` creation, and Git commits remain blocked until a clean design turn upgrades the parent issue with an approved architecture.  
 
 ### 2.2 Mandatory Four Separate Analyses for Standalone Complex Incidents
 

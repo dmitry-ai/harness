@@ -719,6 +719,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_observability_diagnostics`
 	# @used-by :mod:`test_open_child_deferral_gate`
 	# @used-by :mod:`test_optimistic_worktree_land`
+	# @used-by :mod:`test_paradigm_invariants_and_contract_locks`
 	# @used-by :mod:`test_parallel_runner`
 	# @used-by :mod:`test_parallel_test_runner`
 	# @used-by :mod:`test_parent_child_commit_specification`

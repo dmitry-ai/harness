@@ -203,6 +203,7 @@ class RegressionGenealogySpecification:
 		reasons = [f'repeat_defect_regression:{norm}:{len(defects)}'] if repeat else []
 		reasons.extend(sib['reasons'])
 		return {'escalated': bool(repeat or sib['escalated']), 'repeat_defect_modules': repeat, 'sibling_clusters': sib['sibling_clusters'], 'reasons': reasons}
+	# @used-by :meth:`Df.Harness.Arch.ParadigmInvariantSpecification.ParadigmInvariantSpecification.__is_regression_escalated()`
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__eval_markdown_genealogy()`
 	@classmethod
 	def evaluate_markdown(cls, text: str, *, workspace_root: Path | None=None) -> dict[str, Any]:

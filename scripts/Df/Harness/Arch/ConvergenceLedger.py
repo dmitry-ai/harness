@@ -149,6 +149,7 @@ class ConvergenceLedger:
 	# @used-by :meth:`ConvergenceLedger.delta_context_for_prepare()`
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__persist_review_index()`
+	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	@staticmethod
 	def artifact_key(issue_url: str | None, kind: str, *, target_repo: str | None=None) -> str:

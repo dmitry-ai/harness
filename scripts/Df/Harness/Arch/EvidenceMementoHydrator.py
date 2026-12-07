@@ -66,6 +66,7 @@ class EvidenceMementoHydrator:
 		return r
 	# @used-by :meth:`EvidenceMementoHydrator.hydrate()`
 	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_02_memento_hydrator_filters_code_spans_caps_payload_and_fails_closed()`
+	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	@staticmethod
 	def extract_external_doc_urls(spec_text: str | None, *, exclude_slugs: Sequence[str]=()) -> list[str]:
 		cleaned = EvidenceMementoHydrator.__INLINE_CODE_RE.sub(' ', EvidenceMementoHydrator.__FENCE_RE.sub(' ', spec_text or ''))
@@ -80,6 +81,7 @@ class EvidenceMementoHydrator:
 		return found
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`
 	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_02_memento_hydrator_filters_code_spans_caps_payload_and_fails_closed()`
+	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	@staticmethod
 	def hydrate(root: Path | None, spec_text: str | None, *, repo: Path | None=None, kind: str='design', strict_external_specs: bool | None=None) -> tuple[list[str], list[dict[str, Any]]]:
 		if 'design' != kind or None is root or (not spec_text):

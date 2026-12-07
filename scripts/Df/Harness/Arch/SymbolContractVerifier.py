@@ -185,6 +185,7 @@ class SymbolContractVerifier:
 						errs.append(hit)
 		return errs
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.response_unit_satisfied_by_design()`
+	# @used-by :meth:`Df.Harness.Arch.ParadigmInvariantSpecification.ParadigmInvariantSpecification.__collect_prod_modules()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__effective_targets()`
 	# @used-by :meth:`SymbolContractVerifier.__collect_planned_stems()`
 	@staticmethod
@@ -196,6 +197,7 @@ class SymbolContractVerifier:
 				found.append(rel)
 		return found
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
+	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	@staticmethod
 	def verify(repo: Path | None, spec_text: str | None, *, spec_validation: dict[str, Any] | None=None, kind: str='design') -> list[str]:
 		errs: list[str] = []
