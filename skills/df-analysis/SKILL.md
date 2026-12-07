@@ -42,6 +42,8 @@ For every candidate solution method (`M-*`), always specify all four elements pe
 1. Prove every substantive claim with verbatim quotes and links right next to them ([LINK-1](../../rules/02-link-standards.md#link-1), [VERIFY-1](../../rules/05-verification-audit.md#verify-1)).  
 1. Cite documentation down to an existing `#anchor` ([LINK-2](../../rules/02-link-standards.md#link-2)); if no anchor exists, record an explicit `anchor_exception` naming the section title and saved observation.  
 1. Never use Markdown tables ([DOC-4](../../rules/04-statement-structure.md#doc-4)); start every sentence on a new line with CommonMark two-space hard line breaks (`  \n`).  
+<!-- 2026-12-07 "Codify unified hierarchical heading numbering across Harness normative rules": https://github.com/dmitry-ai/harness/issues/587 -->  
+1. Give every section heading across the response one continuous hierarchical identifier (`Roman-Part` `# 𝙸.` / `# I.` -> `## 1.`..`## N.` -> `### 1.1.`.. with optional `/𝐴`..`/𝑍` annexes, or `Arabic-Decimal` `# 1.`..`# N.` -> `## 1.1.`.. -> `### 1.1.1.`.., starting at `#` with monotonic `+1` nesting; enforced by `heading_numbering` via `HeadingNumberingSpecification`).  
 1. Reply in the user's language (`TEXT-1`), adapting section headings to the response language while preserving exact section numbers and JSON keys.  
 
 ## 2. Complex Problem Analysis
@@ -78,9 +80,9 @@ Localized English headings (`# I. Completed Work` / `# II. New Problems` -> `## 
 Inside each `## N. <Problem>` block:  
 1. `### N.1. Метаданные` (`Metadata`): tab-indented fenced `json` generated via `harness.py problem-metadata` referencing a brand-new, unique, `open`, unparented parent GitHub issue created in the current turn (`null` is prohibited in GitHub-tracked workspaces for newly discovered problems).  
 1. `### N.2. Описание` (`Description`): concrete failure symptoms with verbatim diagnostic messages, exit codes, tracebacks, or hook rejections.  
-1. `### N.3. Причины` (`Causes`): at least two competing root-cause hypotheses (`#### H-N-1`, `#### H-N-2`, …) per §1.1 plus explicit source-project attribution (identifying the true architectural owner, often `dmitry-ai/harness`).  
+1. `### N.3. Причины` (`Causes`): at least two competing root-cause hypotheses (`#### N.3.1. H-N-1`, `#### N.3.2. H-N-2`, …) per §1.1 plus explicit source-project attribution (identifying the true architectural owner, often `dmitry-ai/harness`).  
 1. `### N.4. Виновник` (`Culprit`): accountable provenance (who/what introduced or triggered the defect), why existing tests/gates missed it, and Unified Journal `ꙮ` (`FILE-3`) reporting integrity status.  
-1. `### N.5. Способы устранения` (`Solutions`): at least two competing systemic solution methods (`#### M-N-1`, `#### M-N-2`, …) per §1.2 (including `ARCH-1` patterns and mandatory `FILE-6` warning banner when applicable).  
+1. `### N.5. Способы устранения` (`Solutions`): at least two competing systemic solution methods (`#### N.5.1. M-N-1`, `#### N.5.2. M-N-2`, …) per §1.2 (including `ARCH-1` patterns and mandatory `FILE-6` warning banner when applicable).  
 1. `### N.6. Рекомендуемый план устранения` (`Recommended Plan`): concrete next-step remediation plan linked to the open parent issue.  
 <!-- 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581 -->  
 On fatigued or compacted mixed turns (`compaction` occurred or `tool_step_count >= 80`), incidental problems in `# 𝙸𝙸. Новые проблемы` may be filed in `triage_only` mode (`"Mode": "triage_only"` in `### N.1` and `Status: triage_only` in the parent issue), recording verified forensics (`### N.1`–`### N.4`) without premature `### N.5`/`### N.6` or `## Architecture` patches; implementation, inheritance, child `--parent` creation, and Git commits remain blocked until a clean design turn upgrades the parent issue with an approved architecture.  
@@ -95,7 +97,8 @@ For standalone complex problem analyses (without a separate `# 𝙸. Что сд
 1. **Analysis 4 — Journal, Reporting, and Observability Integrity (`§4`):** Perform a separate hierarchical analysis auditing the Unified Journal (`ꙮ`, [FILE-3](../../rules/01-file-boundaries.md#file-3)) and failure-reporting/observability circuit around the problem — verifying whether any affected agent or process wrote output directly to the platform UI (Antigravity/Codex) bypassing `ꙮ`, failed to record reports or errors in `ꙮ`, left orphaned entries in `turn-reservations.json` or open turns in `ꘖ/data/turns/`, failed-open in `Stop Gate` without capturing the report in `ꙮ`, missed cross-conversation reconciliation, or swallowed/concealed diagnostics.  
    Whenever a Journal bypass, missing Journal record, silent error, or reporting breakdown occurred, file its own parent GitHub Issue and diagnose full root causes and permanent systemic fixes; even when the audit verifies that no active `FILE-3` Journal bypass occurred in this specific incident, still emit this separate hierarchical analysis quoting verbatim the verified Journal/reservation/reporting audit evidence in `## 1`, evaluating residual visibility/bypass hypotheses in `## 2`, attributing the owning observability/journaling project in `## 3`, and evaluating systemic hardening methods in `## 4` (using `--no-issue` / `"Issue": null` only when zero defect exists in this track).  
 
-Give each of the four standalone analyses its own level-1 heading (`# Analysis 1: ...`..`# Analysis 4: ...` or `# Разбор проблемы §1: ...`..`# Разбор проблемы §4: ...`), nest its five subsections at level 2 (`## 0`..`## 4`) and its hypotheses/methods at level 3 (`### H-*-*` / `### M-*-*`), and namespace IDs per track (`H-1-1`/`M-1-1`..`H-4-1`/`M-4-1`).  
+<!-- 2026-12-07 "Codify unified hierarchical heading numbering across Harness normative rules": https://github.com/dmitry-ai/harness/issues/587 -->  
+Give each of the four standalone analyses a numbered level-1 heading in one consistent family (`# 𝙸. Разбор проблемы §1: ...`..`# 𝙸𝚅. Разбор проблемы §4: ...` or `# I. Analysis 1: ...`..`# IV. Analysis 4: ...` with `## 0`..`## 4` and `### 2.1. H-*-1` / `### 4.1. M-*-1`, or Arabic `# 1.`..`# 4.` with `## N.0`..`## N.4` and `### N.2.1. H-*-1` / `### N.4.1. M-*-1`), and namespace IDs per track (`H-1-1`/`M-1-1`..`H-4-1`/`M-4-1`).  
 In GitHub-backed repositories, file a separate open parent GitHub Issue via [df-github-issue](../df-github-issue/SKILL.md) per distinct defect rather than reusing one issue across multiple blocks ([EXEC-5](../../rules/08-execution-and-tools.md#exec-5)).  
 
 ### 2.3 Required Five Nested Sections Inside Each Standalone Analysis (`## 0`..`## 4`)
@@ -122,7 +125,7 @@ Quote every diagnostic message, exit code, stderr/stdout line, traceback, test s
 #### `## 2.` Root Cause Analysis
 
 Answer what caused the problem reported in `## 1` of this analysis track.  
-Apply the §1.1 Hypothesis Template strictly: evaluate at least two competing root-cause hypotheses (`### H-*-1`, `### H-*-2`, …), each with essence plus primary link, arguments for, arguments against, and plausibility score in `%`.  
+Apply the §1.1 Hypothesis Template strictly: evaluate at least two competing root-cause hypotheses (`### 2.1. H-*-1`, `### 2.2. H-*-2`, … under `## 2.`), each with essence plus primary link, arguments for, arguments against, and plausibility score in `%`.  
 
 #### `## 3.` Source Project Attribution
 
@@ -133,7 +136,7 @@ Verify ownership boundaries against `paths.json`, repository roots, and actual s
 #### `## 4.` Permanent Systemic Solutions
 
 Answer how to eliminate this track's `## 1` problem permanently inside the `## 3` source project without one-off patches or brittle special-case workarounds.  
-Apply the §1.2 Solution Method Template strictly: evaluate at least two candidate solution methods (`### M-*-1`, `### M-*-2`, …), each with essence, arguments for, arguments against, and analyst score in `%`.  
+Apply the §1.2 Solution Method Template strictly: evaluate at least two candidate solution methods (`### 4.1. M-*-1`, `### 4.2. M-*-2`, … under `## 4.`), each with essence, arguments for, arguments against, and analyst score in `%`.  
 
 ## 3. Deterministic Validation
 
@@ -145,4 +148,5 @@ Validate candidate analytical, mixed-turn, or four-track problem-analysis respon
 python <scripts>/harness.py analysis-check <project> --response-file <candidate.md> [--mode auto|general|problem]
 ```
 
-`analysis-check`, `answer-check`, `answer-prepare`, and `StopChecksGate` (`problem_report_check`) enforce the Markdown table ban, documentation `#anchor`, `FILE-6` banner, hierarchical heading nesting (forbidding flat `# 0`..`# 4` heading spam), and `ProblemIssueSpecification` (uniqueness, Evidence presence, `state == "open"`, `parent_number is None`, and anti-foreign-issue provenance) across every problem block independently.  
+<!-- 2026-12-07 "Codify unified hierarchical heading numbering across Harness normative rules": https://github.com/dmitry-ai/harness/issues/587 -->  
+`analysis-check`, `answer-check`, `answer-prepare`, and `StopChecksGate` (`problem_report_check` and `heading_numbering_check`) enforce unified continuous hierarchical heading numbering (`heading_numbering` via `HeadingNumberingSpecification`), the Markdown table ban, documentation `#anchor`, `FILE-6` banner, hierarchical heading nesting (forbidding flat `# 0`..`# 4` heading spam), and `ProblemIssueSpecification` (uniqueness, Evidence presence, `state == "open"`, `parent_number is None`, and anti-foreign-issue provenance) across every problem block independently.  

@@ -16,10 +16,11 @@ Evaluate competing candidate solution methods (`>= 2`) with **essence**, **argum
 Link methods to causes or tasks via ID; unavailability of a private console restricts only console-internal steps and never downgrades proven public storefront or API facts to `limited` or conditional `if`.  
 Any method or recommendation proposing files outside the project root must begin immediately with the mandatory warning banner in [FILE-6](01-file-boundaries.md#file-6).  
 ## DOC-4
-Do not use Markdown tables; start every sentence on a new line ended with two trailing spaces (`  \n`, CommonMark hard break) without blank lines inside a paragraph.  
-Use lists only for genuine enumerations of homogeneous items or when instructed; keep stable IDs unrenumbered when sorting, accompany verification code with its actual output, and extract reusable code into shared tools.  
+Number every response heading in one continuous hierarchy (`# 𝙸`/`# I` -> `## 1` -> `### 1.1` or `# 1` -> `## 1.1`, monotonic from `#`; `heading_numbering`).  
+Forbid Markdown tables; start each sentence on a new line with two trailing spaces (`  \n`, hard break), no blank lines inside a paragraph.  
+Use lists only for homogeneous enumerations or when instructed; keep stable IDs unrenumbered when sorting, show code output, and extract reusable code to shared tools.  
 ## DOC-5
 For any defect, failure, or architectural problem, apply [df-analysis](../skills/df-analysis/SKILL.md) with hierarchical headings (flat `# 0`..`# 4` is forbidden):  
 1. Mixed task+defect turns: split into `# 𝙸. Что сделано` (`# I. Completed Work`) and `# 𝙸𝙸. Новые проблемы` (`# II. New Problems`), with each defect as `## N. <Problem>` and `### N.1` Metadata, `### N.2` Description (verbatim diagnostics), `### N.3` Causes ([DOC-2](#doc-2) + owner), `### N.4` Culprit (provenance, test escape, Journal `ꙮ`), `### N.5` Solutions ([DOC-3](#doc-3), [FILE-6](01-file-boundaries.md#file-6)), `### N.6` Plan.  
-1. Standalone analyses: emit four separate hierarchical tracks (`# <Track>` -> `## 0`..`## 4`, never merged): Primary (`§1`), Culprit (`§2`), Test Escape (`§3`), and Journal `ꙮ` / `Stop Gate` ([FILE-3](01-file-boundaries.md#file-3), `§4`).  
+1. Standalone analyses: emit four separate tracks (`# 𝙸.`..`# 𝙸𝚅.` -> `## 0`..`## 4` or `# 1.`..`# 4.` -> `## N.0`..`## N.4`, never merged): Primary (`§1`), Culprit (`§2`), Test Escape (`§3`), Journal `ꙮ` / `Stop Gate` ([FILE-3](01-file-boundaries.md#file-3), `§4`).  
 Each metadata block (`### N.1` / `## 0`) uses tab-indented `json` from `harness.py problem-metadata` with `"Issue"` set to a unique, saved, `open`, unparented, non-foreign parent GitHub issue for that defect (`--no-issue`/`null` only for non-GitHub workspaces or verified-clean audits).  

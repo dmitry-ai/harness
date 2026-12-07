@@ -75,5 +75,21 @@ class DfAnalysisRulesAndSkillContractTests(unittest.TestCase):
 		readme_text = readme_doc.read_text(encoding='utf-8')
 		for token in ('problem-metadata', 'analysis-check', 'df-analysis'):
 			self.assertIn(token, readme_text, f'Missing term {token!r} in scripts/README-agent-tools.md')
+	# 2026-12-07 "Codify unified hierarchical heading numbering across Harness normative rules": https://github.com/dmitry-ai/harness/issues/587
+	# @used-by :mod:`unittest`
+	def test_unified_heading_numbering_codified_across_rules_and_docs(self) -> None:
+		checks = (
+			(WT_ROOT / 'rules/04-statement-structure.md', ('heading_numbering', 'continuous hierarchy')),
+			(WT_ROOT / 'skills/df-analysis/SKILL.md', ('heading_numbering', 'HeadingNumberingSpecification', '#### N.3.1. H-N-1', '### 2.1. H-')),
+			(WT_ROOT / 'skills/df--harness--improvement--performance/references/report-template.md', ('heading_numbering', '## 0')),
+			(WT_ROOT / 'references/turn-completion.md', ('heading_numbering_check', 'HeadingNumberingEvaluator')),
+			(WT_ROOT / 'scripts/README-agent-tools.md', ('heading_numbering',)),
+		)
+		for doc, tokens in checks:
+			text = doc.read_text(encoding='utf-8')
+			self.assertEqual([], links.validate_file(doc, local_anchors=True, readable_links=True), doc.name)
+			self.assertEqual([], check_markdown_slop.markdown_slop_issues(text), doc.name)
+			for tok in tokens:
+				self.assertIn(tok, text, f'Missing {tok!r} in {doc.name}')
 if '__main__' == __name__:
 	unittest.main()

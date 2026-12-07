@@ -8,14 +8,16 @@ Every performance audit produced under [SKILL.md](../SKILL.md) conforms strictly
 1. **No Markdown tables:** Markdown tables are strictly forbidden by [DOC-4](../../../rules/04-statement-structure.md#doc-4); present timesheets, top slow files, and method comparisons as structured numbered lists or prose.  
 1. **One sentence per line:** Start every sentence on a new line and terminate continuing lines inside the same paragraph or list item with two trailing spaces (`  \n`).  
 1. **Readable links and exact anchors:** Preserve spaces and Unicode in authored paths (`<...>` wrapper for spaces, zero `%20` / `%EA...` encoding per [LINK-5](../../../rules/02-link-standards.md#link-5)), and cite every external documentation URL down to a verified `#anchor` or documented `anchor_exception` ([LINK-2](../../../rules/02-link-standards.md#link-2)).  
-1. **Response language:** Write the final report in the user's request language ([TEXT-1](../../../rules/03-language-lexicon.md#text-1)), adapting headings to that language while preserving exact top-level numbers `# 0` through `# 4` and exact JSON metadata keys.  
+<!-- 2026-12-07 "Codify unified hierarchical heading numbering across Harness normative rules": https://github.com/dmitry-ai/harness/issues/587 -->  
+1. **Response language and unified numbering:** Write the final report in the user's request language ([TEXT-1](../../../rules/03-language-lexicon.md#text-1)), giving every heading one continuous hierarchical identifier (`# 𝙸.`..`# 𝙸𝚅.` -> `## 0`..`## 4` -> `### 2.1.`/`### 4.1.` or `# 1.`..`# 4.` -> `## N.0`..`## N.4`, enforced by `heading_numbering`) while preserving exact JSON metadata keys.  
 1. **Verified arithmetic:** State explicit operands for every derived sum, difference, percentage share, and speedup multiplier (`A + B = C`, `A / B ≈ X%`) so deterministic inline arithmetic checks verify every figure directly against primary JSON telemetry.  
 
 ## 2. Five-Section Report Structure (`DOC-5`)
 
 <!-- 2026-11-25 "Require separate companion /df-analysis tracks for every complex problem analysis": https://github.com/dmitry-ai/harness/issues/249 -->  
 <!-- 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428 -->  
-Use this exact hierarchical structure (`## 0`..`## 4` nested under each `#` track heading, forbidding flat level-1 `# 0`..`# 4` headings) for the primary performance problem analysis (optionally preceded by a brief executive summary pointing to verified telemetry totals), followed by the three mandatory separate companion analyses required by [df-analysis](../../df-analysis/SKILL.md#22-mandatory-four-separate-analyses-for-standalone-complex-incidents) (`§2` Culprit and Provenance Attribution, `§3` Test and Verification Escape, and `§4` Journal, Reporting, and Observability Integrity):  
+<!-- 2026-12-07 "Codify unified hierarchical heading numbering across Harness normative rules": https://github.com/dmitry-ai/harness/issues/587 -->  
+Use this exact hierarchical structure (`## 0`..`## 4` nested under numbered `# 𝙸.`..`# 𝙸𝚅.` or `## N.0`..`## N.4` under `# 1.`..`# 4.`, forbidding unnumbered headings and flat level-1 `# 0`..`# 4` headings) for the primary performance problem analysis, followed by the three mandatory separate companion analyses required by [df-analysis](../../df-analysis/SKILL.md#22-mandatory-four-separate-analyses-for-standalone-complex-incidents) (`§2` Culprit and Provenance Attribution, `§3` Test and Verification Escape, and `§4` Journal, Reporting, and Observability Integrity):  
 
 ### `# 0` Problem Metadata
 
