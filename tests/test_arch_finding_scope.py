@@ -31,6 +31,7 @@ def _seed(base: Path) -> Path:
 # 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 # @used-by :meth:`FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
 # @used-by :meth:`FindingScopeTests.test_cross_conversation_tripped_code_diff_remediation_in_same_worktree()`
+# @used-by :meth:`FindingScopeTests.test_verify_staged_excludes_comment_only_diffs_from_foreign_design_findings()`
 def _seed_linked_worktrees(base: Path) -> tuple[Path, Path, Path]:
 	proj = base / 'proj'
 	repo = proj / 'code'
@@ -50,6 +51,7 @@ def _seed_linked_worktrees(base: Path) -> tuple[Path, Path, Path]:
 # @used-by :meth:`FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 # @used-by :meth:`FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
 # @used-by :meth:`FindingScopeTests.test_cross_conversation_tripped_code_diff_remediation_in_same_worktree()`
+# @used-by :meth:`FindingScopeTests.test_verify_staged_excludes_comment_only_diffs_from_foreign_design_findings()`
 # @used-by :meth:`FindingScopeTests.test_verify_staged_scopes_findings_by_conversation_and_staged_target()`
 def _session_env(conversation: str | None) -> dict[str, str]:
 	r = {k: v for k, v in os.environ.items() if k not in ('ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_SOURCE_METADATA', 'CODEX_THREAD_ID')}
@@ -227,6 +229,23 @@ class FindingScopeTests(unittest.TestCase):
 				self.assertEqual(expected, len(failed))
 			ctx = {'root': proj, 'turn': {}, 'native': {'conversation_id': CONV_A}, 'value': {'conversation_id': CONV_A}, 'response': _PLAIN}
 			self.assertEqual([], getattr(AnswerChecksGate, '_AnswerChecksGate__architecture_messages')(ctx))
+	# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
+	# @used-by :mod:`unittest`
+	def test_verify_staged_excludes_comment_only_diffs_from_foreign_design_findings(self) -> None:
+		from Df.Harness.Arch.Enforcement import Enforcement
+		iss_foreign = 'https://github.com/dmitry-ai/harness/issues/561'
+		with tempfile.TemporaryDirectory() as td:
+			proj, wt_a, wt_b = _seed_linked_worktrees(Path(td).resolve())
+			record(proj, CONV_B, 'D-FOREIGN', kind='design', text=SPEC, issue=iss_foreign, target='src/target_a.py', repo=wt_b)
+			target = wt_a / 'src/target_a.py'
+			target.write_text('# @used-by :mod:`demo`\nclass StrategyEngine:\n\tdef run(self):\n\t\treturn 1\n', encoding='utf-8', newline='\n')
+			subprocess.run(['git', '--no-optional-locks', '-C', str(wt_a), 'add', 'src/target_a.py'], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
+			with patch.dict(os.environ, _session_env(CONV_A), clear=True):
+				self.assertEqual([], Enforcement().verify_staged(wt_a, ['src/target_a.py'], use_index=True))
+			target.write_text('class StrategyEngine:\n\tdef run(self):\n\t\treturn 9\n', encoding='utf-8', newline='\n')
+			subprocess.run(['git', '--no-optional-locks', '-C', str(wt_a), 'add', 'src/target_a.py'], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
+			with patch.dict(os.environ, _session_env(CONV_A), clear=True):
+				self.assertTrue(any(('D-FOREIGN' in e for e in Enforcement().verify_staged(wt_a, ['src/target_a.py'], use_index=True))))
 	# @used-by :mod:`unittest`
 	def test_verify_staged_scopes_findings_by_conversation_and_staged_target(self) -> None:
 		from Df.Harness.Arch.Enforcement import Enforcement

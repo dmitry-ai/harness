@@ -10,6 +10,8 @@ import tempfile
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
+# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
+from Df.Harness.Tdd.CommentDiff import CommentDiff
 from agent_tools.shell_audit import normalize_host_path
 from agent_tools.tdd.classifier import classify_code_path
 from agent_tools.tdd.enforcement import _compute_edited_content, _git_head_text, _git_index_text
@@ -35,13 +37,19 @@ class Enforcement:
 		return r
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
 	# @used-by :meth:`Enforcement.verify_staged()`
 	@staticmethod
-	def __commit_finding_messages(index: dict[str, Any], staged_paths: list[str], conversation_id: str | None, *, repo_root: Path | None=None) -> list[str]:
-		staged_rels = {Path(raw).as_posix() for raw in staged_paths or ()}
-		owners = Enforcement.__index_owners(index)
-		applicable = [f for f in Enforcement.blocking_findings(index) if FindingScopeSpecification.applies_to_commit(f, conversation_id, staged_rels, owners, repo_root=repo_root)]
-		return [f"ARCH-AUDIT-GATE: Open arch-auditor finding {f.get('id')} ({f.get('severity')}) blocks commit: {f.get('description')}" for f in applicable]
+	def __commit_finding_messages(index: dict[str, Any], staged_paths: list[str], conversation_id: str | None, *, repo_root: Path | None=None, use_index: bool=True) -> list[str]:
+		blocking = Enforcement.blocking_findings(index)
+		if not blocking:
+			r: list[str] = []
+		else:
+			staged_rels = {rel for rel in (Path(raw).as_posix() for raw in staged_paths or ()) if None is repo_root or (not Enforcement.__is_comment_only_staged(repo_root, rel, use_index))}
+			owners = Enforcement.__index_owners(index)
+			applicable = [f for f in blocking if FindingScopeSpecification.applies_to_commit(f, conversation_id, staged_rels, owners, repo_root=repo_root)]
+			r = [f"ARCH-AUDIT-GATE: Open arch-auditor finding {f.get('id')} ({f.get('severity')}) blocks commit: {f.get('description')}" for f in applicable]
+		return r
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :meth:`Enforcement.verify_staged()`
 	@staticmethod
@@ -108,6 +116,17 @@ class Enforcement:
 	@staticmethod
 	def __index_owners(index: dict[str, Any]) -> dict[str, str]:
 		return index.get('review_owners') or RepoReceiptSpecification.review_owners(index)
+	# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
+	# @used-by :meth:`Enforcement.__commit_finding_messages()`
+	@staticmethod
+	def __is_comment_only_staged(repo_root: Path, rel: str, use_index: bool) -> bool:
+		head_txt = _git_head_text(repo_root, rel)
+		new_txt = _git_index_text(repo_root, rel) if use_index else ((repo_root / rel).read_text(encoding='utf-8', errors='replace') if (repo_root / rel).is_file() else None)
+		if None is head_txt or None is new_txt or head_txt == new_txt:
+			r = False
+		else:
+			r = CommentDiff(rel, head_txt, new_txt).classify() in ('comment_only', 'whitespace_only')
+		return r
 	# @used-by :meth:`Enforcement.is_arch_governed()`
 	@staticmethod
 	def __is_in_tempdir(path: Path) -> bool:
@@ -322,6 +341,7 @@ class Enforcement:
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_cross_conversation_tripped_code_diff_remediation_in_same_worktree()`
+	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_verify_staged_excludes_comment_only_diffs_from_foreign_design_findings()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_verify_staged_scopes_findings_by_conversation_and_staged_target()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_full_lifecycle_through_pretool_commit_and_stop_gate()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
@@ -335,7 +355,8 @@ class Enforcement:
 			# 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
 			# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 			index, roots = RepoReceiptSpecification().load_scoped_index(repo, idx_paths)
-			r.extend(Enforcement.__commit_finding_messages(index, staged_paths, conversation_id or Enforcement.__env_conversation_id(), repo_root=repo))
+			# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
+			r.extend(Enforcement.__commit_finding_messages(index, staged_paths, conversation_id or Enforcement.__env_conversation_id(), repo_root=repo, use_index=use_index))
 			entries, all_symbols, total_sloc = Enforcement.__staged_code_entries(repo, staged_paths, use_index)
 			agg_triggered = Enforcement.__AGG_PROD_FILES <= len(entries) or Enforcement.__AGG_SLOC_DELTA <= total_sloc
 			triggered = [e for e in entries if e['trig']['triggered'] or agg_triggered]

@@ -13,11 +13,13 @@ def _active_turn_issue_urls(new_text: str | None, old_text: str | None) -> list[
 # @used-by :mod:`agent_tools.tdd.enforcement`
 def _compute_edited_content(name: str, args: dict, target_path: Path) -> tuple[str | None, str | None, list[str], set[int]]:
 	return Enforcement.compute_edited_content(name, args, target_path)
+# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_comment_only_staged()`
 # @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__staged_code_entries()`
 # @used-by :meth:`test_tdd_decomposition.TddDecompositionTests.test_enforcement_module_behavior_and_parity()`
 # @used-by :mod:`agent_tools.tdd.enforcement`
 def _git_head_text(repo_root: Path, rel_posix: str) -> str | None:
 	return Enforcement.git_head_text(repo_root, rel_posix)
+# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_comment_only_staged()`
 # @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__staged_code_entries()`
 # @used-by :mod:`agent_tools.tdd.enforcement`
 def _git_index_text(repo_root: Path, rel_posix: str) -> str | None:
