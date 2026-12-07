@@ -29,7 +29,10 @@ class TriggerClassifier:
 	__GENERIC_CLASS_RE = re.compile(r'\b(?:class|interface|protocol|trait|struct)\s+([A-Za-z_][A-Za-z0-9_]*)')
 	__GENERIC_FUNC_RE = re.compile(r'\b(?:function|def|func)\s+([A-Za-z_][A-Za-z0-9_]*)')
 	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	__ATX_LINE_RE = re.compile(r'^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*$')
 	__M_HEADING_RE = re.compile(r'(?im)^(?:#{1,6}\s+(?:\*\*|__)?M-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])|(?:\s*(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)?M-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])(?:\*\*|__)?(?:\s*[:.\u2014\u2013]|\s+-\s+))')
+	__M_TITLE_RE = re.compile(r'(?i)^(?:\*\*|__)?M-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])')
 	__MIN_NEW_MODULE_SLOC = 10
 	__MIN_SLOC_DELTA = 30
 	__STRUCT_TOKEN_PATS = (
@@ -205,6 +208,28 @@ class TriggerClassifier:
 			r = ''
 		return r
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	# @used-by :meth:`TriggerClassifier.classify_markdown()`
+	@classmethod
+	def __extract_m_sections(cls, prose: str) -> list[str]:
+		from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
+		sections: list[list[str]] = []
+		active_lvl = 0
+		for line in (prose or '').splitlines():
+			m_hd = cls.__ATX_LINE_RE.match(line)
+			lvl = len(m_hd.group(1)) if None is not m_hd else 0
+			is_m = bool(cls.__M_TITLE_RE.match(HeadingNumberingSpecification.strip_heading_prefix(m_hd.group(2))[1])) if None is not m_hd else bool(cls.__M_HEADING_RE.search(line))
+			if 1 <= active_lvl <= 6 and 0 == lvl:
+				sections[-1].append(line)
+			elif is_m:
+				active_lvl = lvl or 7
+				sections.append([line])
+			elif active_lvl:
+				if lvl and lvl <= active_lvl:
+					active_lvl = 0
+				else:
+					sections[-1].append(line)
+		return ['\n'.join(chunk) for chunk in sections]
 	# @used-by :meth:`TriggerClassifier.__classify_markdown_sections()`
 	# @used-by :meth:`TriggerClassifier.__eval_arch_sections_genealogy()`
 	# @used-by :meth:`TriggerClassifier.__eval_m_sections_genealogy()`
@@ -260,6 +285,7 @@ class TriggerClassifier:
 	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_01_completion_reports_russian_past_and_readonly_m_do_not_self_lock()`
 	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_02_per_section_genealogy_maintains_producer_consumer_parity_with_digest()`
 	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_05_interrogative_readonly_checks_and_single_issue_cache_load()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_host_os_audit_does_not_trigger_arch_or_turn_auditor_while_real_repo_defects_still_do()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_trigger_classifier_code_file_prefix_and_uri_matrix()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_trigger_classifier_preserves_signals_for_headingless_slices_and_non_m_subsections()`
@@ -279,7 +305,7 @@ class TriggerClassifier:
 		has_flag = '"architecture_change"' in raw
 		arch_sections = dfh_extract_markdown_section_list(prose, TriggerClassifier.__ARCH_HEADING_RE)
 		arch_hits = TriggerClassifier.__scan_signals('\n'.join(arch_sections))
-		m_sections = dfh_extract_markdown_section_list(prose, TriggerClassifier.__M_HEADING_RE)
+		m_sections = TriggerClassifier.__extract_m_sections(prose)
 		all_hits = TriggerClassifier.__scan_signals(prose)
 		reasons, significant, eff_esc = TriggerClassifier.__classify_markdown_sections(prose, arch_sections, m_sections, arch_hits, all_hits, has_flag=has_flag, is_issue=is_issue, is_parent_issue=is_parent_issue, workspace_root=workspace_root)
 		return {'triggered': bool(reasons), 'significant': bool(reasons and significant), 'reasons': reasons, 'signals': all_hits, 'regression_escalated': eff_esc}

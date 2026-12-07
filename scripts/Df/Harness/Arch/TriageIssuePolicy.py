@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
 from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
 from Df.Harness.lib.path_resolve import dfh_project_paths
 import json
@@ -15,9 +16,9 @@ class TriageIssuePolicy:
 	__ATX_RE = re.compile(r'^(#{1,6})\s+(.*)$')
 	__FENCE_RE = re.compile(r'```[\s\S]*?```')
 	__JSON_FENCE_RE = re.compile(r'```json[ \t]*\r?\n([\s\S]*?)\r?\n```')
-	__PART2_RE = re.compile(r'(?i)^(?:II|\u2161|\U0001d678\U0001d678|2)\.?\s+(?:\u043d\u043e\u0432\u044b\u0435\s+\u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b|\u043e\u0431\u043d\u0430\u0440\u0443\u0436\u0435\u043d\u043d\u044b\u0435\s+\u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b|\u0432\u044b\u044f\u0432\u043b\u0435\u043d\u043d\u044b\u0435\s+\u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b|newly\s+discovered\s+problems|new\s+problems|discovered\s+problems)\b')
 	__SAFE_KEY_RE = re.compile(r'[^A-Za-z0-9_.-]+')
-	__SOL_OR_PLAN_RE = re.compile(r'(?i)^(?:\d+\.[56]\.?(?:\s|$)|[^\n]*(?:\u0441\u043f\u043e\u0441\u043e\u0431|\u043c\u0435\u0442\u043e\u0434|\u0443\u0441\u0442\u0440\u0430\u043d\u0435\u043d|solution|remediation|\u043f\u043b\u0430\u043d|\bplan\b|\bM-\d+\b|architecture|\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440))')
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	__SOL_TITLE_RE = re.compile(r'(?i)(?:\u0441\u043f\u043e\u0441\u043e\u0431|\u043c\u0435\u0442\u043e\u0434|\u0443\u0441\u0442\u0440\u0430\u043d\u0435\u043d|solution|remediation|\u043f\u043b\u0430\u043d|\bplan\b|\bM-\d+\b|architecture|\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440)')
 	__STATUS_TRIAGE_RE = re.compile(r'(?im)^(?:\s*(?:[-*+]\s+)?)?(?:\*\*|__)?status(?:\*\*|__)?\s*:\s*(?:\*\*|__|`)?triage_only(?:\*\*|__|`)?(?:\s|$)')
 	# @used-by :meth:`TriageIssuePolicy.__strip_lines()`
 	@classmethod
@@ -73,6 +74,14 @@ class TriageIssuePolicy:
 		steps = max(int(del_st.get('tool_step_count') or 0), int(bud_st.get('tool_step_count') or 0), int(del_tn.get('tool_step_count') or 0))
 		compacted = bool(cp_st.get('occurred') or cp_st.get('checkpoint_steps') or int(bud_st.get('checkpoint_count') or 0) or cp_tn.get('checkpoint_steps'))
 		return compacted or cls.FATIGUE_TOOL_STEP_THRESHOLD <= steps
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	# @used-by :meth:`TriageIssuePolicy.__is_pure_triage_h2_block()`
+	@classmethod
+	def __is_sol_or_plan_heading(cls, title: str) -> bool:
+		tok = HeadingNumberingSpecification.parse_heading_token(title)
+		is_slot = None is not tok and 'arabic' == tok['family'] and len(tok['nums']) in (2, 3) and tok['nums'][-1] in (5, 6)
+		rest = tok['rest'] if None is not tok else title
+		return is_slot or bool(cls.__SOL_TITLE_RE.search(rest))
 	# @used-by :meth:`TriageIssuePolicy.__strip_lines()`
 	@classmethod
 	def __is_pure_triage_h2_block(cls, lines: list[str]) -> bool:
@@ -86,7 +95,7 @@ class TriageIssuePolicy:
 					in_fence = not in_fence
 				elif not in_fence:
 					m = cls.__ATX_RE.match(ln.strip())
-					if None is not m and 3 <= len(m.group(1)) and cls.__SOL_OR_PLAN_RE.search(m.group(2).strip()):
+					if None is not m and 3 <= len(m.group(1)) and cls.__is_sol_or_plan_heading(m.group(2).strip()):
 						has_sol = True
 						break
 			r = not has_sol
@@ -125,7 +134,7 @@ class TriageIssuePolicy:
 				in_fence = not in_fence
 			m = None if in_fence else cls.__ATX_RE.match(ln.strip())
 			if None is not m and 1 == len(m.group(1)):
-				in_p2 = bool(cls.__PART2_RE.match(m.group(2).strip()))
+				in_p2 = 2 == HeadingNumberingSpecification.classify_part_heading(m.group(2).strip())
 			if in_p2 and None is not m and 2 == len(m.group(1)):
 				end = cls.__find_h2_block_end(lines, idx + 1)
 				if not cls.__is_pure_triage_h2_block(lines[idx:end]):
@@ -232,6 +241,7 @@ class TriageIssuePolicy:
 			r = bool(cls.__STATUS_TRIAGE_RE.search(clean)) or cls.__has_fenced_triage_mode(raw)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.classify_markdown()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	@classmethod
 	def strip_triage_only_problem_blocks(cls, text: str | None) -> str:
 		raw = text or ''

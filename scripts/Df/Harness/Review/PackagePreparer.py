@@ -40,11 +40,13 @@ class PackagePreparer:
 		if 'routine' == data['risk'] and evaluator.significant_findings(data['subject_sha256']):
 			raise ValueError('A significant/critical finding on this exact answer requires a significant package and two independent A.A')
 		return data
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`PackagePreparer.prepare()`
 	def __validate_response(self, value: dict) -> None:
+		from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
 		from Df.Harness.Workflow.KbAuditor import KbAuditor
 		from agent_tools.source_grounding import local_source_grounding_issues, sync_fact_ledger
-		if isinstance(value, dict) and [] == value.get('red_flags') and re.search('(?im)^\\s*#{1,6}\\s+Red Flags\\b', self.__response):
+		if isinstance(value, dict) and [] == value.get('red_flags') and HeadingNumberingSpecification.has_heading_title(self.__response, r'Red\s+Flags\b'):
 			raise ValueError('Do not include a Red Flags heading in the response when Analysis.json red_flags is empty (INIT-5)')
 		if re.search(_INIT4_RE, self.__response):
 			raise ValueError('Candidate response must not contain internal service notes or uninitialized finalize placeholders (INIT-4)')

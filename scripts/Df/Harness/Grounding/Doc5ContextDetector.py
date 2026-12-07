@@ -20,10 +20,11 @@ class Doc5ContextDetector:
 		self.__req_cmd_fn = req_cmd_fn
 		self.__explicit_fn = explicit_fn
 		self.__roots = roots
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`Doc5ContextDetector.detect()`
 	def __detect_auto(self) -> str:
-		has_s0_meta = any((0 in b['sections'] and bool(self.__prob_head_re.search(b['sections'][0][0])) for b in self.__blocks))
-		has_s1_prob = any((1 in b['sections'] and bool(self.__prob_head_re.search(b['sections'][1][0])) and bool({2, 3, 4} & set(b['sections'])) for b in self.__blocks))
+		has_s0_meta = any((0 in b['sections'] and (bool(self.__prob_head_re.search(b['sections'][0][0])) or '"Issue"' in b['sections'][0][1] or '"Time"' in b['sections'][0][1]) for b in self.__blocks))
+		has_s1_prob = any((self.__is_explicit_doc5_block(b) for b in self.__blocks))
 		if has_s0_meta or has_s1_prob or self.__requires_doc5():
 			r = 'problem'
 		elif self.__req_cmd_fn(self.__requests):
@@ -31,6 +32,16 @@ class Doc5ContextDetector:
 		else:
 			hyps, mets = self.__explicit_fn(self.__text)
 			r = 'general' if hyps or mets else 'none'
+		return r
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	# @used-by :meth:`Doc5ContextDetector.__detect_auto()`
+	def __is_explicit_doc5_block(self, blk: dict) -> bool:
+		secs = blk['sections']
+		r = False
+		if 1 in secs and bool(self.__prob_head_re.search(secs[1][0])) and 3 <= len({1, 2, 3, 4} & set(secs)):
+			hyps, _ = self.__explicit_fn(secs[2][1]) if 2 in secs else ([], [])
+			_, mets = self.__explicit_fn(secs[4][1]) if 4 in secs else ([], [])
+			r = bool(hyps or mets or '"Issue"' in self.__text)
 		return r
 	# @used-by :meth:`Doc5ContextDetector.__detect_auto()`
 	def __requires_doc5(self) -> bool:

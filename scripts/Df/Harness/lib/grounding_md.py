@@ -6,13 +6,44 @@ import re
 _DOC_HOST_PREFIXES = ('docs.', 'developer.', 'developers.', 'learn.', 'help.', 'support.', 'manual.', 'wiki.', 'devdocs.')
 _DOC_HOST_SUFFIXES = ('.readthedocs.io', '.readthedocs.org')
 _DOC_PATH_MARKERS = ('/docs/', '/documentation/', '/reference/', '/guide/', '/guides/', '/manual/', '/api/', '/wiki/', '/kb/', '/help/')
-_FENCE_RE = re.compile(r'^\s*(`{3,}|~{3,})')
-_HYP_HEAD_RE = re.compile(r'(?i)^#{2,6}\s+(?:(?:H|\u0413)(?:-[A-Za-z0-9]+)*-\d+|(?:\u0433\u0438\u043f\u043e\u0442\u0435\u0437\u0430|hypothesis)\s*\d+)\b')
+# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+_ATX_HEAD_RE = re.compile(r'^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$')
+_CLOSING_HASH_RE = re.compile(r'[ \t]+#+[ \t]*$')
+_FENCE_OPEN_RE = re.compile(r'^ {0,3}(`{3,}|~{3,})(.*)$')
+_HYP_TITLE_RE = re.compile(r'(?i)^(?:(?:H|\u0413)(?:-[A-Za-z0-9]+)*-\d+|(?:\u0433\u0438\u043f\u043e\u0442\u0435\u0437\u0430|hypothesis)\s*\d+)\b')
 _ITEM_LINE_RE = re.compile(r'(?i)^(?:[-*+]|\d+[.)])\s+(?:\*\*|__|`)*(?:(?:H|M|\u0413|\u041c)(?:-[A-Za-z0-9]+)*-\d+|(?:\u0433\u0438\u043f\u043e\u0442\u0435\u0437\u0430|hypothesis|\u0441\u043f\u043e\u0441\u043e\u0431|\u043c\u0435\u0442\u043e\u0434|method|solution|\u0432\u0430\u0440\u0438\u0430\u043d\u0442)\s*\d+)\b')
-_MET_HEAD_RE = re.compile(r'(?i)^#{2,6}\s+(?:(?:M|\u041c)(?:-[A-Za-z0-9]+)*-\d+|(?:\u0441\u043f\u043e\u0441\u043e\u0431|\u043c\u0435\u0442\u043e\u0434|method|solution|\u0432\u0430\u0440\u0438\u0430\u043d\u0442)\s*\d+)\b')
-_SUBHEAD_RE = re.compile(r'^(#{2,6})\s+(.+?)\s*$')
+_MET_TITLE_RE = re.compile(r'(?i)^(?:(?:M|\u041c)(?:-[A-Za-z0-9]+)*-\d+|(?:\u0441\u043f\u043e\u0441\u043e\u0431|\u043c\u0435\u0442\u043e\u0434|method|solution|\u0432\u0430\u0440\u0438\u0430\u043d\u0442)\s*\d+)\b')
+_SUBHEAD_RE = re.compile(r'^ {0,3}(#{2,6})[ \t]+(.+?)[ \t]*$')
 _TABLE_SEP_RE = re.compile(r'^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$|^\s*\|\s*:?-{3,}:?\s*\|\s*$')
 _TOP_HEAD_RE = re.compile(r'^#\s+(\d+)\.?(?:\s+(.*))?$')
+_YAML_KEY_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_-]*[ \t]*:')
+_YAML_LINE_RE = re.compile(r'^(?:[ \t]*|[ \t]+.*|[ \t]*-[ \t]+.*|[A-Za-z_][A-Za-z0-9_-]*[ \t]*:.*)$')
+# @used-by :func:`dfh_mask_fenced_lines()`
+def _frontmatter_end_index(lines: list[str]) -> int:
+	r = 0
+	if 2 <= len(lines) and '---' == lines[0].strip():
+		has_key = False
+		for idx in range(1, len(lines)):
+			st = lines[idx].strip()
+			if st in ('---', '...'):
+				r = idx + 1 if has_key else 0
+				break
+			if _ATX_HEAD_RE.match(lines[idx]) or (not _YAML_LINE_RE.match(lines[idx])):
+				break
+			has_key = has_key or bool(_YAML_KEY_RE.match(lines[idx]))
+	return r
+# @used-by :func:`dfh_mask_fenced_lines()`
+def _is_closing_fence(raw: str, marker: str, width: int) -> bool:
+	return bool(re.match(rf'^ {{0,3}}{re.escape(marker)}{{{width},}}[ \t]*$', raw))
+# @used-by :func:`dfh_mask_fenced_lines()`
+def _open_fence_info(raw: str) -> tuple[str, int] | None:
+	m = _FENCE_OPEN_RE.match(raw)
+	r: tuple[str, int] | None = None
+	if None is not m:
+		ch, info = (m.group(1)[0], m.group(2))
+		if '~' == ch or '`' not in info:
+			r = (ch, len(m.group(1)))
+	return r
 # @used-by :func:`dfh_find_markdown_table_lines()`
 def _is_table_header_pair(lines: list[tuple[int, str, bool]], idx: int) -> bool:
 	_, raw, fenced = lines[idx]
@@ -82,6 +113,7 @@ def dfh_is_documentation_url(url: str) -> bool:
 # @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 def dfh_markdown_table_issues(text: str) -> list[str]:
 	return [f'DOC-4 Line {ln}: Markdown table detected; Markdown tables are forbidden by rule DOC-4 (rewrite as structured prose or a list).' for ln in dfh_find_markdown_table_lines(text)]
+# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 # @used-by :func:`agent_tools.statements._mask_fenced_lines()`
 # @used-by :func:`dfh_extract_top_sections()`
 # @used-by :func:`dfh_find_markdown_table_lines()`
@@ -91,38 +123,58 @@ def dfh_markdown_table_issues(text: str) -> list[str]:
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__requests_invoke_df_analysis()`
 # @used-by :meth:`Df.Harness.Grounding.HeadingTreeParser.HeadingTreeParser.parse()`
 def dfh_mask_fenced_lines(text: str) -> list[tuple[int, str, bool]]:
+	raw_lines = (text or '').splitlines()
+	fm_end = _frontmatter_end_index(raw_lines)
 	out: list[tuple[int, str, bool]] = []
-	in_fence, marker, in_fm = (False, '', False)
-	for idx, raw in enumerate((text or '').splitlines(), 1):
-		stripped = raw.strip()
-		if in_fm or (1 == idx and '---' == stripped):
-			in_fm = not (in_fm and '---' == stripped)
+	marker, width = ('', 0)
+	for idx, raw in enumerate(raw_lines, 1):
+		if idx <= fm_end:
 			out.append((idx, raw, True))
+		elif marker:
+			out.append((idx, raw, True))
+			if _is_closing_fence(raw, marker, width):
+				marker, width = ('', 0)
 		else:
-			m = _FENCE_RE.match(stripped)
-			if None is not m:
-				in_fence, marker = (False, '') if in_fence and stripped.startswith(marker * 3) else ((True, m.group(1)[0]) if not in_fence else (in_fence, marker))
+			opened = _open_fence_info(raw)
+			if None is not opened:
+				marker, width = opened
 				out.append((idx, raw, True))
 			else:
-				out.append((idx, raw, in_fence))
+				out.append((idx, raw, False))
 	return out
+# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+# @used-by :func:`dfh_parse_explicit_items()`
+def _classify_explicit_heading(raw: str) -> tuple[str | None, str]:
+	from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
+	m_sub = _SUBHEAD_RE.match(raw)
+	if None is m_sub:
+		r: tuple[str | None, str] = (None, '')
+	else:
+		title = _CLOSING_HASH_RE.sub('', m_sub.group(2).strip()).strip()
+		body = HeadingNumberingSpecification.strip_heading_prefix(title)[1]
+		kind = 'hyp' if _HYP_TITLE_RE.match(body) else ('met' if _MET_TITLE_RE.match(body) else 'other')
+		r = (kind, title)
+	return r
+# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 # @used-by :func:`agent_tools.statements._parse_explicit_items()`
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__validate_general()`
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 # @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__collect_candidates()`
+# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
+# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_07_explicit_items_strip_commonmark_closing_hashes()`
 def dfh_parse_explicit_items(text: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
 	hyps: list[tuple[str, list[str]]] = []
 	mets: list[tuple[str, list[str]]] = []
 	cur: list[str] | None = None
 	for _, raw, fenced in dfh_mask_fenced_lines(text):
-		stripped = raw.strip()
-		if not fenced and _HYP_HEAD_RE.match(stripped):
-			hyps.append((stripped.lstrip('#').strip(), [raw]))
+		kind, title = (None, '') if fenced else _classify_explicit_heading(raw)
+		if 'hyp' == kind:
+			hyps.append((title, [raw]))
 			cur = hyps[-1][1]
-		elif not fenced and _MET_HEAD_RE.match(stripped):
-			mets.append((stripped.lstrip('#').strip(), [raw]))
+		elif 'met' == kind:
+			mets.append((title, [raw]))
 			cur = mets[-1][1]
-		elif not fenced and re.match(r'^#{1,6}\s+', stripped):
+		elif 'other' == kind or ((not fenced) and _ATX_HEAD_RE.match(raw)):
 			cur = None
 		elif None is not cur:
 			cur.append(raw)

@@ -126,10 +126,13 @@ class Regex(O):
 	# @used-by :func:`Df.Harness.lib.completion_links._validate_single_href()`
 	# @used-by :func:`Df.Harness.lib.config_blocks._collect_root_edits()`
 	# @used-by :func:`Df.Harness.lib.config_blocks.dfh_frontmatter()`
+	# @used-by :func:`Df.Harness.lib.grounding_md._classify_explicit_heading()`
+	# @used-by :func:`Df.Harness.lib.grounding_md._frontmatter_end_index()`
+	# @used-by :func:`Df.Harness.lib.grounding_md._is_closing_fence()`
 	# @used-by :func:`Df.Harness.lib.grounding_md._is_table_header_pair()`
+	# @used-by :func:`Df.Harness.lib.grounding_md._open_fence_info()`
 	# @used-by :func:`Df.Harness.lib.grounding_md._parse_list_items()`
 	# @used-by :func:`Df.Harness.lib.grounding_md.dfh_extract_top_sections()`
-	# @used-by :func:`Df.Harness.lib.grounding_md.dfh_mask_fenced_lines()`
 	# @used-by :func:`Df.Harness.lib.grounding_md.dfh_parse_explicit_items()`
 	# @used-by :func:`Df.Harness.lib.grounding_md.dfh_parse_section_items()`
 	# @used-by :func:`Df.Harness.lib.hook_runtime_ops._scan_hook_line()`
@@ -174,7 +177,9 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.issue_slug()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__append_unit()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__collect_tree()`
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__has_proposal_markers()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__is_atomic_unit()`
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__is_m_heading()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__next_origin()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__record_ancestor_slice()`
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__finalize_selection()`
@@ -183,6 +188,7 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__find_h2_block_end()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__is_pure_triage_h2_block()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__strip_lines()`
+	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__extract_m_sections()`
 	# @used-by :meth:`Df.Harness.Arch.VerdictDecoder.VerdictDecoder.strip_fence_if_present()`
 	# @used-by :meth:`Df.Harness.Experiment.CallChainParser.CallChainParser.__tokenize()`
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__matched_tools()`
@@ -200,19 +206,18 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Git.BlobSizeValidator.BlobSizeValidator.__collect_push_revs()`
 	# @used-by :meth:`Df.Harness.Git.HostPathNormalizer.HostPathNormalizer.normalize()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_technical_spans()`
-	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
 	# @used-by :meth:`Df.Harness.Grounding.CliOutputJsonParser.CliOutputJsonParser.__truncated_top_level_failure()`
 	# @used-by :meth:`Df.Harness.Grounding.ContinuationBlockerSpecification.ContinuationBlockerSpecification.extract_from_text()`
 	# @used-by :meth:`Df.Harness.Grounding.DomainFactExtractor.DomainFactExtractor.__collect_dict_fact_tuples()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.discourse_topic_key()`
+	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingSpecification.HeadingNumberingSpecification.__parse_arabic()`
+	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingSpecification.HeadingNumberingSpecification.__parse_roman()`
+	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingSpecification.HeadingNumberingSpecification.classify_part_heading()`
+	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingSpecification.HeadingNumberingSpecification.has_heading_title()`
 	# @used-by :meth:`Df.Harness.Grounding.HeadingTreeParser.HeadingTreeParser.parse()`
 	# @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__extract_inline_chunks()`
-	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.__check_top_h1()`
-	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.__classify_slot()`
-	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.has_mixed_sections()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__fenced_banner_at_start()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__parse_standalone()`
-	# @used-by :meth:`Df.Harness.Grounding.StandaloneProblemSchema.StandaloneProblemSchema.__extract_nested_block()`
 	# @used-by :meth:`Df.Harness.Grounding.StandaloneProblemSchema.StandaloneProblemSchema.__process_h1()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__check_body_blocks()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__collect_m_subtask_groups()`

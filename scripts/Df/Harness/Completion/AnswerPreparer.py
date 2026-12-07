@@ -261,6 +261,7 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer._record_journal_entry()`
 	# @used-by :meth:`AnswerPreparer.run()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.check_runner()`
+	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.check_runner()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.check_runner()`
 	# @used-by :meth:`Df.Harness.Grounding.ScopeDeferralEvaluator.ScopeDeferralEvaluator.check_runner()`
 	def _fail_gate(self, gate_id: str, detail: str, *, admission_failed: bool=False, status: str | None=None, extra: dict | None=None, cause: BaseException | None=None) -> None:

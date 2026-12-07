@@ -4,24 +4,25 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Grounding.HeadingNode import HeadingNode
 from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
+# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+from Df.Harness.Grounding.MixedTurnProblemSchema import MixedTurnProblemSchema
+from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
 from Df.Harness.lib.trace import dfh_cmd_from_call, dfh_row_outputs
 import re
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 _CLI_CMD_RE = re.compile(r'''(?:harness|upwork_project|df_github_issue)\.py["']?\s+([a-z][a-z0-9-]+)([^\r\n`\u00bb]*)''', re.IGNORECASE)
 _CONCRETE_TARGET_RE = re.compile(r'(?:[A-Za-z]:[/\\]|--domain\s+[A-Za-z0-9.-]+\.[A-Za-z]{2,}|--issue\s+\d+)')
-_DESC_TITLE_RE = re.compile(r'(?i)(?:\u043e\u043f\u0438\u0441\u0430\u043d|description|\u0441\u0438\u043c\u043f\u0442\u043e\u043c|symptom|problem|\u043f\u0440\u043e\u0431\u043b\u0435\u043c)')
 _DIAGNOSTIC_LINE_RE = re.compile(r'(?i)(?:exit=[1-9]|exited\s+with\s+code\s+[1-9]|traceback|valueerror|\bfailed\b|\u0443\u043f\u0430\u043b|\u043e\u0442\u043a\u0430\u0437\u0430\u043b)')
 _DISCLAIMER_RE = re.compile(r'(?i)(?:\u043d\u0435\s+\u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u043e|\u043d\u0435\s+\u0442\u0435\u0441\u0442\u0438\u0440\u043e\u0432\u0430\u043b|\u0431\u0435\u0437\s+\u043f\u0440\u043e\u0433\u043e\u043d\u0430|\u043d\u0435\s+\u0437\u0430\u043f\u0443\u0441\u043a\u0430\u043b|\u043d\u0435\s+\u043f\u0440\u043e\u0432\u0435\u0440\u044f\u043b|\bnot\s+tested\b|\buntested\b|\bnot\s+verified\s+on\s+a\s+live\b|\bwithout\s+running\b)')
 _DOMAIN_ARG_RE = re.compile(r'--domain\s+["\']?([A-Za-z0-9.-]+\.[A-Za-z]{2,})', re.IGNORECASE)
 _GUILLEMET_RE = re.compile(r'\u00ab[^\u00bb]*\u00bb')
-_MIXED_DESC_RE = re.compile(r'^\d+\.2\.?(?:\s|$)')
 _MUTATING_SUBCMDS = frozenset({'build-native', 'close', 'configure', 'create', 'edit', 'init', 'install-global', 'journal-sync', 'reconcile-unprepared-delivery', 'register', 'rename-project', 'render-analysis', 'repo-tag', 'repo-tag-retro', 'save-analysis', 'worktree-cleanup', 'worktree-land'})
 _PLACEHOLDER_RE = re.compile(r'<[^>\r\n]{1,40}>|\{[a-z_][a-z0-9_-]*\}', re.IGNORECASE)
-_SEC1_HEAD_RE = re.compile(r'^1\.?(?:\s|$)')
 class CliCommandAuditor:
 	# @used-by :func:`agent_tools.cli_command_grounding.unverified_cli_command_issues()`
 	# @used-by :meth:`CliCommandAuditor.response_turn_gate_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_cli_description_exclusion_blocker_detection_and_lazy_answer_gate()`
 	def __init__(self, response: str, *, turn: dict[str, Any] | None=None, native: dict[str, Any] | None=None) -> None:
 		self.__response = response
@@ -56,15 +57,15 @@ class CliCommandAuditor:
 				break
 		return r
 	# 2026-11-28 "Build ProblemReportFixtureBuilder and full positive/negative regression matrix": https://github.com/dmitry-ai/harness/issues/431
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`CliCommandAuditor.__extract_recommended()`
 	@classmethod
 	def __desc_line_set(cls, response: str) -> set[int]:
+		roots = HeadingTreeParser(response).parse()
+		desc_nodes = MixedTurnProblemSchema(roots).extract()['desc_nodes'] if MixedTurnProblemSchema.has_mixed_sections(roots) else StandaloneProblemSchema(roots).extract()['desc_nodes']
 		skip: set[int] = set()
-		for node in HeadingTreeParser.iter_all(HeadingTreeParser(response).parse()):
-			is_mixed_desc = 3 == node.level and bool(_MIXED_DESC_RE.match(node.title))
-			is_sec1 = node.level in (1, 2) and (not node.children) and bool(_SEC1_HEAD_RE.match(node.title)) and (1 == node.level or bool(_DESC_TITLE_RE.search(node.title)) or '1' == node.title.strip().rstrip('.'))
-			if is_mixed_desc or is_sec1:
-				skip.update(range(node.line_no, node.line_no + cls.__subtree_span(node)))
+		for node in desc_nodes:
+			skip.update(range(node.line_no, node.line_no + cls.__subtree_span(node)))
 		return skip
 	# @used-by :meth:`CliCommandAuditor.audit()`
 	@classmethod
@@ -108,6 +109,7 @@ class CliCommandAuditor:
 		return 1 + len(node.body_lines) + sum((cls.__subtree_span(ch) for ch in node.children))
 	# @used-by :func:`agent_tools.cli_command_grounding.unverified_cli_command_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_cli_description_exclusion_blocker_detection_and_lazy_answer_gate()`
 	def audit(self) -> list[str]:
 		errs: list[str] = []

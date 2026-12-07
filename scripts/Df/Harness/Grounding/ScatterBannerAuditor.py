@@ -1,6 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
+# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
 # 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 from Df.Harness.Grounding.MixedTurnProblemSchema import MixedTurnProblemSchema
 from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
@@ -24,6 +26,7 @@ class ScatterBannerAuditor:
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_scatter_banner()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	def __init__(self, body: str, *, sections: dict[int, tuple[str, str]] | None=None, blocks: list[dict] | None=None, mode: str='auto', method_bodies: list[str] | None=None) -> None:
 		self.__body = body
@@ -70,11 +73,12 @@ class ScatterBannerAuditor:
 	@staticmethod
 	def __has_unnegated_match(text: str, pattern: re.Pattern[str]) -> bool:
 		return any((not _NEG_PREFIX_RE.search(text[max(0, m.start() - 70):m.start()]) for m in pattern.finditer(text)))
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`ScatterBannerAuditor.__collect_candidates()`
 	@staticmethod
 	def __parse_standalone(text: str) -> list[tuple[str, str]]:
 		nodes = HeadingTreeParser.iter_all(HeadingTreeParser(text).parse())
-		return [(n.title, f'{n.raw_line}\n{n.full_body}' if n.full_body else n.raw_line) for n in nodes if _REC_HEAD_RE.match(n.title)]
+		return [(n.title, f'{n.raw_line}\n{n.full_body}' if n.full_body else n.raw_line) for n in nodes if _REC_HEAD_RE.match(HeadingNumberingSpecification.strip_heading_prefix(n.title)[1])]
 	# @used-by :meth:`ScatterBannerAuditor.proposes_external_scattering()`
 	@staticmethod
 	def __proposal_slice(body: str) -> str:
@@ -100,6 +104,7 @@ class ScatterBannerAuditor:
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_scatter_banner()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	def audit(self) -> list[str]:
 		return [f'FILE-6 / DOC-3: Recommendation "{lbl}" proposes creating, moving, or storing project or tool files outside the project root without starting immediately with the mandatory uppercase FILE-6 warning banner.' for lbl, item in self.__collect_candidates(self.__resolve_method_bodies()) if self.proposes_external_scattering(item) and (not self.has_leading_banner(item))]

@@ -45,15 +45,17 @@ class AnswerRecorder:
 		if not unanswered:
 			raise ValueError('No unrecorded current requests; import exact native inputs or save the current request first')
 		return (state, auth_kw, approval, unanswered)
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`AnswerRecorder.record()`
 	def __check_red_flags(self, pp) -> None:
+		from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
 		analysis_path = pp.kb_dir / 'Analysis.json'
 		if analysis_path.is_file():
 			try:
 				val = json.loads(analysis_path.read_text(encoding='utf-8-sig'))
 			except Exception:
 				val = None
-			if isinstance(val, dict) and [] == val.get('red_flags') and re.search('(?im)^\\s*#{1,6}\\s+Red Flags\\b', self.__response):
+			if isinstance(val, dict) and [] == val.get('red_flags') and HeadingNumberingSpecification.has_heading_title(self.__response, r'Red\s+Flags\b'):
 				raise ValueError('Do not include a Red Flags heading in the response when Analysis.json red_flags is empty (INIT-5)')
 	# @used-by :meth:`AnswerRecorder.record()`
 	def __resolve_steps(self, root_p, directory, unanswered: list) -> tuple[str, list]:

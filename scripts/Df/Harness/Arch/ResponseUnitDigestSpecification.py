@@ -8,6 +8,8 @@ from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.SpecValidator import SpecValidator
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 from Df.Harness.Grounding.HeadingNode import HeadingNode
+# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
 from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
 from Df.Harness.Grounding.MixedTurnProblemSchema import MixedTurnProblemSchema
 from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
@@ -16,13 +18,14 @@ import hashlib
 import json
 import re
 _ARCH_HEAD_RE = re.compile(r'(?i)^#{1,6}\s+[^\n]*(?:\barchitecture\b|\btarget\s+architecture\b|\bsystem\s+design\b|\b\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440|\b\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0441\u0445\u0435\u043c\u0430)')
+_ATX_HEAD_RE = re.compile(r'^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*$')
 _EMPTY_SHA = hashlib.sha256(b'').hexdigest()
 # 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
-_COMPLETED_WORK_RE = re.compile(r'(?i)^#\s+(?:\U0001d678|I)\.\s*(?:what\s+was\s+done|completed\s+work|\u0447\u0442\u043e\s+\u0441\u0434\u0435\u043b\u0430\u043d\u043e)')
 _ISSUE_URL_RE = re.compile(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/\d+\b', re.I)
-_M_HEAD_RE = re.compile(r'(?i)^#{1,6}\s+(?:\*\*|__)?M-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])')
-_NEW_PROBLEMS_RE = re.compile(r'(?i)^#\s+(?:\U0001d678\U0001d678|II)\.\s*(?:new\s+problems|\u043d\u043e\u0432\u044b\u0435\s+\u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b)')
-_PROPOSAL_MARK_RE = re.compile(r'(?im)^#{1,6}\s+(?:(?:\*\*|__)?(?:M-(?:[A-Za-z0-9]+-)*\d+|Option\s+[A-Z0-9]+|\d+\.[56]\b)|[^\n]*(?:paradigm\s+matrix|target\s+architecture|proposed\s+architecture|\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430))')
+# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+_M_TITLE_RE = re.compile(r'(?i)^(?:\*\*|__)?M-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])')
+_OPT_TITLE_RE = re.compile(r'(?i)^(?:\*\*|__)?Option\s+[A-Z0-9]+\b')
+_PROP_TEXT_RE = re.compile(r'(?i)(?:paradigm\s+matrix|target\s+architecture|proposed\s+architecture|\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430)')
 class ResponseUnitDigestSpecification:
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
@@ -78,7 +81,7 @@ class ResponseUnitDigestSpecification:
 			ResponseUnitDigestSpecification.__append_unit(leaf_units, unit_details, tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), u_text, heading=node.raw_line.strip(), origin=cur_origin)
 			r = True
 		else:
-			is_m = bool(_M_HEAD_RE.match(node.raw_line.strip()))
+			is_m = ResponseUnitDigestSpecification.__is_m_heading(node.raw_line.strip())
 			child_sol = False if is_m else (in_sol or (id(node) in tree_ctx['sol_containers']))
 			child_arch = in_arch or ((id(node) not in tree_ctx['containers']) and bool(_ARCH_HEAD_RE.match(node.raw_line.strip())))
 			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
@@ -91,6 +94,28 @@ class ResponseUnitDigestSpecification:
 				if r:
 					ResponseUnitDigestSpecification.__append_unit(leaf_units, unit_details, tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), u_text, heading=node.raw_line.strip(), origin=cur_origin)
 		return r
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	# @used-by :meth:`ResponseUnitDigestSpecification.__append_unit()`
+	@staticmethod
+	def __has_proposal_markers(u_text: str) -> bool:
+		r = False
+		for ln in (u_text or '').splitlines():
+			m = _ATX_HEAD_RE.match(ln)
+			if None is not m:
+				tok = HeadingNumberingSpecification.parse_heading_token(m.group(2))
+				rest = tok['rest'] if None is not tok else m.group(2).strip()
+				is_slot = None is not tok and 'arabic' == tok['family'] and len(tok['nums']) in (2, 3) and tok['nums'][-1] in (5, 6)
+				if is_slot or _M_TITLE_RE.match(rest) or _OPT_TITLE_RE.match(rest) or _PROP_TEXT_RE.search(m.group(2)):
+					r = True
+					break
+		return r
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
+	# @used-by :meth:`ResponseUnitDigestSpecification.__is_atomic_unit()`
+	@staticmethod
+	def __is_m_heading(raw_heading: str) -> bool:
+		m = _ATX_HEAD_RE.match(raw_heading or '')
+		return None is not m and bool(_M_TITLE_RE.match(HeadingNumberingSpecification.strip_heading_prefix(m.group(2))[1]))
 	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.__record_ancestor_slice()`
@@ -100,15 +125,18 @@ class ResponseUnitDigestSpecification:
 		u = ResponseUnitDigestSpecification.__make_unit(ctx_sha, u_text)
 		leaf_units.append(u)
 		if None is not unit_details:
-			has_prop = 'new_problems' == origin or bool(_PROPOSAL_MARK_RE.search(u_text)) or ('completed_work' != origin and bool(_ARCH_HEAD_RE.match(heading)))
+			has_prop = 'new_problems' == origin or ResponseUnitDigestSpecification.__has_proposal_markers(u_text) or ('completed_work' != origin and bool(_ARCH_HEAD_RE.match(heading)))
 			unit_details.append({**u, 'section_origin': origin, 'heading': heading, 'text': u_text, 'issue_urls': list(dict.fromkeys(_ISSUE_URL_RE.findall(u_text))), 'has_proposal_markers': has_prop})
 	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
 	@staticmethod
 	def __next_origin(raw_heading: str, current: str) -> str:
-		if _COMPLETED_WORK_RE.match(raw_heading):
+		m = _ATX_HEAD_RE.match(raw_heading or '')
+		part = HeadingNumberingSpecification.classify_part_heading(m.group(2)) if None is not m and 1 == len(m.group(1)) else None
+		if 1 == part:
 			r = 'completed_work'
-		elif _NEW_PROBLEMS_RE.match(raw_heading):
+		elif 2 == part:
 			r = 'new_problems'
 		else:
 			r = current
@@ -129,8 +157,8 @@ class ResponseUnitDigestSpecification:
 	@staticmethod
 	def __is_atomic_unit(node: HeadingNode, u_text: str, containers: set[int], *, in_sol: bool, in_arch: bool, workspace_root: Path | None=None) -> bool:
 		raw_s = node.raw_line.strip()
-		is_m = bool(_M_HEAD_RE.match(raw_s))
-		has_m_desc = any((bool(_M_HEAD_RE.match(d.raw_line.strip())) for d in node.iter_descendants()))
+		is_m = ResponseUnitDigestSpecification.__is_m_heading(raw_s)
+		has_m_desc = any((ResponseUnitDigestSpecification.__is_m_heading(d.raw_line.strip()) for d in node.iter_descendants()))
 		is_arch_atomic = (id(node) not in containers) and bool(_ARCH_HEAD_RE.match(raw_s)) and (not has_m_desc)
 		return (is_m or is_arch_atomic) and ResponseUnitDigestSpecification.__matches_unit_pred(u_text, in_sol=in_sol, in_arch=in_arch, is_m=is_m, workspace_root=workspace_root)
 	# @used-by :meth:`ResponseUnitDigestSpecification.__matches_unit_pred()`
@@ -212,6 +240,7 @@ class ResponseUnitDigestSpecification:
 	# @used-by :meth:`ResponseUnitDigestSpecification.is_satisfied_by()`
 	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_02_readonly_arch_trigger_and_response_unit_digest_caching()`
 	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_02_per_section_genealogy_maintains_producer_consumer_parity_with_digest()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_response_unit_digest_ignores_external_host_os_section_with_workspace_root()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_genuine_arch_proposals_stay_significant_and_cached_across_prose_edits()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`

@@ -1,0 +1,25 @@
+# 2026-12-07 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+from __future__ import annotations
+from typing import Any
+from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
+from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
+from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
+class HeadingNumberingEvaluator:
+	# @used-by :meth:`HeadingNumberingEvaluator.check_runner()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_06_evaluator_strips_metadata_and_persists_runner_check()`
+	def __init__(self, response: str | None) -> None:
+		self.__response = response or ''
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_06_evaluator_strips_metadata_and_persists_runner_check()`
+	@staticmethod
+	def check_runner(runner: Any) -> None:
+		chk = HeadingNumberingEvaluator(getattr(runner, 'response', '')).evaluate()
+		runner.value['heading_numbering_check'] = chk
+		if not chk['verified']:
+			runner._fail_gate('heading_numbering', '; '.join(chk['violations']))
+	# @used-by :meth:`HeadingNumberingEvaluator.check_runner()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_06_evaluator_strips_metadata_and_persists_runner_check()`
+	def evaluate(self) -> dict[str, Any]:
+		body = HeaderRenderer.strip_leading(self.__response)
+		roots = HeadingTreeParser(body).parse()
+		return HeadingNumberingSpecification(roots).evaluate()

@@ -4,7 +4,9 @@ from Df.Harness.Grounding.HeadingNode import HeadingNode
 from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
 import re
 # 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
-_HEADING_RE = re.compile(r'^(#{1,6})\s+(.+?)\s*$')
+# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+_CLOSING_HASH_RE = re.compile(r'[ \t]+#+[ \t]*$')
+_HEADING_RE = re.compile(r'^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$')
 # @used-by :func:`Df.Harness.lib.blocked_report_ops._is_doc5_blocker_analysis()`
 # @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__extract_recommended()`
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
@@ -18,13 +20,19 @@ class HeadingTreeParser:
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__is_problem_response()`
+	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.evaluate()`
+	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingSpecification.HeadingNumberingSpecification.has_heading_title()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.has_problem_sections()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemTrackAuditor.ProblemTrackAuditor.extract_blocks()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__parse_standalone()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_01_commonmark_fence_frontmatter_and_indentation()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_02_roman_part_grammar_and_annex_state_machine()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_03_arabic_decimal_grammar_and_non_match_boundaries()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	def __init__(self, text: str) -> None:
 		self.__text = text or ''
-	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
+	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingSpecification.HeadingNumberingSpecification.has_heading_title()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__parse_standalone()`
 	@staticmethod
 	def iter_all(roots: list[HeadingNode]) -> list[HeadingNode]:
@@ -39,21 +47,30 @@ class HeadingTreeParser:
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__is_problem_response()`
+	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.evaluate()`
+	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingSpecification.HeadingNumberingSpecification.has_heading_title()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.has_problem_sections()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemTrackAuditor.ProblemTrackAuditor.extract_blocks()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__parse_standalone()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_01_commonmark_fence_frontmatter_and_indentation()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_02_roman_part_grammar_and_annex_state_machine()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_03_arabic_decimal_grammar_and_non_match_boundaries()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	def parse(self) -> list[HeadingNode]:
 		roots: list[HeadingNode] = []
 		stack: list[HeadingNode] = []
 		for line_no, raw, fenced in dfh_mask_fenced_lines(self.__text):
-			m = None if fenced else _HEADING_RE.match(raw.strip())
+			# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+			m = None if fenced else _HEADING_RE.match(raw)
 			if None is not m:
-				node = HeadingNode(len(m.group(1)), m.group(2).strip(), raw, line_no)
-				while stack and stack[-1].level >= node.level:
-					stack.pop()
-				(stack[-1].children if stack else roots).append(node)
-				stack.append(node)
+				body_title = _CLOSING_HASH_RE.sub('', (m.group(2) or '').strip()).strip()
+				if body_title and not re.fullmatch(r'#+', body_title):
+					node = HeadingNode(len(m.group(1)), body_title, raw, line_no)
+					while stack and stack[-1].level >= node.level:
+						stack.pop()
+					(stack[-1].children if stack else roots).append(node)
+					stack.append(node)
 			elif stack:
 				stack[-1].body_lines.append(raw)
 		return roots

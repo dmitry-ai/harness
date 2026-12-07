@@ -47,7 +47,8 @@ class ParadigmInvariantSpecification:
 	__LIST_ITEM_RE = re.compile(r'^ {0,2}(?:[-*+]|\d+[.)])\s+(.+)$')
 	__MATRIX_HEAD_RE = re.compile(r'(?i)^(?:architectural\s+)?paradigm\s+matrix\b|^alternative\s+paradigms\b|^\u043c\u0430\u0442\u0440\u0438\u0446\u0430\s+(?:\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u043d\u044b\u0445\s+)?\u043f\u0430\u0440\u0430\u0434\u0438\u0433\u043c|^\u0430\u043b\u044c\u0442\u0435\u0440\u043d\u0430\u0442\u0438\u0432\u043d\u044b\u0435\s+\u043f\u0430\u0440\u0430\u0434\u0438\u0433\u043c\u044b')
 	__NA_MARKER_RE = re.compile(r'(?i)\b(?:not_applicable|not\s+applicable|n/a|\u043d\u0435\u043f\u0440\u0438\u043c\u0435\u043d\u0438\u043c\u043e)\b')
-	__SUB_HEAD_RE = re.compile(r'^#{3,6}\s+(.+?)\s*$')
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	__SUB_HEAD_RE = re.compile(r'^#{2,6}\s+(.+?)\s*$')
 	# @used-by :meth:`ParadigmInvariantSpecification.__validate_matrix()`
 	@classmethod
 	def __classify_alternative(cls, item: str) -> tuple[str | None, str | None]:
@@ -92,10 +93,12 @@ class ParadigmInvariantSpecification:
 		if not blocks:
 			blocks = cls.__split_blocks(lines, cls.__LIST_ITEM_RE)
 		return blocks
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`ParadigmInvariantSpecification.evaluate()`
 	# @used-by :meth:`ParadigmInvariantSpecification.is_required()`
 	@classmethod
 	def __extract_section(cls, clean: str, head_re: re.Pattern[str]) -> str:
+		from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
 		lines = clean.splitlines()
 		buf: list[str] = []
 		cap_lvl: int | None = None
@@ -105,7 +108,7 @@ class ParadigmInvariantSpecification:
 				lvl = len(m.group(1))
 				if None is not cap_lvl and lvl <= cap_lvl:
 					break
-				if None is cap_lvl and head_re.search(m.group(2).strip()):
+				if None is cap_lvl and head_re.search(HeadingNumberingSpecification.strip_heading_prefix(m.group(2).strip())[1]):
 					cap_lvl = lvl
 					continue
 			if None is not cap_lvl:
@@ -192,6 +195,7 @@ class ParadigmInvariantSpecification:
 			errs.append(f'DEGENERATE_PARADIGM_MATRIX: ## Paradigm Matrix requires >= {cls.MIN_BOUNDARY_CLASSES} distinct taxonomic boundary classes (found {len(classes)}: {sorted(classes)})')
 		return (errs, sorted(classes), len(alts))
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
+	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_01_paradigm_matrix_taxonomic_orthogonality_invariants_and_scoped_activation()`
 	@classmethod
 	def evaluate(cls, kind: str, spec_text: str | None, *, target_rels: Sequence[str]=(), declared_participants: Sequence[str]=(), repo: Path | None=None, workspace_root: Path | None=None, strict: bool | None=None) -> dict[str, Any]:
