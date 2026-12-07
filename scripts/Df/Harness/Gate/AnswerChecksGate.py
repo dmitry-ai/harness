@@ -31,6 +31,8 @@ class AnswerChecksGate:
 			'causal_probability': not ctx['prob_errs'], 'code_lifecycle': bool(ctx['lifecycle_chk'].get('verified', True)),
 			'compaction': bool(ctx['comp_chk'].get('verified', True) and (not ctx['evicted_cited'])), 'delegation': bool(ctx['del_chk'].get('verified', True) and (not ctx['del_chk'].get('aa_partial_read_violations'))),
 			'doc4': not ctx['doc4_errs'], 'exec5': bool(ctx['exec5_chk'].get('verified', True)),
+			# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+			'heading_numbering': bool((ctx.get('heading_numbering_chk') or {}).get('verified', True)),
 			'hook_crash': bool((ctx.get('hook_crash_chk') or {}).get('verified', True)), 'http_fetch': bool(ctx['http_chk'].get('verified', True)),
 			'issue_first': bool(ctx['issue_first_chk'].get('verified', True)), 'language_and_stub': not ctx['lang_errs'],
 			# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
@@ -73,6 +75,18 @@ class AnswerChecksGate:
 			cmds = [cmd for item in chk.get('violations') or [] for cmd in item.get('commands', [])]
 			r = ['EXEC-5 violation in active turn (git read command without --no-optional-locks; run recover-turn-violation): ' + '; '.join(cmds)]
 		return r
+	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+	# @used-by :meth:`AnswerChecksGate.run()`
+	@staticmethod
+	def __heading_numbering_messages(ctx: dict) -> list[str]:
+		chk = ctx.get('heading_numbering_chk')
+		if None is chk and None is not ctx.get('response'):
+			from Df.Harness.Grounding.HeadingNumberingEvaluator import HeadingNumberingEvaluator
+			chk = HeadingNumberingEvaluator(ctx.get('response')).evaluate()
+			ctx['heading_numbering_chk'] = chk
+			if isinstance(ctx.get('value'), dict):
+				ctx['value']['heading_numbering_check'] = chk
+		return [] if (chk or {}).get('verified', True) else list((chk or {}).get('violations') or [])
 	# @used-by :meth:`AnswerChecksGate.run()`
 	@staticmethod
 	def __hook_crash_messages(ctx: dict) -> list[str]:
@@ -175,6 +189,8 @@ class AnswerChecksGate:
 		return [] if (chk or {}).get('verified', True) else [str(chk.get('detail') or 'EXEC-2 / VERIFY-4 verification_observability_check: unresolved shadow-replay failure in active turn')]
 	ANSWER_GATES = (
 		('doc4', 'response.doc4', lambda c: list(c['doc4_errs'])),
+		# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+		('heading_numbering', 'response.heading_numbering', __heading_numbering_messages),
 		('links', 'response.links', lambda c: list(c['link_errs'])),
 		('causal_probability', 'response.doc2', lambda c: list(c['prob_errs'])),
 		('source_grounding', 'response.grounding', lambda c: list(c['source_errs'])),
@@ -202,6 +218,7 @@ class AnswerChecksGate:
 	# @used-by :func:`agent_tools.gates.answer_checks.run_answer_gates()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
+	# @used-by :meth:`test_heading_numbering_gates.HeadingNumberingGatesTests.test_02_answer_gate_stop_gate_and_policy_wiring()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_04_answer_checks_gate_defers_deferrable_honors_prepared_sha_and_blocks_non_waivable()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_11_r1_header_body_sha_binding_and_stale_diagnostics_cleanup()`
@@ -213,6 +230,7 @@ class AnswerChecksGate:
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__delegation_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__evicted_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__exec5_messages()`
+	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__heading_numbering_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__hook_crash_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__http_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__lifecycle_messages()`

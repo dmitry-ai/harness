@@ -10,8 +10,9 @@ from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
 # @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
 # @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.run()`
 class GateEnforcementPolicy:
+	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 	DEFERRABLE_ANSWER_GATES = frozenset({
-		'aa_partial_read', 'addon_observability', 'arch_audit', 'architecture', 'causal_probability', 'code_lifecycle', 'compaction', 'delegation', 'doc4', 'evicted_citations', 'exec5', 'hook_crash', 'http_fetch', 'issue_first', 'links', 'problem_report', 'scope_deferral', 'source_grounding', 'tdd', 'verification_observability',
+		'aa_partial_read', 'addon_observability', 'arch_audit', 'architecture', 'causal_probability', 'code_lifecycle', 'compaction', 'delegation', 'doc4', 'evicted_citations', 'exec5', 'heading_numbering', 'hook_crash', 'http_fetch', 'issue_first', 'links', 'problem_report', 'scope_deferral', 'source_grounding', 'tdd', 'verification_observability',
 	})
 	DEFERRABLE_HOOK_GATES = frozenset({'markdown_slop'})
 	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
@@ -91,6 +92,7 @@ class GateEnforcementPolicy:
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._fail_gate()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.run()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
+	# @used-by :meth:`test_heading_numbering_gates.HeadingNumberingGatesTests.test_02_answer_gate_stop_gate_and_policy_wiring()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_01_policy_classification_invariants_and_fail_closed_defaults()`
 	@staticmethod
 	def can_defer_answer_gate(gate_name: str | None) -> bool:

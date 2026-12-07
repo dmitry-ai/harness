@@ -39,12 +39,12 @@ def _block_en(header: str, tag: str, issue_url: str | None, desc: str, src_link:
 		f'## 1. Problem Description ({tag})\n\n'
 		f'{desc}  \n\n'
 		f'## 2. Root Cause Analysis ({tag})\n\n'
-		f'### H-{tag}-1. Primary mechanism\n'
+		f'### 2.1. H-{tag}-1. Primary mechanism\n'
 		f'- Essence: Direct defect confirmed in [source](<{src_link}>).  \n'
 		'- Arguments for: Reproduced verbatim in observed logs.  \n'
 		'- Arguments against: Secondary timing noise remains minor.  \n'
 		'- Plausibility: 90% based on direct reproduction.  \n\n'
-		f'### H-{tag}-2. Alternative environmental factor\n'
+		f'### 2.2. H-{tag}-2. Alternative environmental factor\n'
 		f'- Essence: External host interference noted in [source](<{src_link}>).  \n'
 		'- Arguments for: Host timeout is visible externally.  \n'
 		'- Arguments against: Direct local run reproduces without host noise.  \n'
@@ -52,12 +52,12 @@ def _block_en(header: str, tag: str, issue_url: str | None, desc: str, src_link:
 		f'## 3. Source Project Attribution ({tag})\n\n'
 		'The architectural owner is Harness (`dmitry-ai/harness`).  \n\n'
 		f'## 4. Permanent Systemic Solutions ({tag})\n\n'
-		f'### M-{tag}-1. Systemic guardrail\n'
+		f'### 4.1. M-{tag}-1. Systemic guardrail\n'
 		f'{m1_text}'
 		'- Arguments for: Eliminates the defect permanently at its source.  \n'
 		'- Arguments against: Requires dedicated regression tests.  \n'
 		'- Score: 95% for systemic elimination.  \n\n'
-		f'### M-{tag}-2. Manual workaround\n'
+		f'### 4.2. M-{tag}-2. Manual workaround\n'
 		'- Essence: Document a checklist reminder for operators.  \n'
 		'- Arguments for: Zero code changes required.  \n'
 		'- Arguments against: Fails silently under pressure.  \n'
@@ -82,48 +82,49 @@ def _block_ru(header: str, tag: str, issue_url: str | None, desc: str, src_link:
 		f'## 1. Описание проблемы ({tag})\n\n'
 		f'{desc}  \n\n'
 		f'## 2. Анализ первопричин ({tag})\n\n'
-		f'### H-{tag}-1. Основная причина\n'
+		f'### 2.1. H-{tag}-1. Основная причина\n'
 		f'- Суть: Прямое подтверждение в [артефакте](<{src_link}>).  \n'
 		'- Доводы за: Воспроизведено дословно по логам и коду.  \n'
 		'- Доводы против: Вторичные факторы среды дают малый вклад.  \n'
 		'- Оценка правдоподобия: 92% по прямому воспроизведению.  \n\n'
-		f'### H-{tag}-2. Альтернативная версия\n'
+		f'### 2.2. H-{tag}-2. Альтернативная версия\n'
 		f'- Суть: Внешнее вмешательство по [артефакту](<{src_link}>).  \n'
 		'- Доводы за: Внешний симптом совпадает с ошибкой хоста.  \n'
 		'- Доводы против: Изолированный локальный прогон повторяет сбой.  \n'
-		'- Оценка правдоподобия: 10% по контрольному прогону.  \n\n'
+		'- Оценка правдоподобности: 10% по контрольному прогону.  \n\n'
 		f'## 3. Атрибуция исходного проекта ({tag})\n\n'
 		'Архитектурный владелец — базовый проект Harness (`dmitry-ai/harness`).  \n\n'
 		f'## 4. Постоянные системные решения ({tag})\n\n'
-		f'### M-{tag}-1. Системное исправление\n'
+		f'### 4.1. M-{tag}-1. Системное исправление\n'
 		f'{m1_text}'
 		'- Доводы за: Устраняет первопричину навсегда без костылей.  \n'
 		'- Доводы против: Требует отдельных регрессионных тестов.  \n'
 		'- Оценка эксперта: 95% по критерию системной надёжности.  \n\n'
-		f'### M-{tag}-2. Ручной обход\n'
+		f'### 4.2. M-{tag}-2. Ручной обход\n'
 		'- Суть: Полагаться на ручную проверку перед завершением хода.  \n'
 		'- Доводы за: Не требует правок кода.  \n'
 		'- Доводы против: Не защищает от повторения ошибки.  \n'
 		'- Оценка эксперта: 20% по критерию системной надёжности.  \n'
 	)
+# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 # @used-by :meth:`DfAnalysisCompanionTracksTests.test_four_separate_problem_analyses_validated_independently_ru_and_en()`
 # @used-by :meth:`test_doc5_context_trigger.Doc5ContextTriggerTests.test_active_turn_cli_failure_plus_new_parent_issue_forces_doc5_four_tracks()`
 def _four_track_en(src_link: str, *, m1_primary: str='') -> str:
 	parts = [
-		_block_en('Analysis 1: Hook timeout failure', '1', 'https://github.com/dmitry-ai/harness/issues/245', 'PreToolUse timed out with verbatim error: `exit status 1, stderr: `. ', src_link, m1_body=m1_primary),
-		_block_en('Analysis 2: Culprit and provenance attribution', '2', 'https://github.com/dmitry-ai/harness/issues/246', 'Agent A6 promoted commit `7ee1e54` and ignored verbatim `JSON hook failed` errors.', src_link),
-		_block_en('Analysis 3: Test and verification escape', '3', 'https://github.com/dmitry-ai/harness/issues/247', 'Full suite reported `Ran 1180 tests ... OK` while omitting multi-commit subprocess budgets.', src_link),
-		_block_en('Analysis 4: Journal and reporting integrity', '4', 'https://github.com/dmitry-ai/harness/issues/248', 'Agent output bypassed Journal `ꙮ` (`FILE-3`) after `Stop hook blocked termination` fell open.', src_link),
+		_block_en('I. Analysis 1: Hook timeout failure', '1', 'https://github.com/dmitry-ai/harness/issues/245', 'PreToolUse timed out with verbatim error: `exit status 1, stderr: `. ', src_link, m1_body=m1_primary),
+		_block_en('II. Analysis 2: Culprit and provenance attribution', '2', 'https://github.com/dmitry-ai/harness/issues/246', 'Agent A6 promoted commit `7ee1e54` and ignored verbatim `JSON hook failed` errors.', src_link),
+		_block_en('III. Analysis 3: Test and verification escape', '3', 'https://github.com/dmitry-ai/harness/issues/247', 'Full suite reported `Ran 1180 tests ... OK` while omitting multi-commit subprocess budgets.', src_link),
+		_block_en('IV. Analysis 4: Journal and reporting integrity', '4', 'https://github.com/dmitry-ai/harness/issues/248', 'Agent output bypassed Journal `ꙮ` (`FILE-3`) after `Stop hook blocked termination` fell open.', src_link),
 	]
 	return '\n---\n\n'.join(parts)
 # @used-by :meth:`DfAnalysisCompanionTracksTests.test_four_separate_problem_analyses_validated_independently_ru_and_en()`
 # @used-by :meth:`DfAnalysisCompanionTracksTests.test_scatter_banner_enforced_in_earlier_problem_blocks()`
 def _four_track_ru(src_link: str, *, m1_primary: str='') -> str:
 	parts = [
-		_block_ru('Разбор задачи §1: падение хука при выполнении хода', '1', 'https://github.com/dmitry-ai/harness/issues/245', 'Хук завершился с дословной ошибкой: «JSON hook failed: exit status 1».', src_link, m1_body=m1_primary),
-		_block_ru('Разбор задачи §2: кто конкретно сломал работу агенту §1', '2', 'https://github.com/dmitry-ai/harness/issues/246', 'Агент A6 активировал снимок `7ee1e54` и проигнорировал три падения «exit status 1».', src_link),
-		_block_ru('Разбор задачи §3: почему тесты не помешали виновнику §2', '3', 'https://github.com/dmitry-ai/harness/issues/247', 'Прогон выдал «Ran 1180 tests ... OK», но не проверял бюджет `subprocess.run`.', src_link),
-		_block_ru('Разбор задачи §4: обход Журнала ꙮ и контур отчётности', '4', 'https://github.com/dmitry-ai/harness/issues/248', 'После «Stop hook blocked termination» отчёт ушёл в UI в обход Журнала `ꙮ` (`FILE-3`).', src_link),
+		_block_ru('\U0001d678. Разбор задачи §1: падение хука при выполнении хода', '1', 'https://github.com/dmitry-ai/harness/issues/245', 'Хук завершился с дословной ошибкой: «JSON hook failed: exit status 1».', src_link, m1_body=m1_primary),
+		_block_ru('\U0001d678\U0001d678. Разбор задачи §2: кто конкретно сломал работу агенту §1', '2', 'https://github.com/dmitry-ai/harness/issues/246', 'Агент A6 активировал снимок `7ee1e54` и проигнорировал три падения «exit status 1».', src_link),
+		_block_ru('\U0001d678\U0001d678\U0001d678. Разбор задачи §3: почему тесты не помешали виновнику §2', '3', 'https://github.com/dmitry-ai/harness/issues/247', 'Прогон выдал «Ran 1180 tests ... OK», но не проверял бюджет `subprocess.run`.', src_link),
+		_block_ru('\U0001d678\U0001d685. Разбор задачи §4: обход Журнала ꙮ и контур отчётности', '4', 'https://github.com/dmitry-ai/harness/issues/248', 'После «Stop hook blocked termination» отчёт ушёл в UI в обход Журнала `ꙮ` (`FILE-3`).', src_link),
 	]
 	return '\n---\n\n'.join(parts)
 # 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
@@ -197,8 +198,9 @@ class DfAnalysisCompanionTracksTests(unittest.TestCase):
 	def test_general_mode_and_non_problem_responses_unaffected(self) -> None:
 		self.assertEqual([], df_analysis.validate_df_analysis('Задача выполнена успешно.  \n', requests=[{'text': 'Fix typo'}], mode='auto'))
 		general = (
-			'## H-1. Cache staleness\n- Essence: see [doc](https://example.com/a#s).  \n- Arguments for: TTL missed.  \n- Arguments against: cold run lags.  \n- Plausibility: 65%.  \n\n'
-			'## H-2. Lock wait\n- Essence: see [doc](https://example.com/b#s).  \n- Arguments for: spikes under load.  \n- Arguments against: single run lags.  \n- Plausibility: 55%.  \n'
+			'# 1. Analysis\n\n'
+			'## 1.1. H-1. Cache staleness\n- Essence: see [doc](https://example.com/a#s).  \n- Arguments for: TTL missed.  \n- Arguments against: cold run lags.  \n- Plausibility: 65%.  \n\n'
+			'## 1.2. H-2. Lock wait\n- Essence: see [doc](https://example.com/b#s).  \n- Arguments for: spikes under load.  \n- Arguments against: single run lags.  \n- Plausibility: 55%.  \n'
 		)
 		self.assertEqual([], df_analysis.validate_df_analysis(general, requests=[{'text': '/df-analysis Compare options'}], mode='auto'))
 	# @used-by :mod:`unittest`

@@ -6,10 +6,14 @@ from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingS
 from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
 from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
 class HeadingNumberingEvaluator:
+	# @used-by :func:`Df.Harness.lib.completion_commands._eval_heading_numbering()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__heading_numbering_messages()`
+	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_heading_numbering()`
 	# @used-by :meth:`HeadingNumberingEvaluator.check_runner()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_06_evaluator_strips_metadata_and_persists_runner_check()`
 	def __init__(self, response: str | None) -> None:
 		self.__response = response or ''
+	# @used-by :func:`Df.Harness.lib.blocked_report_ops._run_runner_audits()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_06_evaluator_strips_metadata_and_persists_runner_check()`
 	@staticmethod
 	def check_runner(runner: Any) -> None:
@@ -17,6 +21,9 @@ class HeadingNumberingEvaluator:
 		runner.value['heading_numbering_check'] = chk
 		if not chk['verified']:
 			runner._fail_gate('heading_numbering', '; '.join(chk['violations']))
+	# @used-by :func:`Df.Harness.lib.completion_commands._eval_heading_numbering()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__heading_numbering_messages()`
+	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_heading_numbering()`
 	# @used-by :meth:`HeadingNumberingEvaluator.check_runner()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_06_evaluator_strips_metadata_and_persists_runner_check()`
 	def evaluate(self) -> dict[str, Any]:

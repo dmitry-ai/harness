@@ -19,7 +19,8 @@ import check_markdown_slop
 # https://github.com/dmitry-ai/harness/issues/249
 # 2026-11-26 "Ban file:/// links for GitHub repositories and ground tagged GitHub URLs": https://github.com/dmitry-ai/harness/issues/264
 # 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
-_VALID_PROBLEM_RU = """# Разбор задачи §1: пропуск таблиц Markdown
+# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+_VALID_PROBLEM_RU = """# 𝙸. Разбор задачи §1: пропуск таблиц Markdown
 
 ## 0. Мета-данные проблемы
 
@@ -40,14 +41,14 @@ _VALID_PROBLEM_RU = """# Разбор задачи §1: пропуск табл�
 
 ## 2. Причины проблемы
 
-### H-1. Пропуск строк с `|` в `scan_doc4_sentence_issues`
+### 2.1. H-1. Пропуск строк с `|` в `scan_doc4_sentence_issues`
 
 - Суть: обработчик [hook_runtime.py](https://example.com/harness/hook_runtime.py#L22) исключает строки, начинающиеся с `|`.  
 - Доводы за: дословное условие `not stripped.startswith(('#', '|', '---', '===', '>'))` пропускает заголовки и разделители таблиц.  
 - Доводы против: отдельные пайпы в обычной прозе не являются таблицами и требуют проверки строки-разделителя.  
 - Оценка правдоподобности: 90%.  
 
-### H-2. Отсутствие проверки таблиц в `answer-prepare`
+### 2.2. H-2. Отсутствие проверки таблиц в `answer-prepare`
 
 - Суть: исполнитель [completion.py](https://example.com/harness/completion.py#L321) не вызывает проверку таблиц `DOC-4`.  
 - Доводы за: `AnswerPreparationRunner.run()` вызывает только `response_source_and_kb_issues`, а не `markdown_slop_issues`.  
@@ -60,14 +61,14 @@ _VALID_PROBLEM_RU = """# Разбор задачи §1: пропуск табл�
 
 ## 4. Устранение проблемы
 
-### M-1. Единый детектор GFM-таблиц в `df_analysis.py` и подключение ко всем шлюзам
+### 4.1. M-1. Единый детектор GFM-таблиц в `df_analysis.py` и подключение ко всем шлюзам
 
 - Суть: реализовать проверку пары «строка заголовка + разделитель `| --- |`» вне code fences и подключить её к `hook_runtime.py`, `issues/linter.py` и `response_grounding.py`.  
 - Доводы за: единая точка правды без дублирования и нулевые ложные срабатывания на одиночных `|` в прозе.  
 - Доводы против: требует обновления нескольких точек интеграции и отдельных тестов.  
 - Оценка: 95%.  
 
-### M-2. Проверка только в `PreToolUse`-хуке `check_markdown_slop.py`
+### 4.2. M-2. Проверка только в `PreToolUse`-хуке `check_markdown_slop.py`
 
 - Суть: добавить регулярное выражение для таблиц только внутри `check_markdown_slop.py`.  
 - Доводы за: минимальный объём правок в одном файле.  
@@ -76,7 +77,7 @@ _VALID_PROBLEM_RU = """# Разбор задачи §1: пропуск табл�
 
 ---
 
-# Разбор задачи §2: кто конкретно внёс дефект пропуска таблиц
+# 𝙸𝙸. Разбор задачи §2: кто конкретно внёс дефект пропуска таблиц
 
 ## 0. Мета-данные проблемы (§2)
 
@@ -97,14 +98,14 @@ _VALID_PROBLEM_RU = """# Разбор задачи §1: пропуск табл�
 
 ## 2. Причины проблемы (§2)
 
-### H-2-1. Упрощённый фильтр строк в коммите первичного автора
+### 2.1. H-2-1. Упрощённый фильтр строк в коммите первичного автора
 
 - Суть: автор коммита в [hook_runtime.py](https://example.com/harness/hook_runtime.py#L22) исключил строки с `|` целиком.  
 - Доводы за: строка присутствует напрямую в исходном файле.  
 - Доводы против: могла преследоваться цель избежать ложных срабатываний на prose-пайпах.  
 - Оценка правдоподобности: 90%.  
 
-### H-2-2. Отсутствие ревью-гейта на инварианты `DOC-4`
+### 2.2. H-2-2. Отсутствие ревью-гейта на инварианты `DOC-4`
 
 - Суть: при приёмке в [completion.py](https://example.com/harness/completion.py#L321) не требовалась проверка таблиц.  
 - Доводы за: валидатор вызывался не на всех шлюзах.  
@@ -117,14 +118,14 @@ _VALID_PROBLEM_RU = """# Разбор задачи §1: пропуск табл�
 
 ## 4. Устранение проблемы (§2)
 
-### M-2-1. Единый гейт проверки `DOC-4` при приземлении
+### 4.1. M-2-1. Единый гейт проверки `DOC-4` при приземлении
 
 - Суть: проверять инварианты `DOC-4` на уровне общего валидатора и pre-commit.  
 - Доводы за: блокирует регрессию любого автора до слияния в `main`.  
 - Доводы против: добавляет миллисекунды на проверку Markdown.  
 - Оценка: 95%.  
 
-### M-2-2. Ручной аудит коммитов
+### 4.2. M-2-2. Ручной аудит коммитов
 
 - Суть: проверять правки `hook_runtime.py` вручную.  
 - Доводы за: не требует кода.  
@@ -133,7 +134,7 @@ _VALID_PROBLEM_RU = """# Разбор задачи §1: пропуск табл�
 
 ---
 
-# Разбор задачи §3: почему тесты не помешали виновнику §2
+# 𝙸𝙸𝙸. Разбор задачи §3: почему тесты не помешали виновнику §2
 
 ## 0. Мета-данные проблемы (§3)
 
@@ -154,14 +155,14 @@ _VALID_PROBLEM_RU = """# Разбор задачи §1: пропуск табл�
 
 ## 2. Причины проблемы (§3)
 
-### H-3-1. Отсутствие негативной фикстуры с GFM-таблицей
+### 2.1. H-3-1. Отсутствие негативной фикстуры с GFM-таблицей
 
 - Суть: в тестах [hook_runtime.py](https://example.com/harness/hook_runtime.py#L22) отсутствовал кейс с парой заголовка и разделителя `| --- |`.  
 - Доводы за: тесты проверяли только разрывы предложений, но не таблицы.  
 - Доводы против: часть проверок покрывала лишь `check_markdown_slop.py`.  
 - Оценка правдоподобности: 92%.  
 
-### H-3-2. Несвязанность тестов `PreToolUse` и `answer-prepare`
+### 2.2. H-3-2. Несвязанность тестов `PreToolUse` и `answer-prepare`
 
 - Суть: шлюз [completion.py](https://example.com/harness/completion.py#L321) тестировался отдельно от `hook_runtime.py`.  
 - Доводы за: интеграционного теста на все три шлюза не существовало.  
@@ -174,14 +175,14 @@ _VALID_PROBLEM_RU = """# Разбор задачи §1: пропуск табл�
 
 ## 4. Устранение проблемы (§3)
 
-### M-3-1. Сквозной регрессионный тест таблиц на всех шлюзах
+### 4.1. M-3-1. Сквозной регрессионный тест таблиц на всех шлюзах
 
 - Суть: добавить `test_df_analysis.py`, проверяющий блокировку таблиц в `hook_runtime`, `linter` и `answer-prepare`.  
 - Доводы за: детерминированно ловит любую регрессию и защищён `Test Ratchet`.  
 - Доводы против: требует поддержки фикстур.  
 - Оценка: 95%.  
 
-### M-3-2. Проверка только unit-тестом парсера
+### 4.2. M-3-2. Проверка только unit-тестом парсера
 
 - Суть: тестировать только функцию поиска строк таблицы без интеграции со шлюзами.  
 - Доводы за: проще написать.  
@@ -190,7 +191,7 @@ _VALID_PROBLEM_RU = """# Разбор задачи §1: пропуск табл�
 
 ---
 
-# Разбор задачи §4: аудит Журнала `ꙮ` и контура отчётности
+# 𝙸𝚅. Разбор задачи §4: аудит Журнала `ꙮ` и контура отчётности
 
 ## 0. Мета-данные проблемы (§4)
 
@@ -211,14 +212,14 @@ _VALID_PROBLEM_RU = """# Разбор задачи §1: пропуск табл�
 
 ## 2. Причины проблемы (§4)
 
-### H-4-1. Пропуск проверки таблиц внутри `answer-prepare`
+### 2.1. H-4-1. Пропуск проверки таблиц внутри `answer-prepare`
 
 - Суть: при записи в `ꙮ` шлюз [completion.py](https://example.com/harness/completion.py#L321) не отклонял таблицы.  
 - Доводы за: `ResponseEvidenceAuditor` не вызывал `analysis_gate_issues`.  
 - Доводы против: сам механизм записи пары в `ꙮ` и `Stop Gate` сработал штатно.  
 - Оценка правдоподобности: 90%.  
 
-### H-4-2. Отсутствие пост-проверки `Stop Gate` по `DOC-4`
+### 2.2. H-4-2. Отсутствие пост-проверки `Stop Gate` по `DOC-4`
 
 - Суть: `Stop Gate` опирается на `prepared` из [completion.py](https://example.com/harness/completion.py#L321) без повторного анализа контента.  
 - Доводы за: `Stop Gate` доверяет чеку `answer-prepare`.  
@@ -231,44 +232,44 @@ _VALID_PROBLEM_RU = """# Разбор задачи §1: пропуск табл�
 
 ## 4. Устранение проблемы (§4)
 
-### M-4-1. Подключить `analysis_gate_issues` прямо в `ResponseEvidenceAuditor`
+### 4.1. M-4-1. Подключить `analysis_gate_issues` прямо в `ResponseEvidenceAuditor`
 
 - Суть: запускать валидацию таблиц и `/df-analysis` до записи в `ꙮ` на каждом вызове `answer-check` и `answer-prepare`.  
 - Доводы за: не пропускает невалидные отчёты ни в чат, ни в `ꙮ`.  
 - Доводы против: требует поддержания актуальных фикстур в тестах.  
 - Оценка: 96%.  
 
-### M-4-2. Предупреждение без блокировки записи в `ꙮ`
+### 4.2. M-4-2. Предупреждение без блокировки записи в `ꙮ`
 
 - Суть: писать предупреждение в лог без отклонения `answer-prepare`.  
 - Доводы за: не блокирует публикацию.  
 - Доводы против: позволяет нарушениям `DOC-4` попадать в Журнал `ꙮ`.  
 - Оценка: 15%.  
 """
-_VALID_GENERAL_EN = """# Analysis
+_VALID_GENERAL_EN = """# 1. Analysis
 
-## H-1. Cache staleness
+## 1.1. H-1. Cache staleness
 
 - Essence: stale entries persist in [cache.py](https://example.com/cache#ttl).  
 - Arguments for: TTL is never checked on read.  
 - Arguments against: cold starts still reproduce the delay.  
 - Plausibility: 70%.  
 
-## H-2. Lock contention
+## 1.2. H-2. Lock contention
 
 - Essence: concurrent writes serialize on [storage.py](https://example.com/storage#lock).  
 - Arguments for: observed lock wait spikes under parallel tests.  
 - Arguments against: single-threaded repro still lags by 200 ms.  
 - Plausibility: 65%.  
 
-## M-1. Per-key sharded locks
+## 1.3. M-1. Per-key sharded locks
 
 - Essence: shard locks by normalized entity key.  
 - Arguments for: removes cross-entity blocking permanently.  
 - Arguments against: requires migrating existing lock directory cleanup.  
 - Score: 90%.  
 
-## M-2. Raise lock timeout
+## 1.4. M-2. Raise lock timeout
 
 - Essence: increase retry timeout to 60 seconds.  
 - Arguments for: trivial one-line change.  

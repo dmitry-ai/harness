@@ -22,7 +22,8 @@ class DfHarnessS11Wave2CCovGroundingTests(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def test_df_analysis_validator_general_and_section_lists(self) -> None:
-		resp = '## H-1\nCause [doc](https://example.com) arguments for: x; arguments against: y; 60%\n## H-2\nOther [doc](https://example.com) arguments for: a; arguments against: b; 40%\n## M-1\nFix arguments for: x; arguments against: y; 80%\n## M-2\nAlt arguments for: a; arguments against: b; 20%\n'
+		# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+		resp = '# 1. Analysis\n## 1.1. H-1\nCause [doc](https://example.com) arguments for: x; arguments against: y; 60%\n## 1.2. H-2\nOther [doc](https://example.com) arguments for: a; arguments against: b; 40%\n## 1.3. M-1\nFix arguments for: x; arguments against: y; 80%\n## 1.4. M-2\nAlt arguments for: a; arguments against: b; 20%\n'
 		self.assertEqual([], DfAnalysisValidator.analysis_gate_issues(resp, requests=['/df-analysis']))
 		parsed = dfh_parse_section_items('- H-1 alpha\n  extra\n- H-2 beta\n')
 		self.assertEqual(2, len(parsed))

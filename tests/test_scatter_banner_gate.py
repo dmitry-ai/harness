@@ -28,10 +28,12 @@ _M1_SCATTER_BODY = """**Суть**:
 
 **Оценка**: `20%` (критерий: чистота workspace).  
 """
+# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 # @used-by :func:`_make_two_method_doc()`
+# @used-by :meth:`ScatterBannerGateTests.test_does_not_false_positive_on_safe_methods_native_configs_or_prose()`
 # @used-by :mod:`test_scatter_banner_gate`
-def _make_m2_safe_body(transcript_uri: str='file:///C:/Users/dfedi/AppData/Roaming/Antigravity-A6/home/.gemini/antigravity/brain/abc/transcript_full.jsonl') -> str:
-	return f"""## M-2. Авто-изоляция внутри проекта (`install-global` -> `$HOME/.config/git/ignore`)
+def _make_m2_safe_body(transcript_uri: str='file:///C:/Users/dfedi/AppData/Roaming/Antigravity-A6/home/.gemini/antigravity/brain/abc/transcript_full.jsonl', *, prefix: str='# 2.') -> str:
+	return f"""{prefix} M-2. Авто-изоляция внутри проекта (`install-global` -> `$HOME/.config/git/ignore`)
 
 **Суть**:  
 Оставить `worktrees_dir` внутри рабочего пространства проекта (`ꘖ/data/worktrees`) и прописать паттерн в штатном `$HOME/.config/git/ignore`, не переносить файлы в `%LOCALAPPDATA%/harness`.  
@@ -48,7 +50,7 @@ _M2_SAFE_BODY = _make_m2_safe_body()
 # @used-by :meth:`ScatterBannerGateTests.test_analysis_check_and_answer_check_enforce_file6_banner()`
 # @used-by :meth:`ScatterBannerGateTests.test_banner_must_be_exact_uppercase_and_at_start_of_recommendation()`
 def _make_two_method_doc(m1_prefix: str='', *, transcript_uri: str | None=None) -> str:
-	head = '## M-1. Вынос `worktrees_dir` за пределы любых Git-рабочих деревьев во внешнее хранилище\n\n'
+	head = '# 1. M-1. Вынос `worktrees_dir` за пределы любых Git-рабочих деревьев во внешнее хранилище\n\n'
 	mid = f'{m1_prefix}\n\n' if m1_prefix else ''
 	m2_body = _make_m2_safe_body(transcript_uri) if None is not transcript_uri else _M2_SAFE_BODY
 	return head + mid + _M1_SCATTER_BODY + '\n' + m2_body
@@ -88,24 +90,24 @@ class ScatterBannerGateTests(unittest.TestCase):
 	def test_banner_must_be_exact_uppercase_and_at_start_of_recommendation(self) -> None:
 		lower_banner = f'```text\n{_BORDER}\n{_BANNER_LINE.lower()}\n{_BORDER}\n```'
 		short_border = f'```text\n{"*" * 10}\n{_BANNER_LINE}\n{"*" * 10}\n```'
-		buried = '## M-1. Вынос кэша в `%LOCALAPPDATA%/mytool`\n\n**Суть**:  \nХранить кэш в `%LOCALAPPDATA%/mytool`.  \n\n' + _FENCED_BANNER + '\n\n**Доводы за**:  \n- Быстро.  \n\n**Доводы против**:  \n- Мусор.  \n\n**Оценка**: `10%`.  \n\n' + _M2_SAFE_BODY
+		buried = '# 1. M-1. Вынос кэша в `%LOCALAPPDATA%/mytool`\n\n**Суть**:  \nХранить кэш в `%LOCALAPPDATA%/mytool`.  \n\n' + _FENCED_BANNER + '\n\n**Доводы за**:  \n- Быстро.  \n\n**Доводы против**:  \n- Мусор.  \n\n**Оценка**: `10%`.  \n\n' + _M2_SAFE_BODY
 		self.assertTrue(any('FILE-6' in e for e in statements.validate_df_analysis(_make_two_method_doc(lower_banner), mode='auto')))
 		self.assertTrue(any('FILE-6' in e for e in statements.validate_df_analysis(_make_two_method_doc(short_border), mode='auto')))
 		self.assertTrue(any('FILE-6' in e for e in statements.validate_df_analysis(buried, mode='auto')))
 		self.assertEqual([], statements.validate_df_analysis(_make_two_method_doc(_BARE_BANNER), mode='auto'))
 	# @used-by :mod:`unittest`
 	def test_detects_english_and_standalone_scattering_recommendations(self) -> None:
-		en_bad = '## M-1. Store build cache in `/tmp/harness-cache`\n\n- Essence: Move cache directories outside the workspace into `/tmp/harness-cache` or `../shared-cache`.  \n- Arguments for: avoids repo clutter.  \n- Arguments against: scatters files on disk.  \n- Score: 15%.  \n\n## M-2. Keep cache inside `.cache/`\n\n- Essence: Keep build cache under the project root.  \n- Arguments for: self-contained workspace.  \n- Arguments against: needs gitignore entry.  \n- Score: 90%.  \n'
+		en_bad = '# 1. M-1. Store build cache in `/tmp/harness-cache`\n\n- Essence: Move cache directories outside the workspace into `/tmp/harness-cache` or `../shared-cache`.  \n- Arguments for: avoids repo clutter.  \n- Arguments against: scatters files on disk.  \n- Score: 15%.  \n\n# 2. M-2. Keep cache inside `.cache/`\n\n- Essence: Keep build cache under the project root.  \n- Arguments for: self-contained workspace.  \n- Arguments against: needs gitignore entry.  \n- Score: 90%.  \n'
 		en_good = en_bad.replace('- Essence:', f'{_FENCED_BANNER}\n\n- Essence:', 1)
 		self.assertTrue(any('FILE-6' in e and 'M-1' in e for e in statements.validate_df_analysis(en_bad, mode='auto')))
 		self.assertEqual([], statements.validate_df_analysis(en_good, mode='auto'))
-		standalone_bad = '## Рекомендация\n\nПеренести временные логи проекта в `%APPDATA%\\my-agent\\logs`.  \n'
-		standalone_good = f'## Рекомендация\n\n{_FENCED_BANNER}\n\nПеренести временные логи проекта в `%APPDATA%\\my-agent\\logs`.  \n'
+		standalone_bad = '# 1. Рекомендация\n\nПеренести временные логи проекта в `%APPDATA%\\my-agent\\logs`.  \n'
+		standalone_good = f'# 1. Рекомендация\n\n{_FENCED_BANNER}\n\nПеренести временные логи проекта в `%APPDATA%\\my-agent\\logs`.  \n'
 		self.assertTrue(any('FILE-6' in e for e in statements.validate_df_analysis(standalone_bad, mode='auto')))
 		self.assertEqual([], statements.validate_df_analysis(standalone_good, mode='auto'))
 	# @used-by :mod:`unittest`
 	def test_does_not_false_positive_on_safe_methods_native_configs_or_prose(self) -> None:
-		safe_two = _M2_SAFE_BODY + '\n## M-3. Отделение реального профиля пользователя от `%USERPROFILE%` инстанса\n\n**Суть**:  \nЧитать `OS_USER_HOME` отдельно от переопределённого `%USERPROFILE%` и удалить устаревшую запись `~/.git-credentials`.  \n\n**Доводы за**:  \n- Устраняет сбой определения профиля.  \n\n**Доводы против**:  \n- Требует доп. тестов для `%APPDATA%`.  \n\n**Оценка**: `95%`.  \n'
+		safe_two = _make_m2_safe_body(prefix='# 1.') + '\n# 2. M-3. Отделение реального профиля пользователя от `%USERPROFILE%` инстанса\n\n**Суть**:  \nЧитать `OS_USER_HOME` отдельно от переопределённого `%USERPROFILE%` и удалить устаревшую запись `~/.git-credentials`.  \n\n**Доводы за**:  \n- Устраняет сбой определения профиля.  \n\n**Доводы против**:  \n- Требует доп. тестов для `%APPDATA%`.  \n\n**Оценка**: `95%`.  \n'
 		self.assertEqual([], statements.validate_df_analysis(safe_two, mode='auto'))
 		prose = 'Правило `FILE-6` запрещает без предупреждающей блямбы рекомендовать перенос файлов в `${LOCALAPPDATA}/harness/worktrees` или `/tmp/foo`.  \n'
 		self.assertEqual([], statements.validate_df_analysis(prose, mode='auto'))

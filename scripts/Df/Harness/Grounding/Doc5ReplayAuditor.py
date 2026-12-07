@@ -28,6 +28,9 @@ class Doc5ReplayAuditor:
 		'scripts/Df/Harness/Grounding/Doc5RequirementChecker.py',
 		'scripts/Df/Harness/Grounding/EvidenceBundleIngestor.py',
 		'scripts/Df/Harness/Grounding/HeadingNode.py',
+		# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+		'scripts/Df/Harness/Grounding/HeadingNumberingEvaluator.py',
+		'scripts/Df/Harness/Grounding/HeadingNumberingSpecification.py',
 		'scripts/Df/Harness/Grounding/HeadingTreeParser.py',
 		'scripts/Df/Harness/Grounding/LocalSourceAuditor.py',
 		'scripts/Df/Harness/Grounding/MixedTurnProblemSchema.py',

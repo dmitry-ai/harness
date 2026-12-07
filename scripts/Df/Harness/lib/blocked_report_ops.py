@@ -15,7 +15,8 @@ _HM_CLAIM_RE = re.compile(r'\b(?:H|M)-(?:[A-Za-z0-9]+-)*\d+\b')
 # 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 _JSON_FENCE_RE = re.compile(r'```json[ \t]*\r?\n([\s\S]*?)\r?\n```')
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
-_STAGE_TITLE_RE = re.compile(r'(?i)^(?:client\s+identification|client\s+concerns|possible\s+misconceptions|causes\s+of\s+the\s+problem|solution\s+methods|red\s+flags|\u0438\u0434\u0435\u043d\u0442\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f\s+\u043a\u043b\u0438\u0435\u043d\u0442\u0430|\u0447\u0442\u043e\s+\u0432\u043e\u043b\u043d\u0443\u0435\u0442|\u0432\u043e\u0437\u043c\u043e\u0436\u043d\u044b\u0435\s+\u0437\u0430\u0431\u043b\u0443\u0436\u0434\u0435\u043d\u0438\u044f|\u043f\u0440\u0438\u0447\u0438\u043d\u044b\s+\u043f\u0440\u043e\u0431\u043b\u0435\u043c\w*|\u043c\u0435\u0442\u043e\u0434\u044b\s+\u0440\u0435\u0448\u0435\u043d\u0438\u044f)\b')
+# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+_STAGE_HEADING_RE = re.compile(r'(?i)^(?:client\s+identification|client\s+concerns|possible\s+misconceptions|causes\s+of\s+the\s+problem|solution\s+methods|red\s+flags|\u0438\u0434\u0435\u043d\u0442\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f\s+\u043a\u043b\u0438\u0435\u043d\u0442\u0430|\u0447\u0442\u043e\s+\u0432\u043e\u043b\u043d\u0443\u0435\u0442|\u0432\u043e\u0437\u043c\u043e\u0436\u043d\u044b\u0435\s+\u0437\u0430\u0431\u043b\u0443\u0436\u0434\u0435\u043d\u0438\u044f|\u043f\u0440\u0438\u0447\u0438\u043d\u044b\s+\u043f\u0440\u043e\u0431\u043b\u0435\u043c\w*|\u043c\u0435\u0442\u043e\u0434\u044b\s+\u0440\u0435\u0448\u0435\u043d\u0438\u044f)\b')
 # @used-by :func:`_standard_workflow_errors()`
 def _authorize_workflow_errors(root_p: Path, pp: Any, wf_state: dict, wf_ids: set, wf_cov: set, is_fin: bool, substantive_hm: bool, requests_list: list, response: str, *, conversation_id: str | None=None) -> list[str]:
 	errs: list[str] = []
@@ -153,14 +154,18 @@ def _pending_workflow_ids(wf_state: dict, conversation_id: str | None, wf_identi
 	reqs = wf_state.get('requests') or []
 	return {req['id'] for req in reqs if not req.get('response_prepared') and (req.get('native_conversation_id') in (None, conversation_id) or req['id'] in wf_identifiers)}
 # 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
+# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 # @used-by :func:`dfh_evaluate_runner_code_hygiene()`
+# @used-by :meth:`test_heading_numbering_gates.HeadingNumberingGatesTests.test_03_completion_check_answer_and_runner_audits_enforce_headings()`
 def _run_runner_audits(runner: Any) -> None:
+	from Df.Harness.Grounding.HeadingNumberingEvaluator import HeadingNumberingEvaluator
 	from Df.Harness.Grounding.ProblemReportEvaluator import ProblemReportEvaluator
 	from agent_tools.arch.evaluator import check_runner_architecture
 	dfh_check_runner_hook_crashes(runner)
 	dfh_check_runner_addon_observability(runner)
 	dfh_check_runner_verification_observability(runner)
 	ProblemReportEvaluator.check_runner(runner)
+	HeadingNumberingEvaluator.check_runner(runner)
 	check_runner_architecture(runner)
 # 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 # @used-by :func:`_extract_doc5_issue_urls()`
@@ -237,7 +242,7 @@ def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, 
 # @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 def dfh_has_forbidden_stage_heading(response: str) -> bool:
 	from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
-	return HeadingNumberingSpecification.has_heading_title(response or '', _STAGE_TITLE_RE, max_level=3)
+	return HeadingNumberingSpecification.has_heading_title(response or '', _STAGE_HEADING_RE, max_level=3)
 # @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
 def dfh_evaluate_check_workflow_errors(root_p: Path, pp: Any, role: str, response: str, requests_list: list, turn_obj: dict, value_obj: dict, del_chk: dict, *, blocked_report: bool, journal_directory: Any, factual_kb_fn, is_deliv_fn, dir_fn) -> list[str]:

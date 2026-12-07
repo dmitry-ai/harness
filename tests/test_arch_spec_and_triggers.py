@@ -38,7 +38,8 @@ class ArchSpecAndTriggersTests(unittest.TestCase):
 	def test_answer_gates_enforce_architecture_pattern_specs(self) -> None:
 		from agent_tools.gates import run_answer_gates
 		base_ctx = _base_answer_ctx()
-		bad_resp = '## M-1. New modular pipeline\n\nCreate `scripts/agent_tools/router.py` with class `TaskRouter`, add a new `PreToolUse` gate in `gates/router.py`, and register CLI handlers in `cli_registry.py`.  \n'
+		# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+		bad_resp = '# 1. M-1. New modular pipeline\n\nCreate `scripts/agent_tools/router.py` with class `TaskRouter`, add a new `PreToolUse` gate in `gates/router.py`, and register CLI handlers in `cli_registry.py`.  \n'
 		issues_bad, checks_bad = run_answer_gates({**base_ctx, 'response': bad_resp})
 		self.assertFalse(checks_bad['architecture'])
 		self.assertIn('architecture', [it['gate_id'] for it in issues_bad])

@@ -14,6 +14,7 @@ _ROMAN_TITLED_RE = re.compile(r'^([^\s./]+)(?:/([^\s./]+))?\.\s+(\S.*)$')
 _ROMAN_VALS = (('M', 1000), ('CM', 900), ('D', 500), ('CD', 400), ('C', 100), ('XC', 90), ('L', 50), ('XL', 40), ('X', 10), ('IX', 9), ('V', 5), ('IV', 4), ('I', 1))
 _UNI_ROMAN_MAP = {'\u2160': 'I', '\u2161': 'II', '\u2162': 'III', '\u2163': 'IV', '\u2164': 'V', '\u2165': 'VI', '\u2166': 'VII', '\u2167': 'VIII', '\u2168': 'IX', '\u2169': 'X', '\u216a': 'XI', '\u216b': 'XII', '\u216c': 'L', '\u216d': 'C', '\u216e': 'D', '\u216f': 'M'}
 class HeadingNumberingSpecification:
+	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.evaluate()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_02_roman_part_grammar_and_annex_state_machine()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_03_arabic_decimal_grammar_and_non_match_boundaries()`
@@ -255,6 +256,7 @@ class HeadingNumberingSpecification:
 		cleaned = (title or '').strip()
 		tok = cls.parse_heading_token(cleaned)
 		return (tok['canonical_id'], tok['rest']) if None is not tok else (None, cleaned)
+	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 	# @used-by :meth:`HeadingNumberingSpecification.evaluate()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_02_roman_part_grammar_and_annex_state_machine()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_03_arabic_decimal_grammar_and_non_match_boundaries()`

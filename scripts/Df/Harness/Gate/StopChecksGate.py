@@ -4,6 +4,22 @@ from __future__ import annotations
 from pathlib import Path
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class StopChecksGate:
+	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+	# @used-by :meth:`StopChecksGate.__check_heading_numbering()`
+	@staticmethod
+	def __audit_prepared_heading_numbering(state: dict) -> list[str]:
+		prep = state.get('prepared')
+		raw_file = str(prep.get('response_file') or '').strip() if isinstance(prep, dict) else ''
+		r: list[str] = []
+		if raw_file:
+			rf = Path(raw_file)
+			if rf.is_file():
+				try:
+					from Df.Harness.Grounding.HeadingNumberingEvaluator import HeadingNumberingEvaluator
+					r = list(HeadingNumberingEvaluator(rf.read_text(encoding='utf-8', errors='replace')).evaluate().get('violations') or [])
+				except OSError:
+					r = []
+		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`StopChecksGate.__check_scatter_banner()`
 	@staticmethod
@@ -41,6 +57,17 @@ class StopChecksGate:
 			detail = '; '.join((str(v) for v in (clc.get('violations') or ()))) or 'code/issue or similar_projects parity lifecycle incomplete'
 			r = {'decision': 'continue', 'reason': f'EXEC-5 Stop Gate: {detail}. Resolve pending code/issue or similar_projects parity checks and re-run harness.py answer-prepare.'}
 		return r
+	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+	# @used-by :meth:`StopChecksGate.run()`
+	@staticmethod
+	def __check_heading_numbering(state: dict) -> dict | None:
+		hnc = state.get('heading_numbering_check') if isinstance(state.get('heading_numbering_check'), dict) else None
+		issues: list[str] = []
+		if None is hnc:
+			issues = StopChecksGate.__audit_prepared_heading_numbering(state)
+		elif False is hnc.get('verified'):
+			issues = [str(v) for v in hnc.get('violations', ())] or ['DOC-4 heading numbering verification failed']
+		return None if not issues else {'decision': 'continue', 'reason': f"DOC-4 / HEADING-NUMBERING Stop Gate: {'; '.join(issues)}. Fix section heading numbering and re-run harness.py answer-prepare."}
 	# @used-by :meth:`StopChecksGate.run()`
 	@staticmethod
 	def __check_issue_first(state: dict) -> dict | None:
@@ -123,6 +150,8 @@ class StopChecksGate:
 		(30, 'code_lifecycle', __check_code_lifecycle),
 		(35, 'arch_audit', __check_arch_audit),
 		(37, 'problem_report', __check_problem_report),
+		# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+		(38, 'heading_numbering', __check_heading_numbering),
 		(40, 'tdd', __check_tdd),
 	)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
@@ -134,6 +163,7 @@ class StopChecksGate:
 	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_04_lite_isolation_consent_and_post_turn_auto_expiration()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_v4_arch_audit_and_pipeline_parity()`
+	# @used-by :meth:`test_heading_numbering_gates.HeadingNumberingGatesTests.test_02_answer_gate_stop_gate_and_policy_wiring()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_06_stop_gate_handoff_reconciler_consume_and_next_turn_strict()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
@@ -142,6 +172,7 @@ class StopChecksGate:
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_arch_audit()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_code_lifecycle()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_heading_numbering()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_issue_first()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_prepared()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_problem_report()`

@@ -143,14 +143,15 @@ def dfh_mask_fenced_lines(text: str) -> list[tuple[int, str, bool]]:
 				out.append((idx, raw, False))
 	return out
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 # @used-by :func:`dfh_parse_explicit_items()`
 def _classify_explicit_heading(raw: str) -> tuple[str | None, str]:
 	from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
-	m_sub = _SUBHEAD_RE.match(raw)
-	if None is m_sub:
+	m_atx = _ATX_HEAD_RE.match(raw)
+	if None is m_atx:
 		r: tuple[str | None, str] = (None, '')
 	else:
-		title = _CLOSING_HASH_RE.sub('', m_sub.group(2).strip()).strip()
+		title = _CLOSING_HASH_RE.sub('', (m_atx.group(2) or '').strip()).strip()
 		body = HeadingNumberingSpecification.strip_heading_prefix(title)[1]
 		kind = 'hyp' if _HYP_TITLE_RE.match(body) else ('met' if _MET_TITLE_RE.match(body) else 'other')
 		r = (kind, title)
@@ -174,7 +175,7 @@ def dfh_parse_explicit_items(text: str) -> tuple[list[tuple[str, str]], list[tup
 		elif 'met' == kind:
 			mets.append((title, [raw]))
 			cur = mets[-1][1]
-		elif 'other' == kind or ((not fenced) and _ATX_HEAD_RE.match(raw)):
+		elif 'other' == kind:
 			cur = None
 		elif None is not cur:
 			cur.append(raw)

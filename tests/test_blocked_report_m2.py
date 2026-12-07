@@ -83,7 +83,8 @@ class BlockedReportM2Tests(ProjectCase):
 		self.assertFalse(chk_bad['valid'])
 		with self.assertRaisesRegex(ValueError, 'blocked-report'):
 			completion.prepare(self.project, bad_hm, self.cid, platform='antigravity', backend=self.backend, blocked_report=True)
-		bad_stage = '# 4. \u041f\u0440\u0438\u0447\u0438\u043d\u044b \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b\n\n\u041f\u043e\u0434\u0440\u043e\u0431\u043d\u044b\u0439 \u0440\u0430\u0437\u0431\u043e\u0440 \u0431\u0435\u0437 \u0440\u0435\u0446\u0435\u043d\u0437\u0438\u0438.\n'
+		# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+		bad_stage = '# 1. \u041f\u0440\u0438\u0447\u0438\u043d\u044b \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b\n\n\u041f\u043e\u0434\u0440\u043e\u0431\u043d\u044b\u0439 \u0440\u0430\u0437\u0431\u043e\u0440 \u0431\u0435\u0437 \u0440\u0435\u0446\u0435\u043d\u0437\u0438\u0438.\n'
 		with self.assertRaisesRegex(ValueError, 'blocked-report'):
 			completion.prepare(self.project, bad_stage, self.cid, platform='antigravity', backend=self.backend, blocked_report=True)
 if '__main__' == __name__:

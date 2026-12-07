@@ -133,7 +133,6 @@ class Regex(O):
 	# @used-by :func:`Df.Harness.lib.grounding_md._open_fence_info()`
 	# @used-by :func:`Df.Harness.lib.grounding_md._parse_list_items()`
 	# @used-by :func:`Df.Harness.lib.grounding_md.dfh_extract_top_sections()`
-	# @used-by :func:`Df.Harness.lib.grounding_md.dfh_parse_explicit_items()`
 	# @used-by :func:`Df.Harness.lib.grounding_md.dfh_parse_section_items()`
 	# @used-by :func:`Df.Harness.lib.hook_runtime_ops._scan_hook_line()`
 	# @used-by :func:`Df.Harness.lib.hook_runtime_ops._scan_workflow_line()`
