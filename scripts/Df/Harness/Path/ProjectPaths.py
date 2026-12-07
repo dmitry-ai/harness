@@ -429,6 +429,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 	# @used-by :meth:`Df.Harness.Workflow.AnswerRecorder.AnswerRecorder.__check_red_flags()`
 	# @used-by :meth:`Df.Harness.Workflow.HashCollector.HashCollector.kb_paths()`
+	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_03_response_auditor_auto_credits_verified_http_only_with_non_www_aliases()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
 	@property
 	def kb_dir(self) -> Path:
@@ -489,6 +490,7 @@ class ProjectPaths:
 	# @used-by :func:`check_stop_gate._ensure_scripts_on_path()`
 	# @used-by :func:`conftest.configure_test_environment()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationHtmlResolver.ObservationHtmlResolver.resolve()`
+	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.__should_include_url()`
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__prune_delivered_checkpoint_recovery()`
 	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`
 	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__rollback()`
@@ -662,6 +664,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_experiments`
 	# @used-by :mod:`test_explicit_chrome_profile`
 	# @used-by :mod:`test_explicit_profile_collectors_and_upwork`
+	# @used-by :mod:`test_external_spec_memento_and_kb_credit`
 	# @used-by :mod:`test_failfast_and_schedule_gate`
 	# @used-by :mod:`test_falsifier_and_schedule_subagent_gate_m8`
 	# @used-by :mod:`test_falsifier_default_send_message_and_schedule_m8`
@@ -853,6 +856,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 	# @used-by :meth:`Df.Harness.Workflow.WorkflowResumer.WorkflowResumer.__apply()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_grounding_ingestor_kb_membership_and_locale_fallback()`
+	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_03_response_auditor_auto_credits_verified_http_only_with_non_www_aliases()`
 	@property
 	def project_json(self) -> Path:
 		return Path(self.paths_str['project_json'])

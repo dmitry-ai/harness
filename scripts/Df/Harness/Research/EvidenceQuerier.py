@@ -5,19 +5,28 @@ from urllib.parse import urldefrag
 from Df.Harness.Research.EvidenceGrepper import EvidenceGrepper
 from Df.Harness.Research.Extractor import Extractor
 from Df.Harness.Research.ObservationBundleScanner import ObservationBundleScanner
+# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+from Df.Harness.Research.UserUrlPolicy import UserUrlPolicy
 import json
 import re
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class EvidenceQuerier:
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 	# @used-by :func:`agent_tools.research.evidence_query()`
+	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.hydrate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
-	def __init__(self, root, *, urls=None, include_anchors: bool=False, grep_pattern: str | None=None, context_lines: int=2, max_matches: int=20) -> None:
+	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_01_evidence_querier_exact_match_valid_only_and_bounded_excerpts()`
+	def __init__(self, root, *, urls=None, include_anchors: bool=False, grep_pattern: str | None=None, context_lines: int=2, max_matches: int=20, include_excerpts: bool=False, max_excerpt_chars: int=1500, exact_url_match: bool=False, valid_only: bool=False) -> None:
 		self.__root = root
 		self.__urls = urls
 		self.__include_anchors = include_anchors
 		self.__grep_pattern = grep_pattern
 		self.__context_lines = context_lines
 		self.__max_matches = max_matches
+		self.__include_excerpts = include_excerpts
+		self.__max_excerpt_chars = max(1, int(max_excerpt_chars))
+		self.__exact_url_match = exact_url_match
+		self.__valid_only = valid_only
 	# @used-by :meth:`EvidenceQuerier.__summarize_bundle()`
 	@staticmethod
 	def __attach_anchors(entry: dict, state: dict) -> None:
@@ -34,6 +43,46 @@ class EvidenceQuerier:
 			sa = [str(x) for x in (h.get('section_anchors') or ()) if x and str(x) not in state['ambiguous_anchors']]
 			sec_idx.append({'level': h.get('level'), 'heading': h.get('text'), 'anchor': f'#{sa[0]}' if sa else (f"#{h['anchor']}" if h.get('anchor') else None)})
 		entry['sections'] = sec_idx
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+	# @used-by :meth:`EvidenceQuerier.__summarize_bundle()`
+	def __attach_excerpt(self, entry: dict, obs_file: Path, data: dict, state: dict, raw_text: str) -> None:
+		eff_secs = self.__hydrated_sections(obs_file, data, state, raw_text)
+		frag = self.__query_fragment_for_entry(entry)
+		picked = ''
+		if frag and eff_secs:
+			for sec in eff_secs:
+				if str(sec.get('anchor') or '').lstrip('#').lower() == frag and str(sec.get('content') or '').strip():
+					picked = str(sec['content']).strip()
+					break
+		if not picked:
+			sec_texts = [str(s.get('content') or '').strip() for s in eff_secs if str(s.get('content') or '').strip()]
+			picked = '\n'.join(sec_texts) if sec_texts else (state['plain_text'] or raw_text or '')
+		entry['excerpt'] = ' '.join(picked.split())[:self.__max_excerpt_chars]
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+	# @used-by :meth:`EvidenceQuerier.__attach_excerpt()`
+	@staticmethod
+	def __hydrated_sections(obs_file: Path, data: dict, state: dict, raw_text: str) -> list[dict]:
+		eff_secs = list(state['sections'] or ())
+		resp_bin = obs_file.parent / 'response.bin'
+		if eff_secs and all(('content' not in s for s in eff_secs)) and resp_bin.is_file():
+			try:
+				live = Extractor(resp_bin.read_bytes(), data.get('content_type') or 'text/html', 'html', data.get('charset') or 'utf-8', status=data.get('status')).extract()
+				if isinstance(live.get('sections'), list):
+					eff_secs = live['sections']
+			except Exception:
+				pass
+		return eff_secs
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+	# @used-by :meth:`EvidenceQuerier.__attach_excerpt()`
+	def __query_fragment_for_entry(self, entry: dict) -> str:
+		ekeys = self.__url_keys(entry.get('url') or '') | self.__url_keys(entry.get('final_url') or '')
+		r = ''
+		for qu in self.__urls or ():
+			base, frag = urldefrag(str(qu or '').strip())
+			if frag and (self.__url_keys(base) & ekeys):
+				r = frag.lstrip('#').lower()
+				break
+		return r
 	# @used-by :meth:`EvidenceQuerier.__summarize_bundle()`
 	def __attach_grep(self, entry: dict, obs_file: Path, data: dict, state: dict, raw_text: str, blob_lines: list[str], has_lc: bool, rx: re.Pattern) -> None:
 		resp_bin = obs_file.parent / 'response.bin'
@@ -98,13 +147,31 @@ class EvidenceQuerier:
 		has_lc = bool(lc_nums)
 		gh_range = f'#LC{lc_nums[0]}..#LC{lc_nums[-1]}' if lc_nums else (f'#LC1..#LC{len(blob_lines)}' if blob_lines else None)
 		return (gh_range, has_lc)
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 	# @used-by :meth:`EvidenceQuerier.__select_entries()`
 	@classmethod
-	def __match_query_url(cls, qu: str, deduped: list[dict]) -> list[dict]:
+	def __match_query_url(cls, qu: str, deduped: list[dict], *, exact: bool=False) -> list[dict]:
 		q_norm = cls.__norm_url(qu).lower()
-		exact = [it for it in deduped if q_norm in {cls.__norm_url(it.get('url') or '').lower(), cls.__norm_url(it.get('final_url') or '').lower()}]
-		return exact or [it for it in deduped if q_norm in cls.__norm_url(it.get('url') or '').lower() or q_norm in cls.__norm_url(it.get('final_url') or '').lower()]
+		q_keys = cls.__url_keys(qu)
+		exact_hits = [it for it in deduped if (cls.__url_keys(it.get('url') or '') | cls.__url_keys(it.get('final_url') or '')) & q_keys]
+		if exact or exact_hits:
+			r = exact_hits
+		else:
+			r = [it for it in deduped if q_norm in cls.__norm_url(it.get('url') or '').lower() or q_norm in cls.__norm_url(it.get('final_url') or '').lower()]
+		return r
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 	# @used-by :meth:`EvidenceQuerier.__match_query_url()`
+	# @used-by :meth:`EvidenceQuerier.__query_fragment_for_entry()`
+	@classmethod
+	def __url_keys(cls, url: str) -> set[str]:
+		norm = cls.__norm_url(url).lower()
+		out = {norm} if norm else set()
+		alias = UserUrlPolicy.non_www_alias(norm) if norm else None
+		if alias:
+			out.add(alias.lower())
+		return out
+	# @used-by :meth:`EvidenceQuerier.__match_query_url()`
+	# @used-by :meth:`EvidenceQuerier.__url_keys()`
 	# @used-by :meth:`EvidenceQuerier.query()`
 	@staticmethod
 	def __norm_url(url: str) -> str:
@@ -118,7 +185,7 @@ class EvidenceQuerier:
 		else:
 			selected, seen_obs = ([], set())
 			for qu in query_urls:
-				matched = self.__match_query_url(qu, deduped)
+				matched = self.__match_query_url(qu, deduped, exact=self.__exact_url_match)
 				if not matched:
 					missing.append(qu)
 				else:
@@ -142,12 +209,16 @@ class EvidenceQuerier:
 			entry, has_lc = self.__build_entry(obs_file, kb_dir, data, state, blob_lines, valid_status)
 			if self.__include_anchors:
 				self.__attach_anchors(entry, state)
+			if self.__include_excerpts:
+				self.__attach_excerpt(entry, obs_file, data, state, raw_text)
 			if None is not rx:
 				self.__attach_grep(entry, obs_file, data, state, raw_text, blob_lines, has_lc, rx)
 			r = entry
 		return r
 	# @used-by :func:`agent_tools.research.evidence_query()`
+	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.hydrate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
+	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_01_evidence_querier_exact_match_valid_only_and_bounded_excerpts()`
 	def query(self) -> dict:
 		from agent_tools.path_registry import project_paths
 		pp = project_paths(self.__root, exact_root=True)
@@ -161,5 +232,6 @@ class EvidenceQuerier:
 				prev = best_by_url.get(key)
 				if None is prev or (bool(item.get('valid_for_citation')), str(item.get('observed_at') or '')) > (bool(prev.get('valid_for_citation')), str(prev.get('observed_at') or '')):
 					best_by_url[key] = item
-		selected, missing = self.__select_entries(list(best_by_url.values()), rx)
+		pool = [it for it in best_by_url.values() if it.get('valid_for_citation')] if self.__valid_only else list(best_by_url.values())
+		selected, missing = self.__select_entries(pool, rx)
 		return {'valid': not missing, 'observation_count': len(selected), 'missing_urls': missing, 'observations': selected}

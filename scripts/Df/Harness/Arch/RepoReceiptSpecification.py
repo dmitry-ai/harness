@@ -120,6 +120,7 @@ class RepoReceiptSpecification:
 	def issue_slug(issue_url: Any) -> str | None:
 		m = RepoReceiptSpecification.__ISSUE_SLUG_RE.match(str(issue_url or '').strip())
 		return m.group(1).lower() if None is not m else None
+	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.hydrate()`
 	# @used-by :meth:`RepoReceiptSpecification.load_scoped_index()`
 	@staticmethod
 	def repo_slug(repo: Path | None) -> str | None:

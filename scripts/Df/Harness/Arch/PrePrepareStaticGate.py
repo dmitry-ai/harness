@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any
 import ast
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
+# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+from Df.Harness.Arch.EvidenceMementoHydrator import EvidenceMementoHydrator
 from Df.Harness.Arch.ImpactManifestBuilder import ImpactManifestBuilder
 from Df.Harness.Arch.SpecValidator import SpecValidator
 # 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
@@ -103,6 +105,10 @@ class PrePrepareStaticGate:
 		allowed = art.get('allowed_cross_imports') or ()
 		if 'design' == kind and allowed:
 			out['allowed_cross_imports'] = list(allowed)
+		# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+		excerpts = art.get('external_spec_excerpts') or ()
+		if 'design' == kind and excerpts:
+			out['external_spec_excerpts'] = list(excerpts)
 		return out
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :meth:`PrePrepareStaticGate.validate()`
@@ -123,16 +129,20 @@ class PrePrepareStaticGate:
 		violations.extend(imp_errs)
 		return {'valid': not violations, 'violations': violations, 'impact_manifest': manifest}
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	@staticmethod
-	def prepare_artifacts(kind: str, *, spec_text: str | None, response_text: str | None, repo: Path | None, modules: dict[str, dict[str, Any]]) -> dict[str, Any]:
+	def prepare_artifacts(kind: str, *, spec_text: str | None, response_text: str | None, repo: Path | None, modules: dict[str, dict[str, Any]], root: Path | None=None) -> dict[str, Any]:
 		spec_src = spec_text if None is not spec_text else (response_text or '')
 		spec_res = SpecValidator().validate(spec_src, require_full_fields='response' != kind)
 		impact_manifest = PrePrepareStaticGate.validate(kind, spec_text=spec_text, repo=repo, target_rels=list(modules), spec_validation=spec_res)
+		spec_errs, excerpts = EvidenceMementoHydrator.hydrate(root, spec_text, repo=repo, kind=kind)
+		if spec_errs:
+			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(spec_errs))
 		cluster_cands = DeltaPinnedAudit.select_cluster_candidates(modules, spec_res['participants'])
 		audit_clusters = DeltaPinnedAudit.partition_clusters(cluster_cands, dependency_order=impact_manifest.get('dependency_order') or ())
 		allowed_imports = list(impact_manifest.get('allowed_cross_imports') or ())
-		return {'spec_validation': spec_res, 'impact_manifest': impact_manifest, 'allowed_cross_imports': allowed_imports, 'cluster_candidates': cluster_cands, 'audit_clusters': audit_clusters}
+		return {'spec_validation': spec_res, 'impact_manifest': impact_manifest, 'allowed_cross_imports': allowed_imports, 'external_spec_excerpts': excerpts, 'cluster_candidates': cluster_cands, 'audit_clusters': audit_clusters}
 	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`
 	@staticmethod
 	def validate(kind: str, *, spec_text: str | None=None, repo: Path | None=None, target_rels: Sequence[str]=(), spec_validation: dict[str, Any] | None=None) -> dict[str, Any]:

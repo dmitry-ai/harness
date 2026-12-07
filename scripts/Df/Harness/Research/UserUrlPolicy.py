@@ -161,6 +161,7 @@ class UserUrlPolicy:
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__expand_non_www_aliases()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__expand_client_url_aliases()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__record_kb_url()`
+	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__url_keys()`
 	@staticmethod
 	def non_www_alias(norm_url: str) -> str | None:
 		return UserUrlPolicy.strip_www(norm_url) if UserUrlPolicy.is_www_host(norm_url) else None

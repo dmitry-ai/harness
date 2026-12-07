@@ -26,6 +26,7 @@ class ResponseAuditor:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_evidence_bundle_ingestor_and_response_auditor()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_grounding_ingestor_kb_membership_and_locale_fallback()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
+	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_03_response_auditor_auto_credits_verified_http_only_with_non_www_aliases()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_ratchets_against_pre_turn_commit_not_in_turn_commit()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_broken_apex_keeps_www_and_blocks_false_alias()`
@@ -39,8 +40,8 @@ class ResponseAuditor:
 		self.authored_urls: list[str] = []
 		self.attributed_quotes: list[tuple[str, str]] = []
 		self.client_urls: set[str] = set()
-		self.observed_urls: set[str] = set()
-		self.observed_topics: set[tuple[str, str]] = set()
+		# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+		self.observed_urls, self.observed_topics, self.observed_http_urls, self.observed_http_topics = (set(), set(), set(), set())
 		self.observed_titles: dict[str, str] = {}
 		self.observed_topic_titles: dict[tuple[str, str], str] = {}
 		self.observed_anchors: dict[str, set[str]] = {}
@@ -88,7 +89,9 @@ class ResponseAuditor:
 			for u in dict.fromkeys(self.authored_urls):
 				nu = EvidenceBundleIngestor.norm_url(u)
 				tk = EvidenceBundleIngestor.discourse_topic_key(nu)
-				if nu not in kb_urls and (not tk or tk not in kb_topics):
+				# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+				in_http = nu in self.observed_http_urls or (bool(tk) and tk in self.observed_http_topics)
+				if (not in_http) and nu not in kb_urls and (not tk or tk not in kb_topics):
 					self.errors.append(f'KB-1 / KB-3: External URL in response is missing from \ua616/KB modules/Analysis.json (record verified sources in \ua616/KB before answer-prepare): {u}')
 	# @used-by :meth:`ResponseAuditor.__check_external_refs()`
 	def __check_link_observations(self) -> None:
@@ -331,6 +334,7 @@ class ResponseAuditor:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_evidence_bundle_ingestor_and_response_auditor()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_grounding_ingestor_kb_membership_and_locale_fallback()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
+	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_03_response_auditor_auto_credits_verified_http_only_with_non_www_aliases()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_ratchets_against_pre_turn_commit_not_in_turn_commit()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_broken_apex_keeps_www_and_blocks_false_alias()`

@@ -36,6 +36,8 @@ class EvidenceBundleIngestor:
 			if not alias or UserUrlPolicy.apex_host(nu) in failed:
 				continue
 			self.__auditor.observed_urls.add(alias)
+			if hasattr(self.__auditor, 'observed_http_urls') and nu in self.__auditor.observed_http_urls:
+				self.__auditor.observed_http_urls.add(alias)
 			if nu in self.__auditor.observed_titles:
 				self.__auditor.observed_titles.setdefault(alias, self.__auditor.observed_titles[nu])
 			if nu in self.__auditor.observed_anchors:
@@ -44,6 +46,7 @@ class EvidenceBundleIngestor:
 				self.__auditor.observed_texts.setdefault(alias, []).extend(self.__auditor.observed_texts[nu])
 		self.__expand_topic_aliases(failed)
 	# 2026-11-28 "Enforce non-www user URL policy with KB alias grounding": https://github.com/dmitry-ai/harness/issues/416
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 	# @used-by :meth:`EvidenceBundleIngestor.__expand_non_www_aliases()`
 	def __expand_topic_aliases(self, failed: set[str]) -> None:
 		for host, tid in list(self.__auditor.observed_topics):
@@ -52,6 +55,8 @@ class EvidenceBundleIngestor:
 				if apex not in failed:
 					atk = (apex, tid)
 					self.__auditor.observed_topics.add(atk)
+					if hasattr(self.__auditor, 'observed_http_topics') and (host, tid) in self.__auditor.observed_http_topics:
+						self.__auditor.observed_http_topics.add(atk)
 					if (host, tid) in self.__auditor.observed_topic_titles:
 						self.__auditor.observed_topic_titles.setdefault(atk, self.__auditor.observed_topic_titles[(host, tid)])
 	# @used-by :meth:`EvidenceBundleIngestor.ingest()`
@@ -95,7 +100,13 @@ class EvidenceBundleIngestor:
 			for u in bundle['urls']:
 				self.__auditor.invalid_observations.setdefault(self.norm_url(u), bundle['reason'])
 		else:
-			self.__record_valid_bundle(bundle)
+			self.__record_valid_bundle(bundle, is_http=self.__is_http_evidence_path(jfile))
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+	# @used-by :meth:`EvidenceBundleIngestor.__ingest_observation_bundle()`
+	@staticmethod
+	def __is_http_evidence_path(jfile: Path) -> bool:
+		parts = [p.lower() for p in jfile.parts]
+		return any(('evidence' == parts[i] and 'http' == parts[i + 1] for i in range(len(parts) - 1)))
 	# @used-by :meth:`EvidenceBundleIngestor.__ingest_json_observations()`
 	def __record_direct_payload(self, parsed: dict, default_host: str) -> None:
 		u = parsed.get('url') or parsed.get('html_url')
@@ -135,14 +146,17 @@ class EvidenceBundleIngestor:
 		for u in urls:
 			self.__auditor.observed_urls.add(u)
 			self.__auditor.observed_titles.setdefault(u, title)
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 	# @used-by :meth:`EvidenceBundleIngestor.__ingest_observation_bundle()`
-	def __record_valid_bundle(self, bundle: dict) -> None:
+	def __record_valid_bundle(self, bundle: dict, *, is_http: bool=False) -> None:
 		for u in bundle['urls']:
 			nu = self.norm_url(u)
 			self.__auditor.observed_urls.add(nu)
 			tk = self.discourse_topic_key(nu)
 			if tk:
 				self.__auditor.observed_topics.add(tk)
+			if is_http:
+				self.__record_http_credit(nu, tk)
 			for t in bundle['titles']:
 				self.__auditor.observed_titles.setdefault(nu, t)
 				if tk:
@@ -151,6 +165,13 @@ class EvidenceBundleIngestor:
 				self.__auditor.observed_anchors.setdefault(nu, set()).update(bundle['anchors'])
 			if bundle['texts']:
 				self.__auditor.observed_texts.setdefault(nu, []).extend(bundle['texts'])
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+	# @used-by :meth:`EvidenceBundleIngestor.__record_valid_bundle()`
+	def __record_http_credit(self, nu: str, tk: tuple[str, str] | None) -> None:
+		if hasattr(self.__auditor, 'observed_http_urls'):
+			self.__auditor.observed_http_urls.add(nu)
+		if tk and hasattr(self.__auditor, 'observed_http_topics'):
+			self.__auditor.observed_http_topics.add(tk)
 	# @used-by :func:`agent_tools.response_grounding._discourse_topic_key()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_kb_membership()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_link_observations()`
