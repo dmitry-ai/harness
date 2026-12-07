@@ -75,7 +75,6 @@ def dfh_extract_markdown_section_list(prose: str, marker_re: re.Pattern[str]) ->
 				sections[-1].append(line)
 	return ['\n'.join(chunk) for chunk in sections]
 # 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.classify_markdown()`
 # @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__extract_diagnostic_sections()`
 def dfh_extract_markdown_sections(prose: str, marker_re: re.Pattern[str]) -> str:
 	return '\n'.join(dfh_extract_markdown_section_list(prose, marker_re))

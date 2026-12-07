@@ -11,6 +11,8 @@ from Df.Harness.Arch.ImpactManifestBuilder import ImpactManifestBuilder
 from Df.Harness.Arch.SpecValidator import SpecValidator
 from Df.Harness.Arch.SymbolContractVerifier import SymbolContractVerifier
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
+# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+from agent_tools.tdd.classifier import classify_code_path
 class DesignProxyEvaluator:
 	__ISSUE_URL_RE = re.compile(r'https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\d+)\b', re.I)
 	__PATH_SUFFIXES = ('.go', '.java', '.js', '.json', '.php', '.py', '.rs', '.ts')
@@ -236,6 +238,7 @@ class DesignProxyEvaluator:
 				pass
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__all_units_satisfied()`
+	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_04_design_proxy_filters_test_paths_via_canonical_code_classifier()`
 	@staticmethod
 	def response_unit_satisfied_by_design(unit_detail: Mapping[str, Any], index: Mapping[str, Any], parent_id: str | None, roots: Sequence[Path], *, workspace_root: Path | None=None) -> bool:
 		urls = list(unit_detail.get('issue_urls') or ())
@@ -243,7 +246,8 @@ class DesignProxyEvaluator:
 		if 'new_problems' != unit_detail.get('section_origin') and (not unit_detail.get('has_proposal_markers')) and urls:
 			scoped = DesignProxyEvaluator.__scoped_urls(urls, roots, workspace_root)
 			u_text = str(unit_detail.get('text') or '')
-			u_paths = SymbolContractVerifier.extract_code_paths(u_text)
+			# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+			u_paths = [p for p in SymbolContractVerifier.extract_code_paths(u_text) if 'production' == classify_code_path(Path(p))]
 			u_pats = set(SpecValidator().validate(u_text, require_full_fields=False).get('patterns') or ())
 			for entry in reversed(list((index.get('approved_subjects') or {}).values())):
 				if not isinstance(entry, Mapping) or 'design' != entry.get('kind'):

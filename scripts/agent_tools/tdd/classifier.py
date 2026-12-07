@@ -20,6 +20,7 @@ def _has_shebang(path: Path, content: str | None=None) -> bool:
 # @used-by :mod:`agent_tools.tdd.classifier`
 def _norm_posix(path: str | Path) -> str:
 	return CodeClassifier.norm_posix(path)
+# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.response_unit_satisfied_by_design()`
 # @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__resolve_pre_tool_target()`
 # @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__staged_code_entries()`
 # @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__append_scale_reasons()`

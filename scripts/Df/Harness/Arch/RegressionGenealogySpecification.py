@@ -20,31 +20,50 @@ class RegressionGenealogySpecification:
 	__FEATURE_LABELS = frozenset({'chore', 'docs', 'documentation', 'enhancement', 'feature', 'refactor'})
 	__FEATURE_PFX_RE = re.compile(r'(?i)^(?:reorganize|move|migrate|add|implement|document|codify|extract|introduce|create|decompose|split|rename|wire|expose|enable|support)\b')
 	__SUBSYSTEM_RE = re.compile(r'(?:scripts/Df/Harness|src|app|lib)/([A-Za-z0-9_.-]+)/')
+	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 	# @used-by :meth:`RegressionGenealogySpecification.find_sibling_clusters()`
 	@classmethod
 	def __check_sibling_code_modules(cls, repo_root: Path | None, target_paths: Sequence[str], gh_dirs: Sequence[Path], clusters: list[dict[str, Any]]) -> None:
 		if None is not repo_root and repo_root.is_dir():
-			seen_dirs: set[Path] = set()
+			repo_p = repo_root.resolve()
+			by_dir: dict[Path, list[Path]] = {}
+			seen: set[Path] = set()
 			for rel in target_paths:
-				pkg_dir = (repo_root / rel).parent
-				if pkg_dir.is_dir() and pkg_dir not in seen_dirs:
-					seen_dirs.add(pkg_dir)
-					cls.__scan_pkg_sibling_defects(repo_root, pkg_dir, gh_dirs, clusters)
+				target = (repo_p / rel).resolve()
+				if target.is_file() and target.is_relative_to(repo_p) and target not in seen:
+					seen.add(target)
+					by_dir.setdefault(target.parent, []).append(target)
+			for pkg_dir, target_files in by_dir.items():
+				cls.__scan_pkg_sibling_defects(repo_p, pkg_dir, target_files, gh_dirs, clusters)
+	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 	# @used-by :meth:`RegressionGenealogySpecification.find_sibling_clusters()`
 	@classmethod
 	def __cluster_open_issues(cls, open_issues: Sequence[dict[str, Any]], target_subsystems: set[str], target_tokens: set[str]) -> list[dict[str, Any]]:
 		by_sub: dict[str, list[dict[str, Any]]] = {}
 		for item in open_issues:
 			for sub in item['subsystems']:
-				if (not target_subsystems) or sub in target_subsystems:
+				if sub in target_subsystems:
 					by_sub.setdefault(sub, []).append(item)
 		clusters: list[dict[str, Any]] = [{'kind': 'subsystem', 'key': sub, 'issues': [i['url'] for i in items]} for sub, items in sorted(by_sub.items()) if cls.REPEAT_DEFECT_THRESHOLD <= len(items)]
-		if target_tokens:
+		if 2 <= len(target_tokens):
 			tok_hits = [i for i in open_issues if 2 <= len(i['tokens'] & target_tokens)]
 			if cls.REPEAT_DEFECT_THRESHOLD <= len(tok_hits):
 				shared = sorted(set.intersection(*(i['tokens'] & target_tokens for i in tok_hits)))
 				clusters.append({'kind': 'domain_tokens', 'key': ','.join(shared[:4]) or 'shared', 'issues': [i['url'] for i in tok_hits]})
 		return clusters
+	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# @used-by :meth:`RegressionGenealogySpecification.__scan_pkg_sibling_defects()`
+	@classmethod
+	def __collect_sibling_mod_tokens(cls, repo_p: Path, pkg_dir: Path, target_set: set[Path], gh_dirs: Sequence[Path]) -> list[tuple[str, set[str]]]:
+		out: list[tuple[str, set[str]]] = []
+		for pyf in sorted(pkg_dir.glob('*.py')):
+			rp = pyf.resolve()
+			if rp in target_set or (not rp.is_relative_to(repo_p)):
+				continue
+			toks = cls.__module_defect_tokens(pyf, gh_dirs)
+			if toks:
+				out.append((rp.relative_to(repo_p).as_posix(), toks))
+		return out
 	# @used-by :meth:`RegressionGenealogySpecification.__module_defect_tokens()`
 	# @used-by :meth:`RegressionGenealogySpecification.evaluate_code_change()`
 	# @used-by :meth:`RegressionGenealogySpecification.evaluate_markdown()`
@@ -86,6 +105,18 @@ class RegressionGenealogySpecification:
 	@classmethod
 	def __extract_subsystems(cls, text: str) -> set[str]:
 		return {m.group(1).lower() for m in cls.__SUBSYSTEM_RE.finditer((text or '').replace('\\', '/'))}
+	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# @used-by :meth:`RegressionGenealogySpecification.find_sibling_clusters()`
+	@classmethod
+	def __get_open_defect_issues(cls, gh_dirs: Sequence[Path], issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]] | None) -> list[dict[str, Any]]:
+		key = tuple(gh_dirs)
+		if None is not issue_cache and key in issue_cache:
+			r = issue_cache[key]
+		else:
+			r = cls.__load_open_defect_issues(gh_dirs)
+			if None is not issue_cache:
+				issue_cache[key] = r
+		return r
 	# @used-by :meth:`RegressionGenealogySpecification.__count_defect_issues()`
 	@staticmethod
 	def __load_issue_json(gh_dirs: Sequence[Path], slug: str, number: int) -> dict[str, Any] | None:
@@ -102,7 +133,7 @@ class RegressionGenealogySpecification:
 					r = loaded.get('issue') if isinstance(loaded.get('issue'), dict) else loaded
 					break
 		return r
-	# @used-by :meth:`RegressionGenealogySpecification.find_sibling_clusters()`
+	# @used-by :meth:`RegressionGenealogySpecification.__get_open_defect_issues()`
 	@classmethod
 	def __load_open_defect_issues(cls, gh_dirs: Sequence[Path]) -> list[dict[str, Any]]:
 		out: list[dict[str, Any]] = []
@@ -113,6 +144,7 @@ class RegressionGenealogySpecification:
 				if None is not item:
 					out.append(item)
 		return out
+	# @used-by :meth:`RegressionGenealogySpecification.__collect_sibling_mod_tokens()`
 	# @used-by :meth:`RegressionGenealogySpecification.__scan_pkg_sibling_defects()`
 	@classmethod
 	def __module_defect_tokens(cls, pyf: Path, gh_dirs: Sequence[Path]) -> set[str]:
@@ -122,6 +154,18 @@ class RegressionGenealogySpecification:
 			src = ''
 		defects = cls.__count_defect_issues(cls.extract_code3_issues(src), gh_dirs) if src else []
 		return cls.__extract_domain_tokens(' '.join((d['title'] for d in defects))) if defects else set()
+	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# @used-by :meth:`RegressionGenealogySpecification.find_sibling_clusters()`
+	@classmethod
+	def __get_open_defect_issues(cls, gh_dirs: Sequence[Path], issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]] | None) -> list[dict[str, Any]]:
+		key = tuple(gh_dirs)
+		if None is not issue_cache and key in issue_cache:
+			r = issue_cache[key]
+		else:
+			r = cls.__load_open_defect_issues(gh_dirs)
+			if None is not issue_cache:
+				issue_cache[key] = r
+		return r
 	# @used-by :meth:`RegressionGenealogySpecification.__count_defect_issues()`
 	# @used-by :meth:`RegressionGenealogySpecification.__parse_open_defect_file()`
 	@staticmethod
@@ -164,15 +208,30 @@ class RegressionGenealogySpecification:
 				pass
 			r = next((p for p in cands if p.is_file()), None)
 		return r
+	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 	# @used-by :meth:`RegressionGenealogySpecification.__check_sibling_code_modules()`
 	@classmethod
-	def __scan_pkg_sibling_defects(cls, repo_root: Path, pkg_dir: Path, gh_dirs: Sequence[Path], clusters: list[dict[str, Any]]) -> None:
-		mod_tokens = [(pyf.relative_to(repo_root).as_posix(), toks) for pyf in sorted(pkg_dir.glob('*.py'))[:40] for toks in (cls.__module_defect_tokens(pyf, gh_dirs),) if toks]
-		if cls.REPEAT_DEFECT_THRESHOLD <= len(mod_tokens):
-			all_toks = set().union(*(t for _, t in mod_tokens))
-			shared = [tok for tok in sorted(all_toks) if cls.REPEAT_DEFECT_THRESHOLD <= sum((1 for _, t in mod_tokens if tok in t))]
+	def __scan_pkg_sibling_defects(cls, repo_p: Path, pkg_dir: Path, target_files: Sequence[Path], gh_dirs: Sequence[Path], clusters: list[dict[str, Any]]) -> None:
+		target_mods = [(tf.relative_to(repo_p).as_posix(), toks) for tf in target_files for toks in (cls.__module_defect_tokens(tf, gh_dirs),) if toks]
+		if target_mods:
+			target_tokens = set().union(*(t for _, t in target_mods))
+			sib_mods = cls.__collect_sibling_mod_tokens(repo_p, pkg_dir, set(target_files), gh_dirs)
+			mod_tokens = sorted((*target_mods, *sib_mods), key=lambda x: x[0])
+			shared = [tok for tok in sorted(target_tokens) if cls.REPEAT_DEFECT_THRESHOLD <= sum((1 for _, t in mod_tokens if tok in t))]
 			if shared:
 				clusters.append({'kind': 'sibling_modules', 'key': f'{pkg_dir.name}:{shared[0]}', 'modules': [m for m, t in mod_tokens if shared[0] in t]})
+	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# @used-by :meth:`RegressionGenealogySpecification.find_sibling_clusters()`
+	@classmethod
+	def __get_open_defect_issues(cls, gh_dirs: Sequence[Path], issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]] | None) -> list[dict[str, Any]]:
+		key = tuple(gh_dirs)
+		if None is not issue_cache and key in issue_cache:
+			r = issue_cache[key]
+		else:
+			r = cls.__load_open_defect_issues(gh_dirs)
+			if None is not issue_cache:
+				issue_cache[key] = r
+		return r
 	# @used-by :meth:`RegressionGenealogySpecification.__count_defect_issues()`
 	# @used-by :meth:`RegressionGenealogySpecification.__parse_open_defect_file()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
@@ -203,10 +262,11 @@ class RegressionGenealogySpecification:
 		reasons = [f'repeat_defect_regression:{norm}:{len(defects)}'] if repeat else []
 		reasons.extend(sib['reasons'])
 		return {'escalated': bool(repeat or sib['escalated']), 'repeat_defect_modules': repeat, 'sibling_clusters': sib['sibling_clusters'], 'reasons': reasons}
+	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 	# @used-by :meth:`Df.Harness.Arch.ParadigmInvariantSpecification.ParadigmInvariantSpecification.__is_regression_escalated()`
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__eval_markdown_genealogy()`
 	@classmethod
-	def evaluate_markdown(cls, text: str, *, workspace_root: Path | None=None) -> dict[str, Any]:
+	def evaluate_markdown(cls, text: str, *, workspace_root: Path | None=None, issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]] | None=None) -> dict[str, Any]:
 		paths = list(dict.fromkeys(cls.__CODE_PATH_RE.findall((text or '').replace('\\', '/'))))
 		gh_dirs = cls.__evidence_gh_dirs((workspace_root,))
 		repeat: list[dict[str, Any]] = []
@@ -220,7 +280,7 @@ class RegressionGenealogySpecification:
 				defects = cls.__count_defect_issues(cls.extract_code3_issues(src), gh_dirs)
 				if cls.REPEAT_DEFECT_THRESHOLD <= len(defects):
 					repeat.append({'rel': rel, 'defect_count': len(defects), 'defect_issues': defects})
-		sib = cls.find_sibling_clusters(workspace_root, target_paths=paths, text=text)
+		sib = cls.find_sibling_clusters(workspace_root, target_paths=paths, text=text, issue_cache=issue_cache)
 		reasons = [f"repeat_defect_regression:{it['rel']}:{it['defect_count']}" for it in repeat] + list(sib['reasons'])
 		return {'escalated': bool(repeat or sib['escalated']), 'repeat_defect_modules': repeat, 'sibling_clusters': sib['sibling_clusters'], 'reasons': reasons}
 	# @used-by :meth:`RegressionGenealogySpecification.__module_defect_tokens()`
@@ -244,15 +304,22 @@ class RegressionGenealogySpecification:
 				m_title = next((cls.__CODE3_QUOTED_TITLE_RE.search(cl) for cl in ctx_lines if cls.__CODE3_QUOTED_TITLE_RE.search(cl)), None)
 				out.append({'repo': slug, 'number': int(num_s), 'url': f'https://github.com/{slug}/issues/{int(num_s)}', 'title': m_title.group(1) if None is not m_title else ''})
 		return out
+	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 	# @used-by :meth:`RegressionGenealogySpecification.evaluate_code_change()`
 	# @used-by :meth:`RegressionGenealogySpecification.evaluate_markdown()`
+	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_03_lazy_open_issue_loading_empty_subsystems_and_o1_untruncated_siblings()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
 	@classmethod
-	def find_sibling_clusters(cls, workspace_root: Path | str | None, *, target_paths: Sequence[str]=(), text: str='', repo_root: Path | None=None) -> dict[str, Any]:
+	def find_sibling_clusters(cls, workspace_root: Path | str | None, *, target_paths: Sequence[str]=(), text: str='', repo_root: Path | None=None, issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]] | None=None) -> dict[str, Any]:
 		gh_dirs = cls.__evidence_gh_dirs((workspace_root, repo_root))
-		open_issues = cls.__load_open_defect_issues(gh_dirs)
 		target_blob = '\n'.join((*target_paths, text or ''))
-		clusters = cls.__cluster_open_issues(open_issues, cls.__extract_subsystems(target_blob), cls.__extract_domain_tokens(target_blob))
+		target_subsystems = cls.__extract_subsystems(target_blob)
+		target_tokens = cls.__extract_domain_tokens(target_blob)
+		if target_subsystems or 2 <= len(target_tokens):
+			open_issues = cls.__get_open_defect_issues(gh_dirs, issue_cache)
+			clusters = cls.__cluster_open_issues(open_issues, target_subsystems, target_tokens)
+		else:
+			clusters = []
 		cls.__check_sibling_code_modules(repo_root, target_paths, gh_dirs, clusters)
 		reasons = [f"sibling_defect_cluster:{c['kind']}:{c['key']}" for c in clusters]
 		return {'escalated': bool(clusters), 'sibling_clusters': clusters, 'reasons': reasons}
