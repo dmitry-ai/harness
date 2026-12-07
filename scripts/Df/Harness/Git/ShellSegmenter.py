@@ -69,6 +69,9 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.__used_by_rels()`
 	# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__merge_modules()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__normalize_arg_token()`
+	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.__split_inline_assignment()`
+	# @used-by :meth:`Df.Harness.Command.PythonCliFsm.PythonCliFsm.is_python_executable()`
+	# @used-by :meth:`Df.Harness.Command.WrapperUnwrapper.WrapperUnwrapper.__split_env_pair()`
 	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.__check_serp()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__consume_opt()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__parse_segment()`

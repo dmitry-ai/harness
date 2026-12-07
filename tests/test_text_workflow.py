@@ -97,6 +97,11 @@ class TextWorkspaceCase(TemporaryCase):
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__extract_heading_section()`
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__slice_heading_match()`
 	# @used-by :meth:`Df.Harness.Arch.MarkdownArchProposalSpecification.MarkdownArchProposalSpecification.__has_affirmative_match()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_segment()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.mask_inline_code()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.unwrap_watchdog()`
+	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.expand_text()`
+	# @used-by :meth:`Df.Harness.Command.ShellLexer.ShellLexer.split_segments()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeAnalyzer.CodeSizeAnalyzer.__code_lines_and_semicolons()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleAnalyzer.CodeStyleAnalyzer.__scan_tokens()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.__trailing_comment_urls()`
