@@ -16,6 +16,8 @@ class PreToolRegistry:
 		'cdp_bypass': frozenset({'run_command', 'read_file', 'write_file', 'edit_file'}),
 		'code_size': frozenset({'write_file', 'edit_file'}),
 		'code_style': frozenset({'write_file', 'edit_file'}),
+		# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
+		'command_regex_ban': frozenset({'write_file', 'edit_file'}),
 		# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
 		'epistemic_convergence': frozenset({'invoke_subagent', 'run_command'}),
 		'external_write': frozenset({'run_command'}),
@@ -91,6 +93,7 @@ class PreToolRegistry:
 	# @uses :func:`agent_tools.gates.cdp_bypass.check()`
 	# @uses :func:`agent_tools.gates.code_size.check()`
 	# @uses :func:`agent_tools.gates.code_style.check()`
+	# @uses :func:`agent_tools.gates.command_regex_ban.check()`
 	# @uses :func:`agent_tools.gates.epistemic_convergence.check()`
 	# @uses :func:`agent_tools.gates.external_write.check()`
 	# @uses :func:`agent_tools.gates.git_write.check()`

@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Gate.CodeStyleStagedGate import CodeStyleStagedGate
+# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
+from Df.Harness.Gate.CommandRegexBanSpecification import CommandRegexBanSpecification
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 from Df.Harness.Gate.HookManifestOverlapSpecification import HookManifestOverlapSpecification
 from Df.Harness.Gate.HookStartupBudgetSpecification import HookStartupBudgetSpecification
@@ -18,6 +20,7 @@ import sys
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class StagedGates:
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
+	# @used-by :meth:`test_command_regex_ban.TestCommandRegexBanAndCliLazyImports.test_pre_tool_gate_registry_policy_and_staged_gates()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_05_staged_gates_enforces_all_three_specs_using_git_index_isolation()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_07_staged_gates_catches_culp_2_gcm_culp_3_init_and_culp_6_cli_runner()`
@@ -26,6 +29,7 @@ class StagedGates:
 		self.__staged_paths = staged_paths
 		self.__use_index = use_index
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
+	# @used-by :meth:`test_command_regex_ban.TestCommandRegexBanAndCliLazyImports.test_pre_tool_gate_registry_policy_and_staged_gates()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_05_staged_gates_enforces_all_three_specs_using_git_index_isolation()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_07_staged_gates_catches_culp_2_gcm_culp_3_init_and_culp_6_cli_runner()`
@@ -40,6 +44,8 @@ class StagedGates:
 		violations.extend(HookStartupBudgetSpecification.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		violations.extend(HookManifestOverlapSpecification.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		violations.extend(TurnBeginCommandSpecification.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
+		# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
+		violations.extend(CommandRegexBanSpecification.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		violations.extend(verify_staged_arch_audit(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		warn = DiffContract.check_staged_mixed_commit_warning(self.__repo_root, self.__staged_paths, use_index=self.__use_index)
 		if None is not warn:

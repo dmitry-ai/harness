@@ -28,15 +28,15 @@ def _diagnose_no_active_turn(msg: str, canon_root: Path, conversation_id: str, b
 	return r
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
+# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
 # @used-by :func:`dfh_format_turn_begin_message()`
 def _format_answer_prepare_cmd(canon_root: Path, scratch_ans: str, turn_key: str, cid: str) -> str:
-	from Df.Harness.lib.runtime_launcher_templates import dfh_python_cmd_prefix
 	try:
 		cli_path = (Path(dfh_var_value('HARNESS_SCRIPTS_DIR')) / 'harness.py').as_posix()
 	except Exception:
 		cli_path = (Path(__file__).resolve().parents[3] / 'harness.py').as_posix()
 	target_flag = f'--conversation {cid}' if cid else f'--turn-key {turn_key}'
-	return f'{dfh_python_cmd_prefix()} "{cli_path}" answer-prepare "{canon_root.as_posix()}" --response-file "{scratch_ans}" --consume-input {target_flag} --platform antigravity'
+	return f'python "{cli_path}" answer-prepare "{canon_root.as_posix()}" --response-file "{scratch_ans}" --consume-input {target_flag} --platform antigravity'
 # @used-by :func:`dfh_pre_flush_begin_context()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
 def _has_planner_steps(conversations_dir: Path, conversation_id: str) -> bool:
@@ -74,6 +74,7 @@ def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int) 
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`check_pre_invocation._format_turn_begin_message()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
+# @used-by :meth:`test_command_regex_ban.TestCommandRegexBanAndCliLazyImports.test_turn_begin_command_specification_rejects_x_flags_and_accepts_plain_python()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_turn_begin_message_answer_prepare_cmd_executes_first_try()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
 # @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_04_turn_begin_command_spec_validates_source_and_runtime_message()`

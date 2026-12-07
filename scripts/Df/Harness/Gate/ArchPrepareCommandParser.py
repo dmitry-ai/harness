@@ -3,10 +3,10 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
-import re
-import shlex
+from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Git.ShellSegmenter import ShellSegmenter
 from agent_tools.shell_audit import normalize_host_path
+import re
 class ArchPrepareCommandParser:
 	__FLAG_MAP = {'--issue': 'issue_url', '--kind': 'kind', '--parent': 'parent_id', '--repo': 'repo', '--spec-file': 'spec_file'}
 	__PKG_REF_RE = re.compile(r'((?:[^\s"\'`]*[/\\])?\ua616[/\\]data[/\\]arch-reviews[/\\]packages[/\\][A-Za-z0-9._-]+\.json)')
@@ -22,13 +22,11 @@ class ArchPrepareCommandParser:
 			if flag in ArchPrepareCommandParser.__FLAG_MAP:
 				key, val, step = (ArchPrepareCommandParser.__FLAG_MAP[flag], rhs, 1)
 		return (key, val, step)
+	# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
 	# @used-by :meth:`ArchPrepareCommandParser.parse_prepare_commands()`
 	@staticmethod
 	def __parse_segment(seg: str, cwd: Path | None) -> dict[str, Any] | None:
-		try:
-			tokens = [t.strip('"\'') for t in shlex.split(seg, posix=False)]
-		except ValueError:
-			tokens = seg.split()
+		tokens = [t.value for t in ShellLexer(seg).tokenize() if 'word' == t.kind]
 		return ArchPrepareCommandParser.__parse_tokens(tokens[tokens.index('arch-prepare') + 1:], cwd) if 'arch-prepare' in tokens else None
 	# @used-by :meth:`ArchPrepareCommandParser.__parse_segment()`
 	@staticmethod

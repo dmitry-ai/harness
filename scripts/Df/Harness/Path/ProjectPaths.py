@@ -577,6 +577,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_code_size_gate`
 	# @used-by :mod:`test_code_style_gate`
 	# @used-by :mod:`test_command_ir`
+	# @used-by :mod:`test_command_regex_ban`
 	# @used-by :mod:`test_comment_exemption_and_denied_writes`
 	# @used-by :mod:`test_conflict_reservation_adopt`
 	# @used-by :mod:`test_context_and_storage_determinism`

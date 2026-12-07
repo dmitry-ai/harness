@@ -42,8 +42,10 @@ class Python315LazyImportsLaunchersTests(unittest.TestCase):
 		runner_src = LauncherRenderer(WT_ROOT, kind='hook_runner').run()
 		self.assertIn('lazy_imports=all', runner_src)
 		self.assertIn('(3, 15)', runner_src)
+		# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
 		msg = hook_pre_invocation_ops.dfh_format_turn_begin_message(WT_ROOT, {'turn_key': 'a' * 40, 'conversation_id': '11111111-2222-4333-8444-555555555555'})['injectSteps'][0]['systemMessage']['systemMessage']
-		self.assertIn(f'answer_prepare_cmd={expected_prefix} ', msg)
+		self.assertIn('answer_prepare_cmd=python ', msg)
+		self.assertNotIn('answer_prepare_cmd=python -X lazy_imports=all ', msg)
 	# @used-by :mod:`unittest`
 	def test_install_native_profiles_upgrades_pre_lazy_current_matcher_hooks_without_conflict(self) -> None:
 		with tempfile.TemporaryDirectory() as td:

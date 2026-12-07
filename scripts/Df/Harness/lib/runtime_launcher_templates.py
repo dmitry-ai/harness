@@ -347,7 +347,6 @@ def dfh_git_hook_shell_wrapper(hook_name: str, *, version_info=None) -> str:
 		f'{dfh_python_cmd_prefix(version_info)} "$LAUNCHER" --hook {hook_name} "$@"\n'
 	)
 # 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
-# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._format_answer_prepare_cmd()`
 # @used-by :func:`dfh_git_hook_shell_wrapper()`
 # @used-by :meth:`Df.Harness.Upwork.GlobalCustomizationManager.GlobalCustomizationManager.canonical_global_hooks()`
 # @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_canonical_hooks_manifest_git_wrapper_runner_and_pre_invocation_emit_lazy_imports()`

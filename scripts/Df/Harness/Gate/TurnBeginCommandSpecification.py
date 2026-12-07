@@ -3,10 +3,11 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from Df.Harness.Command.CommandParser import CommandParser
+from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Tdd.Enforcement import Enforcement
 import ast
 import re
-import shlex
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 class TurnBeginCommandSpecification:
 	ENTRY_FUNCTION = 'dfh_format_turn_begin_message'
@@ -15,7 +16,7 @@ class TurnBeginCommandSpecification:
 	TARGET_PATH = 'scripts/Df/Harness/lib/hook_pre_invocation_ops.py'
 	__ANSWER_CMD_RE = re.compile(r'answer_prepare_cmd=(.+?)(?:\)\.?$|$)')
 	__FIELD_RE = re.compile(r'\b(turn_key|conversation_id|scratch_answer)=([^,)]+)')
-	# @used-by :meth:`TurnBeginCommandSpecification.evaluate_message()`
+	# @used-by :meth:`TurnBeginCommandSpecification.__evaluate_answer_cmd()`
 	@classmethod
 	def __check_cmd_tokens(cls, tokens: list[str], fields: dict[str, str], expected_tk: str | None, expected_cid: str | None) -> list[str]:
 		r: list[str] = []
@@ -76,6 +77,18 @@ class TurnBeginCommandSpecification:
 						queue.append(sub.func.id)
 			r = ('\n'.join(parts), [])
 		return r
+	# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
+	# @used-by :meth:`TurnBeginCommandSpecification.evaluate_message()`
+	@classmethod
+	def __evaluate_answer_cmd(cls, cmd_str: str, fields: dict[str, str], expected_tk: str | None, expected_cid: str | None) -> list[str]:
+		if cls.__has_unbalanced_quotes(cmd_str):
+			r = ['TurnBeginCommandSpecification: malformed answer_prepare_cmd quoting: unbalanced quote']
+		else:
+			inv = CommandParser.parse_first(cmd_str)
+			r = ['TurnBeginCommandSpecification: answer_prepare_cmd must not pass -X flags; use plain python with enable_cli_lazy_imports()'] if None is not inv and (inv.x_options or '-X' in inv.python_flags) else []
+			tokens = [t.value for t in ShellLexer(cmd_str).tokenize() if 'word' == t.kind]
+			r.extend(cls.__check_cmd_tokens(tokens, fields, expected_tk, expected_cid))
+		return r
 	# @used-by :meth:`TurnBeginCommandSpecification.evaluate_message()`
 	@staticmethod
 	def __extract_system_message(payload: Mapping[str, Any]) -> str | None:
@@ -104,6 +117,18 @@ class TurnBeginCommandSpecification:
 	def __fn_string_constants(fn: ast.FunctionDef) -> list[str]:
 		doc_node = fn.body[0].value if fn.body and isinstance(fn.body[0], ast.Expr) and isinstance(fn.body[0].value, ast.Constant) and isinstance(fn.body[0].value.value, str) else None
 		return [n.value for n in ast.walk(fn) if isinstance(n, ast.Constant) and isinstance(n.value, str) and n is not doc_node]
+	# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
+	# @used-by :meth:`TurnBeginCommandSpecification.__evaluate_answer_cmd()`
+	@staticmethod
+	def __has_unbalanced_quotes(text: str) -> bool:
+		quote = ''
+		for ch in text:
+			if quote:
+				if ch == quote:
+					quote = ''
+			elif ch in ('"', "'"):
+				quote = ch
+		return bool(quote)
 	# @used-by :meth:`TurnBeginCommandSpecification.is_target()`
 	# @used-by :meth:`TurnBeginCommandSpecification.verify_staged()`
 	@staticmethod
@@ -121,8 +146,10 @@ class TurnBeginCommandSpecification:
 			fp = repo / rel
 			r = fp.read_text(encoding='utf-8', errors='replace') if fp.is_file() else None
 		return r
+	# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops._evaluate_hook_spec_report()`
 	# @used-by :meth:`TurnBeginCommandSpecification.is_message_satisfied()`
+	# @used-by :meth:`test_command_regex_ban.TestCommandRegexBanAndCliLazyImports.test_turn_begin_command_specification_rejects_x_flags_and_accepts_plain_python()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_04_turn_begin_command_spec_validates_source_and_runtime_message()`
 	@classmethod
 	def evaluate_message(cls, payload: Mapping[str, Any], *, expected_turn_key: str | None=None, expected_conversation_id: str | None=None) -> list[str]:
@@ -136,12 +163,7 @@ class TurnBeginCommandSpecification:
 			if None is m_cmd:
 				r.append('TurnBeginCommandSpecification: PreInvocation message omits "answer_prepare_cmd="')
 			else:
-				try:
-					tokens = shlex.split(m_cmd.group(1).strip(), posix=True)
-				except ValueError as exc:
-					r.append(f'TurnBeginCommandSpecification: malformed answer_prepare_cmd quoting: {exc}')
-				else:
-					r.extend(cls.__check_cmd_tokens(tokens, fields, expected_turn_key, expected_conversation_id))
+				r.extend(cls.__evaluate_answer_cmd(m_cmd.group(1).strip(), fields, expected_turn_key, expected_conversation_id))
 		return r
 	# @used-by :meth:`TurnBeginCommandSpecification.is_satisfied_by()`
 	# @used-by :meth:`TurnBeginCommandSpecification.verify_staged()`
