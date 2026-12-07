@@ -376,6 +376,7 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_01_child_issue_proxy_approves_compliant_commit_and_blocks_undeclared_edges_and_cross_issue_leaks()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_02_pre_tool_strict_diff_precedence_and_zero_subprocess_guard()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_03_response_proxy_approves_completed_work_only_and_never_short_circuits_explicit_prepare()`
+	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_04_comment_only_xref_updates_do_not_trigger_design_proxy_mismatch()`
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_01_replay_a388_556_converges_and_routes_r3_to_delta_verify()`
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_02_replay_a330_561_40_modules_disjoint_stays_converging()`
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_03_oscillation_repeat_hash_cycle_low_novelty_and_late_discovery_exemption()`

@@ -92,6 +92,7 @@ class Enforcement:
 		return index.get('review_owners') or RepoReceiptSpecification.review_owners(index)
 	# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
 	# @used-by :meth:`Enforcement.__commit_finding_messages()`
+	# @used-by :meth:`Enforcement.__staged_code_entries()`
 	@staticmethod
 	def __is_comment_only_staged(repo_root: Path, rel: str, use_index: bool) -> bool:
 		head_txt = _git_head_text(repo_root, rel)
@@ -152,6 +153,7 @@ class Enforcement:
 			r = (entry, DesignProxyEvaluator.extract_added_issue_urls(head_txt, new_txt))
 		return r
 	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
+	# 2026-12-07 "Skip comment-only staged files in Enforcement.__build_staged_entry": https://github.com/dmitry-ai/harness/issues/578
 	# @used-by :meth:`Enforcement.verify_staged()`
 	@staticmethod
 	def __staged_code_entries(repo: Path, staged_paths: list[str], use_index: bool) -> tuple[list[dict[str, Any]], int, list[str]]:
@@ -161,7 +163,7 @@ class Enforcement:
 		clf = TriggerClassifier()
 		for raw in staged_paths or ():
 			rel = Path(raw).as_posix()
-			if any((part in Enforcement.__SKIP_PARTS or part.lower() in Enforcement.__SKIP_PARTS for part in Path(rel).parts)) or 'production' != classify_code_path(Path(rel)):
+			if any((part in Enforcement.__SKIP_PARTS or part.lower() in Enforcement.__SKIP_PARTS for part in Path(rel).parts)) or 'production' != classify_code_path(Path(rel)) or Enforcement.__is_comment_only_staged(repo, rel, use_index):
 				continue
 			entry, urls = Enforcement.__build_staged_entry(repo, rel, use_index, clf)
 			if None is not entry:
@@ -282,6 +284,7 @@ class Enforcement:
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_01_child_issue_proxy_approves_compliant_commit_and_blocks_undeclared_edges_and_cross_issue_leaks()`
+	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_04_comment_only_xref_updates_do_not_trigger_design_proxy_mismatch()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_verify_staged_excludes_comment_only_diffs_from_foreign_design_findings()`

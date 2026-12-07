@@ -22,12 +22,14 @@ _OTHER_URL = 'https://github.com/dmitry-ai/harness/issues/580'
 class ArchDesignProxyTests(unittest.TestCase):
 	# @used-by :meth:`ArchDesignProxyTests.__seed_repo_with_issues()`
 	# @used-by :meth:`ArchDesignProxyTests.test_01_child_issue_proxy_approves_compliant_commit_and_blocks_undeclared_edges_and_cross_issue_leaks()`
+	# @used-by :meth:`ArchDesignProxyTests.test_04_comment_only_xref_updates_do_not_trigger_design_proxy_mismatch()`
 	@staticmethod
 	def __git(repo: Path, *args: str) -> None:
 		subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
 	# @used-by :meth:`ArchDesignProxyTests.test_01_child_issue_proxy_approves_compliant_commit_and_blocks_undeclared_edges_and_cross_issue_leaks()`
 	# @used-by :meth:`ArchDesignProxyTests.test_02_pre_tool_strict_diff_precedence_and_zero_subprocess_guard()`
 	# @used-by :meth:`ArchDesignProxyTests.test_03_response_proxy_approves_completed_work_only_and_never_short_circuits_explicit_prepare()`
+	# @used-by :meth:`ArchDesignProxyTests.test_04_comment_only_xref_updates_do_not_trigger_design_proxy_mismatch()`
 	@staticmethod
 	def __record_approved(root: Path, prep: dict, *, patterns: list[str] | None=None) -> None:
 		pats = patterns or ['Proxy']
@@ -38,6 +40,7 @@ class ArchDesignProxyTests(unittest.TestCase):
 	# @used-by :meth:`ArchDesignProxyTests.test_01_child_issue_proxy_approves_compliant_commit_and_blocks_undeclared_edges_and_cross_issue_leaks()`
 	# @used-by :meth:`ArchDesignProxyTests.test_02_pre_tool_strict_diff_precedence_and_zero_subprocess_guard()`
 	# @used-by :meth:`ArchDesignProxyTests.test_03_response_proxy_approves_completed_work_only_and_never_short_circuits_explicit_prepare()`
+	# @used-by :meth:`ArchDesignProxyTests.test_04_comment_only_xref_updates_do_not_trigger_design_proxy_mismatch()`
 	@staticmethod
 	def __seed_repo_with_issues(base: Path) -> tuple[Path, Path]:
 		root = base / 'ws'
@@ -121,5 +124,20 @@ class ArchDesignProxyTests(unittest.TestCase):
 			ev_prob = Evaluator().evaluate_response(root, {'conversation_id': _CID}, new_problem_resp, conversation_id=_CID)
 			self.assertTrue(ev_prob['significant'], ev_prob)
 			self.assertFalse(ev_prob['verified'], '# II M-1 proposal must never auto-approve via design proxy')
+	# 2026-12-07 "Skip comment-only staged files in Enforcement.__build_staged_entry": https://github.com/dmitry-ai/harness/issues/578
+	# @used-by :mod:`unittest`
+	def test_04_comment_only_xref_updates_do_not_trigger_design_proxy_mismatch(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, repo = self.__seed_repo_with_issues(Path(td).resolve())
+			spec = '## Architecture (Software Design Patterns)\n- **Pattern:** Proxy\n- **Category:** Structural\n- **Intent:** Scope design verification.\n- **Participants:** `scripts/Df/Harness/Arch/TargetMod.py` (`TargetMod`), `scripts/Df/Harness/Arch/AllowedDep.py` (`AllowedDep`), `scripts/Df/Harness/Arch/NewProxy.py` (`NewProxy`, new single-class module)\n- **Collaboration:** `TargetMod` delegates to `NewProxy`.\n- **Consequences:** Comment-only xref updates do not trigger pattern-washing.\n'
+			prep = ReviewStore.prepare_package(root, _CID, kind='design', spec_text=spec, repo=repo, issue_url=_PARENT_URL)
+			self.__record_approved(root, prep)
+			new_p = repo / 'scripts/Df/Harness/Arch/NewProxy.py'
+			new_p.write_text(f'# 2026-12-07 "Child": {_CHILD_URL}\nclass NewProxy:\n\tdef run(self) -> int:\n\t\treturn 1\n', encoding='utf-8')
+			forb = repo / 'scripts/Df/Harness/Git/ForbiddenDep.py'
+			forb.write_text('# @used-by :meth:`NewProxy.run()`\nclass ForbiddenDep:\n\tpass\n', encoding='utf-8')
+			self.__git(repo, 'add', 'scripts/Df/Harness/Arch/NewProxy.py', 'scripts/Df/Harness/Git/ForbiddenDep.py')
+			self.assertEqual([], Enforcement().verify_staged(repo, ['scripts/Df/Harness/Arch/NewProxy.py', 'scripts/Df/Harness/Git/ForbiddenDep.py'], use_index=True))
+			self.assertEqual([], Enforcement().verify_staged(repo, ['scripts/Df/Harness/Arch/NewProxy.py', 'scripts/Df/Harness/Git/ForbiddenDep.py'], use_index=False))
 if '__main__' == __name__:
 	unittest.main()
