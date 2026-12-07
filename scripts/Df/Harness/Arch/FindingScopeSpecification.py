@@ -354,6 +354,8 @@ class FindingScopeSpecification:
 		return finding.get('subject_sha256') == pkg.get('subject_sha256') or FindingScopeSpecification.__same_round(finding, pkg, parent_id, owners) or FindingScopeSpecification.__same_code_diff_round(finding, pkg, parent_id, owners, covered_rels)
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.classify_late_discoveries()`
+	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.compute_clean_module_hashes()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_against_index()`
 	# @used-by :meth:`FindingScopeSpecification.__target_matches_any()`
 	# @used-by :meth:`FindingScopeSpecification.applies_to_write()`

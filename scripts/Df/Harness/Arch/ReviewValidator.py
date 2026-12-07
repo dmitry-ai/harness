@@ -15,21 +15,17 @@ class ReviewValidator:
 		out_v, risk_v, pv = (item.get('outcome'), item.get('overengineering_risk'), item.get('participants_verified'))
 		bad = 'approved' == result and ('grounded' != out_v or True is not pv or 'high' == risk_v)
 		return f'approved verdict conflicts with pattern_checks[{idx}] (outcome={out_v}, participants_verified={pv}, overengineering_risk={risk_v})' if bad else None
+	# 2026-12-07 "Add canonical finding signatures and delta-pinned audit clustering": https://github.com/dmitry-ai/harness/issues/572
 	# @used-by :meth:`ReviewValidator.validate()`
 	def __validate_finding(self, idx: int, item: Any) -> list[str]:
-		r: list[str] = []
 		if not isinstance(item, dict):
-			r.append(f'findings[{idx}] must be a JSON object')
+			r = [f'findings[{idx}] must be a JSON object']
 		else:
-			for fld in ('id', 'target', 'description'):
-				if not isinstance(item.get(fld), str) or not item[fld].strip():
-					r.append(f'findings[{idx}].{fld} must be a non-empty string')
-			if item.get('violation_class') not in ReviewValidator.__FINDING_CLASSES:
-				r.append(f'findings[{idx}].violation_class is invalid')
-			if item.get('severity') not in ReviewValidator.__FINDING_SEVERITIES:
-				r.append(f'findings[{idx}].severity is invalid')
-			if item.get('status') not in ReviewValidator.__FINDING_STATUSES:
-				r.append(f'findings[{idx}].status must be open or resolved')
+			r = [f'findings[{idx}].{fld} must be a non-empty string' for fld in ('id', 'target', 'description') if not isinstance(item.get(fld), str) or not item[fld].strip()]
+			r.extend((f'findings[{idx}].{opt} must be a non-empty string when provided' for opt in ('symbol', 'rule_id') if None is not item.get(opt) and ((not isinstance(item.get(opt), str)) or (not item[opt].strip()))))
+			for fld, allowed, msg in (('violation_class', ReviewValidator.__FINDING_CLASSES, 'is invalid'), ('severity', ReviewValidator.__FINDING_SEVERITIES, 'is invalid'), ('status', ReviewValidator.__FINDING_STATUSES, 'must be open or resolved')):
+				if item.get(fld) not in allowed:
+					r.append(f'findings[{idx}].{fld} {msg}')
 		return r
 	# @used-by :meth:`ReviewValidator.validate()`
 	def __validate_header(self, verdict: dict[str, Any], package_rel: str, package_sha256: str) -> list[str]:
@@ -81,6 +77,7 @@ class ReviewValidator:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__reject_if_valid_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
+	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_01_finding_signature_normalizer_and_validator_symbol_rule_id()`
 	# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_validator_rejects_pattern_washing_and_rubber_stamp_approvals()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_validator_and_facade_alias()`
 	def validate(self, verdict: Any, package: dict[str, Any] | None=None, *, package_rel: str='', package_sha256: str='') -> list[str]:
