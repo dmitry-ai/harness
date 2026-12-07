@@ -197,7 +197,7 @@ class TriggerClassifier:
 	# @used-by :func:`agent_tools.arch.triggers.extract_code_symbols()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.verify_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`
-	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.__derive_allowed_cross_imports()`
+	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.derive_allowed_cross_imports()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
 	# @used-by :meth:`TriggerClassifier.classify_code_change()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_structure_visitor_and_trigger_classifier_detect_df_cross_imports()`

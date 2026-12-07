@@ -30,6 +30,7 @@ class ArchDesignProxyTests(unittest.TestCase):
 	# @used-by :meth:`ArchDesignProxyTests.test_02_pre_tool_strict_diff_precedence_and_zero_subprocess_guard()`
 	# @used-by :meth:`ArchDesignProxyTests.test_03_response_proxy_approves_completed_work_only_and_never_short_circuits_explicit_prepare()`
 	# @used-by :meth:`ArchDesignProxyTests.test_04_comment_only_xref_updates_do_not_trigger_design_proxy_mismatch()`
+	# @used-by :meth:`ArchDesignProxyTests.test_05_legacy_package_fallback_avoids_full_repo_manifest_build()`
 	@staticmethod
 	def __record_approved(root: Path, prep: dict, *, patterns: list[str] | None=None) -> None:
 		pats = patterns or ['Proxy']
@@ -41,6 +42,7 @@ class ArchDesignProxyTests(unittest.TestCase):
 	# @used-by :meth:`ArchDesignProxyTests.test_02_pre_tool_strict_diff_precedence_and_zero_subprocess_guard()`
 	# @used-by :meth:`ArchDesignProxyTests.test_03_response_proxy_approves_completed_work_only_and_never_short_circuits_explicit_prepare()`
 	# @used-by :meth:`ArchDesignProxyTests.test_04_comment_only_xref_updates_do_not_trigger_design_proxy_mismatch()`
+	# @used-by :meth:`ArchDesignProxyTests.test_05_legacy_package_fallback_avoids_full_repo_manifest_build()`
 	@staticmethod
 	def __seed_repo_with_issues(base: Path) -> tuple[Path, Path]:
 		root = base / 'ws'
@@ -139,5 +141,24 @@ class ArchDesignProxyTests(unittest.TestCase):
 			self.__git(repo, 'add', 'scripts/Df/Harness/Arch/NewProxy.py', 'scripts/Df/Harness/Git/ForbiddenDep.py')
 			self.assertEqual([], Enforcement().verify_staged(repo, ['scripts/Df/Harness/Arch/NewProxy.py', 'scripts/Df/Harness/Git/ForbiddenDep.py'], use_index=True))
 			self.assertEqual([], Enforcement().verify_staged(repo, ['scripts/Df/Harness/Arch/NewProxy.py', 'scripts/Df/Harness/Git/ForbiddenDep.py'], use_index=False))
+	# 2026-12-07 "Use lightweight derive_allowed_cross_imports in DesignProxyEvaluator fallback": https://github.com/dmitry-ai/harness/issues/580
+	# @used-by :mod:`unittest`
+	def test_05_legacy_package_fallback_avoids_full_repo_manifest_build(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, repo = self.__seed_repo_with_issues(Path(td).resolve())
+			spec = '## Architecture (Software Design Patterns)\n- **Pattern:** Proxy\n- **Category:** Structural\n- **Intent:** Scope design verification.\n- **Participants:** `scripts/Df/Harness/Arch/TargetMod.py` (`TargetMod`), `scripts/Df/Harness/Arch/AllowedDep.py` (`AllowedDep`), `scripts/Df/Harness/Arch/NewProxy.py` (`NewProxy`, new single-class module)\n- **Collaboration:** `TargetMod` delegates to `NewProxy`.\n- **Consequences:** Legacy packages without allowed_cross_imports avoid full repo build.\n'
+			prep = ReviewStore.prepare_package(root, _CID, kind='design', spec_text=spec, repo=repo, issue_url=_PARENT_URL)
+			pkg_path = root / prep['package']
+			pkg_data = json.loads(pkg_path.read_text(encoding='utf-8'))
+			pkg_data.pop('allowed_cross_imports', None)
+			raw_pkg = (json.dumps(pkg_data, ensure_ascii=False, indent='\t') + '\n').encode('utf-8')
+			pkg_path.write_bytes(raw_pkg)
+			prep['package_sha256'] = hashlib.sha256(raw_pkg).hexdigest()
+			self.__record_approved(root, prep)
+			new_p = repo / 'scripts/Df/Harness/Arch/NewProxy.py'
+			ok_src = f'# 2026-12-07 "Child": {_CHILD_URL}\nfrom Df.Harness.Arch.AllowedDep import AllowedDep\nclass NewProxy:\n\tdef run(self) -> int:\n\t\treturn 1\n'
+			with patch('Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.build', side_effect=AssertionError('full repo build forbidden')):
+				err = Enforcement.evaluate_pre_tool_use('write_file', {'Path': str(new_p), 'Content': ok_src}, {'cwd': str(root), 'conversationId': _CID, 'enforce_arch_audit': True})
+			self.assertIsNone(err)
 if '__main__' == __name__:
 	unittest.main()

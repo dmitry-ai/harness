@@ -37,8 +37,8 @@ class DesignProxyEvaluator:
 			py_paths = [p for p in declared if p.endswith('.py')]
 			if py_paths and None is not repo and repo.is_dir():
 				existing = [p for p in py_paths if (repo / p).is_file()]
-				man = ImpactManifestBuilder(repo).build(existing, spec_text=str(pkg.get('spec_text') or ''), declared_participants=declared)
-				r = set(man.get('allowed_cross_imports') or ())
+				# 2026-12-07 "Use lightweight derive_allowed_cross_imports in DesignProxyEvaluator fallback": https://github.com/dmitry-ai/harness/issues/580
+				r = set(ImpactManifestBuilder.derive_allowed_cross_imports(repo, existing, declared, str(pkg.get('spec_text') or '')))
 			else:
 				r = set()
 		return r
