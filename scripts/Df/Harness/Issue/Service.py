@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Core.lib.array.clean.main import df_clean_null
+# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Issue.AcceptanceGate import AcceptanceGate
 from Df.Harness.Issue.CloseCommentValidator import CloseCommentValidator
@@ -33,6 +35,8 @@ class Service:
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_fetcher_and_service_emit_receipts_and_satisfy_issue_first()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03a_triage_locks_issue_first_seeding_child_and_inheritance_while_preserving_fetch()`
 	def __init__(self, *, api_fn=None, linter: Linter | None=None, workspace: EvidenceWorkspace | None=None, conversation_id: str | None=None) -> None:
 		self.__api = api_fn if None is not api_fn else dfh_gh_api_call
 		self.linter = linter if None is not linter else Linter()
@@ -84,7 +88,8 @@ class Service:
 			self.__dump({'ok': False, 'action': 'edit', 'stage': 'pre_flight_lint', 'repo': repo, 'number': number, 'title_errors': t_errs, 'body_errors': b_errs})
 			r = 2
 		else:
-			self.verify_and_persist_parent_issue(consumable, repo, parent_num, self_number=number, project_root=project_root)
+			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+			self.verify_and_persist_parent_issue(consumable, repo, parent_num, self_number=number, project_root=project_root, require_design_ready=True)
 			linked = self.try_link_sub_issue(repo, parent_num, fetched.get('id'))
 			self.workspace.persist_issue_evidence(consumable, repo, fetched, kind='issue', action='edit', project_root=project_root, parent_number=parent_num, conversation_id=self.__conversation_id)
 			# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
@@ -151,10 +156,11 @@ class Service:
 					continue
 		return r
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`Service.__verify_mutation_readback()`
-	def __mutation_readback_check(self, remote_title: str, remote_body: str, expected_title: str | None, eff_expected_body: str | None, target_locale: str, container_text: str | None, eff_struct: bool, parent_number: int | None, repo: str, eff_self: int | None, workspace_root: Path | None=None) -> tuple[bool, list, list]:
+	def __mutation_readback_check(self, remote_title: str, remote_body: str, expected_title: str | None, eff_expected_body: str | None, target_locale: str, container_text: str | None, eff_struct: bool, parent_number: int | None, repo: str, eff_self: int | None, workspace_root: Path | None=None, *, allow_triage_only: bool=False) -> tuple[bool, list, list]:
 		pt_errs = self.linter.lint(remote_title, is_title=True, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct) if None is not expected_title else []
-		pb_errs = self.linter.lint(remote_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=eff_self, workspace_root=workspace_root) if None is not eff_expected_body else []
+		pb_errs = self.linter.lint(remote_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=eff_self, workspace_root=workspace_root, allow_triage_only=allow_triage_only) if None is not eff_expected_body else []
 		exact = (None is expected_title or self.linter.normalize_newlines(remote_title) == self.linter.normalize_newlines(expected_title)) and (None is eff_expected_body or self.linter.normalize_newlines(remote_body) == self.linter.normalize_newlines(eff_expected_body))
 		return (exact, pt_errs, pb_errs)
 	# @used-by :meth:`Service.cmd_edit()`
@@ -190,12 +196,13 @@ class Service:
 			self.__dump({'ok': False, 'action': 'close', 'stage': err_stage, 'repo': repo, 'number': number, 'error': commit_err})
 			err_rc = 2
 		return (comment_body, code_repo, err_rc)
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`Service.run_verified_mutation()`
-	def __verify_mutation_readback(self, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, eff_expected_body: str | None, kind: str, id_key: str, ident: Any, fetched: dict[str, Any], consume_input: bool, project_root: str | Path | None, parent_number: int | None, self_number: int | None, eff_struct: bool, post_write_fn) -> int:
+	def __verify_mutation_readback(self, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, eff_expected_body: str | None, kind: str, id_key: str, ident: Any, fetched: dict[str, Any], consume_input: bool, project_root: str | Path | None, parent_number: int | None, self_number: int | None, eff_struct: bool, post_write_fn, *, allow_triage_only: bool=False) -> int:
 		remote_title, remote_body = (fetched.get('title') or '', fetched.get('body') or '')
 		eff_self = self_number if None is not self_number else ident if 'issue' == kind and isinstance(ident, int) else None
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-		exact, pt_errs, pb_errs = self.__mutation_readback_check(remote_title, remote_body, expected_title, eff_expected_body, target_locale, container_text, eff_struct, parent_number, repo, eff_self, Path(project_root).resolve() if project_root else None)
+		exact, pt_errs, pb_errs = self.__mutation_readback_check(remote_title, remote_body, expected_title, eff_expected_body, target_locale, container_text, eff_struct, parent_number, repo, eff_self, Path(project_root).resolve() if project_root else None, allow_triage_only=allow_triage_only)
 		if exact and (not pt_errs) and (not pb_errs):
 			extra = post_write_fn(ident, fetched) if None is not post_write_fn else None
 			self.workspace.persist_issue_evidence(consumable, repo, fetched, kind=kind, action=action, project_root=project_root, parent_number=parent_number, conversation_id=self.__conversation_id)
@@ -221,7 +228,8 @@ class Service:
 	# @used-by :meth:`Service.__execute_create()`
 	def __write_created_issue(self, repo: str, payload: dict[str, Any], body: str, eff_parent: int | None, no_meta: bool, consumable: list[tuple[Path, bytes]], project_root: str | Path | None, state: dict[str, Any]) -> int:
 		if None is not eff_parent:
-			self.verify_and_persist_parent_issue(consumable, repo, eff_parent, project_root=project_root, require_open=True)
+			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+			self.verify_and_persist_parent_issue(consumable, repo, eff_parent, project_root=project_root, require_open=True, require_design_ready=True)
 		created = self.__api(f'repos/{repo}/issues', method='POST', payload=payload)
 		num = created['number']
 		if not no_meta:
@@ -230,9 +238,11 @@ class Service:
 	# @used-by :meth:`Service.__execute_edit()`
 	def __write_edited_issue(self, repo: str, number: int, active_parent: int | None, payload: dict[str, Any], consumable: list[tuple[Path, bytes]], project_root: str | Path | None) -> int:
 		if None is not active_parent:
-			self.verify_and_persist_parent_issue(consumable, repo, active_parent, self_number=number, project_root=project_root)
+			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+			self.verify_and_persist_parent_issue(consumable, repo, active_parent, self_number=number, project_root=project_root, require_design_ready=True)
 		self.__api(f'repos/{repo}/issues/{number}', method='PATCH', payload=payload)
 		return number
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	# @used-by :mod:`agent_tools.issues.service`
 	@classmethod
 	def bind_runtime_hooks(cls, *, verify_fn=None, dump_fn=None) -> None:
@@ -329,17 +339,20 @@ class Service:
 	# @used-by :meth:`Service.__execute_edit()`
 	# @used-by :meth:`Service.cmd_comment()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	def run_verified_mutation(self, *, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, expected_body: str | None, write_fn, read_fn, kind: str, id_key: str, consume_input: bool, project_root: str | Path | None, parent_number: int | None=None, self_number: int | None=None, check_structure_policy: bool=True, post_write_fn=None, expected_body_fn=None) -> int:
 		eff_struct = check_structure_policy and ('comment' != kind)
+		# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+		allow_triage = eff_struct and (None is parent_number) and TriageIssuePolicy.is_fatigued_for_workspace(project_root, conversation_id=self.__conversation_id)
 		t_errs = self.linter.lint(expected_title, is_title=True, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct) if None is not expected_title else []
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-		b_errs = self.linter.lint(expected_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=Path(project_root).resolve() if project_root else None) if None is not expected_body else []
+		b_errs = self.linter.lint(expected_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=Path(project_root).resolve() if project_root else None, allow_triage_only=allow_triage) if None is not expected_body else []
 		if t_errs or b_errs:
 			self.__dump({'ok': False, 'action': action, 'stage': 'pre_flight_lint', 'repo': repo, 'body_errors': b_errs, **({'title_errors': t_errs} if 'comment' != kind else {})})
 			r = 2
 		else:
 			ident = write_fn()
-			r = self.__verify_mutation_readback(action, repo, consumable, target_locale, container_text, expected_title, expected_body_fn(ident) if None is not expected_body_fn else expected_body, kind, id_key, ident, read_fn(ident), consume_input, project_root, parent_number, self_number, eff_struct, post_write_fn)
+			r = self.__verify_mutation_readback(action, repo, consumable, target_locale, container_text, expected_title, expected_body_fn(ident) if None is not expected_body_fn else expected_body, kind, id_key, ident, read_fn(ident), consume_input, project_root, parent_number, self_number, eff_struct, post_write_fn, allow_triage_only=allow_triage)
 		return r
 	# @used-by :meth:`Service.__after_create()`
 	# @used-by :meth:`Service.__edit_parent_only()`
@@ -353,10 +366,12 @@ class Service:
 			except RuntimeError:
 				r = False
 		return r
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`Service.__edit_parent_only()`
 	# @used-by :meth:`Service.__write_created_issue()`
 	# @used-by :meth:`Service.__write_edited_issue()`
-	def verify_and_persist_parent_issue(self, source_files: list[tuple[Path, bytes]], repo: str, parent_number: int, *, self_number: int | None=None, project_root: str | Path | None=None, require_open: bool=False) -> dict[str, Any]:
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03a_triage_locks_issue_first_seeding_child_and_inheritance_while_preserving_fetch()`
+	def verify_and_persist_parent_issue(self, source_files: list[tuple[Path, bytes]], repo: str, parent_number: int, *, self_number: int | None=None, project_root: str | Path | None=None, require_open: bool=False, require_design_ready: bool=False) -> dict[str, Any]:
 		pnum = int(parent_number)
 		if None is not self_number and pnum == int(self_number):
 			raise ValueError(f'Issue #{self_number} cannot reference itself as --parent')
@@ -369,4 +384,5 @@ class Service:
 			existing = fetched
 		if require_open and 'closed' == str((existing or {}).get('state') or '').strip().lower():
 			raise ValueError(f'EXEC-5 ISSUE-FIRST-GATE: Parent issue #{pnum} in {repo} is closed; open a new parent problem issue before creating new subtasks')
+		TriageIssuePolicy.assert_design_ready(existing, repo=repo, number=pnum, require_design_ready=require_design_ready)
 		return existing

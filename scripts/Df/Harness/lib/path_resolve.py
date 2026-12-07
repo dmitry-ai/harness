@@ -217,6 +217,8 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by :func:`agent_tools.path_registry.project_paths()`
 # @used-by :func:`dfh_resolve_journal_data_dir()`
 # @used-by :func:`dfh_tool_value()`
+# @used-by :meth:`Df.Harness.Arch.RegressionGenealogySpecification.RegressionGenealogySpecification.__resolve_repo_file()`
+# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__turns_dir_for_root()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__init__()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportAuditor.BlockedReportAuditor.__init__()`
 # @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`

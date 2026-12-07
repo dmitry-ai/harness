@@ -65,6 +65,7 @@ class Evaluator:
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_mutations_to_leaf_unit_problem_context_or_ancestor_slices_fail_closed()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_non_architectural_prose_edits_and_preamble_reuse_approved_receipt()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_preamble_candidate_metadata_header_and_missing_legacy_package()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02a_mixed_turn_and_builders_enforce_fatigue_and_skip_arch_receipts()`
 	def evaluate_response(self, root: Path | None, turn: dict[str, Any] | None, response: str | None, *, blocked_report: bool=False, conversation_id: str | None=None) -> dict[str, Any]:
 		text = response or ''
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
@@ -79,6 +80,9 @@ class Evaluator:
 				spec_res = SpecValidator().validate(text, require_full_fields=False)
 				patterns = list(spec_res['patterns'])
 				violations.extend((f"ARCH-1 ({it['code']}): {it['message']}" for it in spec_res['issues']))
+				# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+				if trig.get('regression_escalated') and spec_res.get('idiom_exceptions') and (not patterns):
+					violations.append('ARCH-1 (REGRESSION_IDIOM_BYPASS_FORBIDDEN): Module or sibling cluster has repeat defect regressions; idiom_exception alone is forbidden.')
 			violations.extend(Evaluator.__response_receipt_violations(root, text, bool(trig['significant']), conversation_id or Evaluator.context_conversation_id(turn)))
 			r = {'verified': not violations, 'triggered': bool(trig['triggered']), 'significant': bool(trig['significant']), 'reasons': list(trig['reasons']), 'patterns': patterns, 'violations': violations}
 		return r

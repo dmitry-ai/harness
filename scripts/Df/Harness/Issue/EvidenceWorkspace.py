@@ -21,6 +21,10 @@ class EvidenceWorkspace:
 		for ts_key in ('created_at', 'updated_at'):
 			if fetched.get(ts_key):
 				record[ts_key] = fetched[ts_key]
+		# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+		labels = self.__extract_labels(fetched)
+		if labels:
+			record['labels'] = labels
 		if 'issue' == kind:
 			eff_parent = parent_number if None is not parent_number else self.saved_issue_parent_number(source_files, repo, issue_number, project_root=project_root) or Linter.extract_parent_number(record['body'], repo)
 			if None is not eff_parent and eff_parent != issue_number:
@@ -48,6 +52,11 @@ class EvidenceWorkspace:
 			m = re.search('/issues/(\\d+)\\b', str(record.get('html_url') or record.get('url') or ''))
 			r = int(m.group(1)) if m else None
 		return r
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# @used-by :meth:`EvidenceWorkspace.__build_issue_record()`
+	@staticmethod
+	def __extract_labels(fetched: dict[str, Any]) -> list[str]:
+		return list(dict.fromkeys((val for lb in (fetched.get('labels') or ()) for val in (str(lb.get('name') if isinstance(lb, dict) else lb).strip().lower(),) if val)))
 	# @used-by :meth:`EvidenceWorkspace.__update_turn_entry()`
 	@staticmethod
 	def __merge_entry_lists(prev: dict[str, Any], record: dict[str, Any], action: str | None) -> tuple[str, list, list]:
@@ -276,6 +285,7 @@ class EvidenceWorkspace:
 		return RepoLocator().origin_repo_slug(code_repo)
 	# @used-by :func:`agent_tools.github_issue._persist_issue_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFetcher.IssueFetcher.fetch()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
 	def persist_issue_evidence(self, source_files: list[tuple[Path, bytes]], repo: str, fetched: dict[str, Any], *, kind: str='issue', action: str | None=None, project_root: str | Path | None=None, parent_number: int | None=None, conversation_id: str | None=None) -> str | None:
 		ident = fetched.get('number') if isinstance(fetched, dict) and 'issue' == kind else fetched.get('id') if isinstance(fetched, dict) else None
 		r: str | None = None

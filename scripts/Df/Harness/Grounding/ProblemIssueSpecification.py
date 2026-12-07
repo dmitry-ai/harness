@@ -17,10 +17,11 @@ _REQ_URL_RE = re.compile(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/i
 class ProblemIssueSpecification:
 	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_issue_entries()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_problem_issue()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
-	def __init__(self, entries: list[dict[str, Any]], *, root: Path | str | None=None, turn: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, requests: list | tuple=(), schema_mode: str='problem', strict_evidence: bool=False, conversation_id: str | None=None, native: dict[str, Any] | None=None, check_completeness: bool=False, blocked_report: bool=False) -> None:
+	def __init__(self, entries: list[dict[str, Any]], *, root: Path | str | None=None, turn: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, requests: list | tuple=(), schema_mode: str='problem', strict_evidence: bool=False, conversation_id: str | None=None, native: dict[str, Any] | None=None, check_completeness: bool=False, blocked_report: bool=False, allow_triage_only: bool=False) -> None:
 		self.__entries = entries
 		self.__root = Path(root).resolve() if None is not root and str(root).strip() else None
 		self.__turn = turn if isinstance(turn, dict) else None
@@ -31,6 +32,7 @@ class ProblemIssueSpecification:
 		self.__native = native if isinstance(native, dict) else None
 		self.__check_completeness = bool(check_completeness)
 		self.__blocked_report = bool(blocked_report)
+		self.__allow_triage_only = bool(allow_triage_only)
 		# 2026-12-02 "Admit unreported same-conversation issues in ProblemIssueSpecification": https://github.com/dmitry-ai/harness/issues/523
 		raw_cid = conversation_id or (self.__turn_state.get('conversation_id') if None is not self.__turn_state else '') or (self.__native.get('conversation_id') if None is not self.__native else '')
 		self.__cid = str(raw_cid or '').strip()
@@ -77,6 +79,11 @@ class ProblemIssueSpecification:
 			pnum = dfh_issue_parent_num(iss_obj, repo_slug, num)
 			if None is not pnum:
 				errs.append(f'{prefix}DOC-5 / CHILD_PROBLEM_ISSUE: GitHub issue {url} is a child subtask of #{pnum}; problem metadata requires an unparented parent issue')
+			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+			if not ctx.get('allow_triage_only'):
+				from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
+				if TriageIssuePolicy.is_triage_only_record(iss_obj):
+					errs.append(f'{prefix}DOC-5 / TRIAGE_ONLY_NOT_FATIGUED: GitHub issue {url} is marked triage_only, which is permitted only on fatigued or compacted turns (compaction occurred or tool_step_count >= 80)')
 			cls.__check_provenance(prefix, url, norm_url, iss_obj, ctx, errs)
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	@classmethod
@@ -289,7 +296,8 @@ class ProblemIssueSpecification:
 		cur_tid = str((self.__turn or {}).get('turn_id') or (self.__turn_state or {}).get('native_turn_id') or '').strip()
 		tracker = DeliveredIssueTracker(self.__root, self.__cid, current_turn_key=cur_key, current_turn_id=cur_tid)
 		# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
-		ctx = {'root': self.__root, 'active_cid': self.__cid, 'schema_mode': self.__schema_mode, 'has_turn': None is not self.__turn or None is not self.__turn_state, 'enforce_evidence': enforce_ev, 'created_urls': created_urls, 'state_created': state_created, 'requested_urls': self.__requested_urls(self.__requests), 'continuation_blocker_urls': self.__continuation_blocker_urls(), 'delivered_tracker': tracker}
+		# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+		ctx = {'root': self.__root, 'active_cid': self.__cid, 'schema_mode': self.__schema_mode, 'has_turn': None is not self.__turn or None is not self.__turn_state, 'enforce_evidence': enforce_ev, 'created_urls': created_urls, 'state_created': state_created, 'requested_urls': self.__requested_urls(self.__requests), 'continuation_blocker_urls': self.__continuation_blocker_urls(), 'delivered_tracker': tracker, 'allow_triage_only': self.__allow_triage_only}
 		seen: set[str] = set()
 		for entry in self.__entries:
 			self.__check_one_issue(entry, seen, ctx, errs)

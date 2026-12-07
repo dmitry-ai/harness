@@ -10,11 +10,13 @@ import argparse
 class IssueLintRunner:
 	# @used-by :func:`agent_tools.issues.repo_commands.run_lint()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_lint()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	def __init__(self, linter: Linter, args: argparse.Namespace) -> None:
 		self.__linter = linter
 		self.__args = args
 	# @used-by :func:`agent_tools.issues.repo_commands.run_lint()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_lint()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	def run(self) -> int:
 		consumable: list = []
 		target_locale = getattr(self.__args, 'target_locale', 'en-US') or 'en-US'
@@ -23,9 +25,12 @@ class IssueLintRunner:
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 		raw_pr = getattr(self.__args, 'project_root', None)
 		ws_root = Path(raw_pr).resolve() if raw_pr else None
+		# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
+		allow_triage = None is parent_num and TriageIssuePolicy.is_fatigued_for_workspace(ws_root, conversation_id=getattr(self.__args, 'conversation', None))
 		title = dfh_resolve_title(self.__args, consumable)
 		title_errors = self.__linter.lint(title, is_title=True, target_locale=target_locale) if None is not title else []
-		body_errors = self.__linter.lint(self.__linter.read_utf8_no_bom_file(self.__args.body_file)[2], is_title=False, target_locale=target_locale, parent_number=parent_num, repo=repo, workspace_root=ws_root) if self.__args.body_file else []
+		body_errors = self.__linter.lint(self.__linter.read_utf8_no_bom_file(self.__args.body_file)[2], is_title=False, target_locale=target_locale, parent_number=parent_num, repo=repo, workspace_root=ws_root, allow_triage_only=allow_triage) if self.__args.body_file else []
 		valid = not title_errors and (not body_errors)
 		dump_json({'valid': valid, 'title_errors': title_errors, 'body_errors': body_errors})
 		return 0 if valid else 2

@@ -66,7 +66,8 @@ class ResponseUnitDigestSpecification:
 	def __build_doc5_context(roots: list[HeadingNode]) -> dict[str, Any]:
 		raw = MixedTurnProblemSchema(roots).extract_node_map() if MixedTurnProblemSchema.has_mixed_sections(roots) else StandaloneProblemSchema(roots).extract_node_map()
 		ctx_by_id = {nid: ResponseUnitDigestSpecification.__problem_ctx_sha(blk['sections']) for nid, blk in raw['block_by_node'].items()}
-		return {'containers': raw['containers'], 'ctx_by_id': ctx_by_id, 'sol_containers': raw['sol_containers']}
+		# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+		return {'containers': raw['containers'], 'ctx_by_id': ctx_by_id, 'sol_containers': raw['sol_containers'], 'triage_nodes': raw.get('triage_nodes') or set()}
 	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 	# @used-by :meth:`ResponseUnitDigestSpecification.extract_units()`
 	@staticmethod
@@ -80,7 +81,8 @@ class ResponseUnitDigestSpecification:
 			is_m = bool(_M_HEAD_RE.match(node.raw_line.strip()))
 			child_sol = False if is_m else (in_sol or (id(node) in tree_ctx['sol_containers']))
 			child_arch = in_arch or ((id(node) not in tree_ctx['containers']) and bool(_ARCH_HEAD_RE.match(node.raw_line.strip())))
-			has_cand = any([ResponseUnitDigestSpecification.__collect_tree(ch, tree_ctx, leaf_units, ancestor_slices, in_sol=child_sol, in_arch=child_arch, origin=cur_origin, unit_details=unit_details) for ch in node.children])
+			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+			has_cand = any([ResponseUnitDigestSpecification.__collect_tree(ch, tree_ctx, leaf_units, ancestor_slices, in_sol=child_sol, in_arch=child_arch, origin=cur_origin, unit_details=unit_details) for ch in node.children if id(ch) not in tree_ctx.get('triage_nodes', ())])
 			if has_cand:
 				ResponseUnitDigestSpecification.__record_ancestor_slice(node, tree_ctx, leaf_units, ancestor_slices, origin=cur_origin, unit_details=unit_details)
 				r = True
@@ -214,6 +216,7 @@ class ResponseUnitDigestSpecification:
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r2_f1_f2_f3_f4_op_nouns_bridges_bold_m_uri_and_list_m11()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_legacy_flat_doc5_and_non_chimera_lazy_package_extraction()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02a_mixed_turn_and_builders_enforce_fatigue_and_skip_arch_receipts()`
 	@staticmethod
 	def extract_units(response_text: str, *, workspace_root: Path | None=None) -> dict[str, Any]:
 		body = HeaderRenderer.strip_leading(response_text or '')

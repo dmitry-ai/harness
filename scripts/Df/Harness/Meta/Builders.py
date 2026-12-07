@@ -262,10 +262,13 @@ class Builders:
 					break
 		return r
 	# 2026-11-28 "Reject invalid or foreign GitHub issues in problem-metadata builder and CLI": https://github.com/dmitry-ai/harness/issues/429
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`Builders.build_problem()`
 	@staticmethod
-	def __validate_problem_issue(clean_url: str | None, *, project_root: str | Path | None, env: dict[str, str] | None, issue_spec: Any) -> None:
+	def __validate_problem_issue(clean_url: str | None, *, project_root: str | Path | None, env: dict[str, str] | None, issue_spec: Any, mode: str | None=None) -> bool:
+		r = 'triage_only' == str(mode or '').strip().lower()
 		if None is not clean_url:
+			from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
 			from Df.Harness.Grounding.ProblemIssueSpecification import ProblemIssueSpecification
 			from agent_tools.path_registry import canonicalize_root_dir
 			canon_root = canonicalize_root_dir(project_root) if None is not project_root and str(project_root).strip() else None
@@ -275,10 +278,12 @@ class Builders:
 				environ = dict(os.environ) if None is env else dict(env)
 				_, active_cid, _ = Builders.detect_env_platform(environ)
 				_, state_obj = Builders.__find_issue_state_pair(canon_root, active_cid)
+				allow_triage, r = TriageIssuePolicy.validate_problem_mode(clean_url, canon_root, state_obj, mode=mode)
 				reqs = list(state_obj.get('requests') or ()) if isinstance(state_obj, dict) else []
-				errs = ProblemIssueSpecification([{'issue': clean_url}], root=canon_root, turn_state=state_obj, requests=reqs, schema_mode='problem', strict_evidence=True, conversation_id=active_cid).validate()
+				errs = ProblemIssueSpecification([{'issue': clean_url}], root=canon_root, turn_state=state_obj, requests=reqs, schema_mode='problem', strict_evidence=True, conversation_id=active_cid, allow_triage_only=allow_triage).validate()
 			if errs:
 				raise ValueError('; '.join(errs))
+		return r
 	# @used-by :func:`agent_tools.meta.builders.build_journal_metadata()`
 	# @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_builders_build_journal_emits_optional_issues_block_and_preserves_body_sha256()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_09_journal_header_blocks_builders_renderer_telemetry_and_clean_body_sha()`
@@ -304,15 +309,19 @@ class Builders:
 		extras = (('Journal', Blocks.build_journal(steps, conv_label)), ('Agent', Blocks.build_agent(platform, instance_id, state['model'], state['effort'])), ('Clarifications', Blocks.build_clarifications(turn, state_p, tz)), ('Issues', Blocks.build_issues(turn, state_p, root=canon_root)), ('Lite Override', Blocks.build_lite_override(canon_root, state_p, cid=cid, turn_key=turn_key)), ('Trace', trace_block))
 		return Builders.__assemble_optional_blocks({'Time': time_block, 'Project': project_info}, extras)
 	# 2026-11-28 "Reject invalid or foreign GitHub issues in problem-metadata builder and CLI": https://github.com/dmitry-ai/harness/issues/429
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :func:`agent_tools.meta.builders.build_problem_metadata()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_blocks_clarifications_builders_problem_codex_and_turn_state()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02a_mixed_turn_and_builders_enforce_fatigue_and_skip_arch_receipts()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
 	@staticmethod
-	def build_problem(*, issue_url: str | None=None, project_root: str | Path | None=None, source_project_root: str | Path | None=None, allow_no_issue: bool=False, env: dict[str, str] | None=None, now: datetime | str | None=None, tz=None, issue_spec: Any=None) -> dict[str, Any]:
+	def build_problem(*, issue_url: str | None=None, project_root: str | Path | None=None, source_project_root: str | Path | None=None, allow_no_issue: bool=False, env: dict[str, str] | None=None, now: datetime | str | None=None, tz=None, issue_spec: Any=None, mode: str | None=None) -> dict[str, Any]:
 		clean_url = Builders.__normalize_problem_issue_url(issue_url, allow_no_issue=allow_no_issue)
-		Builders.__validate_problem_issue(clean_url, project_root=project_root, env=env, issue_spec=issue_spec)
+		is_triage = Builders.__validate_problem_issue(clean_url, project_root=project_root, env=env, issue_spec=issue_spec, mode=mode)
 		meta = Builders(project_root, env=env, now=now, tz=tz).build_github_issue(issue_url=clean_url or '')
 		meta['Issue'] = clean_url
+		if is_triage:
+			meta['Mode'] = 'triage_only'
 		return Builders.__insert_source_project(meta, project_root, source_project_root)
 	# @used-by :func:`agent_tools.meta.builders._collect_ag_issue_ctx()`
 	# @used-by :meth:`Builders.__collect_issue_env_ctx()`
@@ -336,6 +345,7 @@ class Builders:
 	# @used-by :func:`agent_tools.meta.builders._detect_env_platform()`
 	# @used-by :meth:`Builders.__validate_problem_issue()`
 	# @used-by :meth:`Builders.build_github_issue()`
+	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_fatigued_for_workspace()`
 	@staticmethod
 	def detect_env_platform(environ: dict[str, str]) -> tuple[str | None, str | None, int | None]:
 		meta_cid, tool_step = TranscriptReader.parse_antigravity_source_metadata(environ)

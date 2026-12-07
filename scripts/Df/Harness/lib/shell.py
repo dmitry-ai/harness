@@ -34,6 +34,7 @@ def dfh_normalize_commit_message(message: str | None) -> str:
 	return '\n'.join((line for line in (message or '').splitlines() if not line.startswith('#'))).strip()
 # @used-by :func:`Df.Harness.lib.issue_turn.dfh_merge_turn_issue_item()`
 # @used-by :func:`agent_tools.shell_audit.parse_issue_url()`
+# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.validate_problem_mode()`
 # @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_single_url()`
 # @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.verify()`
 # @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_commit()`

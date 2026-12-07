@@ -36,20 +36,23 @@ class MarkdownArchProposalSpecification:
 				break
 			m = pat.search(text, pos)
 		return r
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.classify_markdown()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
 	@classmethod
-	def evaluate_sections(cls, sections: Sequence[str], scan_fn: Callable[[str], list[str]], *, is_issue: bool=False) -> tuple[bool, bool]:
+	def evaluate_sections(cls, sections: Sequence[str], scan_fn: Callable[[str], list[str]], *, is_issue: bool=False, regression_escalated: bool=False) -> tuple[bool, bool]:
 		if is_issue:
 			m_hits = scan_fn('\n'.join(sections))
-			r = (2 <= len(m_hits), 3 <= len(m_hits))
+			esc = regression_escalated and bool(sections)
+			r = (2 <= len(m_hits) or esc, 3 <= len(m_hits) or esc)
 		else:
 			spec = cls()
 			agg_hits: set[str] = set()
 			for sec in sections:
 				hits = scan_fn(sec)
-				if hits and spec.is_satisfied_by(sec, hits):
+				if hits and (regression_escalated or spec.is_satisfied_by(sec, hits)):
 					agg_hits.update(hits)
-			r = (2 <= len(agg_hits), 3 <= len(agg_hits))
+			r = (True, True) if regression_escalated and bool(agg_hits) else (2 <= len(agg_hits), 3 <= len(agg_hits))
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__matches_unit_pred()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`

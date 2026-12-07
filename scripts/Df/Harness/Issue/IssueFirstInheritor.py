@@ -14,6 +14,7 @@ class IssueFirstInheritor:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__check_pending_target()`
 	# @used-by :meth:`IssueFirstInheritor.missing_transcript_error()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_first_evaluator_inheritor_and_pretool()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03a_triage_locks_issue_first_seeding_child_and_inheritance_while_preserving_fetch()`
 	def __init__(self, payload: dict, info: dict, cwd: Path | None, t_path: Path | None) -> None:
 		self.__payload = payload
 		self.__info = info
@@ -138,14 +139,16 @@ class IssueFirstInheritor:
 	@staticmethod
 	def __int_or_none(val) -> int | None:
 		return int(val) if isinstance(val, int) and (not isinstance(val, bool)) else None
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`IssueFirstInheritor.has_inherited_open_parent()`
 	@classmethod
 	def __is_verified_open_parent(cls, ev_dirs: list[Path], slug: str, number: int, depth: int=0) -> bool:
+		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
 		data = cls.__evidence_issue_data(ev_dirs, slug, number)
 		r = False
 		if None is not data:
 			iss = data.get('issue') if isinstance(data.get('issue'), dict) else data
-			if isinstance(iss, dict) and 'open' == str(iss.get('state') or data.get('state') or '').strip().lower():
+			if isinstance(iss, dict) and 'open' == str(iss.get('state') or data.get('state') or '').strip().lower() and (not TriageIssuePolicy.is_triage_only_record(iss)):
 				pnum = cls.__evidence_parent_number(data, iss, slug, number)
 				r = True if None is pnum else 0 == depth and cls.__is_verified_open_parent(ev_dirs, slug, pnum, depth=1)
 		return r
@@ -223,6 +226,7 @@ class IssueFirstInheritor:
 	# @used-by :func:`agent_tools.issue_first_inherit.has_inherited_open_parent_issue()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__check_pending_target()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_first_evaluator_inheritor_and_pretool()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03a_triage_locks_issue_first_seeding_child_and_inheritance_while_preserving_fetch()`
 	def has_inherited_open_parent(self) -> bool:
 		is_sub, parent_cid, child_cid = self.__resolve_parent_context()
 		if not is_sub:

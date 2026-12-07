@@ -18,6 +18,7 @@ class IssueFirstEvaluator:
 	# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_child_create_against_already_closed_parent_still_fails()`
 	# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_parent_closed_later_in_same_turn_does_not_fail_earlier_child_create()`
 	# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_retroactive_edit_parent_does_not_backfill_earlier_standalone_create()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03a_triage_locks_issue_first_seeding_child_and_inheritance_while_preserving_fetch()`
 	def __init__(self, events: list[dict] | tuple[dict, ...] | None, *, requests: list | tuple | None=None, project_root: Path | None=None) -> None:
 		self.__events = events or ()
 		self.__requests = requests
@@ -31,6 +32,7 @@ class IssueFirstEvaluator:
 		self.__last_close_idx: dict[tuple[str, int], int] = {}
 		self.__last_parent_edit_idx: dict[tuple[str, int], int] = {}
 	# 2026-11-28 "Evaluate Issue-First parent state chronologically and recognize PowerShell foreach": https://github.com/dmitry-ai/harness/issues/437
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`IssueFirstEvaluator.__handle_create_action()`
 	# @used-by :meth:`IssueFirstEvaluator.__handle_open_action()`
 	def __activate_child_parent(self, st: dict, num: int, parent_num: int, step: int, sub_step: int | None, cand_repos: list[Path], *, report_closed: bool, ev_idx: int) -> None:
@@ -38,7 +40,10 @@ class IssueFirstEvaluator:
 		if parent_num not in st['active_parents']:
 			pinfo = self.__load_evidence_info(st['repo_slug'], parent_num, cand_repos)
 			pstate = self.__effective_issue_state(st['repo_slug'], parent_num, pinfo, ev_idx, closed_set=st['closed_parents'])
-			if 'open' == pstate:
+			if 'open' == pstate and (pinfo or {}).get('is_triage_only'):
+				slug = st['repo_slug']
+				self.__violations.append(f'EXEC-5 ISSUE-FIRST-GATE: Child issue https://github.com/{slug}/issues/{num} links to triage_only parent issue #{parent_num}; upgrade #{parent_num} with an approved architecture design before creating child subtasks or editing code.')
+			elif 'open' == pstate:
 				st['active_parents'][parent_num] = (step, sub_step)
 				if parent_num not in st['established_parents']:
 					st['established_parents'].append(parent_num)
@@ -133,9 +138,12 @@ class IssueFirstEvaluator:
 				st['unauthorized_write_steps'].append(step)
 				self.__violations.append(self.__format_write_violation(cls_name, rel_path, st['repo_slug'], step))
 	# 2026-11-28 "Evaluate Issue-First parent state chronologically and recognize PowerShell foreach": https://github.com/dmitry-ai/harness/issues/437
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`IssueFirstEvaluator.__handle_issue_action()`
-	def __handle_create_action(self, st: dict, num: int, parent_num: int | None, step: int, sub_step: int | None, cand_repos: list[Path], ev_idx: int) -> None:
-		if None is parent_num:
+	def __handle_create_action(self, st: dict, num: int, parent_num: int | None, step: int, sub_step: int | None, cand_repos: list[Path], ev_idx: int, *, ev_info: dict | None=None) -> None:
+		if None is not parent_num:
+			self.__activate_child_parent(st, num, parent_num, step, sub_step, cand_repos, report_closed=True, ev_idx=ev_idx)
+		elif not (ev_info or {}).get('is_triage_only'):
 			if st['unauthorized_write_steps'] and (not st['active_parents']):
 				first_bad = st['unauthorized_write_steps'][0]
 				slug = st['repo_slug']
@@ -143,9 +151,8 @@ class IssueFirstEvaluator:
 			st['active_parents'][num] = (step, sub_step)
 			if num not in st['established_parents']:
 				st['established_parents'].append(num)
-		else:
-			self.__activate_child_parent(st, num, parent_num, step, sub_step, cand_repos, report_closed=True, ev_idx=ev_idx)
 	# 2026-11-28 "Evaluate Issue-First parent state chronologically and recognize PowerShell foreach": https://github.com/dmitry-ai/harness/issues/437
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`IssueFirstEvaluator.evaluate()`
 	def __handle_issue_action(self, ev: dict, step: int, sub_step: int | None, ev_idx: int) -> None:
 		slug, num, action = (str(ev.get('repo') or '').strip(), ev.get('number'), str(ev.get('action') or '').strip().lower())
@@ -157,22 +164,23 @@ class IssueFirstEvaluator:
 			parent_num = self.__resolve_action_parent(ev, st, num, ev_info, action, ev_idx)
 			raw_state = self.__resolve_action_state(ev, st, num, action, ev_info, ev_idx)
 			if 'create' == action:
-				self.__handle_create_action(st, num, parent_num, step, sub_step, cand_repos, ev_idx)
+				self.__handle_create_action(st, num, parent_num, step, sub_step, cand_repos, ev_idx, ev_info=ev_info)
 			elif action in ('fetch', 'edit', 'comment'):
-				self.__handle_open_action(st, num, parent_num, raw_state, step, sub_step, cand_repos, ev_idx)
+				self.__handle_open_action(st, num, parent_num, raw_state, step, sub_step, cand_repos, ev_idx, ev_info=ev_info)
 			elif 'close' == action:
 				self.__handle_close_action(st, num, parent_num)
 	# 2026-11-28 "Evaluate Issue-First parent state chronologically and recognize PowerShell foreach": https://github.com/dmitry-ai/harness/issues/437
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`IssueFirstEvaluator.__handle_issue_action()`
-	def __handle_open_action(self, st: dict, num: int, parent_num: int | None, raw_state: str, step: int, sub_step: int | None, cand_repos: list[Path], ev_idx: int) -> None:
+	def __handle_open_action(self, st: dict, num: int, parent_num: int | None, raw_state: str, step: int, sub_step: int | None, cand_repos: list[Path], ev_idx: int, *, ev_info: dict | None=None) -> None:
 		if 'open' == raw_state:
-			if None is parent_num:
+			if None is not parent_num:
+				self.__activate_child_parent(st, num, parent_num, step, sub_step, cand_repos, report_closed=False, ev_idx=ev_idx)
+			elif not (ev_info or {}).get('is_triage_only'):
 				if num not in st['active_parents']:
 					st['active_parents'][num] = (step, sub_step)
 				if num not in st['established_parents']:
 					st['established_parents'].append(num)
-			else:
-				self.__activate_child_parent(st, num, parent_num, step, sub_step, cand_repos, report_closed=False, ev_idx=ev_idx)
 	# 2026-11-28 "Evaluate Issue-First parent state chronologically and recognize PowerShell foreach": https://github.com/dmitry-ai/harness/issues/437
 	# @used-by :meth:`IssueFirstEvaluator.__register_known_repo()`
 	def __index_future_issue_action(self, slug_key: str, ev: dict, idx: int) -> None:
@@ -210,9 +218,11 @@ class IssueFirstEvaluator:
 		if isinstance(data, dict):
 			iss_obj = data.get('issue') if isinstance(data.get('issue'), dict) else data
 			if isinstance(iss_obj, dict):
+				from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
 				state = str(iss_obj.get('state') or data.get('state') or '').strip().lower()
 				pnum = cls.__extract_evidence_parent(data, iss_obj, slug, number)
-				r = {'number': int(number), 'state': state or None, 'parent_number': pnum, 'path': str(ev_path)}
+				# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+				r = {'number': int(number), 'state': state or None, 'parent_number': pnum, 'is_triage_only': TriageIssuePolicy.is_triage_only_record(iss_obj), 'path': str(ev_path)}
 		return r
 	# 2026-11-28 "Evaluate Issue-First parent state chronologically and recognize PowerShell foreach": https://github.com/dmitry-ai/harness/issues/437
 	# @used-by :meth:`IssueFirstEvaluator.__collect_known_repos()`
@@ -265,16 +275,18 @@ class IssueFirstEvaluator:
 					for num in sorted(nums):
 						self.__seed_single_ref(slug_key, canon_slug, cand_repos, num)
 	# 2026-11-28 "Evaluate Issue-First parent state chronologically and recognize PowerShell foreach": https://github.com/dmitry-ai/harness/issues/437
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`IssueFirstEvaluator.__seed_from_requests()`
 	def __seed_single_ref(self, slug_key: str, canon_slug: str, cand_repos: list[Path], num: int) -> None:
 		info = self.__load_evidence_info(canon_slug, num, cand_repos)
 		if 'open' == self.__effective_issue_state(canon_slug, num, info, -1):
 			pnum = info.get('parent_number') if None is not info else None
 			if None is pnum:
-				self.__seeded_parents.setdefault(slug_key, {})[num] = (-1, None)
+				if not (info or {}).get('is_triage_only'):
+					self.__seeded_parents.setdefault(slug_key, {})[num] = (-1, None)
 			else:
 				pinfo = self.__load_evidence_info(canon_slug, pnum, cand_repos)
-				if 'open' == self.__effective_issue_state(canon_slug, pnum, pinfo, -1):
+				if 'open' == self.__effective_issue_state(canon_slug, pnum, pinfo, -1) and (not (pinfo or {}).get('is_triage_only')):
 					self.__seeded_parents.setdefault(slug_key, {})[pnum] = (-1, None)
 					self.__seeded_children.setdefault(slug_key, {})[num] = pnum
 	# @used-by :meth:`IssueFirstEvaluator.evaluate()`
@@ -288,6 +300,7 @@ class IssueFirstEvaluator:
 	# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_child_create_against_already_closed_parent_still_fails()`
 	# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_parent_closed_later_in_same_turn_does_not_fail_earlier_child_create()`
 	# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_retroactive_edit_parent_does_not_backfill_earlier_standalone_create()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03a_triage_locks_issue_first_seeding_child_and_inheritance_while_preserving_fetch()`
 	def evaluate(self) -> dict:
 		self.__collect_known_repos()
 		self.__seed_from_requests()

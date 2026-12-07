@@ -794,6 +794,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_text_diagnostics`
 	# @used-by :mod:`test_text_native_binding`
 	# @used-by :mod:`test_tier0_symbol_contract_verifier`
+	# @used-by :mod:`test_triage_split_and_regression_genealogy`
 	# @used-by :mod:`test_turn_auditor_not_planned_close`
 	# @used-by :mod:`test_turn_begin_status_and_auditors`
 	# @used-by :mod:`test_turn_begin_ux_and_receipt_repo`
@@ -970,6 +971,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_check_turn_budget_gate()`
 	# @used-by :func:`Df.Harness.lib.journal.dfh_turns_dir()`
 	# @used-by :func:`Df.Harness.lib.path_resolve._workspace_is_explicitly_tracked()`
+	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__turns_dir_for_root()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__check_df_issue_turn_intent()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__active_turn_paths()`

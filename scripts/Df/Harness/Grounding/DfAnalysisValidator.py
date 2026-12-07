@@ -27,19 +27,32 @@ class DfAnalysisValidator:
 	# @used-by :meth:`DfAnalysisValidator.analysis_gate_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02a_mixed_turn_and_builders_enforce_fatigue_and_skip_arch_receipts()`
 	def __init__(self, response: str, *, requests: list | tuple=(), mode: str='auto', turn_context: dict | None=None) -> None:
 		self.__response = response
 		self.__requests = requests
 		self.__mode = mode
 		self.__turn_context = turn_context
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# @used-by :meth:`DfAnalysisValidator.__check_issue_entries()`
+	# @used-by :meth:`DfAnalysisValidator.__dispatch_mode()`
+	def __allow_triage_only(self) -> bool:
+		tc = self.__turn_context if isinstance(self.__turn_context, dict) else {}
+		if 'allow_triage_only' in tc:
+			r = bool(tc['allow_triage_only'])
+		else:
+			from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
+			r = TriageIssuePolicy.is_fatigued_turn(tc.get('root'), tc.get('turn_state'), turn=tc.get('turn'))
+		return r
 	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`DfAnalysisValidator.__check_mixed_blocks()`
 	# @used-by :meth:`DfAnalysisValidator.__check_problem_blocks()`
 	def __check_issue_entries(self, issue_entries: list[dict], schema_mode: str) -> list[str]:
 		tc = self.__turn_context if isinstance(self.__turn_context, dict) else {}
 		has_turn = bool(tc.get('turn') or tc.get('turn_state'))
-		return ProblemIssueSpecification(issue_entries, root=tc.get('root'), turn=tc.get('turn'), turn_state=tc.get('turn_state'), requests=self.__requests, schema_mode=schema_mode, native=tc.get('native'), check_completeness=has_turn, blocked_report=bool(tc.get('blocked_report', False))).validate()
+		return ProblemIssueSpecification(issue_entries, root=tc.get('root'), turn=tc.get('turn'), turn_state=tc.get('turn_state'), requests=self.__requests, schema_mode=schema_mode, native=tc.get('native'), check_completeness=has_turn, blocked_report=bool(tc.get('blocked_report', False)), allow_triage_only=self.__allow_triage_only()).validate()
 	# @used-by :meth:`DfAnalysisValidator.__check_item_group()`
 	@staticmethod
 	def __check_item_fields(label: str, body: str, *, require_link: bool, kind: str) -> list[str]:
@@ -74,7 +87,8 @@ class DfAnalysisValidator:
 			sec_errs, meta_obj = self.__check_problem_sections(blk['sections'], is_mixed=True)
 			errs.extend((f'{prefix}{err}' for err in sec_errs))
 			if isinstance(meta_obj, dict) and 'Issue' in meta_obj:
-				issue_entries.append({'issue': meta_obj['Issue'], 'prefix': prefix})
+				# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+				issue_entries.append({'issue': meta_obj['Issue'], 'mode': meta_obj.get('Mode'), 'prefix': prefix})
 		errs.extend(self.__check_issue_entries(issue_entries, 'mixed_problem'))
 		return errs
 	# @used-by :meth:`DfAnalysisValidator.__dispatch_mode()`
@@ -87,7 +101,8 @@ class DfAnalysisValidator:
 			sec_errs, meta_obj = self.__check_problem_sections(blk['sections'], is_mixed=False)
 			errs.extend((f'{prefix}{err}' for err in sec_errs))
 			if isinstance(meta_obj, dict) and 'Issue' in meta_obj:
-				issue_entries.append({'issue': meta_obj['Issue'], 'prefix': prefix})
+				# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+				issue_entries.append({'issue': meta_obj['Issue'], 'mode': meta_obj.get('Mode'), 'prefix': prefix})
 		errs.extend(ProblemTrackAuditor(blocks).audit())
 		errs.extend(self.__check_issue_entries(issue_entries, 'problem'))
 		return errs
@@ -127,7 +142,8 @@ class DfAnalysisValidator:
 	def __dispatch_mode(self, eff_mode: str, body: str, roots: list, st_res: dict) -> tuple[list[str], list[dict], list[str]]:
 		blocks, method_bodies = (st_res['blocks'], [])
 		if 'mixed_problem' == eff_mode:
-			mx_res = MixedTurnProblemSchema(roots).extract()
+			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+			mx_res = MixedTurnProblemSchema(roots, allow_triage_only=self.__allow_triage_only()).extract()
 			blocks, method_bodies = (mx_res['blocks'], mx_res['method_bodies'])
 			errs = [*mx_res['errors'], *self.__check_mixed_blocks(blocks)]
 		elif 'problem' == eff_mode:
@@ -186,6 +202,7 @@ class DfAnalysisValidator:
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.evaluate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02a_mixed_turn_and_builders_enforce_fatigue_and_skip_arch_receipts()`
 	def validate(self, *, include_scatter_banner: bool=True) -> list[str]:
 		from agent_tools.metadata import strip_leading_metadata_header
 		body = strip_leading_metadata_header(self.__response or '')

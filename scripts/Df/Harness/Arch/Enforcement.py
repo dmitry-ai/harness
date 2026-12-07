@@ -148,7 +148,8 @@ class Enforcement:
 		else:
 			sym = TriggerClassifier.extract_symbols(new_txt, rel_path=rel)
 			head_sym = TriggerClassifier.extract_symbols(head_txt, rel_path=rel) if head_txt else {'cross_imports': set()}
-			trig = clf.classify_code_change(rel, head_txt, new_txt)
+			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+			trig = clf.classify_code_change(rel, head_txt, new_txt, repo_root=repo)
 			entry = {'rel': rel, 'sha256': hashlib.sha256(new_txt.encode('utf-8')).hexdigest(), 'symbols': sym['classes'] | sym['functions'], 'head_cross_imports': head_sym['cross_imports'], 'new_cross_imports': sym['cross_imports'], 'trig': trig}
 			r = (entry, DesignProxyEvaluator.extract_added_issue_urls(head_txt, new_txt))
 		return r
@@ -228,6 +229,7 @@ class Enforcement:
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
 	@staticmethod
 	def evaluate_pre_tool_use(name: str, args: dict, payload: dict) -> str | None:
 		r: str | None = None
@@ -239,7 +241,8 @@ class Enforcement:
 			if Enforcement.is_arch_governed(repo, cwd, payload, idx_paths):
 				old_text, new_text, _, _ = _compute_edited_content(name, args, target)
 				if None is not new_text:
-					trig = TriggerClassifier().classify_code_change(rel, old_text, new_text)
+					# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+					trig = TriggerClassifier().classify_code_change(rel, old_text, new_text, repo_root=repo, workspace_root=cwd)
 					index, roots = RepoReceiptSpecification().load_scoped_index(repo, idx_paths)
 					# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 					# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529

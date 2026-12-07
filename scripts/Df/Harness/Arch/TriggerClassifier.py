@@ -85,6 +85,17 @@ class TriggerClassifier:
 	@staticmethod
 	def __count_sloc(source: str) -> int:
 		return sum((1 for ln in (source or '').splitlines() if ln.strip() and (not ln.strip().startswith(('#', '//', '/*', '*')))))
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# @used-by :meth:`TriggerClassifier.classify_markdown()`
+	@staticmethod
+	def __eval_markdown_genealogy(prose: str, workspace_root: Path | None) -> tuple[bool, list[str]]:
+		if None is workspace_root:
+			r: tuple[bool, list[str]] = (False, [])
+		else:
+			from Df.Harness.Arch.RegressionGenealogySpecification import RegressionGenealogySpecification
+			gen = RegressionGenealogySpecification.evaluate_markdown(prose, workspace_root=workspace_root)
+			r = (bool(gen['escalated']), list(gen['reasons']))
+		return r
 	# @used-by :meth:`TriggerClassifier.extract_symbols()`
 	# @uses :meth:`Df.Harness.Arch.StructureVisitor.StructureVisitor.visit_AsyncFunctionDef()`
 	# @uses :meth:`Df.Harness.Arch.StructureVisitor.StructureVisitor.visit_ClassDef()`
@@ -148,25 +159,31 @@ class TriggerClassifier:
 			base = ws.parent if '_' == ws.name else ws
 			r = FILE_URI_RE.sub(lambda m: TriggerClassifier.__resolve_workspace_uri(m.group(0), base), prose)
 		return r
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :func:`agent_tools.arch.triggers.classify_code_change_trigger()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.evaluate_pre_tool_use()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_structure_visitor_and_trigger_classifier_detect_df_cross_imports()`
-	def classify_code_change(self, rel_path: str, old_text: str | None, new_text: str | None, *, changed_prod_files: list[str] | tuple[str, ...]=()) -> dict:
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
+	def classify_code_change(self, rel_path: str, old_text: str | None, new_text: str | None, *, changed_prod_files: list[str] | tuple[str, ...]=(), repo_root: Path | None=None, workspace_root: Path | None=None) -> dict:
 		norm = Path(rel_path).as_posix()
 		is_reg = TriggerClassifier.__is_registry_path(norm, old_text, new_text)
 		cls = classify_code_path(Path(norm), content=new_text)
 		if 'production' != cls and (not is_reg):
-			r = {'triggered': False, 'reasons': [], 'added_classes': [], 'added_cross_imports': [], 'added_sloc': 0, 'symbols': []}
+			r = {'triggered': False, 'reasons': [], 'added_classes': [], 'added_cross_imports': [], 'added_sloc': 0, 'symbols': [], 'regression_escalated': False}
 		else:
 			old_sym = TriggerClassifier.extract_symbols(old_text or '', rel_path=norm)
 			new_sym = TriggerClassifier.extract_symbols(new_text or '', rel_path=norm)
 			reasons, added_classes, added_cross, added_sloc = TriggerClassifier.__collect_code_trigger_reasons(norm, old_text, new_text, old_sym, new_sym, changed_prod_files)
-			r = {'triggered': bool(reasons), 'reasons': reasons, 'added_classes': added_classes, 'added_cross_imports': added_cross, 'added_sloc': added_sloc, 'symbols': sorted(new_sym['classes'] | new_sym['functions'])}
+			from Df.Harness.Arch.RegressionGenealogySpecification import RegressionGenealogySpecification
+			gen = RegressionGenealogySpecification.evaluate_code_change(norm, old_text, new_text, repo_root=repo_root, workspace_root=workspace_root)
+			reasons.extend(gen['reasons'])
+			r = {'triggered': bool(reasons), 'reasons': reasons, 'added_classes': added_classes, 'added_cross_imports': added_cross, 'added_sloc': added_sloc, 'symbols': sorted(new_sym['classes'] | new_sym['functions']), 'regression_escalated': bool(gen['escalated'])}
 		return r
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :func:`agent_tools.arch.triggers.classify_markdown_arch_trigger()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.evaluate_response()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__ancestor_slice_triggers()`
@@ -183,17 +200,23 @@ class TriggerClassifier:
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r2_f1_f2_f3_f4_op_nouns_bridges_bold_m_uri_and_list_m11()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r3_f1_f2_f3_f4_newline_overlap_emphasis_and_update_verbs()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02a_mixed_turn_and_builders_enforce_fatigue_and_skip_arch_receipts()`
 	@staticmethod
 	def classify_markdown(text: str, *, is_issue: bool=False, is_parent_issue: bool=False, workspace_root: Path | None=None) -> dict:
-		prose = TriggerClassifier.normalize_markdown_prose(text, workspace_root)
-		has_flag = '"architecture_change"' in (text or '')
+		raw = text or ''
+		if (not is_issue) and 'triage_only' in raw.lower():
+			from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
+			raw = TriageIssuePolicy.strip_triage_only_problem_blocks(raw)
+		prose = TriggerClassifier.normalize_markdown_prose(raw, workspace_root)
+		has_flag = '"architecture_change"' in raw
 		arch_hits = TriggerClassifier.__scan_signals(dfh_extract_markdown_sections(prose, TriggerClassifier.__ARCH_HEADING_RE))
+		reg_esc, reg_reasons = TriggerClassifier.__eval_markdown_genealogy(prose, workspace_root)
 		m_sections = dfh_extract_markdown_section_list(prose, TriggerClassifier.__M_HEADING_RE)
-		m_trig, m_sig = MarkdownArchProposalSpecification.evaluate_sections(m_sections, TriggerClassifier.__scan_signals, is_issue=is_issue)
+		m_trig, m_sig = MarkdownArchProposalSpecification.evaluate_sections(m_sections, TriggerClassifier.__scan_signals, is_issue=is_issue, regression_escalated=reg_esc)
 		all_hits = TriggerClassifier.__scan_signals(prose)
-		reasons = TriggerClassifier.__collect_markdown_reasons(prose, has_flag, arch_hits, m_trig, all_hits, is_parent_issue)
-		significant = has_flag or (2 <= len(arch_hits)) or m_sig or (is_issue and bool(reasons))
-		return {'triggered': bool(reasons), 'significant': bool(reasons and significant), 'reasons': reasons, 'signals': all_hits}
+		reasons = [*TriggerClassifier.__collect_markdown_reasons(prose, has_flag, arch_hits, m_trig, all_hits, is_parent_issue), *reg_reasons]
+		significant = has_flag or reg_esc or (2 <= len(arch_hits)) or m_sig or (is_issue and bool(reasons))
+		return {'triggered': bool(reasons), 'significant': bool(reasons and significant), 'reasons': reasons, 'signals': all_hits, 'regression_escalated': reg_esc}
 	# @used-by :func:`agent_tools.arch.triggers.extract_code_symbols()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.verify_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`

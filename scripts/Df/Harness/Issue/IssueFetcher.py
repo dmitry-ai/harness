@@ -9,12 +9,14 @@ class IssueFetcher:
 	# @used-by :func:`agent_tools.issues.repo_commands.run_fetch()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_fetch()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_fetcher_and_service_emit_receipts_and_satisfy_issue_first()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03a_triage_locks_issue_first_seeding_child_and_inheritance_while_preserving_fetch()`
 	def __init__(self, service, args: argparse.Namespace) -> None:
 		self.__service = service
 		self.__args = args
 	# @used-by :func:`agent_tools.issues.repo_commands.run_fetch()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_fetch()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_fetcher_and_service_emit_receipts_and_satisfy_issue_first()`
+	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03a_triage_locks_issue_first_seeding_child_and_inheritance_while_preserving_fetch()`
 	# @uses :meth:`Df.Harness.Issue.Service.Service.call_api()`
 	def fetch(self) -> int:
 		repo, number, project_root = (self.__service.linter.validate_repo(self.__args.repo), int(self.__args.issue), getattr(self.__args, 'project_root', None))
