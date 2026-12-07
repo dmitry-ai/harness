@@ -149,7 +149,7 @@ class TriggerClassifier:
 			r = FILE_URI_RE.sub(lambda m: TriggerClassifier.__resolve_workspace_uri(m.group(0), base), prose)
 		return r
 	# @used-by :func:`agent_tools.arch.triggers.classify_code_change_trigger()`
-	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__staged_code_entries()`
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.evaluate_pre_tool_use()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_structure_visitor_and_trigger_classifier_detect_df_cross_imports()`
@@ -195,7 +195,8 @@ class TriggerClassifier:
 		significant = has_flag or (2 <= len(arch_hits)) or m_sig or (is_issue and bool(reasons))
 		return {'triggered': bool(reasons), 'significant': bool(reasons and significant), 'reasons': reasons, 'signals': all_hits}
 	# @used-by :func:`agent_tools.arch.triggers.extract_code_symbols()`
-	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__staged_code_entries()`
+	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.verify_pre_tool_write()`
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`
 	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.__derive_allowed_cross_imports()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
 	# @used-by :meth:`TriggerClassifier.classify_code_change()`

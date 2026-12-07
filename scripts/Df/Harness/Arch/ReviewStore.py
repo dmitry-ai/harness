@@ -42,6 +42,7 @@ class ReviewStore:
 	# @used-by :func:`test_review_package_state._record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
 	# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`
+	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.__record_approved()`
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_02_review_store_allows_consecutive_rejections_without_tripped_lock()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_reenters_lifecycle()`
@@ -372,6 +373,9 @@ class ReviewStore:
 	# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`
 	# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_03_fail_closed_on_foreign_ancestor_mismatched_workspace_cycle_and_empty_top_level()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_02_partition_clusters_filters_non_paths_and_balances_boundaries()`
+	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_01_child_issue_proxy_approves_compliant_commit_and_blocks_undeclared_edges_and_cross_issue_leaks()`
+	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_02_pre_tool_strict_diff_precedence_and_zero_subprocess_guard()`
+	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_03_response_proxy_approves_completed_work_only_and_never_short_circuits_explicit_prepare()`
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_01_replay_a388_556_converges_and_routes_r3_to_delta_verify()`
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_02_replay_a330_561_40_modules_disjoint_stays_converging()`
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_03_oscillation_repeat_hash_cycle_low_novelty_and_late_discovery_exemption()`
@@ -441,6 +445,7 @@ class ReviewStore:
 	# @used-by :func:`test_review_package_state._record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
 	# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`
+	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.__record_approved()`
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_02_review_store_allows_consecutive_rejections_without_tripped_lock()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_reenters_lifecycle()`

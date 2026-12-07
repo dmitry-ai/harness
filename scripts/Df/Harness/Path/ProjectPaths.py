@@ -545,6 +545,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_auditor_tools`
 	# @used-by :mod:`test_arch_cross_issue_design_isolation`
 	# @used-by :mod:`test_arch_delta_pinned_audit`
+	# @used-by :mod:`test_arch_design_proxy`
 	# @used-by :mod:`test_arch_epistemic_convergence`
 	# @used-by :mod:`test_arch_finding_scope`
 	# @used-by :mod:`test_arch_finding_supersession`

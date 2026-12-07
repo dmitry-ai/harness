@@ -125,6 +125,7 @@ class EvidenceWorkspace:
 			entry.update(parent_number=parent_num, parent_url=f'https://github.com/{repo}/issues/{parent_num}')
 		gh_issues[issue_url] = entry
 	# @used-by :func:`agent_tools.issue_lifecycle.evidence_issue_files()`
+	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__lookup_parent_num()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_single_url()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__load_evidence_info()`

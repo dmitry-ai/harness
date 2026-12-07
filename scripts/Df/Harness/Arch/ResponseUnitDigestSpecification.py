@@ -17,7 +17,12 @@ import json
 import re
 _ARCH_HEAD_RE = re.compile(r'(?i)^#{1,6}\s+[^\n]*(?:\barchitecture\b|\btarget\s+architecture\b|\bsystem\s+design\b|\b\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440|\b\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0441\u0445\u0435\u043c\u0430)')
 _EMPTY_SHA = hashlib.sha256(b'').hexdigest()
+# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
+_COMPLETED_WORK_RE = re.compile(r'(?i)^#\s+(?:\U0001d678|I)\.\s*(?:what\s+was\s+done|completed\s+work|\u0447\u0442\u043e\s+\u0441\u0434\u0435\u043b\u0430\u043d\u043e)')
+_ISSUE_URL_RE = re.compile(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/\d+\b', re.I)
 _M_HEAD_RE = re.compile(r'(?i)^#{1,6}\s+(?:\*\*|__)?M-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])')
+_NEW_PROBLEMS_RE = re.compile(r'(?i)^#\s+(?:\U0001d678\U0001d678|II)\.\s*(?:new\s+problems|\u043d\u043e\u0432\u044b\u0435\s+\u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b)')
+_PROPOSAL_MARK_RE = re.compile(r'(?im)^#{1,6}\s+(?:(?:\*\*|__)?(?:M-(?:[A-Za-z0-9]+-)*\d+|Option\s+[A-Z0-9]+|\d+\.[56]\b)|[^\n]*(?:paradigm\s+matrix|target\s+architecture|proposed\s+architecture|\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430))')
 class ResponseUnitDigestSpecification:
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
@@ -62,25 +67,49 @@ class ResponseUnitDigestSpecification:
 		raw = MixedTurnProblemSchema(roots).extract_node_map() if MixedTurnProblemSchema.has_mixed_sections(roots) else StandaloneProblemSchema(roots).extract_node_map()
 		ctx_by_id = {nid: ResponseUnitDigestSpecification.__problem_ctx_sha(blk['sections']) for nid, blk in raw['block_by_node'].items()}
 		return {'containers': raw['containers'], 'ctx_by_id': ctx_by_id, 'sol_containers': raw['sol_containers']}
+	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 	# @used-by :meth:`ResponseUnitDigestSpecification.extract_units()`
 	@staticmethod
-	def __collect_tree(node: HeadingNode, tree_ctx: dict[str, Any], leaf_units: list[dict[str, str]], ancestor_slices: list[dict[str, Any]], *, in_sol: bool=False, in_arch: bool=False) -> bool:
+	def __collect_tree(node: HeadingNode, tree_ctx: dict[str, Any], leaf_units: list[dict[str, str]], ancestor_slices: list[dict[str, Any]], *, in_sol: bool=False, in_arch: bool=False, origin: str='root', unit_details: list[dict[str, Any]] | None=None) -> bool:
+		cur_origin = ResponseUnitDigestSpecification.__next_origin(node.raw_line.strip(), origin)
 		u_text = f'{node.raw_line}\n{node.full_body}'
 		if ResponseUnitDigestSpecification.__is_atomic_unit(node, u_text, tree_ctx['containers'], in_sol=in_sol, in_arch=in_arch, workspace_root=tree_ctx.get('workspace_root')):
-			leaf_units.append(ResponseUnitDigestSpecification.__make_unit(tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), u_text))
+			ResponseUnitDigestSpecification.__append_unit(leaf_units, unit_details, tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), u_text, heading=node.raw_line.strip(), origin=cur_origin)
 			r = True
 		else:
 			is_m = bool(_M_HEAD_RE.match(node.raw_line.strip()))
 			child_sol = False if is_m else (in_sol or (id(node) in tree_ctx['sol_containers']))
 			child_arch = in_arch or ((id(node) not in tree_ctx['containers']) and bool(_ARCH_HEAD_RE.match(node.raw_line.strip())))
-			has_cand = any([ResponseUnitDigestSpecification.__collect_tree(ch, tree_ctx, leaf_units, ancestor_slices, in_sol=child_sol, in_arch=child_arch) for ch in node.children])
+			has_cand = any([ResponseUnitDigestSpecification.__collect_tree(ch, tree_ctx, leaf_units, ancestor_slices, in_sol=child_sol, in_arch=child_arch, origin=cur_origin, unit_details=unit_details) for ch in node.children])
 			if has_cand:
-				ResponseUnitDigestSpecification.__record_ancestor_slice(node, tree_ctx, leaf_units, ancestor_slices)
+				ResponseUnitDigestSpecification.__record_ancestor_slice(node, tree_ctx, leaf_units, ancestor_slices, origin=cur_origin, unit_details=unit_details)
 				r = True
 			else:
 				r = ResponseUnitDigestSpecification.__matches_unit_pred(u_text, in_sol=in_sol, in_arch=in_arch, is_m=is_m, workspace_root=tree_ctx.get('workspace_root'))
 				if r:
-					leaf_units.append(ResponseUnitDigestSpecification.__make_unit(tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), u_text))
+					ResponseUnitDigestSpecification.__append_unit(leaf_units, unit_details, tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), u_text, heading=node.raw_line.strip(), origin=cur_origin)
+		return r
+	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
+	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
+	# @used-by :meth:`ResponseUnitDigestSpecification.__record_ancestor_slice()`
+	# @used-by :meth:`ResponseUnitDigestSpecification.extract_units()`
+	@staticmethod
+	def __append_unit(leaf_units: list[dict[str, str]], unit_details: list[dict[str, Any]] | None, ctx_sha: str, u_text: str, *, heading: str, origin: str) -> None:
+		u = ResponseUnitDigestSpecification.__make_unit(ctx_sha, u_text)
+		leaf_units.append(u)
+		if None is not unit_details:
+			has_prop = 'new_problems' == origin or bool(_PROPOSAL_MARK_RE.search(u_text)) or ('completed_work' != origin and bool(_ARCH_HEAD_RE.match(heading)))
+			unit_details.append({**u, 'section_origin': origin, 'heading': heading, 'text': u_text, 'issue_urls': list(dict.fromkeys(_ISSUE_URL_RE.findall(u_text))), 'has_proposal_markers': has_prop})
+	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
+	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
+	@staticmethod
+	def __next_origin(raw_heading: str, current: str) -> str:
+		if _COMPLETED_WORK_RE.match(raw_heading):
+			r = 'completed_work'
+		elif _NEW_PROBLEMS_RE.match(raw_heading):
+			r = 'new_problems'
+		else:
+			r = current
 		return r
 	# @used-by :meth:`ResponseUnitDigestSpecification.is_satisfied_by()`
 	@staticmethod
@@ -123,9 +152,7 @@ class ResponseUnitDigestSpecification:
 					r = resp
 					break
 		return r
-	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
-	# @used-by :meth:`ResponseUnitDigestSpecification.__record_ancestor_slice()`
-	# @used-by :meth:`ResponseUnitDigestSpecification.extract_units()`
+	# @used-by :meth:`ResponseUnitDigestSpecification.__append_unit()`
 	@staticmethod
 	def __make_unit(ctx_sha: str, u_text: str) -> dict[str, str]:
 		return {'arch_unit_sha256': hashlib.sha256(u_text.encode('utf-8')).hexdigest(), 'problem_context_sha256': ctx_sha}
@@ -157,9 +184,10 @@ class ResponseUnitDigestSpecification:
 	def __problem_ctx_sha(sections: dict[int, tuple[str, str]]) -> str:
 		parts = [sections[k][1] for k in (1, 2) if k in sections and sections[k][1]]
 		return hashlib.sha256('\n\n'.join(parts).encode('utf-8')).hexdigest()
+	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
 	@staticmethod
-	def __record_ancestor_slice(node: HeadingNode, tree_ctx: dict[str, Any], leaf_units: list[dict[str, str]], ancestor_slices: list[dict[str, Any]]) -> None:
+	def __record_ancestor_slice(node: HeadingNode, tree_ctx: dict[str, Any], leaf_units: list[dict[str, str]], ancestor_slices: list[dict[str, Any]], *, origin: str='root', unit_details: list[dict[str, Any]] | None=None) -> None:
 		body_txt = '\n'.join(node.body_lines)
 		if body_txt.strip():
 			is_arch = bool(_ARCH_HEAD_RE.match(node.raw_line.strip()))
@@ -169,13 +197,14 @@ class ResponseUnitDigestSpecification:
 			item = {'strict': strict, 'text': sl}
 			ancestor_slices.append(item)
 			if ResponseUnitDigestSpecification.__ancestor_slice_triggers(item, workspace_root=tree_ctx.get('workspace_root')):
-				leaf_units.append(ResponseUnitDigestSpecification.__make_unit(tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), f'ancestor_slice:{sl}'))
+				ResponseUnitDigestSpecification.__append_unit(leaf_units, unit_details, tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), f'ancestor_slice:{sl}', heading=node.raw_line.strip(), origin=origin)
 	# @used-by :meth:`ResponseUnitDigestSpecification.__approved_pairs()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.__exact_match()`
 	@staticmethod
 	def __subject_owner(entry: dict[str, Any], owners: dict[str, str]) -> str:
 		return str(entry.get('parent_id') or owners.get(str(entry.get('review_id') or '')) or '').strip().lower()
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__build_package_payload()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.__approved_pairs()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.is_satisfied_by()`
@@ -193,17 +222,19 @@ class ResponseUnitDigestSpecification:
 		preamble = '\n'.join(lines[:roots[0].line_no - 1]) if roots else body
 		tree_ctx = {**ResponseUnitDigestSpecification.__build_doc5_context(roots), 'workspace_root': workspace_root}
 		leaf_units: list[dict[str, str]] = []
+		unit_details: list[dict[str, Any]] = []
 		ancestor_slices: list[dict[str, Any]] = []
 		if ResponseUnitDigestSpecification.__is_candidate(preamble, workspace_root=workspace_root):
-			leaf_units.append(ResponseUnitDigestSpecification.__make_unit(_EMPTY_SHA, preamble))
+			ResponseUnitDigestSpecification.__append_unit(leaf_units, unit_details, _EMPTY_SHA, preamble, heading='', origin='root')
 		for root_node in roots:
-			ResponseUnitDigestSpecification.__collect_tree(root_node, tree_ctx, leaf_units, ancestor_slices)
-		return {'ancestor_slices': ancestor_slices, 'leaf_units': leaf_units, 'unit_hashes': list(leaf_units)}
+			ResponseUnitDigestSpecification.__collect_tree(root_node, tree_ctx, leaf_units, ancestor_slices, unit_details=unit_details)
+		return {'ancestor_slices': ancestor_slices, 'leaf_units': leaf_units, 'unit_details': unit_details, 'unit_hashes': list(leaf_units)}
+	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__is_cached()`
 	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_02_readonly_arch_trigger_and_response_unit_digest_caching()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_preamble_candidate_metadata_header_and_missing_legacy_package()`
-	def is_satisfied_by(self, index: dict[str, Any], parent_id: str | None) -> bool:
+	def is_satisfied_by(self, index: dict[str, Any], parent_id: str | None, *, allow_design_proxy: bool=False) -> bool:
 		norm_pid = str(parent_id or '').strip().lower()
 		owners = index.get('review_owners') or RepoReceiptSpecification.review_owners(index)
 		if ResponseUnitDigestSpecification.__exact_match(self.__response, index, norm_pid, owners):
@@ -211,10 +242,23 @@ class ResponseUnitDigestSpecification:
 		elif not norm_pid:
 			r = False
 		else:
-			units = ResponseUnitDigestSpecification.extract_units(self.__response, workspace_root=self.__workspace_root)['leaf_units']
-			if not units:
+			extracted = ResponseUnitDigestSpecification.extract_units(self.__response, workspace_root=self.__workspace_root)
+			details = extracted['unit_details']
+			if not details:
 				r = False
 			else:
 				approved = self.__approved_pairs(index, norm_pid, owners)
-				r = all(((u['problem_context_sha256'], u['arch_unit_sha256']) in approved for u in units))
+				r = self.__all_units_satisfied(details, approved, index, parent_id, allow_design_proxy=allow_design_proxy)
+		return r
+	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
+	# @used-by :meth:`ResponseUnitDigestSpecification.is_satisfied_by()`
+	def __all_units_satisfied(self, details: list[dict[str, Any]], approved: set[tuple[str, str]], index: dict[str, Any], parent_id: str | None, *, allow_design_proxy: bool) -> bool:
+		unsat = [d for d in details if (d['problem_context_sha256'], d['arch_unit_sha256']) not in approved]
+		if not unsat:
+			r = True
+		elif not allow_design_proxy:
+			r = False
+		else:
+			from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
+			r = all((DesignProxyEvaluator.response_unit_satisfied_by_design(d, index, parent_id, self.__roots, workspace_root=self.__workspace_root) for d in unsat))
 		return r

@@ -93,6 +93,7 @@ class TurnScopeResolver:
 			visited.add(nxt)
 			cur = nxt
 		return cur
+	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__extend_parent_cids()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__collect_codex_issue_ctx()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__resolve_session_identity()`
 	# @used-by :meth:`TurnScopeResolver.select()`

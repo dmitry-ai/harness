@@ -21,20 +21,12 @@ class Enforcement:
 	__AGG_SLOC_DELTA = 30
 	__SKIP_PARTS = frozenset({'.agents', '.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'out', 'target', 'venv', '\ua616', '\ua66e'})
 	# 2026-11-28 "Match any approved design in Enforcement.__check_uncached_staged": https://github.com/dmitry-ai/harness/issues/449
+	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 	# @used-by :meth:`Enforcement.verify_staged()`
 	@staticmethod
-	def __check_uncached_staged(uncached: list[dict[str, Any]], index: dict[str, Any], roots: list[Path], all_symbols: set[str]) -> list[str]:
-		r: list[str] = []
-		designs = [v for v in (index.get('approved_subjects') or {}).values() if isinstance(v, dict) and 'design' == v.get('kind')]
-		if designs:
-			missing = Enforcement.__first_missing_participants(designs, roots, all_symbols, [e['rel'] for e in uncached])
-			if missing:
-				joined = ', '.join(missing[:8])
-				r.append(f'ARCH-AUDIT-GATE: Pattern-washing detected at pre-commit — declared Participants missing from staged code: {joined}.')
-		else:
-			files_s = ', '.join((e['rel'] for e in uncached[:6]))
-			r.append(f'ARCH-AUDIT-GATE: Staged architectural diff ({files_s}) lacks a matching approved arch-auditor receipt; run arch-prepare, invoke arch-auditor, and record with arch-record-review.')
-		return r
+	def __check_uncached_staged(uncached: list[dict[str, Any]], index: dict[str, Any], roots: list[Path], repo: Path, diff_urls: list[str]) -> list[str]:
+		from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
+		return DesignProxyEvaluator.verify_code_entries(uncached, index, roots, repo=repo, diff_urls=diff_urls)
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
@@ -60,9 +52,10 @@ class Enforcement:
 	# 2026-12-05 "Allow cross-conversation code_diff remediation writes in FindingScopeSpecification": https://github.com/dmitry-ai/harness/issues/550
 	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
+	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	@staticmethod
-	def __evaluate_write_against_index(rel: str, new_text: str, trig: dict[str, Any], index: dict[str, Any], conversation_id: str | None, *, repo_root: Path | None=None) -> str | None:
+	def __evaluate_write_against_index(rel: str, old_text: str | None, new_text: str, trig: dict[str, Any], index: dict[str, Any], roots: list[Path], conversation_id: str | None, *, repo_root: Path | None=None) -> str | None:
 		owners = Enforcement.__index_owners(index)
 		ledgers = index.get('convergence_ledgers') if isinstance(index.get('convergence_ledgers'), dict) else None
 		open_f = sorted((f for f in Enforcement.blocking_findings(index) if FindingScopeSpecification.applies_to_write(f, conversation_id, rel, bool(trig['triggered']), owners, repo_root=repo_root, convergence_ledgers=ledgers)), key=lambda f: not FindingScopeSpecification.target_matches(f.get('target'), rel))
@@ -74,13 +67,11 @@ class Enforcement:
 		else:
 			new_sha = hashlib.sha256(new_text.encode('utf-8')).hexdigest()
 			mod_entry = (index.get('approved_modules') or {}).get(rel) or {}
-			approved_subjs = index.get('approved_subjects') or {}
-			has_design = any((isinstance(v, dict) and v.get('kind') in ('design', 'code_diff') for v in approved_subjs.values()))
-			if mod_entry.get('sha256') == new_sha or has_design:
+			if mod_entry.get('sha256') == new_sha:
 				r = None
 			else:
-				reasons = ', '.join(trig['reasons'][:4])
-				r = f'ARCH-AUDIT-GATE: Structural production change in "{rel}" ({reasons}) requires an approved arch-auditor receipt. Freeze specification with harness.py arch-prepare --kind design, invoke arch-auditor, and record with harness.py arch-record-review.'
+				from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
+				r = DesignProxyEvaluator.verify_pre_tool_write(rel, old_text, new_text, trig, index, roots, repo=repo_root, conversation_id=conversation_id)
 		return r
 	# @used-by :meth:`Enforcement.__resolve_pre_tool_target()`
 	@staticmethod
@@ -91,25 +82,6 @@ class Enforcement:
 			if (anc / '.git').exists():
 				r = anc
 				break
-		return r
-	# 2026-11-28 "Match any approved design in Enforcement.__check_uncached_staged": https://github.com/dmitry-ai/harness/issues/449
-	# @used-by :meth:`Enforcement.__check_uncached_staged()`
-	@staticmethod
-	def __first_missing_participants(designs: list[dict[str, Any]], roots: list[Path], all_symbols: set[str], staged_rels: list[str]) -> list[str]:
-		fallback: list[str] = []
-		r: list[str] = []
-		matched = False
-		for entry in reversed(designs):
-			if not Enforcement.__load_declared_participants(entry, roots):
-				continue
-			miss = Enforcement.__missing_design_participants(entry, roots, all_symbols, staged_rels)
-			if not miss:
-				matched = True
-				break
-			if not fallback:
-				fallback = miss
-		if not matched:
-			r = fallback
 		return r
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# @used-by :meth:`Enforcement.__commit_finding_messages()`
@@ -137,44 +109,6 @@ class Enforcement:
 		except (OSError, ValueError):
 			r = False
 		return r
-	# @used-by :meth:`Enforcement.__missing_design_participants()`
-	@staticmethod
-	def __is_path_participant(token: str) -> bool:
-		return '/' in token or token.endswith(('.py', '.js', '.ts', '.java', '.php', '.go', '.rs', '.json'))
-	# @used-by :meth:`Enforcement.__first_missing_participants()`
-	# @used-by :meth:`Enforcement.__missing_design_participants()`
-	@staticmethod
-	def __load_declared_participants(design_entry: dict[str, Any], roots: list[Path]) -> list[str]:
-		pkg_rel = str(design_entry.get('package') or '').strip()
-		r: list[str] = []
-		for root in roots if pkg_rel else ():
-			cand = (root / pkg_rel).resolve()
-			if cand.is_file():
-				try:
-					raw_p = json.loads(cand.read_text(encoding='utf-8')).get('declared_participants') or ()
-					r = [str(p) for p in raw_p if str(p).strip()]
-				except (OSError, ValueError):
-					r = []
-				break
-		return r
-	# @used-by :meth:`Enforcement.__first_missing_participants()`
-	@staticmethod
-	def __missing_design_participants(design_entry: dict[str, Any], roots: list[Path], staged_symbols: set[str], staged_rels: list[str] | tuple[str, ...]=()) -> list[str]:
-		declared = Enforcement.__load_declared_participants(design_entry, roots)
-		sym_tokens = [tok for tok in declared if not Enforcement.__is_path_participant(tok)]
-		path_tokens = [tok for tok in declared if Enforcement.__is_path_participant(tok)]
-		if sym_tokens:
-			r = [] if any((Enforcement.__symbol_matches(tok, staged_symbols) for tok in sym_tokens)) else sym_tokens
-		elif path_tokens:
-			rel_set = set(staged_rels)
-			r = [] if any((Enforcement.__path_matches(tok, rel_set) for tok in path_tokens)) else path_tokens
-		else:
-			r = []
-		return r
-	# @used-by :meth:`Enforcement.__missing_design_participants()`
-	@staticmethod
-	def __path_matches(token: str, rels: set[str]) -> bool:
-		return any((rel == token or rel.endswith('/' + token) for rel in rels))
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
@@ -201,31 +135,40 @@ class Enforcement:
 			if (not skipped) and 'production' == classify_code_path(Path(rel)):
 				r = (repo, target, rel, cwd)
 		return r
+	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
+	# @used-by :meth:`Enforcement.__staged_code_entries()`
+	@staticmethod
+	def __build_staged_entry(repo: Path, rel: str, use_index: bool, clf: TriggerClassifier) -> tuple[dict[str, Any] | None, list[str]]:
+		from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
+		head_txt = _git_head_text(repo, rel)
+		new_txt = _git_index_text(repo, rel) if use_index else ((repo / rel).read_text(encoding='utf-8', errors='replace') if (repo / rel).is_file() else None)
+		if None is new_txt:
+			r: tuple[dict[str, Any] | None, list[str]] = (None, [])
+		else:
+			sym = TriggerClassifier.extract_symbols(new_txt, rel_path=rel)
+			head_sym = TriggerClassifier.extract_symbols(head_txt, rel_path=rel) if head_txt else {'cross_imports': set()}
+			trig = clf.classify_code_change(rel, head_txt, new_txt)
+			entry = {'rel': rel, 'sha256': hashlib.sha256(new_txt.encode('utf-8')).hexdigest(), 'symbols': sym['classes'] | sym['functions'], 'head_cross_imports': head_sym['cross_imports'], 'new_cross_imports': sym['cross_imports'], 'trig': trig}
+			r = (entry, DesignProxyEvaluator.extract_added_issue_urls(head_txt, new_txt))
+		return r
+	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 	# @used-by :meth:`Enforcement.verify_staged()`
 	@staticmethod
-	def __staged_code_entries(repo: Path, staged_paths: list[str], use_index: bool) -> tuple[list[dict[str, Any]], set[str], int]:
+	def __staged_code_entries(repo: Path, staged_paths: list[str], use_index: bool) -> tuple[list[dict[str, Any]], int, list[str]]:
 		entries: list[dict[str, Any]] = []
-		all_symbols: set[str] = set()
+		diff_urls: list[str] = []
 		total_sloc = 0
 		clf = TriggerClassifier()
 		for raw in staged_paths or ():
 			rel = Path(raw).as_posix()
 			if any((part in Enforcement.__SKIP_PARTS or part.lower() in Enforcement.__SKIP_PARTS for part in Path(rel).parts)) or 'production' != classify_code_path(Path(rel)):
 				continue
-			head_txt = _git_head_text(repo, rel)
-			new_txt = _git_index_text(repo, rel) if use_index else ((repo / rel).read_text(encoding='utf-8', errors='replace') if (repo / rel).is_file() else None)
-			if None is new_txt:
-				continue
-			sym = TriggerClassifier.extract_symbols(new_txt, rel_path=rel)
-			all_symbols.update(sym['classes'] | sym['functions'])
-			trig = clf.classify_code_change(rel, head_txt, new_txt)
-			total_sloc += int(trig['added_sloc'])
-			entries.append({'rel': rel, 'sha256': hashlib.sha256(new_txt.encode('utf-8')).hexdigest(), 'trig': trig})
-		return (entries, all_symbols, total_sloc)
-	# @used-by :meth:`Enforcement.__missing_design_participants()`
-	@staticmethod
-	def __symbol_matches(token: str, symbols: set[str]) -> bool:
-		return token in symbols or ('.' in token and token.rsplit('.', 1)[-1] in symbols)
+			entry, urls = Enforcement.__build_staged_entry(repo, rel, use_index, clf)
+			if None is not entry:
+				total_sloc += int(entry['trig']['added_sloc'])
+				diff_urls.extend((u for u in urls if u not in diff_urls))
+				entries.append(entry)
+		return (entries, total_sloc, diff_urls)
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__merged_index()`
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
@@ -268,6 +211,7 @@ class Enforcement:
 				out.append(item)
 		return out
 	# @used-by :func:`agent_tools.arch.enforcement.evaluate_pre_tool_use_arch_audit()`
+	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_02_pre_tool_strict_diff_precedence_and_zero_subprocess_guard()`
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_05_code_diff_red_test_unblock_and_rotation_cap()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
@@ -293,10 +237,11 @@ class Enforcement:
 				old_text, new_text, _, _ = _compute_edited_content(name, args, target)
 				if None is not new_text:
 					trig = TriggerClassifier().classify_code_change(rel, old_text, new_text)
-					index, _ = RepoReceiptSpecification().load_scoped_index(repo, idx_paths)
+					index, roots = RepoReceiptSpecification().load_scoped_index(repo, idx_paths)
 					# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 					# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
-					r = Enforcement.__evaluate_write_against_index(rel, new_text, trig, index, Enforcement.__payload_conversation_id(payload), repo_root=repo)
+					# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
+					r = Enforcement.__evaluate_write_against_index(rel, old_text, new_text, trig, index, roots, Enforcement.__payload_conversation_id(payload), repo_root=repo)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
@@ -336,6 +281,7 @@ class Enforcement:
 		return (merged, roots)
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
+	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_01_child_issue_proxy_approves_compliant_commit_and_blocks_undeclared_edges_and_cross_issue_leaks()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_verify_staged_excludes_comment_only_diffs_from_foreign_design_findings()`
@@ -353,13 +299,14 @@ class Enforcement:
 			# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 			index, roots = RepoReceiptSpecification().load_scoped_index(repo, idx_paths)
 			# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
+			# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 			r.extend(Enforcement.__commit_finding_messages(index, staged_paths, conversation_id or Enforcement.__env_conversation_id(), repo_root=repo, use_index=use_index))
-			entries, all_symbols, total_sloc = Enforcement.__staged_code_entries(repo, staged_paths, use_index)
+			entries, total_sloc, diff_urls = Enforcement.__staged_code_entries(repo, staged_paths, use_index)
 			agg_triggered = Enforcement.__AGG_PROD_FILES <= len(entries) or Enforcement.__AGG_SLOC_DELTA <= total_sloc
 			triggered = [e for e in entries if e['trig']['triggered'] or agg_triggered]
 			if triggered and (not r):
 				approved_mods = index.get('approved_modules') or {}
 				uncached = [e for e in triggered if (approved_mods.get(e['rel']) or {}).get('sha256') != e['sha256']]
 				if uncached:
-					r.extend(Enforcement.__check_uncached_staged(uncached, index, roots, all_symbols))
+					r.extend(Enforcement.__check_uncached_staged(uncached, index, roots, repo, diff_urls))
 		return r

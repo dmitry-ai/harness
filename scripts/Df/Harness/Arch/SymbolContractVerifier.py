@@ -184,6 +184,7 @@ class SymbolContractVerifier:
 					if None is not hit:
 						errs.append(hit)
 		return errs
+	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.response_unit_satisfied_by_design()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__effective_targets()`
 	# @used-by :meth:`SymbolContractVerifier.__collect_planned_stems()`
 	@staticmethod
