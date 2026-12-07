@@ -22,8 +22,9 @@ class GateEnforcementPolicy:
 		'blocked_report', 'factual_kb_note', 'journal_admission', 'language_and_stub', 'prepared', 'review_authorize', 'scatter_banner', 'turn_unchanged', 'workflow', 'workflow_adoption',
 	})
 	NON_WAIVABLE_HOOK_GATES = frozenset({'test_failfast'})
+	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
 	NON_WAIVABLE_PRE_TOOL_MODULES = frozenset({
-		'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'external_write', 'git_write', 'journal_write', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subprocess_hygiene', 'worktree_isolation',
+		'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subprocess_hygiene', 'worktree_isolation',
 	})
 	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
 	@classmethod

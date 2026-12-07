@@ -112,6 +112,7 @@ class ReviewPackageState:
 		out = [ReviewPackageState.__to_dispatched_item(sha, e) for sha, e in ReviewPackageState.__package_items(index) if ReviewPackageState.DISPATCHED == e.get('state') and ReviewPackageState.__matches_filter(e, pid, iss)]
 		return ReviewPackageState.__sort_dispatched(out)
 	# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.check_dispatch_allowed()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__load_dispatched_target()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__apply_dispatches()`
@@ -177,6 +178,8 @@ class ReviewPackageState:
 			if None is not review_id:
 				entry['review_id'] = review_id
 		return r
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.check_dispatch_allowed()`
+	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_prepare_cmd()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_scope_key_and_pending_dispatched_isolation()`
 	@staticmethod
 	def pending_dispatched(index: dict[str, Any], *, parent_id: str | None, issue_url: str | None, subject_kind: str | None, exclude_pkg_sha: str | None=None) -> list[dict[str, Any]]:

@@ -22,6 +22,8 @@ _LAZY_EXPORTS = {
 	'check_cdp_bypass_gate': ('agent_tools.gates.cdp_bypass', 'check'),
 	'check_code_size_gate': ('agent_tools.gates.code_size', 'check'),
 	'check_code_style_gate': ('agent_tools.gates.code_style', 'check'),
+	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
+	'check_epistemic_convergence_gate': ('agent_tools.gates.epistemic_convergence', 'check'),
 	'check_external_write_gate': ('agent_tools.gates.external_write', 'check'),
 	'check_git_write_gate': ('agent_tools.gates.git_write', 'check'),
 	'check_issue_comment_gate': ('agent_tools.gates.issue_comment', 'check'),

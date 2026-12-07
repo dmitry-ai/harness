@@ -89,6 +89,7 @@ class FindingScopeSpecification:
 		return r
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+	# @used-by :meth:`FindingScopeSpecification.__is_rotation_remediating()`
 	# @used-by :meth:`FindingScopeSpecification.applies_to_commit()`
 	# @used-by :meth:`FindingScopeSpecification.applies_to_write()`
 	@staticmethod
@@ -127,6 +128,23 @@ class FindingScopeSpecification:
 	@staticmethod
 	def __is_response(finding: Mapping[str, Any]) -> bool:
 		return 'response' == finding.get('subject_kind')
+	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
+	# @used-by :meth:`FindingScopeSpecification.applies_to_write()`
+	@staticmethod
+	def __is_rotation_remediating(finding: Mapping[str, Any], conversation_id: str | None, rel: str, repo_root: Path | str | None, convergence_ledgers: Mapping[str, Any] | None) -> bool:
+		r = False
+		if 'code_diff' == finding.get('subject_kind') and bool(FindingScopeSpecification.__norm(conversation_id)) and isinstance(convergence_ledgers, Mapping) and FindingScopeSpecification.target_matches(finding.get('target'), rel) and (not FindingScopeSpecification.__is_disjoint_repo(finding, repo_root)):
+			iss = FindingScopeSpecification.__norm(finding.get('issue_url'))
+			f_repo = FindingScopeSpecification.__norm_repo(finding.get('target_repo'))
+			if iss and f_repo:
+				key = f'{iss}::code_diff::{f_repo}'
+			elif iss:
+				key = f'{iss}::code_diff'
+			else:
+				key = f"no-issue::{f_repo or 'local'}::code_diff"
+			led = convergence_ledgers.get(key)
+			r = isinstance(led, Mapping) and 'CONTEXT_ROTATION_REQUIRED' == led.get('state')
+		return r
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`FindingScopeSpecification.applies_to_write()`
 	@staticmethod
@@ -159,6 +177,7 @@ class FindingScopeSpecification:
 		rel_cf = FindingScopeSpecification.__strip_code_prefixes(rel).casefold()
 		return mod_cf == rel_cf or (is_base and '/' not in mod_cf and rel_cf.endswith(f'/{mod_cf}'))
 	# @used-by :meth:`FindingScopeSpecification.__is_owned_or_unknown()`
+	# @used-by :meth:`FindingScopeSpecification.__is_rotation_remediating()`
 	# @used-by :meth:`FindingScopeSpecification.__is_strictly_owned()`
 	# @used-by :meth:`FindingScopeSpecification.__same_code_diff_round()`
 	# @used-by :meth:`FindingScopeSpecification.__same_round()`
@@ -181,6 +200,7 @@ class FindingScopeSpecification:
 		return r
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`FindingScopeSpecification.__is_disjoint_repo()`
+	# @used-by :meth:`FindingScopeSpecification.__is_rotation_remediating()`
 	# @used-by :meth:`FindingScopeSpecification.__same_code_diff_round()`
 	# @used-by :meth:`FindingScopeSpecification.__same_repo_scope()`
 	# @used-by :meth:`FindingScopeSpecification.__same_round()`
@@ -304,12 +324,13 @@ class FindingScopeSpecification:
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# 2026-12-05 "Allow cross-conversation code_diff remediation writes in FindingScopeSpecification": https://github.com/dmitry-ai/harness/issues/550
 	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
+	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_against_index()`
 	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_02_design_finding_isolation_across_null_repo_and_disjoint_worktrees()`
 	@staticmethod
-	def applies_to_write(finding: Mapping[str, Any], conversation_id: str | None, rel: str, triggered: bool, owners: Mapping[str, Any], *, repo_root: Path | str | None=None) -> bool:
+	def applies_to_write(finding: Mapping[str, Any], conversation_id: str | None, rel: str, triggered: bool, owners: Mapping[str, Any], *, repo_root: Path | str | None=None, convergence_ledgers: Mapping[str, Any] | None=None) -> bool:
 		target, kind = (finding.get('target'), finding.get('subject_kind'))
-		remediating = 'code_diff' == kind and FindingScopeSpecification.__is_strictly_owned(finding, conversation_id, owners)
+		remediating = 'code_diff' == kind and (FindingScopeSpecification.__is_strictly_owned(finding, conversation_id, owners) or FindingScopeSpecification.__is_rotation_remediating(finding, conversation_id, rel, repo_root, convergence_ledgers))
 		has_mod = FindingScopeSpecification.__is_module_target(target)
 		if FindingScopeSpecification.__is_response(finding) or remediating:
 			r = False
@@ -354,9 +375,11 @@ class FindingScopeSpecification:
 		return finding.get('subject_sha256') == pkg.get('subject_sha256') or FindingScopeSpecification.__same_round(finding, pkg, parent_id, owners) or FindingScopeSpecification.__same_code_diff_round(finding, pkg, parent_id, owners, covered_rels)
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__init_round1_baseline()`
 	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.classify_late_discoveries()`
 	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.compute_clean_module_hashes()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_against_index()`
+	# @used-by :meth:`FindingScopeSpecification.__is_rotation_remediating()`
 	# @used-by :meth:`FindingScopeSpecification.__target_matches_any()`
 	# @used-by :meth:`FindingScopeSpecification.applies_to_write()`
 	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_01_finding_scope_prefix_worktree_config_and_dotted_target_parsing()`

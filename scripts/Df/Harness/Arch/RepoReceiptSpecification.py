@@ -46,6 +46,10 @@ class RepoReceiptSpecification:
 		# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
 		merged.setdefault('review_owners', {}).update(RepoReceiptSpecification.review_owners(data))
 		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
+		# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
+		for key, item in (data.get('convergence_ledgers') or {}).items():
+			if isinstance(item, dict) and RepoReceiptSpecification.__matches_entry(item.get('issue_url'), slug, cross_repo=cross_repo):
+				merged.setdefault('convergence_ledgers', {})[key] = item
 		RepoReceiptSpecification.__merge_modules(merged['approved_modules'], data.get('approved_modules') or {}, slug, cross_repo=cross_repo)
 	# @used-by :meth:`RepoReceiptSpecification.load_scoped_index()`
 	@staticmethod
@@ -133,7 +137,8 @@ class RepoReceiptSpecification:
 	def load_scoped_index(self, repo: Path | None, local_idx_paths: list[Path]) -> tuple[dict[str, Any], list[Path]]:
 		slug = RepoReceiptSpecification.repo_slug(repo)
 		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
-		merged: dict[str, Any] = {'approved_modules': {}, 'approved_subjects': {}, 'open_findings': []}
+		# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
+		merged: dict[str, Any] = {'approved_modules': {}, 'approved_subjects': {}, 'convergence_ledgers': {}, 'open_findings': []}
 		roots: list[Path] = []
 		loaded: set[str] = set()
 		for idx_p in local_idx_paths:

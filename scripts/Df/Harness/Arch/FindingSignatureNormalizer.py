@@ -86,6 +86,8 @@ class FindingSignatureNormalizer:
 	def normalize_findings(findings: Sequence[Mapping[str, Any]], *, only_open: bool=True) -> set[str]:
 		return {FindingSignatureNormalizer.signature(f) for f in findings or () if isinstance(f, Mapping) and ((not only_open) or 'open' == f.get('status'))}
 	# @used-by :func:`Df.Core.lib.lang.call._invoke_named()`
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__open_artifact_sigs()`
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__split_signatures()`
 	# @used-by :meth:`Df.Qa.Trace.Frame.Frame.__resolveSig()`
 	# @used-by :meth:`FindingSignatureNormalizer.annotate_finding()`
 	# @used-by :meth:`FindingSignatureNormalizer.normalize_findings()`

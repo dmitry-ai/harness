@@ -16,6 +16,8 @@ class PreToolRegistry:
 		'cdp_bypass': frozenset({'run_command', 'read_file', 'write_file', 'edit_file'}),
 		'code_size': frozenset({'write_file', 'edit_file'}),
 		'code_style': frozenset({'write_file', 'edit_file'}),
+		# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
+		'epistemic_convergence': frozenset({'invoke_subagent', 'run_command'}),
 		'external_write': frozenset({'run_command'}),
 		'git_write': frozenset({'run_command'}),
 		'issue_comment': frozenset({'write_file', 'edit_file'}),
@@ -89,6 +91,7 @@ class PreToolRegistry:
 	# @uses :func:`agent_tools.gates.cdp_bypass.check()`
 	# @uses :func:`agent_tools.gates.code_size.check()`
 	# @uses :func:`agent_tools.gates.code_style.check()`
+	# @uses :func:`agent_tools.gates.epistemic_convergence.check()`
 	# @uses :func:`agent_tools.gates.external_write.check()`
 	# @uses :func:`agent_tools.gates.git_write.check()`
 	# @uses :func:`agent_tools.gates.issue_comment.check()`
@@ -191,6 +194,7 @@ class PreToolRegistry:
 		return r
 	# @used-by :func:`agent_tools.gates.discover_pre_tool_gates()`
 	# @used-by :meth:`PreToolRegistry.__run_chain()`
+	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_06_gate_never_locks_writes_enforces_single_flight_and_zero_lite_ask()`
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_01_arch_thrash_gate_is_deregistered_and_modules_deleted()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_gate_registry_repo_tag_and_rules_auditor()`
 	@staticmethod

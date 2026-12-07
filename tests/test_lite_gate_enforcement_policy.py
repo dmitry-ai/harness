@@ -110,7 +110,8 @@ class LiteGateEnforcementPolicyTests(unittest.TestCase):
 			self.assertFalse(GateEnforcementPolicy.can_defer_answer_gate(nw), nw)
 		for df in ('architecture', 'arch_audit', 'causal_probability', 'code_lifecycle', 'doc4', 'issue_first', 'links', 'problem_report', 'source_grounding', 'tdd'):
 			self.assertTrue(GateEnforcementPolicy.can_defer_answer_gate(df), df)
-		for nw_m in ('ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'external_write', 'git_write', 'journal_write', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subprocess_hygiene', 'worktree_isolation', '_harness_gate_ext_custom', '', None):
+		# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
+		for nw_m in ('ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subprocess_hygiene', 'worktree_isolation', '_harness_gate_ext_custom', '', None):
 			self.assertFalse(GateEnforcementPolicy.can_defer_pre_tool_module(nw_m), nw_m)
 		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 		for df_m in ('arch_audit', 'bulk_source_read', 'code_size', 'code_style', 'issue_comment', 'issue_first', 'rules_budget', 'stall_circuit', 'tdd', 'turn_budget', 'xref'):

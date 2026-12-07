@@ -24,6 +24,7 @@ class DeltaPinnedAudit:
 		all_grounded = bool(valid_checks) and all(('grounded' == c.get('outcome') for c in valid_checks))
 		all_verified = bool(valid_checks) and all((True is c.get('participants_verified') for c in valid_checks))
 		return (ungrounded, washing, high_risk, all_grounded, all_verified)
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.delta_context_for_prepare()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_03_clean_pinning_and_late_discovery_fail_closed_on_global_and_multi_module()`
 	@staticmethod
 	def build_delta_verify_context(module_hashes: Mapping[str, str], *, base_approved_sha256: str, clean_module_hashes: Mapping[str, str], open_findings: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -32,6 +33,7 @@ class DeltaPinnedAudit:
 		changed = sorted((rel for rel in module_hashes if rel not in unchanged_set))
 		sigs = sorted(FindingSignatureNormalizer.normalize_findings(open_findings, only_open=True))
 		return {'base_approved_sha256': base_approved_sha256, 'unchanged_pinned_modules': unchanged, 'changed_modules_since_base': changed, 'open_finding_signatures': sigs}
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_03_clean_pinning_and_late_discovery_fail_closed_on_global_and_multi_module()`
 	@staticmethod
 	def classify_late_discoveries(findings: Sequence[Mapping[str, Any]], *, round_index: int, round1_module_hashes: Mapping[str, str], current_module_hashes: Mapping[str, str], round1_flagged_modules: Collection[str]) -> list[dict[str, Any]]:
@@ -45,6 +47,7 @@ class DeltaPinnedAudit:
 			ann['late_discovery'] = 2 <= round_index and bool(matched) and all((rel in round1_module_hashes and current_module_hashes[rel] == round1_module_hashes[rel] and rel not in flagged_r1 for rel in matched))
 			out.append(ann)
 		return out
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_03_clean_pinning_and_late_discovery_fail_closed_on_global_and_multi_module()`
 	@staticmethod
 	def compute_clean_module_hashes(module_hashes: Mapping[str, str], open_findings: Sequence[Mapping[str, Any]]) -> dict[str, str]:
@@ -59,6 +62,7 @@ class DeltaPinnedAudit:
 				break
 			flagged.update(matched)
 		return {} if global_block else {rel: sha for rel, sha in module_hashes.items() if rel not in flagged}
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_04_evaluate_delta_verify_matches_validator_approval_invariants()`
 	@staticmethod
 	def evaluate_delta_verify(verdict: Mapping[str, Any], package_sha256: str) -> dict[str, Any]:
@@ -91,6 +95,7 @@ class DeltaPinnedAudit:
 				r.append(ordered[pos:pos + size])
 				pos += size
 		return r
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__compute_convergence_metrics()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	@staticmethod
 	def select_cluster_candidates(modules: Mapping[str, Any], declared_participants: Sequence[str]) -> list[str]:

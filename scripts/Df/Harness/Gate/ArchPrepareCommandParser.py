@@ -1,0 +1,75 @@
+# 2026-12-07 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
+from __future__ import annotations
+from pathlib import Path
+from typing import Any
+import re
+import shlex
+from Df.Harness.Git.ShellSegmenter import ShellSegmenter
+from agent_tools.shell_audit import normalize_host_path
+class ArchPrepareCommandParser:
+	__FLAG_MAP = {'--issue': 'issue_url', '--kind': 'kind', '--parent': 'parent_id', '--repo': 'repo', '--spec-file': 'spec_file'}
+	__PKG_REF_RE = re.compile(r'((?:[^\s"\'`]*[/\\])?\ua616[/\\]data[/\\]arch-reviews[/\\]packages[/\\][A-Za-z0-9._-]+\.json)')
+	# @used-by :meth:`ArchPrepareCommandParser.__parse_tokens()`
+	@staticmethod
+	def __consume_opt(tokens: list[str], idx: int) -> tuple[str | None, str | None, int]:
+		tok = tokens[idx]
+		key, val, step = (None, None, 1)
+		if tok in ArchPrepareCommandParser.__FLAG_MAP and idx + 1 < len(tokens):
+			key, val, step = (ArchPrepareCommandParser.__FLAG_MAP[tok], tokens[idx + 1], 2)
+		elif '=' in tok:
+			flag, rhs = tok.split('=', 1)
+			if flag in ArchPrepareCommandParser.__FLAG_MAP:
+				key, val, step = (ArchPrepareCommandParser.__FLAG_MAP[flag], rhs, 1)
+		return (key, val, step)
+	# @used-by :meth:`ArchPrepareCommandParser.parse_prepare_commands()`
+	@staticmethod
+	def __parse_segment(seg: str, cwd: Path | None) -> dict[str, Any] | None:
+		try:
+			tokens = [t.strip('"\'') for t in shlex.split(seg, posix=False)]
+		except ValueError:
+			tokens = seg.split()
+		return ArchPrepareCommandParser.__parse_tokens(tokens[tokens.index('arch-prepare') + 1:], cwd) if 'arch-prepare' in tokens else None
+	# @used-by :meth:`ArchPrepareCommandParser.__parse_segment()`
+	@staticmethod
+	def __parse_tokens(args: list[str], cwd: Path | None) -> dict[str, Any]:
+		rec: dict[str, Any] = {'project': None, 'parent_id': None, 'kind': None, 'issue_url': None, 'repo': None, 'spec_file': None, 'files': []}
+		pos = 0
+		while pos < len(args):
+			tok = args[pos]
+			key, val, step = ArchPrepareCommandParser.__consume_opt(args, pos)
+			if None is not key:
+				rec[key] = val
+			elif '--file' == tok and pos + 1 < len(args):
+				rec['files'].append(args[pos + 1])
+				step = 2
+			elif (not tok.startswith('-')) and None is rec['project']:
+				rec['project'] = ArchPrepareCommandParser.__resolve_path(tok, cwd)
+			pos += step
+		if None is not rec['repo']:
+			rec['repo'] = ArchPrepareCommandParser.__resolve_path(rec['repo'], cwd)
+		return rec
+	# @used-by :meth:`ArchPrepareCommandParser.__parse_tokens()`
+	@staticmethod
+	def __resolve_path(raw: str, cwd: Path | None) -> Path:
+		cand = normalize_host_path(raw)
+		return cand.resolve() if cand.is_absolute() else ((cwd / cand).resolve() if None is not cwd else cand.resolve())
+	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_dispatch()`
+	@staticmethod
+	def extract_package_refs(text: str) -> list[str]:
+		found: list[str] = []
+		for raw in ArchPrepareCommandParser.__PKG_REF_RE.findall(str(text or '')):
+			norm = raw.replace('\\', '/')
+			if norm not in found:
+				found.append(norm)
+		return found
+	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_run_command()`
+	@staticmethod
+	def parse_prepare_commands(command: str, *, cwd: Path | None=None) -> list[dict[str, Any]]:
+		out: list[dict[str, Any]] = []
+		if 'arch-prepare' in str(command or ''):
+			for seg in ShellSegmenter(command).split():
+				parsed = ArchPrepareCommandParser.__parse_segment(seg, cwd)
+				if None is not parsed:
+					out.append(parsed)
+		return out
