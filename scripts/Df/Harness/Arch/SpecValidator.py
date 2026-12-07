@@ -38,8 +38,10 @@ class SpecValidator:
 	__REQUIRED_PATTERN_FIELDS = ('pattern', 'category', 'intent', 'participants', 'collaboration', 'consequences')
 	# @used-by :func:`agent_tools.arch.spec.validate_arch_spec_markdown()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.evaluate_response()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_spec()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__build_package_payload()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.check_arch_policy()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_catalog_and_spec_validator_resolve_patterns_and_idiom_exceptions()`
 	def __init__(self, *, catalog: dict | None=None) -> None:
@@ -145,8 +147,10 @@ class SpecValidator:
 		return specs
 	# @used-by :func:`agent_tools.arch.spec.validate_arch_spec_markdown()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.evaluate_response()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_spec()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__build_package_payload()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.check_arch_policy()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_catalog_and_spec_validator_resolve_patterns_and_idiom_exceptions()`
 	def validate(self, text: str, *, require_full_fields: bool=True) -> dict:

@@ -546,6 +546,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_cross_issue_design_isolation`
 	# @used-by :mod:`test_arch_finding_scope`
 	# @used-by :mod:`test_arch_finding_supersession`
+	# @used-by :mod:`test_arch_pre_prepare_static_gate`
 	# @used-by :mod:`test_arch_review_cli`
 	# @used-by :mod:`test_arch_rules_contract`
 	# @used-by :mod:`test_arch_spec_and_triggers`

@@ -98,6 +98,7 @@ class Catalog:
 		return r
 	# @used-by :func:`agent_tools.arch.catalog.catalog_pattern_names()`
 	# @used-by :func:`test_df_harness_s11_wave2e_arch._arch_backward_imports()`
+	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.__visit_import_node()`
 	# @used-by :meth:`Df.Harness.Arch.StructureVisitor.StructureVisitor.visit_Import()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeAnalyzer.CodeSizeAnalyzer.__is_override_import()`
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__scan_embedded_in_tree()`
