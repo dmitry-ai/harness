@@ -6,6 +6,7 @@ from Df.Harness.Git.LandingLease import LandingLease
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.WorktreeMerger import WorktreeMerger
 from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
+from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 from Df.Harness.lib.worktree import dfh_attach_land_telemetry, dfh_fail_land
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorktreeLander:
@@ -104,4 +105,7 @@ class WorktreeLander:
 			r = self.__annotate(dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'dirty_worktree', 'Worktree has uncommitted changes'), land_mode='optimistic', optimistic_retries=0, total_test_runs=0)
 		else:
 			r = self.__run_optimistic_loop()
+		# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+		if isinstance(r, dict) and r.get('ok'):
+			ExecutionReceiptRepository.record('worktree_land', {'main_repo': str(self.__main_repo), 'worktree_path': str(self.__wt_path), 'branch': self.__branch, 'ok': True, 'test_runs': int(r.get('test_runs') or 0), 'exit_code': 0}, target_path=self.__main_repo, from_runner=True)
 		return r

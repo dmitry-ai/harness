@@ -4,11 +4,6 @@ from pathlib import Path
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 from Df.Core.lib.array.other.unique_fast import dfa_unique_fast
 from Df.Harness.Tdd.CommandInspector import CommandInspector
-_HARNESS_WATCHDOG_PREFIX_RE = CommandInspector.HARNESS_WATCHDOG_PREFIX_RE
-_RIGGED_FAILURE_RE = CommandInspector.RIGGED_FAILURE_RE
-_SHELL_DELETE_RE = CommandInspector.SHELL_DELETE_RE
-_SHELL_TEST_FILE_TOKEN_RE = CommandInspector.SHELL_TEST_FILE_TOKEN_RE
-_SHELL_WRITE_CMD_PATTERNS = CommandInspector.SHELL_WRITE_CMD_PATTERNS
 # @used-by :mod:`agent_tools.tdd.commands`
 def _extract_cmd_paths(seg: str) -> list[str]:
 	return CommandInspector.extract_cmd_paths(seg)
@@ -64,4 +59,5 @@ def shell_write_targets(cmd: str, *, cwd: Path | None=None, classifications: tup
 # @used-by :mod:`agent_tools.tdd.commands`
 def unwrap_watchdog_prefix(seg: str) -> str:
 	return CommandInspector.unwrap_watchdog_prefix(seg)
-__all__ = ['_HARNESS_WATCHDOG_PREFIX_RE', '_RIGGED_FAILURE_RE', '_SHELL_DELETE_RE', '_SHELL_TEST_FILE_TOKEN_RE', '_SHELL_WRITE_CMD_PATTERNS', '_extract_cmd_paths', '_mask_quoted', '_single_test_file_in_args', 'classify_test_command', 'shell_code_write_targets', 'shell_test_delete_targets', 'shell_write_targets', 'unwrap_watchdog_prefix']
+# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+__all__ = ['_extract_cmd_paths', '_mask_quoted', '_single_test_file_in_args', 'classify_test_command', 'shell_code_write_targets', 'shell_test_delete_targets', 'shell_write_targets', 'unwrap_watchdog_prefix']

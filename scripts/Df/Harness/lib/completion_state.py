@@ -23,13 +23,14 @@ def _apply_inactive_check_defaults(value: dict[str, Any], historical_done: bool)
 	if not historical_done and 'tdd_check' not in value:
 		value['tdd_check'] = {'verified': True, 'scopes': {}, 'violations': []}
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
+# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :func:`dfh_new_turn_state()`
 def _initial_lifecycle_checks(canon_root: Path, turn: dict, recovered: bool, ops: dict[str, Any], *, conversation_id: str | None=None, turn_key: str | None=None) -> tuple[dict, dict, dict]:
 	from agent_tools.issue_lifecycle import code_and_issue_lifecycle_status
 	if recovered:
 		r = ({'verified': True, 'touched_repos': {}, 'issues': [], 'similar_projects': {'verified': True, 'peers': []}, 'violations': []}, {'verified': True, 'repos': {}, 'violations': []}, {'verified': True, 'scopes': {}, 'violations': []})
 	else:
-		r = ((ops.get('code_lifecycle_status') or code_and_issue_lifecycle_status)(canon_root, turn), dfh_call_turn_status(ops.get('issue_first_status') or dfh_issue_first_status, canon_root, turn, conversation_id=conversation_id, turn_key=turn_key), (ops.get('tdd_status') or dfh_tdd_status)(canon_root, turn))
+		r = ((ops.get('code_lifecycle_status') or code_and_issue_lifecycle_status)(canon_root, turn), dfh_call_turn_status(ops.get('issue_first_status') or dfh_issue_first_status, canon_root, turn, conversation_id=conversation_id, turn_key=turn_key), dfh_call_turn_status(ops.get('tdd_status') or dfh_tdd_status, canon_root, turn, conversation_id=conversation_id, turn_key=turn_key))
 	return r
 # @used-by :func:`_refresh_turn_checks()`
 def _load_turn_similar_exemptions(root: Path, key: str, value: dict[str, Any], ops: dict[str, Any]) -> None:
@@ -69,7 +70,7 @@ def _refresh_active_turn_checks(root: Path, turn: dict, value: dict, ops: dict[s
 		value.pop('similar_project_repos', None)
 	value['issue_first_check'] = dfh_call_turn_status(ops.get('issue_first_status') or dfh_issue_first_status, root, turn, conversation_id=value.get('conversation_id'), turn_key=value.get('key'))
 	value['code_lifecycle_check'] = (ops.get('code_lifecycle_status') or code_and_issue_lifecycle_status)(root, turn, value)
-	value['tdd_check'] = (ops.get('tdd_status') or dfh_tdd_status)(root, turn)
+	value['tdd_check'] = dfh_call_turn_status(ops.get('tdd_status') or dfh_tdd_status, root, turn, conversation_id=value.get('conversation_id'), turn_key=value.get('key'))
 # @used-by :func:`_refresh_turn_checks()`
 def _refresh_core_checks(root: Path, key: str, turn: dict, value: dict, active_validation: bool, ops: dict[str, Any]) -> None:
 	folder_fn = ops.get('folder') or dfh_turns_folder

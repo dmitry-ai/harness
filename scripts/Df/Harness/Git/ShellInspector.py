@@ -1,18 +1,51 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Git.CdpBypassAudit import CdpBypassAudit
 from Df.Harness.Git.CommitArgsParser import CommitArgsParser
 from Df.Harness.Git.GitGlobalOptsScanner import GitGlobalOptsScanner
 from Df.Harness.Git.GitReadAudit import GitReadAudit
 from Df.Harness.Git.GitWriteAudit import GitWriteAudit
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
-import re
-_ADHOC_HTTP_CLIENT_RE = re.compile(r'(?:\burllib\.request\b|\burlopen\s*\(|\brequests\.(?:get|post|head|request|Session)\b|\bhttpx\.(?:get|post|Client)\b|\bInvoke-(?:WebRequest|RestMethod)\b|\b(?:iwr|irm|curl(?:\.exe)?|wget(?:\.exe)?)\s+)', re.I)
-_EXTERNAL_URL_RE = re.compile(r'https?://(?!(?:localhost|127\.0\.0\.1|\[::1\])\b)[A-Za-z0-9.-]+', re.I)
-_SANCTIONED_HTTP_RUNNER_RE = re.compile(r'(?:harness\.py|upwork_project\.py|validate_links\.py|df_github_issue\.py|\bunittest\b|\bpytest\b)', re.I)
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
+# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 class ShellInspector:
+	__HTTP_CODE_HINTS = ('httpx.client', 'httpx.get', 'httpx.post', 'invoke-restmethod', 'invoke-webrequest', 'requests.get', 'requests.head', 'requests.post', 'requests.request', 'requests.session', 'urllib.request', 'urlopen(')
+	__HTTP_EXES = frozenset({'curl', 'invoke-restmethod', 'invoke-webrequest', 'irm', 'iwr', 'wget'})
+	__LOCAL_HOSTS = frozenset({'127.0.0.1', '[::1]', 'localhost'})
+	# @used-by :meth:`ShellInspector.unpersisted_http_fetch_commands()`
+	@staticmethod
+	def __has_adhoc_http_client(text: str) -> bool:
+		r = False
+		for inv in CommandParser.parse_all(text):
+			if inv.executable in ShellInspector.__HTTP_EXES and (bool(inv.args) or inv.executable.startswith('invoke-')):
+				r = True
+				break
+			if inv.is_python and 'inline_code' == inv.python_target_kind and any((h in inv.python_target.lower() for h in ShellInspector.__HTTP_CODE_HINTS)):
+				r = True
+				break
+		if not r:
+			low = text.lower()
+			r = any((h in low for h in ShellInspector.__HTTP_CODE_HINTS))
+		return r
+	# @used-by :meth:`ShellInspector.unpersisted_http_fetch_commands()`
+	@staticmethod
+	def __has_external_url(text: str) -> bool:
+		low, pos, r = (text.lower(), 0, False)
+		while not r:
+			idx = min((p for p in (low.find('http://', pos), low.find('https://', pos)) if -1 != p), default=-1)
+			if -1 == idx:
+				break
+			start = idx + (8 if low.startswith('https://', idx) else 7)
+			end = start
+			while end < len(low) and (low[end].isalnum() or low[end] in ('.', '-', '[', ']', ':')):
+				end += 1
+			host = low[start:end].split(':', 1)[0] if '[' != low[start:start + 1] else low[start:end].split(']', 1)[0] + ']'
+			if host and host not in ShellInspector.__LOCAL_HOSTS:
+				r = True
+			pos = max(end, start + 1)
+		return r
 	# @used-by :func:`agent_tools.shell_audit.classify_git_argv()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
@@ -51,9 +84,10 @@ class ShellInspector:
 	# @used-by :func:`agent_tools.shell_audit.unpersisted_http_fetch_commands()`
 	# @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_shell_audit_inspector_and_single_pass_repo_gate_commit()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_git_experiment_doc5_timesheet_and_shadow_consumers()`
 	def unpersisted_http_fetch_commands(self, text: str) -> list[str]:
 		r = list(self.prohibited_cdp_bypass_commands(text))
-		if isinstance(text, str) and text.strip() and (not _SANCTIONED_HTTP_RUNNER_RE.search(text)) and _EXTERNAL_URL_RE.search(text) and _ADHOC_HTTP_CLIENT_RE.search(text):
+		if isinstance(text, str) and text.strip() and (not CommandParser.is_sanctioned_runner(text)) and ShellInspector.__has_external_url(text) and ShellInspector.__has_adhoc_http_client(text):
 			snippet = ' '.join(text.strip().split())[:240]
 			if snippet not in r:
 				r.append(snippet)

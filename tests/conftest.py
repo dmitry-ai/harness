@@ -18,4 +18,13 @@ def configure_test_environment(*, sys_path: list[str] | None=None, env: MutableM
 	target_env = os.environ if None is env else env
 	target_env.setdefault('GIT_OPTIONAL_LOCKS', '0')
 	target_env.setdefault('HARNESS_TEST_NO_FSYNC', '1')
+# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+# @used-by pytest
+def pytest_configure(config) -> None:
+	is_worker = hasattr(config, 'workerinput') or bool(os.environ.get('PYTEST_XDIST_WORKER')) or '1' == os.environ.get('HARNESS_TEST_IN_WORKER') or '1' == os.environ.get('HARNESS_RECEIPT_SUPPRESS')
+	if is_worker:
+		os.environ['HARNESS_RECEIPT_SUPPRESS'] = '1'
+	else:
+		from Df.Harness.Receipt.PytestReceiptPlugin import PytestReceiptPlugin
+		config.pluginmanager.register(PytestReceiptPlugin(target_path=TESTS_DIR.parent), 'df_harness_receipt_plugin')
 configure_test_environment()

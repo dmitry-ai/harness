@@ -16,33 +16,43 @@ class EventsExtractor:
 	__BG_ENDED_RE = re.compile(r'Task\s+id\s+"([^"]+)"\s+(?:finished|canceled|cancelled|terminated|killed)\b', re.IGNORECASE)
 	__BG_SENDER_RE = re.compile(r'\bsender=([A-Za-z0-9_./:-]+/task-\d+)\b', re.IGNORECASE)
 	__DENIED_WRITE_OUT_RE = re.compile(r'Encountered error in (?:tool|step) execution:|tool call denied by pre-tool hook:', re.IGNORECASE)
-	__SAFE_COMMIT_EXEC_RE = re.compile(r'\bsafe_commit\.py\b[^\r\n]*--execute\b')
-	__SAFE_COMMIT_REPO_RE = re.compile(r'--repo\s+(?:"([^"]+)"|\'([^\']+)\'|(\S+))')
 	__SUBAGENT_DONE_RE = re.compile(r'<SYSTEM_MESSAGE>.*(?:\bSubagent\b.*\bcompleted\b|\[Message\]\s+timestamp=[^\n]+\bsender=[0-9a-f]{8}-[0-9a-f]{4}-)', re.S | re.I)
 	__WRITE_TOOL_NAMES = frozenset({'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write_file', 'write_to_file'})
+	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :func:`agent_tools.tdd.events.extract_antigravity_tdd_events()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_evaluator_and_events_extractor_with_bg_tasks()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
-	def __init__(self, transcript_path: Path, *, cwd: Path | None=None) -> None:
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
+	def __init__(self, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None) -> None:
 		self.__transcript_path = transcript_path
 		self.__cwd = cwd
+		self.__payload = payload
+		self.__turn_key = turn_key
+		self.__turns_dir = turns_dir
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :func:`agent_tools.tdd.events.extract_antigravity_tdd_events()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_evaluator_and_events_extractor_with_bg_tasks()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
 	def extract(self) -> list[dict]:
 		rows = EventsExtractor.__load_transcript_rows(self.__transcript_path, cwd=self.__cwd)
-		segment = EventsExtractor.__select_active_segment(rows) if rows else []
+		segment, start_ts = EventsExtractor.__select_active_segment(rows) if rows else ([], None)
 		events: list[dict] = []
 		bg_task_index: dict[str, int] = {}
+		step_ts: dict[int, str] = {}
+		has_cmd = False
 		for pos, row in enumerate(segment):
 			if isinstance(row, Mapping):
 				step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos
+				ts_v = row.get('created_at') or row.get('timestamp')
+				if isinstance(ts_v, str) and ts_v.strip():
+					step_ts[step_idx] = ts_v.strip()
 				EventsExtractor.__record_bg_task_completion(row, events, bg_task_index)
-				EventsExtractor.__process_segment_calls(segment, pos, step_idx, row, self.__cwd, events, bg_task_index)
-		return events
+				has_cmd = EventsExtractor.__process_segment_calls(segment, pos, step_idx, row, self.__cwd, events, bg_task_index) or has_cmd
+		return self.__merge_receipts(events, step_ts, has_cmd, start_ts)
 	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`
 	@staticmethod
 	def __append_command_tool_event(step_idx: int, c_pos: int, cargs: dict, outputs: list[str], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int]) -> None:
@@ -99,14 +109,28 @@ class EventsExtractor:
 	def __load_transcript_rows(transcript_path: Path, *, cwd: Path | None=None) -> list[Mapping[str, Any]]:
 		from agent_tools.trace_event_cache import load_transcript_rows_cached
 		return load_transcript_rows_cached(transcript_path, cwd=cwd)
+	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+	# @used-by :meth:`EventsExtractor.extract()`
+	def __merge_receipts(self, events: list[dict], step_ts: dict[int, str], has_cmd: bool, start_ts: str | None) -> list[dict]:
+		r = events
+		cid = str((self.__payload or {}).get('conversationId') or (self.__payload or {}).get('conversation_id') or '').strip() or next((p for p in reversed(self.__transcript_path.parts[:-1]) if 36 == len(p) and 4 == p.count('-')), '')
+		eff_tk = self.__turn_key or (str((self.__payload or {}).get('turn_key') or (self.__payload or {}).get('turnKey') or '').strip() or None)
+		if has_cmd and (cid or eff_tk):
+			from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
+			recs = ReceiptEventAdapter.load_tdd_receipts(target_path=self.__cwd, turns_dir=self.__turns_dir, conversation_id=cid or None, turn_key=eff_tk, start_ts=start_ts)
+			if recs:
+				r = ReceiptEventAdapter.merge_tdd_events(events, recs, step_timestamps=step_ts, has_run_command=has_cmd)
+		return r
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`EventsExtractor.extract()`
 	@staticmethod
-	def __process_segment_calls(segment: Sequence[Mapping[str, Any]], pos: int, step_idx: int, row: Mapping[str, Any], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int]) -> None:
+	def __process_segment_calls(segment: Sequence[Mapping[str, Any]], pos: int, step_idx: int, row: Mapping[str, Any], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int]) -> bool:
 		calls = [c for c in (row.get('tool_calls') or ()) if isinstance(c, dict)]
+		has_cmd = any((c.get('name') in ('run_command', 'invoke_subagent') for c in calls))
 		if calls and any((c.get('name') in EventsExtractor.__WRITE_TOOL_NAMES or 'run_command' == c.get('name') for c in calls)):
 			outputs = EventsExtractor.__collect_following_outputs(segment, pos)
 			EventsExtractor.__extract_row_call_events(step_idx, calls, outputs, cwd, events, bg_task_index)
+		return has_cmd
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`EventsExtractor.extract()`
 	@staticmethod
@@ -127,7 +151,9 @@ class EventsExtractor:
 			if 'invoke_subagent' == cname:
 				spawned += 1
 			elif 'run_command' == cname:
-				if re.search(r'\banswer-prepare\b', str(cargs.get('CommandLine') or ''), re.I):
+				from Df.Harness.Command.CommandParser import CommandParser
+				hit = CommandParser.classify_harness_tool(str(cargs.get('CommandLine') or ''))
+				if None is not hit and 'answer-prepare' == hit[1]:
 					prepared = True
 				EventsExtractor.__track_bg_command_outputs(c_pos, outs, active_bg)
 			elif 'manage_task' == cname and 'kill' == str(cargs.get('Action') or '').strip().lower():
@@ -152,18 +178,19 @@ class EventsExtractor:
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`EventsExtractor.extract()`
 	@staticmethod
-	def __select_active_segment(rows: Sequence[Mapping[str, Any]]) -> Sequence[Mapping[str, Any]]:
+	def __select_active_segment(rows: Sequence[Mapping[str, Any]]) -> tuple[Sequence[Mapping[str, Any]], str | None]:
 		user_positions = [idx for idx, row in enumerate(rows) if isinstance(row, Mapping) and 'USER_INPUT' == row.get('type')]
 		if not user_positions:
-			r = rows
+			r: tuple[Sequence[Mapping[str, Any]], str | None] = (rows, None)
 		else:
-			start_pos = user_positions[-1] + 1
+			k_start = len(user_positions) - 1
 			for k in range(len(user_positions) - 2, -1, -1):
 				if EventsExtractor.antigravity_segment_is_interrupted(rows[user_positions[k] + 1:user_positions[k + 1]]):
-					start_pos = user_positions[k] + 1
+					k_start = k
 				else:
 					break
-			r = rows[start_pos:]
+			raw_ts = rows[user_positions[k_start]].get('created_at') or rows[user_positions[k_start]].get('timestamp')
+			r = (rows[user_positions[k_start] + 1:], raw_ts.strip() if isinstance(raw_ts, str) and raw_ts.strip() else None)
 		return r
 	# @used-by :meth:`EventsExtractor.__scan_segment_calls()`
 	@staticmethod
@@ -248,24 +275,35 @@ class EventsExtractor:
 	def is_denied_write_output(outputs) -> bool:
 		items = [outputs] if isinstance(outputs, str) else [str(item) for item in (outputs or ()) if item]
 		return bool(items) and all((bool(EventsExtractor.__DENIED_WRITE_OUT_RE.search(item)) for item in items))
+	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+	# @used-by :meth:`EventsExtractor.is_git_commit_command()`
+	@staticmethod
+	def __safe_commit_repo(cmd: str, cwd: Path | None) -> Path | None:
+		from Df.Harness.Command.CommandParser import CommandParser
+		r: Path | None = None
+		for inv in CommandParser.parse_all(cmd):
+			tgt = inv.python_target if inv.is_python and 'script' == inv.python_target_kind else inv.raw_executable
+			if (not inv.is_non_exec) and 'safe_commit.py' == Path(tgt.replace('\\', '/')).name.lower() and '--execute' in inv.args:
+				raw_r = next((inv.args[i + 1] for i, a in enumerate(inv.args) if '--repo' == a and i + 1 < len(inv.args)), None)
+				r = normalize_host_path(raw_r).resolve() if raw_r else (Path(cwd).resolve() if cwd else None)
+				break
+		return r
 	# @used-by :func:`agent_tools.tdd.events._is_git_commit_command()`
 	# @used-by :meth:`EventsExtractor.build_command_event()`
 	@staticmethod
 	def is_git_commit_command(cmd: str, *, cwd: Path | None=None) -> tuple[bool, Path | None]:
 		r: tuple[bool, Path | None] = (False, None)
-		if isinstance(cmd, str) and 'git' in cmd.lower():
+		if isinstance(cmd, str) and ('git' in cmd.lower() or 'safe_commit.py' in cmd.lower()):
 			from agent_tools.git_gate import resolve_git_repo_from_argv
 			from agent_tools.shell_audit import _iter_shell_git_segments
 			for _, tokens in _iter_shell_git_segments(cmd):
-				sub, _ = classify_git_argv(tokens)
-				if 'commit' == sub:
+				if 'commit' == classify_git_argv(tokens)[0]:
 					r = (True, resolve_git_repo_from_argv(tokens, cwd=cwd))
 					break
-			if (not r[0]) and EventsExtractor.__SAFE_COMMIT_EXEC_RE.search(cmd):
-				m_repo = EventsExtractor.__SAFE_COMMIT_REPO_RE.search(cmd)
-				raw_r = (m_repo.group(1) or m_repo.group(2) or m_repo.group(3)) if m_repo else None
-				repo = normalize_host_path(raw_r).resolve() if raw_r else (Path(cwd).resolve() if cwd else None)
-				r = (True, repo)
+			if (not r[0]) and 'safe_commit.py' in cmd.lower():
+				sc_repo = EventsExtractor.__safe_commit_repo(cmd, cwd)
+				if None is not sc_repo or '--execute' in cmd:
+					r = (True, sc_repo) if None is not sc_repo else (False, None)
 		return r
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
 	# @used-by :meth:`EventsExtractor.build_command_event()`

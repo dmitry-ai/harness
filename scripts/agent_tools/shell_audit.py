@@ -1,7 +1,7 @@
 # 2026-11-14 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from pathlib import Path
 from Df.Core.lib.array.other.unique_fast import dfa_unique_fast
-from Df.Harness.Git.CdpBypassAudit import _CDP_PROTOCOL_RE
+from Df.Harness.Git.CdpBypassAudit import CdpBypassAudit
 from Df.Harness.Git.GitSegmentExtractor import GitSegmentExtractor
 from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 from Df.Harness.Git.ShellInspector import ShellInspector as ShellCommandInspector
@@ -25,12 +25,7 @@ def _parse_commit_subcommand_args(argv: list[str] | tuple[str, ...]) -> tuple[li
 # @used-by unused
 def _scan_git_global_opts(argv: list[str] | tuple[str, ...], *, base_dir: Path | None=None) -> tuple[int | None, bool, Path | None]:
 	return _INSPECTOR.scan_git_global_opts(argv, base_dir=base_dir)
-# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__normalize_test_cmd()`
-# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__collect_write_matches()`
-# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__scan_segments()`
-# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.shell_test_delete_targets()`
 # @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__collect_failfast_warnings()`
-# @used-by :meth:`Df.Harness.Tdd.ServiceExempt.ServiceExempt.__is_service_command()`
 def _split_shell_segments(cmd: str) -> list[str]:
 	return ShellSegmenter(cmd).split()
 # @used-by unused
@@ -66,6 +61,10 @@ def extract_issue_actions_from_outputs(outputs: list[str] | tuple[str, ...]) -> 
 # @used-by :meth:`test_dirty_diff_issue_scope.DirtyDiffIssueScopeTests.test_historical_header_ignored_while_added_removed_and_untracked_refs_caught()`
 def extract_issue_urls(text: str) -> list[str]:
 	return dfa_unique_fast(_GITHUB_ISSUE_URL_RE.findall(text or ''))
+# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.__check_write_content()`
+def has_cdp_protocol_target(text: str) -> bool:
+	return CdpBypassAudit.has_cdp_protocol_target(text)
 # @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.__check_write_content()`
 # @used-by :meth:`Df.Harness.Tdd.Exemption.Exemption.verify_staged_issue_urls()`
 # @used-by :meth:`test_df_dotpy_bootstrap.DfDotPyBootstrapTests.test_gates_and_classifiers_recognize_dotpy_files()`
@@ -93,8 +92,8 @@ def normalize_commit_message(message: str | None) -> str:
 # @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__resolve_worktree_git_dirs()`
 # @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__resolve_event_target_scopes()`
 # @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.git_main_repo_root()`
+# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__safe_commit_repo()`
 # @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_file_write_event()`
-# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.is_git_commit_command()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__resolve_repo_binding()`
 # @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.resolve_command_scope_key()`
 # @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_git_blob_size_gates_cygwin_paths_and_stale_credential_locks()`

@@ -23,11 +23,8 @@ from .tdd.classifier import (
 	is_test_file,
 	resolve_code_scope,
 )
+# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 from .tdd.commands import (
-	_RIGGED_FAILURE_RE,
-	_SHELL_DELETE_RE,
-	_SHELL_TEST_FILE_TOKEN_RE,
-	_SHELL_WRITE_CMD_PATTERNS,
 	_extract_cmd_paths,
 	_single_test_file_in_args,
 	# 2026-11-23

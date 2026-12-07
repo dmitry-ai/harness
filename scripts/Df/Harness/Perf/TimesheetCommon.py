@@ -3,20 +3,17 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from Df.Harness.Command.CommandParser import CommandParser
 import hashlib
 import json
 import re
 import sqlite3
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class TimesheetCommon:
-	__CMD_PATTERNS = (
-		('test_runs', re.compile(r'(?i)\b(?:unittest|pytest|run-tests|perf-profile-tests)\b')),
-		('github_issue_cli', re.compile(r'(?i)\bdf_github_issue\.py\b')),
-		('answer_check_prepare', re.compile(r'(?i)\b(?:answer-check|answer-prepare|analysis-check)\b')),
-		('git_commit_push', re.compile(r'(?i)\b(?:safe_commit\.py|git\b[^;&|]*\b(?:add|commit|push|rebase|merge))\b')),
-		('harness_cli_other', re.compile(r'(?i)\b(?:harness\.py|upwork_project\.py)\b')),
-	)
+	__ANSWER_SUBS = frozenset({'analysis-check', 'answer-check', 'answer-prepare'})
+	__GIT_MUTATE_SUBS = frozenset({'add', 'commit', 'merge', 'push', 'rebase'})
 	__PYTEST_RE = re.compile(r'(\d+)\s+passed\b[^\n]*?\bin\s+([0-9]+(?:\.[0-9]+)?)s')
+	__TEST_SUBS = frozenset({'perf-profile-tests', 'run-tests'})
 	__UNITTEST_RE = re.compile(r'Ran\s+(\d+)\s+tests?\s+in\s+([0-9]+(?:\.[0-9]+)?)s')
 	# @used-by :func:`agent_tools.perf.timesheet_common.load_jsonl_rows()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.build()`
@@ -83,17 +80,35 @@ class TimesheetCommon:
 		except ValueError:
 			obj = {}
 		return obj if isinstance(obj, dict) else {}
+	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+	# @used-by :meth:`TimesheetCommon.classify_command()`
+	@staticmethod
+	def __inv_category(inv) -> str | None:
+		hit = CommandParser.classify_harness_tool(inv.raw_segment)
+		mod = inv.python_target.lower() if inv.is_python and 'module' == inv.python_target_kind else ''
+		tgt = Path(str(inv.python_target if inv.is_python and 'script' == inv.python_target_kind else inv.raw_executable).replace('\\', '/')).name.lower()
+		if mod in ('pytest', 'unittest') or inv.executable in ('pytest', 'unittest') or (None is not hit and hit[1] in TimesheetCommon.__TEST_SUBS):
+			r: str | None = 'test_runs'
+		elif 'df_github_issue.py' == tgt:
+			r = 'github_issue_cli'
+		elif None is not hit and hit[1] in TimesheetCommon.__ANSWER_SUBS:
+			r = 'answer_check_prepare'
+		elif 'safe_commit.py' == tgt or ('git' == inv.executable and any((a.lower() in TimesheetCommon.__GIT_MUTATE_SUBS for a in inv.args))):
+			r = 'git_commit_push'
+		elif tgt in ('harness.py', 'upwork_project.py'):
+			r = 'harness_cli_other'
+		else:
+			r = None
+		return r
 	# @used-by :func:`agent_tools.perf.timesheet_common.classify_command()`
 	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__record_tool_call()`
 	# @used-by :meth:`Df.Harness.Perf.CodexTimesheetAnalyzer.CodexTimesheetAnalyzer.__record_codex_call()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_git_experiment_doc5_timesheet_and_shadow_consumers()`
 	@staticmethod
 	def classify_command(cmd: str) -> str:
-		text, r = (str(cmd or ''), 'inspection_shell')
-		for name, pat in TimesheetCommon.__CMD_PATTERNS:
-			if pat.search(text):
-				r = name
-				break
-		return r
+		order = ('test_runs', 'github_issue_cli', 'answer_check_prepare', 'git_commit_push', 'harness_cli_other')
+		found = {cat for inv in CommandParser.parse_all(str(cmd or '')) if None is not (cat := TimesheetCommon.__inv_category(inv))}
+		return next((cat for cat in order if cat in found), 'inspection_shell')
 	# @used-by :func:`agent_tools.perf.timesheet_common.compute_top_gaps()`
 	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__build_ag_result()`
 	# @used-by :meth:`Df.Harness.Perf.CodexTimesheetAnalyzer.CodexTimesheetAnalyzer.__build_codex_result()`

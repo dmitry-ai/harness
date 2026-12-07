@@ -111,6 +111,16 @@ class CommandParser:
 				if None is not stem:
 					r = (stem, inv.args[0].lower() if inv.args else '')
 		return r
+	# @used-by :func:`Df.Harness.lib.hook_verif_ops.dfh_is_shadow_replay_cmd()`
+	# @used-by :func:`Df.Harness.lib.trace_effects._classify_shell_tracking()`
+	# @used-by :meth:`Df.Harness.Experiment.PreregistrationAuditor.PreregistrationAuditor.__is_plan_commit()`
+	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__check_inv()`
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.missing_failfast_flag()`
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.missing_timeout_guard()`
+	# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.match_excluded_cli()`
+	# @used-by :meth:`Df.Harness.Perf.TimesheetCommon.TimesheetCommon.__inv_category()`
+	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__scan_segment_calls()`
+	# @used-by :meth:`Df.Harness.Tdd.ServiceExempt.ServiceExempt.__is_service_inv()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_cpython_script_and_double_dash_parsing()`
 	@classmethod
 	def classify_harness_tool(cls, command: str) -> tuple[str, str] | None:
@@ -121,11 +131,14 @@ class CommandParser:
 				r = hit
 				break
 		return r
+	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.expand_ps_var_paths()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_local_binding_resolver_respects_single_quote_verbatim()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_segments_wrappers_and_python_edge_modes()`
 	@staticmethod
 	def expand_local_vars(command: str) -> str:
 		return LocalBindingResolver().expand_text(command)
+	# @used-by :meth:`Df.Harness.Git.GitReadAudit.GitReadAudit.__has_opt_locks_env()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCommandGuard.WorktreeCommandGuard.__has_managed_delete()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_local_binding_resolver_respects_single_quote_verbatim()`
 	@staticmethod
 	def extract_local_bindings(command: str) -> dict[str, dict[str, str]]:
@@ -133,6 +146,7 @@ class CommandParser:
 		for seg in ShellLexer(command).split_token_segments():
 			resolver.consume_assignment(seg)
 		return {'env': dict(resolver.env_vars), 'local': dict(resolver.local_vars)}
+	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__is_recovery_command()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_facade_helpers_cover_watchdog_masking_and_recovery()`
 	@classmethod
 	def is_clean_harness_recovery(cls, command: str) -> bool:
@@ -157,6 +171,8 @@ class CommandParser:
 				r = True
 				break
 		return r
+	# @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.__is_sanctioned()`
+	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.unpersisted_http_fetch_commands()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_cpython_script_and_double_dash_parsing()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_segments_wrappers_and_python_edge_modes()`
 	@classmethod
@@ -188,17 +204,40 @@ class CommandParser:
 			out.append(text[cursor:])
 			r = ''.join(out)
 		return r
+	# @used-by :func:`Df.Harness.lib.trace_effects._classify_shell_tracking()`
+	# @used-by :func:`Df.Harness.lib.trace_review._is_file_writing_isolation_cmd()`
 	# @used-by :meth:`CommandParser.classify_harness_tool()`
 	# @used-by :meth:`CommandParser.is_clean_harness_recovery()`
 	# @used-by :meth:`CommandParser.is_df_issue_command()`
 	# @used-by :meth:`CommandParser.is_sanctioned_runner()`
 	# @used-by :meth:`CommandParser.parse_first()`
 	# @used-by :meth:`CommandParser.unwrap_watchdog()`
+	# @used-by :meth:`Df.Harness.Gate.BatchSynthesisGate.BatchSynthesisGate.__runs_build_analyses()`
+	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__runs_record_step()`
+	# @used-by :meth:`Df.Harness.Gate.ServerHygieneGate.ServerHygieneGate.__is_remote_cmd()`
+	# @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.__is_inline_exec()`
+	# @used-by :meth:`Df.Harness.Git.GitReadAudit.GitReadAudit.__has_opt_locks_env()`
+	# @used-by :meth:`Df.Harness.Git.GitSegmentExtractor.GitSegmentExtractor.extract()`
+	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.__has_adhoc_http_client()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCommandGuard.WorktreeCommandGuard.__has_managed_delete()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCommandGuard.WorktreeCommandGuard.__has_raw_wt_remove()`
+	# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__is_harness_cli_cmd()`
+	# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.match_excluded_cli()`
+	# @used-by :meth:`Df.Harness.Perf.TimesheetCommon.TimesheetCommon.classify_command()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__collect_write_matches()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__iter_delete_paths()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__scan_invocations()`
+	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__safe_commit_repo()`
+	# @used-by :meth:`Df.Harness.Tdd.ServiceExempt.ServiceExempt.__is_service_command()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_local_binding_resolver_respects_single_quote_verbatim()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_powershell_foreach_and_herestring_heredoc_isolation()`
 	@classmethod
 	def parse_all(cls, command: str) -> list[ParsedInvocation]:
 		return cls.__parse_tokens(str(command or ''), LocalBindingResolver(), is_loop=False)
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.missing_failfast_flag()`
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.missing_timeout_guard()`
+	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__is_recovery_command()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_cpython_cli_fsm_matches_live_interpreter()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_cpython_script_and_double_dash_parsing()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_facade_helpers_cover_watchdog_masking_and_recovery()`
@@ -208,6 +247,7 @@ class CommandParser:
 	def parse_first(cls, command: str) -> ParsedInvocation | None:
 		invs = cls.parse_all(command)
 		return invs[0] if invs else None
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.unwrap_watchdog_prefix()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_facade_helpers_cover_watchdog_masking_and_recovery()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_segments_wrappers_and_python_edge_modes()`
 	@classmethod

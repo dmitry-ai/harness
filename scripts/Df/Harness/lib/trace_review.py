@@ -8,6 +8,7 @@ from Df.Harness.lib.request_binding import dfh_native_project_fields
 from Df.Harness.lib.storage import dfh_write_immutable_bytes
 from Df.Harness.lib.trace_common import dfh_parse_tool_args
 from agent_tools.research import json_data
+import ast
 import hashlib
 import json
 import re
@@ -115,13 +116,14 @@ def _check_candidate_read_coverage(info: dict) -> str | None:
 			r = f'reviewer performed a partial/truncated read of candidate response {name} ({detail})'
 	return r
 # @used-by :func:`dfh_reviewer_isolation_issues()`
+# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 def _check_isolation_call(project_root: Path, daily_root: Path, name: str, args: dict, raw_cmd: str, extra_allowed_roots: tuple[Path, ...]=()) -> list[str]:
 	r: list[str] = []
 	if name in ('write_file', 'edit_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content') or name.endswith(('write_file', 'edit_file', 'write_to_file', 'apply_patch')) or 'apply_patch' in name:
 		r.append(f'reviewer called mutating tool {name}')
 	if 'exec' == name or name.endswith(('run_command', 'exec_command')):
 		cmd_text = raw_cmd or str(args.get('CommandLine') or args.get('cmd') or args.get('command') or '')
-		if re.search('(?i)\\b(?:Set-Content|Out-File|Add-Content)\\b|\\.(?:write_text|write_bytes)\\b|\\bgen_review', cmd_text):
+		if _is_file_writing_isolation_cmd(cmd_text):
 			r.append('reviewer executed a file-writing command or ad-hoc generator script')
 	for key in ('AbsolutePath', 'Path', 'TargetFile', 'DirectoryPath', 'SearchPath', 'Cwd', 'path', 'workdir'):
 		val = args.get(key)
@@ -153,6 +155,29 @@ def _collect_candidate_read(root_resolved: Path, args: dict, nxt_texts: list[str
 			rp = Path(raw_path)
 		entry = candidate_reads.setdefault(rp.as_posix().lower(), {'path': rp, 'intervals': [], 'full_read': False, 'total_lines': 0})
 		_update_candidate_read_entry(entry, rp, args, nxt_texts)
+# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+# @used-by :func:`_is_file_writing_isolation_cmd()`
+def _has_py_write_call(code: str) -> bool:
+	try:
+		tree = ast.parse(code)
+	except SyntaxError:
+		r = any((k in code.lower() for k in ('.write_bytes(', '.write_text(', 'gen_review')))
+	else:
+		r = any((isinstance(n, ast.Call) and ((isinstance(n.func, ast.Attribute) and n.func.attr in ('write_bytes', 'write_text')) or (isinstance(n.func, ast.Name) and n.func.id.startswith('gen_review'))) for n in ast.walk(tree)))
+	return r
+# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+# @used-by :func:`_check_isolation_call()`
+def _is_file_writing_isolation_cmd(cmd_text: str) -> bool:
+	from Df.Harness.Command.CommandParser import CommandParser
+	from Df.Harness.Tdd.CommandInspector import CommandInspector
+	r = bool(CommandInspector.shell_write_targets(cmd_text))
+	if not r:
+		for inv in CommandParser.parse_all(cmd_text):
+			tgt = Path((inv.python_target if inv.is_python and 'script' == inv.python_target_kind else inv.raw_executable).replace('\\', '/')).name.lower()
+			if 'sc' == inv.executable or tgt.startswith('gen_review') or (inv.is_python and 'inline_code' == inv.python_target_kind and _has_py_write_call(inv.python_target)):
+				r = True
+				break
+	return r
 # @used-by :func:`dfh_partial_candidate_read_issues()`
 # @used-by :func:`dfh_reviewer_isolation_issues()`
 def _iter_normalized_tool_calls(rows):

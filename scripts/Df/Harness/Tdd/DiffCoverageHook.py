@@ -82,6 +82,7 @@ if _raw_t and _out_d:
 	# @used-by :func:`agent_tools.tdd.diff_coverage_hook.prepare_single_pass_coverage_env()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.run_trace()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_diff_executability_and_coverage()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
 	def __init__(self, repo_root: Path, added_funcs: dict[str, list[dict[str, Any]]], work_dir: Path, *, trace_backend: str='auto') -> None:
 		self.__repo_root = repo_root
 		self.__added_funcs = added_funcs
@@ -90,6 +91,7 @@ if _raw_t and _out_d:
 	# @used-by :func:`agent_tools.tdd.diff_coverage_hook.prepare_single_pass_coverage_env()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.run_trace()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_diff_executability_and_coverage()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
 	def prepare_env(self) -> tuple[dict[str, str], Path]:
 		targets = [os.path.normcase(os.path.realpath(str(self.__repo_root / rel))) for rel in sorted(self.__added_funcs)]
 		site_dir = self.__work_dir / 'site'
@@ -99,7 +101,8 @@ if _raw_t and _out_d:
 		(site_dir / 'sitecustomize.py').write_text(DiffCoverageHook.SITE_HOOK_CODE, encoding='utf-8')
 		prev_pp = os.environ.get('PYTHONPATH', '')
 		backend_tag = 'settrace' if 'sys.settrace' == DiffCoverageHook.resolve_trace_backend(self.__trace_backend) else 'monitoring'
-		env = {**os.environ, 'PYTHONPATH': f'{site_dir}{os.pathsep}{prev_pp}' if prev_pp else str(site_dir), 'HARNESS_DIFF_COV_TARGETS': json.dumps(targets), 'HARNESS_DIFF_COV_DIR': str(cov_dir), 'HARNESS_DIFF_COV_BACKEND': backend_tag, 'HARNESS_TEST_NO_FSYNC': '1', 'GIT_OPTIONAL_LOCKS': '0', 'PYTHONDONTWRITEBYTECODE': '1'}
+		# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+		env = {**os.environ, 'PYTHONPATH': f'{site_dir}{os.pathsep}{prev_pp}' if prev_pp else str(site_dir), 'HARNESS_DIFF_COV_TARGETS': json.dumps(targets), 'HARNESS_DIFF_COV_DIR': str(cov_dir), 'HARNESS_DIFF_COV_BACKEND': backend_tag, 'HARNESS_RECEIPT_SUPPRESS': '1', 'HARNESS_TEST_IN_WORKER': '1', 'HARNESS_TEST_NO_FSYNC': '1', 'GIT_OPTIONAL_LOCKS': '0', 'PYTHONDONTWRITEBYTECODE': '1'}
 		return (env, cov_dir)
 	# @used-by :func:`agent_tools.tdd.diff_coverage_hook.resolve_trace_backend()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.evaluate_collected()`

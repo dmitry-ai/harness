@@ -61,7 +61,9 @@ def build_command_tdd_event(step: int, cmd: str, outputs: list[str] | tuple[str,
 # @used-by :mod:`agent_tools.tdd`
 def build_file_write_tdd_event(step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, sub_step: int | None=None, subagent_id: str | None=None) -> dict:
 	return EventsExtractor.build_file_write_event(step, raw_path, cwd=cwd, content=content, sub_step=sub_step, subagent_id=subagent_id)
+# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :func:`agent_tools.tdd.enforcement.evaluate_pre_tool_use_tdd()`
+# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
 # @used-by :meth:`test_background_wait_and_tdd_inheritance.BackgroundWaitAndTddInheritanceTests.test_completed_prior_turn_does_not_bleed_tdd_events_into_unrelated_followup()`
 # @used-by :meth:`test_background_wait_and_tdd_inheritance.BackgroundWaitAndTddInheritanceTests.test_unfinished_background_run_command_and_russian_stub_merge_and_preserve_tdd_full_gate()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_in_process_cache_shares_single_disk_read_across_pre_tool_gates()`
@@ -73,8 +75,8 @@ def build_file_write_tdd_event(step: int, raw_path: str | Path, *, cwd: Path | N
 # @used-by :mod:`agent_tools.tdd.events`
 # @used-by :mod:`agent_tools.tdd_gate`
 # @used-by :mod:`agent_tools.tdd`
-def extract_antigravity_tdd_events(transcript_path: Path, *, cwd: Path | None=None) -> list[dict]:
-	return EventsExtractor(transcript_path, cwd=cwd).extract()
+def extract_antigravity_tdd_events(transcript_path: Path, *, cwd: Path | None=None, payload: dict | None=None, turn_key: str | None=None, turns_dir: Path | None=None) -> list[dict]:
+	return EventsExtractor(transcript_path, cwd=cwd, payload=payload, turn_key=turn_key, turns_dir=turns_dir).extract()
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_code_write_event()`
 # @used-by :mod:`agent_tools.tdd.events`
 def is_denied_write_output(outputs) -> bool:

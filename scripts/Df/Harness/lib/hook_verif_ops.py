@@ -1,16 +1,14 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from typing import Any
+from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.lib.hook_crash_ops import dfh_load_turn_rows
 from Df.Harness.lib.trace import dfh_cmd_from_call, dfh_row_outputs
 from agent_tools.cli_output_json import top_level_json_has_failure
 from agent_tools.tdd_gate import _BG_TASK_FINISHED_RE, parse_command_outcome
 import re
-import shlex
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 _FAIL_DISCLOSE_RE = re.compile(r'(?i)(?:valid\s*[:=]\s*false|"valid"\s*:\s*false|exit(?:ed)?\s*(?:with\s+code\s+|status\s+|=)?[1-9]\d*|\bfail(?:ed|ure)?\b|\berror\b|\u0443\u043f\u0430\u043b|\u043f\u0440\u043e\u0432\u0430\u043b|\u043e\u0448\u0438\u0431\u043a|\u043d\u0435\s+\u043f\u0440\u043e\u0448)')
-_SHADOW_CLI_RE = re.compile(r'(?:^|[;&|\r\n]\s*)(?:[^;&|\r\n]*?\s)?[\'"]?[^\'"\s;&|]*\b(?:harness|upwork_project)\.py[\'"]?\s+shadow-replay(?:\s|$|[;&|])', re.IGNORECASE)
-_SHADOW_CMD_RE = re.compile(r'\bshadow-replay\b', re.IGNORECASE)
 # @used-by :func:`dfh_detect_shadow_replay_runs()`
 def _inspect_shadow_call(call: dict[str, Any], matched: str, step_idx: int, bg_steps: dict[str, int], runs: list[dict[str, Any]]) -> None:
 	cmd = dfh_cmd_from_call(call)
@@ -79,24 +77,14 @@ def dfh_detect_shadow_replay_runs(native: dict[str, Any] | None, turn: dict[str,
 			_inspect_shadow_call(call, outs[idx] if idx < len(outs) else joined, step_idx, bg_steps, runs)
 	_resolve_bg_shadow_runs(rows, bg_steps, runs)
 	return runs
+# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :func:`_inspect_shadow_call()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
+# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_git_experiment_doc5_timesheet_and_shadow_consumers()`
 # @used-by :mod:`agent_tools.verification_observability`
 def dfh_is_shadow_replay_cmd(cmd: str) -> bool:
-	r = False
-	if _SHADOW_CMD_RE.search(cmd):
-		try:
-			toks = shlex.split(cmd, posix=False)
-		except ValueError:
-			r = bool(_SHADOW_CLI_RE.search(cmd))
-		else:
-			for idx in range(len(toks) - 1):
-				cur = toks[idx].strip('\'"').replace('\\', '/').lower()
-				nxt = toks[idx + 1].strip('\'"').lower()
-				if cur.endswith(('harness.py', 'upwork_project.py')) and 'shadow-replay' == nxt:
-					r = True
-					break
-	return r
+	hit = CommandParser.classify_harness_tool(cmd) if 'shadow-replay' in str(cmd or '').lower() else None
+	return None is not hit and hit[0] in ('harness', 'upwork_project') and 'shadow-replay' == hit[1]
 # @used-by :meth:`Df.Harness.Hook.VerificationObserver.VerificationObserver.run()`
 # @used-by :mod:`agent_tools.verification_observability`
 def dfh_latest_unresolved_failure(runs: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -114,4 +102,4 @@ def dfh_latest_unresolved_failure(runs: list[dict[str, Any]]) -> dict[str, Any] 
 # @used-by :mod:`agent_tools.verification_observability`
 def dfh_response_discloses_shadow_failure(response: str | None) -> bool:
 	raw = str(response or '')
-	return bool(_SHADOW_CMD_RE.search(raw)) and bool(_FAIL_DISCLOSE_RE.search(raw))
+	return ('shadow-replay' in raw.lower()) and bool(_FAIL_DISCLOSE_RE.search(raw))

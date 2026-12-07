@@ -11,6 +11,7 @@ class GitGlobalOptsScanner:
 	# @used-by :meth:`Df.Harness.Git.GitWriteAudit.GitWriteAudit.detect()`
 	# @used-by :meth:`Df.Harness.Git.RepoResolver.RepoResolver.resolve()`
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.scan_git_global_opts()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCommandGuard.WorktreeCommandGuard.__has_raw_wt_remove()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
 	def __init__(self, argv: list[str] | tuple[str, ...], *, base_dir: Path | None=None) -> None:
 		self.__tokens = list(argv)
@@ -45,6 +46,7 @@ class GitGlobalOptsScanner:
 	# @used-by :meth:`Df.Harness.Git.GitWriteAudit.GitWriteAudit.detect()`
 	# @used-by :meth:`Df.Harness.Git.RepoResolver.RepoResolver.resolve()`
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.scan_git_global_opts()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCommandGuard.WorktreeCommandGuard.__has_raw_wt_remove()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
 	def scan(self) -> tuple[int | None, bool, Path | None]:
 		has_flag, sub_idx, target_dir, idx = (False, None, self.__base_dir, 0)

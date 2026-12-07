@@ -2,10 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+from Df.Harness.Command.ShellLexer import ShellLexer
 from agent_tools.path_registry import expand_template, load_registry, tool_path
 import json
 import os
-import shlex
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class VerificationSpecResolver:
 	# @used-by :func:`agent_tools.polyglot_land.resolve_repo_verification_spec()`
@@ -18,6 +18,7 @@ class VerificationSpecResolver:
 		self.__main_repo = main_repo
 		self.__wt_path = wt_path
 		self.__slug = slug
+	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :meth:`VerificationSpecResolver.resolve()`
 	def __auto_node_spec(self, wt_path: Path) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
@@ -30,7 +31,7 @@ class VerificationSpecResolver:
 					data = {}
 				script = str(((data.get('scripts') if isinstance(data, dict) else None) or {}).get('test') or '').strip()
 				if script:
-					tokens = shlex.split(script, posix=True)
+					tokens = [t.value for t in ShellLexer(script).tokenize() if 'word' == t.kind]
 					if tokens and 'node' == tokens[0].lower():
 						tokens[0] = self.__resolve_node_exe()
 					r = {'test_cwd': rel_dir, 'test_command': tokens, 'watch_host_files': [], 'timeout_seconds': 180}

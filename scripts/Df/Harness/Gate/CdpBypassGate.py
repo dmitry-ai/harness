@@ -1,36 +1,39 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
-import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
+# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 class CdpBypassGate:
 	NAME = 'CDP-BYPASS-GATE'
 	PRIORITY = 80
 	TOOLS = frozenset({'run_command', 'read_file', 'write_file', 'edit_file'})
-	__CDP_CONTENT_HINT_RE = re.compile(r'(?:127\.0\.0\.1|localhost|\[::1\]|/json/|/devtools/|devtoolsactiveport|chrome-remote-interface|chrome-devtools-mcp)', re.I)
-	__SENSITIVE_READ_RE = re.compile(r'(?:/devtoolsactiveport|/(?:local state|cookies|login data|web data))$', re.I)
+	__CDP_CONTENT_HINTS = ('127.0.0.1', 'localhost', '[::1]', '/json/', '/devtools/', 'devtools' + 'activeport', 'chrome-remote-interface', 'chrome-devtools-mcp')
+	__PROFILE_STORAGE_SUFFIXES = ('/local state', '/cookies', '/login data', '/web data')
+	__SENSITIVE_READ_SUFFIXES = ('/devtools' + 'activeport', *__PROFILE_STORAGE_SUFFIXES)
 	# @used-by :meth:`CdpBypassGate.check()`
 	@staticmethod
 	def __check_read_perimeter(raw_p: str) -> str | None:
 		r = None
 		norm_p = raw_p.replace('\\', '/').casefold() if raw_p else ''
-		if norm_p and CdpBypassGate.__SENSITIVE_READ_RE.search(norm_p) and (not CdpBypassGate.is_inside_harness_code(raw_p)):
+		if norm_p and norm_p.endswith(CdpBypassGate.__SENSITIVE_READ_SUFFIXES) and (not CdpBypassGate.is_inside_harness_code(raw_p)):
 			from agent_tools.shell_audit import protected_browser_perimeter
 			perim = protected_browser_perimeter()
 			ap_suffix = '/devtools' + 'activeport'
 			if norm_p.endswith(ap_suffix) or norm_p in perim['active_port_files']:
 				r = 'EXEC-1 / EXEC-3 / M-4: Direct read_file of DevTools' + 'ActivePort is prohibited; use harness.py or df_text.py GuardedCDP.'
-			elif any((pdir and (norm_p == pdir or norm_p.startswith(pdir + '/')) and re.search('/(?:local state|cookies|login data|web data)$', norm_p) for pdir in perim['profile_dirs'])):
+			elif any((pdir and (norm_p == pdir or norm_p.startswith(pdir + '/')) and norm_p.endswith(CdpBypassGate.__PROFILE_STORAGE_SUFFIXES) for pdir in perim['profile_dirs'])):
 				r = 'EXEC-3 / EXEC-6 / M-4: Direct read_file of protected Chrome profile storage/state is prohibited.'
 		return r
 	# @used-by :meth:`CdpBypassGate.check()`
 	@staticmethod
 	def __check_write_content(raw_p: str, content: object) -> str | None:
 		r = None
-		if raw_p and isinstance(content, str) and content and CdpBypassGate.__CDP_CONTENT_HINT_RE.search(content):
-			from agent_tools.shell_audit import _CDP_PROTOCOL_RE, is_code_file
-			if is_code_file(raw_p) and _CDP_PROTOCOL_RE.search(content) and (not CdpBypassGate.is_inside_sanctioned_code(raw_p)):
-				r = 'EXEC-1 / EXEC-3 / M-4: Writing external scripts that directly access loopback CDP endpoints outside sanctioned Harness code is prohibited; use harness.py or df_text.py.'
+		if raw_p and isinstance(content, str) and content:
+			low = content.lower()
+			if any((h in low for h in CdpBypassGate.__CDP_CONTENT_HINTS)):
+				from agent_tools.shell_audit import has_cdp_protocol_target, is_code_file
+				if is_code_file(raw_p) and has_cdp_protocol_target(content) and (not CdpBypassGate.is_inside_sanctioned_code(raw_p)):
+					r = 'EXEC-1 / EXEC-3 / M-4: Writing external scripts that directly access loopback CDP endpoints outside sanctioned Harness code is prohibited; use harness.py or df_text.py.'
 		return r
 	# @used-by :func:`agent_tools.gates.cdp_bypass._is_inside_harness_code()`
 	# @used-by :meth:`CdpBypassGate.__check_read_perimeter()`
@@ -69,6 +72,7 @@ class CdpBypassGate:
 		return r
 	# @used-by :func:`agent_tools.gates.cdp_bypass.check()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r = None
 		if 'run_command' == name:

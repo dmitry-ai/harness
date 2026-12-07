@@ -1,27 +1,35 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from Df.Harness.Command.AnchorSpan import AnchorSpan
+from Df.Harness.Command.CommandParser import CommandParser
+from Df.Harness.Command.ParsedInvocation import ParsedInvocation
+from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Tdd.CommandInspector import CommandInspector
-from agent_tools.shell_audit import _split_shell_segments
-import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
+# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 class FailfastGate:
 	__DEFAULT_WATCHDOG_TIMEOUT = 300
 	__HARNESS_SCRIPT = (Path(__file__).resolve().parents[3] / 'harness.py').as_posix()
+	__JS_RUNNERS = frozenset({'ava', 'jest', 'mocha', 'tap', 'vitest'})
 	__MIN_SYNC_WAIT_MS = 5000
-	__PYTEST_TIMEOUT_RE = re.compile(r'(?:^|\s)--timeout(?:=|\s+)\d')
-	__QUOTED_RE = re.compile(r'"[^"]*"|\'[^\']*\'')
-	__RUNNER_SPECS = (
-		('harness-run-tests', re.compile(r'(?i)(?:^|\s)["\']?(?:[^"\']*[/\\])?(?:harness|upwork_project)\.py["\']?\s+run-tests\b'), re.compile(r'(?i)\brun-tests\b'), None),
-		('unittest', re.compile(r'(?i)\bpython(?:3(?:\.\d+)?)?(?:\.exe)?\b[^\r\n]*\s-m\s+unittest(?:\s+discover)?\b'), re.compile(r'(?:^|\s)(?:--failfast\b|-[A-Za-z]*f[A-Za-z]*\b)'), '-f'),
-		('pytest', re.compile(r'(?i)(?:^|\s)(?:python(?:3(?:\.\d+)?)?(?:\.exe)?\s+-m\s+)?pytest(?:\.exe)?\b'), re.compile(r'(?:^|\s)(?:-x\b|--exitfirst\b|--maxfail(?:=|\s+))'), '-x'),
-		('js-test', re.compile(r'(?i)(?:^|\s)(?:npx\s+)?(?:vitest(?:\s+run)?|jest|mocha|ava|tap|playwright\s+test|cypress\s+run)(?:\.cmd|\.exe)?\b'), re.compile(r'(?:^|\s)(?:--bail(?:=|\s|$)|-b\b|--max-failures(?:=|\s+))'), '--bail'),
-		('go-test', re.compile(r'(?i)\bgo(?:\.exe)?\s+test\b'), re.compile(r'(?:^|\s)-failfast\b'), '-failfast'),
-		('phpunit', re.compile(r'(?i)(?:^|\s|[/\\])(?:phpunit|pest)(?:\.bat|\.phar|\.exe)?\b'), re.compile(r'(?:^|\s)(?:--stop-on-failure\b|--bail\b)'), '--stop-on-failure'),
-		('rspec', re.compile(r'(?i)\brspec\b'), re.compile(r'(?:^|\s)(?:--fail-fast\b|--only-failures\b)'), '--fail-fast'),
-	)
+	__PHP_RUNNERS = frozenset({'pest', 'phpunit'})
+	__STRIP_SUFFIXES = ('.bat', '.cmd', '.exe', '.phar')
 	__TARGET_SYNC_WAIT_MS = 10000
-	__UNSAFE_WRAP_RE = re.compile(r'[$`><&|;(\r\n]')
+	__UNSAFE_CHARS = frozenset({'$', '&', '(', ';', '<', '>', '`', '|'})
+	# @used-by :meth:`FailfastGate.__match_other_runner()`
+	# @used-by :meth:`FailfastGate.__match_py_or_js_runner()`
+	@staticmethod
+	def __anchor_token_span(inv: ParsedInvocation, target: str, *, include_next: str | None=None) -> AnchorSpan:
+		r = inv.tokens[0].span if inv.tokens else inv.span
+		low_t = target.lower()
+		for idx, tok in enumerate(inv.tokens):
+			val = Path(tok.value.replace('\\', '/')).name.lower()
+			if val == low_t or FailfastGate.__norm_exe(val) == low_t:
+				nxt = inv.tokens[idx + 1] if None is not include_next and idx + 1 < len(inv.tokens) and inv.tokens[idx + 1].value.lower() == include_next else None
+				r = AnchorSpan(tok.span.start, nxt.span.end if None is not nxt else tok.span.end)
+				break
+		return r
 	# @used-by :meth:`FailfastGate.__normalize_test_cmd()`
 	@staticmethod
 	def __apply_sync_wait(args: dict, overwrite: dict) -> None:
@@ -41,6 +49,34 @@ class FailfastGate:
 			else:
 				deny = f'Unbounded test command ({label}) omits a watchdog timeout and stdin detachment; use {hint}.'
 		return (deny, out_cmd)
+	# @used-by :meth:`FailfastGate.__runner_anchor_and_check()`
+	@staticmethod
+	def __has_failfast(label: str, args: tuple[str, ...]) -> bool:
+		if 'unittest' == label:
+			r = any(('--failfast' == a or (a.startswith('-') and (not a.startswith('--')) and 'f' in a[1:]) for a in args))
+		elif 'pytest' == label:
+			r = any((a in ('-x', '--exitfirst', '--maxfail') or a.startswith('--maxfail=') for a in args))
+		elif 'js-test' == label:
+			r = any((a in ('--bail', '-b', '--max-failures') or a.startswith(('--bail=', '--max-failures=')) for a in args))
+		elif 'go-test' == label:
+			r = '-failfast' in args
+		elif 'phpunit' == label:
+			r = any((a in ('--stop-on-failure', '--bail') for a in args))
+		else:
+			r = any((a in ('--fail-fast', '--only-failures') for a in args))
+		return r
+	# @used-by :meth:`FailfastGate.missing_timeout_guard()`
+	@staticmethod
+	def __has_pytest_timeout(args: tuple[str, ...]) -> bool:
+		r = False
+		for idx, tok in enumerate(args):
+			if tok.startswith('--timeout=') and tok[10:11].isdigit():
+				r = True
+				break
+			if '--timeout' == tok and idx + 1 < len(args) and args[idx + 1][:1].isdigit():
+				r = True
+				break
+		return r
 	# @used-by :meth:`FailfastGate.__normalize_test_cmd()`
 	@staticmethod
 	def __inject_missing_failfast(cmd: str, segs: list[str], is_single: bool) -> tuple[str | None, str]:
@@ -53,19 +89,66 @@ class FailfastGate:
 			else:
 				m_cmd = FailfastGate.missing_failfast_flag(cur)
 				if None is not m_cmd:
-					pos = m_cmd[2].end()
+					pos = m_cmd[2].end
 					cur = f'{cur[:pos]} {flag}{cur[pos:]}'
 		return (deny, cur)
 	# @used-by :meth:`FailfastGate.__apply_timeout_guard()`
 	@staticmethod
 	def __is_safe_watchdog_wrap(cmd: str) -> bool:
-		return not bool(FailfastGate.__UNSAFE_WRAP_RE.search(FailfastGate.__QUOTED_RE.sub('', cmd or '')))
+		text = str(cmd or '')
+		r = '\r' not in text and '\n' not in text
+		if r:
+			for tok in ShellLexer(text).tokenize():
+				if tok.kind in ('here_string', 'heredoc', 'op', 'redirect', 'scriptblock', 'subshell'):
+					r = False
+					break
+				if (not tok.quote) and any((ch in FailfastGate.__UNSAFE_CHARS for ch in tok.raw)):
+					r = False
+					break
+		return r
+	# @used-by :meth:`FailfastGate.__runner_anchor_and_check()`
+	@staticmethod
+	def __match_other_runner(inv: ParsedInvocation, exe: str) -> tuple[str, str, AnchorSpan] | None:
+		args, r = (inv.args, None)
+		if 'go' == exe and args and 'test' == args[0].lower():
+			r = ('go-test', '-failfast', FailfastGate.__anchor_token_span(inv, 'go', include_next='test'))
+		elif exe in FailfastGate.__PHP_RUNNERS:
+			r = ('phpunit', '--stop-on-failure', FailfastGate.__anchor_token_span(inv, exe))
+		elif 'rspec' == exe:
+			r = ('rspec', '--fail-fast', FailfastGate.__anchor_token_span(inv, 'rspec'))
+		return r
+	# @used-by :meth:`FailfastGate.__runner_anchor_and_check()`
+	@staticmethod
+	def __match_py_or_js_runner(inv: ParsedInvocation, exe: str) -> tuple[str, str, AnchorSpan] | None:
+		args, r = (inv.args, None)
+		mod = inv.python_target.lower() if inv.is_python and 'module' == inv.python_target_kind else ''
+		if 'unittest' == mod:
+			r = ('unittest', '-f', FailfastGate.__anchor_token_span(inv, 'unittest', include_next='discover'))
+		elif 'pytest' == mod or 'pytest' == exe:
+			r = ('pytest', '-x', FailfastGate.__anchor_token_span(inv, 'pytest'))
+		elif exe in FailfastGate.__JS_RUNNERS:
+			r = ('js-test', '--bail', FailfastGate.__anchor_token_span(inv, exe, include_next='run' if 'vitest' == exe else None))
+		elif ('playwright' == exe and args and 'test' == args[0].lower()) or ('cypress' == exe and args and 'run' == args[0].lower()):
+			r = ('js-test', '--bail', FailfastGate.__anchor_token_span(inv, exe, include_next=args[0].lower()))
+		return r
+	# @used-by :meth:`FailfastGate.__anchor_token_span()`
+	# @used-by :meth:`FailfastGate.__runner_anchor_and_check()`
+	# @used-by :meth:`FailfastGate.missing_timeout_guard()`
+	@staticmethod
+	def __norm_exe(raw_exe: str) -> str:
+		base = Path(str(raw_exe or '').replace('\\', '/')).name.lower()
+		for suf in FailfastGate.__STRIP_SUFFIXES:
+			if base.endswith(suf):
+				base = base[:-len(suf)]
+				break
+		return base
 	# @used-by :meth:`FailfastGate.evaluate()`
 	@staticmethod
 	def __normalize_test_cmd(cmd: str, args: dict) -> tuple[str | None, dict | None]:
-		segs = [seg.strip() for seg in _split_shell_segments(cmd) if seg.strip()]
-		unquoted = FailfastGate.__QUOTED_RE.sub('', cmd)
-		is_single = (1 == len(segs)) and ('|' not in unquoted) and ('\n' not in unquoted)
+		lexer = ShellLexer(cmd)
+		segs = lexer.split_segments()
+		has_pipe_nl = any(('op' == t.kind and t.value in ('|', '|&', '\n') for t in lexer.tokenize()))
+		is_single = (1 == len(segs)) and (not has_pipe_nl)
 		deny, cur = FailfastGate.__inject_missing_failfast(cmd, segs, is_single)
 		overwrite: dict = {}
 		if None is deny:
@@ -84,43 +167,16 @@ class FailfastGate:
 		elif isinstance(raw, str) and raw.strip().lstrip('-').isdigit():
 			r = int(raw.strip())
 		return r
+	# @used-by :meth:`FailfastGate.missing_failfast_flag()`
+	@staticmethod
+	def __runner_anchor_and_check(inv: ParsedInvocation) -> tuple[str, str, AnchorSpan] | None:
+		exe = FailfastGate.__norm_exe(inv.raw_executable)
+		hit = FailfastGate.__match_py_or_js_runner(inv, exe) or FailfastGate.__match_other_runner(inv, exe)
+		return None if None is hit or FailfastGate.__has_failfast(hit[0], inv.args) else hit
 	# @used-by :meth:`FailfastGate.__apply_timeout_guard()`
 	@staticmethod
 	def __wrap_watchdog_cmd(cmd: str) -> str:
 		return f'python "{FailfastGate.__HARNESS_SCRIPT}" test-watchdog --timeout {FailfastGate.__DEFAULT_WATCHDOG_TIMEOUT} {cmd.strip()}'
-	# @used-by :func:`agent_tools.failfast_gate.missing_failfast_flag()`
-	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__collect_failfast_warnings()`
-	# @used-by :meth:`FailfastGate.__inject_missing_failfast()`
-	@staticmethod
-	def missing_failfast_flag(seg: str) -> tuple[str, str, re.Match] | None:
-		r = None
-		if isinstance(seg, str) and seg.strip():
-			inner = CommandInspector.unwrap_watchdog_prefix(seg)
-			prefix_len = len(seg) - len(inner)
-			start = max(0, prefix_len - 1)
-			masked_seg = CommandInspector.mask_quoted(seg)
-			for label, anchor_re, has_re, flag in FailfastGate.__RUNNER_SPECS:
-				hay = seg if 'harness-run-tests' == label else masked_seg
-				m_anc = anchor_re.search(hay, start)
-				if m_anc:
-					if None is not flag and (not has_re.search(hay[prefix_len:])):
-						r = (label, flag, m_anc)
-					break
-		return r
-	# @used-by :func:`agent_tools.failfast_gate.missing_timeout_guard()`
-	# @used-by :meth:`FailfastGate.__apply_timeout_guard()`
-	@staticmethod
-	def missing_timeout_guard(seg: str) -> tuple[str, str] | None:
-		r = None
-		if isinstance(seg, str) and seg.strip():
-			s = seg.strip()
-			if (not FailfastGate.__RUNNER_SPECS[0][1].search(s)) and (not CommandInspector.HARNESS_WATCHDOG_PREFIX_RE.match(s)):
-				masked = CommandInspector.mask_quoted(s)
-				if FailfastGate.__RUNNER_SPECS[1][1].search(masked):
-					r = ('unittest', 'harness.py run-tests --module-timeout 300 or harness.py test-watchdog --timeout 300')
-				elif FailfastGate.__RUNNER_SPECS[2][1].search(masked) and (not FailfastGate.__PYTEST_TIMEOUT_RE.search(masked)):
-					r = ('pytest', '--timeout=<S> or harness.py test-watchdog --timeout 300')
-		return r
 	# @used-by :func:`agent_tools.failfast_gate.evaluate_pre_tool_use_test_failfast()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_analyzers_and_checkers()`
 	def evaluate(self, name: str, args: dict) -> tuple[str | None, dict | None]:
@@ -129,4 +185,35 @@ class FailfastGate:
 			cmd = str(args.get('CommandLine') or '')
 			if CommandInspector(cmd).classify_test_command().get('is_test_cmd'):
 				r = FailfastGate.__normalize_test_cmd(cmd, args)
+		return r
+	# @used-by :func:`agent_tools.failfast_gate.missing_failfast_flag()`
+	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__collect_failfast_warnings()`
+	# @used-by :meth:`FailfastGate.__inject_missing_failfast()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
+	@staticmethod
+	def missing_failfast_flag(seg: str) -> tuple[str, str, AnchorSpan] | None:
+		r: tuple[str, str, AnchorSpan] | None = None
+		if isinstance(seg, str) and seg.strip():
+			hit_tool = CommandParser.classify_harness_tool(seg)
+			if not (None is not hit_tool and hit_tool[0] in ('harness', 'upwork_project') and 'run-tests' == hit_tool[1]):
+				inv = CommandParser.parse_first(seg)
+				if None is not inv and (not inv.is_non_exec):
+					r = FailfastGate.__runner_anchor_and_check(inv)
+		return r
+	# @used-by :func:`agent_tools.failfast_gate.missing_timeout_guard()`
+	# @used-by :meth:`FailfastGate.__apply_timeout_guard()`
+	@staticmethod
+	def missing_timeout_guard(seg: str) -> tuple[str, str] | None:
+		r: tuple[str, str] | None = None
+		if isinstance(seg, str) and seg.strip():
+			inv = CommandParser.parse_first(seg.strip())
+			hit_tool = CommandParser.classify_harness_tool(seg)
+			is_run_tests = None is not hit_tool and hit_tool[0] in ('harness', 'upwork_project') and 'run-tests' == hit_tool[1]
+			has_wd = None is not inv and any(('watchdog' == w.kind for w in inv.wrappers))
+			if None is not inv and (not inv.is_non_exec) and (not is_run_tests) and (not has_wd):
+				exe = FailfastGate.__norm_exe(inv.raw_executable)
+				if inv.is_python and 'module' == inv.python_target_kind and 'unittest' == inv.python_target.lower():
+					r = ('unittest', 'harness.py run-tests --module-timeout 300 or harness.py test-watchdog --timeout 300')
+				elif ((inv.is_python and 'module' == inv.python_target_kind and 'pytest' == inv.python_target.lower()) or 'pytest' == exe) and (not FailfastGate.__has_pytest_timeout(inv.args)):
+					r = ('pytest', '--timeout=<S> or harness.py test-watchdog --timeout 300')
 		return r

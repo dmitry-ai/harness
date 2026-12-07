@@ -2,6 +2,7 @@
 from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 from Df.Harness.TestRunner.ProcessTree import ProcessTree
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class ParallelRunner:
 	__RAN_RE = re.compile(r'(?m)^Ran\s+(\d+)\s+tests?\s+in\s+')
@@ -20,7 +22,8 @@ class ParallelRunner:
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_failfast_timeout_and_format_text()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_perf_ag_timesheet_and_parallel_runner_timeout()`
-	def __init__(self, tests_dir: Path | str, *, workers: int | None=None, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, failfast: bool=True, buffer_output: bool=True, module_timeout: float=300.0, timings_file: Path | None=None, runner: str='auto', env_extra: dict[str, str] | None=None, slot_budget_fn=None) -> None:
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
+	def __init__(self, tests_dir: Path | str, *, workers: int | None=None, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, failfast: bool=True, buffer_output: bool=True, module_timeout: float=300.0, timings_file: Path | None=None, runner: str='auto', env_extra: dict[str, str] | None=None, slot_budget_fn=None, emit_receipt: bool=True) -> None:
 		self.__tests_dir = tests_dir
 		self.__workers = workers
 		self.__pattern = pattern
@@ -32,10 +35,12 @@ class ParallelRunner:
 		self.__runner = runner
 		self.__env_extra = env_extra
 		self.__slot_budget_fn = slot_budget_fn
+		self.__emit_receipt = bool(emit_receipt)
 	# @used-by :func:`agent_tools.parallel_runner.run_parallel_tests()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_failfast_timeout_and_format_text()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_perf_ag_timesheet_and_parallel_runner_timeout()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
 	def run(self) -> dict:
 		root = Path(self.__tests_dir).resolve()
 		mod_list = ParallelRunner.discover_modules(root, pattern=self.__pattern, modules=self.__modules, timings=ParallelRunner.__load_timings(self.__timings_file))
@@ -53,6 +58,9 @@ class ParallelRunner:
 				summary = ParallelRunner.__summarize_results(results, total_modules=len(mod_list), workers=eff_workers, elapsed=time.monotonic() - started)
 				if summary['ok']:
 					ParallelRunner.__save_timings(self.__timings_file, results)
+		# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+		if self.__emit_receipt:
+			ParallelRunner.__emit_test_receipt(root, summary, modules=self.__modules, pattern=self.__pattern)
 		return summary
 	# @used-by :meth:`ParallelRunner.__spawn_and_wait_module()`
 	@staticmethod
@@ -73,6 +81,15 @@ class ParallelRunner:
 					stream.close()
 				except OSError:
 					pass
+	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+	# @used-by :meth:`ParallelRunner.run()`
+	@staticmethod
+	def __emit_test_receipt(root: Path, summary: dict, *, modules: list[str] | tuple[str, ...] | None, pattern: str) -> None:
+		scope = root.parent if 'tests' == root.name else root
+		narrow = bool(modules) or ('*' not in pattern and '?' not in pattern)
+		run_id = str(os.environ.get('HARNESS_RECEIPT_RUN_ID') or '').strip() or uuid.uuid4().hex
+		ok = bool(summary.get('ok'))
+		ExecutionReceiptRepository.record('test_run', {'runner': str(summary.get('runner') or 'unittest'), 'scope_root': str(scope), 'is_full_suite': not narrow, 'exit_code': int(summary.get('exit_code', 1)), 'passed': int(summary.get('total_tests') or 0) if ok else 0, 'failed': 0 if ok else 1, 'skipped': 0, 'targets': [str(root)], 'run_id': run_id, 'elapsed': float(summary.get('duration_seconds') or 0.0)}, target_path=scope, from_runner=True)
 	# @used-by :meth:`ParallelRunner.__save_timings()`
 	# @used-by :meth:`ParallelRunner.run()`
 	@staticmethod

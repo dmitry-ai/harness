@@ -3,17 +3,37 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 from typing import Any
+from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.lib.trace_common import dfh_iter_antigravity_subagents, dfh_parse_tool_args
 from agent_tools.shell_audit import run_shell_violation_scan, unflagged_git_read_commands, unpersisted_http_fetch_commands
 import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 _ACCUMULATOR_INTERNAL_KEYS = ('checkpoint_steps', 'tool_steps', 'subagent_steps', 'aa_subagent_steps', 'aa_partial_read_violations', 'af_subagent_steps', 'kb_persistence_steps', 'completion_service_steps', 'transcript_read_steps', 'tool_records', 'file_reads', 'file_writes')
 _KB_PATH_TOKENS = ('\ua616/KB', '\ua616\\KB', '\\ua616/KB', '\\ua616\\\\KB')
-_KB_PERSIST_CMD_RE = re.compile('\\b(?:save-analysis|collect|collect-http|collect-browser|extract|extract-file|capture-dom)\\b')
+# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+_KB_PERSIST_SUBS = frozenset({'capture-dom', 'collect', 'collect-browser', 'collect-http', 'extract', 'extract-file', 'save-analysis'})
 _SCRATCH_PATH_TOKENS = ('\ua616/data/scratch/', '\ua616/data/continuation.md', '\\ua616/data/scratch/', '\\ua616/data/continuation.md')
-_SERVICE_CMD_RE = re.compile('\\b(?:turn-begin|answer-check|answer-prepare|evidence-query|prepare-review|review-input|native-review-proof|record-review|disposition-review|authorize|recover-checkpoint|recover-turn-violation|adopt-requests|unadopt-requests|journal-sync|reconcile-unprepared-delivery|native-executor-metadata|validate_links\\.py|df_github_issue\\.py)\\b')
-_SHELL_KB_WRITE_RE = re.compile('(?i)\\b(?:Set-Content|Out-File|Add-Content|WriteAllText|WriteAllBytes|write_text|write_bytes|tee)\\b')
+_SERVICE_SUBS = frozenset({'adopt-requests', 'answer-check', 'answer-prepare', 'authorize', 'disposition-review', 'evidence-query', 'journal-sync', 'native-executor-metadata', 'native-review-proof', 'prepare-review', 'reconcile-unprepared-delivery', 'record-review', 'recover-checkpoint', 'recover-turn-violation', 'review-input', 'turn-begin', 'unadopt-requests'})
+_SHELL_KB_WRITE_EXES = frozenset({'add-content', 'out-file', 'set-content', 'tee'})
 _TOKEN_FIELDS = ('input_tokens', 'cache_read_tokens', 'output_tokens')
+# @used-by :func:`_track_turn_steps()`
+def _classify_shell_tracking(shell_cmd: str) -> tuple[bool, bool, bool, bool]:
+	is_kb, is_svc, is_prep, is_rec = (False, False, False, False)
+	has_kb = _has_kb_target(shell_cmd)
+	for inv in CommandParser.parse_all(shell_cmd):
+		hit = CommandParser.classify_harness_tool(inv.raw_segment)
+		sub = hit[1] if None is not hit else ''
+		if 'answer-prepare' == sub:
+			is_prep = True
+		if 'recover-checkpoint' == sub and '--dry-run' not in inv.args:
+			is_rec = True
+		if sub in _KB_PERSIST_SUBS:
+			is_kb = True
+		elif has_kb and ('answer-prepare' != sub) and (inv.executable in _SHELL_KB_WRITE_EXES or any((k in inv.python_target.lower() for k in ('write_bytes', 'write_text'))) or any((k in inv.raw_segment.lower() for k in ('writeallbytes', 'writealltext')))):
+			is_kb = True
+		if (None is not hit and (hit[0] in ('df_github_issue', 'validate_links') or sub in _SERVICE_SUBS)):
+			is_svc = True
+	return (is_kb, is_svc, is_prep, is_rec)
 # @used-by :func:`dfh_summarize_turn_activity()`
 def _compute_evicted_unreread(pre_cp_reads: list[str], post_cp_reads: list[str], allow_step_output_recovery: bool) -> list[str]:
 	post_cp_lower = {p.lower() for p in post_cp_reads}
@@ -70,6 +90,7 @@ def _enqueue_bfs_seeds(seeds, visited: set, queued_pairs: set) -> list:
 # @used-by :func:`dfh_summarize_token_records()`
 def _format_token_counts(known, unavailable) -> dict:
 	return {field: {'known_sum': known[field], 'unreported_records': unavailable[field], 'complete_total': None if unavailable[field] else known[field]} for field in _TOKEN_FIELDS}
+# @used-by :func:`_classify_shell_tracking()`
 # @used-by :func:`_track_kb_and_service_steps()`
 def _has_kb_target(text) -> bool:
 	s = str(text or '')
@@ -158,13 +179,14 @@ def _track_invoke_subagent(step_idx, name: str, raw_args, acc: dict) -> None:
 		target_steps = acc['aa_subagent_steps'] if 'self' == tname else (acc['af_subagent_steps'] if tname else None)
 		if None is not target_steps and step_idx not in target_steps:
 			target_steps.append(step_idx)
+# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :func:`_track_turn_steps()`
-def _track_kb_and_service_steps(step_idx, scan_text: str, target_path: str, patch_list: list[str], is_shell: bool, is_write_tool: bool, acc: dict) -> None:
-	is_kb_persist = (is_write_tool and _has_kb_target(target_path)) or (bool(patch_list) and _has_kb_target('\n'.join(patch_list))) or (is_shell and (bool(_KB_PERSIST_CMD_RE.search(scan_text)) or ('answer-prepare' not in scan_text and bool(_SHELL_KB_WRITE_RE.search(scan_text)) and _has_kb_target(scan_text))))
+def _track_kb_and_service_steps(step_idx, shell_kb: bool, shell_svc: bool, target_path: str, patch_list: list[str], is_write_tool: bool, acc: dict) -> None:
+	is_kb_persist = (is_write_tool and _has_kb_target(target_path)) or (bool(patch_list) and _has_kb_target('\n'.join(patch_list))) or shell_kb
 	if is_kb_persist and step_idx not in acc['kb_persistence_steps']:
 		acc['kb_persistence_steps'].append(step_idx)
 	is_scratch_write = (is_write_tool and any((tok in target_path.replace('\\', '/') for tok in _SCRATCH_PATH_TOKENS))) or (bool(patch_list) and all((any((tok in pt.replace('\\', '/') for tok in _SCRATCH_PATH_TOKENS)) for pt in patch_list)))
-	if ((is_shell and bool(_SERVICE_CMD_RE.search(scan_text))) or is_scratch_write) and step_idx not in acc['completion_service_steps']:
+	if (shell_svc or is_scratch_write) and step_idx not in acc['completion_service_steps']:
 		acc['completion_service_steps'].append(step_idx)
 # @used-by :func:`_track_turn_steps()`
 def _track_other_subagent(step_idx, name: str, scan_text: str, is_shell: bool, is_file_tool: bool, acc: dict) -> None:
@@ -176,19 +198,20 @@ def _track_other_subagent(step_idx, name: str, scan_text: str, is_shell: bool, i
 			sub_bucket = acc['af_subagent_steps'] if re.search('(?i)"(?:task_name|agent_type|role)"\\s*:\\s*"[^"]*\\baf\\b', scan_text) else acc['aa_subagent_steps']
 			if step_idx not in sub_bucket:
 				sub_bucket.append(step_idx)
+# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :func:`dfh_record_normalized_tool_effects()`
 def _track_turn_steps(step_idx, name: str, raw_args, scan_text: str, shell_cmd: str, target_path: str, patch_list: list[str], is_shell: bool, is_file_tool: bool, is_write_tool: bool, acc: dict, transcript_tokens) -> None:
-	if is_shell and 'answer_prepared_in_segment' in acc and re.search('\\banswer-prepare\\b', shell_cmd):
+	shell_kb, shell_svc, is_prep, is_rec = _classify_shell_tracking(shell_cmd or scan_text) if is_shell else (False, False, False, False)
+	if is_shell and 'answer_prepared_in_segment' in acc and is_prep:
 		acc['answer_prepared_in_segment'] = True
 	t_tokens = ('transcript_full.jsonl', 'transcript.jsonl') + tuple(transcript_tokens or ())
-	is_real_recover = 'recover-checkpoint' in scan_text and (not re.search('--dry-run\\b', scan_text))
-	if (is_real_recover or any((tok in scan_text for tok in t_tokens))) and step_idx not in acc['transcript_read_steps']:
+	if (is_rec or any((tok in scan_text for tok in t_tokens))) and step_idx not in acc['transcript_read_steps']:
 		acc['transcript_read_steps'].append(step_idx)
 	if 'invoke_subagent' == name:
 		_track_invoke_subagent(step_idx, name, raw_args, acc)
 	else:
 		_track_other_subagent(step_idx, name, scan_text, is_shell, is_file_tool, acc)
-	_track_kb_and_service_steps(step_idx, scan_text, target_path, patch_list, is_shell, is_write_tool, acc)
+	_track_kb_and_service_steps(step_idx, shell_kb, shell_svc, target_path, patch_list, is_write_tool, acc)
 # @used-by :func:`_record_shell_effects()`
 # @used-by :func:`agent_tools.platforms.antigravity._ag_ops()`
 # @used-by :func:`agent_tools.platforms.codex._cx_ops()`

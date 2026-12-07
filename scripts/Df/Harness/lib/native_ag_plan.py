@@ -66,7 +66,9 @@ def _plan_ag_config_json(plan: Any, config: Path, previous: dict, profile: dict)
 			parsed_cfg = json.loads(raw_cfg.decode('utf-8-sig'))
 			allows = (((parsed_cfg.get('userSettings') or {}).get('globalPermissionGrants') or {}).get('allow')) if isinstance(parsed_cfg, dict) else None
 			if isinstance(allows, list):
-				filtered = [item for item in allows if not (isinstance(item, str) and re.search('(?i)(?:127\\.0\\.0\\.1|localhost|\\[::1\\]):\\d+/json\\b|/devtools/(?:page|browser)/', item))]
+				# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+				from Df.Harness.Git.CdpBypassAudit import CdpBypassAudit
+				filtered = [item for item in allows if not (isinstance(item, str) and CdpBypassAudit.has_cdp_protocol_target(item))]
 				if filtered != allows:
 					parsed_cfg['userSettings']['globalPermissionGrants']['allow'] = filtered
 					wanted_cfg = dfh_json_bytes(parsed_cfg)

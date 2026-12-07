@@ -1,9 +1,10 @@
 # 2026-11-23 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
+# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+from Df.Harness.Command.AnchorSpan import AnchorSpan
 from Df.Harness.Gate.FailfastGate import FailfastGate
 from Df.Harness.Gate.ScheduleGate import ScheduleGate
-import re
 # @used-by :meth:`test_falsifier_and_schedule_subagent_gate_m8.FalsifierAndScheduleSubagentGateM8Tests.test_allows_schedule_after_subagent_finishes_or_on_explicit_slash_schedule()`
 # @used-by :meth:`test_falsifier_and_schedule_subagent_gate_m8.FalsifierAndScheduleSubagentGateM8Tests.test_blocks_one_shot_schedule_while_invoke_subagent_is_active()`
 # @used-by :meth:`test_falsifier_default_send_message_and_schedule_m8.FalsifierDefaultSendMessageAndScheduleM8Tests.test_schedule_gate_blocks_after_send_message_and_ignores_task_sender()`
@@ -18,7 +19,7 @@ def evaluate_pre_tool_use_schedule(name: str, args: dict, payload: dict) -> str 
 def evaluate_pre_tool_use_test_failfast(name: str, args: dict) -> tuple[str | None, dict | None]:
 	return FailfastGate().evaluate(name, args)
 # @used-by :mod:`agent_tools.failfast_gate`
-def missing_failfast_flag(seg: str) -> tuple[str, str, re.Match] | None:
+def missing_failfast_flag(seg: str) -> tuple[str, str, AnchorSpan] | None:
 	return FailfastGate.missing_failfast_flag(seg)
 # @used-by :mod:`agent_tools.failfast_gate`
 def missing_timeout_guard(seg: str) -> tuple[str, str] | None:

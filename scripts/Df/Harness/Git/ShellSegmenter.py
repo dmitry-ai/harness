@@ -1,17 +1,16 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-import re
-_SEPARATORS = frozenset({';', '\r', '\n', '&&', '||', '|'})
-_TOKEN_RE = re.compile(r'("(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|&&|\|\||[;\|\r\n]|[^"\'\s;\|\&]+|\s+)')
+from Df.Harness.Command.ShellLexer import ShellLexer
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class ShellSegmenter:
 	# @used-by :func:`agent_tools.shell_audit._split_shell_segments()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.parse_prepare_commands()`
 	# @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.detect()`
-	# @used-by :meth:`Df.Harness.Git.GitSegmentExtractor.GitSegmentExtractor.extract()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_git_experiment_doc5_timesheet_and_shadow_consumers()`
 	def __init__(self, cmd: str) -> None:
 		self.__cmd = cmd
+	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :func:`Df.Core.lib.reflection.text.explode.df_explode_method()`
 	# @used-by :func:`Df.Core.lib.text.camel.df_explode_camel()`
 	# @used-by :func:`Df.Core.lib.text.csv.df_csv_parse()`
@@ -26,13 +25,11 @@ class ShellSegmenter:
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_resolve_local_href()`
 	# @used-by :func:`Df.Harness.lib.hook_runtime_ops.dfh_scan_doc4_sentence_issues()`
 	# @used-by :func:`Df.Harness.lib.hook_subagent_ops._process_row_message()`
-	# @used-by :func:`Df.Harness.lib.hook_verif_ops.dfh_is_shadow_replay_cmd()`
 	# @used-by :func:`Df.Harness.lib.issue.dfh_build_create_payload()`
 	# @used-by :func:`Df.Harness.lib.issue.dfh_is_excluded_meta_rel()`
 	# @used-by :func:`Df.Harness.lib.path_template.dfh_glob_parent_stat()`
 	# @used-by :func:`Df.Harness.lib.path_template.dfh_normalize_path_str()`
 	# @used-by :func:`Df.Harness.lib.rule_splitter._partition_rule_sections()`
-	# @used-by :func:`Df.Harness.lib.shadow_command._build_command_argv()`
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_inspect_fallback_timeout_spike()`
 	# @used-by :func:`Df.Harness.lib.text_claims.dfh_primary_numbers()`
 	# @used-by :func:`Df.Qa.lib.bt.main.df_bt_has()`
@@ -75,6 +72,8 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__parse_segment()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.parse_prepare_commands()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__resolve_root_from_refs()`
+	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`
+	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__extract_gh_method()`
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__matcher_candidates()`
 	# @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.__top_level_violation()`
 	# @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.parse_importtime()`
@@ -87,20 +86,16 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Gate.RulesManifest.RulesManifest.inspect_rule()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__flag_value()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.evaluate_message()`
-	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__is_recovery_command()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__is_recovery_write()`
 	# @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.detect()`
 	# @used-by :meth:`Df.Harness.Git.CommitArgsParser.CommitArgsParser.__consume_msg_or_file()`
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.__commit_sha_and_day()`
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.__read_tag_refs()`
 	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.__porcelain_paths()`
-	# @used-by :meth:`Df.Harness.Git.GitSegmentExtractor.GitSegmentExtractor.extract()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.main_repo()`
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__plan()`
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__read_tag_refs()`
-	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__auto_node_spec()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeCommandGuard.WorktreeCommandGuard.__has_managed_delete()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeCommandGuard.WorktreeCommandGuard.check()`
+	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.__has_external_url()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeExcludeManager.WorktreeExcludeManager.__tracked_entries()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_backtick_and_guillemet_quotes()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_blockquote()`
@@ -139,8 +134,9 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Research.ObservationBundleScanner.ObservationBundleScanner.__scan_raw_json_title()`
 	# @used-by :meth:`Df.Harness.Research.ObservationBundleScanner.ObservationBundleScanner.__scan_raw_response()`
 	# @used-by :meth:`Df.Harness.Research.UserUrlPolicy.UserUrlPolicy.apex_host()`
-	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__match_go_or_cargo()`
-	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__match_python_unittest()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__extract_pattern()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__has_single_test()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__is_cmd_path()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__git_diff_entries()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__resolve_range_recipes()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__resolve_worktree_git_dirs()`
@@ -148,7 +144,9 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__header_exit_code()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__iter_top_level_json_dicts()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.extract_bg_task_ids()`
+	# @used-by :meth:`Df.Harness.Tdd.ServiceExempt.ServiceExempt.__is_service_write_path()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__extract_cmd_worktree_ids()`
+	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__iter_git_flag_paths()`
 	# @used-by :meth:`Df.Harness.Text.Article.GraphAuditor.GraphAuditor.__check_conditional_line()`
 	# @used-by :meth:`Df.Harness.Text.MechanicalProjector.MechanicalProjector.__project_prose()`
 	# @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.check_references()`
@@ -202,23 +200,10 @@ class ShellSegmenter:
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_turn_begin_message_answer_prepare_cmd_executes_first_try()`
 	# @used-by :meth:`test_df_proposal.ProposalTransformTests.test_reordering_moves_child_references_and_keeps_prose()`
 	# @used-by :meth:`test_onboarding.InitializationTests.test_concurrent_numbers_and_same_job_are_exclusive()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_git_experiment_doc5_timesheet_and_shadow_consumers()`
 	# @used-by :meth:`test_tdd_rules_contract.TddRulesAndDocumentationContractTests.test_failfast_defaults_and_schedule_prohibition_contract()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
 	# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_used_leaf_does_not_make_unused_sibling_a_premise()`
 	# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_begin_result_and_pre_invocation_emit_conversation_id_and_runnable_command()`
 	def split(self) -> list[str]:
-		r: list[str] = []
-		curr: list[str] = []
-		for m in _TOKEN_RE.finditer(self.__cmd):
-			tok = m.group(0)
-			if tok not in _SEPARATORS:
-				curr.append(tok)
-			else:
-				seg = ''.join(curr).strip()
-				if seg:
-					r.append(seg)
-				curr = []
-		tail = ''.join(curr).strip()
-		if tail:
-			r.append(tail)
-		return r
+		return ShellLexer(self.__cmd).split_segments()

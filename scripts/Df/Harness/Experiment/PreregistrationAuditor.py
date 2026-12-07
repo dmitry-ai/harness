@@ -2,11 +2,11 @@
 from __future__ import annotations
 from datetime import datetime
 from Df.Core.lib.sha256 import df_sha256
+from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Experiment.PlanLoader import PlanLoader
 from agent_tools.research import inside
 from agent_tools.storage import iter_embedded_json_objects
 import json
-import re
 CLI_NAMES = ('harness.py', 'upwork_project.py')
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class PreregistrationAuditor:
@@ -55,13 +55,16 @@ class PreregistrationAuditor:
 		if self.__run['requirement']['method'] in ('browser_scenario', 'admin', 'serp'):
 			if not commits or not actions or (not any((c.get('output_step', -1) < min((e.get('step', -1) for e in actions)) for c in commits))):
 				issues.append('Native plan commitment receipt must precede the actual native observations/actions; a backdated file alone is not preregistration')
+	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :meth:`PreregistrationAuditor.__check_timing()`
 	def __is_plan_commit(self, event: dict) -> bool:
 		if True is not event.get('successful'):
 			r = False
 		else:
-			args = json.dumps(event.get('arguments'), ensure_ascii=False)
-			if not re.search('\\bprepare-experiment\\b', args) or not any((cli in args for cli in CLI_NAMES)):
+			raw_args = event.get('arguments')
+			cmd = raw_args.get('CommandLine') or raw_args.get('cmd') or raw_args.get('command') or '' if isinstance(raw_args, dict) else str(raw_args or '')
+			hit = CommandParser.classify_harness_tool(str(cmd))
+			if None is hit or hit[0] not in ('harness', 'upwork_project') or 'prepare-experiment' != hit[1]:
 				r = False
 			else:
 				from agent_tools.path_registry import same_project_root

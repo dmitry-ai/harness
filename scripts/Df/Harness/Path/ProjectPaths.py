@@ -780,6 +780,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_tdd_mechanical_exemption`
 	# @used-by :mod:`test_tdd_pre_tool_use_perf`
 	# @used-by :mod:`test_tdd_pre_tool_use`
+	# @used-by :mod:`test_tdd_receipts_and_command_consumers`
 	# @used-by :mod:`test_tdd_rules_contract`
 	# @used-by :mod:`test_tdd_worktree_and_subagent_trace`
 	# @used-by :mod:`test_tdd_worktree_cmd_scope`

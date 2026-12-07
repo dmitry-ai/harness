@@ -98,18 +98,31 @@ class ExecutionReceiptRepository:
 			if None is not pair and pair[1].is_dir():
 				r = pair[1].resolve()
 		return r
+	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
+	@classmethod
+	def has_run_id(cls, run_id: str, *, target_path: str | Path | None=None, turns_dir: str | Path | None=None, env: Mapping[str, str] | None=None) -> bool:
+		r = False
+		if run_id:
+			tdir = cls.resolve_turns_dir(target_path, explicit_turns_dir=turns_dir, env=env)
+			if None is not tdir and tdir.is_dir():
+				r = any((run_id == rec.get('run_id') for rec in AtomicJsonlAppender(tdir / cls.RECEIPT_FILENAME).read_records()))
+		return r
 	# @used-by :meth:`ExecutionReceiptRepository.record()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_receipt_repository_suppression_and_no_perf_import()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_pytest_receipt_plugin_emits_receipt_and_suppresses_in_test_items()`
 	@classmethod
-	def is_suppressed(cls, *, explicit_turns_dir: str | Path | None=None, env: Mapping[str, str] | None=None) -> bool:
+	def is_suppressed(cls, *, explicit_turns_dir: str | Path | None=None, env: Mapping[str, str] | None=None, from_runner: bool=False) -> bool:
 		eff_env = os.environ if None is env else env
 		if None is not explicit_turns_dir or str(eff_env.get('HARNESS_EXECUTION_RECEIPTS_DIR') or '').strip():
 			r = False
 		else:
-			r = bool(cls.__SUPPRESS.get() or '1' == str(eff_env.get('HARNESS_RECEIPT_SUPPRESS') or '').strip() or '1' == str(eff_env.get('HARNESS_TEST_IN_WORKER') or '').strip() or str(eff_env.get('PYTEST_CURRENT_TEST') or '').strip() or str(eff_env.get('PYTEST_XDIST_WORKER') or '').strip() or ('unittest' in sys.modules))
+			in_test_mod = (not from_runner) and ('unittest' in sys.modules)
+			r = bool(cls.__SUPPRESS.get() or '1' == str(eff_env.get('HARNESS_RECEIPT_SUPPRESS') or '').strip() or '1' == str(eff_env.get('HARNESS_TEST_IN_WORKER') or '').strip() or str(eff_env.get('PYTEST_CURRENT_TEST') or '').strip() or str(eff_env.get('PYTEST_XDIST_WORKER') or '').strip() or in_test_mod)
 		return r
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__sorted_step_ts()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.merge_issue_first_events()`
+	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.merge_tdd_events()`
 	# @used-by :meth:`ExecutionReceiptRepository.__matches_filters()`
 	# @used-by :meth:`ExecutionReceiptRepository.query()`
 	@staticmethod
@@ -130,7 +143,10 @@ class ExecutionReceiptRepository:
 				r = None
 		return r
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.load_issue_receipts()`
+	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.load_tdd_receipts()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_fetcher_and_service_emit_receipts_and_satisfy_issue_first()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_pytest_receipt_plugin_emits_receipt_and_suppresses_in_test_items()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
 	@classmethod
 	def query(cls, *, turns_dir: str | Path | None=None, target_path: str | Path | None=None, kind: str | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None, env: Mapping[str, str] | None=None) -> list[dict[str, Any]]:
 		tdir = cls.resolve_turns_dir(target_path, explicit_turns_dir=turns_dir, env=env)
@@ -145,12 +161,18 @@ class ExecutionReceiptRepository:
 			r = [rec for rec in rows if cls.__matches_filters(rec, kind, cid_l, actor_l, tk_l, s_ts, e_ts)]
 			r.sort(key=lambda item: str(item.get('ts') or ''))
 		return r
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
+	# @used-by :meth:`Df.Harness.Receipt.PytestReceiptPlugin.PytestReceiptPlugin.pytest_sessionfinish()`
+	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__emit_test_receipt()`
+	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__emit_receipt()`
+	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
 	# @used-by :meth:`ExecutionReceiptRepository.record_issue_action()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
 	@classmethod
-	def record(cls, kind: str, data: dict[str, Any], *, target_path: str | Path | None=None, turns_dir: str | Path | None=None, conversation_id: str | None=None, turn_key: str | None=None, env: Mapping[str, str] | None=None) -> dict[str, Any] | None:
+	def record(cls, kind: str, data: dict[str, Any], *, target_path: str | Path | None=None, turns_dir: str | Path | None=None, conversation_id: str | None=None, turn_key: str | None=None, env: Mapping[str, str] | None=None, from_runner: bool=False) -> dict[str, Any] | None:
 		eff_env = os.environ if None is env else env
 		r: dict[str, Any] | None = None
-		if not cls.is_suppressed(explicit_turns_dir=turns_dir, env=eff_env):
+		if not cls.is_suppressed(explicit_turns_dir=turns_dir, env=eff_env, from_runner=from_runner):
 			tdir = cls.resolve_turns_dir(target_path, explicit_turns_dir=turns_dir, env=eff_env)
 			if None is not tdir and tdir.is_dir():
 				plat, primary_cid, actor_cid = cls.__resolve_session_identity(conversation_id, eff_env)
@@ -175,6 +197,7 @@ class ExecutionReceiptRepository:
 					data['parent_number'] = int(parent_number)
 				r = cls.record('issue_action', data, target_path=project_root, conversation_id=conversation_id)
 		return r
+	# @used-by :meth:`ExecutionReceiptRepository.has_run_id()`
 	# @used-by :meth:`ExecutionReceiptRepository.query()`
 	# @used-by :meth:`ExecutionReceiptRepository.record()`
 	@classmethod
@@ -191,6 +214,7 @@ class ExecutionReceiptRepository:
 			start = Path(target_path).resolve() if None is not target_path and str(target_path).strip() else Path.cwd().resolve()
 			r = cls.__workspace_existing_turns(start)
 		return r
+	# @used-by :meth:`Df.Harness.Receipt.PytestReceiptPlugin.PytestReceiptPlugin.pytest_runtest_setup()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_receipt_repository_suppression_and_no_perf_import()`
 	@classmethod
 	@contextmanager

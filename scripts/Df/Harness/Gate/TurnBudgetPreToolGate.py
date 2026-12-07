@@ -6,18 +6,15 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
+from Df.Harness.Command.CommandParser import CommandParser
+from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Completion.BudgetEvaluator import BudgetEvaluator
 from Df.Harness.Gate.TurnBudgetCounter import TurnBudgetCounter
 from Df.Harness.Hook.TraceEventCache import TraceEventCache
 from Df.Harness.lib import journal as dfh_journal
 from Df.Harness.lib.hook_stop_ops import dfh_extract_stop_context, dfh_is_child_conversation, dfh_resolve_ag_hook_paths, dfh_tracked_workspace
 from Df.Harness.lib.turn_routing_ops import dfh_resolve_active_turn_state, dfh_resolve_handoff_target_root
-import re
-import shlex
-_PYTHON_NAMES = frozenset({'py', 'py.exe', 'python', 'python.exe', 'python3', 'python3.exe'})
-_RECOVERY_COMMANDS = frozenset({'answer-check', 'answer-prepare', 'arch-check', 'arch-record-review', 'git-read', 'land-status', 'lite-disable', 'lite-enable', 'lite-status', 'recover-checkpoint', 'worktree-status'})
-_SAFE_PYTHON_FLAGS = frozenset({'-B', '-E', '-I', '-O', '-OO', '-S', '-b', '-bb', '-s', '-u', '-v', '-x'})
-_SCRATCH_ANSWER_RE = re.compile(r'(?:^|/)(?:\ua616/)?data/scratch/answer-[^/]+\.md$')
+_SAFE_PYTHON_FLAGS = frozenset({'-B', '-E', '-I', '-O', '-OO', '-S', '-X', '-b', '-bb', '-s', '-u', '-v', '-x'})
 _SHELL_FORBIDDEN_CHARS = frozenset({'&', "'", ';', '<', '>', '^', '|', '\u2018', '\u2019', '\u201a', '\u201b', '\u201c', '\u201d', '\u201e'})
 _SHELL_UNSAFE_SEQS = ('$(', "$'", '`', '\\"', "\\'")
 # @used-by :mod:`agent_tools.gates.turn_budget`
@@ -65,30 +62,30 @@ class TurnBudgetPreToolGate:
 				r = True
 				break
 		return r or in_dq
-	# @used-by :meth:`TurnBudgetPreToolGate.__matches_harness_recovery()`
+	# @used-by :meth:`TurnBudgetPreToolGate.__is_recovery_command()`
 	@staticmethod
 	def __is_clean_prefix_token(tok: str) -> bool:
 		return '"' not in tok or (2 <= len(tok) and '"' == tok[0] and '"' == tok[-1] and '"' not in tok[1:-1])
+	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :meth:`TurnBudgetPreToolGate.is_recovery_exempt()`
 	@staticmethod
 	def __is_recovery_command(args: dict) -> bool:
 		cmd = str(args.get('CommandLine') or args.get('command') or '').strip()
 		r = False
-		if cmd and '\n' not in cmd and '\r' not in cmd and (not TurnBudgetPreToolGate.__has_shell_metachars(cmd)):
-			try:
-				tokens = shlex.split(cmd, posix=False)
-			except ValueError:
-				tokens = []
-			if 2 <= len(tokens):
-				r = TurnBudgetPreToolGate.__matches_harness_recovery(tokens)
+		if cmd and '\n' not in cmd and '\r' not in cmd and (not TurnBudgetPreToolGate.__has_shell_metachars(cmd)) and CommandParser.is_clean_harness_recovery(cmd):
+			inv = CommandParser.parse_first(cmd)
+			toks = ShellLexer(cmd).tokenize()
+			if None is not inv and (not inv.wrappers) and (not inv.w_options) and set(inv.python_flags).issubset(_SAFE_PYTHON_FLAGS):
+				r = all(('word' == t.kind and TurnBudgetPreToolGate.__is_clean_prefix_token(t.raw) for t in toks))
 		return r
 	# @used-by :meth:`TurnBudgetPreToolGate.is_recovery_exempt()`
 	@staticmethod
 	def __is_recovery_write(args: dict) -> bool:
 		raw = str(args.get('Path') or args.get('path') or args.get('TargetFile') or '').strip()
 		norm = raw.replace('\\', '/').lower()
-		parts = norm.split('/')
-		return bool(norm) and '..' not in parts and (norm.endswith('/data/continuation.md') or '\ua616/data/continuation.md' == norm or bool(_SCRATCH_ANSWER_RE.search(norm)))
+		parts = [p for p in norm.split('/') if p]
+		is_scratch = 3 <= len(parts) and ('data', 'scratch') == tuple(parts[-3:-1]) and parts[-1].startswith('answer-') and parts[-1].endswith('.md')
+		return bool(norm) and '..' not in parts and (norm.endswith('/data/continuation.md') or '\ua616/data/continuation.md' == norm or is_scratch)
 	# @used-by :meth:`TurnBudgetPreToolGate.__resolve_turn_binding()`
 	@staticmethod
 	def __last_user_step(rows: list[Mapping[str, Any]]) -> int | None:
@@ -98,17 +95,6 @@ class TurnBudgetPreToolGate:
 				step = row.get('step_index')
 				r = step if isinstance(step, int) and (not isinstance(step, bool)) else idx
 		return r
-	# @used-by :meth:`TurnBudgetPreToolGate.__is_recovery_command()`
-	@staticmethod
-	def __matches_harness_recovery(tokens: list[str]) -> bool:
-		stripped = [tok.strip('"').replace('\\', '/') for tok in tokens]
-		low = [tok.lower() for tok in stripped]
-		first = low[0].rsplit('/', 1)[-1]
-		idx = 0 if 'harness.py' == first else (1 if first in _PYTHON_NAMES else -1)
-		while 0 < idx < len(stripped) - 1 and stripped[idx] in _SAFE_PYTHON_FLAGS:
-			idx += 1
-		clean_pfx = 0 <= idx < len(low) - 1 and all((TurnBudgetPreToolGate.__is_clean_prefix_token(t) for t in tokens[:idx + 2]))
-		return clean_pfx and (not stripped[idx].startswith('-')) and 'harness.py' == low[idx].rsplit('/', 1)[-1] and low[idx + 1] in _RECOVERY_COMMANDS
 	# @used-by :meth:`TurnBudgetPreToolGate.__resolve_tracked_context()`
 	def __resolve_ag_paths(self, session_id: str, t_path: Path | None, fast_tracked: bool) -> tuple[Path, Path, Path, Path, Path | None]:
 		if fast_tracked and None is self.__backend_override and None is self.__settings_fn and None is not t_path and 5 <= len(t_path.parents) and 'brain' == t_path.parents[3].name:
@@ -194,6 +180,7 @@ class TurnBudgetPreToolGate:
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
 	# @used-by :meth:`TurnBudgetPreToolGate.check()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 	@staticmethod
 	def is_recovery_exempt(name: str, args: dict | None) -> bool:
 		eff_args = args or {}

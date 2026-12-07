@@ -1,20 +1,89 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Git.ShellSegmenter import ShellSegmenter
 from Df.Harness.lib.shell import dfh_protected_browser_perimeter
-import re
-_CDP_PROTOCOL_RE = re.compile(r'(?:(?:https?|wss?)://(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:/json(?:/|$|["\'\s?])|/devtools/(?:page|browser)(?:/|$|["\'\s?]))|(?:/json/(?:list|version|new|activate|close|protocol)\b|/devtools/(?:page|browser)/[A-Za-z0-9_-]*)|\bDevToolsActivePort\b|\bchrome-remote-interface\b|\bchrome-devtools-mcp\b[^\r\n]*(?:--browser-url|--browserUrl|--autoConnect)\b)', re.I)
-_INLINE_EXEC_RE = re.compile(r'\b(?:python(?:3)?(?:\.exe)?\s+(?:-[A-Za-z]+\s+)*-c|node(?:\.exe)?\s+(?:--[A-Za-z-]+(?:=\S+)?\s+)*-e)\b', re.I)
-_NET_CLIENT_RE = re.compile(r'(?:\b(?:urlopen|urllib|requests|httpx|websockets|WebSocket|curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod|TcpClient|netstat|Get-NetTCPConnection)\b)', re.I)
-_PROFILE_ASSET_RE = re.compile(r'(?:devtoolsactiveport|local\s+state|/cookies\b|/login\s+data\b|/web\s+data\b)')
-_SANCTIONED_CDP_RUNNER_RE = re.compile(r'(?:harness\.py|upwork_project\.py|df_text\.py|df_article\.py|df_proposal\.py|df_github_issue\.py|validate_links\.py|safe_commit\.py|\bunittest\b|\bpytest\b)', re.I)
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
+# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 class CdpBypassAudit:
+	__CDP_JSON_SUBS = ('list', 'version', 'new', 'activate', 'close', 'protocol')
+	__LOOPBACK_HOSTS = ('127.0.0.1', 'localhost', '[::1]')
+	__MCP_CDP_FLAGS = ('--browser-url', '--browserurl', '--autoconnect')
+	__NET_CLIENTS = frozenset({'curl', 'get-nettcpconnection', 'httpx', 'invoke-restmethod', 'invoke-webrequest', 'irm', 'iwr', 'netstat', 'requests', 'tcpclient', 'urllib', 'urlopen', 'websocket', 'websockets', 'wget'})
+	__PROFILE_ASSETS = ('devtoolsactiveport', 'local state', '/cookies', '/login data', '/web data')
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_cdp_bypass_commands()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
 	def __init__(self, text: str, *, config=None) -> None:
 		self.__text = text
 		self.__config = config
+	# @used-by :meth:`CdpBypassAudit.__has_net_client()`
+	# @used-by :meth:`CdpBypassAudit.has_cdp_protocol_target()`
+	@staticmethod
+	def __contains_word(low: str, needle: str) -> bool:
+		r, pos = (False, 0)
+		while -1 != (idx := low.find(needle, pos)):
+			end = idx + len(needle)
+			ok_l = 0 == idx or (not (low[idx - 1].isalnum() or '_' == low[idx - 1]))
+			ok_r = end == len(low) or (not (low[end].isalnum() or '_' == low[end]))
+			if ok_l and ok_r:
+				r = True
+				break
+			pos = idx + 1
+		return r
+	# @used-by :meth:`CdpBypassAudit.has_cdp_protocol_target()`
+	@staticmethod
+	def __has_loopback_cdp_url(low: str) -> bool:
+		r = False
+		for host in CdpBypassAudit.__LOOPBACK_HOSTS:
+			pos = 0
+			while -1 != (idx := low.find(host, pos)):
+				j = idx + len(host)
+				if j < len(low) and ':' == low[j]:
+					j += 1
+					while j < len(low) and low[j].isdigit():
+						j += 1
+				tail = low[j:]
+				if any((tail.startswith(p) and (len(tail) == len(p) or tail[len(p)] in '/?"\' \t\r\n)') for p in ('/json', '/devtools/page', '/devtools/browser'))):
+					r = True
+					break
+				pos = idx + 1
+			if r:
+				break
+		return r
+	# @used-by :meth:`CdpBypassAudit.__matches_bypass()`
+	@staticmethod
+	def __has_net_client(seg: str) -> bool:
+		low = seg.lower()
+		return any((CdpBypassAudit.__contains_word(low, tok) for tok in CdpBypassAudit.__NET_CLIENTS))
+	# @used-by :meth:`CdpBypassAudit.__matches_bypass()`
+	@staticmethod
+	def __has_protected_port(seg_low: str, ports: list[int] | tuple[int, ...]) -> bool:
+		r = False
+		for port in ports:
+			ps = str(port)
+			for host in CdpBypassAudit.__LOOPBACK_HOSTS:
+				needle = f'{host}:{ps}'
+				pos = 0
+				while -1 != (idx := seg_low.find(needle, pos)):
+					end = idx + len(needle)
+					if end == len(seg_low) or (not seg_low[end].isdigit()):
+						r = True
+						break
+					pos = idx + 1
+				if r:
+					break
+			if r:
+				break
+		return r
+	# @used-by :meth:`CdpBypassAudit.__is_sanctioned()`
+	@staticmethod
+	def __is_inline_exec(seg: str) -> bool:
+		r = False
+		for inv in CommandParser.parse_all(seg):
+			if (inv.is_python and 'inline_code' == inv.python_target_kind) or ('node' == inv.executable and any((a in ('-e', '--eval') for a in inv.args))):
+				r = True
+				break
+		return r
 	# @used-by :meth:`CdpBypassAudit.__is_sanctioned()`
 	def __is_sanctioned_addon(self, seg_norm: str) -> bool:
 		try:
@@ -31,18 +100,18 @@ class CdpBypassAudit:
 		return r
 	# @used-by :meth:`CdpBypassAudit.detect()`
 	def __is_sanctioned(self, seg: str, seg_norm: str) -> bool:
-		return (not _INLINE_EXEC_RE.search(seg)) and (bool(_SANCTIONED_CDP_RUNNER_RE.search(seg)) or self.__is_sanctioned_addon(seg_norm))
+		return (not CdpBypassAudit.__is_inline_exec(seg)) and (CommandParser.is_sanctioned_runner(seg) or self.__is_sanctioned_addon(seg_norm))
 	# @used-by :meth:`CdpBypassAudit.detect()`
 	@staticmethod
-	def __matches_bypass(seg: str, seg_norm: str, perim: dict, port_re: re.Pattern | None) -> bool:
-		if _CDP_PROTOCOL_RE.search(seg):
+	def __matches_bypass(seg: str, seg_norm: str, perim: dict) -> bool:
+		if CdpBypassAudit.has_cdp_protocol_target(seg):
 			r = True
-		elif None is not port_re and port_re.search(seg) and _NET_CLIENT_RE.search(seg):
+		elif perim['ports'] and CdpBypassAudit.__has_protected_port(seg.lower(), perim['ports']) and CdpBypassAudit.__has_net_client(seg):
 			r = True
 		elif any((apf and apf in seg_norm for apf in perim['active_port_files'])):
 			r = True
 		else:
-			r = any((pdir and pdir in seg_norm and _PROFILE_ASSET_RE.search(seg_norm) for pdir in perim['profile_dirs']))
+			r = any((pdir and pdir in seg_norm and any((a in seg_norm for a in CdpBypassAudit.__PROFILE_ASSETS)) for pdir in perim['profile_dirs']))
 		return r
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_cdp_bypass_commands()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
@@ -50,12 +119,25 @@ class CdpBypassAudit:
 		r: list[str] = []
 		if isinstance(self.__text, str) and self.__text.strip():
 			perim = dfh_protected_browser_perimeter(self.__config)
-			port_alt = '|'.join((str(p) for p in perim['ports']))
-			port_re = re.compile(f'(?:(?:https?|wss?)://)?(?:127\\.0\\.0\\.1|localhost|\\[::1\\]):(?:{port_alt})\\b', re.I) if port_alt else None
 			for seg in ShellSegmenter(self.__text).split():
 				seg_norm = seg.replace('\\\\', '/').replace('\\', '/').casefold()
-				if (not self.__is_sanctioned(seg, seg_norm)) and self.__matches_bypass(seg, seg_norm, perim, port_re):
+				if (not self.__is_sanctioned(seg, seg_norm)) and CdpBypassAudit.__matches_bypass(seg, seg_norm, perim):
 					snippet = ' '.join(seg.strip().split())[:240]
 					if snippet not in r:
 						r.append(snippet)
+		return r
+	# @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_config_json()`
+	# @used-by :func:`agent_tools.shell_audit.has_cdp_protocol_target()`
+	# @used-by :meth:`CdpBypassAudit.__matches_bypass()`
+	# @used-by :meth:`Df.Harness.Gate.BrowserMcpGate.BrowserMcpGate.__prompt_uses_loopback_cdp()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
+	@staticmethod
+	def has_cdp_protocol_target(text: str) -> bool:
+		low = str(text or '').lower()
+		r = False
+		if low:
+			has_sub = any((CdpBypassAudit.__contains_word(low, f'/json/{s}') for s in CdpBypassAudit.__CDP_JSON_SUBS)) or '/devtools/page/' in low or '/devtools/browser/' in low
+			has_kw = CdpBypassAudit.__contains_word(low, 'devtoolsactiveport') or CdpBypassAudit.__contains_word(low, 'chrome-remote-interface')
+			has_mcp = any(('chrome-devtools-mcp' in ln and any((fl in ln for fl in CdpBypassAudit.__MCP_CDP_FLAGS)) for ln in low.splitlines()))
+			r = has_sub or has_kw or has_mcp or CdpBypassAudit.__has_loopback_cdp_url(low)
 		return r

@@ -175,8 +175,9 @@ class CodeClassifier:
 	# @used-by :meth:`CodeClassifier.classify()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeChecker.CodeSizeChecker.__limits_for_path()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneChecker.SubprocessHygieneChecker.is_target()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__has_single_test()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__match_direct_script()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.shell_test_delete_targets()`
-	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.single_test_file_in_args()`
 	# @used-by :meth:`Df.Harness.Tdd.SubstantiveTestChecker.SubstantiveTestChecker.__nonpy_source_text_issues()`
 	# @used-by :meth:`Df.Harness.Tdd.SubstantiveTestChecker.SubstantiveTestChecker.ast_expr_contains_code_literal()`
 	@staticmethod

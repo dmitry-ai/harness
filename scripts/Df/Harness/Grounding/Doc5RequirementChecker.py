@@ -1,16 +1,19 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
+from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.lib.issue_turn import dfh_active_turn_state_issues, dfh_has_tracked_children, dfh_issue_evidence_files, dfh_issue_parent_num, dfh_issue_trace_meta, dfh_load_issue_record, dfh_resolve_issue_state, dfh_workspace_repo_slugs
 from Df.Harness.lib.trace import dfh_cmd_from_call, dfh_row_outputs
-import re
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 class Doc5RequirementChecker:
 	# 2026-12-02 "Exclude arch-check from Doc5RequirementChecker CLI failure escalation": https://github.com/dmitry-ai/harness/issues/517
-	_EXCLUDED_CLI_RE = re.compile(r'\b(?:pytest|unittest|run-tests|test-watchdog|perf-profile-tests|tdd-check|issue-first-check|analysis-check|arch-check|rules-audit|collect|collect-http|collect-browser|xref-check|git-read)\b', re.IGNORECASE)
-	_HARNESS_CLI_RE = re.compile(r'(?:harness|upwork_project|df_github_issue|validate_step)\.py', re.IGNORECASE)
+	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+	_EXCLUDED_CLI_RE: Any = None
+	__EXCLUDED_SUBS = frozenset({'analysis-check', 'arch-check', 'collect', 'collect-browser', 'collect-http', 'git-read', 'issue-first-check', 'perf-profile-tests', 'rules-audit', 'run-tests', 'tdd-check', 'test-watchdog', 'xref-check'})
+	__HARNESS_CLIS = frozenset({'df_github_issue.py', 'harness.py', 'upwork_project.py', 'validate_step.py'})
 	# @used-by :func:`agent_tools.doc5_context.turn_requires_doc5_problem_analysis()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ContextDetector.Doc5ContextDetector.__requires_doc5()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__resolve_checker()`
@@ -92,17 +95,28 @@ class Doc5RequirementChecker:
 				r = True
 				break
 		return r
+	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :meth:`Doc5RequirementChecker.__earliest_cli_failure_step()`
 	@classmethod
 	def __inspect_call_failure(cls, call: dict[str, Any], matched: str, step_idx: int, bg_steps: dict[str, int], hits: list[int]) -> None:
 		from agent_tools.tdd_gate import parse_command_outcome
 		cmd = dfh_cmd_from_call(call)
-		if cmd and cls._HARNESS_CLI_RE.search(cmd) and (not cls._EXCLUDED_CLI_RE.search(cmd)):
+		if cmd and cls.__is_harness_cli_cmd(cmd) and (None is cls.match_excluded_cli(cmd)):
 			out_info = parse_command_outcome(matched)
 			if out_info.get('background_task_id'):
 				bg_steps[str(out_info['background_task_id'])] = step_idx
 			elif cls.is_failed_cli_output(matched):
 				hits.append(step_idx)
+	# @used-by :meth:`Doc5RequirementChecker.__inspect_call_failure()`
+	@classmethod
+	def __is_harness_cli_cmd(cls, cmd: str) -> bool:
+		r = False
+		for inv in CommandParser.parse_all(cmd):
+			tgt = inv.python_target if inv.is_python and 'script' == inv.python_target_kind else inv.raw_executable
+			if Path(str(tgt or '').replace('\\', '/')).name.lower() in cls.__HARNESS_CLIS:
+				r = True
+				break
+		return r
 	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 	# @used-by :meth:`Doc5RequirementChecker.__has_post_failure_parent_issue()`
 	@classmethod
@@ -193,3 +207,22 @@ class Doc5RequirementChecker:
 						active_cid = str((tstate.get('conversation_id') if isinstance(tstate, dict) else '') or (native.get('conversation_id') if isinstance(native, dict) else '') or '').strip()
 						r = self.__has_post_failure_parent_issue(turn, fail_step, dfh_workspace_repo_slugs(raw_rt), root=rt_p, turn_state=tstate, active_cid=active_cid)
 		return r
+	# @used-by :meth:`Doc5RequirementChecker.__inspect_call_failure()`
+	# @used-by :mod:`Df.Harness.Grounding.Doc5RequirementChecker`
+	@classmethod
+	def match_excluded_cli(cls, cmd: str) -> str | None:
+		r: str | None = None
+		for inv in CommandParser.parse_all(str(cmd or '')):
+			hit = CommandParser.classify_harness_tool(inv.raw_segment)
+			mod = inv.python_target.lower() if inv.is_python and 'module' == inv.python_target_kind else ''
+			if mod in ('pytest', 'unittest') or inv.executable in ('pytest', 'unittest'):
+				r = mod or inv.executable
+				break
+			if None is not hit and hit[1] in cls.__EXCLUDED_SUBS:
+				r = hit[1]
+				break
+			if inv.executable in cls.__EXCLUDED_SUBS:
+				r = inv.executable
+				break
+		return r
+Doc5RequirementChecker._EXCLUDED_CLI_RE = SimpleNamespace(search=Doc5RequirementChecker.match_excluded_cli)

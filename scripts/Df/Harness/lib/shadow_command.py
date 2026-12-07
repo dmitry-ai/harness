@@ -3,23 +3,25 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Core.lib.time import df_utc_iso
+from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Shadow.WorkspaceCloner import WorkspaceCloner
 from Df.Harness.lib.path_resolve import dfh_project_paths
 from Df.Harness.lib.project import dfh_rewrite_json_file
 from Df.Harness.lib.storage import dfh_replace_bytes
 import json
 import os
-import shlex
 import shutil
 import subprocess
 import sys
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 HARNESS_PY = Path(__file__).resolve().parents[3] / 'harness.py'
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :func:`dfh_run_generic_command()`
 # @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_shadow_clone_and_command_ops()`
+# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_git_experiment_doc5_timesheet_and_shadow_consumers()`
 def _build_command_argv(command_spec: str, shadow_project: Path, shadow_launcher: Path | None) -> list[str]:
-	tokens = shlex.split(command_spec, posix=True)
+	tokens = [t.value for t in ShellLexer(command_spec).tokenize() if 'word' == t.kind]
 	if tokens and Path(tokens[0]).name.lower() in ('python', 'python.exe', 'python3', 'py'):
 		tokens = tokens[1:]
 	if tokens and 'harness.py' == Path(tokens[0]).name.lower():

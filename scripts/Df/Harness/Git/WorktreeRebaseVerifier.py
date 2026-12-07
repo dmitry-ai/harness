@@ -66,7 +66,8 @@ class WorktreeRebaseVerifier:
 			r: tuple[bool, int, dict | None] = (True, 0, None)
 		elif tests_dir.is_dir():
 			from agent_tools.parallel_runner import run_parallel_tests
-			res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True)
+			# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+			res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, emit_receipt=False)
 			r = (bool(res.get('ok')), 1, res)
 		else:
 			ok, res = self.__polyglot_test(self.__main_repo, self.__wt_path, base_ref=self.__target_branch) if None is not self.__polyglot_test else PolyglotTestRunner(self.__main_repo, self.__wt_path, base_ref=self.__target_branch).run()

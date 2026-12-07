@@ -1,17 +1,14 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from Df.Harness.Command.CommandParser import CommandParser
+from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 from agent_tools.shell_audit import normalize_host_path
-import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
+# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :mod:`agent_tools.tdd.worktree_scope`
 class WorktreeScope:
-	# 2026-11-27 "Extract worktree scope IDs from shell command paths in WorktreeScope": https://github.com/dmitry-ai/harness/issues/397
-	__CMD_TOKEN_RE = re.compile(r'"([^"]+)"|\'([^\']+)\'|([^\s;|&]+)')
-	__GIT_C_WT_RE = re.compile(r'(?:-C|--work-tree)(?:=|\s+)(?:"([^"]+)"|\'([^\']+)\'|(\S+))')
-	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
-	__PS_VAR_ASSIGN_RE = re.compile(r'(\$[A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:"([^"]+)"|\'([^\']+)\')')
 	__RUNNER_SCRIPT_NAMES = frozenset({'df_github_issue.py', 'harness.py', 'safe_commit.py', 'upwork_project.py'})
 	__WT_KEY_SEP = '::wt:'
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
@@ -28,37 +25,16 @@ class WorktreeScope:
 					wts = WorktreeScope.__extract_cmd_worktree_ids(raw_cmd)
 					r = next(iter(wts)) if 1 == len(wts) else None
 		return r
-	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
-	# @used-by :meth:`WorktreeScope.resolve_command_scope_key()`
-	@staticmethod
-	def __first_git_flag_path(expanded_cmd: str) -> str | None:
-		r: str | None = None
-		for match in WorktreeScope.__GIT_C_WT_RE.finditer(expanded_cmd):
-			raw = next((g for g in match.groups() if g), '')
-			if raw:
-				r = raw
-				break
-		return r
-	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
-	# @used-by :meth:`WorktreeScope.__commit_worktree_id()`
-	@staticmethod
-	def __first_git_flag_wt(expanded_cmd: str) -> str | None:
-		r: str | None = None
-		for match in WorktreeScope.__GIT_C_WT_RE.finditer(expanded_cmd):
-			raw = next((g for g in match.groups() if g), '')
-			wt = WorktreeScope.extract_worktree_scope_id(raw)
-			if None is not wt:
-				r = wt
-				break
-		return r
 	# 2026-11-27 "Extract worktree scope IDs from shell command paths in WorktreeScope": https://github.com/dmitry-ai/harness/issues/397
 	# @used-by :meth:`WorktreeScope.__commit_worktree_id()`
 	# @used-by :meth:`WorktreeScope.extract_command_worktree_ids()`
 	@staticmethod
 	def __extract_cmd_worktree_ids(cmd: str) -> set[str]:
 		found: set[str] = set()
-		for match in WorktreeScope.__CMD_TOKEN_RE.finditer(cmd):
-			tok = next((g for g in match.groups() if g), '')
+		for token in ShellLexer(cmd).tokenize():
+			if 'word' != token.kind:
+				continue
+			tok = token.value
 			if '=' in tok and (not tok.startswith('-')):
 				rhs = tok.split('=', 1)[1]
 				if '/' in rhs or '\\' in rhs:
@@ -68,6 +44,37 @@ class WorktreeScope:
 				if None is not wt:
 					found.add(wt.lower())
 		return found
+	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
+	# @used-by :meth:`WorktreeScope.resolve_command_scope_key()`
+	@staticmethod
+	def __first_git_flag_path(expanded_cmd: str) -> str | None:
+		paths = WorktreeScope.__iter_git_flag_paths(expanded_cmd)
+		return paths[0] if paths else None
+	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
+	# @used-by :meth:`WorktreeScope.__commit_worktree_id()`
+	@staticmethod
+	def __first_git_flag_wt(expanded_cmd: str) -> str | None:
+		r: str | None = None
+		for raw in WorktreeScope.__iter_git_flag_paths(expanded_cmd):
+			wt = WorktreeScope.extract_worktree_scope_id(raw)
+			if None is not wt:
+				r = wt
+				break
+		return r
+	# @used-by :meth:`WorktreeScope.__first_git_flag_path()`
+	# @used-by :meth:`WorktreeScope.__first_git_flag_wt()`
+	@staticmethod
+	def __iter_git_flag_paths(expanded_cmd: str) -> list[str]:
+		words = [t.value for t in ShellLexer(expanded_cmd).tokenize() if 'word' == t.kind]
+		out: list[str] = []
+		for idx, tok in enumerate(words):
+			if tok in ('-C', '--work-tree') and idx + 1 < len(words) and words[idx + 1]:
+				out.append(words[idx + 1])
+			elif tok.startswith(('-C=', '--work-tree=')):
+				val = tok.split('=', 1)[1]
+				if val:
+					out.append(val)
+		return out
 	# @used-by :meth:`WorktreeScope.scope_matches_commit()`
 	@staticmethod
 	def __norm_lower(path: Path) -> str:
@@ -87,13 +94,7 @@ class WorktreeScope:
 	# @used-by :meth:`WorktreeScope.resolve_command_scope_key()`
 	@staticmethod
 	def expand_ps_var_paths(cmd: str) -> str:
-		r = str(cmd or '')
-		if '$' in r:
-			pairs = {m.group(1).lower(): (m.group(2) or m.group(3) or '') for m in WorktreeScope.__PS_VAR_ASSIGN_RE.finditer(r)}
-			for name, val in sorted(pairs.items(), key=lambda it: -len(it[0])):
-				if val:
-					r = re.sub(rf'(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])(?!\s*=)', lambda _, v=val: f'"{v}"', r, flags=re.IGNORECASE)
-		return r
+		return CommandParser.expand_local_vars(str(cmd or ''))
 	# 2026-11-27 "Extract worktree scope IDs from shell command paths in WorktreeScope": https://github.com/dmitry-ai/harness/issues/397
 	# @used-by :func:`agent_tools.tdd.worktree_scope.extract_command_worktree_ids()`
 	# @used-by :meth:`WorktreeScope.worktree_command_matches()`

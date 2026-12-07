@@ -9,10 +9,22 @@ class ShellLexer:
 	__MULTI_REDIRS = ('2>&1', '1>&2', '*>>', '2>>', '1>>', '<<-', '<<', '>>', '*>', '2>', '1>')
 	__SEP_OPS = frozenset({';', '&&', '||', '|', '|&', '\n'})
 	__WORD_BREAKS = frozenset({' ', '\t', '\r', '\n', ';', '|', '&', '<', '>'})
+	# @used-by :func:`Df.Harness.lib.shadow_command._build_command_argv()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_tokens()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.extract_local_bindings()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.mask_inline_code()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.expand_text()`
+	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__is_safe_watchdog_wrap()`
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__normalize_test_cmd()`
+	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__is_recovery_command()`
+	# @used-by :meth:`Df.Harness.Git.ShellSegmenter.ShellSegmenter.split()`
+	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__auto_node_spec()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__embedded_targets()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.extract_cmd_paths()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.mask_quoted()`
+	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__extract_cmd_worktree_ids()`
+	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__iter_git_flag_paths()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_powershell_parser_differential_quoting_and_operators()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_segments_wrappers_and_python_edge_modes()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_shell_lexer_value_objects_and_wrappers()`
@@ -125,6 +137,7 @@ class ShellLexer:
 			quotes.add(q_kind)
 		q = next(iter(quotes)) if 1 == len(quotes) else ('mixed' if quotes else '')
 		return (ShellToken(raw=text[start:i], value=''.join(parts), kind='word', quote=q, span=AnchorSpan(start, i)), i)
+	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :meth:`ShellLexer.__here_string_end()`
 	def __scan_here_string_close(self, body_start: int, quote_ch: str) -> tuple[int, str]:
 		text, n = (self.__text, len(self.__text))
@@ -134,9 +147,9 @@ class ShellLexer:
 			nl = text.find('\n', pos)
 			end = n if -1 == nl else nl + 1
 			line = text[pos:end].rstrip('\r\n')
-			if closing == line:
+			if closing == line or (line.startswith(closing) and line[len(closing)] in (' ', '\t', '|', ';', '&', ')', '}')):
 				body_end = pos - (2 if 2 <= pos and '\r\n' == text[pos - 2:pos] else (1 if 1 <= pos and '\n' == text[pos - 1] else 0))
-				pos = end
+				pos = pos + len(closing)
 				break
 			pos = end
 		return (pos, text[body_start:max(body_start, body_end)])
@@ -237,6 +250,8 @@ class ShellLexer:
 		else:
 			r = (ch, '', pos + 1)
 		return r
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__normalize_test_cmd()`
+	# @used-by :meth:`Df.Harness.Git.ShellSegmenter.ShellSegmenter.split()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_segments_wrappers_and_python_edge_modes()`
 	def split_segments(self) -> list[str]:
 		segs: list[str] = []
@@ -263,7 +278,18 @@ class ShellLexer:
 		if cur:
 			groups.append(cur)
 		return groups
+	# @used-by :func:`Df.Harness.lib.shadow_command._build_command_argv()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.mask_inline_code()`
+	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__is_safe_watchdog_wrap()`
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__normalize_test_cmd()`
+	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__is_recovery_command()`
+	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__auto_node_spec()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__embedded_targets()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.extract_cmd_paths()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.mask_quoted()`
+	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__extract_cmd_worktree_ids()`
+	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__iter_git_flag_paths()`
 	# @used-by :meth:`ShellLexer.split_token_segments()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_powershell_parser_differential_quoting_and_operators()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_shell_lexer_value_objects_and_wrappers()`

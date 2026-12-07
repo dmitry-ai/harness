@@ -2,6 +2,7 @@
 from __future__ import annotations
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
+from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 from Df.Harness.TestRunner.ProcessTree import ProcessTree
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
@@ -13,6 +14,7 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class SuiteRunner:
 	__RAN_RE = re.compile(r'(?m)^Ran\s+(\d+)\s+tests?\s+in\s+')
@@ -47,7 +49,19 @@ class SuiteRunner:
 			else:
 				results = SuiteRunner.__run_unittest_suite(base, ordered, eff_workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout)
 				r = SuiteRunner.__summarize_suite(base, ordered, results, eff_workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout, elapsed=round(time.monotonic() - started, 3))
+		# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+		SuiteRunner.__emit_receipt(base, r, modules=self.__modules, pattern=self.__pattern)
 		return r
+	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+	# @used-by :meth:`SuiteRunner.run()`
+	@staticmethod
+	def __emit_receipt(base: Path, report: dict, *, modules: list[str] | tuple[str, ...] | None, pattern: str) -> None:
+		scope = base.parent if 'tests' == base.name else base
+		narrow = bool(modules) or ('*' not in pattern and '?' not in pattern)
+		run_id = str(os.environ.get('HARNESS_RECEIPT_RUN_ID') or '').strip() or uuid.uuid4().hex
+		passed = int(report.get('total_tests') or 0) if report.get('ok') else 0
+		failed = 0 if report.get('ok') else max(1, int(report.get('failed_modules') or 0) + int(report.get('timed_out_modules') or 0))
+		ExecutionReceiptRepository.record('test_run', {'runner': str(report.get('runner') or 'unittest'), 'scope_root': str(scope), 'is_full_suite': not narrow, 'exit_code': int(report.get('exit_code', 1)), 'passed': passed, 'failed': failed, 'skipped': int(report.get('skipped_tests') or 0), 'targets': [str(base)], 'run_id': run_id, 'elapsed': float(report.get('elapsed') or 0.0)}, target_path=scope, from_runner=True)
 	# @used-by :meth:`SuiteRunner.__run_module_worker()`
 	@staticmethod
 	def __execute_module_proc(mod_path: Path, top_dir: Path, rel: str, *, failfast: bool, module_timeout: float, stop_event: threading.Event, active_lock: threading.Lock, active_procs: set[subprocess.Popen]) -> dict:

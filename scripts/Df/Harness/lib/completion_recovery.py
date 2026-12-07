@@ -331,6 +331,7 @@ def dfh_sync_conversation_title(root: Any, conversation: Any=None, *, platform: 
 		steps = dfh_conversation_journal_steps(root_p, jdir, native.get('conversation_id') or '', ops=eff_ops)
 		res = {'synced': False, 'changed': False, 'title': dfh_format_conversation_journal_title(steps), 'steps': steps, 'conversation_id': native.get('conversation_id'), 'reason': 'unsupported_platform'}
 	return {**res, 'platform': native['platform'], 'journal': str(jdir)}
+# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :func:`Df.Harness.lib.completion_commands._dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.tdd_check_turn()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_recovery_validation_and_empty_handoff()`
@@ -339,4 +340,4 @@ def dfh_tdd_check_turn(root: Any, conversation: Any=None, *, platform: Any=None,
 	from agent_tools.tdd.diff_coverage import enrich_tdd_check_report
 	eff_ops = ops or {}
 	root_p, role, turn_key, turn_obj = _scan_readonly_turn(root, conversation, platform, backend, eff_ops)
-	return enrich_tdd_check_report(root_p, role, turn_key, turn_obj, (eff_ops.get('tdd_status') or dfh_tdd_status)(root_p, turn_obj))
+	return enrich_tdd_check_report(root_p, role, turn_key, turn_obj, dfh_call_turn_status(eff_ops.get('tdd_status') or dfh_tdd_status, root_p, turn_obj, conversation_id=turn_obj.get('conversation_id') or conversation, turn_key=turn_key))
