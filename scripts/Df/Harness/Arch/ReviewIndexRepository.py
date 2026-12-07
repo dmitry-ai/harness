@@ -19,7 +19,6 @@ class ReviewIndexRepository:
 	def arch_dir(root: Path) -> Path:
 		return project_paths(root, exact_root=True).data_dir / 'arch-reviews'
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__merged_index()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.check_write_thrash()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.mark_packages_dispatched()`
 	# @used-by :meth:`ReviewIndexRepository.load()`
 	# @used-by :meth:`ReviewIndexRepository.locked_update()`
@@ -27,9 +26,7 @@ class ReviewIndexRepository:
 	def index_path(root: Path) -> Path:
 		return ReviewIndexRepository.arch_dir(root) / 'index.json'
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__load_dispatched_target()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.check_prepare_command_thrash()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_thrash_state()`
 	# @used-by :meth:`ReviewIndexRepository.locked_update()`
 	@staticmethod
 	def load(root: Path) -> dict[str, Any]:
@@ -42,7 +39,6 @@ class ReviewIndexRepository:
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__persist_review_index()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__register_package_index()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.check_write_thrash()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.mark_packages_dispatched()`
 	@staticmethod
 	def locked_update(root: Path, mutator: Callable[[dict[str, Any]], tuple[Any, bool]]) -> Any:

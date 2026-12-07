@@ -7,7 +7,6 @@ _TOKEN_RE = re.compile(r'("(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|&&|\|\||[;\|\r\
 class ShellSegmenter:
 	# @used-by :func:`Df.Harness.lib.issue._expand_ps_loop_segments()`
 	# @used-by :func:`agent_tools.shell_audit._split_shell_segments()`
-	# @used-by :meth:`Df.Harness.Gate.ArchThrashCommandParser.ArchThrashCommandParser.parse_prepare_commands()`
 	# @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.detect()`
 	# @used-by :meth:`Df.Harness.Git.GitSegmentExtractor.GitSegmentExtractor.extract()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
@@ -60,12 +59,9 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Arch.Catalog.Catalog.__candidate_pattern_keys()`
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__dotted_candidates()`
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__is_dotted_python_target()`
-	# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__circuit_matches()`
 	# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__merge_modules()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__normalize_arg_token()`
 	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.__check_serp()`
-	# @used-by :meth:`Df.Harness.Gate.ArchThrashCommandParser.ArchThrashCommandParser.__consume_opt()`
-	# @used-by :meth:`Df.Harness.Gate.ArchThrashCommandParser.ArchThrashCommandParser.parse_prepare_commands()`
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__matcher_candidates()`
 	# @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.__top_level_violation()`
 	# @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.parse_importtime()`

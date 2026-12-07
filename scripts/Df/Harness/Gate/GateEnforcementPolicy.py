@@ -14,8 +14,9 @@ class GateEnforcementPolicy:
 		'aa_partial_read', 'addon_observability', 'arch_audit', 'architecture', 'causal_probability', 'code_lifecycle', 'compaction', 'delegation', 'doc4', 'evicted_citations', 'exec5', 'hook_crash', 'http_fetch', 'issue_first', 'links', 'problem_report', 'scope_deferral', 'source_grounding', 'tdd', 'verification_observability',
 	})
 	DEFERRABLE_HOOK_GATES = frozenset({'markdown_slop'})
+	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 	DEFERRABLE_PRE_TOOL_MODULES = frozenset({
-		'arch_audit', 'arch_thrash', 'bulk_source_read', 'code_size', 'code_style', 'issue_comment', 'issue_first', 'rules_budget', 'stall_circuit', 'tdd', 'turn_budget', 'xref',
+		'arch_audit', 'bulk_source_read', 'code_size', 'code_style', 'issue_comment', 'issue_first', 'rules_budget', 'stall_circuit', 'tdd', 'turn_budget', 'xref',
 	})
 	NON_WAIVABLE_ANSWER_GATES = frozenset({
 		'blocked_report', 'factual_kb_note', 'journal_admission', 'language_and_stub', 'prepared', 'review_authorize', 'scatter_banner', 'turn_unchanged', 'workflow', 'workflow_adoption',
@@ -103,19 +104,11 @@ class GateEnforcementPolicy:
 	def can_defer_pre_tool_module(mod_key: str | None) -> bool:
 		return str(mod_key or '').strip() in GateEnforcementPolicy.DEFERRABLE_PRE_TOOL_MODULES
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
+	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_defer_gate()`
-	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_05_transcript_bound_and_multi_scope_write_gating()`
 	@staticmethod
 	def can_defer_pre_tool_violation(mod_key: str | None, reason: str | None='', *, tool_name: str | None=None) -> bool:
-		key = str(mod_key or '').strip()
-		if not GateEnforcementPolicy.can_defer_pre_tool_module(key):
-			r = False
-		elif 'arch_thrash' == key:
-			msg = str(reason or '')
-			r = tool_name in ('edit_file', 'write_file') and 'TRIPPED_LOCKED' not in msg and 'HALF_OPEN' not in msg
-		else:
-			r = True
-		return r
+		return GateEnforcementPolicy.can_defer_pre_tool_module(mod_key)
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__flush_pending_deferrals()`
 	@staticmethod
 	def flush_deferred_pre_tools(pending: dict[str, Any] | None) -> None:
@@ -159,7 +152,6 @@ class GateEnforcementPolicy:
 				r = (binding[0], binding[1], binding[2], lease)
 		return r
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
-	# @used-by :meth:`Df.Harness.Gate.ArchThrashGate.ArchThrashGate.__resolve_bound_lite_turn_key()`
 	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
 	@classmethod
 	def resolve_pre_tool_turn_binding(cls, payload: dict[str, Any] | None, *, backend_override: Path | None=None, settings_fn=None) -> tuple[Path, str, str] | None:

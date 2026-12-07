@@ -20,14 +20,12 @@ SIG = '## Target Architecture\n\nImplement `src/engine.py` with `class StrategyE
 SPEC = '- **Pattern:** Strategy\n- **Category:** Behavioral\n- **Intent:** Swap engine rules.\n- **Participants:** `StrategyEngine`\n- **Collaboration:** Engine delegates to strategy.\n- **Consequences:** Open for extension.\n'
 _REVIEWER = 'cccccccc-3333-4333-8333-333333333333'
 # @used-by :func:`open_ids()`
-# @used-by :func:`reset_thrash()`
 # @used-by :func:`strip_finding_owners()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_does_not_clear_foreign_response_finding_targeting_module()`
 # @used-by :meth:`FindingSupersessionTests.test_legacy_findings_without_parent_id_are_superseded_via_reviews()`
 # @used-by :meth:`FindingSupersessionTests.test_rejected_verdict_persists_owner_on_findings_and_package()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_resolves_legacy_review_owners_from_raw_index()`
-# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_cross_conversation_tripped_code_diff_remediation_in_same_worktree()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_legacy_findings_without_parent_id_resolve_owner_via_reviews()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_pre_tool_use_scopes_findings_by_conversation_and_target()`
 # @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_non_architectural_prose_edits_and_preamble_reuse_approved_receipt()`
@@ -70,7 +68,6 @@ def open_ids(root: Path) -> set[str]:
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_resolves_legacy_review_owners_from_raw_index()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
-# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_cross_conversation_tripped_code_diff_remediation_in_same_worktree()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_legacy_findings_without_parent_id_resolve_owner_via_reviews()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_pre_tool_use_scopes_findings_by_conversation_and_target()`
 # @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_response_gates_isolate_foreign_conversation_findings()`
@@ -92,18 +89,6 @@ def record(root: Path, parent: str, fid: str | None=None, *, kind: str='response
 	raw = json.dumps(verdict).encode('utf-8')
 	ReviewStore(root, auth_fn=lambda *a, **kw: {'final_response_sha256': hashlib.sha256(raw).hexdigest(), 'proof': 'ok'}).record_review(raw, parent_id=parent, reviewer_id=_REVIEWER)
 	return prep
-# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
-# @used-by :meth:`FindingSupersessionTests.test_code_diff_full_lifecycle_through_pretool_commit_and_stop_gate()`
-# @used-by :meth:`FindingSupersessionTests.test_code_diff_null_issue_and_slash_target_supersession()`
-# @used-by :meth:`FindingSupersessionTests.test_code_diff_partial_subset_and_same_issue_worktree_isolation()`
-# @used-by :meth:`FindingSupersessionTests.test_code_diff_rejection_preserves_other_issue_worktree_and_foreign_findings()`
-# @used-by :meth:`FindingSupersessionTests.test_review_store_collect_modules_preserves_dotfile_and_forwards_rejection_covered_rels()`
-def reset_thrash(root: Path, parent: str, issue: str | None=None, kind: str='code_diff') -> None:
-	from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
-	from Df.Harness.Arch.ThrashCircuitState import ThrashCircuitState
-	data = index_data(root)
-	ThrashCircuitState.reset_scope(data, ReviewPackageState.scope_key(parent, issue, kind), reason='test_supersession_round')
-	(root / '\ua616/data/arch-reviews/index.json').write_text(json.dumps(data), encoding='utf-8')
 # 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 # @used-by :meth:`FindingSupersessionTests.test_code_diff_ambiguous_basename_zero_files_and_suffixes()`
 # @used-by :meth:`FindingSupersessionTests.test_code_diff_case_insensitive_module_matching_and_basename_coverage()`
@@ -137,6 +122,7 @@ def strip_finding_owners(root: Path) -> None:
 	data = index_data(root)
 	data['open_findings'] = [{k: v for k, v in f.items() if 'parent_id' != k} for f in data['open_findings']]
 	(root / '\ua616/data/arch-reviews/index.json').write_text(json.dumps(data), encoding='utf-8')
+# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 class FindingSupersessionTests(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def test_approved_code_diff_clears_covered_module_findings_only_in_same_repo_scope(self) -> None:
@@ -304,7 +290,6 @@ class FindingSupersessionTests(unittest.TestCase):
 			self.assertIsNone(Enforcement.evaluate_pre_tool_use('edit_file', edit_2, {'cwd': str(wt_a), 'conversationId': CONV_A}))
 			(wt_a / 'src/engine.py').write_text('class StrategyEngine:\n\tdef run(self):\n\t\treturn 3\n', encoding='utf-8', newline='\n')
 			subprocess.run(['git', '--no-optional-locks', '-C', str(wt_a), 'add', 'src/engine.py', 'src/helper.py'], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
-			reset_thrash(proj, CONV_A, iss_527)
 			record(proj, CONV_A, kind='code_diff', text=SPEC + 'R3.\n', issue=iss_527, repo=wt_a, files=['src/engine.py', 'src/helper.py'])
 			self.assertEqual(set(), open_ids(proj))
 			self.assertEqual([], Enforcement().verify_staged(wt_a, ['src/engine.py', 'src/helper.py'], use_index=True, conversation_id=CONV_A))
@@ -330,7 +315,6 @@ class FindingSupersessionTests(unittest.TestCase):
 			record(proj, CONV_A, 'N-NEW', kind='code_diff', text=SPEC + 'R2.\n', target='src/engine.py', repo=wt_a, files=['src/engine.py'])
 			self.assertEqual({'N-NEW', 'N-BARE'}, open_ids(proj))
 			(wt_a / 'src/engine.py').write_text('class StrategyEngine:\n\tdef run(self):\n\t\treturn 4\n', encoding='utf-8', newline='\n')
-			reset_thrash(proj, CONV_A)
 			record(proj, CONV_A, kind='code_diff', text=SPEC + 'R3.\n', repo=wt_a, files=['src/engine.py', 'src/helper.py'])
 			self.assertEqual(set(), open_ids(proj))
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
@@ -352,7 +336,6 @@ class FindingSupersessionTests(unittest.TestCase):
 				{'id': 'WTB-PKG', 'violation_class': 'other', 'severity': 'minor', 'target': '\ua616/data/arch-reviews/packages/code_diff-wtb.json', 'description': 'WtB pkg.', 'status': 'open'},
 			]
 			record(proj, CONV_A, kind='code_diff', text=SPEC + 'WtB.\n', issue=iss_527, repo=wt_b, files=['src/engine.py'], findings=wt_b_items)
-			reset_thrash(proj, CONV_A, iss_527)
 			record(proj, CONV_A, 'P2-E', kind='code_diff', text=SPEC + 'R2.\n', issue=iss_527, target='src/engine.py', repo=wt_a, files=['src/engine.py'])
 			self.assertEqual({'P2-E', 'P1-H', 'P1-BOTH', 'WTB-MOD', 'WTB-PKG'}, open_ids(proj))
 			record(proj, CONV_A, kind='code_diff', text=SPEC + 'R3.\n', issue=iss_527, repo=wt_a, files=['src/engine.py'])
@@ -371,11 +354,9 @@ class FindingSupersessionTests(unittest.TestCase):
 			record(proj, CONV_A, 'KEEP-ISS', kind='code_diff', text=SPEC, issue=ISSUE, target='src/other.py', repo=wt_a, files=['src/other.py'])
 			record(proj, CONV_A, 'KEEP-WT', kind='code_diff', text=SPEC, issue=iss_527, target='src/other.py', repo=wt_b, files=['src/other.py'])
 			record(proj, CONV_B, 'KEEP-FOR', kind='code_diff', text=SPEC, issue=iss_527, target='src/other.py', repo=wt_a, files=['src/other.py'])
-			reset_thrash(proj, CONV_A, iss_527)
 			record(proj, CONV_A, 'KEEP-DES', kind='design', text=SPEC, issue=iss_527, target='spec_text')
 			record(proj, CONV_A, 'R2-527', kind='code_diff', text=SPEC + 'R2.\n', issue=iss_527, target='src/engine.py', repo=wt_a, files=['src/engine.py'])
 			self.assertEqual({'R2-527', 'KEEP-ISS', 'KEEP-WT', 'KEEP-FOR', 'KEEP-DES'}, open_ids(proj))
-			reset_thrash(proj, CONV_A, iss_527)
 			record(proj, CONV_A, kind='code_diff', text=SPEC + 'R3.\n', issue=iss_527, repo=wt_a, files=['src/engine.py'])
 			self.assertEqual({'KEEP-ISS', 'KEEP-WT', 'KEEP-FOR', 'KEEP-DES'}, open_ids(proj))
 	# @used-by :mod:`unittest`
@@ -415,7 +396,6 @@ class FindingSupersessionTests(unittest.TestCase):
 				record(proj, CONV_A, 'DF-2', kind='code_diff', text=SPEC + 'R2.\n', issue=ISSUE, target='.dockerfile', repo=wt_a, files=['.dockerfile'])
 			self.assertTrue(any((kw.get('covered_rels') == {'.dockerfile'} for _, kw in spy.call_args_list)))
 			self.assertEqual({'DF-2', 'ENG-1'}, open_ids(proj))
-			reset_thrash(proj, CONV_A, ISSUE)
 			record(proj, CONV_A, kind='code_diff', text=SPEC + 'R3.\n', issue=ISSUE, repo=wt_a, files=['.dockerfile', 'src/engine.py'])
 			self.assertEqual(set(), open_ids(proj))
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459

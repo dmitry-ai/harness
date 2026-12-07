@@ -1,8 +1,7 @@
 # 2026-12-01 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
-# 2026-12-05 "Allow cross-conversation code_diff remediation writes in FindingScopeSpecification": https://github.com/dmitry-ai/harness/issues/550
-from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
+# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 from Df.Harness.Issue.RepoLocator import V2_CODE_RELS
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
@@ -88,22 +87,6 @@ class FindingScopeSpecification:
 			low = stripped.lower()
 			r = p.name.lower() in FindingScopeSpecification.__CONFIG_NAMES or any((low == h.lower() or low.endswith('/' + h.lower()) for h in TriggerClassifier.REGISTRY_PATH_HINTS))
 		return r
-	# 2026-12-05 "Allow cross-conversation code_diff remediation writes in FindingScopeSpecification": https://github.com/dmitry-ai/harness/issues/550
-	# @used-by :meth:`FindingScopeSpecification.applies_to_write()`
-	@staticmethod
-	def __is_continuation_remediating(finding: Mapping[str, Any], conversation_id: str | None, owners: Mapping[str, Any], repo_root: Path | str | None, thrash_circuits: Mapping[str, Any] | None) -> bool:
-		cid, owner = (FindingScopeSpecification.__norm(conversation_id), FindingScopeSpecification.finding_owner(finding, owners))
-		f_repo, r_repo = (FindingScopeSpecification.__norm_repo(finding.get('target_repo')), FindingScopeSpecification.__norm_repo(repo_root))
-		if not (isinstance(thrash_circuits, Mapping) and cid and owner and cid != owner and f_repo and f_repo == r_repo):
-			r = False
-		else:
-			iss = finding.get('issue_url')
-			owner_circ = thrash_circuits.get(ReviewPackageState.scope_key(owner, iss, 'code_diff'))
-			active_circ = thrash_circuits.get(ReviewPackageState.scope_key(cid, iss, 'code_diff'))
-			owner_tripped = isinstance(owner_circ, Mapping) and 'TRIPPED_LOCKED' == owner_circ.get('state')
-			active_tripped = isinstance(active_circ, Mapping) and 'TRIPPED_LOCKED' == active_circ.get('state')
-			r = owner_tripped and (not active_tripped)
-		return r
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`FindingScopeSpecification.applies_to_commit()`
@@ -175,7 +158,6 @@ class FindingScopeSpecification:
 		mod_cf = mod_path.casefold()
 		rel_cf = FindingScopeSpecification.__strip_code_prefixes(rel).casefold()
 		return mod_cf == rel_cf or (is_base and '/' not in mod_cf and rel_cf.endswith(f'/{mod_cf}'))
-	# @used-by :meth:`FindingScopeSpecification.__is_continuation_remediating()`
 	# @used-by :meth:`FindingScopeSpecification.__is_owned_or_unknown()`
 	# @used-by :meth:`FindingScopeSpecification.__is_strictly_owned()`
 	# @used-by :meth:`FindingScopeSpecification.__same_code_diff_round()`
@@ -198,7 +180,6 @@ class FindingScopeSpecification:
 			r = r[2:] if r.startswith('./') else r[1:]
 		return r
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
-	# @used-by :meth:`FindingScopeSpecification.__is_continuation_remediating()`
 	# @used-by :meth:`FindingScopeSpecification.__is_disjoint_repo()`
 	# @used-by :meth:`FindingScopeSpecification.__same_code_diff_round()`
 	# @used-by :meth:`FindingScopeSpecification.__same_repo_scope()`
@@ -322,13 +303,13 @@ class FindingScopeSpecification:
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# 2026-12-05 "Allow cross-conversation code_diff remediation writes in FindingScopeSpecification": https://github.com/dmitry-ai/harness/issues/550
+	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_against_index()`
 	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_02_design_finding_isolation_across_null_repo_and_disjoint_worktrees()`
-	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_cross_conversation_tripped_code_diff_remediation_in_same_worktree()`
 	@staticmethod
-	def applies_to_write(finding: Mapping[str, Any], conversation_id: str | None, rel: str, triggered: bool, owners: Mapping[str, Any], *, repo_root: Path | str | None=None, thrash_circuits: Mapping[str, Any] | None=None) -> bool:
+	def applies_to_write(finding: Mapping[str, Any], conversation_id: str | None, rel: str, triggered: bool, owners: Mapping[str, Any], *, repo_root: Path | str | None=None) -> bool:
 		target, kind = (finding.get('target'), finding.get('subject_kind'))
-		remediating = 'code_diff' == kind and (FindingScopeSpecification.__is_strictly_owned(finding, conversation_id, owners) or FindingScopeSpecification.__is_continuation_remediating(finding, conversation_id, owners, repo_root, thrash_circuits))
+		remediating = 'code_diff' == kind and FindingScopeSpecification.__is_strictly_owned(finding, conversation_id, owners)
 		has_mod = FindingScopeSpecification.__is_module_target(target)
 		if FindingScopeSpecification.__is_response(finding) or remediating:
 			r = False
@@ -340,7 +321,6 @@ class FindingScopeSpecification:
 			r = False if 'design' == kind and has_mod else (triggered or (not target)) and FindingScopeSpecification.__is_owned_or_unknown(finding, conversation_id, owners)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__persist_review_index()`
-	# @used-by :meth:`FindingScopeSpecification.__is_continuation_remediating()`
 	# @used-by :meth:`FindingScopeSpecification.__is_owned_or_unknown()`
 	# @used-by :meth:`FindingScopeSpecification.__is_strictly_owned()`
 	# @used-by :meth:`FindingScopeSpecification.__same_code_diff_round()`

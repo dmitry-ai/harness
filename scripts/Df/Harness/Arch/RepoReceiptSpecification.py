@@ -13,13 +13,6 @@ class RepoReceiptSpecification:
 	__GITHUB_URL_RE = re.compile(r'github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?:[\s/#]|$)', re.I)
 	__ISSUE_SLUG_RE = re.compile(r'^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/\d+(?:#.*)?$', re.I)
 	__ORIGIN_BLOCK_RE = re.compile(r'(?ms)^\[remote\s+"origin"\][^\[]*')
-	# 2026-12-05 "Allow cross-conversation code_diff remediation writes in FindingScopeSpecification": https://github.com/dmitry-ai/harness/issues/550
-	# @used-by :meth:`RepoReceiptSpecification.__merge_entries()`
-	@staticmethod
-	def __circuit_matches(scope_key: Any, slug: str | None, *, cross_repo: bool) -> bool:
-		raw = str(scope_key or '').strip()
-		target = raw.split('::', 1)[1] if '::' in raw else ''
-		return RepoReceiptSpecification.__matches_entry(target if target.startswith('https://') else None, slug, cross_repo=cross_repo)
 	# @used-by :meth:`RepoReceiptSpecification.__merge_harness_index()`
 	@staticmethod
 	def __is_in_tempdir(path: Path) -> bool:
@@ -28,7 +21,6 @@ class RepoReceiptSpecification:
 		except (OSError, ValueError):
 			r = False
 		return r
-	# @used-by :meth:`RepoReceiptSpecification.__circuit_matches()`
 	# @used-by :meth:`RepoReceiptSpecification.__merge_entries()`
 	# @used-by :meth:`RepoReceiptSpecification.__merge_modules()`
 	@staticmethod
@@ -53,10 +45,7 @@ class RepoReceiptSpecification:
 				merged['open_findings'].append(item)
 		# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
 		merged.setdefault('review_owners', {}).update(RepoReceiptSpecification.review_owners(data))
-		# 2026-12-05 "Allow cross-conversation code_diff remediation writes in FindingScopeSpecification": https://github.com/dmitry-ai/harness/issues/550
-		for sk, circ in (data.get('thrash_circuits') or {}).items():
-			if isinstance(circ, dict) and RepoReceiptSpecification.__circuit_matches(sk, slug, cross_repo=cross_repo):
-				merged.setdefault('thrash_circuits', {})[str(sk)] = circ
+		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 		RepoReceiptSpecification.__merge_modules(merged['approved_modules'], data.get('approved_modules') or {}, slug, cross_repo=cross_repo)
 	# @used-by :meth:`RepoReceiptSpecification.load_scoped_index()`
 	@staticmethod
@@ -95,7 +84,6 @@ class RepoReceiptSpecification:
 			except (OSError, ValueError):
 				r = None
 		return r
-	# @used-by :meth:`Df.Harness.Gate.ArchThrashGate.ArchThrashGate.__cross_index_paths()`
 	# @used-by :meth:`RepoReceiptSpecification.__merge_harness_index()`
 	@staticmethod
 	def harness_arch_root() -> Path | None:
@@ -107,13 +95,11 @@ class RepoReceiptSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__same_repo_scope()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__module_scope()`
-	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.package_matches_repo()`
 	# @used-by :meth:`RepoReceiptSpecification.__matches_entry()`
 	@staticmethod
 	def issue_slug(issue_url: Any) -> str | None:
 		m = RepoReceiptSpecification.__ISSUE_SLUG_RE.match(str(issue_url or '').strip())
 		return m.group(1).lower() if None is not m else None
-	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.resolve_repo_slug()`
 	# @used-by :meth:`RepoReceiptSpecification.load_scoped_index()`
 	@staticmethod
 	def repo_slug(repo: Path | None) -> str | None:
@@ -146,7 +132,8 @@ class RepoReceiptSpecification:
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.verify_staged()`
 	def load_scoped_index(self, repo: Path | None, local_idx_paths: list[Path]) -> tuple[dict[str, Any], list[Path]]:
 		slug = RepoReceiptSpecification.repo_slug(repo)
-		merged: dict[str, Any] = {'approved_modules': {}, 'approved_subjects': {}, 'open_findings': [], 'thrash_circuits': {}}
+		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
+		merged: dict[str, Any] = {'approved_modules': {}, 'approved_subjects': {}, 'open_findings': []}
 		roots: list[Path] = []
 		loaded: set[str] = set()
 		for idx_p in local_idx_paths:

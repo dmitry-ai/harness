@@ -8,8 +8,7 @@ import pkgutil
 class PreToolRegistry:
 	BUILTIN_TOOLS_MANIFEST = {
 		'arch_audit': frozenset({'write_file', 'edit_file'}),
-		# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
-		'arch_thrash': frozenset({'edit_file', 'invoke_subagent', 'run_command', 'write_file'}),
+		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 		'ask_question_gate': frozenset({'ask_question'}),
 		'batch_synthesis': frozenset({'run_command', 'write_file', 'edit_file'}),
 		'browser_mcp': frozenset({'mcp_*', 'invoke_subagent', 'write_file', 'edit_file'}),
@@ -39,13 +38,6 @@ class PreToolRegistry:
 	__NON_PRE_TOOL_MODULES = frozenset({'answer_checks', 'stop_checks'})
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
 	# @used-by :meth:`PreToolRegistry.discover()`
-	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_06_half_open_abort_and_pretool_registry_deferral_plumbing()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_arch_thrash_gate_command_blocks_uncached_and_allows_cached_prepare()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_arch_thrash_gate_invoke_subagent_dispatch_blocking_and_non_arch_ignore()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r1_remediation_spec_file_cache_idempotent_prepare_chained_cmd_and_multi_pkg_prompt()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r2_f1_f4_atomic_multi_ref_dispatch_nested_v2_and_backtick_sha()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r2_f2_crlf_probe_global_cli_flags_and_py_flags()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r3_f3_v2_nested_prefix_root_and_write_index_context()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_gate_classes_enforce_python_and_pretool_checks()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_analyzers_and_checkers()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_browser_bulk_read_external_write_and_registry_gates()`
@@ -90,7 +82,6 @@ class PreToolRegistry:
 				pending_deferrals.setdefault('gates', []).extend(deferred_mods)
 	# @used-by :meth:`PreToolRegistry.__load_builtins()`
 	# @uses :func:`agent_tools.gates.arch_audit.check()`
-	# @uses :func:`agent_tools.gates.arch_thrash.check()`
 	# @uses :func:`agent_tools.gates.ask_question_gate.check()`
 	# @uses :func:`agent_tools.gates.batch_synthesis.check()`
 	# @uses :func:`agent_tools.gates.browser_mcp.check()`
@@ -200,6 +191,7 @@ class PreToolRegistry:
 		return r
 	# @used-by :func:`agent_tools.gates.discover_pre_tool_gates()`
 	# @used-by :meth:`PreToolRegistry.__run_chain()`
+	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_01_arch_thrash_gate_is_deregistered_and_modules_deleted()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_gate_registry_repo_tag_and_rules_auditor()`
 	@staticmethod
 	def discover(*, tool_name: str | None=None, extra_dirs: list[Path] | tuple[Path, ...] | None=None, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> list[dict]:
@@ -212,13 +204,6 @@ class PreToolRegistry:
 		return gates
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
-	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_06_half_open_abort_and_pretool_registry_deferral_plumbing()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_arch_thrash_gate_command_blocks_uncached_and_allows_cached_prepare()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_arch_thrash_gate_invoke_subagent_dispatch_blocking_and_non_arch_ignore()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r1_remediation_spec_file_cache_idempotent_prepare_chained_cmd_and_multi_pkg_prompt()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r2_f1_f4_atomic_multi_ref_dispatch_nested_v2_and_backtick_sha()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r2_f2_crlf_probe_global_cli_flags_and_py_flags()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r3_f3_v2_nested_prefix_root_and_write_index_context()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_gate_classes_enforce_python_and_pretool_checks()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_analyzers_and_checkers()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_browser_bulk_read_external_write_and_registry_gates()`

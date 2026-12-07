@@ -53,7 +53,7 @@ class ReviewCli:
 		return r
 	# @used-by :func:`agent_tools.arch.review_cli.register_arch_commands()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_arch_check_parent_filters_foreign_findings()`
-	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_trips_circuit_after_max_consecutive_aborts_and_cli_registers_command()`
+	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_cli_registers_command()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_cli_registers_and_executes_all_arch_commands()`
 	def register(self, register_fn: Callable) -> None:
 		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542

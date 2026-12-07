@@ -9,7 +9,6 @@ import sys
 def _active_turn_issue_urls(new_text: str | None, old_text: str | None) -> list[str]:
 	return Enforcement.active_turn_issue_urls(new_text, old_text)
 # @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.evaluate_pre_tool_use()`
-# @used-by :meth:`Df.Harness.Gate.ArchThrashGate.ArchThrashGate.__eval_governed_write()`
 # @used-by :mod:`agent_tools.tdd.enforcement`
 def _compute_edited_content(name: str, args: dict, target_path: Path) -> tuple[str | None, str | None, list[str], set[int]]:
 	return Enforcement.compute_edited_content(name, args, target_path)

@@ -30,7 +30,6 @@ def _seed(base: Path) -> Path:
 	return repo
 # 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 # @used-by :meth:`FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
-# @used-by :meth:`FindingScopeTests.test_cross_conversation_tripped_code_diff_remediation_in_same_worktree()`
 # @used-by :meth:`FindingScopeTests.test_verify_staged_excludes_comment_only_diffs_from_foreign_design_findings()`
 def _seed_linked_worktrees(base: Path) -> tuple[Path, Path, Path]:
 	proj = base / 'proj'
@@ -50,7 +49,6 @@ def _seed_linked_worktrees(base: Path) -> tuple[Path, Path, Path]:
 	return (proj.resolve(), wt_a, wt_b)
 # @used-by :meth:`FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 # @used-by :meth:`FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
-# @used-by :meth:`FindingScopeTests.test_cross_conversation_tripped_code_diff_remediation_in_same_worktree()`
 # @used-by :meth:`FindingScopeTests.test_verify_staged_excludes_comment_only_diffs_from_foreign_design_findings()`
 # @used-by :meth:`FindingScopeTests.test_verify_staged_scopes_findings_by_conversation_and_staged_target()`
 def _session_env(conversation: str | None) -> dict[str, str]:
@@ -58,6 +56,7 @@ def _session_env(conversation: str | None) -> dict[str, str]:
 	if None is not conversation:
 		r['ANTIGRAVITY_CONVERSATION_ID'] = conversation
 	return r
+# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 class FindingScopeTests(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def test_arch_check_parent_filters_foreign_findings(self) -> None:
@@ -151,34 +150,6 @@ class FindingScopeTests(unittest.TestCase):
 				self.assertEqual([], Enforcement().verify_staged(wt_a, ['src/target_a.py'], use_index=True))
 			self.assertTrue(Evaluator().evaluate_response(proj, {'conversation_id': CONV_B}, _PLAIN)['verified'])
 			self.assertIsNone(StopChecksGate().run({'status': 'prepared', 'prepared': {}, 'readiness_check': {'verified': True}, 'arch_audit_check': {'verified': True}}))
-	# 2026-12-05 "Allow cross-conversation code_diff remediation writes in FindingScopeSpecification": https://github.com/dmitry-ai/harness/issues/550
-	# @used-by :mod:`unittest`
-	def test_cross_conversation_tripped_code_diff_remediation_in_same_worktree(self) -> None:
-		from Df.Harness.Arch.Enforcement import Enforcement
-		from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
-		iss = 'https://github.com/dmitry-ai/harness/issues/542'
-		conv_c = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
-		with tempfile.TemporaryDirectory() as td:
-			proj, wt_a, _ = _seed_linked_worktrees(Path(td).resolve())
-			edit_a = {'Path': str(wt_a / 'src/target_a.py'), 'Target': 'return 1', 'Replacement': 'return 2'}
-			record(proj, CONV_A, 'C-R1', kind='code_diff', text=SPEC, issue=iss, target='src/target_a.py', repo=wt_a, files=['src/target_a.py'])
-			self.assertIn('C-R1', Enforcement.evaluate_pre_tool_use('edit_file', edit_a, {'cwd': str(wt_a), 'conversationId': CONV_B}) or '')
-			record(proj, CONV_A, 'C-TRIP', kind='code_diff', text=SPEC + 'R2.\n', issue=iss, target='src/target_a.py', repo=wt_a, files=['src/target_a.py'])
-			self.assertIsNone(Enforcement.evaluate_pre_tool_use('edit_file', edit_a, {'cwd': str(wt_a), 'conversationId': CONV_B}))
-			self.assertIn('C-TRIP', Enforcement.evaluate_pre_tool_use('edit_file', edit_a, {'cwd': str(wt_a)}) or '')
-			self.assertTrue(FindingScopeSpecification.applies_to_write({'subject_kind': 'code_diff', 'target': 'src/target_a.py', 'issue_url': iss, 'parent_id': CONV_A, 'target_repo': None}, CONV_B, 'src/target_a.py', True, {}, repo_root=wt_a, thrash_circuits=index_data(proj).get('thrash_circuits')))
-			(wt_a / 'src/target_a.py').write_text('class StrategyEngine:\n\tdef run(self):\n\t\treturn 2\n', encoding='utf-8', newline='\n')
-			subprocess.run(['git', '--no-optional-locks', '-C', str(wt_a), 'add', 'src/target_a.py'], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
-			with patch.dict(os.environ, _session_env(CONV_B), clear=True):
-				self.assertTrue(any(('C-TRIP' in e for e in Enforcement().verify_staged(wt_a, ['src/target_a.py'], use_index=True))))
-			record(proj, CONV_B, 'C-B1', kind='code_diff', text=SPEC + 'B1.\n', issue=iss, target='src/target_a.py', repo=wt_a, files=['src/target_a.py'])
-			record(proj, CONV_B, 'C-B2', kind='code_diff', text=SPEC + 'B2.\n', issue=iss, target='src/target_a.py', repo=wt_a, files=['src/target_a.py'])
-			edit_a2 = {'Path': str(wt_a / 'src/target_a.py'), 'Target': 'return 2', 'Replacement': 'return 3'}
-			self.assertIn('C-TRIP', Enforcement.evaluate_pre_tool_use('edit_file', edit_a2, {'cwd': str(wt_a), 'conversationId': CONV_B}) or '')
-			self.assertIsNone(Enforcement.evaluate_pre_tool_use('edit_file', edit_a2, {'cwd': str(wt_a), 'conversationId': conv_c}))
-			record(proj, conv_c, kind='code_diff', text=SPEC + 'C-OK.\n', issue=iss, repo=wt_a, files=['src/target_a.py'])
-			with patch.dict(os.environ, _session_env(conv_c), clear=True):
-				self.assertEqual([], Enforcement().verify_staged(wt_a, ['src/target_a.py'], use_index=True))
 	# @used-by :mod:`unittest`
 	def test_legacy_findings_without_parent_id_resolve_owner_via_reviews(self) -> None:
 		from agent_tools.arch.evaluator import evaluate_response_architecture

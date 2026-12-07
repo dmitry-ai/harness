@@ -44,10 +44,8 @@ class Later(datetime):
 	# @used-by :func:`Df.Harness.lib.text_sources._write_attempt_if_newer()`
 	# @used-by :func:`test_worktree_isolation_gate._write_turn()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
-	# @used-by :meth:`Df.Harness.Arch.EscapeChurnTracker.EscapeChurnTracker.__utc_now()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewPackageState.ReviewPackageState.__utc_now()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
-	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.__utc_now()`
 	# @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.__init__()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.__active_window_5h_steps()`
 	# @used-by :meth:`Df.Harness.Experiment.PlanPreparer.PlanPreparer.prepare_plan()`

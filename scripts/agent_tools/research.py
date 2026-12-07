@@ -253,7 +253,6 @@ def inside(root, relative):
 # @used-by :func:`Df.Harness.lib.trace_review.dfh_persist_review_proof()`
 # @used-by :func:`test_df_harness_s11_wave2a_review._sample_package()`
 # @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.locked_update()`
-# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__probe_command_package()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__subject_digest()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 # @used-by :meth:`Df.Harness.Experiment.ArtifactIngestor.ArtifactIngestor.result_bytes()`

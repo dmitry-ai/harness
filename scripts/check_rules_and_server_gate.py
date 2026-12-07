@@ -14,8 +14,7 @@ _LAZY_EXPORTS = {
 	'_turn_has_background_mcp_new_page': ('agent_tools.gates.browser_mcp', '_turn_has_background_mcp_new_page'),
 	'_upwork_project_root_for_command': ('agent_tools.gates.external_write', '_upwork_project_root_for_command'),
 	'check_arch_audit_gate': ('agent_tools.gates.arch_audit', 'check'),
-	# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
-	'check_arch_thrash_gate': ('agent_tools.gates.arch_thrash', 'check'),
+	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 	'check_ask_question_gate': ('agent_tools.gates.ask_question_gate', 'check'),
 	'check_batch_analysis_generator': ('agent_tools.gates.batch_synthesis', 'check'),
 	'check_browser_mcp_gate': ('agent_tools.gates.browser_mcp', 'check'),

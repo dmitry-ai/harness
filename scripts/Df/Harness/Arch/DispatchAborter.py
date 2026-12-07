@@ -8,7 +8,7 @@ from typing import Any
 from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
 from Df.Harness.Arch.ReviewValidator import ReviewValidator
-from Df.Harness.Arch.ThrashCircuitState import ThrashCircuitState
+# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 from Df.Harness.Arch.VerdictDecoder import VerdictDecoder
 from Df.Harness.Platform.Antigravity.RetryableProofError import RetryableProofError
 from Df.Harness.lib.ag_review_wait import _is_reviewer_in_flight, dfh_reviewer_assigned_package
@@ -32,7 +32,6 @@ class DispatchAborter:
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_crashed_antigravity_and_codex_fallback_guards()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_refuses_to_discard_valid_needs_changes_verdict()`
-	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_trips_circuit_after_max_consecutive_aborts_and_cli_registers_command()`
 	def __init__(self, root: Path, *, proof_fn: Callable[..., dict[str, Any]] | None=None, assign_fn: Callable[..., bool] | None=None) -> None:
 		self.__root = Path(root)
 		self.__proof_fn = proof_fn
@@ -92,9 +91,9 @@ class DispatchAborter:
 			if not ReviewPackageState.mark_aborted(index, pkg_sha, reason=reason, reviewer_id=reviewer_id, aborted_at=stamp):
 				raise ValueError(f'Cannot transition package {pkg_rel} to ABORTED')
 			sk = str(entry.get('scope_key') or ReviewPackageState.scope_key(entry.get('parent_id') or parent_id, entry.get('issue_url'), entry.get('subject_kind')))
+			# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 			index.setdefault('aborted_dispatches', []).append({'package': pkg_rel, 'package_sha256': pkg_sha, 'parent_id': parent_id, 'reviewer_id': reviewer_id, 'reason': reason, 'evidence_mode': evidence_mode, 'scope_key': sk, 'aborted_at': stamp})
-			circ = ThrashCircuitState.record_abort(index, sk, reviewer_id=reviewer_id, package_sha256=pkg_sha, aborted_at=stamp)
-			return ({'aborted': True, 'package': pkg_rel, 'package_sha256': pkg_sha, 'state': ReviewPackageState.ABORTED, 'reviewer_id': reviewer_id, 'reason': reason, 'evidence_mode': evidence_mode, 'scope_key': sk, 'circuit_state': circ['state'], 'consecutive_aborts': circ['consecutive_aborts'], 'aborted_at': stamp}, True)
+			return ({'aborted': True, 'package': pkg_rel, 'package_sha256': pkg_sha, 'state': ReviewPackageState.ABORTED, 'reviewer_id': reviewer_id, 'reason': reason, 'evidence_mode': evidence_mode, 'scope_key': sk, 'aborted_at': stamp}, True)
 		return ReviewIndexRepository.locked_update(self.__root, _apply)
 	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
 	def __fetch_proof(self, parent_id: str, reviewer_id: str, *, wait_timeout: float, platform: str | None, instance: str | None) -> dict[str, Any]:
@@ -332,7 +331,6 @@ class DispatchAborter:
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_crashed_antigravity_and_codex_fallback_guards()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_refuses_to_discard_valid_needs_changes_verdict()`
-	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_trips_circuit_after_max_consecutive_aborts_and_cli_registers_command()`
 	def abort(self, package_ref: str, *, parent_id: str, reviewer_id: str, reason: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None) -> dict[str, Any]:
 		n_ref, n_par, n_rev, n_rsn = DispatchAborter.__validate_inputs(package_ref, parent_id, reviewer_id, reason)
 		pkg_rel, pkg_sha, pkg = self.__load_dispatched_target(n_ref, n_par)

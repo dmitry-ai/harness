@@ -14,7 +14,7 @@ sys.path.insert(0, str(WT_ROOT / 'scripts'))
 from Df.Harness.Arch.ReviewCli import ReviewCli
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
 from Df.Harness.Arch.ReviewStore import ReviewStore
-from Df.Harness.Arch.ThrashCircuitState import ThrashCircuitState
+# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 from Df.Harness.Platform.Antigravity.RetryableProofError import RetryableProofError
 _ISSUE = 'https://github.com/dmitry-ai/harness/issues/540'
 _PARENT = '11111111-1111-4111-8111-111111111111'
@@ -27,9 +27,8 @@ _SPEC = '- **Pattern:** Strategy\n- **Category:** Behavioral\n- **Intent:** Swap
 class ArchVerdictAndAbortTests(unittest.TestCase):
 	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_blocks_cross_package_and_unknown_surface_replay()`
 	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
+	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_reenters_lifecycle()`
 	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_refuses_to_discard_valid_needs_changes_verdict()`
-	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_trips_circuit_after_max_consecutive_aborts_and_cli_registers_command()`
-	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_unblocks_thrash_gate_and_reenters_lifecycle()`
 	def __ag_log(self, name: str, assigned_pkg: str, reply: str='') -> Path:
 		log = self.root / f'{name}.jsonl'
 		rows = [{'step_index': 0, 'type': 'USER_INPUT', 'content': f'Audit package {assigned_pkg}'}]
@@ -41,9 +40,8 @@ class ArchVerdictAndAbortTests(unittest.TestCase):
 	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_blocks_cross_package_and_unknown_surface_replay()`
 	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
 	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_crashed_antigravity_and_codex_fallback_guards()`
+	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_reenters_lifecycle()`
 	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_refuses_to_discard_valid_needs_changes_verdict()`
-	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_trips_circuit_after_max_consecutive_aborts_and_cli_registers_command()`
-	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_unblocks_thrash_gate_and_reenters_lifecycle()`
 	# @used-by :meth:`ArchVerdictAndAbortTests.test_authenticate_report_diagnoses_fenced_native_response()`
 	# @used-by :meth:`ArchVerdictAndAbortTests.test_record_review_rejects_fenced_json_input_with_clear_error()`
 	def __prepare_design(self, suffix: str='') -> dict:
@@ -75,8 +73,8 @@ class ArchVerdictAndAbortTests(unittest.TestCase):
 		return ({'home': self.root, 'sessions_dir': self.root, 'instance': 'C1'}, ({}, self.root / 'p.jsonl', b'', parent_rows), ({'agent_path': f'/root/{task_name}'}, self.root / 'c.jsonl', b'', child_rows))
 	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
 	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_crashed_antigravity_and_codex_fallback_guards()`
+	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_reenters_lifecycle()`
 	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_refuses_to_discard_valid_needs_changes_verdict()`
-	# @used-by :meth:`ArchVerdictAndAbortTests.test_abort_dispatch_unblocks_thrash_gate_and_reenters_lifecycle()`
 	# @used-by :meth:`ArchVerdictAndAbortTests.test_authenticate_report_diagnoses_fenced_native_response()`
 	# @used-by :meth:`ArchVerdictAndAbortTests.test_record_review_rejects_fenced_json_input_with_clear_error()`
 	@staticmethod
@@ -210,9 +208,9 @@ class ArchVerdictAndAbortTests(unittest.TestCase):
 		with self.assertRaisesRegex(ValueError, 'ARCH role'):
 			DispatchAborter(self.root, proof_fn=lambda *_a, **_kw: non_arch_proof).abort(prep['package'], parent_id=_PARENT, reviewer_id=_REV_C, reason='Non-ARCH Codex native proof')
 		self.assertEqual(1, len(ReviewStore.inspect_status(self.root, parent_id=_PARENT, issue_url=_ISSUE)['dispatched_packages']))
+	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 	# @used-by :mod:`unittest`
-	def test_abort_dispatch_trips_circuit_after_max_consecutive_aborts_and_cli_registers_command(self) -> None:
-		from Df.Harness.Arch.DispatchAborter import DispatchAborter
+	def test_abort_dispatch_cli_registers_command(self) -> None:
 		cmds: dict[str, tuple] = {}
 		ReviewCli().register(lambda n, _h, _a, fn, **kw: cmds.setdefault(n, (fn, kw)))
 		self.assertIn('arch-abort-dispatch', cmds)
@@ -221,27 +219,11 @@ class ArchVerdictAndAbortTests(unittest.TestCase):
 			ns = types.SimpleNamespace(project=self.root, package='pkg.json', parent=_PARENT, reviewer=_REV_A, reason='blocked', native_evidence=None, wait_timeout=0.0, platform='antigravity', instance=None)
 			self.assertTrue(cmds['arch-abort-dispatch'][0](ns)['aborted'])
 			mock_ab.assert_called_once()
-		self.assertIsNone(ThrashCircuitState.evaluate_write_thrash({}, _PARENT, 'scripts/a.py', 'a = "\\n"\n', 'a = "\\\\n"\n')[0])
-		self.assertIsNotNone(ThrashCircuitState.evaluate_write_thrash({'escape_churn': {ThrashCircuitState.escape_key(_PARENT, 'scripts/a.py'): {'consecutive_escape_edits': ThrashCircuitState.MAX_CONSECUTIVE_ESCAPE_EDITS}}}, _PARENT, 'scripts/a.py', 'a = "\\n"\n', 'a = "\\\\n"\n')[0])
-		blocked_reply = json.dumps({'schema_version': 1, 'package': 'x', 'package_sha256': None, 'result': 'needs_changes', 'pattern_checks': []})
-		reviewers = (_REV_A, _REV_B, _REV_C, _REV_D)
-		for idx in range(ThrashCircuitState.MAX_CONSECUTIVE_ABORTS + 1):
-			prep = self.__prepare_design(f'Round {idx}')
-			ReviewStore.mark_package_dispatched(self.root, prep['package'], parent_id=_PARENT)
-			log = self.__ag_log(f'ab-{idx}', prep['package'], blocked_reply)
-			proof = {'surface': 'antigravity-ui', 'agent_name': 'arch-auditor', 'native_log': str(log), 'parent_id': _PARENT, 'reviewer_id': reviewers[idx], 'final_step': 1, 'final_response': blocked_reply}
-			res = DispatchAborter(self.root, proof_fn=lambda *_a, **_kw: proof).abort(prep['package'], parent_id=_PARENT, reviewer_id=reviewers[idx], reason='Auditor lacked shell tool to load package')
-			self.assertEqual(ReviewPackageState.ABORTED, res['state'])
-		self.assertEqual(ThrashCircuitState.TRIPPED_LOCKED, res['circuit_state'])
-		with self.assertRaisesRegex(ValueError, 'aborted dispatches'):
-			self.__prepare_design('After trip')
+	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 	# @used-by :mod:`unittest`
-	def test_abort_dispatch_unblocks_thrash_gate_and_reenters_lifecycle(self) -> None:
-		from Df.Harness.Arch.DispatchAborter import DispatchAborter
+	def test_abort_dispatch_reenters_lifecycle(self) -> None:
 		prep_a = self.__prepare_design('A')
 		ReviewStore.mark_package_dispatched(self.root, prep_a['package'], parent_id=_PARENT)
-		with self.assertRaisesRegex(ValueError, 'ARCH-THRASH-GATE'):
-			self.__prepare_design('B')
 		blocked_reply = json.dumps({'schema_version': 1, 'package': prep_a['package'], 'package_sha256': None, 'result': 'needs_changes', 'pattern_checks': []})
 		log = self.__ag_log('unblock', prep_a['package'], blocked_reply)
 		proof = {'surface': 'antigravity-ui', 'agent_name': 'arch-auditor', 'native_log': str(log), 'parent_id': _PARENT, 'reviewer_id': _REV_A, 'final_step': 1, 'final_response': blocked_reply}
@@ -271,7 +253,6 @@ class ArchVerdictAndAbortTests(unittest.TestCase):
 		prep = self.__prepare_design('FenceInput')
 		bare = json.dumps(self.__valid_verdict(prep['package'], prep['package_sha256']))
 		fenced = ('```json\n' + bare + '\n```').encode('utf-8')
-		self.assertFalse(ThrashCircuitState.is_escape_extraction_edit('a = 1\n', 'a = 2\n'))
 		with self.assertRaisesRegex(ValueError, 'Markdown code fence'):
 			ReviewStore(self.root, auth_fn=lambda *_a, **_kw: {}).record_review(fenced, parent_id=_PARENT, reviewer_id=_REV_A)
 if '__main__' == __name__:

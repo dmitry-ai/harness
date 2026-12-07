@@ -104,14 +104,11 @@ def dfh_load_lite_lease(turns_dir: Path, turn_key: str) -> dict[str, Any] | None
 				r = data
 	return r
 # @used-by :func:`dfh_same_turns_root()`
-# @used-by :meth:`Df.Harness.Arch.LiteRecoveryCoordinator.LiteRecoveryCoordinator.find_eligible_turn_key()`
 # @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_03_lite_lease_single_newest_turn_and_handoff()`
 def dfh_resolve_effective_turns_dir(project_root: Path | str, conversation_id: str | None) -> tuple[Path, dict[str, Any] | None]:
 	canon = dfh_canonical_workspace_root(project_root)
 	start_dir = dfh_journal.dfh_turns_dir(canon)
 	return dfh_follow_handoff_turns_dir(start_dir, conversation_id)
-# @used-by :meth:`Df.Harness.Arch.LiteRecoveryCoordinator.LiteRecoveryCoordinator.find_eligible_turn_key()`
-# @used-by :meth:`Df.Harness.Gate.ArchThrashGate.ArchThrashGate.__resolve_bound_lite_turn_key()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.load_effective_lease()`
 # @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_03_lite_lease_single_newest_turn_and_handoff()`
 def dfh_resolve_turn_lite_lease(turns_dir: Path, conversation_id: str | None, turn_key: str | None, *, allow_prepared: bool=False, response_sha256: str | None=None, require_on_disk_turn: bool=False) -> dict[str, Any] | None:
@@ -127,7 +124,6 @@ def dfh_resolve_turn_lite_lease(turns_dir: Path, conversation_id: str | None, tu
 			elif allow_prepared and 'prepared_for_delivery' == st and (None is response_sha256 or lease.get('prepared_response_sha256') == response_sha256):
 				r = lease
 	return r
-# @used-by :meth:`Df.Harness.Gate.ArchThrashGate.ArchThrashGate.__resolve_bound_lite_turn_key()`
 # @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_03_lite_lease_single_newest_turn_and_handoff()`
 def dfh_same_turns_root(turns_dir: Path | str, project_root: Path | str, *, conversation_id: str | None=None) -> bool:
 	td = Path(turns_dir).resolve()

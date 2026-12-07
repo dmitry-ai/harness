@@ -3,6 +3,7 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
+# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 class ReviewPackageState:
 	# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
 	ABORTED = 'aborted'
@@ -32,8 +33,6 @@ class ReviewPackageState:
 	def __entry_scope_key(entry: dict[str, Any]) -> str:
 		raw = entry.get('scope_key')
 		return str(raw) if raw else ReviewPackageState.scope_key(entry.get('parent_id'), entry.get('issue_url'), entry.get('subject_kind'))
-	# @used-by :meth:`ReviewPackageState.can_enter_recovery()`
-	# @used-by :meth:`ReviewPackageState.is_active_recovery()`
 	# @used-by :meth:`ReviewPackageState.mark_aborted()`
 	# @used-by :meth:`ReviewPackageState.mark_recorded()`
 	@staticmethod
@@ -105,7 +104,6 @@ class ReviewPackageState:
 	def __utc_now() -> str:
 		return datetime.now(timezone.utc).isoformat()
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_thrash_state()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_scope_key_and_pending_dispatched_isolation()`
 	@staticmethod
 	def all_dispatched(index: dict[str, Any], *, parent_id: str | None=None, issue_url: str | None=None) -> list[dict[str, Any]]:
@@ -113,22 +111,10 @@ class ReviewPackageState:
 		iss = None if None is issue_url else ReviewPackageState.__norm_issue(issue_url)
 		out = [ReviewPackageState.__to_dispatched_item(sha, e) for sha, e in ReviewPackageState.__package_items(index) if ReviewPackageState.DISPATCHED == e.get('state') and ReviewPackageState.__matches_filter(e, pid, iss)]
 		return ReviewPackageState.__sort_dispatched(out)
-	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
-	# @used-by :meth:`Df.Harness.Arch.LiteRecoveryCoordinator.LiteRecoveryCoordinator.check_prepare_recovery()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__register_package_index()`
-	@staticmethod
-	def can_enter_recovery(index: dict[str, Any], pkg_sha: str | None) -> bool:
-		sha = str(pkg_sha or '').strip()
-		if not sha:
-			r = False
-		else:
-			entry = ReviewPackageState.__lookup_package(index, sha)
-			r = None is entry or entry.get('state') in (ReviewPackageState.FROZEN, ReviewPackageState.ABORTED)
-		return r
 	# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__load_dispatched_target()`
-	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.__resolve_dispatch_targets()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__apply_dispatches()`
 	@staticmethod
 	def find_package(index: dict[str, Any], package_ref: str) -> tuple[str, dict[str, Any]] | None:
 		norm_ref = ReviewPackageState.__norm_path(package_ref)
@@ -144,13 +130,6 @@ class ReviewPackageState:
 	@staticmethod
 	def initial_state(cached_approval: bool) -> str:
 		return ReviewPackageState.CACHED if cached_approval else ReviewPackageState.FROZEN
-	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
-	# @used-by :meth:`Df.Harness.Arch.LiteRecoveryCoordinator.LiteRecoveryCoordinator.check_prepare_recovery()`
-	@staticmethod
-	def is_active_recovery(index: dict[str, Any], pkg_sha: str | None) -> bool:
-		sha = str(pkg_sha or '').strip()
-		entry = ReviewPackageState.__lookup_package(index, sha) if sha else None
-		return None is not entry and entry.get('state') in (ReviewPackageState.FROZEN, ReviewPackageState.DISPATCHED)
 	# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
 	@staticmethod
@@ -165,7 +144,7 @@ class ReviewPackageState:
 			if None is not reviewer_id:
 				entry['aborted_reviewer_id'] = reviewer_id
 		return r
-	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.apply_dispatches()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__apply_dispatches()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_cached_approval_persists_terminal_cached_state_without_deadlock()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_full_lifecycle_frozen_dispatched_recorded_and_inspect_status()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_reprepare_preserves_dispatched_and_recorded_unless_superseded_by_cached()`
@@ -183,7 +162,7 @@ class ReviewPackageState:
 						r = pkg_sha
 					break
 		return r
-	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.record_review_transition()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__record_review_entry()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_cached_approval_persists_terminal_cached_state_without_deadlock()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_scope_key_and_pending_dispatched_isolation()`
 	@staticmethod
@@ -198,8 +177,6 @@ class ReviewPackageState:
 			if None is not review_id:
 				entry['review_id'] = review_id
 		return r
-	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.check_dispatch_allowed()`
-	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.check_prepare_allowed()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_scope_key_and_pending_dispatched_isolation()`
 	@staticmethod
 	def pending_dispatched(index: dict[str, Any], *, parent_id: str | None, issue_url: str | None, subject_kind: str | None, exclude_pkg_sha: str | None=None) -> list[dict[str, Any]]:
@@ -221,28 +198,10 @@ class ReviewPackageState:
 		stamp = existing.get('created_at') or created_at or ReviewPackageState.__utc_now()
 		pkgs[pkg_sha] = {**existing, 'package': pkg_rel, 'subject_kind': payload['subject_kind'], 'subject_sha256': payload['subject_sha256'], 'parent_id': payload.get('parent_id'), 'issue_url': payload.get('issue_url'), 'target_repo': payload.get('target_repo'), 'module_hashes': payload['module_hashes'], 'state': state, 'scope_key': scope, 'created_at': stamp}
 		return state
-	# @used-by :func:`test_arch_finding_supersession.reset_thrash()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
-	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__is_continuation_remediating()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__register_package_index()`
-	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.__package_locked_scope()`
-	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.__validate_active_dispatches()`
-	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.check_dispatch_allowed()`
-	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.check_prepare_allowed()`
-	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.merge_scoped_index()`
-	# @used-by :meth:`Df.Harness.Arch.ThrashCircuitState.ThrashCircuitState.record_review_transition()`
 	# @used-by :meth:`ReviewPackageState.__entry_scope_key()`
 	# @used-by :meth:`ReviewPackageState.pending_dispatched()`
 	# @used-by :meth:`ReviewPackageState.register_package()`
-	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_04_half_open_lifecycle_pinning_cached_promotion_and_abort()`
-	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_05_transcript_bound_and_multi_scope_write_gating()`
-	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_06_half_open_abort_and_pretool_registry_deferral_plumbing()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_arch_thrash_gate_invoke_subagent_dispatch_blocking_and_non_arch_ignore()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_progress_aware_circuit_allows_monotonic_convergence_and_resets_on_approval()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_progress_aware_circuit_trips_on_stall_oscillation_regression_half_open_and_ceiling()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_r3_f1_reverse_cross_repo_and_stale_worktree_write_isolation()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_review_store_blocks_uncached_prepare_on_dispatched_or_tripped_and_allows_cached()`
-	# @used-by :meth:`test_arch_thrash_circuit_breaker.ArchThrashCircuitBreakerTests.test_thrash_circuit_state_transitions_scope_isolation_and_escape_detection()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_cached_approval_persists_terminal_cached_state_without_deadlock()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_scope_key_and_pending_dispatched_isolation()`
 	@staticmethod

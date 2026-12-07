@@ -83,9 +83,6 @@ def normalize_commit_message(message: str | None) -> str:
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__normalize_arg_token()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_git_from_path()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_system_git()`
-# @used-by :meth:`Df.Harness.Gate.ArchThrashCommandParser.ArchThrashCommandParser.__resolve_opt_path()`
-# @used-by :meth:`Df.Harness.Gate.ArchThrashCommandParser.ArchThrashCommandParser.prefix_root_for_pkg_path()`
-# @used-by :meth:`Df.Harness.Gate.ArchThrashGate.ArchThrashGate.__resolve_write_target()`
 # @used-by :meth:`Df.Harness.Gate.CodeSizeAnalyzer.CodeSizeAnalyzer.resolve_python_target()`
 # @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.resolve_target()`
 # @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.resolve_target()`
