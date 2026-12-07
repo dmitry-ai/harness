@@ -40,6 +40,12 @@ class TestTddReceiptsAndCommandConsumers(unittest.TestCase):
 		self.assertIsNotNone(ServerHygieneGate().check('run_command', {'CommandLine': srv_cmd}))
 		self.assertIsNotNone(BatchSynthesisGate().check('run_command', {'CommandLine': 'python -X utf8 scripts/build_analyses.py'}))
 		self.assertIsNotNone(FailfastGate.missing_failfast_flag('python -X lazy_imports=all -m pytest tests/test_a.py'))
+		self.assertIsNotNone(BrowserMcpGate().check('mcp_chrome_new_page', {'url': 'https://example.com'}))
+		self.assertIsNotNone(BrowserMcpGate().check('write_file', {'Path': 'a/mcp_config.json', 'Content': '{"cmd":"chrome-devtools --auto' + 'Connect"}'}))
+		self.assertIsNotNone(ExternalWriteGate().check('run_command', {'CommandLine': 'gh api -X POST repos/a/b/issues'}))
+		self.assertIsNone(FailfastGate.missing_timeout_guard('pytest --timeout=60 tests/test_a.py'))
+		self.assertIsNotNone(JournalWriteGate().check('write_file', {'Path': 'p/\ua66e/\u227a/1\u201320/1.md', 'Content': 'x'}))
+		self.assertIsNotNone(ServerHygieneGate().check('write_file', {'Path': 'run.sh', 'Content': 'nxcli' + '.io a' + '.bak'}))
 	# @used-by :mod:`unittest`
 	def test_command_inspector_and_service_exempt_with_cpython_x_and_w_flags(self) -> None:
 		from Df.Harness.Tdd.CommandInspector import CommandInspector

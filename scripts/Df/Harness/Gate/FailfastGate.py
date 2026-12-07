@@ -202,6 +202,7 @@ class FailfastGate:
 		return r
 	# @used-by :func:`agent_tools.failfast_gate.missing_timeout_guard()`
 	# @used-by :meth:`FailfastGate.__apply_timeout_guard()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 	@staticmethod
 	def missing_timeout_guard(seg: str) -> tuple[str, str] | None:
 		r: tuple[str, str] | None = None
