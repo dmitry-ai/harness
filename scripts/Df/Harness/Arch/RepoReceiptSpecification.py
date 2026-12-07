@@ -10,6 +10,8 @@ from Df.Harness.lib.path_resolve import dfh_var_value
 from Df.Harness.lib.worktree import dfh_git_config_file
 # 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
 class RepoReceiptSpecification:
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
+	__AUTO_REPO_KINDS = frozenset({'code_diff', 'design'})
 	__GITHUB_URL_RE = re.compile(r'github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?:[\s/#]|$)', re.I)
 	__ISSUE_SLUG_RE = re.compile(r'^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/\d+(?:#.*)?$', re.I)
 	__ORIGIN_BLOCK_RE = re.compile(r'(?ms)^\[remote\s+"origin"\][^\[]*')
@@ -88,6 +90,20 @@ class RepoReceiptSpecification:
 			except (OSError, ValueError):
 				r = None
 		return r
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
+	# @used-by :meth:`RepoReceiptSpecification.resolve_default_repo()`
+	@staticmethod
+	def __sole_workspace_repo(root: Path) -> Path | None:
+		from agent_tools.path_registry import project_paths
+		cands: list[Path] = []
+		try:
+			for p in project_paths(root, exact_root=True).code_repos:
+				rp = Path(p).resolve()
+				if rp.is_dir() and rp not in cands:
+					cands.append(rp)
+		except (OSError, ValueError):
+			pass
+		return cands[0] if 1 == len(cands) else None
 	# @used-by :meth:`RepoReceiptSpecification.__merge_harness_index()`
 	@staticmethod
 	def harness_arch_root() -> Path | None:
@@ -121,6 +137,20 @@ class RepoReceiptSpecification:
 			if None is r:
 				slugs = RepoLocator.extract_config_slugs(Path(repo))
 				r = slugs[0].lower() if slugs else None
+		return r
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
+	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
+	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_prepare_cmd()`
+	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
+	@staticmethod
+	def resolve_default_repo(root: Path | str | None, repo: Path | str | None, *, kind: str) -> Path | None:
+		if None is not repo and str(repo).strip():
+			r: Path | None = Path(repo).resolve()
+		elif kind not in RepoReceiptSpecification.__AUTO_REPO_KINDS or None is root:
+			r = None
+		else:
+			r = RepoReceiptSpecification.__sole_workspace_repo(Path(root))
 		return r
 	# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__index_owners()`

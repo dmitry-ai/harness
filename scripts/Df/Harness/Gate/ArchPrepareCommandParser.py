@@ -62,6 +62,7 @@ class ArchPrepareCommandParser:
 				found.append(norm)
 		return found
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_run_command()`
+	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	@staticmethod
 	def parse_prepare_commands(command: str, *, cwd: Path | None=None) -> list[dict[str, Any]]:
 		out: list[dict[str, Any]] = []

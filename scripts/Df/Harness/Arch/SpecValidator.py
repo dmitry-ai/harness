@@ -9,6 +9,8 @@ class SpecValidator:
 	__FIELD_LINE_RE = re.compile(r'^\s*(?:[-*+]|\d+[.)])?\s*(?:\*\*|__)?([A-Za-z_ \u0400-\u04ff]+?)(?:\*\*|__)?\s*[:\u2014]\s*(?:\*\*|__)?\s*(.+?)\s*$')
 	__IDENT_RE = re.compile(r'\b[A-Za-z_][A-Za-z0-9_./-]*\b')
 	__INLINE_CAT_RE = re.compile(r'\(\s*`?(Creational|Structural|Behavioral|Concurrency|Architectural)`?\s*\)', re.I)
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
+	__LINK6_BLOB_RE = re.compile(r'\[[^\]\r\n]+\]\(<?https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/blob/[^/\s#)]+/([^#\s)>]+)(?:#[^)\s>]*)?>?\)', re.I)
 	__KEY_MAP = {
 		'category': 'category',
 		'collaboration': 'collaboration',
@@ -39,11 +41,14 @@ class SpecValidator:
 	# @used-by :func:`agent_tools.arch.spec.validate_arch_spec_markdown()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.evaluate_response()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_spec()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__build_package_payload()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.check_arch_policy()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_catalog_and_spec_validator_resolve_patterns_and_idiom_exceptions()`
+	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_01_spec_validator_and_preprepare_extract_link6_blob_paths()`
+	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_04_impact_manifest_builder_derives_deterministic_allowed_cross_imports()`
 	def __init__(self, *, catalog: dict | None=None) -> None:
 		self.__catalog = catalog
 	# @used-by :meth:`SpecValidator.extract_specs()`
@@ -107,6 +112,7 @@ class SpecValidator:
 					joined = ', '.join(missing)
 					issues.append({'code': 'INCOMPLETE_ARCH_SPEC_FIELDS', 'message': f'Pattern specification for {r} is missing required GoF field(s): {joined}'})
 		return r
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :func:`agent_tools.arch.spec.extract_declared_participants()`
 	# @used-by :meth:`SpecValidator.validate()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_catalog_and_spec_validator_resolve_patterns_and_idiom_exceptions()`
@@ -115,15 +121,29 @@ class SpecValidator:
 		found: list[str] = []
 		for spec in specs or ():
 			raw = str(spec.get('participants') or '')
-			tokens = SpecValidator.__BACKTICK_RE.findall(raw) or SpecValidator.__IDENT_RE.findall(raw)
+			links = SpecValidator.extract_link_paths(raw)
+			bt = SpecValidator.__BACKTICK_RE.findall(raw)
+			tokens = [*links, *bt] if links or bt else SpecValidator.__IDENT_RE.findall(raw)
 			for tok in tokens:
 				cand = tok.strip().strip('.,;:')
 				if cand and cand not in found:
 					found.append(cand)
 		return found
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
+	# @used-by :meth:`Df.Harness.Arch.SymbolContractVerifier.SymbolContractVerifier.extract_code_paths()`
+	# @used-by :meth:`SpecValidator.extract_declared_participants()`
+	@staticmethod
+	def extract_link_paths(text: str) -> list[str]:
+		found: list[str] = []
+		for raw in SpecValidator.__LINK6_BLOB_RE.findall(text or ''):
+			rel = raw.strip().replace('\\', '/').lstrip('./')
+			if rel and rel not in found:
+				found.append(rel)
+		return found
 	# @used-by :func:`agent_tools.arch.spec.extract_arch_specs()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__ancestor_slice_triggers()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__is_candidate()`
+	# @used-by :meth:`Df.Harness.Arch.SymbolContractVerifier.SymbolContractVerifier.verify()`
 	# @used-by :meth:`SpecValidator.validate()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_catalog_and_spec_validator_resolve_patterns_and_idiom_exceptions()`
 	@staticmethod
@@ -148,11 +168,14 @@ class SpecValidator:
 	# @used-by :func:`agent_tools.arch.spec.validate_arch_spec_markdown()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.evaluate_response()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_spec()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__build_package_payload()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.check_arch_policy()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_catalog_and_spec_validator_resolve_patterns_and_idiom_exceptions()`
+	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_01_spec_validator_and_preprepare_extract_link6_blob_paths()`
+	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_04_impact_manifest_builder_derives_deterministic_allowed_cross_imports()`
 	def validate(self, text: str, *, require_full_fields: bool=True) -> dict:
 		cat = Catalog.load() if None is self.__catalog else self.__catalog
 		specs = SpecValidator.extract_specs(text)

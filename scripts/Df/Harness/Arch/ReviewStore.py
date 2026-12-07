@@ -9,8 +9,6 @@ import json
 # 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
 # 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
 from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
-# 2026-12-07 "Add canonical finding signatures and delta-pinned audit clustering": https://github.com/dmitry-ai/harness/issues/572
-from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 from Df.Harness.Arch.Enforcement import Enforcement
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 # 2026-12-07 "Add Tier-0 static preflight and transitive impact manifest to arch-prepare": https://github.com/dmitry-ai/harness/issues/571
@@ -84,17 +82,20 @@ class ReviewStore:
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# 2026-12-07 "Add Tier-0 static preflight and transitive impact manifest to arch-prepare": https://github.com/dmitry-ai/harness/issues/571
 	# 2026-12-07 "Add canonical finding signatures and delta-pinned audit clustering": https://github.com/dmitry-ai/harness/issues/572
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
-	def __build_package_payload(kind: str, parent_id: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None, *, workspace_root: Path | None=None, spec_validation: dict[str, Any] | None=None, impact_manifest: dict[str, Any] | None=None, audit_clusters: list[list[str]] | None=None, delta_context: dict[str, Any] | None=None) -> dict[str, Any]:
+	def __build_package_payload(kind: str, parent_id: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None, *, workspace_root: Path | None=None, artifacts: dict[str, Any] | None=None, delta_context: dict[str, Any] | None=None) -> dict[str, Any]:
 		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo)
+		art = artifacts or {}
 		spec_src = spec_text if None is not spec_text else (response_text or '')
-		spec_res = spec_validation if None is not spec_validation else SpecValidator().validate(spec_src, require_full_fields='response' != kind)
-		unit_extra = {'arch_unit_hashes': ResponseUnitDigestSpecification.extract_units(response_text, workspace_root=workspace_root)['unit_hashes']} if 'response' == kind and None is not response_text else {}
-		impact_extra = {'impact_manifest': impact_manifest} if impact_manifest and impact_manifest.get('targets') else {}
-		cluster_extra = {'audit_clusters': audit_clusters} if audit_clusters and 1 < len(audit_clusters) else {}
-		delta_extra = {'delta_verify_context': delta_context} if delta_context else {}
-		return {'schema_version': 1, 'review_mode': 'falsifier', 'subject_kind': kind, 'subject_sha256': subj_sha, 'parent_id': parent_id, 'issue_url': issue_url, 'target_repo': target_repo, 'response_text': response_text, 'response_sha256': hashlib.sha256(response_text.encode('utf-8')).hexdigest() if None is not response_text else None, 'spec_text': spec_text, 'declared_participants': list(spec_res['participants']), 'spec_validation': spec_res, 'modules': modules, 'module_hashes': {k: v['sha256'] for k, v in modules.items()}, **unit_extra, **impact_extra, **cluster_extra, **delta_extra}
+		spec_res = art['spec_validation'] if 'spec_validation' in art else SpecValidator().validate(spec_src, require_full_fields='response' != kind)
+		extras = PrePrepareStaticGate.artifact_extras(kind, art)
+		if 'response' == kind and None is not response_text:
+			extras['arch_unit_hashes'] = ResponseUnitDigestSpecification.extract_units(response_text, workspace_root=workspace_root)['unit_hashes']
+		if delta_context:
+			extras['delta_verify_context'] = delta_context
+		return {'schema_version': 1, 'review_mode': 'falsifier', 'subject_kind': kind, 'subject_sha256': subj_sha, 'parent_id': parent_id, 'issue_url': issue_url, 'target_repo': target_repo, 'response_text': response_text, 'response_sha256': hashlib.sha256(response_text.encode('utf-8')).hexdigest() if None is not response_text else None, 'spec_text': spec_text, 'declared_participants': list(spec_res['participants']), 'spec_validation': spec_res, 'modules': modules, 'module_hashes': {k: v['sha256'] for k, v in modules.items()}, **extras}
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
@@ -364,6 +365,7 @@ class ReviewStore:
 	# 2026-12-07 "Add Tier-0 static preflight and transitive impact manifest to arch-prepare": https://github.com/dmitry-ai/harness/issues/571
 	# 2026-12-07 "Add canonical finding signatures and delta-pinned audit clustering": https://github.com/dmitry-ai/harness/issues/572
 	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :func:`agent_tools.arch.review_store.prepare_arch_package()`
 	# @used-by :func:`test_arch_finding_supersession.record()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare()`
@@ -400,25 +402,26 @@ class ReviewStore:
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_reprepare_preserves_dispatched_and_recorded_unless_superseded_by_cached()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_scope_key_and_pending_dispatched_isolation()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_terminal_recorded_and_cached_invariants_in_register_package()`
+	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_01_spec_validator_and_preprepare_extract_link6_blob_paths()`
+	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_04_impact_manifest_builder_derives_deterministic_allowed_cross_imports()`
+	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	@staticmethod
 	def prepare_package(root: Path, parent_id: str, *, kind: str, response_text: str | None=None, spec_text: str | None=None, repo: Path | None=None, files: list[str] | None=None, issue_url: str | None=None, platform: str | None=None, instance: str | None=None, backend: Path | None=None, delta_context: dict[str, Any] | None=None, compaction_count: int=0) -> dict[str, Any]:
 		if kind not in ReviewStore.__VALID_KINDS:
 			raise ValueError(f'Unsupported architecture review subject kind: {kind}')
 		ParentBindingSpecification.validate_if_present(root, parent_id, platform=platform, instance=instance, backend=backend, role='ARCH')
-		target_repo, modules = (ReviewStore.__normalize_repo(repo), ReviewStore.__collect_modules(repo, files))
-		spec_res = SpecValidator().validate(spec_text if None is not spec_text else (response_text or ''), require_full_fields='response' != kind)
-		impact_manifest = PrePrepareStaticGate.validate(kind, spec_text=spec_text, repo=repo, target_rels=list(modules), spec_validation=spec_res)
-		cluster_cands = DeltaPinnedAudit.select_cluster_candidates(modules, spec_res['participants'])
-		audit_clusters = DeltaPinnedAudit.partition_clusters(cluster_cands, dependency_order=impact_manifest.get('dependency_order') or ())
+		eff_repo = RepoReceiptSpecification.resolve_default_repo(root, repo, kind=kind)
+		target_repo, modules = (ReviewStore.__normalize_repo(eff_repo), ReviewStore.__collect_modules(eff_repo, files))
+		art = PrePrepareStaticGate.prepare_artifacts(kind, spec_text=spec_text, response_text=response_text, repo=eff_repo, modules=modules)
 		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo)
 		merged_idx, idx_roots = ReviewStore.__merged_index(root)
 		cached = ReviewStore.__is_cached(root, merged_idx, subj_sha, modules, issue_url=issue_url, target_repo=target_repo, kind=kind, response_text=response_text, parent_id=parent_id, roots=idx_roots)
-		chk, eff_delta = ReviewStore.__prepare_convergence_guard(root, kind=kind, parent_id=parent_id, issue_url=issue_url, target_repo=target_repo, repo=repo, modules=modules, participant_count=len(cluster_cands), cached=cached, compaction_count=compaction_count, delta_context=delta_context)
-		payload = ReviewStore.__build_package_payload(kind, parent_id, response_text, spec_text, modules, issue_url, target_repo=target_repo, workspace_root=Path(root).resolve(), spec_validation=spec_res, impact_manifest=impact_manifest, audit_clusters=audit_clusters, delta_context=eff_delta)
+		chk, eff_delta = ReviewStore.__prepare_convergence_guard(root, kind=kind, parent_id=parent_id, issue_url=issue_url, target_repo=target_repo, repo=eff_repo, modules=modules, participant_count=len(art['cluster_candidates']), cached=cached, compaction_count=compaction_count, delta_context=delta_context)
+		payload = ReviewStore.__build_package_payload(kind, parent_id, response_text, spec_text, modules, issue_url, target_repo=target_repo, workspace_root=Path(root).resolve(), artifacts=art, delta_context=eff_delta)
 		raw = json_data(payload)
 		pkg_sha = hashlib.sha256(raw).hexdigest()
 		pkg_rel, pkg_state = ReviewStore.__register_package_index(root, raw, pkg_sha, payload, cached, unblock=chk.get('unblock'))
-		return {'valid': True, 'package': pkg_rel, 'package_sha256': pkg_sha, 'subject_kind': kind, 'subject_sha256': subj_sha, 'cached_approval': cached, 'package_state': pkg_state, 'module_hashes': payload['module_hashes'], 'impact_manifest': impact_manifest, 'audit_clusters': audit_clusters, 'convergence': chk}
+		return {'valid': True, 'package': pkg_rel, 'package_sha256': pkg_sha, 'subject_kind': kind, 'subject_sha256': subj_sha, 'cached_approval': cached, 'package_state': pkg_state, 'module_hashes': payload['module_hashes'], 'impact_manifest': art['impact_manifest'], 'audit_clusters': art['audit_clusters'], 'convergence': chk}
 	# @used-by :func:`agent_tools.arch.review_store.read_arch_review_input()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_review_input()`
 	@staticmethod

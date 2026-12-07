@@ -2,6 +2,8 @@
 from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
+# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
+from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.ReviewStore import ReviewStore
 from agent_tools.cli_common import consume_scratch_input, load_operation_input, read_input_text
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
@@ -18,12 +20,14 @@ class ReviewCli:
 		resp_txt = read_input_text(args.response_file, encoding='utf-8') if args.response_file else None
 		return ReviewStore.inspect_status(args.project, repo=args.repo, response_text=resp_txt, issue_url=args.issue, parent_id=getattr(args, 'parent', None))
 	# 2026-12-05 "Allow child subagent parent binding in Antigravity ReviewProver": https://github.com/dmitry-ai/harness/issues/549
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :meth:`ReviewCli.register()`
 	@staticmethod
 	def __exec_arch_prepare(args) -> dict:
 		resp_bytes = load_operation_input(args, args.response_file) if args.response_file else None
 		spec_bytes = load_operation_input(args, args.spec_file) if args.spec_file else None
-		res = ReviewStore.prepare_package(args.project, args.parent, kind=args.kind, response_text=resp_bytes.decode('utf-8') if None is not resp_bytes else None, spec_text=spec_bytes.decode('utf-8') if None is not spec_bytes else None, repo=args.repo, files=args.file or None, issue_url=args.issue, platform=getattr(args, 'platform', None), instance=getattr(args, 'instance', None))
+		eff_repo = RepoReceiptSpecification.resolve_default_repo(args.project, args.repo, kind=args.kind)
+		res = ReviewStore.prepare_package(args.project, args.parent, kind=args.kind, response_text=resp_bytes.decode('utf-8') if None is not resp_bytes else None, spec_text=spec_bytes.decode('utf-8') if None is not spec_bytes else None, repo=eff_repo, files=args.file or None, issue_url=args.issue, platform=getattr(args, 'platform', None), instance=getattr(args, 'instance', None))
 		if None is not resp_bytes:
 			res = consume_scratch_input(args, args.response_file, resp_bytes, res)
 		if None is not spec_bytes:

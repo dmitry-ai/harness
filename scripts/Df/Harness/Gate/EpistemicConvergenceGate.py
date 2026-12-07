@@ -6,6 +6,8 @@ from typing import Any
 import json
 import re
 from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
+# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
+from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
 from Df.Harness.Arch.ReviewStore import ReviewStore
@@ -42,7 +44,8 @@ class EpistemicConvergenceGate:
 			if pending:
 				r = f"An arch-auditor package ({pending[0].get('package')}) is already DISPATCHED in this scope; record its verdict with arch-record-review or abort it with arch-abort-dispatch before running arch-prepare."
 			else:
-				repo_p = cmd_info.get('repo')
+				# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
+				repo_p = RepoReceiptSpecification.resolve_default_repo(root, cmd_info.get('repo'), kind=kind)
 				t_repo = repo_p.as_posix() if isinstance(repo_p, Path) else None
 				comp = EpistemicConvergenceGate.__compaction_count(root, payload)
 				chk = ConvergenceLedger.check_prepare_allowed(index, issue_url=cmd_info.get('issue_url'), kind=kind, parent_id=cid, target_repo=t_repo, repo=repo_p if isinstance(repo_p, Path) else None, participant_count=len(cmd_info.get('files') or ()), compaction_count=comp)
@@ -111,6 +114,7 @@ class EpistemicConvergenceGate:
 		return r
 	# @used-by :func:`agent_tools.gates.epistemic_convergence.check()`
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_06_gate_never_locks_writes_enforces_single_flight_and_zero_lite_ask()`
+	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	@staticmethod
 	def check(name: str, args: dict, payload: dict) -> str | None:
 		if 'run_command' == name:

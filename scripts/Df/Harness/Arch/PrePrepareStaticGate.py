@@ -5,12 +5,13 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 import ast
-import re
+from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 from Df.Harness.Arch.ImpactManifestBuilder import ImpactManifestBuilder
 from Df.Harness.Arch.SpecValidator import SpecValidator
+# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
+from Df.Harness.Arch.SymbolContractVerifier import SymbolContractVerifier
 class PrePrepareStaticGate:
-	__EMPTY_MANIFEST: dict[str, Any] = {'targets': [], 'direct_consumers': [], 'transitive_consumers': [], 'dependency_order': [], 'cycle_nodes': [], 'unmentioned_direct_consumers': [], 'breaking_symbol_changes': [], 'omitted_breaking_consumers': []}
-	__PY_TOKEN_RE = re.compile(r'`([^`\r\n]+\.py)`')
+	__EMPTY_MANIFEST: dict[str, Any] = {'targets': [], 'direct_consumers': [], 'transitive_consumers': [], 'dependency_order': [], 'cycle_nodes': [], 'unmentioned_direct_consumers': [], 'breaking_symbol_changes': [], 'omitted_breaking_consumers': [], 'allowed_cross_imports': []}
 	# @used-by :meth:`PrePrepareStaticGate.__filter_python_modules()`
 	@staticmethod
 	def __check_python_file(repo_p: Path, rel: str) -> tuple[str | None, bool]:
@@ -30,24 +31,25 @@ class PrePrepareStaticGate:
 					if [stem] != classes:
 						err = f'SINGLE_CLASS_MODULE_VIOLATION: {rel} must define exactly one top-level class named {stem}, found {classes}'
 		return (err, syntax_err)
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :meth:`PrePrepareStaticGate.check()`
 	@staticmethod
 	def __effective_targets(repo: Path | None, target_rels: Sequence[str], spec_text: str | None) -> list[str]:
 		found = {str(x).strip().replace('\\', '/').lstrip('./') for x in target_rels if str(x).strip()}
 		if (not found) and None is not repo and spec_text:
 			repo_p = Path(repo).resolve()
-			for raw in PrePrepareStaticGate.__PY_TOKEN_RE.findall(spec_text):
-				rel = raw.strip().replace('\\', '/').lstrip('./')
+			for rel in SymbolContractVerifier.extract_code_paths(spec_text):
 				if rel and (not rel.startswith(('tests/', '\ua616/', '\ua66e/'))) and (repo_p / rel).is_file():
 					found.add(rel)
 		return sorted(found)
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :meth:`PrePrepareStaticGate.check()`
 	@staticmethod
-	def __filter_impact_consumers(repo: Path | None, targets: list[str], spec_text: str | None, has_syntax_err: bool) -> tuple[list[str], dict[str, Any]]:
-		if has_syntax_err or None is repo or (not targets):
+	def __filter_impact_consumers(repo: Path | None, targets: list[str], spec_text: str | None, has_syntax_err: bool, *, declared_participants: Sequence[str]=()) -> tuple[list[str], dict[str, Any]]:
+		if has_syntax_err or None is repo or ((not targets) and (not declared_participants)):
 			r: tuple[list[str], dict[str, Any]] = ([], {k: list(v) for k, v in PrePrepareStaticGate.__EMPTY_MANIFEST.items()})
 		else:
-			manifest = ImpactManifestBuilder(repo).build(targets, spec_text=spec_text)
+			manifest = ImpactManifestBuilder(repo).build(targets, spec_text=spec_text, declared_participants=declared_participants)
 			omitted = manifest.get('omitted_breaking_consumers') or []
 			if omitted:
 				syms = ', '.join(sorted({f"{c['file']}:{c['symbol']}" for c in manifest.get('breaking_symbol_changes') or ()}))
@@ -86,17 +88,52 @@ class PrePrepareStaticGate:
 	def __requires_single_class(rel: str) -> bool:
 		parts = Path(rel).parts
 		return rel.startswith(('scripts/Df/Harness/', 'Df/Harness/')) and 'lib' not in parts and '__init__.py' != Path(rel).name
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__build_package_payload()`
+	@staticmethod
+	def artifact_extras(kind: str, artifacts: dict[str, Any] | None) -> dict[str, Any]:
+		art = artifacts or {}
+		out: dict[str, Any] = {}
+		manifest = art.get('impact_manifest')
+		if manifest and manifest.get('targets'):
+			out['impact_manifest'] = manifest
+		clusters = art.get('audit_clusters')
+		if clusters and 1 < len(clusters):
+			out['audit_clusters'] = clusters
+		allowed = art.get('allowed_cross_imports') or ()
+		if 'design' == kind and allowed:
+			out['allowed_cross_imports'] = list(allowed)
+		return out
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :meth:`PrePrepareStaticGate.validate()`
+	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_01_spec_validator_and_preprepare_extract_link6_blob_paths()`
+	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_02_symbol_contract_verifier_catches_missing_readonly_member_and_planned_multiclass()`
+	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_03_symbol_contract_verifier_catches_xref_builtin_method_collision()`
 	@staticmethod
 	def check(kind: str, *, spec_text: str | None=None, repo: Path | None=None, target_rels: Sequence[str]=(), spec_validation: dict[str, Any] | None=None) -> dict[str, Any]:
-		violations = PrePrepareStaticGate.__filter_spec(kind, spec_text, spec_validation)
+		eff_spec = spec_validation if None is not spec_validation else (SpecValidator().validate(spec_text or '', require_full_fields=True) if 'design' == kind or ('code_diff' == kind and None is not spec_text) else None)
+		violations = PrePrepareStaticGate.__filter_spec(kind, spec_text, eff_spec)
 		targets = PrePrepareStaticGate.__effective_targets(repo, target_rels, spec_text)
 		mod_errs, has_syntax = PrePrepareStaticGate.__filter_python_modules(repo, targets)
 		violations.extend(mod_errs)
-		imp_errs, manifest = PrePrepareStaticGate.__filter_impact_consumers(repo, targets, spec_text, has_syntax)
+		if not has_syntax:
+			violations.extend(SymbolContractVerifier.verify(repo, spec_text, spec_validation=eff_spec, kind=kind))
+		declared = list((eff_spec or {}).get('participants') or ())
+		imp_errs, manifest = PrePrepareStaticGate.__filter_impact_consumers(repo, targets, spec_text, has_syntax, declared_participants=declared)
 		violations.extend(imp_errs)
 		return {'valid': not violations, 'violations': violations, 'impact_manifest': manifest}
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
+	@staticmethod
+	def prepare_artifacts(kind: str, *, spec_text: str | None, response_text: str | None, repo: Path | None, modules: dict[str, dict[str, Any]]) -> dict[str, Any]:
+		spec_src = spec_text if None is not spec_text else (response_text or '')
+		spec_res = SpecValidator().validate(spec_src, require_full_fields='response' != kind)
+		impact_manifest = PrePrepareStaticGate.validate(kind, spec_text=spec_text, repo=repo, target_rels=list(modules), spec_validation=spec_res)
+		cluster_cands = DeltaPinnedAudit.select_cluster_candidates(modules, spec_res['participants'])
+		audit_clusters = DeltaPinnedAudit.partition_clusters(cluster_cands, dependency_order=impact_manifest.get('dependency_order') or ())
+		allowed_imports = list(impact_manifest.get('allowed_cross_imports') or ())
+		return {'spec_validation': spec_res, 'impact_manifest': impact_manifest, 'allowed_cross_imports': allowed_imports, 'cluster_candidates': cluster_cands, 'audit_clusters': audit_clusters}
+	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`
 	@staticmethod
 	def validate(kind: str, *, spec_text: str | None=None, repo: Path | None=None, target_rels: Sequence[str]=(), spec_validation: dict[str, Any] | None=None) -> dict[str, Any]:
 		res = PrePrepareStaticGate.check(kind, spec_text=spec_text, repo=repo, target_rels=target_rels, spec_validation=spec_validation)

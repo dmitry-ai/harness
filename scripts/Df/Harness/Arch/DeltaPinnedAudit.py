@@ -72,7 +72,7 @@ class DeltaPinnedAudit:
 		pattern_blocking = any((isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in DeltaPinnedAudit.__BLOCKING_SEVERITIES and f.get('violation_class') in DeltaPinnedAudit.__PATTERN_VIOLATION_CLASSES for f in findings))
 		eligible = 'needs_changes' == verdict.get('result') and all_grounded and all_verified and 0 == high_risk and (not pattern_blocking)
 		return {'eligible': eligible, 'mode': 'DELTA_VERIFY' if eligible else 'FULL_AUDIT', 'base_approved_sha256': package_sha256 if eligible else None, 'ungrounded_count': ungrounded, 'pattern_washing_count': washing, 'high_risk_count': high_risk, 'participants_verified': all_verified}
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_02_partition_clusters_filters_non_paths_and_balances_boundaries()`
 	@staticmethod
 	def partition_clusters(items: Sequence[str], dependency_order: Sequence[str]=(), *, max_direct: int=8, max_cluster: int=6) -> list[list[str]]:
@@ -96,7 +96,7 @@ class DeltaPinnedAudit:
 				pos += size
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__compute_convergence_metrics()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`
 	@staticmethod
 	def select_cluster_candidates(modules: Mapping[str, Any], declared_participants: Sequence[str]) -> list[str]:
 		if modules:

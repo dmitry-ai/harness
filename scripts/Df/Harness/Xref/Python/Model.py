@@ -176,6 +176,7 @@ class Model:
 					local = alias.asname or alias.name
 					out[local] = f'{base}.{alias.name}' if base else alias.name
 	# @used-by :func:`agent_tools.xref.python_model.discover_python_files()`
+	# @used-by :meth:`Df.Harness.Arch.SymbolContractVerifier.SymbolContractVerifier.__scan_probe_candidates()`
 	# @used-by :meth:`Model.build_repo_index()`
 	@staticmethod
 	def discover_files(repo_root: Path, *, overrides_map: dict[str, str] | None=None) -> list[tuple[str, str, str]]:
@@ -219,6 +220,8 @@ class Model:
 			r = ''
 		return r
 	# @used-by :func:`agent_tools.xref.python_model.index_python_file()`
+	# @used-by :meth:`Df.Harness.Arch.SymbolContractVerifier.SymbolContractVerifier.__build_mini_index()`
+	# @used-by :meth:`Df.Harness.Arch.SymbolContractVerifier.SymbolContractVerifier.__has_existing_method_def()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_file_local()`
 	# @used-by :meth:`Model.build_repo_index()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_tdd_and_xref_classes()`
@@ -235,6 +238,7 @@ class Model:
 			r = {'aliases': aliases, 'classes': classes, 'defs': defs, 'imports': imports, 'is_pkg': is_pkg, 'lines': lines, 'module': module_name, 'rel_path': rel_posix, 'source': source or '', 'syntax_error': None, 'top_names': top_names, 'tree': tree}
 		return r
 	# @used-by :func:`agent_tools.xref.python_model.module_name_for_rel()`
+	# @used-by :meth:`Df.Harness.Arch.SymbolContractVerifier.SymbolContractVerifier.__probe_method_collision()`
 	# @used-by :meth:`Model.discover_files()`
 	@staticmethod
 	def module_name_for_rel(rel_posix: str, source_roots: tuple[str, ...]) -> str:
