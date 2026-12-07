@@ -18,6 +18,7 @@ from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 # @used-by :meth:`GenealogyAndResponseProxyScopingTests.test_01_completion_reports_russian_past_and_readonly_m_do_not_self_lock()`
 # @used-by :meth:`GenealogyAndResponseProxyScopingTests.test_02_per_section_genealogy_maintains_producer_consumer_parity_with_digest()`
 # @used-by :meth:`GenealogyAndResponseProxyScopingTests.test_03_lazy_open_issue_loading_empty_subsystems_and_o1_untruncated_siblings()`
+# @used-by :meth:`GenealogyAndResponseProxyScopingTests.test_05_interrogative_readonly_checks_and_single_issue_cache_load()`
 def _write_issue_ev(ws: Path, num: int, title: str, *, state: str='open', body: str='', labels: tuple[str, ...]=('bug',)) -> None:
 	ev_dir = ws / '\ua616/KB/Evidence/GitHub/dmitry-ai__harness'
 	ev_dir.mkdir(parents=True, exist_ok=True)
@@ -26,6 +27,7 @@ def _write_issue_ev(ws: Path, num: int, title: str, *, state: str='open', body: 
 # @used-by :meth:`GenealogyAndResponseProxyScopingTests.test_01_completion_reports_russian_past_and_readonly_m_do_not_self_lock()`
 # @used-by :meth:`GenealogyAndResponseProxyScopingTests.test_02_per_section_genealogy_maintains_producer_consumer_parity_with_digest()`
 # @used-by :meth:`GenealogyAndResponseProxyScopingTests.test_03_lazy_open_issue_loading_empty_subsystems_and_o1_untruncated_siblings()`
+# @used-by :meth:`GenealogyAndResponseProxyScopingTests.test_05_interrogative_readonly_checks_and_single_issue_cache_load()`
 def _write_py(root: Path, rel: str, text: str) -> Path:
 	p = root / rel
 	p.parent.mkdir(parents=True, exist_ok=True)
@@ -125,5 +127,28 @@ class GenealogyAndResponseProxyScopingTests(unittest.TestCase):
 			self.assertFalse(DesignProxyEvaluator.response_unit_satisfied_by_design(bad_unit, index, 'parent-1', (ws,), workspace_root=ws))
 			self.assertFalse(MarkdownArchProposalSpecification().is_affirmative_code_fix('1. **M-1:** Исправлен парсер в `scripts/Df/Harness/Arch/TriggerClassifier.py`.'))
 			self.assertTrue(MarkdownArchProposalSpecification().is_affirmative_code_fix('### M-1: Patch regex in `scripts/Df/Harness/Arch/TriggerClassifier.py`.'))
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def test_05_interrogative_readonly_checks_and_single_issue_cache_load(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			ws = Path(td)
+			_write_issue_ev(ws, 920, 'Fix parser crash', state='closed')
+			_write_issue_ev(ws, 921, 'Fix regex error', state='closed')
+			_write_issue_ev(ws, 922, 'Fix cli bug', state='open', body='scripts/Df/Harness/Cli/One.py')
+			_write_py(ws, 'scripts/Df/Harness/Arch/RepeatTarget.py', '# 2026-12-07 "Fix parser crash": https://github.com/dmitry-ai/harness/issues/920\n# 2026-12-07 "Fix regex error": https://github.com/dmitry-ai/harness/issues/921\nclass RepeatTarget:\n\tpass\n')
+			for md in (
+				'### M-1: Check whether it fixes parser in `scripts/Df/Harness/Arch/RepeatTarget.py`.\n',
+				'### M-1: Проверить, исправляет ли парсер в `scripts/Df/Harness/Arch/RepeatTarget.py` ошибку.\n',
+			):
+				res = TriggerClassifier.classify_markdown(md, workspace_root=ws)
+				self.assertFalse(res['triggered'], md)
+				self.assertFalse(res['regression_escalated'], md)
+			multi_m = '### M-1: Patch regex in `scripts/Df/Harness/Cli/A.py`.\n### M-2: Patch parser in `scripts/Df/Harness/Cli/B.py`.\n### M-3: Patch filter in `scripts/Df/Harness/Cli/C.py`.\n'
+			orig_load = RegressionGenealogySpecification._RegressionGenealogySpecification__load_open_defect_issues
+			with patch.object(RegressionGenealogySpecification, '_RegressionGenealogySpecification__load_open_defect_issues', side_effect=orig_load) as spy:
+				TriggerClassifier.classify_markdown(multi_m, workspace_root=ws)
+			self.assertEqual(1, spy.call_count)
+			res_iss = TriggerClassifier.classify_markdown('Patch `scripts/Df/Harness/Arch/RepeatTarget.py`.\n', is_issue=True, workspace_root=ws)
+			self.assertTrue(res_iss['triggered'] and res_iss['regression_escalated'])
 if '__main__' == __name__:
 	unittest.main()

@@ -180,25 +180,6 @@ class TriggerClassifier:
 	def __is_new_structural_module(old_text: str | None, new_sym: dict) -> bool:
 		pub_funcs = [f for f in new_sym['functions'] if not f.startswith('_')]
 		return None is old_text and (TriggerClassifier.__MIN_NEW_MODULE_SLOC <= new_sym['sloc'] or bool(new_sym['classes']) or 2 <= len(pub_funcs))
-	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
-	# @used-by :meth:`TriggerClassifier.classify_markdown()`
-	@staticmethod
-	def __classify_markdown_sections(prose: str, arch_sections: list[str], m_sections: list[str], arch_hits: list[str], all_hits: list[str], *, has_flag: bool, is_issue: bool, is_parent_issue: bool, workspace_root: Path | None) -> tuple[list[str], bool, bool]:
-		if is_issue or has_flag:
-			reg_esc, reg_reasons = TriggerClassifier.__eval_markdown_genealogy(prose, workspace_root)
-			m_trig, m_sig = MarkdownArchProposalSpecification.evaluate_sections(m_sections, TriggerClassifier.__scan_signals, is_issue=is_issue, regression_escalated=reg_esc)
-			base_reasons = TriggerClassifier.__collect_markdown_reasons(prose, has_flag, arch_hits, m_trig, all_hits, is_parent_issue)
-			eff_esc = bool(reg_esc and (base_reasons or is_issue))
-			reasons = [*base_reasons, *(reg_reasons if eff_esc else ())]
-			significant = has_flag or eff_esc or (2 <= len(arch_hits)) or m_sig or (is_issue and bool(reasons))
-		else:
-			arch_esc, m_flags, reg_reasons = TriggerClassifier.__eval_non_issue_genealogy(arch_sections, m_sections, workspace_root)
-			m_trig, m_sig = MarkdownArchProposalSpecification.evaluate_sections(m_sections, TriggerClassifier.__scan_signals, is_issue=False, regression_escalated_sections=m_flags)
-			base_reasons = TriggerClassifier.__collect_markdown_reasons(prose, has_flag, arch_hits, m_trig, all_hits, is_parent_issue)
-			eff_esc = bool(arch_esc or any(m_flags))
-			reasons = [*base_reasons, *(reg_reasons if eff_esc else ())]
-			significant = (2 <= len(arch_hits)) or arch_esc or m_sig
-		return (reasons, significant, eff_esc)
 	# @used-by :meth:`TriggerClassifier.__collect_code_trigger_reasons()`
 	# @used-by :meth:`TriggerClassifier.classify_code_change()`
 	@staticmethod
@@ -278,6 +259,7 @@ class TriggerClassifier:
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_structure_visitor_and_trigger_classifier_detect_df_cross_imports()`
 	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_01_completion_reports_russian_past_and_readonly_m_do_not_self_lock()`
 	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_02_per_section_genealogy_maintains_producer_consumer_parity_with_digest()`
+	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_05_interrogative_readonly_checks_and_single_issue_cache_load()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_host_os_audit_does_not_trigger_arch_or_turn_auditor_while_real_repo_defects_still_do()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_trigger_classifier_code_file_prefix_and_uri_matrix()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_trigger_classifier_preserves_signals_for_headingless_slices_and_non_m_subsections()`
@@ -301,25 +283,6 @@ class TriggerClassifier:
 		all_hits = TriggerClassifier.__scan_signals(prose)
 		reasons, significant, eff_esc = TriggerClassifier.__classify_markdown_sections(prose, arch_sections, m_sections, arch_hits, all_hits, has_flag=has_flag, is_issue=is_issue, is_parent_issue=is_parent_issue, workspace_root=workspace_root)
 		return {'triggered': bool(reasons), 'significant': bool(reasons and significant), 'reasons': reasons, 'signals': all_hits, 'regression_escalated': eff_esc}
-	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
-	# @used-by :meth:`TriggerClassifier.classify_markdown()`
-	@staticmethod
-	def __classify_markdown_sections(prose: str, arch_sections: list[str], m_sections: list[str], arch_hits: list[str], all_hits: list[str], *, has_flag: bool, is_issue: bool, is_parent_issue: bool, workspace_root: Path | None) -> tuple[list[str], bool, bool]:
-		if is_issue or has_flag:
-			reg_esc, reg_reasons = TriggerClassifier.__eval_markdown_genealogy(prose, workspace_root)
-			m_trig, m_sig = MarkdownArchProposalSpecification.evaluate_sections(m_sections, TriggerClassifier.__scan_signals, is_issue=is_issue, regression_escalated=reg_esc)
-			base_reasons = TriggerClassifier.__collect_markdown_reasons(prose, has_flag, arch_hits, m_trig, all_hits, is_parent_issue)
-			eff_esc = bool(reg_esc and (base_reasons or is_issue))
-			reasons = [*base_reasons, *(reg_reasons if eff_esc else ())]
-			significant = has_flag or eff_esc or (2 <= len(arch_hits)) or m_sig or (is_issue and bool(reasons))
-		else:
-			arch_esc, m_flags, reg_reasons = TriggerClassifier.__eval_non_issue_genealogy(arch_sections, m_sections, workspace_root)
-			m_trig, m_sig = MarkdownArchProposalSpecification.evaluate_sections(m_sections, TriggerClassifier.__scan_signals, is_issue=False, regression_escalated_sections=m_flags)
-			base_reasons = TriggerClassifier.__collect_markdown_reasons(prose, has_flag, arch_hits, m_trig, all_hits, is_parent_issue)
-			eff_esc = bool(arch_esc or any(m_flags))
-			reasons = [*base_reasons, *(reg_reasons if eff_esc else ())]
-			significant = (2 <= len(arch_hits)) or arch_esc or m_sig
-		return (reasons, significant, eff_esc)
 	# @used-by :func:`agent_tools.arch.triggers.extract_code_symbols()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.verify_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`
