@@ -87,6 +87,8 @@ class TestTddReceiptsAndCommandConsumers(unittest.TestCase):
 		self.assertFalse(hook_verif_ops.dfh_is_shadow_replay_cmd('echo "harness.py shadow-replay"'))
 		argv = shadow_command._build_command_argv('python harness.py answer-check "{project}"', Path('P'), None)
 		self.assertEqual('answer-check', argv[2])
+		argv_unq = shadow_command._build_command_argv('rename-project {project} --domain example.com', Path('P'), None)
+		self.assertEqual(['rename-project', 'P', '--domain', 'example.com'], argv_unq[2:])
 		from Df.Harness.Experiment.PreregistrationAuditor import PreregistrationAuditor
 		self.assertTrue(any(('prepare-experiment' in c for c in PreregistrationAuditor._PreregistrationAuditor__extract_plan_cmds({'code': 'await tools.exec_command({cmd:"python upwork_project.py prepare-experiment --spec p.json"});'}))))
 	# @used-by :mod:`unittest`

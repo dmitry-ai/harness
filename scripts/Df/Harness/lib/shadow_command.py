@@ -21,7 +21,7 @@ NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_shadow_clone_and_command_ops()`
 # @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_git_experiment_doc5_timesheet_and_shadow_consumers()`
 def _build_command_argv(command_spec: str, shadow_project: Path, shadow_launcher: Path | None) -> list[str]:
-	tokens = [t.value for t in ShellLexer(command_spec).tokenize() if 'word' == t.kind]
+	tokens = [t.raw if 'scriptblock' == t.kind else t.value for t in ShellLexer(command_spec).tokenize() if t.kind in ('scriptblock', 'word')]
 	if tokens and Path(tokens[0]).name.lower() in ('python', 'python.exe', 'python3', 'py'):
 		tokens = tokens[1:]
 	if tokens and 'harness.py' == Path(tokens[0]).name.lower():
