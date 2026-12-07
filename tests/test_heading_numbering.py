@@ -161,5 +161,14 @@ class HeadingNumberingTests(unittest.TestCase):
 		hyps, mets = dfh_parse_explicit_items('### 2.1. H-1-1. Cause ###\nEvidence.  \n#### 1.5.1. M-1-1. Fix ####\nPlan.  \n')
 		self.assertEqual('2.1. H-1-1. Cause', hyps[0][0])
 		self.assertEqual('1.5.1. M-1-1. Fix', mets[0][0])
+	# @used-by :mod:`unittest`
+	def test_08_response_unit_digest_completed_work_proposal_markers(self) -> None:
+		from Df.Harness.Arch.ResponseUnitDigestSpecification import ResponseUnitDigestSpecification
+		done_prop = '# 1. \u0427\u0442\u043e \u0441\u0434\u0435\u043b\u0430\u043d\u043e\n## 1.1. M-1-1. Refactor `scripts/Df/Harness/Gate/AnswerChecksGate.py` class `AnswerChecksGate` in `ANSWER_GATES`\nImplement `scripts/Df/Harness/Grounding/HeadingNumberingSpecification.py` in `ANSWER_GATES` and `STOP_GATES`.  \n'
+		u_prop = ResponseUnitDigestSpecification.extract_units(done_prop)['unit_details']
+		self.assertTrue(any(('completed_work' == u['section_origin'] and u['has_proposal_markers'] for u in u_prop)), u_prop)
+		done_plain = '# 1. \u0427\u0442\u043e \u0441\u0434\u0435\u043b\u0430\u043d\u043e\n## 1.1. Summary\n- Pattern: `Specification`\n- Category: `Behavioral`\n- Intent: Validate headings.\n- Participants: `HeadingNumberingSpecification`\n- Collaboration: Evaluates parsed heading trees.\n- Consequences: Rejects unnumbered sections.\n'
+		u_plain = ResponseUnitDigestSpecification.extract_units(done_plain)['unit_details']
+		self.assertTrue(any(('completed_work' == u['section_origin'] and not u['has_proposal_markers'] for u in u_plain)), u_plain)
 if '__main__' == __name__:
 	unittest.main()
