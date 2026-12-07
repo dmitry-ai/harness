@@ -87,6 +87,11 @@ def _enqueue_bfs_seeds(seeds, visited: set, queued_pairs: set) -> list:
 			queued_pairs.add((seed_cid, seed_parent))
 			queue.append((seed_cid, 1, seed_hint, seed_parent))
 	return queue
+# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+# @used-by :func:`_track_turn_steps()`
+def _extract_shell_cmd(name: str, raw_args, scan_text: str) -> str:
+	args = raw_args if isinstance(raw_args, dict) else dfh_parse_tool_args(raw_args)
+	return str(args.get('CommandLine') or '') if name.endswith('run_command') else str(args.get('cmd') or args.get('command') or scan_text)
 # @used-by :func:`dfh_summarize_token_records()`
 def _format_token_counts(known, unavailable) -> dict:
 	return {field: {'known_sum': known[field], 'unreported_records': unavailable[field], 'complete_total': None if unavailable[field] else known[field]} for field in _TOKEN_FIELDS}
@@ -201,7 +206,8 @@ def _track_other_subagent(step_idx, name: str, scan_text: str, is_shell: bool, i
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :func:`dfh_record_normalized_tool_effects()`
 def _track_turn_steps(step_idx, name: str, raw_args, scan_text: str, shell_cmd: str, target_path: str, patch_list: list[str], is_shell: bool, is_file_tool: bool, is_write_tool: bool, acc: dict, transcript_tokens) -> None:
-	shell_kb, shell_svc, is_prep, is_rec = _classify_shell_tracking(shell_cmd or scan_text) if is_shell else (False, False, False, False)
+	eff_cmd = _extract_shell_cmd(name, raw_args, scan_text) if is_shell else ''
+	shell_kb, shell_svc, is_prep, is_rec = _classify_shell_tracking(eff_cmd) if is_shell else (False, False, False, False)
 	if is_shell and 'answer_prepared_in_segment' in acc and is_prep:
 		acc['answer_prepared_in_segment'] = True
 	t_tokens = ('transcript_full.jsonl', 'transcript.jsonl') + tuple(transcript_tokens or ())

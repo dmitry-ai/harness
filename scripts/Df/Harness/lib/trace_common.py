@@ -147,6 +147,7 @@ def dfh_open_readonly_sqlite(db_path, *, guard=None, query_only: bool=False, row
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_extract_codex_target_subagents()`
 # @used-by :func:`Df.Harness.lib.completion_child_trace._handle_child_call_item()`
 # @used-by :func:`Df.Harness.lib.completion_child_trace._process_tool_calls_row()`
+# @used-by :func:`Df.Harness.lib.trace_effects._extract_shell_cmd()`
 # @used-by :func:`Df.Harness.lib.trace_effects.dfh_record_normalized_tool_effects()`
 # @used-by :func:`Df.Harness.lib.trace_review._ag_calls_from_row()`
 # @used-by :func:`Df.Harness.lib.trace_review._codex_calls_from_row()`

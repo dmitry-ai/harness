@@ -9,6 +9,7 @@ from Df.Harness.Command.ShellToken import ShellToken
 from Df.Harness.Command.WrapperUnwrapper import WrapperUnwrapper
 # 2026-12-07 "Implement Df.Harness.Command dialect shell lexer and CPython CLI parser": https://github.com/dmitry-ai/harness/issues/564
 class CommandParser:
+	__BLOCK_KEYWORDS = frozenset({'%', 'catch', 'do', 'else', 'elseif', 'finally', 'foreach', 'foreach-object', 'if', 'switch', 'try', 'while'})
 	__DF_ISSUE_ACTIONS = frozenset({'batch-close', 'batch-create', 'close', 'comment', 'create', 'edit', 'fetch'})
 	__HARNESS_TOOLS = {'df_github_issue.py': 'df_github_issue', 'harness.py': 'harness', 'upwork_project.py': 'upwork_project', 'validate_links.py': 'validate_links'}
 	__LOOP_KEYWORDS = frozenset({'%', 'foreach', 'foreach-object'})
@@ -41,16 +42,18 @@ class CommandParser:
 			elif 'word' == tok.kind and tok.value in ('-c', '-e') and idx + 1 < len(tokens) and 'word' == tokens[idx + 1].kind:
 				spans.append(tokens[idx + 1].span)
 		return spans
+	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :meth:`CommandParser.__parse_tokens()`
 	@staticmethod
-	def __extract_loop_bodies(seg: list[ShellToken]) -> list[str]:
+	def __extract_block_bodies(seg: list[ShellToken]) -> tuple[list[str], bool]:
 		bodies: list[str] = []
-		has_kw = any(('word' == t.kind and t.value.lower() in CommandParser.__LOOP_KEYWORDS for t in seg))
-		if has_kw:
+		low_words = {t.value.lower() for t in seg if 'word' == t.kind}
+		is_loop = bool(low_words & CommandParser.__LOOP_KEYWORDS)
+		if is_loop or bool(low_words & CommandParser.__BLOCK_KEYWORDS):
 			for tok in seg:
 				if 'scriptblock' == tok.kind and tok.value.strip():
 					bodies.append(tok.value)
-		return bodies
+		return (bodies, is_loop)
 	# @used-by :meth:`CommandParser.__parse_segment()`
 	@staticmethod
 	def __partition_redirects(tokens: list[ShellToken]) -> tuple[list[ShellToken], list[tuple[str, str]], bool]:
@@ -86,10 +89,10 @@ class CommandParser:
 	def __parse_tokens(cls, raw_cmd: str, resolver: LocalBindingResolver, *, is_loop: bool) -> list[ParsedInvocation]:
 		out: list[ParsedInvocation] = []
 		for seg in ShellLexer(raw_cmd).split_token_segments():
-			bodies = cls.__extract_loop_bodies(seg)
+			bodies, seg_loop = cls.__extract_block_bodies(seg)
 			if bodies:
 				for body in bodies:
-					out.extend(cls.__parse_tokens(body, resolver, is_loop=True))
+					out.extend(cls.__parse_tokens(body, resolver, is_loop=is_loop or seg_loop))
 			else:
 				inv = cls.__parse_segment(raw_cmd, seg, resolver, is_loop=is_loop)
 				if None is not inv:

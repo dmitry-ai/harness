@@ -14,16 +14,36 @@ class ShellInspector:
 	__HTTP_CODE_HINTS = ('httpx.client', 'httpx.get', 'httpx.post', 'invoke-restmethod', 'invoke-webrequest', 'requests.get', 'requests.head', 'requests.post', 'requests.request', 'requests.session', 'urllib.request', 'urlopen(')
 	__HTTP_EXES = frozenset({'curl', 'invoke-restmethod', 'invoke-webrequest', 'irm', 'iwr', 'wget'})
 	__LOCAL_HOSTS = frozenset({'127.0.0.1', '[::1]', 'localhost'})
+	# @used-by :meth:`ShellInspector.__has_adhoc_http_client()`
+	# @used-by :meth:`ShellInspector.unpersisted_http_fetch_commands()`
+	@staticmethod
+	def __candidate_cmds(text: str) -> list[str]:
+		cands = [text]
+		if 'exec_command' in text:
+			pos = 0
+			while pos < len(text):
+				q_idx = min((i for i in (text.find('"', pos), text.find("'", pos), text.find('`', pos)) if -1 != i), default=-1)
+				if -1 == q_idx:
+					break
+				end = text.find(text[q_idx], q_idx + 1)
+				if -1 == end:
+					break
+				cands.append(text[q_idx + 1:end])
+				pos = end + 1
+		return cands
 	# @used-by :meth:`ShellInspector.unpersisted_http_fetch_commands()`
 	@staticmethod
 	def __has_adhoc_http_client(text: str) -> bool:
 		r = False
-		for inv in CommandParser.parse_all(text):
-			if inv.executable in ShellInspector.__HTTP_EXES and (bool(inv.args) or inv.executable.startswith('invoke-')):
-				r = True
-				break
-			if inv.is_python and 'inline_code' == inv.python_target_kind and any((h in inv.python_target.lower() for h in ShellInspector.__HTTP_CODE_HINTS)):
-				r = True
+		for cand in ShellInspector.__candidate_cmds(text):
+			for inv in CommandParser.parse_all(cand):
+				if inv.executable in ShellInspector.__HTTP_EXES and (bool(inv.args) or inv.executable.startswith('invoke-')):
+					r = True
+					break
+				if inv.is_python and 'inline_code' == inv.python_target_kind and any((h in inv.python_target.lower() for h in ShellInspector.__HTTP_CODE_HINTS)):
+					r = True
+					break
+			if r:
 				break
 		if not r:
 			low = text.lower()
@@ -87,7 +107,7 @@ class ShellInspector:
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_git_experiment_doc5_timesheet_and_shadow_consumers()`
 	def unpersisted_http_fetch_commands(self, text: str) -> list[str]:
 		r = list(self.prohibited_cdp_bypass_commands(text))
-		if isinstance(text, str) and text.strip() and (not CommandParser.is_sanctioned_runner(text)) and ShellInspector.__has_external_url(text) and ShellInspector.__has_adhoc_http_client(text):
+		if isinstance(text, str) and text.strip() and (not any((CommandParser.is_sanctioned_runner(c) for c in ShellInspector.__candidate_cmds(text)))) and ShellInspector.__has_external_url(text) and ShellInspector.__has_adhoc_http_client(text):
 			snippet = ' '.join(text.strip().split())[:240]
 			if snippet not in r:
 				r.append(snippet)

@@ -56,15 +56,27 @@ class PreregistrationAuditor:
 			if not commits or not actions or (not any((c.get('output_step', -1) < min((e.get('step', -1) for e in actions)) for c in commits))):
 				issues.append('Native plan commitment receipt must precede the actual native observations/actions; a backdated file alone is not preregistration')
 	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+	# @used-by :meth:`PreregistrationAuditor.__is_plan_commit()`
+	@staticmethod
+	def __extract_plan_cmds(raw_args) -> list[str]:
+		cands: list[str] = []
+		if isinstance(raw_args, dict):
+			cands.extend((raw_args[k] for k in ('CommandLine', 'cmd', 'command') if isinstance(raw_args.get(k), str) and raw_args[k].strip()))
+			code = raw_args.get('code')
+			if isinstance(code, str) and code.strip():
+				cands.append(code)
+				cands.extend(PreregistrationAuditor.__quoted_substrings(code))
+		elif isinstance(raw_args, str) and raw_args.strip():
+			cands.append(raw_args)
+		return cands
+	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :meth:`PreregistrationAuditor.__check_timing()`
 	def __is_plan_commit(self, event: dict) -> bool:
 		if True is not event.get('successful'):
 			r = False
 		else:
-			raw_args = event.get('arguments')
-			cmd = raw_args.get('CommandLine') or raw_args.get('cmd') or raw_args.get('command') or '' if isinstance(raw_args, dict) else str(raw_args or '')
-			hit = CommandParser.classify_harness_tool(str(cmd))
-			if None is hit or hit[0] not in ('harness', 'upwork_project') or 'prepare-experiment' != hit[1]:
+			is_prep = any((None is not (hit := CommandParser.classify_harness_tool(c)) and hit[0] in ('harness', 'upwork_project') and 'prepare-experiment' == hit[1] for c in PreregistrationAuditor.__extract_plan_cmds(event.get('arguments'))))
+			if not is_prep:
 				r = False
 			else:
 				from agent_tools.path_registry import same_project_root
@@ -83,6 +95,21 @@ class PreregistrationAuditor:
 		except (OSError, KeyError, ValueError, TypeError):
 			early = ['Run needs a valid immutable plan committed before observations']
 		return (plan, early)
+	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+	# @used-by :meth:`PreregistrationAuditor.__extract_plan_cmds()`
+	@staticmethod
+	def __quoted_substrings(code: str) -> list[str]:
+		out, pos = ([], 0)
+		while pos < len(code):
+			q_idx = min((i for i in (code.find('"', pos), code.find("'", pos), code.find('`', pos)) if -1 != i), default=-1)
+			if -1 == q_idx:
+				break
+			end = code.find(code[q_idx], q_idx + 1)
+			if -1 == end:
+				break
+			out.append(code[q_idx + 1:end])
+			pos = end + 1
+		return out
 	# @used-by :meth:`Df.Harness.Experiment.PlanStore.PlanStore.preregistration_issues()`
 	# @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.load_run()`
 	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__audit_run()`
