@@ -13,6 +13,7 @@ class CdpBypassAudit:
 	__PROFILE_ASSETS = ('devtoolsactiveport', 'local state', '/cookies', '/login data', '/web data')
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_cdp_bypass_commands()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 	def __init__(self, text: str, *, config=None) -> None:
 		self.__text = text
 		self.__config = config
@@ -115,6 +116,7 @@ class CdpBypassAudit:
 		return r
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_cdp_bypass_commands()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 	def detect(self) -> list[str]:
 		r: list[str] = []
 		if isinstance(self.__text, str) and self.__text.strip():

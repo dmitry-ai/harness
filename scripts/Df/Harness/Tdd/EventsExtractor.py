@@ -290,6 +290,7 @@ class EventsExtractor:
 		return r
 	# @used-by :func:`agent_tools.tdd.events._is_git_commit_command()`
 	# @used-by :meth:`EventsExtractor.build_command_event()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
 	@staticmethod
 	def is_git_commit_command(cmd: str, *, cwd: Path | None=None) -> tuple[bool, Path | None]:
 		r: tuple[bool, Path | None] = (False, None)

@@ -97,6 +97,7 @@ def _record_child_step_ts(row: dict, step_idx: int, seg: dict) -> None:
 # @used-by :func:`Df.Harness.lib.completion_commands._load_check_context()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_child_trace_and_turn_routing()`
+# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
 def dfh_scan_child_trace_turn(root_p: Path, eff_conv: str, native: dict) -> dict:
 	if native.get('turns'):
 		r = native['turns'][-1]

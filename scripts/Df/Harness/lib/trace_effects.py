@@ -257,6 +257,7 @@ def dfh_collect_subagent_bfs(root_id: str, root_p: Path, seeds, resolve_child, a
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__scan_segment()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__start_turn()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
+# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
 # @used-by :meth:`test_tdd_worktree_and_subagent_trace.TddWorktreeAndSubagentTraceTests.test_denied_write_tool_call_is_excluded_from_tdd_events()`
 # @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_antigravity_scanners_forward_untruncated_output_to_tdd_while_capping_tool_records()`
 # @used-by :meth:`test_turn_completion.TraceCommonTests.test_iter_antigravity_subagents_and_kb_persistence_parity()`
@@ -302,6 +303,7 @@ def dfh_record_canonical_path(root_p, step_idx, raw_path, is_read: bool, file_re
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_subagent_call()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_tool_call_row()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
+# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
 def dfh_record_normalized_tool_effects(root_p, step_idx, name: str, raw_args, raw_cmd, acc: dict, *, extra_violation=None, track_turn_steps: bool=False, transcript_tokens=(), cmd_outputs=None, sub_step=None, shell_violations_fn=None) -> dict | None:
 	args = raw_args if isinstance(raw_args, dict) else dfh_parse_tool_args(raw_args)
 	scan_text = str(raw_cmd or '')

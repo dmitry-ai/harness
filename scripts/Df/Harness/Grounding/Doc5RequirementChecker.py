@@ -161,6 +161,7 @@ class Doc5RequirementChecker:
 		return (min(steps) if steps else None, min(stamps) if stamps else None)
 	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_omitted_created_issues()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
 	@classmethod
 	def failure_anchor(cls, turn: dict[str, Any] | None, native: dict[str, Any] | None, *, turn_state: dict[str, Any] | None=None) -> tuple[int | None, Any]:
 		fail_step = cls.__earliest_cli_failure_step(turn, native) if isinstance(turn, dict) and isinstance(native, dict) else None

@@ -63,6 +63,7 @@ def extract_issue_urls(text: str) -> list[str]:
 	return dfa_unique_fast(_GITHUB_ISSUE_URL_RE.findall(text or ''))
 # 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.__check_write_content()`
+# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 def has_cdp_protocol_target(text: str) -> bool:
 	return CdpBypassAudit.has_cdp_protocol_target(text)
 # @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.__check_write_content()`

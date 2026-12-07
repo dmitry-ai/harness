@@ -25,7 +25,10 @@ class TestTddReceiptsAndCommandConsumers(unittest.TestCase):
 		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
 		from Df.Harness.Git.CdpBypassAudit import CdpBypassAudit
 		from Df.Harness.lib import trace_review
+		from agent_tools.shell_audit import has_cdp_protocol_target
 		self.assertTrue(CdpBypassAudit.has_cdp_protocol_target('http://127.0.0.1:9222/json/list'))
+		self.assertTrue(has_cdp_protocol_target('http://127.0.0.1:9222/json/list'))
+		self.assertTrue(CdpBypassAudit('curl http://127.0.0.1:9222').detect())
 		self.assertFalse(CdpBypassAudit.has_cdp_protocol_target('http://127.0.0.1:8080/health'))
 		self.assertIsNotNone(BrowserMcpGate().check('invoke_subagent', {'TypeName': 'browser', 'Prompt': 'check http://127.0.0.1:9222/json/list'}))
 		self.assertIsNotNone(CdpBypassGate().check('run_command', {'CommandLine': 'curl http://127.0.0.1:9222/json/list'}))
@@ -70,6 +73,8 @@ class TestTddReceiptsAndCommandConsumers(unittest.TestCase):
 			self.assertEqual([root / 'app.py'], targets)
 			hs = "@'\nfoo > fake.py\n'@ | Write-Host"
 			self.assertEqual([], CommandInspector.shell_write_targets(hs, cwd=root))
+			self.assertEqual([root / 'b.py'], CommandInspector.shell_write_targets("python -c \"open('b.py', 'w').write('x')\"", cwd=root))
+			self.assertEqual([root / 'c.py'], CommandInspector.shell_write_targets('tee c.py', cwd=root))
 	# @used-by :mod:`unittest`
 	def test_git_experiment_doc5_timesheet_and_shadow_consumers(self) -> None:
 		from Df.Harness.Git.GitReadAudit import GitReadAudit
@@ -84,6 +89,7 @@ class TestTddReceiptsAndCommandConsumers(unittest.TestCase):
 		self.assertEqual([], GitReadAudit('$env:GIT_OPTIONAL_LOCKS = "0"; git status').detect())
 		self.assertEqual(1, len(GitSegmentExtractor('git --no-optional-locks status').extract()))
 		self.assertEqual([], ShellInspector().unpersisted_http_fetch_commands('python -X lazy_imports=all scripts/harness.py collect https://example.com'))
+		self.assertTrue(ShellInspector().unpersisted_http_fetch_commands('curl https://example.com'))
 		self.assertTrue(WorktreeCommandGuard('git worktree remove wt/a').check(mode='remove'))
 		self.assertTrue(WorktreeCommandGuard('$w = "\ua616/data/worktrees/a"; Remove-Item -Recurse -Force $w').check(mode='delete'))
 		self.assertIsNotNone(Doc5RequirementChecker._EXCLUDED_CLI_RE.search('python -X lazy_imports=all scripts/harness.py arch-check .'))
@@ -118,10 +124,34 @@ class TestTddReceiptsAndCommandConsumers(unittest.TestCase):
 			self.assertEqual(1, len(recs))
 			self.assertEqual((1, 0, 0), (recs[0]['passed'], recs[0]['failed'], recs[0]['exit_code']))
 	# @used-by :mod:`unittest`
+	def test_remaining_consumer_helpers_and_trace_tracking(self) -> None:
+		from Df.Harness.Grounding.Doc5RequirementChecker import Doc5RequirementChecker
+		from Df.Harness.Tdd.EventsExtractor import EventsExtractor
+		from Df.Harness.Tdd.WorktreeScope import WorktreeScope
+		from Df.Harness.lib.completion_child_trace import dfh_scan_child_trace_turn
+		from Df.Harness.lib.trace_effects import dfh_init_turn_accumulator, dfh_record_normalized_tool_effects
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			self.assertTrue(EventsExtractor.is_git_commit_command(f'python -X lazy_imports=all safe_commit.py --execute --repo "{root}"', cwd=root)[0])
+			self.assertIsNotNone(WorktreeScope.resolve_command_scope_key(None, {'cmd': f'git -C "{root}" commit -m x', 'cwd': str(root)}))
+			tx = root / 'transcript.jsonl'
+			rows = [
+				{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'created_at': '2026-12-07T00:00:01+00:00', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': 'python -X lazy_imports=all scripts/harness.py answer-prepare .'}}]}
+				,{'step_index': 2, 'type': 'GENERIC', 'created_at': '2026-12-07T00:00:02+00:00', 'content': 'Command exited with code 2.\n{"valid": false}'}
+			]
+			tx.write_text('\n'.join((json.dumps(r) for r in rows)) + '\n', encoding='utf-8')
+			self.assertEqual(1, Doc5RequirementChecker.failure_anchor({'start_step': 0}, {'source_file': str(tx)})[0])
+			child_turn = dfh_scan_child_trace_turn(root, '44444444-4444-4444-8444-444444444444', {'source_file': str(tx)})
+			self.assertIn(1, child_turn.get('step_timestamps', {}))
+			acc = dfh_init_turn_accumulator()
+			dfh_record_normalized_tool_effects(root, 1, 'run_command', {'CommandLine': 'python -X lazy_imports=all scripts/harness.py answer-prepare .'}, '{}', acc, track_turn_steps=True)
+			self.assertIn(1, acc['completion_service_steps'])
+	# @used-by :mod:`unittest`
 	def test_runners_and_diff_coverage_receipt_isolation(self) -> None:
 		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 		from Df.Harness.Tdd.DiffCoverageHook import DiffCoverageHook
 		from Df.Harness.TestRunner.ParallelRunner import ParallelRunner
+		from Df.Harness.TestRunner.SuiteRunner import SuiteRunner
 		from Df.Harness.TestRunner.WatchdogRunner import WatchdogRunner
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
@@ -133,12 +163,15 @@ class TestTddReceiptsAndCommandConsumers(unittest.TestCase):
 			cov_env, _ = DiffCoverageHook(root, {'a.py': []}, root / 'w').prepare_env()
 			self.assertEqual(('1', '1'), (cov_env.get('HARNESS_TEST_IN_WORKER'), cov_env.get('HARNESS_RECEIPT_SUPPRESS')))
 			cid = '22222222-2222-4222-8222-222222222222'
-			with patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns), 'ANTIGRAVITY_CONVERSATION_ID': cid}, clear=False):
+			with patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns), 'ANTIGRAVITY_CONVERSATION_ID': cid, 'HARNESS_RECEIPT_SUPPRESS': ''}, clear=False):
 				ParallelRunner(tests_d, workers=1, runner='unittest', emit_receipt=False).run()
 				self.assertEqual([], ExecutionReceiptRepository.query(turns_dir=turns, kind='test_run'))
 				WatchdogRunner([sys.executable, '-c', 'import sys; sys.exit(0)'], timeout=10, cwd=root).run()
 				recs = ExecutionReceiptRepository.query(turns_dir=turns, kind='test_run')
 				self.assertEqual(1, len(recs))
+				ParallelRunner(tests_d, workers=1, runner='unittest', emit_receipt=True).run()
+				SuiteRunner(tests_d, workers=1, runner='unittest').run()
+				self.assertEqual(3, len(ExecutionReceiptRepository.query(turns_dir=turns, kind='test_run')))
 	# @used-by :mod:`unittest`
 	def test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat(self) -> None:
 		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
