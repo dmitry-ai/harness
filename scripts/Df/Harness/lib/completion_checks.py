@@ -137,6 +137,18 @@ def dfh_budget_status(root: str | Path, turn: dict[str, Any], *, ops: dict[str, 
 	folder_fn = eff_ops.get('folder') or dfh_turns_folder
 	read_fn = eff_ops.get('read') or dfh_read_meta
 	return BudgetEvaluator(root, turn, turns_dir=folder_fn(root), read_fn=read_fn, max_checkpoints=BUDGET_MAX_CHECKPOINTS, max_tool_steps=BUDGET_MAX_TOOL_STEPS, max_window_5h_steps=BUDGET_WINDOW_5H_MAX_STEPS).run()
+# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
+# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_evaluate_runner_code_hygiene()`
+# @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
+# @used-by :func:`Df.Harness.lib.completion_recovery.dfh_issue_first_check_turn()`
+# @used-by :func:`Df.Harness.lib.completion_state._initial_lifecycle_checks()`
+# @used-by :func:`Df.Harness.lib.completion_state._refresh_active_turn_checks()`
+def dfh_call_turn_status(fn: Any, root: str | Path, turn: dict[str, Any], *, conversation_id: str | None=None, turn_key: str | None=None) -> dict[str, Any]:
+	if fn is dfh_issue_first_status:
+		r = fn(root, turn, conversation_id=conversation_id, turn_key=turn_key)
+	else:
+		r = fn(root, turn)
+	return r
 # @used-by :func:`Df.Harness.lib.completion_commands._child_check_value()`
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_core_checks()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
@@ -255,10 +267,19 @@ def dfh_is_client_deliverable_path(path_text: Any, root: Any=None) -> bool:
 # @used-by :func:`Df.Harness.lib.completion_state._initial_lifecycle_checks()`
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_active_turn_checks()`
 # @used-by :func:`agent_tools.completion._completion_ops()`
+# @used-by :func:`dfh_call_turn_status()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
-def dfh_issue_first_status(root: str | Path, turn: dict[str, Any]) -> dict[str, Any]:
+# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_fetcher_and_service_emit_receipts_and_satisfy_issue_first()`
+def dfh_issue_first_status(root: str | Path, turn: dict[str, Any], *, conversation_id: str | None=None, turn_key: str | None=None) -> dict[str, Any]:
+	from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 	from agent_tools.issue_first_gate import evaluate_issue_first_events
-	return evaluate_issue_first_events(list(turn.get('issue_first_events') or []), requests=list(turn.get('requests') or []), project_root=root)
+	events = list(turn.get('issue_first_events') or [])
+	cid = conversation_id or str(turn.get('conversation_id') or '').strip() or None
+	tk = turn_key or str(turn.get('turn_key') or '').strip() or None
+	receipts = ReceiptEventAdapter.load_issue_receipts(target_path=Path(root), conversation_id=cid, turn_key=tk, start_ts=turn.get('request_timestamp'), end_ts=turn.get('response_timestamp'))
+	if receipts:
+		events = ReceiptEventAdapter.merge_issue_first_events(events, receipts, step_timestamps=turn.get('step_timestamps'), default_step=int(turn.get('start_step') or 0))
+	return evaluate_issue_first_events(events, requests=list(turn.get('requests') or []), project_root=root)
 # @used-by :func:`agent_tools.completion._recoverable_step_status()`
 # @used-by :func:`dfh_exec5_status()`
 # @used-by :func:`dfh_http_fetch_status()`

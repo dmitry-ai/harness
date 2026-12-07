@@ -49,6 +49,7 @@ class Trace:
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.__trailing_comment_urls()`
 	# @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__merge_block()`
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__plan()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__extract_cid_from_transcript()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__check_body_blocks()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__clause_has_triple_enumeration()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__has_backtick_enumeration()`

@@ -154,6 +154,7 @@ class HtmlData(HTMLParser):
 	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_html()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__run_unittest_modules()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__run_unittest_suite()`
+	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_atomic_appender_rotation_concurrency_and_no_stray_dir()`
 	# @used-by :meth:`test_registration_portability.RegistrationTests.test_slow_previous_success_does_not_erase_a_newer_failed_attempt()`
 	def result(self) -> dict:
 		plain = ''.join(self.text)

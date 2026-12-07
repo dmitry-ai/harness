@@ -111,6 +111,7 @@ def dfh_local_uri_to_path(value, *, require_absolute: bool=False) -> Path:
 # @used-by :func:`Df.Harness.lib.cleanup_store_ops._read_ag_rows()`
 # @used-by :func:`Df.Harness.lib.codex_trace._find_codex_thread_row()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
+# @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__read_codex_rollout_map()`
 # @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.read_ag_summary_row()`
 # @used-by :meth:`Df.Harness.Perf.AntigravitySqliteTimelineAdapter.AntigravitySqliteTimelineAdapter.read_steps()`
 # @used-by :meth:`Df.Harness.Perf.TimesheetCommon.TimesheetCommon.read_summary_timestamps()`

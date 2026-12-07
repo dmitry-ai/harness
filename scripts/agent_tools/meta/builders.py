@@ -8,7 +8,7 @@ from Df.Harness.Meta.Builders import Builders
 # "Decompose metadata.py into modular metadata collection package":
 # https://github.com/dmitry-ai/harness/issues/170
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
-# @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__resolve_antigravity_parent_cid()`
+# @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__walk_antigravity_parent()`
 def _collect_ag_issue_ctx(environ: dict[str, str], active_cid: str) -> dict[str, Any]:
 	return Builders.collect_ag_issue_ctx(environ, active_cid)
 # @used-by :meth:`Df.Harness.Issue.SessionDetector.SessionDetector.detect()`

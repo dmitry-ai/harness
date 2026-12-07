@@ -655,6 +655,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_doc5_replay_audit`
 	# @used-by :mod:`test_env_isolation_and_worktree_gate_contracts`
 	# @used-by :mod:`test_evidence_unification`
+	# @used-by :mod:`test_execution_receipts_issue_first`
 	# @used-by :mod:`test_executor_metadata`
 	# @used-by :mod:`test_experiments`
 	# @used-by :mod:`test_explicit_chrome_profile`

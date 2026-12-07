@@ -78,7 +78,7 @@ class TurnScanner:
 		resp_ts = last.get('created_at') if completed and isinstance(last.get('created_at'), str) and last['created_at'].strip() else None
 		seg_meta = dfh_build_segment_metadata(segment, seg_models, dfh_configuration)
 		self.__completed_turn_cids.update(visited_cids - {self.__conversation_id})
-		return {'turn_id': f'ag-{self.__conversation_id}-{start}', 'requests': [self.__requests[start]] if start in self.__requests else [], 'owned': start in self.__requests, 'completed': completed, 'aborted': False, 'response': resp_text, 'start_step': start, 'final_step': final_step if completed else None, 'completion_step': final_step if completed else None, 'request_timestamp': req_ts, 'response_timestamp': resp_ts, **seg_meta, **{k: v for k, v in seg.items() if k not in _SEGMENT_TRANSIENT_KEYS}}
+		return {'conversation_id': self.__conversation_id, 'turn_id': f'ag-{self.__conversation_id}-{start}', 'requests': [self.__requests[start]] if start in self.__requests else [], 'owned': start in self.__requests, 'completed': completed, 'aborted': False, 'response': resp_text, 'start_step': start, 'final_step': final_step if completed else None, 'completion_step': final_step if completed else None, 'request_timestamp': req_ts, 'response_timestamp': resp_ts, **seg_meta, **{k: v for k, v in seg.items() if k not in _SEGMENT_TRANSIENT_KEYS}}
 	# @used-by :meth:`TurnScanner.scan()`
 	def __group_segments(self) -> list[dict[str, Any]]:
 		grouped, pending = ([], [])
@@ -262,9 +262,13 @@ class TurnScanner:
 			if isinstance(row, dict):
 				self.__scan_segment_row(segment, pos, row, seg, seg_models)
 		return self.__finalize_segment(start, end, segment, seg, self.__collect_subagent_bfs(position, segment, seg), seg_models)
+	# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 	# @used-by :meth:`TurnScanner.__scan_segment()`
 	def __scan_segment_row(self, segment: list, pos: int, row: dict, seg: dict, seg_models: list[str]) -> None:
 		step_idx = row.get('step_index')
+		ts_val = row.get('created_at')
+		if isinstance(step_idx, int) and isinstance(ts_val, str) and ts_val.strip():
+			seg['step_timestamps'][step_idx] = ts_val.strip()
 		if 'PLANNER_RESPONSE' == row.get('type') and isinstance(row.get('model'), str) and row['model'].strip():
 			seg_models.append(row['model'].strip())
 		if 'CHECKPOINT' == row.get('type') and isinstance(step_idx, int):

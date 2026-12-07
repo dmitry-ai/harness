@@ -210,6 +210,7 @@ class EvidenceWorkspace:
 		return [by_num[k] for k in sorted(by_num)]
 	# @used-by :func:`agent_tools.github_issue._issue_target_for_path()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__turns_and_evidence_dirs()`
+	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__workspace_existing_turns()`
 	# @used-by :meth:`EvidenceWorkspace.__target_for_project_root()`
 	# @used-by :meth:`EvidenceWorkspace.find_tracked_child_issues()`
 	# @used-by :meth:`EvidenceWorkspace.resolve_issue_targets()`

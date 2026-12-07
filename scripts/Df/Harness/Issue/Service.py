@@ -16,6 +16,8 @@ from Df.Harness.Issue.Linter import Linter
 from Df.Harness.Issue.PendingPeerFinder import PendingPeerFinder
 from Df.Harness.Issue.RepoAuditor import RepoAuditor
 from Df.Harness.Issue.RepoTransferRunner import RepoTransferRunner
+# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
+from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 from Df.Harness.lib.issue import dfh_build_create_payload, dfh_gh_api_call, dfh_resolve_title
 from agent_tools.cli_common import consume_unchanged_files, dump_json
 import argparse
@@ -29,6 +31,7 @@ class Service:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_batch_runner_repo_auditor_and_transfer_runner()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
+	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_fetcher_and_service_emit_receipts_and_satisfy_issue_first()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 	def __init__(self, *, api_fn=None, linter: Linter | None=None, workspace: EvidenceWorkspace | None=None, conversation_id: str | None=None) -> None:
 		self.__api = api_fn if None is not api_fn else dfh_gh_api_call
@@ -84,6 +87,8 @@ class Service:
 			self.verify_and_persist_parent_issue(consumable, repo, parent_num, self_number=number, project_root=project_root)
 			linked = self.try_link_sub_issue(repo, parent_num, fetched.get('id'))
 			self.workspace.persist_issue_evidence(consumable, repo, fetched, kind='issue', action='edit', project_root=project_root, parent_number=parent_num, conversation_id=self.__conversation_id)
+			# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
+			ExecutionReceiptRepository.record_issue_action('edit', repo, fetched, project_root=project_root, parent_number=parent_num, conversation_id=self.__conversation_id)
 			self.__dump({'ok': True, 'action': 'edit', 'repo': repo, 'number': number, 'html_url': fetched.get('html_url'), 'verified': True, 'parent_number': int(parent_num), 'parent_url': f'https://github.com/{repo}/issues/{int(parent_num)}', 'sub_issue_linked': linked, 'body_chars': len(remote_body), 'consumed_files': []})
 			r = 0
 		return r
@@ -115,6 +120,8 @@ class Service:
 			r = 2
 		else:
 			self.workspace.persist_issue_evidence(consumable, repo, fetched, kind='issue', action='close', project_root=project_root, conversation_id=getattr(args, 'conversation', None) or self.__conversation_id)
+			# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
+			ExecutionReceiptRepository.record_issue_action('close', repo, fetched, project_root=project_root, conversation_id=getattr(args, 'conversation', None) or self.__conversation_id)
 			removed = consume_unchanged_files(consumable) if args.consume_input else []
 			close_repo = code_repo if 'completed' == getattr(args, 'reason', 'completed') else self.workspace.find_local_code_repo(repo, project_root=project_root, source_files=consumable)
 			pending = PendingPeerFinder(self.workspace, close_repo, repo=repo, project_root=project_root, source_files=consumable).find()
@@ -170,6 +177,8 @@ class Service:
 		ok = self.linter.normalize_newlines(remote_c) == self.linter.normalize_newlines(comment_body) and (not self.linter.lint(remote_c, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=False))
 		if ok:
 			self.workspace.persist_issue_evidence(consumable, repo, fetched, kind='comment', action='comment', project_root=project_root, conversation_id=self.__conversation_id)
+			# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
+			ExecutionReceiptRepository.record_issue_action('comment', repo, fetched, project_root=project_root, conversation_id=self.__conversation_id, kind='comment')
 		else:
 			self.__dump({'ok': False, 'action': 'close', 'stage': 'post_flight_comment_readback', 'repo': repo, 'number': number, 'comment_id': comment_id})
 		return (ok, comment_id)
@@ -190,6 +199,8 @@ class Service:
 		if exact and (not pt_errs) and (not pb_errs):
 			extra = post_write_fn(ident, fetched) if None is not post_write_fn else None
 			self.workspace.persist_issue_evidence(consumable, repo, fetched, kind=kind, action=action, project_root=project_root, parent_number=parent_number, conversation_id=self.__conversation_id)
+			# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
+			ExecutionReceiptRepository.record_issue_action(action, repo, fetched, project_root=project_root, parent_number=parent_number, conversation_id=self.__conversation_id, kind=kind)
 			removed = consume_unchanged_files(consumable) if consume_input else []
 			self.__dump(self.__build_mutation_success_payload(action, repo, id_key, ident, kind, fetched, remote_body, removed, parent_number, extra))
 			r = 0

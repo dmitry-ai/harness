@@ -111,7 +111,7 @@ class TurnScanner:
 			sp_args = dfh_parse_tool_args(s_args_in)
 			seff_cmd = str(sp_args.get('CommandLine') or sp_args.get('cmd') or sp_args.get('command') or s_raw)
 			if is_df_github_issue_command(seff_cmd):
-				sub_pending_issue[s_pay['call_id']] = (s_pos, seff_cmd)
+				sub_pending_issue[s_pay['call_id']] = (s_pos, seff_cmd, sub_id)
 	# @used-by :meth:`TurnScanner.__visit_subagent_rows()`
 	def __handle_subagent_output(self, anchor, s_pay: dict, acc: dict, sub_outputs: list, sub_spawn_ids: set, sub_pending_tdd: dict, sub_pending_issue: dict, r: list) -> None:
 		out = s_pay.get('output')
@@ -126,8 +126,8 @@ class TurnScanner:
 			sub_pending_tdd[s_cid]['outcome'] = parse_command_outcome(out_full)
 		if s_cid in sub_pending_issue:
 			from agent_tools.issue_first_gate import build_issue_action_events
-			c_sub, c_cmd = sub_pending_issue.pop(s_cid)
-			acc['issue_first_events'].extend(build_issue_action_events(anchor, c_cmd, [out_full], sub_step=c_sub))
+			c_sub, c_cmd, c_sub_id = sub_pending_issue.pop(s_cid)
+			acc['issue_first_events'].extend(build_issue_action_events(anchor, c_cmd, [out_full], sub_step=c_sub, subagent_id=c_sub_id))
 	# @used-by :meth:`TurnScanner.__scan_active_row()`
 	def __handle_tool_call_row(self, index: int, payload: dict, acc: dict) -> None:
 		name = payload.get('name', '')
@@ -253,8 +253,11 @@ class TurnScanner:
 			except (ValueError, OSError):
 				r = ([], False, pre_children, None)
 		return r
+	# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 	# @used-by :meth:`TurnScanner.__scan_primary_row()`
 	def __scan_active_row(self, index: int, kind, ptype, payload: dict, ts: str | None, cur: dict, acc: dict) -> None:
+		if ts:
+			acc['step_timestamps'][index] = ts
 		is_cp = kind in ('compacted', 'context_compacted', 'checkpoint') or (kind in ('event_msg', 'response_item') and ptype in ('context_compacted', 'compacted', 'checkpoint'))
 		if is_cp:
 			acc['checkpoint_steps'].append(index)
@@ -288,15 +291,15 @@ class TurnScanner:
 		ident = payload.get('turn_id')
 		if not isinstance(ident, str) or (not ident):
 			raise ValueError('Native Codex task_started has no turn ID')
-		cur = {'turn_id': ident, 'requests': [], 'completed': False, 'response': None, 'start_step': index, 'final_step': None, 'completion_step': None, 'aborted': False, 'request_timestamp': ts, 'response_timestamp': None, 'model': state['model'], 'effort': state['effort'], 'exec5_violations': [], 'http_fetch_violations': [], 'touched_files': [], 'issue_first_events': [], 'tdd_events': []}
-		acc = dfh_init_turn_accumulator(extra={'all_request_steps': [], 'pending_calls': {}, 'pending_tdd_cmds': {}, 'pending_issue_cmds': {}, 'exec5_violations': cur['exec5_violations'], 'http_fetch_violations': cur['http_fetch_violations'], 'touched_files': cur['touched_files'], 'issue_first_events': cur['issue_first_events'], 'tdd_events': cur['tdd_events']})
+		cur = {'conversation_id': self.__conversation_id, 'turn_id': ident, 'requests': [], 'completed': False, 'response': None, 'start_step': index, 'final_step': None, 'completion_step': None, 'aborted': False, 'request_timestamp': ts, 'response_timestamp': None, 'model': state['model'], 'effort': state['effort'], 'exec5_violations': [], 'http_fetch_violations': [], 'touched_files': [], 'issue_first_events': [], 'step_timestamps': {}, 'tdd_events': []}
+		acc = dfh_init_turn_accumulator(extra={'all_request_steps': [], 'pending_calls': {}, 'pending_tdd_cmds': {}, 'pending_issue_cmds': {}, 'exec5_violations': cur['exec5_violations'], 'http_fetch_violations': cur['http_fetch_violations'], 'touched_files': cur['touched_files'], 'issue_first_events': cur['issue_first_events'], 'step_timestamps': cur['step_timestamps'], 'tdd_events': cur['tdd_events']})
 		state['current'], state['acc'] = (cur, acc)
 		self.__turn_entries.append((cur, acc))
 	# @used-by :meth:`TurnScanner.__resolve_subagent_child()`
 	def __visit_subagent_rows(self, sub_id: str, sub_rows: list, anchor, turn: dict, acc: dict) -> list[str]:
 		r, sub_outputs, sub_spawn_ids = ([], [], set())
 		sub_pending_tdd: dict[str, dict] = {}
-		sub_pending_issue: dict[str, tuple[int, str]] = {}
+		sub_pending_issue: dict[str, tuple[int, str, str]] = {}
 		for s_pos, (_, s_item) in enumerate(sub_rows):
 			s_kind, s_pay = (s_item.get('type'), s_item.get('payload', {}))
 			if 'response_item' == s_kind and s_pay.get('type') in ('function_call_output', 'custom_tool_call_output') and None is not s_pay.get('output'):

@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 from typing import Any
-from Df.Harness.lib.completion_checks import dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_tdd_status
+from Df.Harness.lib.completion_checks import dfh_call_turn_status, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_tdd_status
 from Df.Harness.lib.completion_child_trace import dfh_scan_child_trace_turn
 from Df.Harness.lib.completion_compaction import dfh_build_compaction_file_index, dfh_compact_compaction_check, dfh_compaction_status, dfh_write_compaction_index_file
 from Df.Harness.lib.completion_core import NON_TURN_STATE_SUFFIXES, dfh_active_turn, dfh_conversation_journal_steps, dfh_format_conversation_journal_title, dfh_hash, dfh_journal_dir, dfh_json, dfh_native_scan, dfh_now, dfh_persist, dfh_read_meta, dfh_recorded, dfh_sync_antigravity_conversation_title, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
@@ -233,6 +233,7 @@ def dfh_handoff_launcher_turn(launcher_root: Any, target_root: Any, job_id: Any,
 						if None is not entry:
 							r.append(entry)
 	return r
+# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # @used-by :func:`Df.Harness.lib.completion_commands._dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.issue_first_check_turn()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_recovery_validation_and_empty_handoff()`
@@ -240,7 +241,7 @@ def dfh_handoff_launcher_turn(launcher_root: Any, target_root: Any, job_id: Any,
 def dfh_issue_first_check_turn(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	root_p, role, turn_key, turn_obj = _scan_readonly_turn(root, conversation, platform, backend, eff_ops)
-	if_chk = (eff_ops.get('issue_first_status') or dfh_issue_first_status)(root_p, turn_obj)
+	if_chk = dfh_call_turn_status(eff_ops.get('issue_first_status') or dfh_issue_first_status, root_p, turn_obj, conversation_id=turn_obj.get('conversation_id') or conversation, turn_key=turn_key)
 	return {'valid': bool(if_chk.get('verified', True)), 'read_only': True, 'role': role, 'turn_key': turn_key, 'issue_first_check': if_chk, 'event_count': len(turn_obj.get('issue_first_events') or [])}
 # @used-by :func:`Df.Harness.lib.completion_commands._dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.ratchet_ok()`

@@ -27,6 +27,7 @@ class Builders:
 	# @used-by :meth:`Builders.build_problem()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
+	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_codex_and_antigravity_multihop_parent_resolution_and_builders()`
 	def __init__(self, project_root: str | Path | None=None, *, env: dict[str, str] | None=None, now: datetime | str | None=None, tz=None) -> None:
 		self.__project_root = project_root
 		self.__env = env
@@ -36,6 +37,7 @@ class Builders:
 	# @used-by :meth:`Builders.build_problem()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
+	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_codex_and_antigravity_multihop_parent_resolution_and_builders()`
 	def build_github_issue(self, *, issue_url: str) -> dict[str, Any]:
 		from agent_tools.path_registry import canonicalize_root_dir
 		environ = dict(os.environ) if None is self.__env else dict(self.__env)
@@ -89,7 +91,11 @@ class Builders:
 		except Exception:
 			t_path = None
 		c_info = Builders.__fn('_extract_codex_transcript_info')(t_path) if None is not t_path else {}
-		return {'ag_paths': None, 'effort': c_info.get('effort'), 'instance_id': instance_id, 'model': c_info.get('model'), 'primary_cid': active_cid, 'subagent_cid': None, 'summary_row': None, 'transcript_path': t_path, 'turn_index': c_info.get('turn_index')}
+		# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
+		from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
+		resolved_prim = TurnScopeResolver.resolve_primary_cid('codex', active_cid, env=environ)
+		is_sub = bool(resolved_prim) and resolved_prim.lower() != active_cid.lower()
+		return {'ag_paths': None, 'effort': c_info.get('effort'), 'instance_id': instance_id, 'model': c_info.get('model'), 'primary_cid': resolved_prim if is_sub else active_cid, 'subagent_cid': active_cid if is_sub else None, 'summary_row': None, 'transcript_path': t_path, 'turn_index': c_info.get('turn_index')}
 	# @used-by :meth:`Builders.build_github_issue()`
 	@staticmethod
 	def __collect_issue_env_ctx(environ: dict[str, str], platform: str | None, active_cid: str | None) -> dict[str, Any]:

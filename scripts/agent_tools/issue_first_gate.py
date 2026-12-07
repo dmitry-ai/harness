@@ -9,17 +9,18 @@ from Df.Harness.lib.issue import dfh_is_df_issue_command_text, dfh_is_excluded_m
 # @used-by :meth:`test_df_harness_dedup_s8.DfHarnessDedupS8Tests.test_first_last_starts_with_and_is_windows_delegation_to_df()`
 def _is_excluded_meta_rel(rel_posix: str) -> bool:
 	return dfh_is_excluded_meta_rel(rel_posix, starts_with_fn=df_starts_with)
+# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # @used-by :func:`Df.Harness.lib.trace_effects._record_file_tool_effects()`
 # @used-by :func:`Df.Harness.lib.trace_effects._record_patch_effects()`
 # @used-by :func:`Df.Harness.lib.trace_effects._record_shell_issue_first()`
-def build_code_write_issue_first_event(step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, sub_step: int | None=None, cmd_outputs=None) -> dict | None:
-	return IssueFirstPreToolEvaluator.build_code_write_event(step, raw_path, cwd=cwd, content=content, sub_step=sub_step, cmd_outputs=cmd_outputs)
+def build_code_write_issue_first_event(step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, sub_step: int | None=None, cmd_outputs=None, subagent_id: str | None=None) -> dict | None:
+	return IssueFirstPreToolEvaluator.build_code_write_event(step, raw_path, cwd=cwd, content=content, sub_step=sub_step, cmd_outputs=cmd_outputs, subagent_id=subagent_id)
 # @used-by :func:`Df.Harness.lib.completion_child_trace._handle_child_output_item()`
 # @used-by :func:`Df.Harness.lib.trace_effects._record_shell_issue_first()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_output_row()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_subagent_output()`
-def build_issue_action_events(step: int, cmd: str, outputs: list[str] | tuple[str, ...] | str, *, sub_step: int | None=None) -> list[dict]:
-	return IssueFirstPreToolEvaluator.build_issue_action_events(step, cmd, outputs, sub_step=sub_step)
+def build_issue_action_events(step: int, cmd: str, outputs: list[str] | tuple[str, ...] | str, *, sub_step: int | None=None, subagent_id: str | None=None) -> list[dict]:
+	return IssueFirstPreToolEvaluator.build_issue_action_events(step, cmd, outputs, sub_step=sub_step, subagent_id=subagent_id)
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_issue_first_status()`
 # @used-by :meth:`test_comment_exemption_and_denied_writes.CommentExemptionAndDeniedWritesTests.test_issue_first_skips_denied_writes_and_reads_background_task_issue_actions()`
 # @used-by :meth:`test_issue_first_gate.IssueFirstGateCoreTests.test_chronological_state_machine_enforces_parent_issue_before_tests_and_code()`
@@ -37,8 +38,8 @@ def evaluate_pre_tool_use_issue_first(name: str, args: dict, payload: dict) -> s
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_in_process_cache_shares_single_disk_read_across_pre_tool_gates()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_large_multi_megabyte_transcript_bounded_index_and_fast_append()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_clients_accept_mapping_and_skip_read_file_hydration()`
-def extract_antigravity_issue_first_events(transcript_path: Path, *, cwd: Path | None=None) -> tuple[list[dict], list[dict]]:
-	return IssueFirstPreToolEvaluator.extract_antigravity_events(transcript_path, cwd=cwd)
+def extract_antigravity_issue_first_events(transcript_path: Path, *, cwd: Path | None=None, payload: dict | None=None, turn_key: str | None=None, turns_dir: Path | None=None) -> tuple[list[dict], list[dict]]:
+	return IssueFirstPreToolEvaluator.extract_antigravity_events(transcript_path, cwd=cwd, payload=payload, turn_key=turn_key, turns_dir=turns_dir)
 # @used-by :func:`Df.Harness.lib.completion_child_trace._handle_child_call_item()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_subagent_call()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_tool_call_row()`

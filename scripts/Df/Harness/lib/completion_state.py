@@ -4,7 +4,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 from Df.Harness.Completion.NarrowReconciler import NarrowReconciler
-from Df.Harness.lib.completion_checks import dfh_budget_status, dfh_delegation_status, dfh_exec5_status, dfh_gate_resolved, dfh_http_fetch_status, dfh_instruction_snapshot, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_similar_projects_metadata, dfh_tdd_status
+from Df.Harness.lib.completion_checks import dfh_budget_status, dfh_call_turn_status, dfh_delegation_status, dfh_exec5_status, dfh_gate_resolved, dfh_http_fetch_status, dfh_instruction_snapshot, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_similar_projects_metadata, dfh_tdd_status
 from Df.Harness.lib.completion_compaction import dfh_compaction_status
 from Df.Harness.lib.completion_core import dfh_active_native_capture, dfh_active_turn, dfh_hash, dfh_is_default_native_ops, dfh_journal_dir, dfh_json, dfh_native_scan, dfh_native_stat_fingerprint, dfh_now, dfh_persist, dfh_policy, dfh_read_meta, dfh_recorded, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
 from Df.Harness.lib.journal_core import dfh_same_journal_identity
@@ -22,13 +22,14 @@ def _apply_inactive_check_defaults(value: dict[str, Any], historical_done: bool)
 		value['issue_first_check'] = {'verified': True, 'repos': {}, 'violations': []}
 	if not historical_done and 'tdd_check' not in value:
 		value['tdd_check'] = {'verified': True, 'scopes': {}, 'violations': []}
+# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # @used-by :func:`dfh_new_turn_state()`
-def _initial_lifecycle_checks(canon_root: Path, turn: dict, recovered: bool, ops: dict[str, Any]) -> tuple[dict, dict, dict]:
+def _initial_lifecycle_checks(canon_root: Path, turn: dict, recovered: bool, ops: dict[str, Any], *, conversation_id: str | None=None, turn_key: str | None=None) -> tuple[dict, dict, dict]:
 	from agent_tools.issue_lifecycle import code_and_issue_lifecycle_status
 	if recovered:
 		r = ({'verified': True, 'touched_repos': {}, 'issues': [], 'similar_projects': {'verified': True, 'peers': []}, 'violations': []}, {'verified': True, 'repos': {}, 'violations': []}, {'verified': True, 'scopes': {}, 'violations': []})
 	else:
-		r = ((ops.get('code_lifecycle_status') or code_and_issue_lifecycle_status)(canon_root, turn), (ops.get('issue_first_status') or dfh_issue_first_status)(canon_root, turn), (ops.get('tdd_status') or dfh_tdd_status)(canon_root, turn))
+		r = ((ops.get('code_lifecycle_status') or code_and_issue_lifecycle_status)(canon_root, turn), dfh_call_turn_status(ops.get('issue_first_status') or dfh_issue_first_status, canon_root, turn, conversation_id=conversation_id, turn_key=turn_key), (ops.get('tdd_status') or dfh_tdd_status)(canon_root, turn))
 	return r
 # @used-by :func:`_refresh_turn_checks()`
 def _load_turn_similar_exemptions(root: Path, key: str, value: dict[str, Any], ops: dict[str, Any]) -> None:
@@ -66,7 +67,7 @@ def _refresh_active_turn_checks(root: Path, turn: dict, value: dict, ops: dict[s
 		value['similar_project_repos'] = sim_repos
 	else:
 		value.pop('similar_project_repos', None)
-	value['issue_first_check'] = (ops.get('issue_first_status') or dfh_issue_first_status)(root, turn)
+	value['issue_first_check'] = dfh_call_turn_status(ops.get('issue_first_status') or dfh_issue_first_status, root, turn, conversation_id=value.get('conversation_id'), turn_key=value.get('key'))
 	value['code_lifecycle_check'] = (ops.get('code_lifecycle_status') or code_and_issue_lifecycle_status)(root, turn, value)
 	value['tdd_check'] = (ops.get('tdd_status') or dfh_tdd_status)(root, turn)
 # @used-by :func:`_refresh_turn_checks()`
@@ -177,7 +178,7 @@ def dfh_new_turn_state(root: str | Path, native: dict, turn: dict, *, recovered:
 	folder_fn = eff_ops.get('folder') or dfh_turns_folder
 	read_fn = eff_ops.get('read') or dfh_read_meta
 	sim_paths, sim_repos = dfh_similar_projects_metadata(canon_root)
-	lifecycle, issue_first_chk, tdd_chk = _initial_lifecycle_checks(canon_root, turn, recovered, eff_ops)
+	lifecycle, issue_first_chk, tdd_chk = _initial_lifecycle_checks(canon_root, turn, recovered, eff_ops, conversation_id=native.get('conversation_id'), turn_key=key)
 	comp_fn = eff_ops.get('compaction_status') or (lambda r, k, t: dfh_compaction_status(r, k, t, folder_fn=folder_fn, read_fn=read_fn, is_deliv_fn=dfh_is_client_deliverable_path))
 	budget_fn = eff_ops.get('budget_status') or (lambda r, t: dfh_budget_status(r, t, ops=eff_ops))
 	dir_fn = eff_ops.get('directory') or dfh_journal_dir

@@ -79,13 +79,13 @@ def _record_file_tool_effects(root_p, step_idx, name: str, args: dict, is_read_t
 	dfh_record_canonical_path(root_p, step_idx, target_path, is_read_tool, acc['file_reads'], acc['file_writes'], acc['touched_files'])
 	if is_write_tool:
 		content_hint = args.get('Content') if name.endswith(('write_file', 'write_to_file')) and isinstance(args.get('Content'), str) else None
+		sub_cid = extra_violation.get('subagent_id') if isinstance(extra_violation, dict) else None
 		if 'tdd_events' in acc:
 			from agent_tools.tdd.events import record_tdd_tool_write_event
-			sub_cid = extra_violation.get('subagent_id') if isinstance(extra_violation, dict) else None
 			record_tdd_tool_write_event(acc, step_idx, target_path, cwd=root_p, content=content_hint, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=sub_cid)
 		if 'issue_first_events' in acc:
 			from agent_tools.issue_first_gate import build_code_write_issue_first_event
-			wifev = build_code_write_issue_first_event(step_idx, target_path, cwd=root_p, content=content_hint, sub_step=sub_step, cmd_outputs=cmd_outputs)
+			wifev = build_code_write_issue_first_event(step_idx, target_path, cwd=root_p, content=content_hint, sub_step=sub_step, cmd_outputs=cmd_outputs, subagent_id=sub_cid)
 			if None is not wifev:
 				acc['issue_first_events'].append(wifev)
 # @used-by :func:`dfh_record_normalized_tool_effects()`
@@ -110,19 +110,20 @@ def _record_shell_effects(root_p, step_idx, name: str, args: dict, scan_text: st
 	raw_cwd = args.get('workdir') or args.get('Cwd')
 	eff_cwd = Path(raw_cwd) if isinstance(raw_cwd, str) and raw_cwd.strip() else Path(root_p)
 	tdd_ev = _record_shell_tdd(step_idx, eff_cmd, eff_cwd, acc, extra_violation=extra_violation, cmd_outputs=cmd_outputs, sub_step=sub_step)
-	_record_shell_issue_first(step_idx, eff_cmd, eff_cwd, acc, cmd_outputs=cmd_outputs, sub_step=sub_step)
+	_record_shell_issue_first(step_idx, eff_cmd, eff_cwd, acc, extra_violation=extra_violation, cmd_outputs=cmd_outputs, sub_step=sub_step)
 	return tdd_ev
 # @used-by :func:`_record_shell_effects()`
-def _record_shell_issue_first(step_idx, eff_cmd: str, eff_cwd: Path, acc: dict, *, cmd_outputs, sub_step) -> None:
+def _record_shell_issue_first(step_idx, eff_cmd: str, eff_cwd: Path, acc: dict, *, extra_violation=None, cmd_outputs, sub_step) -> None:
 	if 'issue_first_events' in acc:
 		from agent_tools.issue_first_gate import build_code_write_issue_first_event, build_issue_action_events
 		from agent_tools.tdd_gate import shell_write_targets
+		sub_cid = extra_violation.get('subagent_id') if isinstance(extra_violation, dict) else None
 		for wt in shell_write_targets(eff_cmd, cwd=eff_cwd):
-			ifev = build_code_write_issue_first_event(step_idx, wt, cwd=eff_cwd, sub_step=sub_step, cmd_outputs=cmd_outputs)
+			ifev = build_code_write_issue_first_event(step_idx, wt, cwd=eff_cwd, sub_step=sub_step, cmd_outputs=cmd_outputs, subagent_id=sub_cid)
 			if None is not ifev:
 				acc['issue_first_events'].append(ifev)
 		if cmd_outputs:
-			acc['issue_first_events'].extend(build_issue_action_events(step_idx, eff_cmd, cmd_outputs, sub_step=sub_step))
+			acc['issue_first_events'].extend(build_issue_action_events(step_idx, eff_cmd, cmd_outputs, sub_step=sub_step, subagent_id=sub_cid))
 # @used-by :func:`_record_shell_effects()`
 def _record_shell_tdd(step_idx, eff_cmd: str, eff_cwd: Path, acc: dict, *, extra_violation, cmd_outputs, sub_step) -> dict | None:
 	r = None
@@ -231,15 +232,20 @@ def dfh_collect_subagent_bfs(root_id: str, root_p: Path, seeds, resolve_child, a
 # @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_antigravity_scanners_forward_untruncated_output_to_tdd_while_capping_tool_records()`
 # @used-by :meth:`test_turn_completion.TraceCommonTests.test_iter_antigravity_subagents_and_kb_persistence_parity()`
 def dfh_init_turn_accumulator(*, extra=None) -> dict:
-	return {'aa_partial_read_violations': [], 'aa_subagent_steps': [], 'af_subagent_steps': [], 'checkpoint_steps': [], 'completion_service_steps': [], 'exec5_violations': [], 'file_reads': [], 'file_writes': [], 'http_fetch_violations': [], 'issue_first_events': [], 'kb_persistence_steps': [], 'subagent_steps': [], 'tdd_events': [], 'tool_records': [], 'tool_steps': [], 'touched_files': [], 'transcript_read_steps': [], **(extra or {})}
+	return {'aa_partial_read_violations': [], 'aa_subagent_steps': [], 'af_subagent_steps': [], 'checkpoint_steps': [], 'completion_service_steps': [], 'exec5_violations': [], 'file_reads': [], 'file_writes': [], 'http_fetch_violations': [], 'issue_first_events': [], 'kb_persistence_steps': [], 'step_timestamps': {}, 'subagent_steps': [], 'tdd_events': [], 'tool_records': [], 'tool_steps': [], 'touched_files': [], 'transcript_read_steps': [], **(extra or {})}
+# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # @used-by :func:`Df.Harness.lib.completion_child_trace.dfh_scan_child_trace_turn()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__merge_pending()`
 def dfh_merge_turn_accumulators(items: list[dict], *, allow_step_output_recovery: bool=False) -> dict:
 	first, last = (items[0], items[-1])
 	flat = lambda k: [x for it in items for x in it.get(k, [])]
 	uniq = lambda k: list(dict.fromkeys(flat(k)))
+	merged_ts: dict[Any, str] = {}
+	for it in items:
+		if isinstance(it.get('step_timestamps'), dict):
+			merged_ts.update(it['step_timestamps'])
 	compaction, delegation = dfh_summarize_turn_activity(flat('checkpoint_steps'), flat('tool_steps'), flat('subagent_steps'), flat('aa_subagent_steps'), flat('af_subagent_steps'), flat('kb_persistence_steps'), flat('transcript_read_steps'), flat('tool_records'), flat('file_reads'), flat('file_writes'), svc_steps=set(flat('completion_service_steps')), aa_part_errs=uniq('aa_partial_read_violations'), allow_step_output_recovery=allow_step_output_recovery)
-	r = {**last, 'turn_id': first['turn_id'], 'start_step': first['start_step'], 'requests': flat('requests'), 'owned': all((it['owned'] for it in items)), 'exec5_violations': flat('exec5_violations'), 'http_fetch_violations': flat('http_fetch_violations'), 'touched_files': uniq('touched_files'), 'issue_actions': flat('issue_actions'), 'issue_first_events': flat('issue_first_events'), 'tdd_events': flat('tdd_events'), 'compaction': compaction, 'delegation': delegation}
+	r = {**last, 'turn_id': first['turn_id'], 'start_step': first['start_step'], 'requests': flat('requests'), 'owned': all((it['owned'] for it in items)), 'exec5_violations': flat('exec5_violations'), 'http_fetch_violations': flat('http_fetch_violations'), 'touched_files': uniq('touched_files'), 'issue_actions': flat('issue_actions'), 'issue_first_events': flat('issue_first_events'), 'step_timestamps': merged_ts, 'tdd_events': flat('tdd_events'), 'compaction': compaction, 'delegation': delegation}
 	for k in _ACCUMULATOR_INTERNAL_KEYS:
 		r.pop(k, None)
 	return r

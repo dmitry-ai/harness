@@ -173,6 +173,7 @@ class EventsExtractor:
 			active_bg.update(OutcomeParser.extract_bg_task_ids(out_s))
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :func:`agent_tools.tdd.events._antigravity_segment_is_interrupted()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__select_active_segment()`
 	# @used-by :meth:`EventsExtractor.__select_active_segment()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_evaluator_and_events_extractor_with_bg_tasks()`
 	@staticmethod

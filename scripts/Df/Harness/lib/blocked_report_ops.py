@@ -246,11 +246,14 @@ def dfh_evaluate_check_workflow_errors(root_p: Path, pp: Any, role: str, respons
 		if not blocked_report:
 			wf_errs.extend(_check_text_workflow_gate(root_p, pp, value_obj, journal_directory, requests_list, response, dir_fn))
 	return wf_errs
+# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
 def dfh_evaluate_runner_code_hygiene(runner: Any, *, issue_first_fn, lifecycle_fn, tdd_fn) -> None:
+	from Df.Harness.lib.completion_checks import dfh_call_turn_status
 	from agent_tools.scope_deferral import check_runner_scope_deferral
 	_run_runner_audits(runner)
-	if_chk = issue_first_fn(runner.root, runner.turn)
+	cid = runner.native.get('conversation_id') if isinstance(runner.native, dict) else runner.value.get('conversation_id')
+	if_chk = dfh_call_turn_status(issue_first_fn, runner.root, runner.turn, conversation_id=cid, turn_key=runner.value.get('key'))
 	lc_chk = lifecycle_fn(runner.root, runner.turn, runner.value, response=runner.response)
 	tdd_chk = tdd_fn(runner.root, runner.turn)
 	runner.value['issue_first_check'] = if_chk

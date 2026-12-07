@@ -5,6 +5,7 @@ import os
 class SessionDetector:
 	# @used-by :func:`agent_tools.issues.turn_scope.detect_active_session()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.record_issue_in_open_turns()`
+	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__resolve_session_identity()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
 	def __init__(self, conversation_id: str | None=None, env: dict[str, str] | None=None) -> None:
 		self.__conversation_id = conversation_id
@@ -25,6 +26,7 @@ class SessionDetector:
 		return r
 	# @used-by :func:`agent_tools.issues.turn_scope.detect_active_session()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.record_issue_in_open_turns()`
+	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__resolve_session_identity()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
 	def detect(self) -> tuple[str, str]:
 		from agent_tools.meta.builders import _detect_env_platform

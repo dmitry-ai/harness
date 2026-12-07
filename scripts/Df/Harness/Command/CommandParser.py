@@ -143,6 +143,7 @@ class CommandParser:
 			hit = cls.__tool_and_subcommand(inv)
 			r = None is not hit and 'harness' == hit[0] and hit[1] in cls.__RECOVERY_CMDS and (not inv.redirects) and (not inv.has_heredoc)
 		return r
+	# @used-by :func:`Df.Harness.lib.issue.dfh_is_df_issue_command_text()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_cpython_script_and_double_dash_parsing()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_facade_helpers_cover_watchdog_masking_and_recovery()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_local_binding_resolver_respects_single_quote_verbatim()`

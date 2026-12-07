@@ -1,7 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 from Df.Harness.Git.RepoGate import RepoGate
@@ -60,6 +61,18 @@ class IssueFirstPreToolEvaluator:
 			if None is not info:
 				r = (target_path, info)
 		return r
+	# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
+	# @used-by :meth:`IssueFirstPreToolEvaluator.extract_antigravity_events()`
+	@staticmethod
+	def __extract_cid_from_transcript(transcript_path: Path, payload: Mapping[str, Any] | None) -> str | None:
+		raw = str((payload or {}).get('conversationId') or (payload or {}).get('conversation_id') or '').strip()
+		r: str | None = raw or None
+		if None is r:
+			for part in reversed(transcript_path.parts[:-1]):
+				if 36 == len(part) and 4 == part.count('-') and all((c in '0123456789abcdefABCDEF-' for c in part)):
+					r = part
+					break
+		return r
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__resolve_repo_rel()`
 	@staticmethod
 	def __find_git_repo_root(path: Path) -> Path | None:
@@ -88,12 +101,49 @@ class IssueFirstPreToolEvaluator:
 			if None is not rel_posix and (not dfh_is_excluded_meta_rel(rel_posix)):
 				r = (full, repo_root, rel_posix)
 		return r
+	# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
+	# @used-by :meth:`IssueFirstPreToolEvaluator.extract_antigravity_events()`
+	@staticmethod
+	def __segment_receipt_meta(segment: Sequence[Mapping[str, Any]]) -> tuple[dict[int, str], bool]:
+		step_ts: dict[int, str] = {}
+		has_cmd = False
+		for pos, row in enumerate(segment):
+			if not isinstance(row, Mapping):
+				continue
+			step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos
+			ts_val = row.get('created_at') or row.get('timestamp')
+			if isinstance(ts_val, str) and ts_val.strip():
+				step_ts[step_idx] = ts_val.strip()
+			if not has_cmd and any((isinstance(c, dict) and c.get('name') in ('run_command', 'invoke_subagent') for c in (row.get('tool_calls') or ()))):
+				has_cmd = True
+		return (step_ts, has_cmd)
+	# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
+	# @used-by :meth:`IssueFirstPreToolEvaluator.extract_antigravity_events()`
+	@staticmethod
+	def __select_active_segment(rows: Sequence[Mapping[str, Any]]) -> tuple[Sequence[Mapping[str, Any]], list[dict], str | None]:
+		user_positions = [idx for idx, row in enumerate(rows) if isinstance(row, Mapping) and 'USER_INPUT' == row.get('type')]
+		if not user_positions:
+			r: tuple[Sequence[Mapping[str, Any]], list[dict], str | None] = (rows, [], None)
+		else:
+			from Df.Harness.Tdd.EventsExtractor import EventsExtractor
+			k_start = len(user_positions) - 1
+			for k in range(len(user_positions) - 2, -1, -1):
+				if EventsExtractor.antigravity_segment_is_interrupted(rows[user_positions[k] + 1:user_positions[k + 1]]):
+					k_start = k
+				else:
+					break
+			first_u = rows[user_positions[k_start]]
+			raw_ts = first_u.get('created_at') or first_u.get('timestamp')
+			start_ts = raw_ts.strip() if isinstance(raw_ts, str) and raw_ts.strip() else None
+			reqs = [{'text': str(rows[p].get('content') or '')} for p in user_positions[k_start:] if str(rows[p].get('content') or '').strip()]
+			r = (rows[user_positions[k_start] + 1:], reqs, start_ts)
+		return r
 	# @used-by :func:`agent_tools.issue_first_gate.build_code_write_issue_first_event()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.extract_antigravity_events()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_issue_build_write_event_parent_linked_urls_and_dense_range()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 	@classmethod
-	def build_code_write_event(cls, step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, sub_step: int | None=None, cmd_outputs=None) -> dict | None:
+	def build_code_write_event(cls, step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, sub_step: int | None=None, cmd_outputs=None, subagent_id: str | None=None) -> dict | None:
 		from agent_tools.tdd.events import is_denied_write_output
 		r: dict | None = None
 		if not is_denied_write_output(cmd_outputs):
@@ -104,13 +154,15 @@ class IssueFirstPreToolEvaluator:
 				r = {'kind': 'code_write', 'step': int(step), 'path': str(full), 'rel_path': info['rel_path'], 'repo_root': str(info['repo_root']), 'repo_slug': info['repo_slug'], 'classification': info['classification']}
 				if None is not sub_step:
 					r['sub_step'] = int(sub_step)
+				if subagent_id:
+					r['subagent_id'] = str(subagent_id)
 		return r
 	# @used-by :func:`agent_tools.issue_first_gate.build_issue_action_events()`
 	# @used-by :meth:`Df.Harness.Issue.BgTaskRecorder.BgTaskRecorder.__record_seg_issues()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.extract_antigravity_events()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 	@staticmethod
-	def build_issue_action_events(step: int, cmd: str, outputs: list[str] | tuple[str, ...] | str, *, sub_step: int | None=None) -> list[dict]:
+	def build_issue_action_events(step: int, cmd: str, outputs: list[str] | tuple[str, ...] | str, *, sub_step: int | None=None, subagent_id: str | None=None) -> list[dict]:
 		r: list[dict] = []
 		if dfh_is_df_issue_command_text(cmd):
 			out_list = [outputs] if isinstance(outputs, str) else [str(o) for o in (outputs or ()) if o]
@@ -120,6 +172,8 @@ class IssueFirstPreToolEvaluator:
 					ev['parent_number'] = act['parent_number']
 				if None is not sub_step:
 					ev['sub_step'] = int(sub_step)
+				if subagent_id:
+					ev['subagent_id'] = str(subagent_id)
 				r.append(ev)
 		return r
 	# @used-by :func:`agent_tools.issue_first_gate.evaluate_pre_tool_use_issue_first()`
@@ -134,7 +188,7 @@ class IssueFirstPreToolEvaluator:
 				r = IssueFirstInheritor.missing_transcript_error(pending, self.__payload, self.__cwd)
 			else:
 				t_path = Path(t_raw)
-				events, requests = self.extract_antigravity_events(t_path, cwd=self.__cwd)
+				events, requests = self.extract_antigravity_events(t_path, cwd=self.__cwd, payload=self.__payload)
 				base_eval = IssueFirstEvaluator(events, requests=requests, project_root=self.__cwd).evaluate()
 				next_step = max((int(e.get('step', 0)) for e in events), default=0) + 1
 				for target_path, info in pending:
@@ -143,27 +197,28 @@ class IssueFirstPreToolEvaluator:
 						r = err
 						break
 		return r
+	# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 	# @used-by :func:`agent_tools.issue_first_gate.extract_antigravity_issue_first_events()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.evaluate()`
+	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_fetcher_and_service_emit_receipts_and_satisfy_issue_first()`
 	@classmethod
-	def extract_antigravity_events(cls, transcript_path: Path, *, cwd: Path | None=None) -> tuple[list[dict], list[dict]]:
+	def extract_antigravity_events(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None) -> tuple[list[dict], list[dict]]:
 		from agent_tools.trace_event_cache import load_transcript_rows_cached
 		rows = load_transcript_rows_cached(transcript_path, cwd=cwd)
 		if not rows:
 			r: tuple[list[dict], list[dict]] = ([], [])
 		else:
-			last_user = -1
-			for idx, row in enumerate(rows):
-				# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
-				if isinstance(row, Mapping) and 'USER_INPUT' == row.get('type'):
-					last_user = idx
-			requests: list[dict] = []
-			if 0 <= last_user:
-				u_content = str(rows[last_user].get('content') or '')
-				if u_content.strip():
-					requests.append({'text': u_content})
-			segment = rows[last_user + 1:] if 0 <= last_user else rows
-			r = (IssueFirstBgScanner(segment, cwd, cls.build_code_write_event, cls.build_issue_action_events).extract(), requests)
+			segment, requests, start_ts = cls.__select_active_segment(rows)
+			events = IssueFirstBgScanner(segment, cwd, cls.build_code_write_event, cls.build_issue_action_events).extract()
+			step_ts, has_cmd = cls.__segment_receipt_meta(segment)
+			cid = cls.__extract_cid_from_transcript(transcript_path, payload)
+			eff_tk = turn_key or (str((payload or {}).get('turn_key') or (payload or {}).get('turnKey') or '').strip() or None)
+			if has_cmd and (cid or eff_tk):
+				from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
+				receipts = ReceiptEventAdapter.load_issue_receipts(target_path=cwd, turns_dir=turns_dir, conversation_id=cid, turn_key=eff_tk, start_ts=start_ts)
+				if receipts:
+					events = ReceiptEventAdapter.merge_issue_first_events(events, receipts, step_timestamps=step_ts, has_run_command=has_cmd)
+			r = (events, requests)
 		return r
 	# @used-by :func:`agent_tools.issue_first_gate.resolve_issue_first_target()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_pending_targets()`

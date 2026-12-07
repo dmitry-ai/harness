@@ -51,6 +51,7 @@ def _handle_child_output_item(pay: dict, seg: dict, pending_tdd: dict, pending_i
 # @used-by :func:`dfh_scan_child_trace_turn()`
 def _process_child_row(root_p: Path, rows: list, pos: int, row: dict, seg: dict, child_bg: dict, pending_tdd: dict, pending_issue: dict, bg_re, parse_outcome_fn) -> None:
 	step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos
+	_record_child_step_ts(row, step_idx, seg)
 	if 'CHECKPOINT' == row.get('type') or ('event_msg' == row.get('type') and 'context_compacted' == (row.get('payload') or {}).get('type')):
 		seg['checkpoint_steps'].append(step_idx)
 	if row.get('type') in ('EPHEMERAL_MESSAGE', 'SYSTEM_MESSAGE', 'GENERIC') and row.get('content'):
@@ -87,6 +88,12 @@ def _process_tool_calls_row(root_p: Path, rows: list, pos: int, step_idx: int, c
 		cev = dfh_record_normalized_tool_effects(root_p, step_idx, call.get('name', ''), raw_args, args_text, seg, track_turn_steps=True, cmd_outputs=matched)
 		if cev and cev.get('outcome', {}).get('background_task_id'):
 			child_bg[cev['outcome']['background_task_id']] = cev
+# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
+# @used-by :func:`_process_child_row()`
+def _record_child_step_ts(row: dict, step_idx: int, seg: dict) -> None:
+	ts_val = row.get('created_at') or row.get('timestamp')
+	if isinstance(ts_val, str) and ts_val.strip():
+		seg['step_timestamps'][step_idx] = ts_val.strip()
 # @used-by :func:`Df.Harness.lib.completion_commands._load_check_context()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_child_trace_and_turn_routing()`
@@ -95,7 +102,7 @@ def dfh_scan_child_trace_turn(root_p: Path, eff_conv: str, native: dict) -> dict
 		r = native['turns'][-1]
 	else:
 		from agent_tools.tdd_gate import _BG_TASK_FINISHED_RE, parse_command_outcome
-		seg = dfh_init_turn_accumulator(extra={'turn_id': f'child-{eff_conv}', 'start_step': 0, 'requests': [], 'owned': True, 'issue_actions': []})
+		seg = dfh_init_turn_accumulator(extra={'conversation_id': eff_conv, 'turn_id': f'child-{eff_conv}', 'start_step': 0, 'requests': [], 'owned': True, 'issue_actions': []})
 		src_raw = str(native.get('source_file') or '').strip()
 		src_file = Path(src_raw) if src_raw else None
 		rows = []

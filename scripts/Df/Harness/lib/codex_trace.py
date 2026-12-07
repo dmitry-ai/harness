@@ -174,6 +174,7 @@ def dfh_extract_codex_target_subagents(raw_args) -> list[str]:
 	return [u for u in dict.fromkeys(candidates) if re.fullmatch(UUID_PATTERN, u)]
 # @used-by :func:`Df.Harness.lib.completion_core._native_companion_dbs()`
 # @used-by :func:`_find_codex_thread_row()`
+# @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__read_codex_rollout_map()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__index_profile_subagents()`
 def dfh_state_db_files(paths_or_home) -> list[Path]:
 	if isinstance(paths_or_home, dict):
