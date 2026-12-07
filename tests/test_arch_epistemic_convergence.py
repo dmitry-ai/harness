@@ -23,6 +23,7 @@ _REV_PFX = 'cccccccc-3333-4333-8333-3333333333'
 # @used-by :meth:`EpistemicConvergenceTests.test_03_oscillation_repeat_hash_cycle_low_novelty_and_late_discovery_exemption()`
 # @used-by :meth:`EpistemicConvergenceTests.test_04_design_split_and_compaction_guard()`
 # @used-by :meth:`EpistemicConvergenceTests.test_05_code_diff_red_test_unblock_and_rotation_cap()`
+# @used-by :meth:`EpistemicConvergenceTests.test_07_gate_enforces_compaction_rotation_via_recovery_receipt()`
 def _record(root: Path, parent: str, rev_idx: int, prep: dict, *, result: str='needs_changes', grounded: bool=False, findings: list[dict] | None=None) -> dict:
 	from Df.Harness.Arch.ReviewStore import ReviewStore
 	check = {'pattern': 'Facade', 'category': 'Structural', 'participants_verified': grounded or 'approved' == result, 'overengineering_risk': 'low', 'outcome': 'grounded' if grounded or 'approved' == result else 'pattern_washing', 'evidence': 'Checked.'}
@@ -46,6 +47,7 @@ def _seed_repo(repo: Path, files: dict[str, str]) -> Path:
 # @used-by :meth:`EpistemicConvergenceTests.test_04_design_split_and_compaction_guard()`
 # @used-by :meth:`EpistemicConvergenceTests.test_05_code_diff_red_test_unblock_and_rotation_cap()`
 # @used-by :meth:`EpistemicConvergenceTests.test_06_gate_never_locks_writes_enforces_single_flight_and_zero_lite_ask()`
+# @used-by :meth:`EpistemicConvergenceTests.test_07_gate_enforces_compaction_rotation_via_recovery_receipt()`
 def _spec(count: int, note: str) -> str:
 	parts = ', '.join((f'`scripts/m{i:02d}.py`' for i in range(count)))
 	return f'- **Pattern:** Facade  \n- **Category:** Structural  \n- **Intent:** {note}  \n- **Participants:** {parts}  \n- **Collaboration:** Ordered facade layers for {note}.  \n- **Consequences:** Convergent architecture ({note}).  \n'
@@ -197,5 +199,22 @@ class EpistemicConvergenceTests(unittest.TestCase):
 			self.assertIn('DISPATCHED', err_dup or '')
 			self.assertNotIn('lite', (err_dup or '').lower())
 			self.assertNotIn('ask_question', (err_dup or '').lower())
+	# @used-by :mod:`unittest`
+	def test_07_gate_enforces_compaction_rotation_via_recovery_receipt(self) -> None:
+		from Df.Harness.Arch.ReviewStore import ReviewStore
+		import agent_tools.gates.epistemic_convergence as gate_shim
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			p1 = ReviewStore.prepare_package(proj, _CONV_A, kind='design', spec_text=_spec(2, 'compaction gate r1'), issue_url=_ISSUE_573)
+			_record(proj, _CONV_A, 1, p1, findings=[{'id': 'K1', 'violation_class': 'other', 'severity': 'significant', 'status': 'open', 'target': 'scripts/m00.py', 'symbol': 'run', 'rule_id': 'r', 'description': 'K1.'}])
+			turns_dir = proj / '\ua616/data/turns'
+			turns_dir.mkdir(parents=True, exist_ok=True)
+			(turns_dir / 'tk-two-checkpoint-recovery.json').write_text(json.dumps({'checkpoint_steps': [120, 240]}), encoding='utf-8')
+			cmd = f'python scripts/harness.py arch-prepare "{proj.as_posix()}" --parent {_CONV_A} --kind design --issue {_ISSUE_573}'
+			self.assertIsNone(gate_shim.check('run_command', {'CommandLine': cmd}, {'cwd': str(proj), 'conversationId': _CONV_A, 'compaction_count': 1}))
+			err_comp = gate_shim.check('run_command', {'CommandLine': cmd}, {'cwd': str(proj), 'conversationId': _CONV_A, 'turnKey': 'tk-two'})
+			self.assertIsNotNone(err_comp)
+			self.assertIn('CONTEXT_ROTATION_REQUIRED', err_comp or '')
+			self.assertNotIn('lite', (err_comp or '').lower())
 if '__main__' == __name__:
 	unittest.main()
