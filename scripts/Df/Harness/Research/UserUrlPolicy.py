@@ -179,6 +179,7 @@ class UserUrlPolicy:
 			elif (not in_g) and (not in_d):
 				out.append(ch)
 		return (''.join(out), in_g, in_d)
+	# @used-by :meth:`Df.Harness.Research.EvidenceExcerptHydrator.EvidenceExcerptHydrator.__base_and_frag_key()`
 	# @used-by :meth:`UserUrlPolicy.check_urls()`
 	# @used-by :meth:`UserUrlPolicy.format_card_url()`
 	# @used-by :meth:`UserUrlPolicy.non_www_alias()`

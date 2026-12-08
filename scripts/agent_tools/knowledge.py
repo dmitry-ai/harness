@@ -57,6 +57,8 @@ def sync_source_folder_attachments(project_root: Path, saved_attachments: list[d
 # @used-by :meth:`test_analysis_workflow.ProjectCase.review_package()`
 # @used-by :meth:`test_analysis_workflow.ProjectCase.valid_review_analysis()`
 # @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_review_lifecycle_and_validators_extra()`
+# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_04_package_preparer_and_input_receipt_expose_evidence_memento()`
+# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_05_response_only_external_url_hydrated_into_evidence_memento()`
 # @used-by :meth:`test_publication_lifecycle.PublicationLifecycleTests.test_explicit_website_is_published_and_reused_without_overwriting_card_or_metadata()`
 # @used-by :meth:`test_readable_links.ReadableProjectTests.test_website_card_uses_readable_iri_and_keeps_original_website_selection()`
 # @used-by :meth:`test_upwork_card_and_red_flags.UpworkCardAndRedFlagsTests.test_bare_url_website_sync_and_legacy_migration()`

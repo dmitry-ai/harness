@@ -8,11 +8,13 @@ from Df.Harness.Review.PackageReader import PackageReader
 from Df.Harness.Review.ReportContract import REPORT_CONTRACT, REVIEW_SCHEMA
 from agent_tools.research import inside
 import os
-_OPT_KEYS = ('kind', 'goal', 'diff', 'operation', 'check', 'manifest', 'source_checks', 'auto_tier0_evidence', 'merkle_delta', 'blind_verification_predicates', 'review_mode')
+# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+_OPT_KEYS = ('kind', 'goal', 'diff', 'operation', 'check', 'manifest', 'source_checks', 'auto_tier0_evidence', 'evidence_memento', 'merkle_delta', 'blind_verification_predicates', 'review_mode')
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class InputReceiptBuilder:
 	# @used-by :func:`agent_tools.review.input_receipt()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_review_lifecycle_and_validators_extra()`
+	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_04_package_preparer_and_input_receipt_expose_evidence_memento()`
 	def __init__(self, root, package: str, *, package_reader=None, inside_fn=None) -> None:
 		self.__root = root
 		self.__package = package
@@ -20,6 +22,7 @@ class InputReceiptBuilder:
 		self.__inside = inside if None is inside_fn else inside_fn
 	# @used-by :func:`agent_tools.review.input_receipt()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_review_lifecycle_and_validators_extra()`
+	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_04_package_preparer_and_input_receipt_expose_evidence_memento()`
 	def build(self) -> dict:
 		from Df.Harness.Workflow.HashCollector import HashCollector
 		from agent_tools.runtime import platform_name

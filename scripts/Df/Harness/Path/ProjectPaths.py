@@ -492,7 +492,6 @@ class ProjectPaths:
 	# @used-by :func:`conftest.configure_test_environment()`
 	# @used-by :meth:`Df.Core.Codec.FileUriCodec.FileUriCodec.decode_file_uri()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationHtmlResolver.ObservationHtmlResolver.resolve()`
-	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.__should_include_url()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportInputSpecification.BlockedReportInputSpecification.__canonical_key()`
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__prune_delivered_checkpoint_recovery()`
 	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`
@@ -505,6 +504,8 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Path.Registry.Registry.__init_core_maps()`
 	# @used-by :meth:`Df.Harness.Perf.SuiteWorker.SuiteWorker.main()`
 	# @used-by :meth:`Df.Harness.Project.Intake.IntakePathGuard.IntakePathGuard.plain()`
+	# @used-by :meth:`Df.Harness.Research.EvidenceExcerptHydrator.EvidenceExcerptHydrator.__resolve_urls()`
+	# @used-by :meth:`Df.Harness.Research.EvidenceExcerptHydrator.EvidenceExcerptHydrator.__should_include_url()`
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.__resolve_local_path_text()`
 	# @used-by :meth:`Df.Harness.Research.ObservationBundleScanner.ObservationBundleScanner.__scan_raw_html()`
 	# @used-by :meth:`Df.Harness.Research.UserUrlPolicy.UserUrlPolicy.classify_observation()`
@@ -671,6 +672,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_doc5_golden_feature_turn`
 	# @used-by :mod:`test_doc5_replay_audit`
 	# @used-by :mod:`test_env_isolation_and_worktree_gate_contracts`
+	# @used-by :mod:`test_evidence_excerpt_hydrator`
 	# @used-by :mod:`test_evidence_unification`
 	# @used-by :mod:`test_execution_receipts_issue_first`
 	# @used-by :mod:`test_executor_metadata`

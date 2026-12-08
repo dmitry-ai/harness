@@ -74,6 +74,9 @@ def classify_network_error(exc):
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_json_amount_currency_pair_is_an_exact_quantity_locator()`
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_m1_and_m2_html_wrapper_anchors_and_markdown_explicit_heading_ids_in_evidence_contract()`
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_v3_documentation_requires_verified_anchor_or_genuine_no_anchor_section()`
+# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_04_package_preparer_and_input_receipt_expose_evidence_memento()`
+# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_05_response_only_external_url_hydrated_into_evidence_memento()`
+# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_07_pre_heading_quote_www_canonicalization_and_third_party_github_policy()`
 # @used-by :meth:`test_experiments.ExperimentTests.observe()`
 # @used-by :meth:`test_resume_exports.ResumeExportTests.test_remote_json_pointer_checks_only_the_target_field()`
 # @used-by :meth:`test_review_contract.ReviewContractTests.test_review_package_rejects_ungrounded_numbers_in_response_excerpt_and_reviewer_report()`
@@ -172,6 +175,9 @@ def extract_markdown(text: str) -> dict:
 # @used-by :meth:`test_analysis_workflow.ResearchTests.test_concurrent_and_repeated_fetches_reuse_one_saved_response()`
 # @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_review_lifecycle_and_validators_extra()`
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_e5_and_e6_html_sitemap_and_site_summary_diagnostics()`
+# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_04_package_preparer_and_input_receipt_expose_evidence_memento()`
+# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_05_response_only_external_url_hydrated_into_evidence_memento()`
+# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_07_pre_heading_quote_www_canonicalization_and_third_party_github_policy()`
 # @used-by :mod:`agent_tools.research`
 def extract_observation(root, reference, profile='html'):
 	return Extractor.extract_observation(root, reference, profile=profile)
@@ -300,6 +306,8 @@ def json_data(value):
 # @used-by :meth:`Df.Harness.Experiment.ArtifactIngestor.ArtifactIngestor.collector_artifact()`
 # @used-by :meth:`test_analysis_workflow.ResearchTests.test_changed_cached_body_is_not_silently_used()`
 # @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_review_lifecycle_and_validators_extra()`
+# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_04_package_preparer_and_input_receipt_expose_evidence_memento()`
+# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_05_response_only_external_url_hydrated_into_evidence_memento()`
 # @used-by :meth:`test_source_admission.SourceAdmissionTests.test_m4_collect_browser_public_and_authenticated_cdp_identity_provenance()`
 # @used-by :mod:`agent_tools.research`
 def load_observation(root, reference):

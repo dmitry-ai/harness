@@ -137,6 +137,9 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.maybe_promote_domain()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__extract_issue_number()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__attach_excerpt()`
+	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__center_window()`
+	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__match_quote_source()`
+	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__quote_regex()`
 	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.extract()`
 	# @used-by :meth:`Df.Harness.Research.HtmlData.HtmlData.handle_endtag()`
 	# @used-by :meth:`Df.Harness.Research.ObservationBundleScanner.ObservationBundleScanner.__scan_raw_json_title()`

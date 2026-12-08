@@ -1,7 +1,11 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+from urllib.parse import urldefrag
 from Df.Core.lib.sha256 import df_sha256
+# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+from Df.Harness.Research.EvidenceExcerptHydrator import EvidenceExcerptHydrator
 from Df.Harness.Review.BlindPredicateBuilder import BlindPredicateBuilder
 from Df.Harness.Review.Classifier import Classifier
 from Df.Harness.Review.MerkleDeltaCalculator import MerkleDeltaCalculator
@@ -17,8 +21,12 @@ _DIFF_ERR = 'Immutable review artifact differs; preserve the original and create
 _INIT4_RE = '(?im)(?:generated\\s+at\\s+the\\s+`?finalize`?\\s+stage|\\u0444\\u043e\\u0440\\u043c\\u0438\\u0440\\u0443\\u0435\\u0442\\u0441\\u044f\\s+\\u043d\\u0430\\s+\\u044d\\u0442\\u0430\\u043f\\u0435\\s+`?finalize`?)|^\\s*#{1,6}\\s*(?:\\d+(?:\\.\\d+)*\\.?\\s*)?(?:Project\\s+Artifacts|\\u0410\\u0440\\u0442\\u0435\\u0444\\u0430\\u043a\\u0442\\u044b\\s+\\u043f\\u0440\\u043e\\u0435\\u043a\\u0442\\u0430)\\b'
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class PackagePreparer:
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	__CLAIM_SECTIONS = ('facts', 'claims', 'identity', 'concerns', 'misconceptions', 'causes', 'methods')
 	# @used-by :func:`agent_tools.review.prepare()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_review_lifecycle_and_validators_extra()`
+	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_04_package_preparer_and_input_receipt_expose_evidence_memento()`
+	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_05_response_only_external_url_hydrated_into_evidence_memento()`
 	def __init__(self, root, parent_id: str, spec: dict, response: str, *, analysis_fn=None, approved_fn=None) -> None:
 		self.__root = Path(root).resolve()
 		self.__parent_id = parent_id
@@ -26,12 +34,13 @@ class PackagePreparer:
 		self.__response = response
 		self.__analysis_fn = PackageEnvelopeReader.load_analysis if None is analysis_fn else analysis_fn
 		self.__approved_fn = approved_fn
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 	# @used-by :meth:`PackagePreparer.prepare()`
 	def __build_data(self, state: dict, requests: list, value: dict, classified: dict, candidate: Path, resp_sha: str, payload: bytes) -> dict:
 		from Df.Harness.Workflow.HashCollector import HashCollector
 		from agent_tools.source_grounding import discover_entity_tier0_sources
 		ev_inputs = HashCollector(self.__root, HashCollector.evidence_paths(self.__root)).collect()
-		extra = {'auto_tier0_evidence': discover_entity_tier0_sources(self.__root, self.__response), 'merkle_delta': MerkleDeltaCalculator(self.__root, classified['claims'], value, ev_inputs).compute(), 'blind_verification_predicates': BlindPredicateBuilder(classified['claims'], value).build()}
+		extra = {'auto_tier0_evidence': discover_entity_tier0_sources(self.__root, self.__response), 'evidence_memento': self.__hydrate_evidence_memento(value), 'merkle_delta': MerkleDeltaCalculator(self.__root, classified['claims'], value, ev_inputs).compute(), 'blind_verification_predicates': BlindPredicateBuilder(classified['claims'], value).build()}
 		data = {'schema_version': REVIEW_SCHEMA, 'project_root': str(self.__root), 'job_id': state['job_id'], 'parent_id': self.__parent_id, **classified, 'requests': requests, 'response': {'file': candidate.relative_to(self.__root).as_posix(), 'sha256': resp_sha, 'bytes': len(payload)}, 'kb_inputs': HashCollector(self.__root, HashCollector.kb_paths(self.__root)).collect(), 'evidence_inputs': ev_inputs, 'scope': list(SCOPES), 'knowledge_source': 'agent KB, primary evidence, current requests and exact response; no Context.md', **extra}
 		data['subject_sha256'] = PackageEnvelopeReader.subject_digest(data)
 		evaluator = QuorumEvaluator(self.__root, state)
@@ -40,6 +49,45 @@ class PackagePreparer:
 		if 'routine' == data['risk'] and evaluator.significant_findings(data['subject_sha256']):
 			raise ValueError('A significant/critical finding on this exact answer requires a significant package and two independent A.A')
 		return data
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`PackagePreparer.__hydrate_evidence_memento()`
+	@staticmethod
+	def __collect_analysis_evidence(value: dict) -> tuple[list[str], dict[str, list[str]]]:
+		urls: list[str] = []
+		quotes: dict[str, list[str]] = {}
+		for ref in PackagePreparer.__iter_evidence_refs(value):
+			src = str(ref.get('source') or '').strip()
+			if src.lower().startswith(('http://', 'https://')):
+				if src not in urls:
+					urls.append(src)
+				quote = ' '.join(str(ref.get('quote') or '').split())
+				if quote:
+					bucket = quotes.setdefault(urldefrag(src)[0], [])
+					if quote not in bucket:
+						bucket.append(quote)
+		return (urls, quotes)
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`PackagePreparer.__build_data()`
+	def __hydrate_evidence_memento(self, value: dict) -> list[dict]:
+		urls, per_url_quotes = self.__collect_analysis_evidence(value)
+		for resp_url in EvidenceExcerptHydrator.extract_external_doc_urls(self.__response, max_urls=EvidenceExcerptHydrator.MAX_URLS):
+			if resp_url not in urls:
+				urls.append(resp_url)
+		_, excerpts = EvidenceExcerptHydrator.hydrate(self.__root, urls, per_url_quotes=per_url_quotes, max_urls=EvidenceExcerptHydrator.MAX_URLS, max_total_bytes=EvidenceExcerptHydrator.MAX_TOTAL_BYTES, strict=False)
+		return excerpts
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`PackagePreparer.__collect_analysis_evidence()`
+	@staticmethod
+	def __iter_evidence_refs(value: dict) -> list[dict]:
+		out: list[dict] = []
+		if isinstance(value, dict):
+			for sec in PackagePreparer.__CLAIM_SECTIONS:
+				items = value.get(sec)
+				if isinstance(items, list):
+					for item in items:
+						if isinstance(item, dict):
+							out.extend((ref for ref in list(item.get('evidence') or ()) + list(item.get('primary_evidence') or ()) if isinstance(ref, dict)))
+		return out
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`PackagePreparer.prepare()`
 	def __validate_response(self, value: dict) -> None:
@@ -66,6 +114,8 @@ class PackagePreparer:
 		return (candidate, resp_sha, payload)
 	# @used-by :func:`agent_tools.review.prepare()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_review_lifecycle_and_validators_extra()`
+	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_04_package_preparer_and_input_receipt_expose_evidence_memento()`
+	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_05_response_only_external_url_hydrated_into_evidence_memento()`
 	def prepare(self) -> dict:
 		from Df.Harness.Workflow.StateLoader import StateLoader
 		from agent_tools.path_registry import project_paths

@@ -1,5 +1,7 @@
 # 2026-11-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from urllib.parse import urldefrag
 from Df.Harness.Research.EvidenceGrepper import EvidenceGrepper
@@ -12,12 +14,15 @@ import re
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class EvidenceQuerier:
 	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 	# @used-by :func:`agent_tools.research.evidence_query()`
-	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.hydrate()`
+	# @used-by :meth:`Df.Harness.Research.EvidenceExcerptHydrator.EvidenceExcerptHydrator.hydrate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
+	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_02_evidence_querier_multi_anchor_and_per_url_quote_windows()`
+	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_07_pre_heading_quote_www_canonicalization_and_third_party_github_policy()`
 	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_01_evidence_querier_exact_match_valid_only_and_bounded_excerpts()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
-	def __init__(self, root, *, urls=None, include_anchors: bool=False, grep_pattern: str | None=None, context_lines: int=2, max_matches: int=20, include_excerpts: bool=False, max_excerpt_chars: int=1500, exact_url_match: bool=False, valid_only: bool=False) -> None:
+	def __init__(self, root, *, urls=None, include_anchors: bool=False, grep_pattern: str | None=None, context_lines: int=2, max_matches: int=20, include_excerpts: bool=False, max_excerpt_chars: int=1500, exact_url_match: bool=False, valid_only: bool=False, per_url_quotes: Mapping[str, Sequence[str]] | None=None) -> None:
 		self.__root = root
 		self.__urls = urls
 		self.__include_anchors = include_anchors
@@ -28,6 +33,7 @@ class EvidenceQuerier:
 		self.__max_excerpt_chars = max(1, int(max_excerpt_chars))
 		self.__exact_url_match = exact_url_match
 		self.__valid_only = valid_only
+		self.__per_url_quotes = per_url_quotes
 	# @used-by :meth:`EvidenceQuerier.__summarize_bundle()`
 	@staticmethod
 	def __attach_anchors(entry: dict, state: dict) -> None:
@@ -45,45 +51,152 @@ class EvidenceQuerier:
 			sec_idx.append({'level': h.get('level'), 'heading': h.get('text'), 'anchor': f'#{sa[0]}' if sa else (f"#{h['anchor']}" if h.get('anchor') else None)})
 		entry['sections'] = sec_idx
 	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 	# @used-by :meth:`EvidenceQuerier.__summarize_bundle()`
 	def __attach_excerpt(self, entry: dict, obs_file: Path, data: dict, state: dict, raw_text: str) -> None:
-		eff_secs = self.__hydrated_sections(obs_file, data, state, raw_text)
-		frag = self.__query_fragment_for_entry(entry)
-		picked = ''
-		if frag and eff_secs:
-			for sec in eff_secs:
-				if str(sec.get('anchor') or '').lstrip('#').lower() == frag and str(sec.get('content') or '').strip():
-					picked = str(sec['content']).strip()
-					break
-		if not picked:
+		eff_secs, live_text = self.__hydrated_sections(obs_file, data, state, raw_text)
+		plain = live_text or str(state.get('plain_text') or '').strip()
+		if plain:
+			fallback = plain
+		else:
 			sec_texts = [str(s.get('content') or '').strip() for s in eff_secs if str(s.get('content') or '').strip()]
-			picked = '\n'.join(sec_texts) if sec_texts else (state['plain_text'] or raw_text or '')
-		entry['excerpt'] = ' '.join(picked.split())[:self.__max_excerpt_chars]
+			fallback = '\n'.join(sec_texts) if sec_texts else (raw_text or '')
+		anchor_map = self.__collect_anchor_excerpts(eff_secs, self.__query_fragments_for_entry(entry))
+		if anchor_map:
+			entry['anchor_excerpts'] = anchor_map
+		quote_wins = self.__collect_quote_windows(eff_secs, fallback, self.__quotes_for_entry(entry))
+		if quote_wins:
+			entry['quote_windows'] = quote_wins
+			entry['excerpt'] = ' ... '.join((w['window'] for w in quote_wins))[:self.__max_excerpt_chars]
+		elif anchor_map:
+			entry['excerpt'] = self.__format_anchor_excerpt(anchor_map)
+		else:
+			entry['excerpt'] = ' '.join(fallback.split())[:self.__max_excerpt_chars]
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`EvidenceQuerier.__collect_quote_windows()`
+	@staticmethod
+	def __center_window(text: str, rx: re.Pattern[str], limit: int) -> str:
+		flat = ' '.join(text.split())
+		if limit >= len(flat):
+			r = flat
+		else:
+			m = rx.search(flat)
+			if None is m:
+				r = flat[:limit]
+			else:
+				m_start, m_end = m.span()
+				pad = max(0, (limit - (m_end - m_start)) // 2)
+				start = max(0, min(m_start - pad, len(flat) - limit))
+				r = flat[start:start + limit].strip()
+		return r
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`EvidenceQuerier.__attach_excerpt()`
+	def __collect_anchor_excerpts(self, eff_secs: list[dict], frags: list[str]) -> dict[str, str]:
+		hits: list[tuple[str, str]] = []
+		for frag in frags:
+			sec = next((s for s in eff_secs if self.__section_matches_frag(s, frag)), None)
+			if None is not sec:
+				hits.append((f'#{frag}', ' '.join(str(sec['content']).split())))
+		out: dict[str, str] = {}
+		overhead = 0 if 1 >= len(hits) else sum((len(k) + 3 for k, _ in hits)) + 3 * (len(hits) - 1)
+		rem = max(len(hits), self.__max_excerpt_chars - overhead)
+		for idx, (key, text) in enumerate(hits):
+			chunk = text[:max(1, rem // (len(hits) - idx))]
+			out[key] = chunk
+			rem = max(0, rem - len(chunk))
+		return out
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`EvidenceQuerier.__attach_excerpt()`
+	def __collect_quote_windows(self, eff_secs: list[dict], fallback: str, quotes: list[str]) -> list[dict[str, str | None]]:
+		found: list[tuple[str, re.Pattern[str], str, str | None]] = []
+		for quote in quotes:
+			rx = self.__quote_regex(quote)
+			src, anchor = self.__match_quote_source(eff_secs, fallback, rx)
+			if src:
+				found.append((quote, rx, src, anchor))
+		out: list[dict[str, str | None]] = []
+		rem = max(len(found), self.__max_excerpt_chars - 5 * max(0, len(found) - 1))
+		for idx, (quote, rx, src, anchor) in enumerate(found):
+			win = self.__center_window(src, rx, max(1, rem // (len(found) - idx)))
+			out.append({'quote': quote, 'anchor': anchor, 'window': win})
+			rem = max(0, rem - len(win))
+		return out
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`EvidenceQuerier.__attach_excerpt()`
+	def __format_anchor_excerpt(self, anchor_map: dict[str, str]) -> str:
+		if 1 == len(anchor_map):
+			r = next(iter(anchor_map.values()))[:self.__max_excerpt_chars]
+		else:
+			r = ' | '.join((f'[{k}] {v}' for k, v in anchor_map.items()))[:self.__max_excerpt_chars]
+		return r
 	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 	# @used-by :meth:`EvidenceQuerier.__attach_excerpt()`
 	@staticmethod
-	def __hydrated_sections(obs_file: Path, data: dict, state: dict, raw_text: str) -> list[dict]:
+	def __hydrated_sections(obs_file: Path, data: dict, state: dict, raw_text: str) -> tuple[list[dict], str]:
 		eff_secs = list(state['sections'] or ())
+		live_text = ''
 		resp_bin = obs_file.parent / 'response.bin'
 		if eff_secs and all(('content' not in s for s in eff_secs)) and resp_bin.is_file():
 			try:
 				live = Extractor(resp_bin.read_bytes(), data.get('content_type') or 'text/html', 'html', data.get('charset') or 'utf-8', status=data.get('status')).extract()
 				if isinstance(live.get('sections'), list):
 					eff_secs = live['sections']
+				if isinstance(live.get('text'), str) and live['text'].strip():
+					live_text = live['text']
 			except Exception:
 				pass
-		return eff_secs
+		return (eff_secs, live_text)
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`EvidenceQuerier.__collect_quote_windows()`
+	def __match_quote_source(self, eff_secs: list[dict], fallback: str, rx: re.Pattern[str]) -> tuple[str, str | None]:
+		matches = EvidenceGrepper.grep_sections(eff_secs, fallback, rx, context_lines=self.__context_lines, max_matches=1)
+		anchor = matches[0].get('anchor') if matches else None
+		cand = str(matches[0].get('verbatim_context') or '') if matches else ''
+		if cand and None is not rx.search(cand):
+			r = (cand, anchor)
+		else:
+			flat = ' '.join(fallback.split())
+			r = (flat, anchor) if None is not rx.search(flat) else ('', None)
+		return r
 	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 	# @used-by :meth:`EvidenceQuerier.__attach_excerpt()`
-	def __query_fragment_for_entry(self, entry: dict) -> str:
+	def __query_fragments_for_entry(self, entry: dict) -> list[str]:
 		ekeys = self.__url_keys(entry.get('url') or '') | self.__url_keys(entry.get('final_url') or '')
-		r = ''
+		frags: list[str] = []
 		for qu in self.__urls or ():
 			base, frag = urldefrag(str(qu or '').strip())
-			if frag and (self.__url_keys(base) & ekeys):
-				r = frag.lstrip('#').lower()
-				break
-		return r
+			norm = frag.lstrip('#').lower()
+			if norm and (self.__url_keys(base) & ekeys) and norm not in frags:
+				frags.append(norm)
+		return frags
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`EvidenceQuerier.__collect_quote_windows()`
+	@staticmethod
+	def __quote_regex(quote: str) -> re.Pattern[str]:
+		return re.compile('\\s+'.join((re.escape(tok) for tok in quote.split() if tok)), re.IGNORECASE)
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`EvidenceQuerier.__attach_excerpt()`
+	def __quotes_for_entry(self, entry: dict) -> list[str]:
+		out: list[str] = []
+		if self.__per_url_quotes:
+			ekeys = self.__url_keys(entry.get('url') or '') | self.__url_keys(entry.get('final_url') or '')
+			for q_url, quotes in self.__per_url_quotes.items():
+				if self.__url_keys(str(q_url or '')) & ekeys:
+					for raw_q in quotes or ():
+						q = ' '.join(str(raw_q or '').split())
+						if q and q not in out:
+							out.append(q)
+		return out
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`EvidenceQuerier.__collect_anchor_excerpts()`
+	@staticmethod
+	def __section_matches_frag(sec: dict, frag: str) -> bool:
+		anchors = {str(a).lstrip('#').lower() for a in (sec.get('section_anchors') or ()) if a}
+		if sec.get('anchor'):
+			anchors.add(str(sec['anchor']).lstrip('#').lower())
+		return frag in anchors and bool(str(sec.get('content') or '').strip())
 	# @used-by :meth:`EvidenceQuerier.__summarize_bundle()`
 	def __attach_grep(self, entry: dict, obs_file: Path, data: dict, state: dict, raw_text: str, blob_lines: list[str], has_lc: bool, rx: re.Pattern) -> None:
 		resp_bin = obs_file.parent / 'response.bin'
@@ -162,7 +275,8 @@ class EvidenceQuerier:
 		return r
 	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 	# @used-by :meth:`EvidenceQuerier.__match_query_url()`
-	# @used-by :meth:`EvidenceQuerier.__query_fragment_for_entry()`
+	# @used-by :meth:`EvidenceQuerier.__query_fragments_for_entry()`
+	# @used-by :meth:`EvidenceQuerier.__quotes_for_entry()`
 	@classmethod
 	def __url_keys(cls, url: str) -> set[str]:
 		norm = cls.__norm_url(url).lower()
@@ -217,8 +331,10 @@ class EvidenceQuerier:
 			r = entry
 		return r
 	# @used-by :func:`agent_tools.research.evidence_query()`
-	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.hydrate()`
+	# @used-by :meth:`Df.Harness.Research.EvidenceExcerptHydrator.EvidenceExcerptHydrator.hydrate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
+	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_02_evidence_querier_multi_anchor_and_per_url_quote_windows()`
+	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_07_pre_heading_quote_www_canonicalization_and_third_party_github_policy()`
 	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_01_evidence_querier_exact_match_valid_only_and_bounded_excerpts()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	def query(self) -> dict:

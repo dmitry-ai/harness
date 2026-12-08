@@ -85,6 +85,7 @@ class EvidenceGrepper:
 			out.append({'line_start': s1, 'line_end': e1, 'hit_line': hit1, 'anchor': f'#LC{hit1}' if has_lc_anchors else range_anchor, 'line_anchor': f'#LC{hit1}', 'range_anchor': range_anchor, 'heading': None, 'verbatim_context': '\n'.join(blob_lines[s:e + 1])})
 		return out
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__attach_grep()`
+	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__match_quote_source()`
 	@classmethod
 	def grep_sections(cls, sections: list[dict], fallback_text: str, rx: re.Pattern, *, context_lines: int=2, max_matches: int=20) -> list[dict]:
 		out: list[dict] = []
