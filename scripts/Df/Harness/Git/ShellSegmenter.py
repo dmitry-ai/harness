@@ -48,10 +48,10 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Analysis.Claim.InlineCalcVerifier.InlineCalcVerifier.__record_rhs()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.QuantityMatcher.QuantityMatcher.__sign_before()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.SourceNumericTokenizer.SourceNumericTokenizer.tokenize()`
+	# @used-by :meth:`Df.Harness.Analysis.ContentObservationStrategy.ContentObservationStrategy.load()`
 	# @used-by :meth:`Df.Harness.Analysis.HtmlQuoteVerifier.HtmlQuoteVerifier.__contains()`
 	# @used-by :meth:`Df.Harness.Analysis.JsonPointer.JsonPointer.resolve()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationBundleLoader.ObservationBundleLoader.__inspect_resp_bin()`
-	# @used-by :meth:`Df.Harness.Analysis.ObservationContentLoader.ObservationContentLoader.load()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationProber.ObservationProber.probe()`
 	# @used-by :meth:`Df.Harness.Analysis.SavedQuoteVerifier.SavedQuoteVerifier.__contains()`
 	# @used-by :meth:`Df.Harness.Analysis.Validator.Validator.__check_legacy_argument()`

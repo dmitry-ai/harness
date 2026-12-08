@@ -21,6 +21,7 @@ import hashlib
 # @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__save_partial()`
 # @used-by :meth:`Df.Harness.Analysis.OwnedPublisher.OwnedPublisher.__commit_locked()`
 # @used-by :meth:`Df.Harness.Analysis.OwnedPublisher.OwnedPublisher.__write_new()`
+# @used-by :meth:`Df.Harness.Analysis.ProbeMetadataObservationStrategy.ProbeMetadataObservationStrategy.load()`
 # @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__extract_legacy()`
 # @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__slice_heading_match()`
 # @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__sync_locked()`

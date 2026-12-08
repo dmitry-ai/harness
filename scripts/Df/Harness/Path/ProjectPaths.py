@@ -746,6 +746,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_perf_sqlite_and_hook_telemetry`
 	# @used-by :mod:`test_perf_timesheet`
 	# @used-by :mod:`test_polyglot_land`
+	# @used-by :mod:`test_probe_error_observation_strategy`
 	# @used-by :mod:`test_problem_metadata`
 	# @used-by :mod:`test_problem_report_governance`
 	# @used-by :mod:`test_project_domain_drift`

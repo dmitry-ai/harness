@@ -311,6 +311,7 @@ def metric_counts(events):
 # @used-by :meth:`Df.Harness.Experiment.ArtifactIngestor.ArtifactIngestor.collector_artifact()`
 # @used-by :meth:`test_experiments.ExperimentTests.test_dom_is_fresh_and_never_proves_click()`
 # @used-by :meth:`test_experiments.ExperimentTests.test_observation_kind_alone_never_grants_extra_capabilities()`
+# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_01_error_probe_classification_and_capabilities()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_dom_collector_does_not_issue_content_proof_if_browser_identity_changes()`
 # @used-by :mod:`agent_tools.research`
 def observation_capabilities(meta):

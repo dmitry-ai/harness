@@ -214,6 +214,18 @@ def dfh_inside(root, relative) -> Path:
 			raise ValueError(f'Path escapes project: {relative}')
 		r = mapped
 	return r
+# 2026-12-08 "Add ObservationLoadStrategy for saved error-probe metadata verification": https://github.com/dmitry-ai/harness/issues/634
+# @used-by :func:`dfh_observation_capabilities()`
+# @used-by :meth:`Df.Harness.Analysis.ObservationContentLoader.ObservationContentLoader.__select_strategy()`
+# @used-by :meth:`Df.Harness.Analysis.ObservationResolver.ObservationResolver.resolve()`
+# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_01_error_probe_classification_and_capabilities()`
+def dfh_is_error_probe(meta: dict) -> bool:
+	if not isinstance(meta, dict) or 'http' != meta.get('kind', 'http'):
+		r = False
+	else:
+		status = meta.get('status')
+		r = bool(meta.get('error')) or (isinstance(status, int) and (not isinstance(status, bool)) and 400 <= status)
+	return r
 # @used-by :func:`Df.Harness.lib.text_sources._write_attempt_if_newer()`
 # @used-by :func:`agent_tools.research.json_data()`
 # @used-by :func:`dfh_observed_use()`
@@ -243,10 +255,14 @@ def dfh_markdown_link(label: str | None, target: str | Path) -> str:
 # @used-by :func:`dfh_observed_use()`
 def dfh_metric_counts(events) -> dict[str, int]:
 	return dict(zip(METRIC_KEYS, (len(events), sum((True is x.get('cached') for x in events)), sum((False is x.get('cached') for x in events)), sum((bool(x.get('error')) for x in events)), sum(('http' == x.get('kind') and 400 <= (x.get('status') or 0) for x in events)))))
+# 2026-12-08 "Add ObservationLoadStrategy for saved error-probe metadata verification": https://github.com/dmitry-ai/harness/issues/634
 # @used-by :func:`agent_tools.research.observation_capabilities()`
+# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_01_error_probe_classification_and_capabilities()`
 def dfh_observation_capabilities(meta) -> set[str]:
-	if meta.get('error'):
-		r: set[str] = set()
+	if dfh_is_error_probe(meta):
+		r: set[str] = {'probe_error'}
+	elif meta.get('error'):
+		r = set()
 	elif 'http' == meta.get('kind') and 'GET' == meta.get('method') and (200 <= (meta.get('status') or 0) < 300):
 		r = {'content', 'markup', 'platform_capability'}
 	elif 'dom' == meta.get('kind') and 'READ_DOM' == meta.get('method'):

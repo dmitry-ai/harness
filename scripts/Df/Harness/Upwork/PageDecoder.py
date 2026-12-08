@@ -49,8 +49,9 @@ class PageDecoder:
 	# @used-by :func:`test_failfast_and_schedule_gate._run_hook()`
 	# @used-by :func:`test_turn_completion.assert_journal_response_body()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.ManifestPrimaryVerifier.ManifestPrimaryVerifier.__load_state()`
+	# @used-by :meth:`Df.Harness.Analysis.ContentObservationStrategy.ContentObservationStrategy.load()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__load_base()`
-	# @used-by :meth:`Df.Harness.Analysis.ObservationContentLoader.ObservationContentLoader.load()`
+	# @used-by :meth:`Df.Harness.Analysis.ProbeMetadataObservationStrategy.ProbeMetadataObservationStrategy.load()`
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__sync_locked()`
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__write_card()`
 	# @used-by :meth:`Df.Harness.Analysis.SavedSourceLoader.SavedSourceLoader.__load_text_or_structured()`

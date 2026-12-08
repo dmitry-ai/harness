@@ -14,18 +14,21 @@ import re
 _DOC_EXTS = ('.pdf', '.docx', '.odt', '.xlsx', '.xlsm', '.rtf')
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class SavedSourceLoader:
+	# 2026-12-08 "Add ObservationLoadStrategy for saved error-probe metadata verification": https://github.com/dmitry-ai/harness/issues/634
 	# @used-by :func:`agent_tools.evidence.saved_source()`
 	# @used-by :meth:`Df.Harness.Analysis.EvidenceAuditor.EvidenceAuditor.__check_counter_source()`
 	# @used-by :meth:`Df.Harness.Analysis.SavedQuoteVerifier.SavedQuoteVerifier.verify()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_remaining_edge_paths()`
-	def __init__(self, root, source: str, observation=None, *, need_sections: bool=True, extract_fn=None) -> None:
+	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_05_saved_source_loader_and_quote_verifier_end_to_end()`
+	def __init__(self, root, source: str, observation=None, *, need_sections: bool=True, extract_fn=None, allow_probe_metadata: bool=False) -> None:
 		self.__root = root
 		self.__source = source
 		self.__observation = observation
 		self.__need_sections = need_sections
 		self.__extract_fn = extract_fn
+		self.__allow_probe_metadata = allow_probe_metadata
 	# @used-by :meth:`SavedSourceLoader.__load_local()`
 	def __load_document(self, file: Path, raw: bytes, fragment: str, sha: str) -> dict:
 		from Df.Harness.Upwork.AttachmentExtractor import AttachmentExtractor
@@ -86,11 +89,13 @@ class SavedSourceLoader:
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_remaining_edge_paths()`
+	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_05_saved_source_loader_and_quote_verifier_end_to_end()`
 	def load(self) -> dict:
 		base, fragment = urldefrag(self.__source)
 		if urlsplit(base).scheme.lower() not in ('http', 'https'):
 			r = self.__load_local(base, fragment)
 		else:
-			obs_ref, meta = ObservationResolver(self.__root, base, self.__observation).resolve()
-			r = ObservationContentLoader(self.__root, obs_ref, meta, fragment=fragment, need_sections=self.__need_sections, extract_fn=self.__extract_fn).load()
+			# 2026-12-08 "Add ObservationLoadStrategy for saved error-probe metadata verification": https://github.com/dmitry-ai/harness/issues/634
+			obs_ref, meta = ObservationResolver(self.__root, base, self.__observation, allow_probe_metadata=self.__allow_probe_metadata).resolve()
+			r = ObservationContentLoader(self.__root, obs_ref, meta, fragment=fragment, need_sections=self.__need_sections, extract_fn=self.__extract_fn, allow_probe_metadata=self.__allow_probe_metadata).load()
 		return r

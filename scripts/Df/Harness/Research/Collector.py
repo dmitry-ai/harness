@@ -15,11 +15,13 @@ import uuid
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class Collector:
 	# @used-by :func:`agent_tools.research.collect()`
+	# @used-by :func:`test_probe_error_observation_strategy._collect_http()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__collect_single()`
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`
 	# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.__collect_http_and_fallback()`
 	# @used-by :meth:`Df.Harness.Text.SourceProber.SourceProber.probe()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
+	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_02_observation_resolver_gates_error_probes_by_flag()`
 	def __init__(self, root, url: str, *, headers=None, scope: str='public', max_age: float=86400, refresh_reason=None, timeout: float=15, fetcher=None, observation_kind: str='http', context=None, extra_meta=None) -> None:
 		self.__root = Path(root).resolve()
 		self.__url = url
@@ -108,11 +110,13 @@ class Collector:
 				r = dfh_observed_use(root, {'cached': True, 'observation': entry['observation'], **meta})
 		return r
 	# @used-by :func:`agent_tools.research.collect()`
+	# @used-by :func:`test_probe_error_observation_strategy._collect_http()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__collect_single()`
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`
 	# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.__collect_http_and_fallback()`
 	# @used-by :meth:`Df.Harness.Text.SourceProber.SourceProber.probe()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
+	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_02_observation_resolver_gates_error_probes_by_flag()`
 	def collect(self) -> dict:
 		from agent_tools.path_registry import project_paths
 		from agent_tools.storage import locked

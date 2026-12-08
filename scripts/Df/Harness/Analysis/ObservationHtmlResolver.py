@@ -10,7 +10,7 @@ _OBS_HTML_CACHE: OrderedDict[tuple, dict] = OrderedDict()
 _OBS_HTML_CACHE_LIMIT = 64
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ObservationHtmlResolver:
-	# @used-by :meth:`Df.Harness.Analysis.ObservationContentLoader.ObservationContentLoader.load()`
+	# @used-by :meth:`Df.Harness.Analysis.ContentObservationStrategy.ContentObservationStrategy.__load_html()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationProber.ObservationProber.__probe_html()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
@@ -45,7 +45,7 @@ class ObservationHtmlResolver:
 		while _OBS_HTML_CACHE_LIMIT < len(_OBS_HTML_CACHE):
 			_OBS_HTML_CACHE.popitem(last=False)
 		return data
-	# @used-by :meth:`Df.Harness.Analysis.ObservationContentLoader.ObservationContentLoader.load()`
+	# @used-by :meth:`Df.Harness.Analysis.ContentObservationStrategy.ContentObservationStrategy.__load_html()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationProber.ObservationProber.__probe_html()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
