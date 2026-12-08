@@ -345,9 +345,11 @@ class FindingSupersessionTests(unittest.TestCase):
 			record(proj, CONV_A, kind='code_diff', text=SPEC + 'R4.\n', issue=iss_527, repo=wt_a, files=['src/engine.py', 'src/helper.py'])
 			self.assertEqual({'WTB-MOD', 'WTB-PKG'}, open_ids(proj))
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 	# @used-by :mod:`unittest`
 	def test_code_diff_rejection_preserves_other_issue_worktree_and_foreign_findings(self) -> None:
 		iss_527 = 'https://github.com/dmitry-ai/harness/issues/527'
+		iss_528 = 'https://github.com/dmitry-ai/harness/issues/528'
 		with tempfile.TemporaryDirectory() as td:
 			proj, wt_a, wt_b = seed_worktree_pair(Path(td).resolve())
 			record(proj, CONV_A, 'R1-527', kind='code_diff', text=SPEC, issue=iss_527, target='src/engine.py', repo=wt_a, files=['src/engine.py'])
@@ -357,8 +359,10 @@ class FindingSupersessionTests(unittest.TestCase):
 			record(proj, CONV_A, 'KEEP-DES', kind='design', text=SPEC, issue=iss_527, target='spec_text')
 			record(proj, CONV_A, 'R2-527', kind='code_diff', text=SPEC + 'R2.\n', issue=iss_527, target='src/engine.py', repo=wt_a, files=['src/engine.py'])
 			self.assertEqual({'R2-527', 'KEEP-ISS', 'KEEP-WT', 'KEEP-FOR', 'KEEP-DES'}, open_ids(proj))
-			record(proj, CONV_A, kind='code_diff', text=SPEC + 'R3.\n', issue=iss_527, repo=wt_a, files=['src/engine.py'])
-			self.assertEqual({'KEEP-ISS', 'KEEP-WT', 'KEEP-FOR', 'KEEP-DES'}, open_ids(proj))
+			record(proj, CONV_A, 'R1-528', kind='code_diff', text=SPEC, issue=iss_528, target='src/engine.py', repo=wt_a, files=['src/engine.py'])
+			record(proj, CONV_B, 'KEEP-FOR2', kind='code_diff', text=SPEC, issue=iss_528, target='src/other.py', repo=wt_a, files=['src/other.py'])
+			record(proj, CONV_A, kind='code_diff', text=SPEC + 'R3.\n', issue=iss_528, repo=wt_a, files=['src/engine.py'])
+			self.assertEqual({'R2-527', 'KEEP-ISS', 'KEEP-WT', 'KEEP-FOR', 'KEEP-DES', 'KEEP-FOR2'}, open_ids(proj))
 	# @used-by :mod:`unittest`
 	def test_legacy_findings_without_parent_id_are_superseded_via_reviews(self) -> None:
 		with tempfile.TemporaryDirectory() as td:

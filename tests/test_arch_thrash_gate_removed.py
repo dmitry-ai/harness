@@ -43,7 +43,8 @@ class ArchThrashGateRemovedTests(unittest.TestCase):
 		from Df.Harness.Arch.ReviewStore import ReviewStore
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			for idx in range(1, 5):
+			# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+			for idx in range(1, 3):
 				prep = ReviewStore.prepare_package(root, _CONV_A, kind='design', spec_text=f'{_SPEC}Round {idx}.\n', issue_url=_ISSUE)
 				verdict = {'schema_version': 1, 'review_mode': 'falsifier', 'package': prep['package'], 'package_sha256': prep['package_sha256'], 'result': 'needs_changes', 'summary': f'Round {idx}.', 'pattern_checks': [{'pattern': 'Registry', 'category': 'Architectural', 'outcome': 'pattern_washing', 'participants_verified': False, 'overengineering_risk': 'low', 'evidence': 'Check.'}], 'findings': [{'id': f'F-{idx}', 'violation_class': 'pattern_washing', 'severity': 'significant', 'status': 'open', 'target': f'scripts/m{idx}.py', 'description': f'Issue {idx}.'}]}
 				raw = json.dumps(verdict).encode('utf-8')
