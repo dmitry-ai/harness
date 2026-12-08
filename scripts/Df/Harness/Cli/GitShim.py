@@ -15,6 +15,7 @@ class GitShim:
 	# @used-by :func:`git_shim.main()`
 	# @used-by :func:`git_shim.prepare_git_invocation()`
 	# @used-by :func:`git_shim.resolve_system_git()`
+	# @used-by :meth:`helpers.ShimSubprocessHarness.ShimSubprocessHarness.__resolve_real_git()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_cli_subsystem_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_dispatcher_and_git_shim_modes()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_07_git_shim_forwards_std_fds_with_create_no_window()`
@@ -102,6 +103,7 @@ class GitShim:
 	# @used-by :func:`git_shim.main()`
 	# @used-by :func:`git_shim.prepare_git_invocation()`
 	# @used-by :func:`git_shim.resolve_system_git()`
+	# @used-by :meth:`helpers.ShimSubprocessHarness.ShimSubprocessHarness.__resolve_real_git()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_cli_subsystem_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_dispatcher_and_git_shim_modes()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_07_git_shim_forwards_std_fds_with_create_no_window()`

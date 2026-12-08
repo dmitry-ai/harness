@@ -81,6 +81,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_touched_repos()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_close_ready()`
+	# @used-by :meth:`helpers.ShimSubprocessHarness.ShimSubprocessHarness.__init_fresh_repo()`
 	# @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_shell_audit_inspector_and_single_pass_repo_gate_commit()`
 	# @used-by :meth:`test_code_size_gate.CodeSizeGateTests.test_git_pre_commit_blocks_oversized_python_file()`
 	# @used-by :meth:`test_code_style_gate.CodeStyleGateTests.test_pre_tool_use_gate_and_pre_commit_enforce_code_style()`
@@ -96,6 +97,8 @@ class RepoGate:
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
 	# @used-by :meth:`test_runtime_snapshot.RuntimeSnapshotTests.test_ensure_hooks_uses_deployed_immutable_git_hooks_dir()`
+	# @used-by :meth:`test_shim_subprocess_integration.ShimSubprocessIntegrationTests.test_02_untracked_repo_accepts_metacharacter_prose_and_space_paths_in_both_shells()`
+	# @used-by :meth:`test_shim_subprocess_integration.ShimSubprocessIntegrationTests.test_03_tracked_repo_rejects_prose_and_accepts_issue_url_in_both_shells()`
 	# @used-by :meth:`test_subprocess_hygiene_and_tree_kill.SubprocessHygieneAndTreeKillTests.test_pre_commit_and_pre_tool_use_enforce_subprocess_hygiene_ratchet()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03b_triage_locks_direct_and_child_commits_until_parent_upgraded()`
 	# @used-by :meth:`test_worktree_ignore.WorktreeIgnoreInvariantTests.test_worktree_commit_transaction_create_protects_enclosing_repo()`
@@ -135,6 +138,7 @@ class RepoGate:
 				self.git('commit', '--only', '-m', message, '--', *[f':(literal){p}' for p in r])
 		return r
 	# @used-by :func:`agent_tools.git_gate.ensure_repo_hooks()`
+	# @used-by :meth:`helpers.ShimSubprocessHarness.ShimSubprocessHarness.__init_fresh_repo()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
 	# @used-by :meth:`test_runtime_snapshot.RuntimeSnapshotTests.test_ensure_hooks_uses_deployed_immutable_git_hooks_dir()`
 	def ensure_hooks(self, *, hooks_dir: Path | None=None) -> Path | None:
@@ -188,6 +192,8 @@ class RepoGate:
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
+	# @used-by :meth:`test_shim_subprocess_integration.ShimSubprocessIntegrationTests.test_02_untracked_repo_accepts_metacharacter_prose_and_space_paths_in_both_shells()`
+	# @used-by :meth:`test_shim_subprocess_integration.ShimSubprocessIntegrationTests.test_03_tracked_repo_rejects_prose_and_accepts_issue_url_in_both_shells()`
 	def is_issue_tracked(self) -> bool:
 		from agent_tools.path_registry import canonicalize_root_dir, project_paths
 		resolved = self.main_repo()

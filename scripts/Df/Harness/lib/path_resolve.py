@@ -139,6 +139,8 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init__()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__init__()`
 # @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.resolve()`
+# @used-by :meth:`helpers.CygwinShellStrategy.CygwinShellStrategy.__resolve_bash()`
+# @used-by :meth:`helpers.PwshShellStrategy.PwshShellStrategy.__resolve_pwsh()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_hook_emergency_and_path_tail()`
 # @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_03_git_exe_roundtrips_special_chars_with_real_git_and_shells()`
@@ -313,6 +315,8 @@ def dfh_store_value(name: str, *, registry: Any=None) -> Any:
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__normalize_arg_token()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_system_git()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLockFinder.WorktreeLockFinder.__resolve_pwsh()`
+# @used-by :meth:`helpers.CygwinShellStrategy.CygwinShellStrategy.__resolve_bash()`
+# @used-by :meth:`helpers.PwshShellStrategy.PwshShellStrategy.__resolve_pwsh()`
 # @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_04_paths_json_resolves_pwsh_and_candidates()`
 def dfh_tool_list(name: str, *, project_root: str | Path | None=None, registry: Any=None) -> list[str]:
 	val = dfh_tool_value(name, project_root=project_root, registry=registry)
