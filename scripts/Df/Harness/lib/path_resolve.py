@@ -312,7 +312,7 @@ def dfh_store_value(name: str, *, registry: Any=None) -> Any:
 	return deepcopy(reg.harness_stores[name])
 # @used-by :func:`agent_tools.path_registry.tool_list()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__normalize_arg_token()`
-# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_git_from_path()`
+# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_system_git()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLockFinder.WorktreeLockFinder.__resolve_pwsh()`
 # @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_04_paths_json_resolves_pwsh_and_candidates()`
 def dfh_tool_list(name: str, *, project_root: str | Path | None=None, registry: Any=None) -> list[str]:

@@ -1,6 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
+from Df.Core.Git.SystemGitResolver import SystemGitResolver
 import os
 import subprocess
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
@@ -16,7 +18,8 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_fs_and_git_helpers()`
 def df_git_read_text(repo: str | Path, *args: str, timeout: int=30) -> str | None:
 	env = {**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}
-	proc = subprocess.run(['git', '--no-optional-locks', '-C', str(Path(repo)), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=timeout, check=False, creationflags=_NO_WINDOW)
+	git_bin = SystemGitResolver.resolve() or 'git'
+	proc = subprocess.run([git_bin, '--no-optional-locks', '-C', str(Path(repo)), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=timeout, check=False, creationflags=_NO_WINDOW)
 	return proc.stdout if 0 == proc.returncode else None
 # Locate the nearest enclosing Git repository root containing `.git`, or None.
 # @used-by :func:`agent_tools.code_size_gate._find_git_root()`

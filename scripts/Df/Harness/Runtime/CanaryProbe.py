@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
+from Df.Core.Git.SystemGitResolver import SystemGitResolver
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 from Df.Harness.lib.snapshot_canary_ops import CANARY_PROBE, NO_WINDOW, dfh_run_hook_spec_canary, dfh_run_large_transcript_latency_canary
 import subprocess
@@ -12,6 +14,8 @@ class CanaryProbe:
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_validate_staged_release()`
 	# @used-by :func:`agent_tools.snapshot_canary.run_pre_tool_use_canary()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
+	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_14_canary_probe_succeeds_even_with_shim_dir_on_path()`
+	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_15_system_git_resolver_and_canary_probe_from_shim_cwd()`
 	def __init__(self, staging: Path, *, max_seconds: float=2.0, max_subprocesses: int=5, committed_files: int=20, large_canary_fn: Any=None, spec_canary_fn: Any=None) -> None:
 		self.__staging = Path(staging).resolve()
 		self.__max_seconds = max_seconds
@@ -21,12 +25,15 @@ class CanaryProbe:
 		self.__spec_canary_fn = spec_canary_fn
 	# @used-by :meth:`CanaryProbe.run()`
 	def __run_pre_tool_probe(self) -> tuple[bool, str]:
-		proc = subprocess.run([sys.executable, '-I', '-c', CANARY_PROBE, str(self.__staging), str(self.__max_seconds), str(self.__max_subprocesses), str(self.__committed_files)], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=45, check=False, creationflags=NO_WINDOW)
+		real_git = SystemGitResolver.resolve() or 'git'
+		proc = subprocess.run([sys.executable, '-I', '-c', CANARY_PROBE, str(self.__staging), str(self.__max_seconds), str(self.__max_subprocesses), str(self.__committed_files), real_git], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=45, check=False, creationflags=NO_WINDOW)
 		return (0 == proc.returncode, (proc.stderr or proc.stdout or '').strip())
 	# 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_validate_staged_release()`
 	# @used-by :func:`agent_tools.snapshot_canary.run_pre_tool_use_canary()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
+	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_14_canary_probe_succeeds_even_with_shim_dir_on_path()`
+	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_15_system_git_resolver_and_canary_probe_from_shim_cwd()`
 	def run(self) -> tuple[bool, str]:
 		ok, detail = self.__run_pre_tool_probe()
 		if not ok:

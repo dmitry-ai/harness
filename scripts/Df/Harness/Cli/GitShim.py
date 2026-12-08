@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
+from Df.Core.Git.SystemGitResolver import SystemGitResolver
 from Df.Harness.lib.path_resolve import dfh_tool_list, dfh_tool_path
 from agent_tools.git_gate import READ_SUBCOMMANDS, classify_git_argv, cleanup_stale_credential_locks, is_agent_git_context, normalize_host_path, run_git_hook, verify_git_write_invocation
 import os
@@ -26,28 +28,11 @@ class GitShim:
 		self.__cwd = cwd
 		self.__script_dir = script_dir
 	# 2026-12-08 "Replace git.cmd shim with native executable launcher and migrate WorktreeLockFinder to pwsh": https://github.com/dmitry-ai/harness/issues/620
-	# @used-by :meth:`GitShim.__resolve_git_from_path()`
 	# @used-by :meth:`GitShim.__resolve_system_git()`
 	def __excluded_shim_dirs(self) -> set[Path]:
 		mod_scripts = Path(__file__).resolve().parents[3]
 		script_dir = (self.__script_dir or mod_scripts).resolve()
 		return {dfh_tool_path('git_shim_dir').resolve(), mod_scripts, (mod_scripts / 'shim').resolve(), script_dir, (script_dir / 'shim').resolve()}
-	# 2026-12-08 "Replace git.cmd shim with native executable launcher and migrate WorktreeLockFinder to pwsh": https://github.com/dmitry-ai/harness/issues/620
-	# @used-by :meth:`GitShim.__resolve_git_from_path()`
-	@staticmethod
-	def __find_git_in_dir(entry_dir: Path, excluded: set[Path]) -> str | None:
-		r: str | None = None
-		names = ('git.exe', 'git.com', 'git') if 'nt' == os.name else ('git', 'git.exe')
-		for name in names:
-			cand = entry_dir / name
-			try:
-				resolved = cand.resolve()
-			except OSError:
-				continue
-			if resolved.is_file() and resolved.parent not in excluded and ('nt' == os.name or os.access(resolved, os.X_OK)):
-				r = str(resolved)
-				break
-		return r
 	# @used-by :meth:`GitShim.__prepare()`
 	def __normalize_arg_token(self, token: str) -> str:
 		prefixes = tuple(dfh_tool_list('posix_drive_prefixes'))
@@ -70,39 +55,11 @@ class GitShim:
 		child_env = {**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}
 		return (effective, child_env)
 	# 2026-12-08 "Replace git.cmd shim with native executable launcher and migrate WorktreeLockFinder to pwsh": https://github.com/dmitry-ai/harness/issues/620
-	# @used-by :meth:`GitShim.__resolve_system_git()`
-	def __resolve_git_from_path(self) -> str | None:
-		excluded = self.__excluded_shim_dirs()
-		r: str | None = None
-		for entry in os.environ.get('PATH', '').split(os.pathsep):
-			cleaned = entry.strip().strip('"').strip()
-			if cleaned:
-				try:
-					entry_dir = normalize_host_path(cleaned).resolve()
-				except OSError:
-					continue
-				if entry_dir not in excluded:
-					r = GitShim.__find_git_in_dir(entry_dir, excluded)
-					if None is not r:
-						break
-		if None is r:
-			r = next((str(Path(c).resolve()) for c in dfh_tool_list('git_candidates') if Path(c).is_file() and Path(c).resolve().parent not in excluded), None)
-		return r
-	# 2026-12-08 "Replace git.cmd shim with native executable launcher and migrate WorktreeLockFinder to pwsh": https://github.com/dmitry-ai/harness/issues/620
+	# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
 	# @used-by :meth:`GitShim.__run_main()`
 	# @used-by :meth:`GitShim.run()`
 	def __resolve_system_git(self) -> str:
-		explicit = os.environ.get('UPWORK_REAL_GIT', '').strip().strip('"').strip()
-		r: str | None = None
-		if explicit:
-			cand = normalize_host_path(explicit)
-			if cand.is_file():
-				resolved = cand.resolve()
-				if resolved.parent in self.__excluded_shim_dirs() or 'git_shim.py' == resolved.name.lower():
-					raise ValueError(f'UPWORK_REAL_GIT points to excluded git shim path: {resolved}')
-				r = str(resolved)
-		if None is r:
-			r = self.__resolve_git_from_path()
+		r = SystemGitResolver.resolve(extra_excluded=self.__excluded_shim_dirs(), candidates=dfh_tool_list('git_candidates'), allow_explicit=True, fallback=None, normalizer=normalize_host_path)
 		if None is r:
 			raise FileNotFoundError('System git executable not found outside .agents shim directory')
 		return r

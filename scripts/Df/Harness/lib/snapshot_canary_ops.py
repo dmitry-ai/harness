@@ -2,6 +2,8 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
+# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
+from Df.Core.Git.SystemGitResolver import SystemGitResolver
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 import json
 import subprocess
@@ -125,6 +127,8 @@ CANARY_PROBE = (
 	'max_secs = float(sys.argv[2])\n'
 	'max_subs = int(sys.argv[3])\n'
 	'n_files = int(sys.argv[4])\n'
+	# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
+	"git_bin = sys.argv[5] if 5 < len(sys.argv) and sys.argv[5] else 'git'\n"
 	"sdir = staging / 'scripts'\n"
 	"ep = sdir / 'check_rules_and_server_gate.py'\n"
 	'if not ep.is_file():\n'
@@ -138,7 +142,7 @@ CANARY_PROBE = (
 	'\traise SystemExit(0)\n'
 	"nw = getattr(subprocess, 'CREATE_NO_WINDOW', 0)\n"
 	'def _g(repo, *a):\n'
-	"\tsubprocess.run(['git', '--no-optional-locks', '-C', str(repo), *a], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=30, creationflags=nw)\n"
+	"\tsubprocess.run([git_bin, '--no-optional-locks', '-C', str(repo), *a], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=30, creationflags=nw)\n"
 	'with tempfile.TemporaryDirectory() as td:\n'
 	'\tbase = pathlib.Path(td).resolve()\n'
 	"\trepo = base / 'canary_repo'\n"
@@ -211,6 +215,7 @@ LARGE_CANARY_PROBE = (
 	'max_med = float(sys.argv[2])\n'
 	'runs = max(1, int(sys.argv[3]))\n'
 	'target_b = int(sys.argv[4])\n'
+	"git_bin = sys.argv[5] if 5 < len(sys.argv) and sys.argv[5] else 'git'\n"
 	"sdir = staging / 'scripts'\n"
 	"ep = sdir / 'check_rules_and_server_gate.py'\n"
 	'if not ep.is_file():\n'
@@ -224,7 +229,7 @@ LARGE_CANARY_PROBE = (
 	'\traise SystemExit(0)\n'
 	"nw = getattr(subprocess, 'CREATE_NO_WINDOW', 0)\n"
 	'def _g(repo, *a):\n'
-	"\tsubprocess.run(['git', '--no-optional-locks', '-C', str(repo), *a], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=30, creationflags=nw)\n"
+	"\tsubprocess.run([git_bin, '--no-optional-locks', '-C', str(repo), *a], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=30, creationflags=nw)\n"
 	'with tempfile.TemporaryDirectory() as td:\n'
 	'\tbase = pathlib.Path(td).resolve()\n'
 	"\trepo = base / 'canary_repo'\n"
@@ -370,8 +375,9 @@ def dfh_run_hook_spec_canary(staging: Path, *, timeout_seconds: float=60.0) -> t
 # @used-by :mod:`agent_tools.snapshot_latency_canary`
 def dfh_run_large_transcript_latency_canary(staging: Path, *, max_median_seconds: float=LARGE_CANARY_MAX_MEDIAN_SECONDS, runs: int=LARGE_CANARY_RUNS, target_bytes: int=LARGE_TRANSCRIPT_BYTES) -> tuple[bool, str]:
 	timeout_s = max(45.0, float(max_median_seconds) * max(1, int(runs)) * 6.0)
+	real_git = SystemGitResolver.resolve() or 'git'
 	try:
-		proc = subprocess.run([sys.executable, '-I', '-c', LARGE_CANARY_PROBE, str(Path(staging).resolve()), str(max_median_seconds), str(runs), str(target_bytes)], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout_s, check=False, creationflags=NO_WINDOW)
+		proc = subprocess.run([sys.executable, '-I', '-c', LARGE_CANARY_PROBE, str(Path(staging).resolve()), str(max_median_seconds), str(runs), str(target_bytes), real_git], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout_s, check=False, creationflags=NO_WINDOW)
 		detail = (proc.stderr or proc.stdout or '').strip()
 		r = (0 == proc.returncode, detail)
 	except subprocess.TimeoutExpired:

@@ -42,6 +42,7 @@ class ShellSegmenter:
 	# @used-by :func:`test_df_harness_s11_wave2c_cov_issues_a._make_issue_api()`
 	# @used-by :func:`test_hook_lazy_imports._parse_importtime()`
 	# @used-by :func:`test_issue_preflight_and_batch._make_fake_gh()`
+	# @used-by :meth:`Df.Core.Git.SystemGitResolver.SystemGitResolver.__scan_path()`
 	# @used-by :meth:`Df.DotPyFinder.__resolve_target()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.InlineCalcVerifier.InlineCalcVerifier.__decimal_matches()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.InlineCalcVerifier.InlineCalcVerifier.__record_rhs()`
@@ -205,6 +206,7 @@ class ShellSegmenter:
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_turn_begin_message_answer_prepare_cmd_executes_first_try()`
 	# @used-by :meth:`test_df_proposal.ProposalTransformTests.test_reordering_moves_child_references_and_keeps_prose()`
+	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_13_runtime_import_does_not_prepend_shim_dir_to_path()`
 	# @used-by :meth:`test_onboarding.InitializationTests.test_concurrent_numbers_and_same_job_are_exclusive()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_git_experiment_doc5_timesheet_and_shadow_consumers()`
 	# @used-by :meth:`test_tdd_rules_contract.TddRulesAndDocumentationContractTests.test_failfast_defaults_and_schedule_prohibition_contract()`

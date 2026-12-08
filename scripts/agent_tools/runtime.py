@@ -9,16 +9,14 @@ from Df.Harness.lib.runtime_resolve import dfh_antigravity_backend_has_conversat
 from Df.Harness.lib.runtime_validate import dfh_exists_flag as _exists_flag, dfh_expand_path as _expand_path, dfh_has_glob_wildcard as _has_glob_wildcard, dfh_resolve_glob_paths as _resolve_glob_paths, dfh_validate_runtime as _validate_runtime
 import os
 import sys
-from .path_registry import DEFAULT_REGISTRY_FILE, _CODE_ANCHOR, default_platform_paths, default_runtime_file, derive_platform_system_paths, load_registry, normalize_path_str, store_path, tool_path, var_value
+from .path_registry import DEFAULT_REGISTRY_FILE, _CODE_ANCHOR, default_platform_paths, default_runtime_file, derive_platform_system_paths, load_registry, normalize_path_str, store_path, var_value
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 PRIMARY = Path(var_value('HARNESS_CODE')).resolve()
 HARNESS_ROOT = Path(var_value('HARNESS_ROOT')).resolve()
 HARNESS_META = Path(var_value('HARNESS_META')).resolve()
 LEGACY_PRIMARY = store_path('legacy_primary')
+# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
 os.environ.setdefault('GIT_OPTIONAL_LOCKS', '0')
-_SHIM_DIR = str(tool_path('git_shim_dir').resolve())
-if _SHIM_DIR not in os.environ.get('PATH', '').split(os.pathsep):
-	os.environ['PATH'] = _SHIM_DIR + os.pathsep + os.environ.get('PATH', '')
 # @used-by unused
 def _resolve_platform_cfg(platform, *, config=None):
 	return dfh_resolve_platform_cfg(platform, config=config, settings_fn=settings)

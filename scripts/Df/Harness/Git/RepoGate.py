@@ -1,6 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
+from Df.Core.Git.SystemGitResolver import SystemGitResolver
 from Df.Harness.Git.BlobSizeValidator import BlobSizeValidator
 from Df.Harness.Git.CommitVerifier import CommitVerifier
 from Df.Harness.Git.HookInstaller import HookInstaller
@@ -279,7 +281,8 @@ class RepoGate:
 	# @used-by :meth:`RepoGate.git()`
 	def run_read(self, args: list[str] | tuple[str, ...], *, check: bool=True, input_bytes: bytes | None=None):
 		env = {**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}
-		return subprocess.run(['git', '--no-optional-locks', '-C', str(self.root), *args], **({'input': input_bytes} if None is not input_bytes else {'stdin': subprocess.DEVNULL}), capture_output=True, env=env, check=check, creationflags=_NO_WINDOW)
+		git_bin = SystemGitResolver.resolve() or 'git'
+		return subprocess.run([git_bin, '--no-optional-locks', '-C', str(self.root), *args], **({'input': input_bytes} if None is not input_bytes else {'stdin': subprocess.DEVNULL}), capture_output=True, env=env, check=check, creationflags=_NO_WINDOW)
 	# @used-by :meth:`Df.Harness.Git.CommitVerifier.CommitVerifier.__check_staged_diff()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_11_git_exe_commit_gate_and_nested_repo_gate_work_with_shim_on_path()`

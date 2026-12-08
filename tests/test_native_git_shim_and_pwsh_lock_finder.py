@@ -192,5 +192,49 @@ class NativeGitShimAndPwshLockFinderTests(unittest.TestCase):
 		with patch.dict(os.environ, {'UPWORK_REAL_GIT': str(GIT_EXE)}, clear=False):
 			with self.assertRaises(ValueError):
 				GitShim([], mode='resolve_git', script_dir=SCRIPTS).run()
+	# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def test_13_runtime_import_does_not_prepend_shim_dir_to_path(self) -> None:
+		clean_parts = [e for e in os.environ.get('PATH', '').split(os.pathsep) if 'shim' != Path(e.strip().strip('"')).name.lower()]
+		env = {**os.environ, 'PATH': os.pathsep.join(clean_parts)}
+		env.pop('GIT_OPTIONAL_LOCKS', None)
+		probe = 'import json, os, sys; sys.path.insert(0, r"' + str(SCRIPTS) + '"); import agent_tools.runtime; print(json.dumps({"path": os.environ.get("PATH", ""), "locks": os.environ.get("GIT_OPTIONAL_LOCKS")}))'
+		proc = subprocess.run([sys.executable, '-c', probe], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=20, check=False)
+		self.assertEqual(0, proc.returncode, proc.stderr or proc.stdout)
+		data = json.loads(proc.stdout.strip())
+		self.assertEqual('0', data['locks'])
+		self.assertNotIn(str(SHIM_DIR.resolve()).lower(), data['path'].lower())
+		self.assertFalse(any(('shim' == Path(e.strip().strip('"')).name.lower() for e in data['path'].split(os.pathsep) if e.strip())))
+	# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def test_14_canary_probe_succeeds_even_with_shim_dir_on_path(self) -> None:
+		from Df.Harness.Runtime.CanaryProbe import CanaryProbe
+		with patch.dict(os.environ, {'PATH': str(SHIM_DIR) + os.pathsep + os.environ.get('PATH', ''), 'ANTIGRAVITY_AGENT': '1'}, clear=False):
+			ok, detail = CanaryProbe(WT_ROOT).run()
+		self.assertTrue(ok, detail)
+	# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def test_15_system_git_resolver_and_canary_probe_from_shim_cwd(self) -> None:
+		from Df.Core.Git.SystemGitResolver import SystemGitResolver
+		from Df.Harness.Runtime.CanaryProbe import CanaryProbe
+		from Df.Harness.lib.snapshot_canary_ops import CANARY_PROBE, LARGE_CANARY_PROBE
+		self.assertNotIn("os.environ['PATH']", CANARY_PROBE)
+		self.assertNotIn("os.environ['PATH']", LARGE_CANARY_PROBE)
+		old_cwd = os.getcwd()
+		try:
+			os.chdir(SHIM_DIR)
+			with patch.dict(os.environ, {'PATH': str(SHIM_DIR) + os.pathsep + os.environ.get('PATH', ''), 'ANTIGRAVITY_AGENT': '1'}, clear=False):
+				resolved = SystemGitResolver.resolve()
+				self.assertIsNotNone(resolved)
+				self.assertNotEqual(SHIM_DIR.resolve(), Path(str(resolved)).resolve().parent)
+				with patch.dict(os.environ, {'PATH': str(SHIM_DIR)}, clear=False):
+					self.assertEqual(str(Path(str(resolved)).resolve()), SystemGitResolver.resolve(candidates=[str(GIT_EXE), str(resolved)]))
+				ok, detail = CanaryProbe(WT_ROOT).run()
+		finally:
+			os.chdir(old_cwd)
+		self.assertTrue(ok, detail)
 if '__main__' == __name__:
 	unittest.main()

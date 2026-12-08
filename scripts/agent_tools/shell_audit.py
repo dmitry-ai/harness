@@ -81,7 +81,6 @@ def normalize_commit_message(message: str | None) -> str:
 # @used-by :func:`agent_tools.git_ignore.resolve_managed_git_ignore_target()`
 # @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__resolve_pre_tool_target()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__normalize_arg_token()`
-# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_git_from_path()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_system_git()`
 # @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__resolve_path()`
 # @used-by :meth:`Df.Harness.Gate.CodeSizeAnalyzer.CodeSizeAnalyzer.resolve_python_target()`

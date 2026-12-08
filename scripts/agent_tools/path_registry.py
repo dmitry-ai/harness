@@ -374,7 +374,6 @@ def tool_list(name: str, *, project_root: str | Path | None=None, registry: Path
 # @used-by :meth:`Df.Harness.Git.HookInstaller.HookInstaller.install()`
 # @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__resolve_node_exe()`
 # @used-by :mod:`agent_tools.git_gate`
-# @used-by :mod:`agent_tools.runtime`
 def tool_path(name: str, *, project_root: str | Path | None=None, registry: PathRegistry | None=None) -> Path:
 	return dfh_tool_path(name, project_root=project_root, registry=registry)
 # @used-by unused
