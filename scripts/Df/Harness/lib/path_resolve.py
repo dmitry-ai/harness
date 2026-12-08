@@ -84,6 +84,8 @@ def _stat_unlinked_registry(target: Path) -> tuple[Path, os.stat_result]:
 # 2026-12-08 "Extract TrackedWorkspaceSpecification with exact canonical root boundary": https://github.com/dmitry-ai/harness/issues/596
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_tracked_workspace()`
 # @used-by :func:`agent_tools.path_registry.is_tracked_workspace()`
+# @used-by :func:`test_contract_invariants._run_roundtrip_topology_case()`
+# @used-by :meth:`test_nested_workspace_tracking.NestedWorkspaceTrackingTests.test_01_nested_registered_project_under_marker_bearing_ancestor_without_overrides()`
 # @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_01_nested_registered_workspace_under_marker_bearing_ancestor_is_not_hijacked()`
 # @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_02_opt_outs_direct_artifacts_and_dual_repo_v2_canonicalization_preserved()`
 def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_dirs: Any=None) -> tuple[bool, Path]:
@@ -138,6 +140,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.resolve()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_hook_emergency_and_path_tail()`
+# @used-by :meth:`test_nested_workspace_tracking.NestedWorkspaceTrackingTests.test_01_nested_registered_project_under_marker_bearing_ancestor_without_overrides()`
 # @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 # @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_01_nested_registered_workspace_under_marker_bearing_ancestor_is_not_hijacked()`
 # @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_02_opt_outs_direct_artifacts_and_dual_repo_v2_canonicalization_preserved()`

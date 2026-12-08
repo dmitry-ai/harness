@@ -18,6 +18,7 @@ def dfh_strip_local_file_scheme(text: str) -> str:
 # @used-by :func:`Df.Harness.lib.lite_lease.dfh_same_turns_root()`
 # @used-by :func:`check_pre_invocation._turns_dir()`
 # @used-by :func:`check_stop_gate._turns_dir()`
+# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 # @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`
 # @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__resolve_lite_lease()`
 # @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_routed_state()`

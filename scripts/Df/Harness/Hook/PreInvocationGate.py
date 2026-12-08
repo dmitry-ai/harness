@@ -7,6 +7,7 @@ from Df.Harness.lib.hook_pre_invocation_ops import dfh_binding_violation_message
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class PreInvocationGate:
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
+	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
 	def __init__(self, payload: dict, *, backend_override: Path | None=None, settings_fn=None, begin_fn=None) -> None:
 		self.__payload = payload
@@ -48,6 +49,7 @@ class PreInvocationGate:
 					r = dfh_format_turn_begin_message(canon_root, res, conversation_id=conversation_id)
 		return r
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
+	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
 	def run(self) -> dict:
 		err_out, ctx = self.__resolve_invocation()

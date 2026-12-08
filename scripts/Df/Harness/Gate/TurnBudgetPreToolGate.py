@@ -174,6 +174,7 @@ class TurnBudgetPreToolGate:
 			r = False
 		return r
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
 	# @used-by :meth:`TurnBudgetPreToolGate.check()`
 	@staticmethod

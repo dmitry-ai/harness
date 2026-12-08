@@ -24,6 +24,7 @@ CID = '44444444-5555-4666-8777-888888888881'
 JOB_1 = '022124567641358888881'
 JOB_2 = '022124567641358888882'
 # @used-by :func:`_run_parity_defect_case()`
+# @used-by :func:`_run_roundtrip_topology_case()`
 # @used-by :func:`_run_routing_parity_case()`
 def _wire(field: int, payload: bytes) -> bytes:
 	out = bytearray()
@@ -36,6 +37,7 @@ def _wire(field: int, payload: bytes) -> bytes:
 				break
 	return bytes(out) + payload
 # @used-by :func:`_run_parity_defect_case()`
+# @used-by :func:`_run_roundtrip_topology_case()`
 # @used-by :func:`_run_routing_parity_case()`
 def _build_ag(base: Path, ws_root: Path, rows: list[dict], steps: list[tuple[int, int, int, bytes | None]], last_user: int) -> tuple[Path, Path, Path]:
 	home = base / 'home'
@@ -114,6 +116,7 @@ def _run_parity_defect_case(case: unittest.TestCase, mode: str) -> None:
 		with case.assertRaises(ValueError, msg=mode):
 			completion.prepare(proj, reply, CID, platform='antigravity', backend=backend, blocked_report=blocked)
 		case.assertEqual([], list((proj / '\ua66e').rglob('*.md')), mode)
+# @used-by :func:`_assert_all_hooks_agree()`
 # @used-by :func:`_run_routing_parity_case()`
 def _stop_payload(cwd: Path, tx: Path) -> dict:
 	return {'hookEventName': 'Stop', 'cwd': str(cwd), 'workspacePaths': [str(cwd)], 'conversationId': CID, 'transcriptPath': str(tx), 'terminationReason': 'NO_TOOL_CALL', 'error': '', 'fullyIdle': True, 'continuationActive': False, 'executionNum': 0}
@@ -160,6 +163,90 @@ def _run_routing_parity_case(case: unittest.TestCase, scenario: str) -> None:
 			picked = check_stop_gate._find_turn_state(daily / '\ua616/data/turns', CID, 434, rows=rows)
 			case.assertEqual('6f7be571e32c539377281da738e4fb213fb504c8', picked['key'])
 			case.assertEqual('allow', check_stop_gate.evaluate_stop_payload(_stop_payload(launcher, tx), backend_override=backend)['decision'])
+# 2026-12-08 "Add nested-workspace tracking suite and Producer-Consumer round-trip invariant matrix": https://github.com/dmitry-ai/harness/issues/600
+# @used-by :func:`_run_roundtrip_topology_case()`
+def _seed_topology_workspace(base: Path, topology: str) -> tuple[Path, Path, bool, Path]:
+	proj_dir = base / 'home/.gemini/config/projects'
+	proj_dir.mkdir(parents=True, exist_ok=True)
+	if 'flat' == topology:
+		ws, expected, expect_tracked = (base / 'flat_proj', base / 'flat_proj', True)
+		ws.mkdir(parents=True)
+		(proj_dir / 'flat.json').write_text(json.dumps({'id': 'flat', 'projectResources': {'resources': [{'folderUri': ws.as_uri()}]}}), encoding='utf-8')
+	elif 'nested_under_tracked_ancestor' == topology:
+		anc = base / 'Software'
+		(anc / '\ua616/data/turns').mkdir(parents=True)
+		(anc / '\ua66e').mkdir(parents=True)
+		ws, expected, expect_tracked = (anc / 'Vendor/App', anc / 'Vendor/App', True)
+		ws.mkdir(parents=True)
+		(proj_dir / 'nested.json').write_text(json.dumps({'id': 'nested', 'projectResources': {'resources': [{'folderUri': ws.as_uri()}]}}), encoding='utf-8')
+	elif 'dual_repo' == topology:
+		root = base / 'DualProj'
+		(root / '_/\ua616/data/turns').mkdir(parents=True)
+		(root / 'code').mkdir(parents=True)
+		ws, expected, expect_tracked = (root / 'code', root, True)
+	elif 'v2_software' == topology:
+		root = base / 'V2Proj'
+		(root / '\ua616/data/turns').mkdir(parents=True)
+		ws, expected, expect_tracked = (root / '\u2c0f/\u227b/\u2655/\u26ef', root, True)
+		(ws / '.git').mkdir(parents=True)
+	else:
+		anc = base / 'SoftwareUnreg'
+		(anc / '\ua616/data/turns').mkdir(parents=True)
+		(anc / '\ua66e').mkdir(parents=True)
+		ws, expected, expect_tracked = (anc / 'Vendor/Unregistered', anc / 'Vendor/Unregistered', False)
+		ws.mkdir(parents=True)
+	return (ws.resolve(), expected.resolve(), expect_tracked, proj_dir)
+# @used-by :func:`_run_roundtrip_topology_case()`
+def _assert_all_hooks_agree(case: unittest.TestCase, ws: Path, expected: Path, expect_tracked: bool, backend: Path, tx: Path, topology: str) -> None:
+	from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+	from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
+	from Df.Harness.Hook.PreInvocationGate import PreInvocationGate
+	from Df.Harness.Hook.StopGate import StopGate
+	from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
+	from Df.Harness.lib import journal as dfh_journal
+	pay = {'conversationId': CID, 'cwd': str(ws), 'transcriptPath': str(tx)}
+	err_out, pre_ctx = WorkspaceContextFacade.resolve_pre_invocation(pay, backend_override=backend)
+	stop_ctx = WorkspaceContextFacade.resolve_hook_context(_stop_payload(ws, tx), backend_override=backend)
+	pol_bind = GateEnforcementPolicy.resolve_pre_tool_turn_binding(pay, backend_override=backend)
+	bud_bind = TurnBudgetPreToolGate.resolve_turn_context(pay, backend_override=backend)
+	if expect_tracked:
+		case.assertIsNone(err_out, topology)
+		case.assertIsNotNone(pre_ctx, topology)
+		case.assertEqual(expected, pre_ctx['canon_root'], topology)
+		case.assertIsNotNone(stop_ctx, topology)
+		case.assertEqual(expected, stop_ctx['canon_root'], topology)
+		case.assertIsNotNone(pol_bind, topology)
+		case.assertEqual(dfh_journal.dfh_turns_dir(expected), pol_bind[0], topology)
+		case.assertIsNotNone(bud_bind, topology)
+		case.assertEqual(expected, bud_bind['canon_root'], topology)
+		pre_res = PreInvocationGate(pay, backend_override=backend).run()
+		case.assertNotEqual('terminate', pre_res.get('terminationBehavior'), f'{topology}: {pre_res}')
+		case.assertTrue(pre_res.get('injectSteps'), f'{topology}: {pre_res}')
+		case.assertEqual('continue', StopGate(_stop_payload(ws, tx), backend_override=backend).run().get('decision'), topology)
+	else:
+		case.assertIsNone(pre_ctx, topology)
+		case.assertIsNone(stop_ctx, topology)
+		case.assertIsNone(pol_bind, topology)
+		case.assertIsNone(bud_bind, topology)
+		case.assertEqual({}, PreInvocationGate(pay, backend_override=backend).run(), topology)
+		case.assertEqual('allow', StopGate(_stop_payload(ws, tx), backend_override=backend).run().get('decision'), topology)
+# @used-by :meth:`ContractInvariantsM2Tests.test_tracked_workspace_and_turn_scanner_roundtrip_matrix()`
+def _run_roundtrip_topology_case(case: unittest.TestCase, topology: str) -> None:
+	from Df.Harness.Platform.Antigravity.TurnScanner import TurnScanner
+	from Df.Harness.lib.path_resolve import dfh_is_tracked_workspace
+	with tempfile.TemporaryDirectory() as tmp:
+		base = Path(tmp).resolve()
+		ws, expected, expect_tracked, proj_dir = _seed_topology_workspace(base, topology)
+		req = f'Roundtrip invariant check for {topology}.'
+		rows = [{'step_index': 0, 'type': 'USER_INPUT', 'content': req, 'created_at': '2026-12-08T01:00:00Z'}]
+		_home, backend, tx = _build_ag(base, ws, rows, [(0, 14, 3, _wire(19, _wire(2, req.encode('utf-8'))))], 0)
+		tracked, canon_root = dfh_is_tracked_workspace(ws, projects_dirs=(proj_dir,))
+		case.assertEqual((expect_tracked, expected), (tracked, canon_root), topology)
+		if tracked:
+			native = TurnScanner(canon_root, CID, backend=backend).scan()
+			owned = [t for t in native.get('turns') or () if t.get('owned')]
+			case.assertEqual(1, len(owned), f'{topology}: {native}')
+		_assert_all_hooks_agree(case, ws, expected, expect_tracked, backend, tx, topology)
 # 2026-11-25
 # "Enforce call-site policy registry and hook parity contract invariants":
 # https://github.com/dmitry-ai/harness/issues/236
@@ -185,5 +272,11 @@ class ContractInvariantsM2Tests(unittest.TestCase):
 			errs = audit_readable_link_call_sites(fake_scripts, require_expected_chat_sites=False)
 			self.assertGreaterEqual(len(errs), 2, errs)
 			self.assertTrue(any('rogue.py' in e for e in errs), errs)
+	# 2026-12-08 "Add nested-workspace tracking suite and Producer-Consumer round-trip invariant matrix": https://github.com/dmitry-ai/harness/issues/600
+	# @used-by :mod:`unittest`
+	def test_tracked_workspace_and_turn_scanner_roundtrip_matrix(self) -> None:
+		for topology in ('flat', 'nested_under_tracked_ancestor', 'dual_repo', 'v2_software', 'unregistered_subfolder'):
+			with self.subTest(topology=topology):
+				_run_roundtrip_topology_case(self, topology)
 if '__main__' == __name__:
 	unittest.main()

@@ -56,6 +56,7 @@ class WorkspaceContextFacade:
 			from Df.Harness.lib.hook_stop_ops import dfh_resolve_ag_hook_paths
 			r = dfh_resolve_ag_hook_paths(session_id, t_path=t_path, backend_override=backend_override, swallow_errors=True, settings_fn=settings_fn)
 		return r
+	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_tracked_context()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_tracked_context()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_tracked_context()`
@@ -73,6 +74,7 @@ class WorkspaceContextFacade:
 				t_path = Path(t_path_raw).resolve() if t_path_raw else None
 				r = cls.__finalize_hook_context(root, session_id, t_path, allow_transcript_fast_paths=allow_transcript_fast_paths, backend_override=backend_override, settings_fn=settings_fn)
 		return r
+	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_invocation()`
 	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_01_resolve_pre_invocation_and_hook_context_agree_on_nested_and_file_uri()`
 	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_02_multi_instance_terminate_fast_path_and_startup_budget()`
