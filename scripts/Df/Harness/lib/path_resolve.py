@@ -229,6 +229,7 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_hook_emergency_and_path_tail()`
+# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_04_blocked_report_topic_matches_owner_and_roundtrips()`
 def dfh_project_paths(path_or_root: str | Path, *, registry: Any=None, env: dict[str, str] | None=None, exact_root: bool=False, journal_sig_fn: Any=None) -> ProjectPaths:
 	reg = registry or dfh_load_registry(env=env)
 	fast_key = (id(reg), str(path_or_root), bool(exact_root))

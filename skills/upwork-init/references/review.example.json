@@ -1,7 +1,7 @@
 {
 	"schema_version": 2,
 	"review_mode": "falsifier",
-	"package": "ꘖ/data/review-packages/example-package.json",
+	"package": "ꘖ/KB/Evidence/Reviews/<sha>-inputs.json",
 	"package_sha256": "<64-hex-sha256-from-review-input>",
 	"scope": [
 		"identity",
@@ -12,7 +12,26 @@
 		"kb_consistency",
 		"response"
 	],
-	"result": "approved",
-	"disproved_claims": [],
-	"findings": []
+	"result": "approved | needs_changes",
+	"summary": "<concise factual verdict summary>",
+	"disproved_claims": [
+		{
+			"claim_id": "<claim-id>",
+			"excerpt_from_answer": "<verbatim excerpt from candidate response>",
+			"contradicting_tier0_source": "<Tier-0 project-relative source path>",
+			"verbatim_quote_from_source": "<verbatim contradicting quote from Tier-0 source>",
+			"falsification_reason": "<why the Tier-0 source disproves the claim>"
+		}
+	],
+	"findings": [
+		{
+			"id": "<unique-finding-id>",
+			"claim_ids": [
+				"<claim-id>"
+			],
+			"severity": "minor | significant | critical",
+			"description": "<concrete falsification or defect description>",
+			"status": "open | resolved | rejected"
+		}
+	]
 }

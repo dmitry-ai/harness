@@ -7,6 +7,7 @@ from agent_tools.research import inside
 import re
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class QuestionAdder:
+	# @used-by :meth:`Df.Harness.Analysis.SchemaHelp.SchemaHelp.__question()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRegistry.QuestionRegistry.add()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_question_registry_and_auditors()`
 	def __init__(self, root, ident: str, question: str, impact: str, done_when: str, inputs: list, outputs: list, *, requirements=None, update_fn=None) -> None:

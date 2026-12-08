@@ -20,6 +20,8 @@ class RequirementValidator:
 	# @used-by :meth:`Df.Harness.Workflow.QuestionAdder.QuestionAdder.add()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionContractAuditor.QuestionContractAuditor.issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_validators_and_evaluators()`
+	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_02_all_eight_topics_contract_and_text_formatting()`
+	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_05_experiment_run_and_question_topics_match_owners()`
 	def __init__(self, requirements) -> None:
 		self.__requirements = requirements
 	# @used-by :meth:`RequirementValidator.__check_one()`
@@ -78,6 +80,8 @@ class RequirementValidator:
 	# @used-by :meth:`Df.Harness.Workflow.QuestionAdder.QuestionAdder.add()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionContractAuditor.QuestionContractAuditor.issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_validators_and_evaluators()`
+	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_02_all_eight_topics_contract_and_text_formatting()`
+	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_05_experiment_run_and_question_topics_match_owners()`
 	def issues(self) -> list[str]:
 		if not isinstance(self.__requirements, list) or not self.__requirements:
 			raw = ['Research needs nonempty property-specific experimental requirements']

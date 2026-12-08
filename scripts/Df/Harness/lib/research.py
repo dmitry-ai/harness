@@ -314,6 +314,7 @@ def dfh_readable_reference(value: str | Path) -> str:
 # @used-by :func:`dfh_request_key()`
 # @used-by :meth:`Df.Harness.Research.Collector.Collector.__prepare_headers_and_keys()`
 # @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
+# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_05_experiment_run_and_question_topics_match_owners()`
 def dfh_request_context(value=None) -> dict:
 	if None is value:
 		r = {'session': {'mode': 'unknown', 'verification': 'unverified'}, 'egress': {'country': None, 'verification': 'unverified'}}

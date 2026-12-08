@@ -6,6 +6,7 @@ from Df.Harness.Workflow.StateUpdater import StateUpdater
 from agent_tools.research import inside
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class QuestionFinisher:
+	# @used-by :meth:`Df.Harness.Analysis.SchemaHelp.SchemaHelp.__question_finish()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRegistry.QuestionRegistry.finish()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_z_workflow_adopt_answer_complete_and_finalize()`
 	def __init__(self, root, ident: str, owner: str, outputs: list, gap=None, *, results=None, update_fn=None) -> None:

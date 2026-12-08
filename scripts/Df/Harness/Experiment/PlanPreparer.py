@@ -11,6 +11,7 @@ from agent_tools.storage import create_bytes
 class PlanPreparer:
 	# @used-by :meth:`Df.Harness.Experiment.PlanStore.PlanStore.prepare()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_plan_and_run_classes()`
+	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_05_experiment_run_and_question_topics_match_owners()`
 	def __init__(self, root, requirement: dict, *, amendment_of=None, amendment_reason=None) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__pp = project_paths(root, exact_root=True)
@@ -32,6 +33,7 @@ class PlanPreparer:
 		return r
 	# @used-by :meth:`Df.Harness.Experiment.PlanStore.PlanStore.prepare()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_plan_and_run_classes()`
+	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_05_experiment_run_and_question_topics_match_owners()`
 	def prepare_plan(self) -> dict:
 		issues = RequirementValidator([self.__requirement]).issues()
 		if issues:

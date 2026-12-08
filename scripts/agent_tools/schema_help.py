@@ -17,6 +17,7 @@ def claim_error_hint(code: str) -> str | None:
 	return ClaimHintResolver(code).resolve()
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_schema_help()`
 # @used-by :meth:`test_schema_help_and_analysis_merge_m10.SchemaHelpAndAnalysisMergeM10Tests.test_schema_help_command_returns_contract_for_all_topics()`
+# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_02_all_eight_topics_contract_and_text_formatting()`
 # @used-by :mod:`agent_tools.schema_help`
 def format_schema_help_text(res: dict) -> str:
 	return SchemaHelpFormatter(res).render_text()

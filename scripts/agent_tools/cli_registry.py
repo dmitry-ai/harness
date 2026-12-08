@@ -10,6 +10,7 @@ def dispatch_registered(args, dump_fn: Callable, exit_fn: Callable) -> tuple[boo
 	return RegistryExecutor(args, mode='dispatch', dump_fn=dump_fn, exit_fn=exit_fn).run()
 # @used-by :meth:`test_cli_registry.CliRegistryTests.test_dynamic_command_registration_roundtrip()`
 # @used-by :meth:`test_schema_help_and_analysis_merge_m10.SchemaHelpAndAnalysisMergeM10Tests.test_schema_help_command_returns_contract_for_all_topics()`
+# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_02_all_eight_topics_contract_and_text_formatting()`
 # @used-by :meth:`test_tdd_mechanical_exemption.MechanicalExemptionTests.test_cli_parser_dispatches_tdd_exempt_mechanical_with_turn_key()`
 def execute_registered(args) -> tuple[bool, dict | None, int | None]:
 	return RegistryExecutor(args, mode='execute').run()

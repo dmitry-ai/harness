@@ -293,6 +293,7 @@ def dfh_persist_review_proof(root, reviewer_id: str, digest: str, final_text: st
 	return {'proof': target.relative_to(root_p).as_posix() if target.is_relative_to(root_p) else target.as_posix(), **proof}
 # 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
 # @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_05_trace_review_delegates_role_scoped_bias_checks()`
+# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_03_review_topic_leaf_import_isolation_and_prompt_bias_zero()`
 def dfh_prompt_bias_issues(prompt_text, *, review_kind: str='upwork') -> list[str]:
 	return PromptBiasSpecification(review_kind=review_kind).issues(prompt_text)
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_require_current_binding()`

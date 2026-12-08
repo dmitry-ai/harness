@@ -53,6 +53,7 @@ class StageEngine:
 	def adopt_requests(self, conversation_id: str, *, allow_finalized: bool=False, backend=None, platform=None) -> dict:
 		return RequestAdopter(self.root, conversation_id, allow_finalized=allow_finalized, backend=backend, platform=platform, engine=self, update_fn=self.__update_fn).adopt()
 	# @used-by :func:`agent_tools.workflow.complete_stage()`
+	# @used-by :meth:`Df.Harness.Analysis.SchemaHelp.SchemaHelp.__stage()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests._exercise_stage_completer_and_auditors()`
 	def complete_stage(self, stage: str, inputs: list, outputs: list, *, note=None) -> dict:
 		return StageCompleter(self.root, stage, inputs, outputs, note=note, engine=self, check_project_fn=self.__check_project_fn, authorize_fn=self.__authorize_fn, drift_fn=self.__drift_fn, update_fn=self.__update_fn).complete()
