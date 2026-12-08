@@ -18,7 +18,8 @@ HOOK_SPEC_CANARY_PROBE = '\n'.join((
 	"sdir = staging / 'scripts'",
 	"cid = '11111111-2222-4333-8444-555555555555'",
 	"nw = getattr(subprocess, 'CREATE_NO_WINDOW', 0)",
-	"out = {'canonical_hooks': None, 'errors': [], 'hook_modules': {}, 'probe_cid': cid, 'probe_turn_key': None, 'rules_server_gate_source': None, 'turn_begin_message': None}",
+	# 2026-12-08 "Add hermetic NestedWorkspaceCanarySpecification to snapshot promotion canary": https://github.com/dmitry-ai/harness/issues/599
+	"out = {'canonical_hooks': None, 'errors': [], 'hook_modules': {}, 'nested_workspace_canary': None, 'probe_cid': cid, 'probe_turn_key': None, 'rules_server_gate_source': None, 'turn_begin_message': None}",
 	'if not sdir.is_dir():',
 	'\tprint(json.dumps(out))',
 	'\traise SystemExit(0)',
@@ -103,6 +104,15 @@ HOOK_SPEC_CANARY_PROBE = '\n'.join((
 	"\t\t\t\tout['errors'].extend(spec_t.evaluate_message(msg, expected_turn_key=key, expected_conversation_id=cid))",
 	'\t\texcept Exception as exc:',
 	"\t\t\tout['errors'].append(f'dfh_format_turn_begin_message probe failed: {type(exc).__name__}: {exc}')",
+	# 2026-12-08 "Add hermetic NestedWorkspaceCanarySpecification to snapshot promotion canary": https://github.com/dmitry-ai/harness/issues/599
+	"\tif (sdir / 'Df/Harness/Hook/PreInvocationGate.py').is_file():",
+	'\t\ttry:',
+	"\t\t\tspec_n = importlib.import_module('Df.Harness.Gate.NestedWorkspaceCanarySpecification').NestedWorkspaceCanarySpecification",
+	'\t\t\tnested_res = spec_n.run_probe(staging)',
+	"\t\t\tout['nested_workspace_canary'] = nested_res",
+	"\t\t\tout['errors'].extend(spec_n.evaluate_result(nested_res))",
+	'\t\texcept Exception as exc:',
+	"\t\t\tout['errors'].append(f'nested_workspace_canary probe failed: {type(exc).__name__}: {exc}')",
 	'print(json.dumps(out, ensure_ascii=False))',
 ))
 LARGE_CANARY_MAX_MEDIAN_SECONDS = 1.5
@@ -277,6 +287,8 @@ LARGE_CANARY_PROBE = (
 def _evaluate_hook_spec_report(report: dict) -> list[str]:
 	from Df.Harness.Gate.HookManifestOverlapSpecification import HookManifestOverlapSpecification
 	from Df.Harness.Gate.HookStartupBudgetSpecification import HookStartupBudgetSpecification
+	# 2026-12-08 "Add hermetic NestedWorkspaceCanarySpecification to snapshot promotion canary": https://github.com/dmitry-ai/harness/issues/599
+	from Df.Harness.Gate.NestedWorkspaceCanarySpecification import NestedWorkspaceCanarySpecification
 	from Df.Harness.Gate.TurnBeginCommandSpecification import TurnBeginCommandSpecification
 	errs: list[str] = list(report.get('errors') or ())
 	for hname, mods in (report.get('hook_modules') or {}).items():
@@ -285,6 +297,8 @@ def _evaluate_hook_spec_report(report: dict) -> list[str]:
 		errs.extend(HookManifestOverlapSpecification.evaluate_manifest(report['canonical_hooks'], report.get('rules_server_gate_source'), source_label='GlobalCustomizationManager.canonical_global_hooks()'))
 	if None is not report.get('turn_begin_message'):
 		errs.extend(TurnBeginCommandSpecification.evaluate_message(report['turn_begin_message'], expected_turn_key=report.get('probe_turn_key'), expected_conversation_id=report.get('probe_cid')))
+	if None is not report.get('nested_workspace_canary'):
+		errs.extend(NestedWorkspaceCanarySpecification.evaluate_result(report['nested_workspace_canary']))
 	return list(dict.fromkeys(errs))
 # @used-by :func:`dfh_inspect_fallback_timeout_spike()`
 def _parse_iso_ts(raw: str | None) -> datetime | None:
@@ -334,6 +348,7 @@ def dfh_inspect_fallback_timeout_spike(store: Path, *, since_iso: str | None=Non
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 # @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.run()`
 # @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
+# @used-by :meth:`test_nested_workspace_canary_spec.NestedWorkspaceCanarySpecTests.test_02_canary_probe_passes_live_checkout_and_rejects_hijacking_snapshot()`
 def dfh_run_hook_spec_canary(staging: Path, *, timeout_seconds: float=60.0) -> tuple[bool, str]:
 	try:
 		proc = subprocess.run([sys.executable, '-I', '-c', HOOK_SPEC_CANARY_PROBE, str(Path(staging).resolve())], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout_seconds, check=False, creationflags=NO_WINDOW)
@@ -343,7 +358,8 @@ def dfh_run_hook_spec_canary(staging: Path, *, timeout_seconds: float=60.0) -> t
 		else:
 			report = json.loads(raw)
 			errs = _evaluate_hook_spec_report(report)
-			summary = json.dumps({'hook_module_counts': {k: len(v) for k, v in (report.get('hook_modules') or {}).items()}, 'manifest_checked': None is not report.get('canonical_hooks'), 'turn_begin_checked': None is not report.get('turn_begin_message')}, sort_keys=True)
+			# 2026-12-08 "Add hermetic NestedWorkspaceCanarySpecification to snapshot promotion canary": https://github.com/dmitry-ai/harness/issues/599
+			summary = json.dumps({'hook_module_counts': {k: len(v) for k, v in (report.get('hook_modules') or {}).items()}, 'manifest_checked': None is not report.get('canonical_hooks'), 'nested_workspace_checked': None is not report.get('nested_workspace_canary'), 'turn_begin_checked': None is not report.get('turn_begin_message')}, sort_keys=True)
 			r = (False, '; '.join(errs)) if errs else (True, summary)
 	except (subprocess.TimeoutExpired, ValueError) as exc:
 		r = (False, f'Hook specification canary failed: {exc}')

@@ -718,6 +718,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_mixed_commit_audit`
 	# @used-by :mod:`test_multiturn_handoff_stop_guard_and_schedule_m1`
 	# @used-by :mod:`test_native_review_binding_m4`
+	# @used-by :mod:`test_nested_workspace_canary_spec`
 	# @used-by :mod:`test_noncode_audit_false_positives`
 	# @used-by :mod:`test_observability_diagnostics`
 	# @used-by :mod:`test_open_child_deferral_gate`
