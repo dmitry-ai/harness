@@ -187,5 +187,22 @@ class SnapshotLatencyAndDelegationPolicyTests(unittest.TestCase):
 			self.assertTrue(good['valid'], good)
 			self.assertTrue(good['promoted'], good)
 			self.assertEqual(good['commit_sha'], json.loads((store / 'current.json').read_text(encoding='utf-8'))['current'])
+	# 2026-12-08 "Replace upfront sequential child-issue creation in REVIEW-1 with step-by-step creation": https://github.com/dmitry-ai/harness/issues/619
+	# @used-by :mod:`unittest`
+	def test_review_1_and_docs_require_step_by_step_sequential_child_issues(self) -> None:
+		from agent_tools import links
+		import check_markdown_slop
+		rule_text = (WT_ROOT / 'rules/07-review-and-delegation.md').read_text(encoding='utf-8')
+		skill_path = WT_ROOT / 'skills/df-github-issue/SKILL.md'
+		skill_text = skill_path.read_text(encoding='utf-8')
+		wt_text = (WT_ROOT / 'scripts/docs/worktrees-and-testing.md').read_text(encoding='utf-8')
+		self.assertNotIn('open the parent and per-track child GitHub issues first', rule_text)
+		for tok in ('step by step', 'one subtask at a time', 'parallel `self` subagents'):
+			self.assertIn(tok, rule_text)
+		for tok in ('step by step', 'one subtask at a time'):
+			self.assertIn(tok, skill_text)
+			self.assertIn(tok, wt_text)
+		self.assertEqual([], links.validate_file(skill_path, local_anchors=True, readable_links=True))
+		self.assertEqual([], check_markdown_slop.markdown_slop_issues(skill_text))
 if '__main__' == __name__:
 	unittest.main()
