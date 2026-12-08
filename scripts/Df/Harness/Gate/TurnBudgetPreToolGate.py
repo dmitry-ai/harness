@@ -11,8 +11,9 @@ from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Completion.BudgetEvaluator import BudgetEvaluator
 from Df.Harness.Gate.TurnBudgetCounter import TurnBudgetCounter
 from Df.Harness.Hook.TraceEventCache import TraceEventCache
+# 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
+from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
 from Df.Harness.lib import journal as dfh_journal
-from Df.Harness.lib.hook_stop_ops import dfh_extract_stop_context, dfh_is_child_conversation, dfh_resolve_ag_hook_paths, dfh_tracked_workspace
 from Df.Harness.lib.turn_routing_ops import dfh_resolve_active_turn_state, dfh_resolve_handoff_target_root
 _SAFE_PYTHON_FLAGS = frozenset({'-B', '-E', '-I', '-O', '-OO', '-S', '-X', '-b', '-bb', '-s', '-u', '-v', '-x'})
 _SHELL_FORBIDDEN_CHARS = frozenset({'&', "'", ';', '<', '>', '^', '|', '\u2018', '\u2019', '\u201a', '\u201b', '\u201c', '\u201d', '\u201e'})
@@ -95,14 +96,6 @@ class TurnBudgetPreToolGate:
 				step = row.get('step_index')
 				r = step if isinstance(step, int) and (not isinstance(step, bool)) else idx
 		return r
-	# @used-by :meth:`TurnBudgetPreToolGate.__resolve_tracked_context()`
-	def __resolve_ag_paths(self, session_id: str, t_path: Path | None, fast_tracked: bool) -> tuple[Path, Path, Path, Path, Path | None]:
-		if fast_tracked and None is self.__backend_override and None is self.__settings_fn and None is not t_path and 5 <= len(t_path.parents) and 'brain' == t_path.parents[3].name:
-			backend, brain_dir = (t_path.parents[4], t_path.parents[3])
-			r: tuple[Path, Path, Path, Path, Path | None] = (backend, brain_dir, backend / 'conversation_summaries.db', backend / 'conversations', None)
-		else:
-			r = dfh_resolve_ag_hook_paths(session_id, t_path=t_path, backend_override=self.__backend_override, swallow_errors=True, settings_fn=self.__settings_fn)
-		return r
 	# @used-by :meth:`TurnBudgetPreToolGate.__resolve_turn_binding()`
 	@staticmethod
 	def __resolve_log_file(brain_dir: Path, session_id: str, t_path: Path | None) -> Path | None:
@@ -128,21 +121,10 @@ class TurnBudgetPreToolGate:
 				canon_root, turns_dir = (handoff_root, dfh_journal.dfh_turns_dir(handoff_root))
 				matched = dfh_resolve_active_turn_state(turns_dir, session_id, last_user, rows=rows, user_text=u_text)
 		return (canon_root, turns_dir, matched)
+	# 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
 	# @used-by :meth:`TurnBudgetPreToolGate.resolve_turn_context()`
 	def __resolve_tracked_context(self, payload: dict[str, Any]) -> dict[str, Any] | None:
-		r: dict[str, Any] | None = None
-		cwd_raw, session_id, t_path_raw = dfh_extract_stop_context(payload)
-		if cwd_raw and session_id:
-			root = Path(cwd_raw).resolve()
-			t_path = Path(t_path_raw).resolve() if t_path_raw else None
-			fast_tracked, canon_root = dfh_tracked_workspace(root, projects_dirs=())
-			backend, brain_dir, conversations_db, conversations_dir, projects_dir = self.__resolve_ag_paths(session_id, t_path, fast_tracked)
-			tracked = fast_tracked
-			if not fast_tracked and None is not projects_dir:
-				tracked, canon_root = dfh_tracked_workspace(root, projects_dirs=(projects_dir,))
-			if tracked and (not dfh_is_child_conversation(backend, session_id, conversations_db=conversations_db)):
-				r = {'backend': backend, 'brain_dir': brain_dir, 'canon_root': canon_root, 'conversations_db': conversations_db, 'conversations_dir': conversations_dir, 'session_id': session_id, 't_path': t_path}
-		return r
+		return WorkspaceContextFacade.resolve_hook_context(payload, backend_override=self.__backend_override, settings_fn=self.__settings_fn, allow_transcript_fast_paths=True)
 	# @used-by :meth:`TurnBudgetPreToolGate.resolve_turn_context()`
 	def __resolve_turn_binding(self, ctx: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any] | None:
 		session_id = ctx['session_id']

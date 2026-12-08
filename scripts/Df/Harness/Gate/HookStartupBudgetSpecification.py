@@ -181,6 +181,7 @@ class HookStartupBudgetSpecification:
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops._evaluate_hook_spec_report()`
 	# @used-by :meth:`HookStartupBudgetSpecification.is_importtime_satisfied()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_02_startup_budget_spec_importtime_parser_and_hook_budgets()`
+	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_02_multi_instance_terminate_fast_path_and_startup_budget()`
 	@classmethod
 	def evaluate_importtime(cls, hook_name: str, imported_modules: Collection[str]) -> list[str]:
 		budget = cls.HOOK_IMPORTTIME_BUDGETS.get(Path(hook_name).name)
@@ -227,6 +228,7 @@ class HookStartupBudgetSpecification:
 	def is_target(cls, rel_path: str) -> bool:
 		return cls.__norm_rel(rel_path) in cls.TARGET_RULES
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_02_startup_budget_spec_importtime_parser_and_hook_budgets()`
+	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_02_multi_instance_terminate_fast_path_and_startup_budget()`
 	@staticmethod
 	def parse_importtime(stderr_text: str) -> tuple[str, ...]:
 		mods: list[str] = []

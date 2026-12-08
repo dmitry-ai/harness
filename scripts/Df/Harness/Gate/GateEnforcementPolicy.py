@@ -72,23 +72,12 @@ class GateEnforcementPolicy:
 				if turn_key:
 					r = (turns_dir, sid, turn_key)
 		return r
+	# 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
 	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_turn_binding()`
 	@staticmethod
 	def __resolve_tracked_context(payload: dict[str, Any], *, backend_override: Path | None=None, settings_fn=None) -> dict[str, Any] | None:
-		from Df.Harness.lib.hook_stop_ops import dfh_extract_stop_context, dfh_is_child_conversation, dfh_resolve_ag_hook_paths, dfh_tracked_workspace
-		r: dict[str, Any] | None = None
-		cwd_raw, session_id, t_path_raw = dfh_extract_stop_context(payload)
-		if cwd_raw and session_id:
-			root = Path(cwd_raw).resolve()
-			t_path = Path(t_path_raw).resolve() if t_path_raw else None
-			fast_tracked, canon_root = dfh_tracked_workspace(root, projects_dirs=())
-			backend, brain_dir, conv_db, conv_dir, projects_dir = dfh_resolve_ag_hook_paths(session_id, t_path=t_path, backend_override=backend_override, swallow_errors=True, settings_fn=settings_fn)
-			tracked = fast_tracked
-			if not fast_tracked:
-				tracked, canon_root = dfh_tracked_workspace(root, projects_dirs=(projects_dir,))
-			if tracked and (not dfh_is_child_conversation(backend, session_id, conversations_db=conv_db)):
-				r = {'backend': backend, 'brain_dir': brain_dir, 'canon_root': canon_root, 'conversations_dir': conv_dir, 'session_id': session_id, 't_path': t_path}
-		return r
+		from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
+		return WorkspaceContextFacade.resolve_hook_context(payload, backend_override=backend_override, settings_fn=settings_fn)
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._fail_gate()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.run()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`

@@ -816,6 +816,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_verification_observability`
 	# @used-by :mod:`test_watchdog_and_timeout_gate`
 	# @used-by :mod:`test_worker_semaphore_and_xdist`
+	# @used-by :mod:`test_workspace_context_facade`
 	# @used-by :mod:`test_worktree_cleanup_guard`
 	# @used-by :mod:`test_worktree_comment_exemption`
 	# @used-by :mod:`test_worktree_flow`

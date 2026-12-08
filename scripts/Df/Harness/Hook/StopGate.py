@@ -3,9 +3,11 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Hook.ContinuationGuard import ContinuationGuard
 from Df.Harness.Hook.SubagentChecker import SubagentChecker
+# 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
+from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
 from Df.Harness.lib import journal as dfh_journal
 from Df.Harness.lib.hook_runtime_ops import dfh_read_last_user_segment
-from Df.Harness.lib.hook_stop_ops import dfh_evaluate_prepared_match, dfh_extract_stop_context, dfh_find_turn_state, dfh_is_child_conversation, dfh_is_journal_opt_out, dfh_resolve_ag_hook_paths, dfh_tracked_workspace
+from Df.Harness.lib.hook_stop_ops import dfh_evaluate_prepared_match, dfh_find_turn_state, dfh_is_journal_opt_out
 from Df.Harness.lib.hook_subagent_ops import dfh_extract_segment_subagent_state
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class StopGate:
@@ -71,21 +73,12 @@ class StopGate:
 					if not dfh_is_journal_opt_out(self.__payload, rows, last_user_step, matched_state):
 						r = {'last_planner_text': sub_state['last_planner_text'], 'last_user_step': last_user_step, 'log_file': log_file, 'matched_state': matched_state, 'rows': rows, 'segment': segment, 't_dir': t_dir}
 		return r
+	# 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
 	# @used-by :meth:`StopGate.run()`
 	def __resolve_tracked_context(self) -> dict | None:
 		r: dict | None = None
 		if isinstance(self.__payload, dict) and 'NO_TOOL_CALL' == self.__payload.get('terminationReason') and (not bool(self.__payload.get('error'))) and False is not self.__payload.get('fullyIdle'):
-			cwd_raw, session_id, t_path_raw = dfh_extract_stop_context(self.__payload)
-			if cwd_raw and session_id:
-				root = Path(cwd_raw).resolve()
-				t_path = Path(t_path_raw).resolve() if t_path_raw else None
-				fast_tracked, canon_root = dfh_tracked_workspace(root, projects_dirs=())
-				backend, brain_dir, conversations_db, _, projects_dir = dfh_resolve_ag_hook_paths(session_id, t_path=t_path, backend_override=self.__backend_override, swallow_errors=True, settings_fn=self.__settings_fn)
-				tracked = True
-				if not fast_tracked:
-					tracked, canon_root = dfh_tracked_workspace(root, projects_dirs=(projects_dir,))
-				if tracked and (not dfh_is_child_conversation(backend, session_id, conversations_db=conversations_db)):
-					r = {'backend': backend, 'brain_dir': brain_dir, 'canon_root': canon_root, 'conversations_db': conversations_db, 'session_id': session_id, 't_path': t_path}
+			r = WorkspaceContextFacade.resolve_hook_context(self.__payload, backend_override=self.__backend_override, settings_fn=self.__settings_fn)
 		return r
 	# @used-by :func:`check_stop_gate.evaluate_stop_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_stop_gate()`

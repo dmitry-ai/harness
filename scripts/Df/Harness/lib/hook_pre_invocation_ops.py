@@ -139,7 +139,8 @@ def dfh_pre_flush_begin_context(brain_dir: Path, conversations_dir: Path, conver
 		finally:
 			PRE_FLUSH_READER_HOOK[0] = prev_hook
 # @used-by :func:`check_pre_invocation._resolve_root()`
-# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_invocation()`
+# @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.resolve_hook_context()`
+# @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.resolve_pre_invocation()`
 def dfh_resolve_hook_root(payload: dict) -> Path | None:
 	from Df.Harness.lib.trace_common import dfh_local_uri_to_path
 	cwd_raw = str(payload.get('cwd') or '').strip()
@@ -180,7 +181,7 @@ def dfh_scratch_answer_path(canon_root: Path, turn_key: str) -> str:
 		r = (canon_root / '\ua616/data/scratch' / f'answer-{turn_key}.md').as_posix()
 	return r
 # @used-by :func:`check_pre_invocation._summary_primary_status()`
-# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_target()`
+# @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.__resolve_pre_invocation_tracked()`
 def dfh_summary_primary_status(conversations_db: Path, conversation_id: str) -> str:
 	r = 'unavailable'
 	if conversations_db.is_file():
@@ -195,8 +196,8 @@ def dfh_summary_primary_status(conversations_db: Path, conversation_id: str) -> 
 			conn.close()
 	return r
 # @used-by :func:`check_pre_invocation._terminate_error()`
-# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_ag_context()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
+# @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.__resolve_ag_context()`
 def dfh_terminate_error(message: str) -> dict:
 	return {'injectSteps': [{'errorMessage': {'userMessage': f'Harness PreInvocation turn-begin blocked: {message}'}}], 'terminationBehavior': 'terminate'}
 # @used-by :func:`check_pre_invocation._turn_step_already_covered()`
