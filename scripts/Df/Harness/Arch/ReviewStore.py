@@ -44,6 +44,7 @@ class ReviewStore:
 	# @used-by :func:`test_arch_bounded_delta_convergence._record()`
 	# @used-by :func:`test_arch_epistemic_convergence._record()`
 	# @used-by :func:`test_arch_finding_supersession.record()`
+	# @used-by :func:`test_arch_unified_supersession_and_delta_checklist._record()`
 	# @used-by :func:`test_arch_worktree_claims_and_adr_precedents._record_verdict()`
 	# @used-by :func:`test_cross_repo_arch_audit._record()`
 	# @used-by :func:`test_review_package_state._record_verdict()`
@@ -303,6 +304,10 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_03_breaking_symbol_removal_blocks_omitted_consumer_and_passes_when_covered()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_04_transitive_consumers_used_by_and_cycles_in_impact_manifest()`
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_02_review_store_allows_consecutive_rejections_without_tripped_lock()`
+	# @used-by :meth:`test_arch_unified_supersession_and_delta_checklist.ArchUnifiedSupersessionAndDeltaChecklistTests.test_01_unified_design_code_diff_supersedes_same_and_parent_design_findings_only_on_covered_modules()`
+	# @used-by :meth:`test_arch_unified_supersession_and_delta_checklist.ArchUnifiedSupersessionAndDeltaChecklistTests.test_02a_round2_delta_checklist_promotes_clean_unrelated_pattern_finding()`
+	# @used-by :meth:`test_arch_unified_supersession_and_delta_checklist.ArchUnifiedSupersessionAndDeltaChecklistTests.test_02b_round2_delta_checklist_fails_closed_on_neighbors_ungrounded_and_unclean()`
+	# @used-by :meth:`test_arch_unified_supersession_and_delta_checklist.ArchUnifiedSupersessionAndDeltaChecklistTests.test_02c_round2_ungrounded_mixed_verdict_preserves_orig_findings_without_stripping_advisory()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.__prepare_design()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02a_worktree_policy_cap_and_staged_commit_guard()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02b_worktree_policy_never_shadows_design_and_tracks_post_allow()`
@@ -373,6 +378,7 @@ class ReviewStore:
 	# @used-by :func:`test_arch_bounded_delta_convergence._record()`
 	# @used-by :func:`test_arch_epistemic_convergence._record()`
 	# @used-by :func:`test_arch_finding_supersession.record()`
+	# @used-by :func:`test_arch_unified_supersession_and_delta_checklist._record()`
 	# @used-by :func:`test_arch_worktree_claims_and_adr_precedents._record_verdict()`
 	# @used-by :func:`test_cross_repo_arch_audit._record()`
 	# @used-by :func:`test_review_package_state._record_verdict()`

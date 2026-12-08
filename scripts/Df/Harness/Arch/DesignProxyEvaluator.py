@@ -173,6 +173,7 @@ class DesignProxyEvaluator:
 	def extract_added_issue_urls(base_text: str | None, new_text: str | None) -> list[str]:
 		return DesignIssueScopeResolver.extract_added_issue_urls(base_text, new_text)
 	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
+	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__unified_design_supersedes()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__is_unified_design()`
 	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_01_design_issue_scope_resolver_extracts_resolves_and_filters_turns()`
 	@staticmethod

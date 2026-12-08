@@ -53,7 +53,8 @@ class ReviewLedgerWriter:
 			entry = (index.get('convergence_ledgers') or {}).get(key)
 			round_idx = int(entry.get('total_rounds') or 0) + 1 if isinstance(entry, Mapping) else 1
 			dv_ctx = pkg.get('delta_verify_context') if isinstance(pkg.get('delta_verify_context'), Mapping) else {}
-			can_scope = 'needs_changes' == raw_res and 2 <= round_idx and isinstance(entry, Mapping) and ('DELTA_VERIFY' == dv_ctx.get('audit_mode') or ConvergenceLedger.DELTA_VERIFY == entry.get('state'))
+			# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
+			can_scope = 'needs_changes' == raw_res and 2 <= round_idx and isinstance(entry, Mapping) and (dv_ctx.get('audit_mode') in ('DELTA_VERIFY', 'DELTA_CHECKLIST') or entry.get('state') in (ConvergenceLedger.DELTA_VERIFY, ConvergenceLedger.CONVERGING))
 			r = ReviewLedgerWriter.__partition_delta_verdict(pkg, entry, verdict, orig_f) if can_scope else (raw_res, 'direct_verdict', orig_f, [])
 		return r
 	# @used-by :meth:`ReviewLedgerWriter.persist_review_index()`
@@ -69,13 +70,16 @@ class ReviewLedgerWriter:
 		neighbors = (pkg.get('impact_manifest') or {}).get('target_neighbors') or {}
 		prior_sigs = set(entry.get('cycle_open_sigs') or ()) | set(entry.get('last_signatures') or ())
 		coparts = DeltaPinnedAudit.design_coparticipants(pkg, changed)
-		kept, adv = DeltaPinnedAudit.partition_round2_scope(orig_f, changed_targets=changed, target_neighbors=neighbors, round1_sigs=prior_sigs, all_targets=DeltaPinnedAudit.package_targets(pkg), design_coparticipants=coparts)
+		# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
+		kept, adv = DeltaPinnedAudit.partition_round2_scope(orig_f, changed_targets=changed, target_neighbors=neighbors, round1_sigs=prior_sigs, all_targets=DeltaPinnedAudit.package_targets(pkg), design_coparticipants=coparts, clean_module_hashes=entry.get('clean_module_hashes') or {}, current_module_hashes=pkg.get('module_hashes') or {})
 		has_block = any(('open' == f.get('status') and f.get('severity') in ReviewLedgerWriter.__BLOCKING_SEVERITIES for f in kept))
-		dv_ok = DeltaPinnedAudit.evaluate_delta_verify({**dict(verdict), 'findings': kept}, str(pkg.get('subject_sha256') or ''))
-		if adv and (not has_block) and dv_ok['eligible']:
-			r = ('approved', 'delta_scoped_convergence', kept, adv)
-		else:
+		verdict_grounded = DeltaPinnedAudit.evaluate_delta_verify({**dict(verdict), 'findings': []}, str(pkg.get('subject_sha256') or ''))['eligible']
+		if not (adv and verdict_grounded):
+			r = ('needs_changes', 'direct_verdict', orig_f, [])
+		elif has_block:
 			r = ('needs_changes', 'direct_verdict', kept, adv)
+		else:
+			r = ('approved', 'delta_scoped_convergence', kept, adv)
 		return r
 	# @used-by :meth:`ReviewLedgerWriter.persist_review_index()`
 	@staticmethod
@@ -104,7 +108,8 @@ class ReviewLedgerWriter:
 			index['approved_modules'][mod_key] = {'sha256': digest, 'review_id': rev_id, 'parent_id': owner, 'package': verdict['package'], 'issue_url': pkg.get('issue_url'), 'target_repo': target_repo, 'patterns': patterns, 'recorded_at': recorded_at}
 			cached.append(mod_key)
 			covered_rels.add(rel)
-		index['open_findings'] = [f for f in index.get('open_findings') or () if not FindingScopeSpecification.is_superseded_by_approval(f, pkg, owner, covered_rels, {})]
+		# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
+		index['open_findings'] = [f for f in index.get('open_findings') or () if not FindingScopeSpecification.is_superseded_by_approval(f, pkg, owner, covered_rels, {}, roots=(root,))]
 		return sorted(cached)
 	# @used-by :meth:`ReviewLedgerWriter.persist_review_index()`
 	@staticmethod

@@ -54,15 +54,18 @@ class DeltaPinnedAudit:
 			else:
 				in_scope.update(all_targets)
 		return in_scope
+	# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
 	# @used-by :meth:`DeltaPinnedAudit.partition_round2_scope()`
 	@staticmethod
-	def __is_in_scope_finding(item: Mapping[str, Any], all_targets: set[str], in_scope: set[str], prior_sigs: set[str]) -> bool:
+	def __is_in_scope_finding(item: Mapping[str, Any], all_targets: set[str], in_scope: set[str], prior_sigs: set[str], clean_hashes: Mapping[str, str], cur_hashes: Mapping[str, str]) -> bool:
 		is_block = 'open' == item.get('status') and item.get('severity') in DeltaPinnedAudit.__BLOCKING_SEVERITIES
-		if (not is_block) or item.get('violation_class') in DeltaPinnedAudit.__PATTERN_VIOLATION_CLASSES or FindingSignatureNormalizer.signature(item) in prior_sigs:
+		if (not is_block) or FindingSignatureNormalizer.signature(item) in prior_sigs:
 			r = True
 		else:
 			matched = [rel for rel in all_targets if FindingScopeSpecification.target_matches(item.get('target'), rel)]
-			r = (not matched) or any((rel in in_scope for rel in matched))
+			out_of_scope = bool(matched) and (not any((rel in in_scope for rel in matched)))
+			clean_ok = bool(clean_hashes) and all((bool(clean_hashes.get(rel)) and clean_hashes.get(rel) == cur_hashes.get(rel) for rel in matched))
+			r = not (out_of_scope and clean_ok)
 		return r
 	# @used-by :meth:`DeltaPinnedAudit.design_coparticipants()`
 	# @used-by :meth:`DeltaPinnedAudit.package_targets()`
@@ -176,6 +179,7 @@ class DeltaPinnedAudit:
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__partition_delta_verdict()`
 	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_03_target_neighbors_delta_verify_and_round2_advisory_promotion()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_04_evaluate_delta_verify_matches_validator_approval_invariants()`
+	# @used-by :meth:`test_arch_unified_supersession_and_delta_checklist.ArchUnifiedSupersessionAndDeltaChecklistTests.test_02a_round2_delta_checklist_promotes_clean_unrelated_pattern_finding()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_02_review_validator_delta_pinned_audit_and_dispatch_aborter_suboptimal_paradigm()`
 	@staticmethod
 	def evaluate_delta_verify(verdict: Mapping[str, Any], package_sha256: str) -> dict[str, Any]:
@@ -232,18 +236,21 @@ class DeltaPinnedAudit:
 				r.append(ordered[pos:pos + size])
 				pos += size
 		return r
+	# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__partition_delta_verdict()`
+	# @used-by :meth:`test_arch_unified_supersession_and_delta_checklist.ArchUnifiedSupersessionAndDeltaChecklistTests.test_02b_round2_delta_checklist_fails_closed_on_neighbors_ungrounded_and_unclean()`
 	@staticmethod
-	def partition_round2_scope(findings: Sequence[Mapping[str, Any]], *, changed_targets: Collection[str], target_neighbors: Mapping[str, Sequence[str]], round1_sigs: Collection[str], all_targets: Collection[str]=(), design_coparticipants: Collection[str]=()) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+	def partition_round2_scope(findings: Sequence[Mapping[str, Any]], *, changed_targets: Collection[str], target_neighbors: Mapping[str, Sequence[str]], round1_sigs: Collection[str], all_targets: Collection[str]=(), design_coparticipants: Collection[str]=(), clean_module_hashes: Mapping[str, str] | None=None, current_module_hashes: Mapping[str, str] | None=None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 		known = set(all_targets) | set(changed_targets) | set(target_neighbors.keys())
 		in_scope_mods = DeltaPinnedAudit.__expanded_scope_targets(changed_targets, target_neighbors, known, design_coparticipants)
 		prior = set(round1_sigs or ())
+		clean_h, cur_h = (dict(clean_module_hashes or {}), dict(current_module_hashes or {}))
 		kept, advisory = ([], [])
 		for raw in findings or ():
 			if not isinstance(raw, Mapping):
 				continue
 			item = dict(raw)
-			if DeltaPinnedAudit.__is_in_scope_finding(item, known, in_scope_mods, prior):
+			if DeltaPinnedAudit.__is_in_scope_finding(item, known, in_scope_mods, prior, clean_h, cur_h):
 				kept.append(item)
 			else:
 				advisory.append(item)
