@@ -39,10 +39,11 @@ class BudgetStatusScopingTests(unittest.TestCase):
 			self.assertEqual(2, st_fresh['window_5h_tool_steps'])
 			heavy = {'turn_id': 'ag-cur-2', 'compaction': {'checkpoint_steps': [10, 20]}, 'delegation': {'tool_step_count': 5}, 'touched_files': []}
 			st_heavy = completion._budget_status(proj, heavy)
-			self.assertTrue(st_heavy['graceful_checkpoint_required'], st_heavy)
+			# 2026-12-08 "Disable turn volume and compaction ceilings across all workspaces and ban compaction blocked-report": https://github.com/dmitry-ai/harness/issues/629
+			self.assertFalse(st_heavy['graceful_checkpoint_required'], st_heavy)
 			_seed_turn_file(turns_dir, 'active_other', turn_id='ag-open-9', status='open', steps=410)
 			st_open = completion._budget_status(proj, fresh)
-			self.assertTrue(st_open['graceful_checkpoint_required'], st_open)
+			self.assertFalse(st_open['graceful_checkpoint_required'], st_open)
 			self.assertEqual(412, st_open['window_5h_tool_steps'])
 	# @used-by :mod:`unittest`
 	def test_code_project_never_flags_graceful_checkpoint_from_history_or_steps(self) -> None:

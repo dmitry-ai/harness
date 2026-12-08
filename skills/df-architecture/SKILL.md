@@ -89,3 +89,6 @@ Immutable packages, verdict receipts, convergence ledgers, and user ADR preceden
 
 Any `needs_changes` verdict or open `significant`/`critical` finding (not covered by `accepted_adr_precedents` or superseded by an approved `unified_design` receipt) keeps `ARCH-AUDIT-GATE` (`PreToolUse` priority `105`), `ANSWER_GATES`, `STOP_GATES`, and Git `pre-commit` closed until resolved on a new `package_sha256`.  
 Unchanged production modules whose content SHA-256 already carries an `approved` receipt are served from the `module_hashes` cache to avoid redundant auditor turns.  
+<!-- 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629 -->  
+Calling `answer-prepare --blocked-report` due to `CONTEXT_ROTATION_REQUIRED`, `compaction_context_rotation`, `autonomous_context_rotation`, context compaction, or step/compaction budget ceilings is strictly prohibited and rejected by `AnswerPreparer` (`dfh_blocked_report_issues`).  
+When context compacts or an artifact hits `repeat_streak >= 2`, recover autonomously inside the active turn via `recover-checkpoint`, a behavioral Red-First test, subtask decomposition, or delegating the fix to a child `self` subagent (`invoke_subagent`).  

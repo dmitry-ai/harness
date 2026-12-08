@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Command.ShellLexer import ShellLexer
-from Df.Harness.Completion.BudgetEvaluator import BudgetEvaluator
+# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 from Df.Harness.Gate.TurnBudgetCounter import TurnBudgetCounter
 from Df.Harness.Hook.TraceEventCache import TraceEventCache
 # 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
@@ -25,6 +25,7 @@ class TurnBudgetPreToolGate:
 	TOOLS = frozenset({'edit_file', 'invoke_subagent', 'run_command', 'write_file'})
 	__SCOPED_BINDINGS: ContextVar[dict[int, dict[str, Any] | None] | None] = ContextVar('df_turn_budget_scoped_bindings', default=None)
 	# 2026-12-02 "Disable hard code-workspace volume ceilings in BudgetEvaluator and TurnBudgetPreToolGate": https://github.com/dmitry-ai/harness/issues/535
+	# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 	# @used-by :func:`agent_tools.gates.turn_budget.check()`
 	# @used-by :meth:`TurnBudgetPreToolGate.resolve_turn_context()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_allows_long_code_runs_and_blocks_client_compaction_ceiling()`
@@ -35,12 +36,9 @@ class TurnBudgetPreToolGate:
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_code_autonomy_and_client_blocking()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_routes_launcher_handoff_and_enforces_client_project_ceilings()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_skips_untracked_missing_context_and_child_conversations()`
-	def __init__(self, *, backend_override: Path | None=None, settings_fn=None, max_checkpoints: int=2, max_tool_steps: int=120, max_window_5h_steps: int=400) -> None:
+	def __init__(self, *, backend_override: Path | None=None, settings_fn=None, max_checkpoints: int | None=None, max_tool_steps: int | None=None, max_window_5h_steps: int | None=None) -> None:
 		self.__backend_override = backend_override
 		self.__settings_fn = settings_fn
-		self.__max_checkpoints = max_checkpoints
-		self.__max_tool_steps = max_tool_steps
-		self.__max_window_5h_steps = max_window_5h_steps
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`TurnBudgetPreToolGate.__collect_write_targets()`
 	# @used-by :meth:`TurnBudgetPreToolGate.__shell_write_targets()`
@@ -104,13 +102,6 @@ class TurnBudgetPreToolGate:
 						r = {'canon_root': tdir.parents[2], 'log_file': None, 'rows': [], 'session_id': prim_cid, 'turn_id': tdata.get('native_turn_id'), 'turn_key': str(tdata.get('key') or tf.stem), 'turns_dir': tdir}
 						break
 		return r
-	# @used-by :meth:`TurnBudgetPreToolGate.check()`
-	@staticmethod
-	def __format_rejection(status: dict[str, Any]) -> str:
-		metrics = f"tool_steps={status['tool_step_count']}/{status['max_tool_steps']}, checkpoints={status['checkpoint_count']}/{status['max_checkpoints']}"
-		if status.get('client_artifacts_scoped'):
-			metrics += f", window_5h={status['window_5h_tool_steps']}/{status['max_window_5h_tool_steps']}"
-		return f'Turn budget ceiling exceeded ({metrics}). Persist verified state to \ua616/data/continuation.md and exit via harness.py answer-prepare --blocked-report, or ask the user for one-shot lite permission.'
 	# @used-by :meth:`TurnBudgetPreToolGate.__is_recovery_command()`
 	@staticmethod
 	def __has_shell_metachars(cmd: str) -> bool:
@@ -234,22 +225,20 @@ class TurnBudgetPreToolGate:
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_routes_launcher_handoff_and_enforces_client_project_ceilings()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_skips_untracked_missing_context_and_child_conversations()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		r: str | None = None
 		# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+		# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 		if name in TurnBudgetPreToolGate.TOOLS and isinstance(payload, dict) and (not TurnBudgetPreToolGate.is_recovery_exempt(name, args or {})):
 			binding = TurnBudgetPreToolGate.resolve_turn_context(payload, backend_override=self.__backend_override, settings_fn=self.__settings_fn)
 			if None is not binding:
 				counter = TurnBudgetCounter(binding['canon_root'], binding['turns_dir'], binding['turn_key'], binding['session_id'], transcript_path=binding['log_file'], turn_id=binding['turn_id'])
-				turn_dict = counter.increment(rows=binding['rows'])
-				# 2026-12-02 "Disable hard code-workspace volume ceilings in BudgetEvaluator and TurnBudgetPreToolGate": https://github.com/dmitry-ai/harness/issues/535
-				status = BudgetEvaluator(binding['canon_root'], turn_dict, turns_dir=binding['turns_dir'], max_checkpoints=self.__max_checkpoints, max_tool_steps=self.__max_tool_steps, max_window_5h_steps=self.__max_window_5h_steps).run()
-				if status.get('graceful_checkpoint_required'):
-					r = TurnBudgetPreToolGate.__format_rejection(status)
-		return r
+				counter.increment(rows=())
+		return None
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
 	# @used-by :meth:`TurnBudgetPreToolGate.check()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
+	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_recovery_exemptions_pass_through_when_tripped_and_reject_chaining()`
+	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_recovery_exemptions_reject_attached_flags_glued_quotes_substitution_and_redirection()`
 	@staticmethod
 	def is_recovery_exempt(name: str, args: dict | None) -> bool:
 		eff_args = args or {}

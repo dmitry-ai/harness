@@ -11,6 +11,8 @@ import re
 _BLOCKER_HINT_RE = re.compile(r'(?i)(?:block(?:er|ed|ing)?|error|fail(?:ed|ure)?|pause[d]?|interrupt(?:ed)?|unavailab\w*|timeout|expired|mismatch|\u0431\u043b\u043e\u043a\u0435\u0440\w*|\u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\w*|\u043e\u0448\u0438\u0431\u043a\w*|\u0441\u0431\u043e[\u0439\u0435\u0432\u044f]\w*|\u043f\u0440\u0435\u0440\u0432\u0430\u043d\w*|\u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\w*)')
 _CLIENT_HM_CLAIM_RE = re.compile(r'\b(?:H|M)-(?:SITE|IDENTITY|CONCERN|MISC|CAUSE|METHOD|CLIENT|RF)-[A-Za-z0-9-]*\b', re.I)
 _FENCED_RE = re.compile(r'```[\s\S]*?```')
+# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
+_FORBIDDEN_BLOCKED_REPORT_RE = re.compile(r'(?i)(?:context_rotation_required|compaction_context_rotation|autonomous_context_rotation|compaction_rotation_threshold|turn\s+budget\s+(?:ceiling|gate|limit)|(?:blocked|stopped|paused|halted|triggered|exceeded|reached|hit|due\s+to|because\s+of|reason)\b[^\n]{0,40}\b(?:graceful_checkpoint_required|max_checkpoints|max_tool_steps|max_window_5h\w*)\b|\b(?:graceful_checkpoint_required|max_checkpoints|max_tool_steps|max_window_5h\w*)\b[^\n]{0,40}(?:=|true|exceeded|reached|triggered|blocked|limit|ceiling)|context\s+compaction|\u043a\u043e\u043c\u043f\u0430\u043a\u0446\w*\s+\u043a\u043e\u043d\u0442\u0435\u043a\u0441\u0442\w*|\u0431\u044e\u0434\u0436\u0435\u0442\w*\s+(?:\u0448\u0430\u0433\w*|\u043a\u043e\u043c\u043f\u0430\u043a\u0446\w*)|\u043b\u0438\u043c\u0438\u0442\w*\s+(?:\u0448\u0430\u0433\w*|\u043a\u043e\u043c\u043f\u0430\u043a\u0446\w*|\u043e\u0431\u044a\u0451\u043c\w*|\u043e\u0431\u044a\u0435\u043c\w*))')
 _HM_CLAIM_RE = re.compile(r'\b(?:H|M)-(?:[A-Za-z0-9]+-)*\d+\b')
 # 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 _JSON_FENCE_RE = re.compile(r'```json[ \t]*\r?\n([\s\S]*?)\r?\n```')
@@ -101,6 +103,15 @@ def _fail_hygiene_gates(runner: Any, if_chk: dict, lc_chk: dict, tdd_chk: dict) 
 		runner._fail_gate('code_lifecycle', 'EXEC-5 violation in active turn (code/issue lifecycle incomplete): ' + '; '.join(lc_chk['violations']))
 	if not tdd_chk['verified']:
 		runner._fail_gate('tdd', '; '.join(tdd_chk['violations']))
+# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
+# @used-by :func:`dfh_blocked_report_issues()`
+def _forbidden_blocked_report_reason_issue(pp: Any, response: str) -> str | None:
+	from Df.Harness.Grounding.ContinuationBlockerSpecification import ContinuationBlockerSpecification
+	from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
+	resp_prose = '\n'.join((line for _, line, fenced in dfh_mask_fenced_lines(response or '') if not fenced))
+	cont_prose = ContinuationBlockerSpecification(pp.root).active_blocker_prose()
+	hit = _FORBIDDEN_BLOCKED_REPORT_RE.search(resp_prose) or _FORBIDDEN_BLOCKED_REPORT_RE.search(cont_prose)
+	return None if None is hit else 'FILE-3 / ARCH-2 blocked-report: --blocked-report is prohibited for CONTEXT_ROTATION_REQUIRED, context compaction, or step/compaction budget limits; resolve autonomously inside the active turn (recover-checkpoint, Red-First test, subtask split, or self subagent delegation)'
 # 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 # @used-by :func:`_code_workspace_blocked_issue()`
 def _has_local_open_parent_issue(pp: Any, issue_urls: list[str]) -> bool:
@@ -229,6 +240,10 @@ def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, 
 	cont_err = _continuation_blocker_issue(pp.continuation_md)
 	if None is not cont_err:
 		issues.append(cont_err)
+	# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
+	forbid_err = _forbidden_blocked_report_reason_issue(pp, response)
+	if None is not forbid_err:
+		issues.append(forbid_err)
 	prose = _FENCED_RE.sub('', response or '')
 	has_client_hm = bool(_CLIENT_HM_CLAIM_RE.search(prose))
 	has_generic_hm = bool(_HM_CLAIM_RE.search(prose)) and (not _is_doc5_blocker_analysis(response or ''))

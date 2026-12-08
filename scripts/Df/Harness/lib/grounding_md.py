@@ -114,12 +114,13 @@ def dfh_is_documentation_url(url: str) -> bool:
 def dfh_markdown_table_issues(text: str) -> list[str]:
 	return [f'DOC-4 Line {ln}: Markdown table detected; Markdown tables are forbidden by rule DOC-4 (rewrite as structured prose or a list).' for ln in dfh_find_markdown_table_lines(text)]
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+# @used-by :func:`Df.Harness.lib.blocked_report_ops._forbidden_blocked_report_reason_issue()`
 # @used-by :func:`agent_tools.statements._mask_fenced_lines()`
 # @used-by :func:`dfh_extract_top_sections()`
 # @used-by :func:`dfh_find_markdown_table_lines()`
 # @used-by :func:`dfh_parse_explicit_items()`
 # @used-by :func:`dfh_parse_section_items()`
-# @used-by :meth:`Df.Harness.Grounding.ContinuationBlockerSpecification.ContinuationBlockerSpecification.extract_from_text()`
+# @used-by :meth:`Df.Harness.Grounding.ContinuationBlockerSpecification.ContinuationBlockerSpecification.active_blocker_text()`
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__requests_invoke_df_analysis()`
 # @used-by :meth:`Df.Harness.Grounding.HeadingTreeParser.HeadingTreeParser.parse()`
 def dfh_mask_fenced_lines(text: str) -> list[tuple[int, str, bool]]:

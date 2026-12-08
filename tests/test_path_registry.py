@@ -488,7 +488,8 @@ class PathRegistryTests(TemporaryCase):
 		self.assertFalse(git_gate.GitRepoGate(v2_multi).is_issue_tracked())
 		(v2_proj / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
 		(v2_proj / '\ua616/data/turns/t1.json').write_text(json.dumps({'status': 'open', 'budget_check': {'graceful_checkpoint_required': True, 'continuation_saved': False}}), encoding='utf-8')
-		self.assertIsNotNone(check_markdown_slop._check_turn_budget_gate(v2_proj, v2_proj / '\u2c0f/\u227b/\u2655/\U0001f582/Letters/1.md'))
+		# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
+		self.assertIsNone(check_markdown_slop._check_turn_budget_gate(v2_proj, v2_proj / '\u2c0f/\u227b/\u2655/\U0001f582/Letters/1.md'))
 		self.assertIsNone(check_markdown_slop._check_turn_budget_gate(v2_proj, v2_proj / '\u2c0f/\u227b/\u2655/\u26ef/rules/00-scope.md'))
 		j_dir = journal.resolve_journal_dir(v2_proj)
 		self.assertEqual(j_dir, (v2_proj / '\ua66e').resolve())

@@ -11,19 +11,16 @@ _WINDOW_5H_SECONDS = 18000
 class BudgetEvaluator:
 	# 2026-12-02 "Implement TurnBudgetPreToolGate with TurnBudgetCounter and code-workspace ceilings": https://github.com/dmitry-ai/harness/issues/521
 	# 2026-12-02 "Disable hard code-workspace volume ceilings in BudgetEvaluator and TurnBudgetPreToolGate": https://github.com/dmitry-ai/harness/issues/535
+	# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_budget_status()`
 	# @used-by :func:`agent_tools.budget.compute_budget_status()`
-	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.check()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_completion_subsystem_classes()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_budget_evaluator_disables_code_workspace_ceilings_while_preserving_client_scoping()`
-	def __init__(self, root: str | Path, turn: dict[str, Any], *, turns_dir: Path | None=None, read_fn=None, max_checkpoints: int=2, max_tool_steps: int=120, max_window_5h_steps: int=400) -> None:
+	def __init__(self, root: str | Path, turn: dict[str, Any], *, turns_dir: Path | None=None, read_fn=None, max_checkpoints: int | None=None, max_tool_steps: int | None=None, max_window_5h_steps: int | None=None) -> None:
 		self.__root = Path(root)
 		self.__turn = turn
 		self.__turns_dir = turns_dir
 		self.__read_fn = read_fn or (lambda p: json.loads(p.read_bytes().decode('utf-8')))
-		self.__max_checkpoints = max_checkpoints
-		self.__max_tool_steps = max_tool_steps
-		self.__max_window_5h_steps = max_window_5h_steps
 	# @used-by :meth:`BudgetEvaluator.run()`
 	def __active_window_5h_steps(self, turns_dir: Path, cur_tid: Any, tool_steps: int) -> int:
 		now_ts = datetime.now(timezone.utc).timestamp()
@@ -43,7 +40,6 @@ class BudgetEvaluator:
 	# 2026-12-02 "Disable hard code-workspace volume ceilings in BudgetEvaluator and TurnBudgetPreToolGate": https://github.com/dmitry-ai/harness/issues/535
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_budget_status()`
 	# @used-by :func:`agent_tools.budget.compute_budget_status()`
-	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.check()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_completion_subsystem_classes()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_budget_evaluator_disables_code_workspace_ceilings_while_preserving_client_scoping()`
 	def run(self) -> dict[str, Any]:
@@ -58,5 +54,5 @@ class BudgetEvaluator:
 		touched = [str(x).replace('\\', '/').lower() for x in (self.__turn.get('touched_files') or ())]
 		continuation_saved = any((x.endswith('/data/continuation.md') or x.endswith('\ua616/data/continuation.md') or x == cont_low for x in touched))
 		kb_saved = any(('/\ua616/kb/' in x or x.endswith('/kb/analysis.md') or x.endswith('/kb/analysis.json') or x.startswith(kb_prefix) for x in touched))
-		exceeded = bool(is_client_proj and (cp_count >= self.__max_checkpoints or tool_steps >= self.__max_tool_steps or window_5h_steps >= self.__max_window_5h_steps))
-		return {'verified': True, 'checkpoint_count': cp_count, 'max_checkpoints': self.__max_checkpoints, 'tool_step_count': tool_steps, 'max_tool_steps': self.__max_tool_steps, 'window_5h_tool_steps': window_5h_steps, 'max_window_5h_tool_steps': self.__max_window_5h_steps, 'client_artifacts_scoped': is_client_proj, 'graceful_checkpoint_required': exceeded, 'continuation_saved': continuation_saved, 'kb_saved': kb_saved}
+		# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
+		return {'verified': True, 'checkpoint_count': cp_count, 'max_checkpoints': None, 'tool_step_count': tool_steps, 'max_tool_steps': None, 'window_5h_tool_steps': window_5h_steps, 'max_window_5h_tool_steps': None, 'client_artifacts_scoped': is_client_proj, 'graceful_checkpoint_required': False, 'continuation_saved': continuation_saved, 'kb_saved': kb_saved}

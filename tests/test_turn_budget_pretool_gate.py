@@ -112,11 +112,16 @@ class TurnBudgetPreToolGateTests(unittest.TestCase):
 			(client_proj / '\ua616/project.json').write_text(json.dumps({'job_id': '~55'}), encoding='utf-8')
 			client_steps = {'compaction': {'checkpoint_steps': []}, 'delegation': {'tool_step_count': 120}, 'touched_files': [], 'turn_id': 'ag-4'}
 			st_client = BudgetEvaluator(client_proj, client_steps).run()
+			# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 			self.assertTrue(st_client['client_artifacts_scoped'])
-			self.assertTrue(st_client['graceful_checkpoint_required'], st_client)
-			self.assertEqual(120, st_client['max_tool_steps'])
+			self.assertFalse(st_client['graceful_checkpoint_required'], st_client)
+			self.assertEqual(120, st_client['tool_step_count'])
 			client_cp = {'compaction': {'checkpoint_steps': [10, 20]}, 'delegation': {'tool_step_count': 5}, 'touched_files': [], 'turn_id': 'ag-5'}
-			self.assertTrue(BudgetEvaluator(client_proj, client_cp).run()['graceful_checkpoint_required'])
+			st_explicit = BudgetEvaluator(client_proj, client_cp, max_checkpoints=2, max_tool_steps=120, max_window_5h_steps=400).run()
+			self.assertFalse(st_explicit['graceful_checkpoint_required'])
+			self.assertIsNone(st_explicit['max_checkpoints'])
+			self.assertIsNone(st_explicit['max_tool_steps'])
+			self.assertIsNone(st_explicit['max_window_5h_tool_steps'])
 	# @used-by :mod:`unittest`
 	def test_pre_tool_gate_allows_long_code_runs_and_blocks_client_compaction_ceiling(self) -> None:
 		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
@@ -135,12 +140,11 @@ class TurnBudgetPreToolGateTests(unittest.TestCase):
 			self.assertEqual(1001, saved['tool_step_count'])
 			under_client = _seed_tracked_turn(base, 'under-client-cp', client_project=True, checkpoints=1, prior_checkpoints=3, initial_steps=5)
 			self.assertIsNone(TurnBudgetPreToolGate(backend_override=under_client['backend']).check('edit_file', {'Path': str(under_client['proj'] / 'draft.md')}, under_client['payload']))
+			# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 			over_client = _seed_tracked_turn(base, 'over-client-cp', client_project=True, checkpoints=2, prior_checkpoints=0, initial_steps=5)
-			err = TurnBudgetPreToolGate(backend_override=over_client['backend']).check('write_file', {'Path': str(over_client['proj'] / 'draft.md'), 'Content': 'x\n'}, over_client['payload'])
-			self.assertIsNotNone(err)
-			self.assertIn('checkpoints=2/2', err or '')
-			self.assertIn('continuation.md', err or '')
-			self.assertIn('--blocked-report', err or '')
+			self.assertIsNone(TurnBudgetPreToolGate(backend_override=over_client['backend']).check('write_file', {'Path': str(over_client['proj'] / 'draft.md'), 'Content': 'x\n'}, over_client['payload']))
+			saved_client = json.loads((over_client['turns_dir'] / f"{over_client['turn_key']}-budget.json").read_text(encoding='utf-8'))
+			self.assertEqual(6, saved_client['tool_step_count'])
 	# @used-by :mod:`unittest`
 	def test_pre_tool_gate_latency_stays_fast_on_multi_megabyte_transcript(self) -> None:
 		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
@@ -212,16 +216,18 @@ class TurnBudgetPreToolGateTests(unittest.TestCase):
 			gate = TurnBudgetPreToolGate(backend_override=seeded['backend'])
 			pay = seeded['payload']
 			proj_s = str(seeded['proj'])
-			self.assertIsNone(gate.check('write_file', {'Path': str(seeded['proj'] / '\ua616/data/continuation.md'), 'Content': 'State\n'}, pay))
-			self.assertIsNone(gate.check('edit_file', {'Path': str(seeded['proj'] / '\ua616/data/scratch/answer-turn1.md'), 'Target': 'a', 'Replacement': 'b'}, pay))
-			self.assertIsNotNone(gate.check('write_file', {'Path': str(seeded['proj'] / '\ua616/data/scratch/../../src/app.py'), 'Content': 'x = 1\n'}, pay))
+			# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
+			self.assertTrue(TurnBudgetPreToolGate.is_recovery_exempt('write_file', {'Path': str(seeded['proj'] / '\ua616/data/continuation.md'), 'Content': 'State\n'}))
+			self.assertTrue(TurnBudgetPreToolGate.is_recovery_exempt('edit_file', {'Path': str(seeded['proj'] / '\ua616/data/scratch/answer-turn1.md'), 'Target': 'a', 'Replacement': 'b'}))
+			self.assertFalse(TurnBudgetPreToolGate.is_recovery_exempt('write_file', {'Path': str(seeded['proj'] / '\ua616/data/scratch/../../src/app.py'), 'Content': 'x = 1\n'}))
 			exempt_cmds = ('answer-check', 'answer-prepare', 'recover-checkpoint', 'arch-check', 'arch-record-review', 'lite-enable', 'lite-disable', 'lite-status', 'git-read', 'worktree-status', 'land-status')
 			for sub in exempt_cmds:
 				cmd = f'python "C:/work/scripts/harness.py" {sub} "{proj_s}"'
-				self.assertIsNone(gate.check('run_command', {'CommandLine': cmd}, pay), f'Expected exemption for {sub}')
-			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python "C:/work/scripts/harness.py" arch-prepare "{proj_s}"'}, pay))
-			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python scripts/harness.py answer-check "{proj_s}" && python evil.py'}, pay))
-			self.assertIsNotNone(gate.check('run_command', {'CommandLine': 'python -c "print(1)" harness.py answer-check'}, pay))
+				self.assertTrue(TurnBudgetPreToolGate.is_recovery_exempt('run_command', {'CommandLine': cmd}), f'Expected exemption for {sub}')
+			self.assertFalse(TurnBudgetPreToolGate.is_recovery_exempt('run_command', {'CommandLine': f'python "C:/work/scripts/harness.py" arch-prepare "{proj_s}"'}))
+			self.assertFalse(TurnBudgetPreToolGate.is_recovery_exempt('run_command', {'CommandLine': f'python scripts/harness.py answer-check "{proj_s}" && python evil.py'}))
+			self.assertFalse(TurnBudgetPreToolGate.is_recovery_exempt('run_command', {'CommandLine': 'python -c "print(1)" harness.py answer-check'}))
+			self.assertIsNone(gate.check('write_file', {'Path': str(seeded['proj'] / 'app.py'), 'Content': 'x = 1\n'}, pay))
 	# @used-by :mod:`unittest`
 	def test_pre_tool_gate_recovery_exemptions_reject_attached_flags_glued_quotes_substitution_and_redirection(self) -> None:
 		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
@@ -231,7 +237,8 @@ class TurnBudgetPreToolGateTests(unittest.TestCase):
 			gate = TurnBudgetPreToolGate(backend_override=seeded['backend'])
 			pay = seeded['payload']
 			proj_s = str(seeded['proj'])
-			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python -B -I -u "C:/Program Files (x86)/scripts/harness.py" answer-check "{proj_s}"'}, pay))
+			# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
+			self.assertTrue(TurnBudgetPreToolGate.is_recovery_exempt('run_command', {'CommandLine': f'python -B -I -u "C:/Program Files (x86)/scripts/harness.py" answer-check "{proj_s}"'}))
 			blocked_cmds = (
 				'python -c"print(1)" harness.py answer-check',
 				'python -mpytest harness.py answer-check',
@@ -264,7 +271,8 @@ class TurnBudgetPreToolGateTests(unittest.TestCase):
 				"python -X'a -m pytest /harness.py' git-read",
 			)
 			for cmd in blocked_cmds:
-				self.assertIsNotNone(gate.check('run_command', {'CommandLine': cmd}, pay), f'Must reject bypass command: {cmd}')
+				self.assertFalse(TurnBudgetPreToolGate.is_recovery_exempt('run_command', {'CommandLine': cmd}), f'Must not exempt bypass command: {cmd}')
+			self.assertIsNone(gate.check('run_command', {'CommandLine': blocked_cmds[0]}, pay))
 	# @used-by :mod:`unittest`
 	def test_pre_tool_gate_registry_discovery_code_autonomy_and_client_blocking(self) -> None:
 		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
@@ -282,12 +290,12 @@ class TurnBudgetPreToolGateTests(unittest.TestCase):
 			gate = TurnBudgetPreToolGate(backend_override=code_seeded['backend'])
 			self.assertIsNone(gate.check('write_file', {'Path': str(code_seeded['proj'] / 'app.py')}, code_seeded['payload']))
 			self.assertIsNone(gate.check('invoke_subagent', {'TypeName': 'research', 'Role': 'Check', 'Prompt': 'Go'}, code_seeded['payload']))
-			client_seeded = _seed_tracked_turn(base, 'client-repo', client_project=True, initial_steps=119)
+			# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
+			client_seeded = _seed_tracked_turn(base, 'client-repo', client_project=True, checkpoints=4, initial_steps=500)
 			dec = run_pre_tool_gates('invoke_subagent', {'TypeName': 'research', 'Role': 'Check', 'Prompt': 'Go'}, client_seeded['payload'])
-			self.assertEqual('deny', dec['decision'])
-			self.assertIn('EXEC-4-TURN-BUDGET-GATE', dec['reason'])
-			self.assertIn('tool_steps=120/120', dec['reason'])
-			self.assertIn('window_5h=120/400', dec['reason'])
+			self.assertEqual('allow', dec['decision'])
+			saved_cli = json.loads((client_seeded['turns_dir'] / f"{client_seeded['turn_key']}-budget.json").read_text(encoding='utf-8'))
+			self.assertEqual(501, saved_cli['tool_step_count'])
 	# @used-by :mod:`unittest`
 	def test_pre_tool_gate_routes_launcher_handoff_and_enforces_client_project_ceilings(self) -> None:
 		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
@@ -298,11 +306,11 @@ class TurnBudgetPreToolGateTests(unittest.TestCase):
 			target = _seed_tracked_turn(base, 'client-target', client_project=True, turn_key='clienttk1', initial_steps=119)
 			handoff_state = {'conversation_id': target['cid'], 'handed_off_to': {'project_root': str(target['proj'])}, 'key': 'launchtk1', 'native_start_step': 1, 'native_turn_id': f"ag-{target['cid']}-1", 'status': 'handed_off'}
 			(launcher / '\ua616/data/turns/launchtk1.json').write_text(json.dumps(handoff_state), encoding='utf-8')
+			# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 			pay = {'conversationId': target['cid'], 'cwd': str(launcher), 'transcriptPath': str(target['tpath'])}
-			err = TurnBudgetPreToolGate().check('write_file', {'Path': str(target['proj'] / 'Letters/draft.md')}, pay)
-			self.assertIsNotNone(err)
-			self.assertIn('tool_steps=120/120', err or '')
-			self.assertIn('window_5h=120/400', err or '')
+			self.assertIsNone(TurnBudgetPreToolGate().check('write_file', {'Path': str(target['proj'] / 'Letters/draft.md')}, pay))
+			saved_routed = json.loads((target['turns_dir'] / f"{target['turn_key']}-budget.json").read_text(encoding='utf-8'))
+			self.assertEqual(120, saved_routed['tool_step_count'])
 			fallback_proj = base / 'no-state-proj'
 			(fallback_proj / '\ua616/data/turns').mkdir(parents=True)
 			fb_cid = str(uuid.uuid4())

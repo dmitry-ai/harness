@@ -1825,7 +1825,8 @@ class AntigravityCompletionTests(unittest.TestCase):
 		deliverable = self.project / 'Letters/1.md'
 		deliverable.parent.mkdir(parents=True, exist_ok=True)
 		violation = check_markdown_content('Single sentence.  \n', str(deliverable))
-		self.assertIn('Turn Budget & Graceful Checkpoint Gate (M-4)', violation or '')
+		# 2026-12-08 "Disable turn volume and compaction ceilings across all workspaces and ban compaction blocked-report": https://github.com/dmitry-ai/harness/issues/629
+		self.assertIsNone(violation)
 	# 2026-11-10
 	# "Enforce source grounding and review.authorize across external client deliverables, edit_file calls, and post-compaction tool outputs":
 	# https://github.com/dmitry-ai/harness/issues/50

@@ -182,7 +182,6 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by :func:`Df.Harness.lib.config_codex.dfh_native_config()`
 # @used-by :func:`Df.Harness.lib.config_codex.dfh_project_rule_paths()`
 # @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_load_violation_receipt()`
-# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_check_turn_budget_gate()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_scratch_answer_path()`
 # @used-by :func:`Df.Harness.lib.journal.dfh_turns_dir()`
 # @used-by :func:`Df.Harness.lib.journal_core.dfh_canonicalize_journal_dir_identity()`
@@ -210,7 +209,7 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__prepare_codex_outputs()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__finalize_codex_receipt()`
-# @used-by :meth:`Df.Harness.Grounding.ContinuationBlockerSpecification.ContinuationBlockerSpecification.active_blocker_urls()`
+# @used-by :meth:`Df.Harness.Grounding.ContinuationBlockerSpecification.ContinuationBlockerSpecification.active_blocker_prose()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.audit_saved_turns()`
 # @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__build_project_report()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__eval_overlay_peers()`

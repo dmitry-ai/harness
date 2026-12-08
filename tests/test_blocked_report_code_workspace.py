@@ -26,6 +26,7 @@ from agent_tools.path_registry import project_paths
 from test_blocked_report_hygiene_and_doc5_m2 import DOC5_HARNESS_BLOCKER
 from test_stop_emergency_capture_and_foreign_sync import _seed_ag_conversation
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
+# @used-by :meth:`BlockedReportCodeWorkspaceTests.test_blocked_report_rejects_context_rotation_compaction_and_budget_reasons()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_admits_documented_prior_conversation_blocker_issue_e2e()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_repo_local_evidence_passes_end_to_end_check_and_prepare()`
@@ -51,6 +52,7 @@ def _seed_traced_issue(proj: Path, num: int, owner_cid: str) -> str:
 	(ev_dir / f'issue-{num}.json').write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding='utf-8')
 	return url
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
+# @used-by :meth:`BlockedReportCodeWorkspaceTests.test_blocked_report_rejects_context_rotation_compaction_and_budget_reasons()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_admits_documented_prior_conversation_blocker_issue_e2e()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_repo_local_evidence_passes_end_to_end_check_and_prepare()`
@@ -300,5 +302,29 @@ class BlockedReportCodeWorkspaceTests(unittest.TestCase):
 			'- Historical blocker https://github.com/acme/demo/issues/25\n'
 		)
 		self.assertEqual({'https://github.com/acme/demo/issues/10'}, ContinuationBlockerSpecification.extract_from_text(text))
+	# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
+	# @used-by :mod:`unittest`
+	def test_blocked_report_rejects_context_rotation_compaction_and_budget_reasons(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			proj = _seed_code_ws(base)
+			pp = project_paths(proj, exact_root=True)
+			base_report = _doc5_with_issue('https://github.com/acme/demo/issues/10')
+			for bad_reason in ('CONTEXT_ROTATION_REQUIRED on issue', 'compaction_context_rotation triggered', 'autonomous_context_rotation needed', 'Blocked due to context compaction after 2 checkpoints', 'Превышения бюджета шагов и компакции контекста'):
+				errs_resp = blocked_report.blocked_report_issues(pp, base_report + f'\n{bad_reason}.  \n', workflow_exists=False, is_finalized=False)
+				self.assertTrue(any(('prohibited' in e.lower() or 'rotation' in e.lower() or 'compaction' in e.lower() for e in errs_resp)), (bad_reason, errs_resp))
+				(proj / '\ua616/data/continuation.md').write_text(f'# Continuation\n\nBlocker: {bad_reason}.\n', encoding='utf-8')
+				errs_cont = blocked_report.blocked_report_issues(pp, base_report, workflow_exists=False, is_finalized=False)
+				self.assertTrue(any(('prohibited' in e.lower() or 'rotation' in e.lower() or 'compaction' in e.lower() for e in errs_cont)), (bad_reason, errs_cont))
+			(proj / '\ua616/data/continuation.md').write_text('# Continuation\n\nBlocker: external API credentials missing in tracked workspace.\n', encoding='utf-8')
+			self.assertEqual([], blocked_report.blocked_report_issues(pp, base_report, workflow_exists=False, is_finalized=False))
+			errs_kw = blocked_report.blocked_report_issues(pp, base_report + '\nBlocked: graceful_checkpoint_required=True and max_tool_steps=120 exceeded.  \n', workflow_exists=False, is_finalized=False)
+			self.assertTrue(any(('prohibited' in e.lower() for e in errs_kw)), errs_kw)
+			archived_cont = '# Continuation\n\n## Active Blocker\n\nBlocker: external API credentials missing in tracked workspace.\n\n## Completed\n\n- Archived CONTEXT_ROTATION_REQUIRED and context compaction notes.\n\n# Old Continuation\n\n## Active Blocker\n\n- Old turn budget ceiling note.\n'
+			(proj / '\ua616/data/continuation.md').write_text(archived_cont, encoding='utf-8')
+			fenced_report = base_report + '\n```text\nCONTEXT_ROTATION_REQUIRED max_checkpoints graceful_checkpoint_required\n```\n'
+			self.assertEqual([], blocked_report.blocked_report_issues(pp, fenced_report, workflow_exists=False, is_finalized=False))
+			bare_symbol_report = base_report + '\nExternal API failure occurred while inspecting parameter max_checkpoints in config.  \n'
+			self.assertEqual([], blocked_report.blocked_report_issues(pp, bare_symbol_report, workflow_exists=False, is_finalized=False))
 if '__main__' == __name__:
 	unittest.main()

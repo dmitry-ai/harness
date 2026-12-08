@@ -168,7 +168,8 @@ class IncompleteScopeRegressionMatrixTests(unittest.TestCase):
 			self.assertLess(beg_code['budget_check']['window_5h_tool_steps'], 10)
 			client_proj, client_ag, client_cid = _build_ag_turn(base, 'client-job', has_project_json=True, hist_status='open', hist_steps=450)
 			beg_client = completion.begin(client_proj, client_cid, platform='antigravity', backend=client_ag)
+			# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 			self.assertTrue(beg_client['budget_check']['client_artifacts_scoped'])
-			self.assertTrue(beg_client['budget_check']['graceful_checkpoint_required'], beg_client['budget_check'])
+			self.assertFalse(beg_client['budget_check']['graceful_checkpoint_required'], beg_client['budget_check'])
 if '__main__' == __name__:
 	unittest.main()

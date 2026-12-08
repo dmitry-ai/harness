@@ -60,7 +60,6 @@ def _update_fence(stripped: str, in_fence: bool, marker: str) -> tuple[bool, str
 	else:
 		r = (in_fence, marker, True)
 	return r
-# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_check_turn_budget_gate()`
 # @used-by :func:`Df.Harness.lib.lite_lease.dfh_latest_conversation_turn()`
 # @used-by :func:`Df.Harness.lib.turn_routing_ops._collect_turn_candidates()`
 # @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__check_df_issue_turn_intent()`

@@ -93,8 +93,9 @@ class DfHarnessS11Wave2dHookCovTests(unittest.TestCase):
 			self.assertFalse(hao.dfh_is_live_runtime_data_file(root, 'foo.json'))
 			(root / '\ua616/data/turns/t1.json').write_text(json.dumps({'status': 'open', 'budget_check': {'graceful_checkpoint_required': True, 'continuation_saved': False}}), encoding='utf-8')
 			seg = dfh_project_paths(root, exact_root=True).deliverable_segments[0].strip('/')
+			# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 			self.assertIsNotNone(hmo.dfh_check_markdown_content('| a | b |\n| --- | --- |\n| 1 | 2 |\n', path=str(root / 'a.md')))
-			self.assertIsNotNone(hmo.dfh_check_markdown_content('Clean.  \n', path=str(root / seg / 'draft.md')))
+			self.assertIsNone(hmo.dfh_check_markdown_content('Clean.  \n', path=str(root / seg / 'draft.md')))
 			(root / '\ua616/data/turns/t1.json').unlink()
 			doc = root / 'notes.md'
 			doc.write_text('Old line\n', encoding='utf-8')

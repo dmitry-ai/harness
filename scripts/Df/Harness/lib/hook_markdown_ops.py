@@ -58,22 +58,11 @@ def dfh_check_markdown_content(content, path=None, *, baseline: str | None=None)
 				if None is r:
 					r = dfh_check_doc_grounding_and_links(proj_root, content, p_obj, baseline=baseline)
 	return r
+# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 # @used-by :func:`dfh_check_markdown_content()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
 def dfh_check_turn_budget_gate(proj_root: Path, target: Path) -> str | None:
-	from Df.Harness.lib.hook_runtime_ops import dfh_iter_turn_state_files
-	from Df.Harness.lib.path_resolve import dfh_project_paths
-	pp = dfh_project_paths(proj_root)
-	norm_p = target.as_posix().lower()
-	r: str | None = None
-	if any((seg in norm_p for seg in pp.deliverable_segments)) and '/\ua616/' not in norm_p and '/\ua66e/' not in norm_p and '/\u26ef/' not in norm_p:
-		for _, tdata in dfh_iter_turn_state_files(pp.turns_dir, exclude_hyphen=True):
-			if tdata.get('status') in ('open', 'prepared', 'preparation_unverified'):
-				bcheck = tdata.get('budget_check') or {}
-				if bcheck.get('graceful_checkpoint_required') and (not bcheck.get('continuation_saved')):
-					r = 'Turn Budget & Graceful Checkpoint Gate (M-4): active turn exceeded safe compaction/step budget (checkpoint_count >= 2, tool_step_count >= 120, or 5h window >= 400); persist verified findings to \ua616/KB/Evidence/ and \ua616/data/continuation.md and complete the turn via answer-prepare before generating new client deliverables'
-					break
-	return r
+	return None
 # @used-by :func:`dfh_check_markdown_content()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 def dfh_infer_project_root(target: Path) -> Path:

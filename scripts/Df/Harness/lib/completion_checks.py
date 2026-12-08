@@ -5,7 +5,8 @@ from typing import Any
 from Df.Harness.Completion.BudgetEvaluator import BudgetEvaluator
 from Df.Harness.Hook.CrashAuditor import CrashAuditor
 from Df.Harness.Runtime.SettingsLoader import SettingsLoader
-from Df.Harness.lib.completion_core import BUDGET_MAX_CHECKPOINTS, BUDGET_MAX_TOOL_STEPS, BUDGET_WINDOW_5H_MAX_STEPS, DEL_MAX_ISSUE_ACTIONS_WITHOUT_SUBAGENTS, DEL_MAX_TOTAL_STEPS_WITHOUT_SUBAGENTS, DEL_MAX_UNPERSISTED_SOURCE_READS, DEL_MAX_UNPERSISTED_STEPS, dfh_hash, dfh_now, dfh_read_meta, dfh_turns_folder
+# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
+from Df.Harness.lib.completion_core import DEL_MAX_ISSUE_ACTIONS_WITHOUT_SUBAGENTS, DEL_MAX_TOTAL_STEPS_WITHOUT_SUBAGENTS, DEL_MAX_UNPERSISTED_SOURCE_READS, DEL_MAX_UNPERSISTED_STEPS, dfh_hash, dfh_now, dfh_read_meta, dfh_turns_folder
 from Df.Harness.lib.config_codex import dfh_project_rule_paths
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths, dfh_var_value
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
@@ -129,6 +130,7 @@ def _scan_kb_touched_file(tf: Any, pp: Any, kb_prefix: str, ev_prefix: str, r: d
 				r['issues'].extend(validate_fn(fpath, fpath.read_text(encoding='utf-8', errors='replace')))
 			except OSError:
 				pass
+# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_core_checks()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
 # @used-by :func:`agent_tools.completion._budget_status()`
@@ -136,7 +138,7 @@ def dfh_budget_status(root: str | Path, turn: dict[str, Any], *, ops: dict[str, 
 	eff_ops = ops or {}
 	folder_fn = eff_ops.get('folder') or dfh_turns_folder
 	read_fn = eff_ops.get('read') or dfh_read_meta
-	return BudgetEvaluator(root, turn, turns_dir=folder_fn(root), read_fn=read_fn, max_checkpoints=BUDGET_MAX_CHECKPOINTS, max_tool_steps=BUDGET_MAX_TOOL_STEPS, max_window_5h_steps=BUDGET_WINDOW_5H_MAX_STEPS).run()
+	return BudgetEvaluator(root, turn, turns_dir=folder_fn(root), read_fn=read_fn).run()
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_evaluate_runner_code_hygiene()`

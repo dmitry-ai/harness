@@ -24,9 +24,10 @@ import hashlib
 import json
 import os
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-BUDGET_MAX_CHECKPOINTS = 2
-BUDGET_MAX_TOOL_STEPS = 120
-BUDGET_WINDOW_5H_MAX_STEPS = 400
+# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
+BUDGET_MAX_CHECKPOINTS: int | None = None
+BUDGET_MAX_TOOL_STEPS: int | None = None
+BUDGET_WINDOW_5H_MAX_STEPS: int | None = None
 DEL_MAX_ISSUE_ACTIONS_WITHOUT_SUBAGENTS = 3
 DEL_MAX_TOTAL_STEPS_WITHOUT_SUBAGENTS = 60
 DEL_MAX_UNPERSISTED_SOURCE_READS = 10
