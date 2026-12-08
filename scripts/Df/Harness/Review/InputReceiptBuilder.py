@@ -1,14 +1,13 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
-from Df.Harness.Review.AlignmentValidator import TARGET_CLAIM_RULE
 from Df.Harness.Review.ClaimTargetBuilder import ClaimTargetBuilder
 from Df.Harness.Review.ContractBinder import ContractBinder
 from Df.Harness.Review.PackageReader import PackageReader
-from Df.Harness.Review.ReportValidator import REVIEW_SCHEMA, SCOPES
+# 2026-12-08 "Extract zero-dependency leaf review contracts for Upwork and arch validators": https://github.com/dmitry-ai/harness/issues/637
+from Df.Harness.Review.ReportContract import REPORT_CONTRACT, REVIEW_SCHEMA
 from agent_tools.research import inside
 import os
-REPORT_CONTRACT = {'schema_version': REVIEW_SCHEMA, 'required_top_level_fields': ['schema_version', 'package', 'package_sha256', 'result', 'scope', 'summary', 'claim_reviews', 'findings'], 'falsifier_required_top_level_fields': ['schema_version', 'review_mode', 'package', 'package_sha256', 'result', 'scope', 'summary', 'disproved_claims', 'findings'], 'result_options': ['approved', 'needs_changes'], 'required_scope': list(SCOPES), 'claim_review_fields': ['claim_id', 'observed', 'inferred', 'method', 'alternatives', 'limits', 'falsification', 'raw_vs_criteria', 'test_alignment', 'outcome'], 'test_alignment_fields': ['target_claim', 'tested_claim', 'relationship', 'rationale', 'counterexample'], 'target_claim_rule': TARGET_CLAIM_RULE, 'relationship_options': ['direct', 'proxy', 'irrelevant'], 'outcome_options': ['supported', 'qualified', 'unsupported'], 'finding_fields': ['id', 'claim_ids', 'severity', 'description', 'status'], 'severity_options': ['minor', 'significant', 'critical'], 'claim_review_required': {'fields': ['claim_id', 'observed', 'inferred', 'method', 'alternatives', 'limits', 'falsification', 'raw_vs_criteria', 'test_alignment', 'outcome'], 'outcome_options': ['supported', 'qualified', 'unsupported'], 'test_alignment_required': {'fields': ['target_claim', 'tested_claim', 'relationship', 'rationale', 'counterexample'], 'target_claim_rule': TARGET_CLAIM_RULE, 'relationship_options': ['direct', 'proxy', 'irrelevant']}}, 'finding_required': {'fields': ['id', 'claim_ids', 'severity', 'description', 'status'], 'severity_options': ['minor', 'significant', 'critical'], 'status_options': ['open', 'resolved', 'rejected']}, 'falsifier_fields': ['disproved_claims'], 'disproved_claim_fields': ['claim_id', 'excerpt_from_answer', 'contradicting_tier0_source', 'verbatim_quote_from_source', 'falsification_reason']}
 _OPT_KEYS = ('kind', 'goal', 'diff', 'operation', 'check', 'manifest', 'source_checks', 'auto_tier0_evidence', 'merkle_delta', 'blind_verification_predicates', 'review_mode')
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class InputReceiptBuilder:

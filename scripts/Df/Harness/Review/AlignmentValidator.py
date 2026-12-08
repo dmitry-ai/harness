@@ -1,12 +1,14 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-08 "Extract zero-dependency leaf review contracts for Upwork and arch validators": https://github.com/dmitry-ai/harness/issues/637
+from Df.Harness.Review.ReportContract import TARGET_CLAIM_RULE
 from Df.Qa.lib.validation.check_strict import df_is_sne
-TARGET_CLAIM_RULE = 'Copy claims[i].essence verbatim in its original language without translating or paraphrasing (see claim_targets)'
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class AlignmentValidator:
 	# @used-by :func:`agent_tools.review_alignment.alignment_issues()`
 	# @used-by :meth:`Df.Harness.Review.ClaimReviewValidator.ClaimReviewValidator.__check_alignment()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_alignment_and_classifier_classes()`
+	# @used-by :meth:`test_leaf_review_contracts.LeafReviewContractsTests.test_03_upwork_validators_behavioral_parity_with_leaf_contract()`
 	def __init__(self, ident: str, alignment, expected_target: str | None) -> None:
 		self.__ident = ident
 		self.__alignment = alignment
@@ -14,6 +16,7 @@ class AlignmentValidator:
 	# @used-by :func:`agent_tools.review_alignment.alignment_issues()`
 	# @used-by :meth:`Df.Harness.Review.ClaimReviewValidator.ClaimReviewValidator.__check_alignment()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_alignment_and_classifier_classes()`
+	# @used-by :meth:`test_leaf_review_contracts.LeafReviewContractsTests.test_03_upwork_validators_behavioral_parity_with_leaf_contract()`
 	def issues(self) -> list[str]:
 		r: list[str] = []
 		if not isinstance(self.__alignment, dict):

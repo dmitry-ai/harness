@@ -1,0 +1,18 @@
+# 2026-12-08 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+# 2026-12-08 "Extract zero-dependency leaf review contracts for Upwork and arch validators": https://github.com/dmitry-ai/harness/issues/637
+from __future__ import annotations
+class ArchReportContract:
+	ARCH_FINDING_CLASSES = frozenset({'missing_pattern', 'other', 'overengineering', 'participant_mismatch', 'pattern_washing', 'suboptimal_paradigm'})
+	ARCH_FINDING_FIELDS = ('id', 'target', 'violation_class', 'severity', 'description', 'status')
+	ARCH_FINDING_SEVERITIES = frozenset({'critical', 'minor', 'significant'})
+	ARCH_FINDING_STATUSES = frozenset({'open', 'resolved'})
+	ARCH_FINDING_TEXT_FIELDS = ('id', 'target', 'description')
+	ARCH_RESULT_OPTIONS = ('approved', 'needs_changes')
+	ARCH_RESULTS = frozenset(ARCH_RESULT_OPTIONS)
+ARCH_FINDING_CLASSES = ArchReportContract.ARCH_FINDING_CLASSES
+ARCH_FINDING_FIELDS = ArchReportContract.ARCH_FINDING_FIELDS
+ARCH_FINDING_SEVERITIES = ArchReportContract.ARCH_FINDING_SEVERITIES
+ARCH_FINDING_STATUSES = ArchReportContract.ARCH_FINDING_STATUSES
+ARCH_FINDING_TEXT_FIELDS = ArchReportContract.ARCH_FINDING_TEXT_FIELDS
+ARCH_RESULTS = ArchReportContract.ARCH_RESULTS
+ARCH_RESULT_OPTIONS = ArchReportContract.ARCH_RESULT_OPTIONS

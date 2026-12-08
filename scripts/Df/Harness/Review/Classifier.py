@@ -4,9 +4,10 @@ from Df.Core.lib.sha256 import df_sha256
 from Df.Harness.Analysis.Claim.NumericGrounding import NumericGrounding
 from Df.Harness.Analysis.Claim.StandaloneNumberExtractor import StandaloneNumberExtractor
 from Df.Harness.Review.ClaimEvidenceCollector import ClaimEvidenceCollector
+# 2026-12-08 "Extract zero-dependency leaf review contracts for Upwork and arch validators": https://github.com/dmitry-ai/harness/issues/637
+from Df.Harness.Review.ReportContract import TASK_FLAGS
 from Df.Qa.lib.validation.check_strict import df_is_sne
 from agent_tools.research import json_data
-TASK_FLAGS = {'new_causal_analysis', 'architecture_change', 'pricing_change', 'admin_configuration', 'business_impact', 'material_analysis'}
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class Classifier:
 	# @used-by :func:`agent_tools.review.classification()`
@@ -112,6 +113,7 @@ class Classifier:
 		return {'risk': spec['risk'], 'minimum_risk': minimum, 'risk_basis': spec['basis'], 'risk_reasons': reasons, 'request_scope': spec['request_scope'], 'claims': manifest, 'task_flags': flags, 'minimum_task_flags': sorted(req_flags)}
 	# @used-by :meth:`Df.Harness.Text.ReviewPreparer.ReviewPreparer.prepare()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_alignment_and_classifier_classes()`
+	# @used-by :meth:`test_leaf_review_contracts.LeafReviewContractsTests.test_03_upwork_validators_behavioral_parity_with_leaf_contract()`
 	# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_classifier_has_significant_flags_and_post_finalize_synthetic_claims()`
 	@staticmethod
 	def has_significant_flags(claims, flags) -> bool:

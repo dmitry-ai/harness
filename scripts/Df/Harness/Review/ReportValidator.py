@@ -5,15 +5,16 @@ from Df.Harness.Review.ClaimReviewValidator import ClaimReviewValidator
 from Df.Harness.Review.EnvelopeValidator import EnvelopeValidator
 from Df.Harness.Review.FalsifierValidator import FalsifierValidator
 from Df.Harness.Review.FindingValidator import FindingValidator
+# 2026-12-08 "Extract zero-dependency leaf review contracts for Upwork and arch validators": https://github.com/dmitry-ai/harness/issues/637
+from Df.Harness.Review.ReportContract import REVIEW_SCHEMA, SCOPES
 from Df.Qa.lib.validation.check_strict import df_is_sne
-REVIEW_SCHEMA = 2
-SCOPES = ('identity', 'concerns', 'misconceptions', 'causes', 'methods', 'kb_consistency', 'response')
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ReportValidator:
 	# @used-by :func:`Df.Harness.lib.text_review.dfh_text_review_issues()`
 	# @used-by :func:`agent_tools.review.report_issues()`
 	# @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__load_and_check()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_report_validator_classes()`
+	# @used-by :meth:`test_leaf_review_contracts.LeafReviewContractsTests.test_03_upwork_validators_behavioral_parity_with_leaf_contract()`
 	# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_report_validator_covers_falsifier_and_text_checks()`
 	# @used-by :meth:`test_schema_help_and_analysis_merge_m10.SchemaHelpAndAnalysisMergeM10Tests.test_validators_emit_actionable_hints()`
 	def __init__(self, package: dict, *, candidate=None, text_checks=(), source_reviewer=None, require_envelope: bool=False) -> None:
@@ -46,6 +47,7 @@ class ReportValidator:
 	# @used-by :func:`agent_tools.review.report_issues()`
 	# @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__load_and_check()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_report_validator_classes()`
+	# @used-by :meth:`test_leaf_review_contracts.LeafReviewContractsTests.test_03_upwork_validators_behavioral_parity_with_leaf_contract()`
 	# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_report_validator_covers_falsifier_and_text_checks()`
 	# @used-by :meth:`test_schema_help_and_analysis_merge_m10.SchemaHelpAndAnalysisMergeM10Tests.test_validators_emit_actionable_hints()`
 	def validate(self, data: dict) -> list[str]:

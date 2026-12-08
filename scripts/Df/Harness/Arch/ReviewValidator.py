@@ -1,6 +1,8 @@
 # 2026-11-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from typing import Any
+# 2026-12-08 "Extract zero-dependency leaf review contracts for Upwork and arch validators": https://github.com/dmitry-ai/harness/issues/637
+from Df.Harness.Arch.ArchReportContract import ARCH_FINDING_CLASSES, ARCH_FINDING_SEVERITIES, ARCH_FINDING_STATUSES, ARCH_FINDING_TEXT_FIELDS, ARCH_RESULTS
 # 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
@@ -24,11 +26,7 @@ class ReviewValidator:
 		'code-4:budget_exceeded',
 		'other',
 	})
-	__FINDING_CLASSES = frozenset({'missing_pattern', 'other', 'overengineering', 'participant_mismatch', 'pattern_washing', 'suboptimal_paradigm'})
-	__FINDING_SEVERITIES = frozenset({'critical', 'minor', 'significant'})
-	__FINDING_STATUSES = frozenset({'open', 'resolved'})
 	__OUTCOMES = frozenset({'grounded', 'missing_pattern', 'overengineered', 'pattern_washing', 'suboptimal_paradigm'})
-	__RESULTS = frozenset({'approved', 'needs_changes'})
 	__RISKS = frozenset({'high', 'low', 'medium'})
 	__VALID_CATS = frozenset({'Architectural', 'Behavioral', 'Concurrency', 'Creational', 'Structural', 'idiom_exception'})
 	# @used-by :meth:`ReviewValidator.__validate_pattern_check()`
@@ -42,13 +40,15 @@ class ReviewValidator:
 		if not isinstance(item, dict):
 			r = [f'findings[{idx}] must be a JSON object']
 		else:
-			r = [f'findings[{idx}].{fld} must be a non-empty string' for fld in ('id', 'target', 'description') if not isinstance(item.get(fld), str) or not item[fld].strip()]
+			# 2026-12-08 "Extract zero-dependency leaf review contracts for Upwork and arch validators": https://github.com/dmitry-ai/harness/issues/637
+			r = [f'findings[{idx}].{fld} must be a non-empty string' for fld in ARCH_FINDING_TEXT_FIELDS if not isinstance(item.get(fld), str) or not item[fld].strip()]
 			r.extend((f'findings[{idx}].{opt} must be a non-empty string when provided' for opt in ('symbol', 'rule_id') if None is not item.get(opt) and ((not isinstance(item.get(opt), str)) or (not item[opt].strip()))))
 			# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 			raw_rid = item.get('rule_id')
 			if isinstance(raw_rid, str) and raw_rid.strip() and raw_rid.strip().lower() not in ReviewValidator.CANONICAL_RULE_IDS:
 				r.append(f'findings[{idx}].rule_id must be a canonical rule_id from ReviewValidator.CANONICAL_RULE_IDS')
-			for fld, allowed, msg in (('violation_class', ReviewValidator.__FINDING_CLASSES, 'is invalid'), ('severity', ReviewValidator.__FINDING_SEVERITIES, 'is invalid'), ('status', ReviewValidator.__FINDING_STATUSES, 'must be open or resolved')):
+			# 2026-12-08 "Extract zero-dependency leaf review contracts for Upwork and arch validators": https://github.com/dmitry-ai/harness/issues/637
+			for fld, allowed, msg in (('violation_class', ARCH_FINDING_CLASSES, 'is invalid'), ('severity', ARCH_FINDING_SEVERITIES, 'is invalid'), ('status', ARCH_FINDING_STATUSES, 'must be open or resolved')):
 				if item.get(fld) not in allowed:
 					r.append(f'findings[{idx}].{fld} {msg}')
 		return r
@@ -63,7 +63,8 @@ class ReviewValidator:
 			r.append('package path does not match frozen review package')
 		if package_sha256 and verdict.get('package_sha256') != package_sha256:
 			r.append('package_sha256 does not match frozen review package')
-		if verdict.get('result') not in ReviewValidator.__RESULTS:
+		# 2026-12-08 "Extract zero-dependency leaf review contracts for Upwork and arch validators": https://github.com/dmitry-ai/harness/issues/637
+		if verdict.get('result') not in ARCH_RESULTS:
 			r.append('result must be approved or needs_changes')
 		if not isinstance(verdict.get('summary'), str) or not verdict['summary'].strip():
 			r.append('summary must be a non-empty string')
@@ -148,6 +149,7 @@ class ReviewValidator:
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_01_finding_signature_normalizer_and_validator_symbol_rule_id()`
 	# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_validator_rejects_pattern_washing_and_rubber_stamp_approvals()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_validator_and_facade_alias()`
+	# @used-by :meth:`test_leaf_review_contracts.LeafReviewContractsTests.test_04_arch_review_validator_behavioral_contract_parity()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_02_review_validator_delta_pinned_audit_and_dispatch_aborter_suboptimal_paradigm()`
 	def validate(self, verdict: Any, package: dict[str, Any] | None=None, *, package_rel: str='', package_sha256: str='') -> list[str]:
 		if not isinstance(verdict, dict):
