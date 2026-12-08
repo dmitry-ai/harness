@@ -215,7 +215,8 @@ def _update_reprepared_workflow(runner: Any, now_fn) -> None:
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__audit_workflow_scope()`
 def dfh_audit_runner_workflow_scope(runner: Any, *, factual_kb_fn, is_deliv_fn) -> None:
 	if runner.blocked_report:
-		issues = dfh_blocked_report_issues(runner.pp, runner.response, workflow_exists=runner.workflow_path.exists(), is_finalized=runner.is_finalized)
+		# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
+		issues = dfh_blocked_report_issues(runner.pp, runner.response, workflow_exists=runner.workflow_path.exists(), is_finalized=runner.is_finalized, response_path=getattr(runner, 'response_path', None))
 		if issues:
 			runner._fail_gate('blocked_report', '; '.join(issues))
 	elif runner.workflow_path.exists():
@@ -227,23 +228,21 @@ def dfh_audit_runner_workflow_scope(runner: Any, *, factual_kb_fn, is_deliv_fn) 
 			raise ValueError('Adopt all exact current requests before preparing a tracked analysis response')
 		if _needs_upwork_adoption(runner.pp, runner.wf_covered, runner.turn['requests'], runner.is_finalized, runner.has_substantive_hm):
 			runner._fail_gate('workflow_adoption', 'REVIEW-3 / REVIEW-4: Adopt current requests (adopt-requests) and complete review authorization before preparing a substantive response in a tracked Upwork project')
+# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 # @used-by :func:`dfh_audit_runner_workflow_scope()`
 # @used-by :func:`dfh_evaluate_check_workflow_errors()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportAuditor.BlockedReportAuditor.run()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
-def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, is_finalized: bool) -> list[str]:
-	issues: list[str] = []
+def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, is_finalized: bool, response_path: Path | str | None=None) -> list[str]:
+	from Df.Harness.Completion.BlockedReportInputSpecification import BlockedReportInputSpecification
 	# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 	scope_err = _blocked_report_scope_issue(pp, response, workflow_exists=workflow_exists, is_finalized=is_finalized)
-	if None is not scope_err:
-		issues.append(scope_err)
 	cont_err = _continuation_blocker_issue(pp.continuation_md)
-	if None is not cont_err:
-		issues.append(cont_err)
 	# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 	forbid_err = _forbidden_blocked_report_reason_issue(pp, response)
-	if None is not forbid_err:
-		issues.append(forbid_err)
+	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
+	input_err = BlockedReportInputSpecification(pp).issue(response_path)
+	issues = [err for err in (scope_err, cont_err, forbid_err, input_err) if None is not err]
 	prose = _FENCED_RE.sub('', response or '')
 	has_client_hm = bool(_CLIENT_HM_CLAIM_RE.search(prose))
 	has_generic_hm = bool(_HM_CLAIM_RE.search(prose)) and (not _is_doc5_blocker_analysis(response or ''))
@@ -258,16 +257,21 @@ def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, 
 def dfh_has_forbidden_stage_heading(response: str) -> bool:
 	from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
 	return HeadingNumberingSpecification.has_heading_title(response or '', _STAGE_HEADING_RE, max_level=3)
+# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 # @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
-def dfh_evaluate_check_workflow_errors(root_p: Path, pp: Any, role: str, response: str, requests_list: list, turn_obj: dict, value_obj: dict, del_chk: dict, *, blocked_report: bool, journal_directory: Any, factual_kb_fn, is_deliv_fn, dir_fn) -> list[str]:
+def dfh_evaluate_check_workflow_errors(root_p: Path, pp: Any, role: str, response: str, requests_list: list, turn_obj: dict, value_obj: dict, del_chk: dict, *, blocked_report: bool, journal_directory: Any, factual_kb_fn, is_deliv_fn, dir_fn, response_path: Any=None) -> list[str]:
 	wf_errs: list[str] = []
-	if 'primary' == role:
+	if 'primary' != role:
+		if blocked_report:
+			from Df.Harness.Completion.BlockedReportInputSpecification import BlockedReportInputSpecification
+			wf_errs.extend(filter(None, (BlockedReportInputSpecification(pp).issue(response_path),)))
+	else:
 		if blocked_report:
 			wf_exists = pp.workflow_json.is_file()
 			from agent_tools.workflow import load
 			is_fin = 'complete' == load(root_p).get('stages', {}).get('finalize', {}).get('status') if wf_exists else False
-			wf_errs.extend(dfh_blocked_report_issues(pp, response, workflow_exists=wf_exists, is_finalized=is_fin))
+			wf_errs.extend(dfh_blocked_report_issues(pp, response, workflow_exists=wf_exists, is_finalized=is_fin, response_path=response_path))
 		elif pp.workflow_json.is_file():
 			wf_errs.extend(_standard_workflow_errors(root_p, pp, response, requests_list, turn_obj, value_obj, del_chk, factual_kb_fn=factual_kb_fn, is_deliv_fn=is_deliv_fn))
 		if not blocked_report:

@@ -15,13 +15,16 @@ from Df.Harness.lib.path_resolve import dfh_project_paths
 import sqlite3
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class AnswerPreparer:
+	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
 	# @used-by :meth:`test_turn_completion.AnswerPreparationRunnerTests.test_gate_id_auto_clearing_and_resolve_journal_dir()`
-	def __init__(self, root: str | Path, response: str, result: dict, native: dict, turn: dict, *, blocked_report: bool=False, _ops: dict[str, Any] | None=None) -> None:
+	def __init__(self, root: str | Path, response: str, result: dict, native: dict, turn: dict, *, blocked_report: bool=False, response_path: Path | str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops = _ops or {}
 		self.pp = dfh_project_paths(root, exact_root=True)
 		self.root, self.response, self.blocked_report = (self.pp.root, response, bool(blocked_report))
+		self.response_path = response_path
 		self.sha = (self.__ops.get('hash') or dfh_hash)(response.encode('utf-8'))
 		self.result = result
 		self.native = native
@@ -82,6 +85,14 @@ class AnswerPreparer:
 		aa_part_errs = self.value['delegation_check'].get('aa_partial_read_violations') or []
 		if aa_part_errs:
 			self._fail_gate('aa_partial_read', 'REVIEW-3 / REVIEW-4: Independent A.A reviewer subagent performed a partial/truncated read of the candidate response: ' + '; '.join(aa_part_errs))
+	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
+	# @used-by :meth:`AnswerPreparer.run()`
+	def __check_blocked_report_input(self) -> None:
+		if self.blocked_report:
+			from Df.Harness.Completion.BlockedReportInputSpecification import BlockedReportInputSpecification
+			err = BlockedReportInputSpecification(self.pp).issue(self.response_path)
+			if None is not err:
+				self._fail_gate('blocked_report', err)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __check_causal_probability(self) -> None:
@@ -252,6 +263,7 @@ class AnswerPreparer:
 	# @used-by :func:`Df.Harness.lib.hook_verif_ops.dfh_check_runner_verification_observability()`
 	# @used-by :meth:`AnswerPreparer.__authorize_and_sync_workflow()`
 	# @used-by :meth:`AnswerPreparer.__check_aa_partial_read()`
+	# @used-by :meth:`AnswerPreparer.__check_blocked_report_input()`
 	# @used-by :meth:`AnswerPreparer.__check_causal_probability()`
 	# @used-by :meth:`AnswerPreparer.__check_evicted_citations()`
 	# @used-by :meth:`AnswerPreparer.__check_scatter_banner()`
@@ -293,6 +305,8 @@ class AnswerPreparer:
 		else:
 			# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 			self.__resolve_reprepare_and_conflict()
+			# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
+			self.__check_blocked_report_input()
 			self.__check_causal_probability()
 			self.__check_scatter_banner()
 			self.__check_turn_hygiene()

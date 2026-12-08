@@ -219,6 +219,10 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_blocked_report_issues()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 	# @used-by :meth:`Df.Harness.Grounding.ContinuationBlockerSpecification.ContinuationBlockerSpecification.active_blocker_prose()`
+	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_01_specification_rejects_continuation_variants_and_allows_scratch_and_stdin()`
+	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_02_auditor_facade_and_ops_thread_response_path_and_preserve_629()`
+	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_03_check_answer_and_prepare_reject_continuation_and_accept_scratch_e2e()`
+	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
 	@property
 	def continuation_md(self) -> Path:
@@ -488,6 +492,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Core.Codec.FileUriCodec.FileUriCodec.decode_file_uri()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationHtmlResolver.ObservationHtmlResolver.resolve()`
 	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.__should_include_url()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportInputSpecification.BlockedReportInputSpecification.__canonical_key()`
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__prune_delivered_checkpoint_recovery()`
 	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`
 	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__rollback()`
@@ -566,6 +571,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_background_wait_and_tdd_inheritance`
 	# @used-by :mod:`test_blocked_report_code_workspace`
 	# @used-by :mod:`test_blocked_report_hygiene_and_doc5_m2`
+	# @used-by :mod:`test_blocked_report_input_spec`
 	# @used-by :mod:`test_blocked_report_m2`
 	# @used-by :mod:`test_bounded_foreign_sync`
 	# @used-by :mod:`test_budget_status_scoping`
@@ -939,6 +945,10 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Project.FinalizeDriftGuard.FinalizeDriftGuard.require()`
 	# @used-by :meth:`Df.Harness.Project.Rename.StateRewriter.StateRewriter.rewrite()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.run()`
+	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_01_specification_rejects_continuation_variants_and_allows_scratch_and_stdin()`
+	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_02_auditor_facade_and_ops_thread_response_path_and_preserve_629()`
+	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_03_check_answer_and_prepare_reject_continuation_and_accept_scratch_e2e()`
+	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
 	@property
 	def scratch_dir(self) -> Path:
@@ -1019,6 +1029,7 @@ class ProjectPaths:
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_allows_4track_doc5_with_local_open_parent_issue_and_e2e_prepare()`
 	# @used-by :meth:`test_blocked_report_hygiene_and_doc5_m2.BlockedReportHygieneAndDoc5M2Tests.test_blocked_report_records_journal_despite_hygiene_failures_and_allows_doc5()`
+	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`

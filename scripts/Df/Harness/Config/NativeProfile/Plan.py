@@ -31,32 +31,8 @@ class Plan:
 			before = path_abs.read_bytes() if path_abs.exists() else None
 			if before != after:
 				self.files[path_abs] = (before, after)
-	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_problem_metadata()`
-	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_tdd_exempt_mechanical()`
-	# @used-by :func:`Df.Harness.lib.native_ag_plan._merge_ag_hooks()`
-	# @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_config_json()`
-	# @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_hooks()`
-	# @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_manifests()`
-	# @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_mcp_json()`
-	# @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_runner()`
-	# @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_shared_plan()`
 	# @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_agents_md()`
 	# @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_config_toml()`
-	# @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_retire_owned_project_projections()`
-	# @used-by :func:`Df.Harness.lib.native_codex_roles._handle_existing_codex_link()`
-	# @used-by :func:`Df.Harness.lib.native_codex_roles._retire_obsolete_skill_entry()`
-	# @used-by :func:`Df.Harness.lib.native_codex_roles._retire_one_profile_role()`
-	# @used-by :func:`Df.Harness.lib.native_codex_roles._retire_one_profile_skill()`
-	# @used-by :func:`Df.Harness.lib.native_codex_roles._retire_one_shared_role()`
-	# @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_plan_codex_link()`
-	# @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_retire_profile_roles()`
-	# @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_retire_profile_skills()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_check()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare()`
-	# @used-by :meth:`Df.Harness.Issue.CommentGrounder.CommentGrounder.check_preflight()`
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.__write_comment()`
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_close()`
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_edit()`
 	# @used-by :meth:`Plan.file()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_config_and_native_profile_classes()`
 	def issue(self, path, message) -> None:

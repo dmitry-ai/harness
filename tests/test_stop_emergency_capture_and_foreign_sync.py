@@ -39,6 +39,8 @@ def _reserve_foreign(backend: Path, proj: Path, cid: str, req_text: str, resp_te
 # @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_admits_documented_prior_conversation_blocker_issue_e2e()`
 # @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_repo_local_evidence_passes_end_to_end_check_and_prepare()`
 # @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_allows_4track_doc5_with_local_open_parent_issue_and_e2e_prepare()`
+# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_03_check_answer_and_prepare_reject_continuation_and_accept_scratch_e2e()`
+# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
 # @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_all_open_prune_then_all_open_adopt_conflict_reuses_reserved_steps()`
 # @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_steered_unprepared_turn_still_preserves_active_prefix_step()`
 # @used-by :meth:`test_doc5_replay_audit.Doc5ReplayAuditTests.test_audit_local_saved_turns_flags_false_positives_and_passes_clean_history()`

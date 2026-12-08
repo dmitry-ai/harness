@@ -33,6 +33,9 @@ from test_stop_emergency_capture_and_foreign_sync import _seed_ag_conversation
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_allows_4track_doc5_with_local_open_parent_issue_and_e2e_prepare()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_rejects_finalized_untracked_missing_cont_and_bad_issues()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_rejects_plain_incomplete_doc5_client_tags_and_upwork_stages()`
+# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_02_auditor_facade_and_ops_thread_response_path_and_preserve_629()`
+# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_03_check_answer_and_prepare_reject_continuation_and_accept_scratch_e2e()`
+# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
 def _doc5_with_issue(url: str | None) -> str:
 	rep = f'"Issue": "{url}"' if None is not url else '"Issue": null'
 	return DOC5_HARNESS_BLOCKER.replace('"Issue": null', rep, 1)
@@ -59,6 +62,10 @@ def _seed_traced_issue(proj: Path, num: int, owner_cid: str) -> str:
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_allows_4track_doc5_with_local_open_parent_issue_and_e2e_prepare()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_rejects_finalized_untracked_missing_cont_and_bad_issues()`
 # @used-by :meth:`BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_rejects_plain_incomplete_doc5_client_tags_and_upwork_stages()`
+# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_01_specification_rejects_continuation_variants_and_allows_scratch_and_stdin()`
+# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_02_auditor_facade_and_ops_thread_response_path_and_preserve_629()`
+# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_03_check_answer_and_prepare_reject_continuation_and_accept_scratch_e2e()`
+# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
 def _seed_code_ws(base: Path, *, with_repo: bool=True, with_cont: bool=True, write_issue: bool=True, issue_state: str='open', parent_number: int | None=None) -> Path:
 	proj = base / 'proj'
 	(proj / '\ua66e').mkdir(parents=True, exist_ok=True)

@@ -116,6 +116,7 @@ def _matches_recorded_response(recorded, raw_response: str, raw_sha: str) -> boo
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__resolve_turn_key()`
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_prepared_or_missing_tail_turn_remains_rejected()`
+# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
 # @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_historical_explicit_project_root_receipt_reconciles_without_rewriting_saved_state()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_turn_begin_message_answer_prepare_cmd_executes_first_try()`
 # @used-by :meth:`test_runtime_cache_and_evidence_fastpath_m9.RuntimeCacheAndEvidenceFastpathM9Tests.test_tdd_and_issue_first_check_skip_shell_violation_scanning()`
@@ -143,9 +144,10 @@ def _persist_turn_recovery(root, conversation, suffix, build_receipt, *, platfor
 def _policy():
 	return dfh_policy(ops=_completion_ops())
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 # @used-by :func:`_completion_ops()`
-def _prepare_once(root, response, conversation=None, *, platform=None, backend=None, watch=False, watch_dir=None, journal_directory=None, blocked_report=False, expected_turn_key=None):
-	return dfh_prepare_once(root, response, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, blocked_report=blocked_report, expected_turn_key=expected_turn_key, ops=_completion_ops())
+def _prepare_once(root, response, conversation=None, *, response_path=None, platform=None, backend=None, watch=False, watch_dir=None, journal_directory=None, blocked_report=False, expected_turn_key=None):
+	return dfh_prepare_once(root, response, conversation, response_path=response_path, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, blocked_report=blocked_report, expected_turn_key=expected_turn_key, ops=_completion_ops())
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`_completion_ops()`
 # @used-by :meth:`test_turn_completion.CompletionCase.test_steering_during_journal_write_preserves_history_without_granting_readiness()`
@@ -236,6 +238,7 @@ def begin(root, conversation=None, *, platform=None, backend=None, watch=False, 
 # @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_repo_local_evidence_passes_end_to_end_check_and_prepare()`
 # @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_allows_4track_doc5_with_local_open_parent_issue_and_e2e_prepare()`
 # @used-by :meth:`test_blocked_report_hygiene_and_doc5_m2.BlockedReportHygieneAndDoc5M2Tests.test_blocked_report_records_journal_despite_hygiene_failures_and_allows_doc5()`
+# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_03_check_answer_and_prepare_reject_continuation_and_accept_scratch_e2e()`
 # @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.test_blocked_report_records_journal_without_closing_workflow_or_allowing_finalize()`
 # @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.test_blocked_report_rejects_analytical_hm_claims_and_five_stage_content()`
 # @used-by :meth:`test_cli_command_grounding.CliCommandGroundingTests.test_answer_check_blocks_unverified_and_allows_shadow_replay_or_disclaimer()`
@@ -267,6 +270,7 @@ def check_answer(root, response, conversation=None, *, response_path=None, platf
 def conversation_journal_steps(root, journal_directory, conversation_id: str) -> list[int]:
 	return dfh_conversation_journal_steps(root, journal_directory, conversation_id, ops=_completion_ops())
 # @used-by :func:`agent_tools.operations.execute()`
+# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
 # @used-by :meth:`test_service_finalization_exempt_and_sync_all_open.ServiceFinalizationAndSyncAllOpenTests.test_journal_sync_all_open_reconciles_idle_turns_and_honors_adopt_conflict()`
 def execute(args):
 	return dfh_execute_completion(args, ops=_completion_ops())
@@ -279,6 +283,7 @@ def handoff_launcher_turn(launcher_root, target_root, job_id, *, conversation_id
 def issue_first_check_turn(root, conversation=None, *, platform=None, backend=None):
 	return dfh_issue_first_check_turn(root, conversation, platform=platform, backend=backend, ops=_completion_ops())
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 # @used-by :func:`_completion_ops()`
 # @used-by :func:`test_contract_invariants._run_parity_defect_case()`
 # @used-by :func:`test_finalized_project_contract._complete_review_and_finalize()`
@@ -289,6 +294,7 @@ def issue_first_check_turn(root, conversation=None, *, platform=None, backend=No
 # @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_repo_local_evidence_passes_end_to_end_check_and_prepare()`
 # @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_allows_4track_doc5_with_local_open_parent_issue_and_e2e_prepare()`
 # @used-by :meth:`test_blocked_report_hygiene_and_doc5_m2.BlockedReportHygieneAndDoc5M2Tests.test_blocked_report_records_journal_despite_hygiene_failures_and_allows_doc5()`
+# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_03_check_answer_and_prepare_reject_continuation_and_accept_scratch_e2e()`
 # @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.test_blocked_report_records_journal_without_closing_workflow_or_allowing_finalize()`
 # @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.test_blocked_report_rejects_analytical_hm_claims_and_five_stage_content()`
 # @used-by :meth:`test_cli_command_grounding.CliCommandGroundingTests.test_prepare_rejects_unverified_cli_recommendation()`
@@ -344,8 +350,8 @@ def issue_first_check_turn(root, conversation=None, *, platform=None, backend=No
 # @used-by :meth:`test_turn_completion.CompletionCase.prepare()`
 # @used-by :meth:`test_turn_completion.CompletionCase.test_begin_and_prepare_cannot_register_or_start_a_daemon_even_with_legacy_watch_true()`
 # @used-by :meth:`test_verification_observability.VerificationObservabilityTests.test_prepare_enforces_verification_observability_check()`
-def prepare(root, response, conversation=None, *, platform=None, backend=None, watch=False, watch_dir=None, journal_directory=None, wait_timeout: float=0.0, wait_poll: float=1.0, blocked_report: bool=False, expected_turn_key=None):
-	return dfh_prepare(root, response, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, wait_timeout=wait_timeout, wait_poll=wait_poll, blocked_report=blocked_report, expected_turn_key=expected_turn_key, ops=_completion_ops())
+def prepare(root, response, conversation=None, *, response_path=None, platform=None, backend=None, watch=False, watch_dir=None, journal_directory=None, wait_timeout: float=0.0, wait_poll: float=1.0, blocked_report: bool=False, expected_turn_key=None):
+	return dfh_prepare(root, response, conversation, response_path=response_path, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, wait_timeout=wait_timeout, wait_poll=wait_poll, blocked_report=blocked_report, expected_turn_key=expected_turn_key, ops=_completion_ops())
 # @used-by unused
 def ratchet_ok(root, file_path, reason, conversation=None, *, platform=None, backend=None):
 	return dfh_ratchet_ok(root, file_path, reason, conversation, platform=platform, backend=backend, ops=_completion_ops())

@@ -274,6 +274,7 @@ def dfh_normalize_path_str(raw: str, *, preserve_trailing_slash: bool=False) -> 
 # @used-by :func:`agent_tools.path_registry._path_key()`
 # @used-by :func:`agent_tools.shadow_replay_clone._legacy_shadow_patch_ctx()`
 # @used-by :func:`dfh_resolve_os_user_home()`
+# @used-by :meth:`Df.Harness.Completion.BlockedReportInputSpecification.BlockedReportInputSpecification.__canonical_key()`
 # @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__discover_overlays()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init_raw_paths_and_vars()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init_similar_projects()`

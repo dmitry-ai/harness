@@ -132,7 +132,8 @@ def _collect_check_payload(root_p: Path, pp: Any, role: str, turn_key: str | Non
 	lc_fn = ops.get('code_lifecycle_status') or code_and_issue_lifecycle_status
 	tdd_fn = ops.get('tdd_status') or dfh_tdd_status
 	comp_chk, del_chk = (value_obj['compaction_check'], value_obj['delegation_check'])
-	wf_errs = dfh_evaluate_check_workflow_errors(root_p, pp, role, response, requests_list, turn_obj, value_obj, del_chk, blocked_report=bool(blocked_report), journal_directory=journal_directory, factual_kb_fn=dfh_factual_kb_note_issues, is_deliv_fn=dfh_is_client_deliverable_path, dir_fn=ops.get('directory') or dfh_journal_dir)
+	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
+	wf_errs = dfh_evaluate_check_workflow_errors(root_p, pp, role, response, requests_list, turn_obj, value_obj, del_chk, blocked_report=bool(blocked_report), journal_directory=journal_directory, factual_kb_fn=dfh_factual_kb_note_issues, is_deliv_fn=dfh_is_client_deliverable_path, dir_fn=ops.get('directory') or dfh_journal_dir, response_path=response_path)
 	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
 	prob_rep_chk = ProblemReportEvaluator(root_p, turn_obj, value_obj, response, requests=requests_list, native=native, blocked_report=bool(blocked_report)).evaluate()
 	cid = native.get('conversation_id') if isinstance(native, dict) else value_obj.get('conversation_id')
@@ -173,7 +174,8 @@ def _execute_prepare_or_check(args: Any, ops: dict[str, Any]) -> dict[str, Any]:
 		r = check_fn(args.project, payload.decode('utf-8'), eff_conv, response_path=args.response_file, journal_directory=args.journal, blocked_report=bool(getattr(args, 'blocked_report', False)), **extra)
 	else:
 		prep_fn = ops.get('prepare') or (lambda r, resp, conv, **kw: dfh_prepare(r, resp, conv, ops=ops, **kw))
-		result = prep_fn(args.project, payload.decode('utf-8'), eff_conv, watch=not args.no_watch, journal_directory=args.journal, wait_timeout=float(getattr(args, 'wait_timeout', 180.0)), blocked_report=bool(getattr(args, 'blocked_report', False)), **extra)
+		# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
+		result = prep_fn(args.project, payload.decode('utf-8'), eff_conv, response_path=args.response_file, watch=not args.no_watch, journal_directory=args.journal, wait_timeout=float(getattr(args, 'wait_timeout', 180.0)), blocked_report=bool(getattr(args, 'blocked_report', False)), **extra)
 		r = dfh_consume_scratch_input(args, args.response_file, payload, result)
 	return r
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
@@ -308,6 +310,7 @@ def dfh_check_answer(root: Any, response: Any, conversation: Any=None, *, respon
 	return r
 # @used-by :func:`agent_tools.completion.execute()`
 # @used-by :meth:`Df.Harness.Cli.DomainExecutor.DomainExecutor.run()`
+# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
 def dfh_execute_completion(args: Any, *, ops: dict[str, Any] | None=None) -> Any:
 	handler = _dispatch_completion_table(args, ops or {}).get(args.command)
@@ -315,20 +318,24 @@ def dfh_execute_completion(args: Any, *, ops: dict[str, Any] | None=None) -> Any
 		raise ValueError('Unknown completion operation')
 	return handler()
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 # @used-by :func:`_execute_prepare_or_check()`
 # @used-by :func:`agent_tools.completion.prepare()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_answer_prepare()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
-def dfh_prepare(root: Any, response: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, wait_timeout: float=0.0, wait_poll: float=1.0, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
+def dfh_prepare(root: Any, response: Any, conversation: Any=None, *, response_path: Any=None, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, wait_timeout: float=0.0, wait_poll: float=1.0, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	from agent_tools.repo_wait import run_with_transient_wait
 	eff_ops = ops or {}
 	once_fn = eff_ops.get('prepare_once') or (lambda r, resp, conv, **kw: dfh_prepare_once(r, resp, conv, ops=eff_ops, **kw))
-	extra = {'expected_turn_key': expected_turn_key} if None is not expected_turn_key else {}
+	extra: dict[str, Any] = {'expected_turn_key': expected_turn_key} if None is not expected_turn_key else {}
+	if None is not response_path:
+		extra['response_path'] = response_path
 	return run_with_transient_wait(Path(root), lambda: once_fn(root, response, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, blocked_report=blocked_report, **extra), wait_timeout=wait_timeout, poll_interval=wait_poll, conversation=conversation, platform=platform, backend=backend)
+# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 # @used-by :func:`agent_tools.completion._prepare_once()`
 # @used-by :func:`dfh_prepare()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
-def dfh_prepare_once(root: Any, response: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
+def dfh_prepare_once(root: Any, response: Any, conversation: Any=None, *, response_path: Any=None, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	_validate_prepare_response(response)
 	eff_ops = ops or {}
 	begin_fn = eff_ops.get('begin') or (lambda r, c=None, **kw: dfh_begin(r, c, ops=eff_ops, **kw))
@@ -345,7 +352,7 @@ def dfh_prepare_once(root: Any, response: Any, conversation: Any=None, *, platfo
 			turn = dfh_active_turn(native)
 			if None is turn or key_fn(native, turn) != result['turn_key'] or hash_fn(json_fn(turn['requests'])) != result['native_requests_sha256']:
 				raise ValueError('The active native turn changed during preparation; no answer was recorded')
-			r = AnswerPreparer(root_p, response, result, native, turn, blocked_report=blocked_report, _ops=eff_ops).run()
+			r = AnswerPreparer(root_p, response, result, native, turn, blocked_report=blocked_report, response_path=response_path, _ops=eff_ops).run()
 	return r
 # @used-by :func:`_dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.reconcile_unprepared_delivery()`
