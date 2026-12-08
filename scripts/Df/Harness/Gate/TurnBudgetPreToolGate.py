@@ -41,6 +41,55 @@ class TurnBudgetPreToolGate:
 		self.__max_checkpoints = max_checkpoints
 		self.__max_tool_steps = max_tool_steps
 		self.__max_window_5h_steps = max_window_5h_steps
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`TurnBudgetPreToolGate.__collect_write_targets()`
+	# @used-by :meth:`TurnBudgetPreToolGate.__shell_write_targets()`
+	@staticmethod
+	def __abs_target_path(raw: str, cwd: Path | None) -> Path:
+		p = Path(raw)
+		return p.resolve() if p.is_absolute() else ((cwd / p).resolve() if None is not cwd else p.resolve())
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`TurnBudgetPreToolGate.record_allowed_write_telemetry()`
+	@staticmethod
+	def __classify_write_target(abs_p: Path, content: str | None, cwd: Path | None) -> tuple[bool, bool, str]:
+		from Df.Harness.Issue.IssueFirstPreToolEvaluator import IssueFirstPreToolEvaluator
+		from agent_tools.tdd.classifier import classify_code_path
+		info = IssueFirstPreToolEvaluator.resolve_target(abs_p, cwd)
+		is_tracked = None is not info
+		rel = str(info['rel_path']) if is_tracked else abs_p.as_posix()
+		is_prod = 'production' == classify_code_path(abs_p, content=content)
+		return (is_prod, is_tracked, rel)
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`TurnBudgetPreToolGate.record_allowed_write_telemetry()`
+	@staticmethod
+	def __collect_write_targets(name: str, args: dict[str, Any], cwd: Path | None) -> list[tuple[Path, str | None]]:
+		if name in ('edit_file', 'write_file'):
+			raw = str(args.get('Path') or args.get('path') or args.get('TargetFile') or '').strip()
+			content = args.get('Content') if isinstance(args.get('Content'), str) else None
+			r = [(TurnBudgetPreToolGate.__abs_target_path(raw, cwd), content)] if raw else []
+		elif 'run_command' == name:
+			cmd = str(args.get('CommandLine') or args.get('command') or '').strip()
+			r = TurnBudgetPreToolGate.__shell_write_targets(cmd, cwd) if cmd else []
+		else:
+			r = []
+		return r
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`TurnBudgetPreToolGate.__resolve_telemetry_binding()`
+	@staticmethod
+	def __find_parent_open_binding(payload: dict[str, Any], cwd: Path | None) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		raw_cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip()
+		if raw_cid and None is not cwd:
+			from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
+			from Df.Harness.lib.hook_runtime_ops import dfh_iter_turn_state_files
+			prim_cid = TurnScopeResolver.resolve_primary_cid(raw_cid, None)
+			tdir = (TurnBudgetPreToolGate.__worktree_project_root(cwd) or cwd) / '\ua616/data/turns'
+			if prim_cid and tdir.is_dir():
+				for tf, tdata in dfh_iter_turn_state_files(tdir, exclude_hyphen=True):
+					if 'open' == tdata.get('status') and prim_cid.lower() == str(tdata.get('conversation_id') or '').strip().lower():
+						r = {'canon_root': tdir.parents[2], 'log_file': None, 'rows': [], 'session_id': prim_cid, 'turn_id': tdata.get('native_turn_id'), 'turn_key': str(tdata.get('key') or tf.stem), 'turns_dir': tdir}
+						break
+		return r
 	# @used-by :meth:`TurnBudgetPreToolGate.check()`
 	@staticmethod
 	def __format_rejection(status: dict[str, Any]) -> str:
@@ -137,6 +186,30 @@ class TurnBudgetPreToolGate:
 		turn_key = raw_key or fallback_key
 		turn_id = str((matched or {}).get('native_turn_id') or '').strip() or (f'ag-{session_id}-{last_user}' if None is not last_user else None)
 		return {'canon_root': canon_root, 'log_file': log_file, 'rows': rows, 'session_id': session_id, 'turn_id': turn_id, 'turn_key': turn_key, 'turns_dir': turns_dir} if turn_key else None
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`TurnBudgetPreToolGate.record_allowed_write_telemetry()`
+	@staticmethod
+	def __resolve_telemetry_binding(payload: dict[str, Any], cwd: Path | None) -> dict[str, Any] | None:
+		binding = TurnBudgetPreToolGate.resolve_turn_context(payload)
+		return binding if None is not binding else TurnBudgetPreToolGate.__find_parent_open_binding(payload, cwd)
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`TurnBudgetPreToolGate.__collect_write_targets()`
+	@staticmethod
+	def __shell_write_targets(cmd: str, cwd: Path | None) -> list[tuple[Path, str | None]]:
+		from Df.Harness.Tdd.CommandInspector import CommandInspector
+		return [(TurnBudgetPreToolGate.__abs_target_path(s, cwd), None) for s in (str(t).strip() for t in CommandInspector.shell_write_targets(cmd)) if s]
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`TurnBudgetPreToolGate.__find_parent_open_binding()`
+	@staticmethod
+	def __worktree_project_root(path: Path) -> Path | None:
+		parts = path.parts
+		r: Path | None = None
+		for idx in range(len(parts) - 2):
+			if ('\ua616', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()):
+				base_idx = idx - 1 if 0 < idx and '_' == parts[idx - 1] else idx
+				r = Path(*parts[:base_idx]).resolve() if 0 < base_idx else None
+				break
+		return r
 	# @used-by :func:`agent_tools.gates.turn_budget.check()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_allows_long_code_runs_and_blocks_client_compaction_ceiling()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_latency_stays_fast_on_multi_megabyte_transcript()`
@@ -173,9 +246,26 @@ class TurnBudgetPreToolGate:
 		else:
 			r = False
 		return r
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__flush_write_telemetry()`
+	@staticmethod
+	def record_allowed_write_telemetry(name: str, args: dict[str, Any], payload: dict[str, Any] | None) -> None:
+		if name in ('edit_file', 'run_command', 'write_file') and isinstance(payload, dict) and payload:
+			raw_cwd = str(payload.get('cwd') or '').strip()
+			cwd = Path(raw_cwd).resolve() if raw_cwd else None
+			targets = TurnBudgetPreToolGate.__collect_write_targets(name, args or {}, cwd)
+			if targets:
+				binding = TurnBudgetPreToolGate.__resolve_telemetry_binding(payload, cwd)
+				if None is not binding:
+					ctr = TurnBudgetCounter(binding['canon_root'], binding['turns_dir'], binding['turn_key'], binding['session_id'], transcript_path=binding['log_file'], turn_id=binding['turn_id'])
+					for abs_p, content in targets:
+						is_prod, is_tracked, rel = TurnBudgetPreToolGate.__classify_write_target(abs_p, content, cwd)
+						if is_prod or is_tracked:
+							ctr.record_write_telemetry(rel, is_production=is_prod, is_tracked=is_tracked)
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
+	# @used-by :meth:`TurnBudgetPreToolGate.__resolve_telemetry_binding()`
 	# @used-by :meth:`TurnBudgetPreToolGate.check()`
 	@staticmethod
 	def resolve_turn_context(payload: dict[str, Any], *, backend_override: Path | None=None, settings_fn=None) -> dict[str, Any] | None:

@@ -65,6 +65,7 @@ def _update_fence(stripped: str, in_fence: bool, marker: str) -> tuple[bool, str
 # @used-by :func:`Df.Harness.lib.turn_routing_ops._collect_turn_candidates()`
 # @used-by :meth:`Df.Harness.Arch.TurnCompactionAdapter.TurnCompactionAdapter.__resolve_turns_and_latest()`
 # @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__check_df_issue_turn_intent()`
+# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__find_parent_open_binding()`
 # @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__active_turn_paths()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__iter_candidate_issue_nums()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_concurrent_save_disk_index_balks_when_sidecar_lock_busy()`

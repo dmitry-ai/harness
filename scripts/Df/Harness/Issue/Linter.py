@@ -42,7 +42,7 @@ class Linter:
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`Linter.lint()`
 	@staticmethod
-	def __check_body_blocks(text: str, out: list[dict[str, Any]], *, check_structure_policy: bool, parent_number: int | None, repo: str | None, self_number: int | None, workspace_root: Path | None=None, allow_triage_only: bool=False) -> None:
+	def __check_body_blocks(text: str, out: list[dict[str, Any]], *, check_structure_policy: bool, parent_number: int | None, repo: str | None, self_number: int | None, workspace_root: Path | None=None, allow_triage_only: bool=False, allow_design_draft: bool=False) -> None:
 		in_fence = False
 		for lno, line in enumerate(text.splitlines(), 1):
 			stripped = line.strip()
@@ -60,24 +60,25 @@ class Linter:
 			out.append({'code': 'MARKDOWN_TABLE_FORBIDDEN', 'line': tbl_ln, 'message': f'Line {tbl_ln} contains a Markdown table, which is forbidden by DOC-4; rewrite as structured prose or a list'})
 		for repo_err in chat_repo_link_issues(text):
 			out.append({'code': 'REPO_LINK_FORBIDDEN', 'message': repo_err})
-		Linter.__check_body_policy(text, out, check_structure_policy=check_structure_policy, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=workspace_root, allow_triage_only=allow_triage_only)
+		Linter.__check_body_policy(text, out, check_structure_policy=check_structure_policy, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=workspace_root, allow_triage_only=allow_triage_only, allow_design_draft=allow_design_draft)
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Linter.__check_body_blocks()`
 	@staticmethod
-	def __check_body_policy(text: str, out: list[dict[str, Any]], *, check_structure_policy: bool, parent_number: int | None, repo: str | None, self_number: int | None, workspace_root: Path | None=None, allow_triage_only: bool=False) -> None:
+	def __check_body_policy(text: str, out: list[dict[str, Any]], *, check_structure_policy: bool, parent_number: int | None, repo: str | None, self_number: int | None, workspace_root: Path | None=None, allow_triage_only: bool=False, allow_design_draft: bool=False) -> None:
 		if 150 <= len(text) and '`' not in text and any((k in text for k in _TECH_MARKERS)):
 			out.append({'code': 'STRIPPED_ALL_BACKTICKS', 'message': 'Technical issue body contains 0 backticks (caused by unescaped backticks in PowerShell double-quoted string)'})
 		if None is not parent_number and (not Linter.body_references_parent(text, repo, parent_number)):
 			repo_hint = repo or '<owner>/<repo>'
 			out.append({'code': 'MISSING_PARENT_ISSUE_LINK', 'message': f'Child subtask issue body must explicitly link to parent issue #{parent_number} (e.g. "Parent: https://github.com/{repo_hint}/issues/{parent_number}")'})
 		if check_structure_policy:
-			m_roots = Linter.extract_unlinked_m_subtasks(text, self_number=self_number, parent_number=parent_number)
+			m_roots = [] if Linter.__skip_m_subtask_bundle(text, parent_number, allow_design_draft) else Linter.extract_unlinked_m_subtasks(text, self_number=self_number, parent_number=parent_number)
 			if 2 <= len(m_roots):
 				joined_m = ', '.join(m_roots)
 				out.append({'code': 'BUNDLED_SUBTASKS_IN_SINGLE_ISSUE', 'message': f'Issue body bundles multiple autonomous remediation subtasks ({joined_m}); document the original problem in a parent issue and create a separate child issue (--parent <N>) with its own commit for each autonomous subtask'})
 			if None is parent_number:
-				Linter.check_arch_policy(text, out, workspace_root=workspace_root, allow_triage_only=allow_triage_only)
+				Linter.check_arch_policy(text, out, workspace_root=workspace_root, allow_triage_only=allow_triage_only, allow_design_draft=allow_design_draft)
 	# @used-by :meth:`Linter.lint()`
 	@staticmethod
 	def __check_encoding_and_patterns(text: str, out: list[dict[str, Any]]) -> None:
@@ -162,14 +163,16 @@ class Linter:
 		return url_hit or bool(re.search(f'(?<![A-Za-z0-9_/])#{pnum}\\b', clean))
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :func:`agent_tools.issues.linter._check_arch_policy()`
 	# @used-by :meth:`Linter.__check_body_policy()`
 	@staticmethod
-	def check_arch_policy(text: str, out: list[dict[str, Any]], *, workspace_root: Path | None=None, allow_triage_only: bool=False) -> None:
+	def check_arch_policy(text: str, out: list[dict[str, Any]], *, workspace_root: Path | None=None, allow_triage_only: bool=False, allow_design_draft: bool=False) -> None:
 		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
-		if TriageIssuePolicy.is_triage_only_text(text):
-			if not allow_triage_only:
-				out.append({'code': 'TRIAGE_ONLY_NOT_FATIGUED', 'message': 'DOC-5 / TRIAGE_ONLY_NOT_FATIGUED: Status: triage_only parent issues are permitted only on fatigued or compacted turns (compaction occurred or tool_step_count >= 80); provide ## Architecture (Software Design Patterns) on fresh turns.'})
+		is_deferred, def_err = TriageIssuePolicy.deferred_design_lint_error(text, allow_triage_only=allow_triage_only, allow_design_draft=allow_design_draft)
+		if is_deferred:
+			if None is not def_err:
+				out.append(def_err)
 		else:
 			trig = TriggerClassifier().classify_markdown(text, is_issue=True, is_parent_issue=True, workspace_root=workspace_root)
 			if trig['triggered']:
@@ -234,11 +237,22 @@ class Linter:
 		return r
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`Linter.__check_body_policy()`
+	@staticmethod
+	def __skip_m_subtask_bundle(text: str, parent_number: int | None, allow_design_draft: bool) -> bool:
+		r = False
+		if allow_design_draft and None is parent_number:
+			from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
+			r = TriageIssuePolicy.is_design_draft_text(text)
+		return r
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :func:`agent_tools.github_issue.lint_issue_markdown()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_04_design_draft_linter_proxy_evidence_and_issue_locks()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
-	def lint(self, text: str, *, is_title: bool=False, target_locale: str='en-US', container_text: str | None=None, check_structure_policy: bool=True, parent_number: int | None=None, repo: str | None=None, self_number: int | None=None, workspace_root: Path | None=None, allow_triage_only: bool=False) -> list[dict[str, Any]]:
+	def lint(self, text: str, *, is_title: bool=False, target_locale: str='en-US', container_text: str | None=None, check_structure_policy: bool=True, parent_number: int | None=None, repo: str | None=None, self_number: int | None=None, workspace_root: Path | None=None, allow_triage_only: bool=False, allow_design_draft: bool=False) -> list[dict[str, Any]]:
 		from Df.Harness.Grounding.LocaleVerifier import LocaleVerifier
 		r: list[dict[str, Any]] = []
 		if not isinstance(text, str) or not text.strip():
@@ -248,7 +262,7 @@ class Linter:
 				r.append({'code': 'ENUMERATED_SLOP_TITLE', 'message': 'Issue title uses a multi-item enumeration ("X, Y, and Z"); state a single cohesive problem (parent issue) or a single autonomous subtask (child issue) instead of bundling multiple items'})
 			self.__check_encoding_and_patterns(text, r)
 			if not is_title:
-				self.__check_body_blocks(text, r, check_structure_policy=check_structure_policy, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=workspace_root, allow_triage_only=allow_triage_only)
+				self.__check_body_blocks(text, r, check_structure_policy=check_structure_policy, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=workspace_root, allow_triage_only=allow_triage_only, allow_design_draft=allow_design_draft)
 			r.extend(LocaleVerifier(text, target_locale=target_locale, container_text=container_text, is_title=is_title).verify())
 		return r
 	# @used-by :func:`agent_tools.github_issue.normalize_newlines()`

@@ -9,12 +9,33 @@ from Df.Harness.Arch.SpecValidator import SpecValidator
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class Evaluator:
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`Evaluator.evaluate_response()`
+	@staticmethod
+	def __evaluate_active_response(root: Path | None, ws_root: Path | None, turn: dict[str, Any] | None, turn_state: dict[str, Any] | None, text: str, trig: dict[str, Any], conversation_id: str | None) -> tuple[list[str], list[str]]:
+		from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
+		from Df.Harness.Arch.ReadOnlyTurnSpecification import ReadOnlyTurnSpecification
+		is_ro = ReadOnlyTurnSpecification.is_readonly_turn(ws_root, turn, turn_state)
+		violations, patterns = ([], [])
+		if trig['triggered']:
+			spec_res = SpecValidator().validate(text, require_full_fields=False)
+			patterns = list(spec_res['patterns'])
+			violations.extend((f"ARCH-1 ({it['code']}): {it['message']}" for it in spec_res['issues']))
+			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+			if trig.get('regression_escalated') and spec_res.get('idiom_exceptions') and (not patterns):
+				violations.append('ARCH-1 (REGRESSION_IDIOM_BYPASS_FORBIDDEN): Module or sibling cluster has repeat defect regressions; idiom_exception alone is forbidden.')
+		if is_ro:
+			pinv = ParadigmInvariantSpecification.evaluate('design', text, workspace_root=ws_root, strict=False)
+			violations.extend((f'ARCH-1 ({v})' for v in pinv.get('violations') or ()))
+		violations.extend(Evaluator.__response_receipt_violations(root, text, bool(trig['significant']), conversation_id or Evaluator.context_conversation_id(turn, turn_state), skip_llm_receipt=is_ro))
+		return (patterns, violations)
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
-	# @used-by :meth:`Evaluator.evaluate_response()`
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`Evaluator.__evaluate_active_response()`
 	@staticmethod
-	def __response_receipt_violations(root: Path | None, response: str, significant: bool, conversation_id: str | None) -> list[str]:
+	def __response_receipt_violations(root: Path | None, response: str, significant: bool, conversation_id: str | None, *, skip_llm_receipt: bool=False) -> list[str]:
 		r: list[str] = []
 		if None is not root:
 			root_p = Path(root).resolve()
@@ -23,36 +44,39 @@ class Evaluator:
 			for item in Enforcement.blocking_findings(index, conversation_id=conversation_id):
 				fid, sev, desc = (item.get('id'), item.get('severity'), item.get('description'))
 				r.append(f'ARCH-2 (OPEN_ARCH_FINDING): Open arch-auditor finding {fid} ({sev}): {desc}')
-			if significant and Enforcement.is_arch_governed(root_p, None, {}, idx_paths):
+			if significant and (not skip_llm_receipt) and Enforcement.is_arch_governed(root_p, None, {}, idx_paths):
 				# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 				# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 				if not ResponseUnitDigestSpecification(response, roots=roots, workspace_root=root_p).is_satisfied_by(index, conversation_id, allow_design_proxy=True):
 					r.append('ARCH-2 (MISSING_ARCH_AUDIT_RECEIPT): Significant architectural response requires an approved arch-auditor receipt matching response_sha256; run arch-prepare --kind response, invoke arch-auditor, and record with arch-record-review.')
 		return r
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :func:`agent_tools.arch.evaluator.check_runner_architecture()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_response_gates_isolate_foreign_conversation_findings()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_evaluator_checks_response_receipts_and_runner()`
 	@staticmethod
 	def check_runner(runner) -> None:
-		chk = Evaluator().evaluate_response(runner.root, runner.turn, runner.response, blocked_report=bool(getattr(runner, 'blocked_report', False)), conversation_id=Evaluator.context_conversation_id(getattr(runner, 'native', None), getattr(runner, 'value', None)))
+		chk = Evaluator().evaluate_response(runner.root, runner.turn, runner.response, blocked_report=bool(getattr(runner, 'blocked_report', False)), conversation_id=Evaluator.context_conversation_id(getattr(runner, 'native', None), getattr(runner, 'value', None)), turn_state=getattr(runner, 'value', None))
 		runner.value['arch_audit_check'] = chk
 		if not chk['verified']:
 			runner._fail_gate('architecture', '; '.join(chk['violations']))
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__architecture_messages()`
+	# @used-by :meth:`Evaluator.__evaluate_active_response()`
 	# @used-by :meth:`Evaluator.check_runner()`
-	# @used-by :meth:`Evaluator.evaluate_response()`
 	@staticmethod
 	def context_conversation_id(*sources: Any) -> str | None:
 		return next((str(src['conversation_id']) for src in sources if isinstance(src, dict) and src.get('conversation_id')), None)
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :func:`agent_tools.arch.evaluator.evaluate_response_architecture()`
 	# @used-by :meth:`Evaluator.check_runner()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_03_response_proxy_approves_completed_work_only_and_never_short_circuits_explicit_prepare()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_resolves_legacy_review_owners_from_raw_index()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_full_lifecycle_through_pretool_commit_and_stop_gate()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_02_evaluator_skips_llm_receipt_on_readonly_and_fails_closed_on_synthetic()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_evaluator_checks_response_receipts_and_runner()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_host_os_audit_does_not_trigger_arch_or_turn_auditor_while_real_repo_defects_still_do()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_response_unit_digest_ignores_external_host_os_section_with_workspace_root()`
@@ -66,7 +90,7 @@ class Evaluator:
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_non_architectural_prose_edits_and_preamble_reuse_approved_receipt()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_preamble_candidate_metadata_header_and_missing_legacy_package()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02a_mixed_turn_and_builders_enforce_fatigue_and_skip_arch_receipts()`
-	def evaluate_response(self, root: Path | None, turn: dict[str, Any] | None, response: str | None, *, blocked_report: bool=False, conversation_id: str | None=None) -> dict[str, Any]:
+	def evaluate_response(self, root: Path | None, turn: dict[str, Any] | None, response: str | None, *, blocked_report: bool=False, conversation_id: str | None=None, turn_state: dict[str, Any] | None=None) -> dict[str, Any]:
 		text = response or ''
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 		ws_root = Path(root).resolve() if None is not root else None
@@ -74,15 +98,6 @@ class Evaluator:
 		if blocked_report:
 			r: dict[str, Any] = {'verified': True, 'triggered': False, 'significant': False, 'reasons': [], 'patterns': [], 'violations': []}
 		else:
-			violations: list[str] = []
-			patterns: list[str] = []
-			if trig['triggered']:
-				spec_res = SpecValidator().validate(text, require_full_fields=False)
-				patterns = list(spec_res['patterns'])
-				violations.extend((f"ARCH-1 ({it['code']}): {it['message']}" for it in spec_res['issues']))
-				# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-				if trig.get('regression_escalated') and spec_res.get('idiom_exceptions') and (not patterns):
-					violations.append('ARCH-1 (REGRESSION_IDIOM_BYPASS_FORBIDDEN): Module or sibling cluster has repeat defect regressions; idiom_exception alone is forbidden.')
-			violations.extend(Evaluator.__response_receipt_violations(root, text, bool(trig['significant']), conversation_id or Evaluator.context_conversation_id(turn)))
+			patterns, violations = Evaluator.__evaluate_active_response(root, ws_root, turn, turn_state, text, trig, conversation_id)
 			r = {'verified': not violations, 'triggered': bool(trig['triggered']), 'significant': bool(trig['significant']), 'reasons': list(trig['reasons']), 'patterns': patterns, 'violations': violations}
 		return r

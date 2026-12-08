@@ -3,6 +3,7 @@ from __future__ import annotations
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class RulesServerGate:
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_06_rules_server_gate_does_not_record_telemetry_on_denied_call()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
 	# @used-by :meth:`test_hook_consolidation_and_scratch_fastpath.HookConsolidationAndScratchFastpathTests.test_rules_server_gate_enforces_markdown_slop_in_single_process()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_08_markdown_slop_gate_and_rules_failfast_policy_enforcement()`
@@ -43,9 +44,16 @@ class RulesServerGate:
 		if 'allow' == decision.get('decision') and pending_deferrals.get('gates'):
 			from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 			GateEnforcementPolicy.flush_deferred_pre_tools(pending_deferrals)
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`RulesServerGate.run()`
+	def __flush_write_telemetry(self, name: str, args: dict, decision: dict) -> None:
+		if 'allow' == decision.get('decision') and name in ('edit_file', 'run_command', 'write_file'):
+			from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
+			TurnBudgetPreToolGate.record_allowed_write_telemetry(name, args, self.__payload)
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_06_rules_server_gate_does_not_record_telemetry_on_denied_call()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
 	# @used-by :meth:`test_hook_consolidation_and_scratch_fastpath.HookConsolidationAndScratchFastpathTests.test_rules_server_gate_enforces_markdown_slop_in_single_process()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_08_markdown_slop_gate_and_rules_failfast_policy_enforcement()`
@@ -67,8 +75,10 @@ class RulesServerGate:
 				dec = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending))
 				r = self.__apply_markdown_slop(name, args, dec, self.__payload, pending)
 				self.__flush_pending_deferrals(r, pending)
+				self.__flush_write_telemetry(name, args, r)
 				StallCircuitGate().record_outcome(name, args, self.__payload, r, denied_gate=StallCircuitGate.extract_denied_gate(r.get('reason')), denied_reason=r.get('reason'))
 		else:
 			r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending))
 			self.__flush_pending_deferrals(r, pending)
+			self.__flush_write_telemetry(name, args, r)
 		return r

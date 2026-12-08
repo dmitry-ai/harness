@@ -194,6 +194,7 @@ class ParadigmInvariantSpecification:
 		elif cls.MIN_BOUNDARY_CLASSES > len(classes):
 			errs.append(f'DEGENERATE_PARADIGM_MATRIX: ## Paradigm Matrix requires >= {cls.MIN_BOUNDARY_CLASSES} distinct taxonomic boundary classes (found {len(classes)}: {sorted(classes)})')
 		return (errs, sorted(classes), len(alts))
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__evaluate_active_response()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_01_paradigm_matrix_taxonomic_orthogonality_invariants_and_scoped_activation()`

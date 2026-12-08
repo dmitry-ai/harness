@@ -48,10 +48,11 @@ def dfh_exec_perf_profile_tests(args: Any) -> dict:
 def dfh_exec_perf_timesheet(args: Any) -> dict:
 	from agent_tools.perf.timesheet import run_perf_timesheet_cli
 	return run_perf_timesheet_cli(args)
+# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 def dfh_exec_problem_metadata(args: Any) -> dict:
 	from agent_tools.metadata import build_problem_metadata, render_metadata_header
-	meta = build_problem_metadata(issue_url=args.issue, project_root=args.project, source_project_root=args.source_project, allow_no_issue=bool(args.no_issue))
+	meta = build_problem_metadata(issue_url=args.issue, project_root=args.project, source_project_root=args.source_project, allow_no_issue=bool(args.no_issue), mode=getattr(args, 'mode', None))
 	return {'valid': True, 'metadata': meta, 'markdown': render_metadata_header(meta).rstrip('\n') + '\n'}
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 def dfh_exec_rename_project(args: Any) -> dict:

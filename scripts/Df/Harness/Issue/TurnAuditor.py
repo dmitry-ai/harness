@@ -224,9 +224,12 @@ class TurnAuditor:
 				code, msg = (err.get('code'), err.get('message'))
 				self.violations.append(f'GitHub issue {issue_url} title lint error ({code}): {msg}')
 		if mutated and b_txt:
+			from Df.Harness.Arch.ReadOnlyTurnSpecification import ReadOnlyTurnSpecification
 			eff_p = pnum if isinstance(pnum, int) and pnum != num else None
 			# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-			for err in self.linter.lint(b_txt, is_title=False, parent_number=eff_p, repo=slug, self_number=num, workspace_root=self.root):
+			# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+			policy = ReadOnlyTurnSpecification.turn_lint_kwargs(self.root, turn=self.turn, turn_state=self.turn_state) if None is eff_p else {}
+			for err in self.linter.lint(b_txt, is_title=False, parent_number=eff_p, repo=slug, self_number=num, workspace_root=self.root, **policy):
 				code, msg = (err.get('code'), err.get('message'))
 				self.violations.append(f'GitHub issue {issue_url} body lint error ({code}): {msg}')
 			self.violations.extend((f'GitHub issue {issue_url} body grounding error: {g_err}' for g_err in LocalSourceAuditor(self.root, b_txt, doc_path=p).run()))

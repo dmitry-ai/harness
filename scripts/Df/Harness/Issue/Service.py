@@ -157,10 +157,11 @@ class Service:
 		return r
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Service.__verify_mutation_readback()`
-	def __mutation_readback_check(self, remote_title: str, remote_body: str, expected_title: str | None, eff_expected_body: str | None, target_locale: str, container_text: str | None, eff_struct: bool, parent_number: int | None, repo: str, eff_self: int | None, workspace_root: Path | None=None, *, allow_triage_only: bool=False) -> tuple[bool, list, list]:
+	def __mutation_readback_check(self, remote_title: str, remote_body: str, expected_title: str | None, eff_expected_body: str | None, target_locale: str, container_text: str | None, eff_struct: bool, parent_number: int | None, repo: str, eff_self: int | None, workspace_root: Path | None=None, *, lint_policy: dict[str, bool] | None=None) -> tuple[bool, list, list]:
 		pt_errs = self.linter.lint(remote_title, is_title=True, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct) if None is not expected_title else []
-		pb_errs = self.linter.lint(remote_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=eff_self, workspace_root=workspace_root, allow_triage_only=allow_triage_only) if None is not eff_expected_body else []
+		pb_errs = self.linter.lint(remote_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=eff_self, workspace_root=workspace_root, **(lint_policy or {})) if None is not eff_expected_body else []
 		exact = (None is expected_title or self.linter.normalize_newlines(remote_title) == self.linter.normalize_newlines(expected_title)) and (None is eff_expected_body or self.linter.normalize_newlines(remote_body) == self.linter.normalize_newlines(eff_expected_body))
 		return (exact, pt_errs, pb_errs)
 	# @used-by :meth:`Service.cmd_edit()`
@@ -197,12 +198,13 @@ class Service:
 			err_rc = 2
 		return (comment_body, code_repo, err_rc)
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Service.run_verified_mutation()`
-	def __verify_mutation_readback(self, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, eff_expected_body: str | None, kind: str, id_key: str, ident: Any, fetched: dict[str, Any], consume_input: bool, project_root: str | Path | None, parent_number: int | None, self_number: int | None, eff_struct: bool, post_write_fn, *, allow_triage_only: bool=False) -> int:
+	def __verify_mutation_readback(self, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, eff_expected_body: str | None, kind: str, id_key: str, ident: Any, fetched: dict[str, Any], consume_input: bool, project_root: str | Path | None, parent_number: int | None, self_number: int | None, eff_struct: bool, post_write_fn, *, lint_policy: dict[str, bool] | None=None) -> int:
 		remote_title, remote_body = (fetched.get('title') or '', fetched.get('body') or '')
 		eff_self = self_number if None is not self_number else ident if 'issue' == kind and isinstance(ident, int) else None
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-		exact, pt_errs, pb_errs = self.__mutation_readback_check(remote_title, remote_body, expected_title, eff_expected_body, target_locale, container_text, eff_struct, parent_number, repo, eff_self, Path(project_root).resolve() if project_root else None, allow_triage_only=allow_triage_only)
+		exact, pt_errs, pb_errs = self.__mutation_readback_check(remote_title, remote_body, expected_title, eff_expected_body, target_locale, container_text, eff_struct, parent_number, repo, eff_self, Path(project_root).resolve() if project_root else None, lint_policy=lint_policy)
 		if exact and (not pt_errs) and (not pb_errs):
 			extra = post_write_fn(ident, fetched) if None is not post_write_fn else None
 			self.workspace.persist_issue_evidence(consumable, repo, fetched, kind=kind, action=action, project_root=project_root, parent_number=parent_number, conversation_id=self.__conversation_id)
@@ -343,16 +345,18 @@ class Service:
 	def run_verified_mutation(self, *, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, expected_body: str | None, write_fn, read_fn, kind: str, id_key: str, consume_input: bool, project_root: str | Path | None, parent_number: int | None=None, self_number: int | None=None, check_structure_policy: bool=True, post_write_fn=None, expected_body_fn=None) -> int:
 		eff_struct = check_structure_policy and ('comment' != kind)
 		# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-		allow_triage = eff_struct and (None is parent_number) and TriageIssuePolicy.is_fatigued_for_workspace(project_root, conversation_id=self.__conversation_id)
+		# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+		from Df.Harness.Arch.ReadOnlyTurnSpecification import ReadOnlyTurnSpecification
+		lint_policy = ReadOnlyTurnSpecification.workspace_issue_allowances(project_root, conversation_id=self.__conversation_id) if eff_struct and (None is parent_number) else {}
 		t_errs = self.linter.lint(expected_title, is_title=True, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct) if None is not expected_title else []
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-		b_errs = self.linter.lint(expected_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=Path(project_root).resolve() if project_root else None, allow_triage_only=allow_triage) if None is not expected_body else []
+		b_errs = self.linter.lint(expected_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=Path(project_root).resolve() if project_root else None, **lint_policy) if None is not expected_body else []
 		if t_errs or b_errs:
 			self.__dump({'ok': False, 'action': action, 'stage': 'pre_flight_lint', 'repo': repo, 'body_errors': b_errs, **({'title_errors': t_errs} if 'comment' != kind else {})})
 			r = 2
 		else:
 			ident = write_fn()
-			r = self.__verify_mutation_readback(action, repo, consumable, target_locale, container_text, expected_title, expected_body_fn(ident) if None is not expected_body_fn else expected_body, kind, id_key, ident, read_fn(ident), consume_input, project_root, parent_number, self_number, eff_struct, post_write_fn, allow_triage_only=allow_triage)
+			r = self.__verify_mutation_readback(action, repo, consumable, target_locale, container_text, expected_title, expected_body_fn(ident) if None is not expected_body_fn else expected_body, kind, id_key, ident, read_fn(ident), consume_input, project_root, parent_number, self_number, eff_struct, post_write_fn, lint_policy=lint_policy)
 		return r
 	# @used-by :meth:`Service.__after_create()`
 	# @used-by :meth:`Service.__edit_parent_only()`

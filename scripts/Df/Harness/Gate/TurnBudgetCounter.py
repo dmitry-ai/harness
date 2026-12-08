@@ -1,17 +1,19 @@
 # 2026-12-02 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-02 "Implement TurnBudgetPreToolGate with TurnBudgetCounter and code-workspace ceilings": https://github.com/dmitry-ai/harness/issues/521
 from __future__ import annotations
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from Df.Harness.Hook.TraceEventCache import TraceEventCache
-from Df.Harness.lib.storage import dfh_replace_bytes
+from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
 import json
 import re
 _SAFE_KEY_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 class TurnBudgetCounter:
 	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.record_allowed_write_telemetry()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_03_turn_budget_counter_atomic_sidecar_preserves_telemetry()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_turn_budget_counter_o1_persistence_and_trace_event_cache_checkpoints()`
 	def __init__(self, root: str | Path, turns_dir: Path, turn_key: str, conversation_id: str, *, transcript_path: Path | None=None, turn_id: str | None=None) -> None:
 		self.__root = Path(root)
@@ -22,6 +24,7 @@ class TurnBudgetCounter:
 		self.__turn_id = turn_id
 		safe = _SAFE_KEY_RE.sub('_', self.__turn_key).strip('_') or 'turn'
 		self.__budget_path = self.__turns_dir / f'{safe}-budget.json'
+		self.__lock_path = self.__turns_dir / f'{safe}-budget.lock'
 	# @used-by :meth:`TurnBudgetCounter.__checkpoint_steps()`
 	@staticmethod
 	def __active_slice(rows: Sequence[Mapping[str, Any]]) -> Sequence[Mapping[str, Any]]:
@@ -39,26 +42,37 @@ class TurnBudgetCounter:
 				raw_step = row.get('step_index')
 				steps.append(raw_step if isinstance(raw_step, int) and (not isinstance(raw_step, bool)) else idx)
 		return steps
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`TurnBudgetCounter.__update_sidecar()`
 	# @used-by :meth:`TurnBudgetCounter.increment()`
-	def __read_step_count(self) -> int:
-		r = 0
+	# @used-by :meth:`TurnBudgetCounter.record_write_telemetry()`
+	def __read_sidecar(self) -> dict[str, Any]:
+		r: dict[str, Any] = {}
 		if self.__budget_path.is_file():
 			try:
 				data = json.loads(self.__budget_path.read_text(encoding='utf-8'))
 			except (OSError, ValueError):
 				data = None
 			if isinstance(data, dict) and self.__turn_key == str(data.get('turn_key') or '').strip():
-				raw = data.get('tool_step_count')
-				if isinstance(raw, int) and (not isinstance(raw, bool)) and 0 <= raw:
-					r = raw
+				r = dict(data)
 		return r
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`TurnBudgetCounter.increment()`
-	def __write_step_count(self, count: int) -> None:
-		payload = {'conversation_id': self.__conversation_id, 'tool_step_count': count, 'turn_key': self.__turn_key, 'updated_at': datetime.now(timezone.utc).isoformat()}
+	# @used-by :meth:`TurnBudgetCounter.record_write_telemetry()`
+	def __update_sidecar(self, updater: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
+		payload: dict[str, Any] = {}
 		try:
-			dfh_replace_bytes(self.__budget_path, (json.dumps(payload, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
+			with dfh_locked(self.__lock_path):
+				payload = self.__read_sidecar()
+				payload.setdefault('conversation_id', self.__conversation_id)
+				payload['turn_key'] = self.__turn_key
+				updater(payload)
+				payload['updated_at'] = datetime.now(timezone.utc).isoformat()
+				dfh_replace_bytes(self.__budget_path, (json.dumps(payload, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 		except OSError:
 			pass
+		return payload
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_03_turn_budget_counter_atomic_sidecar_preserves_telemetry()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_turn_budget_counter_o1_persistence_and_trace_event_cache_checkpoints()`
 	@property
 	def budget_path(self) -> Path:
@@ -68,10 +82,35 @@ class TurnBudgetCounter:
 		cps = list(checkpoint_steps) if None is not checkpoint_steps else self.__checkpoint_steps(rows)
 		return {'compaction': {'checkpoint_steps': cps}, 'delegation': {'tool_step_count': int(tool_step_count)}, 'touched_files': list(touched_files), 'turn_id': self.__turn_id or self.__turn_key}
 	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.check()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_03_turn_budget_counter_atomic_sidecar_preserves_telemetry()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_turn_budget_counter_o1_persistence_and_trace_event_cache_checkpoints()`
 	def increment(self, *, count_step: bool=True, rows: Sequence[Mapping[str, Any]] | None=None, touched_files: Sequence[str]=()) -> dict[str, Any]:
-		count = self.__read_step_count()
 		if count_step:
-			count += 1
-			self.__write_step_count(count)
+			# @used-by :meth:`TurnBudgetCounter.increment()`
+			def _bump(data: dict[str, Any]) -> None:
+				raw = data.get('tool_step_count')
+				cur = raw if isinstance(raw, int) and (not isinstance(raw, bool)) and 0 <= raw else 0
+				data['tool_step_count'] = cur + 1
+			count = int(self.__update_sidecar(_bump).get('tool_step_count') or 0)
+		else:
+			raw = self.__read_sidecar().get('tool_step_count')
+			count = raw if isinstance(raw, int) and (not isinstance(raw, bool)) and 0 <= raw else 0
 		return self.build_turn_dict(count, rows=rows, touched_files=touched_files)
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.record_allowed_write_telemetry()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_03_turn_budget_counter_atomic_sidecar_preserves_telemetry()`
+	def record_write_telemetry(self, rel_path: str, *, is_production: bool, is_tracked: bool) -> dict[str, Any]:
+		norm = str(rel_path or '').strip().replace('\\', '/')
+		# @used-by :meth:`TurnBudgetCounter.record_write_telemetry()`
+		def _record(data: dict[str, Any]) -> None:
+			if is_production:
+				cur_p = data.get('production_write_count')
+				data['production_write_count'] = (cur_p if isinstance(cur_p, int) and (not isinstance(cur_p, bool)) else 0) + 1
+				touched = [str(p) for p in (data.get('production_touched_files') or ()) if isinstance(p, str)]
+				if norm and norm not in touched:
+					touched.append(norm)
+				data['production_touched_files'] = touched
+			if is_tracked:
+				cur_t = data.get('tracked_code_write_count')
+				data['tracked_code_write_count'] = (cur_t if isinstance(cur_t, int) and (not isinstance(cur_t, bool)) else 0) + 1
+		return self.__update_sidecar(_record) if is_production or is_tracked else self.__read_sidecar()

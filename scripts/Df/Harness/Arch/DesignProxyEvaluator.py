@@ -122,6 +122,20 @@ class DesignProxyEvaluator:
 	def __path_covered(rel: str, path_toks: Sequence[str]) -> bool:
 		norm = rel.strip().replace('\\', '/').lstrip('./')
 		return any((norm == tok or norm.endswith('/' + tok) or tok.endswith('/' + norm) for tok in path_toks))
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`DesignProxyEvaluator.__scan_turn_file()`
+	@staticmethod
+	def __extract_active_gh_urls(raw_gh: Any) -> list[str]:
+		items = raw_gh.values() if isinstance(raw_gh, dict) else raw_gh if isinstance(raw_gh, list) else ()
+		urls: list[str] = []
+		for item in items:
+			if isinstance(item, dict):
+				raw_u = str(item.get('url') or item.get('html_url') or '').strip()
+				if raw_u and str(item.get('mode') or '').strip().lower() not in ('triage_only', 'design_draft'):
+					urls.append(raw_u)
+			elif isinstance(item, str) and item.strip():
+				urls.append(item.strip())
+		return urls
 	# @used-by :meth:`DesignProxyEvaluator.__collect_turn_urls_in_root()`
 	@staticmethod
 	def __scan_turn_file(tf: Path, cand_cids: Sequence[str], out: list[str]) -> None:
@@ -130,11 +144,9 @@ class DesignProxyEvaluator:
 		except (OSError, ValueError):
 			data = None
 		if isinstance(data, dict) and 'open' == data.get('status') and str(data.get('conversation_id') or '').strip().lower() in cand_cids:
-			for item in data.get('github_issues') or ():
-				raw_u = str(item.get('url') or item.get('html_url') or '') if isinstance(item, dict) else str(item or '')
-				if raw_u and 'triage_only' != str(item.get('mode') or '').lower() if isinstance(item, dict) else bool(raw_u):
-					if raw_u not in out:
-						out.append(raw_u)
+			for raw_u in DesignProxyEvaluator.__extract_active_gh_urls(data.get('github_issues')):
+				if raw_u not in out:
+					out.append(raw_u)
 	# @used-by :meth:`DesignProxyEvaluator.__select_designs()`
 	# @used-by :meth:`DesignProxyEvaluator.response_unit_satisfied_by_design()`
 	@staticmethod

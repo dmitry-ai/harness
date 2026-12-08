@@ -53,7 +53,7 @@ class Later(datetime):
 	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__init_run()`
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitState.StallCircuitState.__apply_denial()`
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitState.StallCircuitState.__write_state()`
-	# @used-by :meth:`Df.Harness.Gate.TurnBudgetCounter.TurnBudgetCounter.__write_step_count()`
+	# @used-by :meth:`Df.Harness.Gate.TurnBudgetCounter.TurnBudgetCounter.__update_sidecar()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
 	# @used-by :meth:`Df.Harness.Meta.TimestampFormatter.TimestampFormatter.format_local()`
 	# @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.assemble()`

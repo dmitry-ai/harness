@@ -49,7 +49,7 @@ class SpecValidator:
 	__STATUS_SEL_RE = re.compile(r'(?i)^(?:selected|winner|recommended|\u0432\u044b\u0431\u0440\u0430\u043d|\u043f\u043e\u0431\u0435\u0434\u0438\u0442\u0435\u043b|\u0440\u0435\u043a\u043e\u043c\u0435\u043d\u0434)')
 	# @used-by :func:`agent_tools.arch.spec.validate_arch_spec_markdown()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.response_unit_satisfied_by_design()`
-	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.evaluate_response()`
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__evaluate_active_response()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_spec()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`
@@ -251,7 +251,7 @@ class SpecValidator:
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# @used-by :func:`agent_tools.arch.spec.validate_arch_spec_markdown()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.response_unit_satisfied_by_design()`
-	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.evaluate_response()`
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__evaluate_active_response()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_spec()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`

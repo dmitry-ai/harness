@@ -43,15 +43,18 @@ class IssueWorkflowVerifier:
 		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 		ev_data = self.__load_json_dict(ev_file)
 		if isinstance(ev_data, dict):
-			if TriageIssuePolicy.is_triage_only_record(ev_data):
-				raise ValueError(f'EXEC-5 ISSUE-FIRST-GATE: Referenced issue {url} is marked triage_only; upgrade it with an approved architecture design before committing code')
+			# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+			ev_mode = TriageIssuePolicy.deferred_design_mode(ev_data)
+			if None is not ev_mode:
+				raise ValueError(f'EXEC-5 ISSUE-FIRST-GATE: Referenced issue {url} is marked {ev_mode}; upgrade it with an approved architecture design before committing code')
 			parent_num = self.__extract_parent(ev_data, u_slug)
 			if None is not parent_num and parent_num != u_num:
 				p_files = EvidenceWorkspace.evidence_issue_files(proj_root, u_slug, f'issue-{parent_num}.json', candidate_repos=[self.__gate.root])
 				if not p_files:
 					raise ValueError(f'EXEC-5 ISSUE-FIRST-GATE: Child issue {url} references parent #{parent_num}, which has no saved API read-back Evidence JSON (issue-{parent_num}.json)')
-				if TriageIssuePolicy.is_triage_only_record(self.__load_json_dict(p_files[0])):
-					raise ValueError(f'EXEC-5 ISSUE-FIRST-GATE: Child issue {url} references parent #{parent_num}, which is marked triage_only; upgrade parent #{parent_num} with an approved architecture design before committing code')
+				p_mode = TriageIssuePolicy.deferred_design_mode(self.__load_json_dict(p_files[0]))
+				if None is not p_mode:
+					raise ValueError(f'EXEC-5 ISSUE-FIRST-GATE: Child issue {url} references parent #{parent_num}, which is marked {p_mode}; upgrade parent #{parent_num} with an approved architecture design before committing code')
 		children = EvidenceWorkspace().find_tracked_child_issues(u_slug, u_num, project_root=proj_root, code_repo=self.__gate.root)
 		ParentChildCommitSpecification.verify_new_commit(url, u_num, children)
 	# @used-by :meth:`IssueWorkflowVerifier.__verify_tracked_evidence()`

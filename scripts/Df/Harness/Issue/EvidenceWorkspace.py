@@ -119,13 +119,16 @@ class EvidenceWorkspace:
 	# @used-by :meth:`EvidenceWorkspace.__update_single_turn_locked()`
 	@classmethod
 	def __update_turn_entry(cls, tdata: dict[str, Any], repo: str, issue_num: int, record: dict[str, Any], action: str | None, recorded_cid: str, recorded_plat: str) -> None:
+		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
 		issue_url = f'https://github.com/{repo}/issues/{issue_num}'
 		gh_issues = tdata.setdefault('github_issues', {})
 		prev = gh_issues.get(issue_url) if isinstance(gh_issues.get(issue_url), dict) else {}
 		act_name, actions, comment_ids = cls.__merge_entry_lists(prev, record, action)
 		state = record.get('state') or prev.get('state') or ('closed' if 'close' == action else 'open')
 		parent_num = record.get('parent_number') if isinstance(record.get('parent_number'), int) else prev.get('parent_number')
-		entry: dict[str, Any] = {'repo': repo, 'number': issue_num, 'url': issue_url, 'state': state, 'state_reason': record.get('state_reason') or prev.get('state_reason'), 'last_action': act_name, 'actions': actions, 'comment_ids': comment_ids}
+		# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+		mode = TriageIssuePolicy.resolve_turn_issue_mode(record, prev)
+		entry: dict[str, Any] = {'repo': repo, 'number': issue_num, 'url': issue_url, 'state': state, 'state_reason': record.get('state_reason') or prev.get('state_reason'), 'last_action': act_name, 'actions': actions, 'comment_ids': comment_ids, **({'mode': mode} if None is not mode else {})}
 		if recorded_cid:
 			entry['recorded_conversation_id'] = recorded_cid
 		if recorded_plat:

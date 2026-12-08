@@ -13,6 +13,7 @@ class IssueFirstEvaluator:
 	# @used-by :func:`agent_tools.issue_first_gate.evaluate_issue_first_events()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__check_pending_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.evaluate()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_05_issue_first_evaluator_serializes_production_write_count_and_locks_design_draft()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_issue_first_pretool_evaluator_bg_scanner_and_var_match()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_first_evaluator_inheritor_and_pretool()`
 	# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_child_create_against_already_closed_parent_still_fails()`
@@ -42,7 +43,8 @@ class IssueFirstEvaluator:
 			pstate = self.__effective_issue_state(st['repo_slug'], parent_num, pinfo, ev_idx, closed_set=st['closed_parents'])
 			if 'open' == pstate and (pinfo or {}).get('is_triage_only'):
 				slug = st['repo_slug']
-				self.__violations.append(f'EXEC-5 ISSUE-FIRST-GATE: Child issue https://github.com/{slug}/issues/{num} links to triage_only parent issue #{parent_num}; upgrade #{parent_num} with an approved architecture design before creating child subtasks or editing code.')
+				mode_lbl = str((pinfo or {}).get('deferred_mode') or 'triage_only')
+				self.__violations.append(f'EXEC-5 ISSUE-FIRST-GATE: Child issue https://github.com/{slug}/issues/{num} links to {mode_lbl} parent issue #{parent_num}; upgrade #{parent_num} with an approved architecture design before creating child subtasks or editing code.')
 			elif 'open' == pstate:
 				st['active_parents'][parent_num] = (step, sub_step)
 				if parent_num not in st['established_parents']:
@@ -74,7 +76,8 @@ class IssueFirstEvaluator:
 		st = self.__repos.get(key)
 		if None is st:
 			canon_slug = self.__known_repos.get(key, (slug, []))[0]
-			st = {'repo_slug': canon_slug, 'repo_root': repo_root or '', 'active_parents': dict(self.__seeded_parents.get(key) or {}), 'closed_parents': set(), 'established_parents': sorted(self.__seeded_parents.get(key) or ()), 'child_to_parent': dict(self.__seeded_children.get(key) or {}), 'unauthorized_write_steps': [], 'code_write_count': 0, 'issue_action_count': 0}
+			# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+			st = {'repo_slug': canon_slug, 'repo_root': repo_root or '', 'active_parents': dict(self.__seeded_parents.get(key) or {}), 'closed_parents': set(), 'established_parents': sorted(self.__seeded_parents.get(key) or ()), 'child_to_parent': dict(self.__seeded_children.get(key) or {}), 'unauthorized_write_steps': [], 'code_write_count': 0, 'production_write_count': 0, 'issue_action_count': 0}
 			self.__repos[key] = st
 		elif repo_root and (not st['repo_root']):
 			st['repo_root'] = repo_root
@@ -134,6 +137,9 @@ class IssueFirstEvaluator:
 			st['code_write_count'] += 1
 			rel_path = str(ev.get('rel_path') or Path(str(ev.get('path') or '')).name)
 			cls_name = str(ev.get('classification') or 'production')
+			# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+			if 'production' == cls_name:
+				st['production_write_count'] += 1
 			if not any((self.__is_established_before(est, step, sub_step) for est in st['active_parents'].values())):
 				st['unauthorized_write_steps'].append(step)
 				self.__violations.append(self.__format_write_violation(cls_name, rel_path, st['repo_slug'], step))
@@ -222,7 +228,9 @@ class IssueFirstEvaluator:
 				state = str(iss_obj.get('state') or data.get('state') or '').strip().lower()
 				pnum = cls.__extract_evidence_parent(data, iss_obj, slug, number)
 				# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-				r = {'number': int(number), 'state': state or None, 'parent_number': pnum, 'is_triage_only': TriageIssuePolicy.is_triage_only_record(iss_obj), 'path': str(ev_path)}
+				# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+				def_mode = TriageIssuePolicy.deferred_design_mode(iss_obj)
+				r = {'number': int(number), 'state': state or None, 'parent_number': pnum, 'is_triage_only': None is not def_mode, 'deferred_mode': def_mode, 'path': str(ev_path)}
 		return r
 	# 2026-11-28 "Evaluate Issue-First parent state chronologically and recognize PowerShell foreach": https://github.com/dmitry-ai/harness/issues/437
 	# @used-by :meth:`IssueFirstEvaluator.__collect_known_repos()`
@@ -289,12 +297,14 @@ class IssueFirstEvaluator:
 				if 'open' == self.__effective_issue_state(canon_slug, pnum, pinfo, -1) and (not (pinfo or {}).get('is_triage_only')):
 					self.__seeded_parents.setdefault(slug_key, {})[pnum] = (-1, None)
 					self.__seeded_children.setdefault(slug_key, {})[num] = pnum
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`IssueFirstEvaluator.evaluate()`
 	def __serialize_repos(self) -> dict[str, dict]:
-		return {key: {'repo_slug': st['repo_slug'], 'repo_root': st['repo_root'], 'active_parents': sorted(st['active_parents'].keys()), 'established_parents': list(st['established_parents']), 'closed_parents': sorted(st['closed_parents']), 'code_write_count': st['code_write_count'], 'issue_action_count': st['issue_action_count']} for key, st in sorted(self.__repos.items())}
+		return {key: {'repo_slug': st['repo_slug'], 'repo_root': st['repo_root'], 'active_parents': sorted(st['active_parents'].keys()), 'established_parents': list(st['established_parents']), 'closed_parents': sorted(st['closed_parents']), 'code_write_count': st['code_write_count'], 'production_write_count': st['production_write_count'], 'issue_action_count': st['issue_action_count']} for key, st in sorted(self.__repos.items())}
 	# @used-by :func:`agent_tools.issue_first_gate.evaluate_issue_first_events()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__check_pending_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.evaluate()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_05_issue_first_evaluator_serializes_production_write_count_and_locks_design_draft()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_issue_first_pretool_evaluator_bg_scanner_and_var_match()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_first_evaluator_inheritor_and_pretool()`
 	# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_child_create_against_already_closed_parent_still_fails()`

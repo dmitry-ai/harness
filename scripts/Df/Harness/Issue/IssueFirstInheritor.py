@@ -148,7 +148,8 @@ class IssueFirstInheritor:
 		r = False
 		if None is not data:
 			iss = data.get('issue') if isinstance(data.get('issue'), dict) else data
-			if isinstance(iss, dict) and 'open' == str(iss.get('state') or data.get('state') or '').strip().lower() and (not TriageIssuePolicy.is_triage_only_record(iss)):
+			# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+			if isinstance(iss, dict) and 'open' == str(iss.get('state') or data.get('state') or '').strip().lower() and (not TriageIssuePolicy.is_deferred_design_record(iss)):
 				pnum = cls.__evidence_parent_number(data, iss, slug, number)
 				r = True if None is pnum else 0 == depth and cls.__is_verified_open_parent(ev_dirs, slug, pnum, depth=1)
 		return r

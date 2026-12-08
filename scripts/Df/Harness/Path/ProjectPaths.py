@@ -553,6 +553,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_finding_scope`
 	# @used-by :mod:`test_arch_finding_supersession`
 	# @used-by :mod:`test_arch_pre_prepare_static_gate`
+	# @used-by :mod:`test_arch_readonly_and_design_draft`
 	# @used-by :mod:`test_arch_review_cli`
 	# @used-by :mod:`test_arch_rules_contract`
 	# @used-by :mod:`test_arch_spec_and_triggers`
@@ -980,6 +981,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_load_violation_receipt()`
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_check_turn_budget_gate()`
 	# @used-by :func:`Df.Harness.lib.journal.dfh_turns_dir()`
+	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.__turns_dir_for_root()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__turns_dir_for_root()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__check_df_issue_turn_intent()`

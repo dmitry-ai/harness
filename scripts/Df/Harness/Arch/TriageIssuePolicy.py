@@ -19,6 +19,7 @@ class TriageIssuePolicy:
 	__SAFE_KEY_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	__SOL_TITLE_RE = re.compile(r'(?i)(?:\u0441\u043f\u043e\u0441\u043e\u0431|\u043c\u0435\u0442\u043e\u0434|\u0443\u0441\u0442\u0440\u0430\u043d\u0435\u043d|solution|remediation|\u043f\u043b\u0430\u043d|\bplan\b|\bM-\d+\b|architecture|\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440)')
+	__STATUS_DESIGN_DRAFT_RE = re.compile(r'(?im)^(?:\s*(?:[-*+]\s+)?)?(?:\*\*|__)?status(?:\*\*|__)?\s*:\s*(?:\*\*|__|`)?design_draft(?:\*\*|__|`)?(?:\s|$)')
 	__STATUS_TRIAGE_RE = re.compile(r'(?im)^(?:\s*(?:[-*+]\s+)?)?(?:\*\*|__)?status(?:\*\*|__)?\s*:\s*(?:\*\*|__|`)?triage_only(?:\*\*|__|`)?(?:\s|$)')
 	# @used-by :meth:`TriageIssuePolicy.__strip_lines()`
 	@classmethod
@@ -34,16 +35,18 @@ class TriageIssuePolicy:
 					break
 			pos += 1
 		return pos
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`TriageIssuePolicy.is_design_draft_text()`
 	# @used-by :meth:`TriageIssuePolicy.is_triage_only_text()`
 	@classmethod
-	def __has_fenced_triage_mode(cls, text: str) -> bool:
+	def __has_fenced_mode(cls, text: str, expected: str) -> bool:
 		r = False
 		for m in cls.__JSON_FENCE_RE.finditer(text or ''):
 			try:
 				obj = json.loads(m.group(1))
 			except ValueError:
 				obj = None
-			if isinstance(obj, dict) and 'triage_only' == str(obj.get('Mode') or obj.get('mode') or '').strip().lower():
+			if isinstance(obj, dict) and expected == str(obj.get('Mode') or obj.get('mode') or '').strip().lower():
 				r = True
 				break
 		return r
@@ -161,21 +164,102 @@ class TriageIssuePolicy:
 				cands.append(rp.parents[3] / '\ua616/data/turns')
 			r = next((p for p in cands if p.is_dir()), None)
 		return r
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.verify_and_persist_parent_issue()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_04_design_draft_linter_proxy_evidence_and_issue_locks()`
 	@classmethod
 	def assert_design_ready(cls, issue_record: Mapping[str, Any] | None, *, repo: str='', number: int | None=None, require_design_ready: bool=False) -> None:
-		if require_design_ready and cls.is_triage_only_record(issue_record):
+		mode = cls.deferred_design_mode(issue_record) if require_design_ready else None
+		if None is not mode:
 			num_s = f'#{number}' if None is not number else '#?'
 			repo_s = f' in {repo}' if repo else ''
-			raise ValueError(f'EXEC-5 / TRIAGE_ONLY_LOCK: Parent issue {num_s}{repo_s} is marked triage_only; upgrade it with an approved ## Architecture (Software Design Patterns) design before creating child subtasks or writing code.')
+			code = 'TRIAGE_ONLY_LOCK' if 'triage_only' == mode else 'DESIGN_DRAFT_LOCK'
+			raise ValueError(f'EXEC-5 / {code}: Parent issue {num_s}{repo_s} is marked {mode}; upgrade it with an approved ## Architecture (Software Design Patterns) design before creating child subtasks or writing code.')
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`
+	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_evidence()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__parse_evidence_file()`
+	# @used-by :meth:`TriageIssuePolicy.assert_design_ready()`
+	# @used-by :meth:`TriageIssuePolicy.is_deferred_design_record()`
+	# @used-by :meth:`TriageIssuePolicy.resolve_turn_issue_mode()`
+	# @used-by :meth:`TriageIssuePolicy.validate_problem_mode()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_04_design_draft_linter_proxy_evidence_and_issue_locks()`
+	@classmethod
+	def deferred_design_mode(cls, record: Mapping[str, Any] | None) -> str | None:
+		if cls.is_triage_only_record(record):
+			r: str | None = 'triage_only'
+		elif cls.is_design_draft_record(record):
+			r = 'design_draft'
+		else:
+			r = None
+		return r
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_evidence()`
+	# @used-by :meth:`TriageIssuePolicy.validate_problem_mode()`
+	@staticmethod
+	def deferred_design_evidence_error(mode: str | None, url: str, *, allow_triage_only: bool=False, allow_design_draft: bool=False) -> str | None:
+		norm = str(mode or '').strip().lower()
+		if 'triage_only' == norm and (not allow_triage_only):
+			r: str | None = f'DOC-5 / TRIAGE_ONLY_NOT_FATIGUED: GitHub issue {url} is marked triage_only, which is permitted only on fatigued or compacted turns (compaction occurred or tool_step_count >= 80)'
+		elif 'design_draft' == norm and (not allow_design_draft):
+			r = f'DOC-5 / DESIGN_DRAFT_NOT_READONLY: GitHub issue {url} is marked design_draft, which is permitted only on verified zero-code-write turns'
+		else:
+			r = None
+		return r
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.check_arch_policy()`
+	@classmethod
+	def deferred_design_lint_error(cls, text: str, *, allow_triage_only: bool=False, allow_design_draft: bool=False) -> tuple[bool, dict[str, Any] | None]:
+		if cls.is_triage_only_text(text):
+			r: tuple[bool, dict[str, Any] | None] = (True, None if allow_triage_only else {'code': 'TRIAGE_ONLY_NOT_FATIGUED', 'message': 'Status: triage_only is permitted only on fatigued or compacted turns (compaction occurred or tool_step_count >= 80)'})
+		elif cls.is_design_draft_text(text):
+			r = (True, None if allow_design_draft else {'code': 'DESIGN_DRAFT_NOT_READONLY', 'message': 'Status: design_draft is permitted only on verified zero-code-write turns'})
+		else:
+			r = (False, None)
+		return r
+	# @used-by :meth:`TriageIssuePolicy.is_design_draft_record()`
+	# @used-by :meth:`TriageIssuePolicy.is_design_draft_text()`
 	# @used-by :meth:`TriageIssuePolicy.is_triage_only_record()`
 	# @used-by :meth:`TriageIssuePolicy.is_triage_only_text()`
 	@classmethod
 	def has_architecture_section(cls, text: str | None) -> bool:
 		clean = cls.__FENCE_RE.sub('', text or '')
 		return bool(cls.__ARCH_SPEC_HEAD_RE.search(clean))
-	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.run_verified_mutation()`
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__is_verified_open_parent()`
+	@classmethod
+	def is_deferred_design_record(cls, record: Mapping[str, Any] | None) -> bool:
+		return None is not cls.deferred_design_mode(record)
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`TriageIssuePolicy.deferred_design_mode()`
+	@classmethod
+	def is_design_draft_record(cls, record: Mapping[str, Any] | None) -> bool:
+		if not isinstance(record, Mapping):
+			r = False
+		else:
+			iss = record.get('issue') if isinstance(record.get('issue'), Mapping) else record
+			body = str(iss.get('body') or '')
+			if cls.has_architecture_section(body):
+				r = False
+			else:
+				mode_val = str(iss.get('mode') or iss.get('Mode') or record.get('mode') or record.get('Mode') or '').strip().lower()
+				r = 'design_draft' == mode_val or cls.is_design_draft_text(body)
+		return r
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__skip_m_subtask_bundle()`
+	# @used-by :meth:`TriageIssuePolicy.deferred_design_lint_error()`
+	# @used-by :meth:`TriageIssuePolicy.is_design_draft_record()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_04_design_draft_linter_proxy_evidence_and_issue_locks()`
+	@classmethod
+	def is_design_draft_text(cls, text: str | None) -> bool:
+		raw = text or ''
+		if 'design_draft' not in raw.lower() or cls.has_architecture_section(raw):
+			r = False
+		else:
+			clean = cls.__FENCE_RE.sub('', raw)
+			r = bool(cls.__STATUS_DESIGN_DRAFT_RE.search(clean)) or cls.__has_fenced_mode(raw, 'design_draft')
+		return r
+	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.workspace_issue_allowances()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_01_triage_policy_canonical_markers_upgrade_and_live_sidecar_fatigue()`
 	@classmethod
 	def is_fatigued_for_workspace(cls, root: Path | str | None, *, conversation_id: str | None=None, env: Mapping[str, str] | None=None) -> bool:
@@ -196,6 +280,7 @@ class TriageIssuePolicy:
 						r = True
 						break
 		return r
+	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.turn_lint_kwargs()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__allow_triage_only()`
 	# @used-by :meth:`TriageIssuePolicy.is_fatigued_for_workspace()`
 	# @used-by :meth:`TriageIssuePolicy.validate_problem_mode()`
@@ -205,12 +290,7 @@ class TriageIssuePolicy:
 		eff_key = str(turn_key or (turn_state.get('key') if isinstance(turn_state, Mapping) else '') or '').strip()
 		return cls.__is_fatigued_state_dict(turn_state, turn) or cls.__is_fatigued_sidecars(root, eff_key)
 	# @used-by :meth:`Df.Harness.Arch.RegressionGenealogySpecification.RegressionGenealogySpecification.__parse_open_defect_file()`
-	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`
-	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_evidence()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__parse_evidence_file()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__is_verified_open_parent()`
-	# @used-by :meth:`TriageIssuePolicy.assert_design_ready()`
-	# @used-by :meth:`TriageIssuePolicy.validate_problem_mode()`
+	# @used-by :meth:`TriageIssuePolicy.deferred_design_mode()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_01_triage_policy_canonical_markers_upgrade_and_live_sidecar_fatigue()`
 	@classmethod
@@ -227,8 +307,8 @@ class TriageIssuePolicy:
 				r = 'triage_only' == mode_val or cls.is_triage_only_text(body)
 		return r
 	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.__required_slots()`
-	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.check_arch_policy()`
 	# @used-by :meth:`TriageIssuePolicy.__is_pure_triage_h2_block()`
+	# @used-by :meth:`TriageIssuePolicy.deferred_design_lint_error()`
 	# @used-by :meth:`TriageIssuePolicy.is_triage_only_record()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_01_triage_policy_canonical_markers_upgrade_and_live_sidecar_fatigue()`
 	@classmethod
@@ -238,7 +318,17 @@ class TriageIssuePolicy:
 			r = False
 		else:
 			clean = cls.__FENCE_RE.sub('', raw)
-			r = bool(cls.__STATUS_TRIAGE_RE.search(clean)) or cls.__has_fenced_triage_mode(raw)
+			r = bool(cls.__STATUS_TRIAGE_RE.search(clean)) or cls.__has_fenced_mode(raw, 'triage_only')
+		return r
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__update_turn_entry()`
+	@classmethod
+	def resolve_turn_issue_mode(cls, record: Mapping[str, Any] | None, prev: Mapping[str, Any] | None=None) -> str | None:
+		if isinstance(record, Mapping) and 'issue' == record.get('kind'):
+			r = cls.deferred_design_mode(record)
+		else:
+			raw = prev.get('mode') if isinstance(prev, Mapping) else None
+			r = str(raw).strip().lower() if isinstance(raw, str) and raw.strip() else None
 		return r
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.classify_markdown()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
@@ -246,18 +336,20 @@ class TriageIssuePolicy:
 	def strip_triage_only_problem_blocks(cls, text: str | None) -> str:
 		raw = text or ''
 		return '\n'.join(cls.__strip_lines(raw.splitlines())) if 'triage_only' in raw.lower() else raw
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_problem_issue()`
 	@classmethod
-	def validate_problem_mode(cls, clean_url: str | None, canon_root: Path | None, state_obj: Mapping[str, Any] | None, *, mode: str | None=None) -> tuple[bool, bool]:
+	def validate_problem_mode(cls, clean_url: str | None, canon_root: Path | None, state_obj: Mapping[str, Any] | None, *, mode: str | None=None, conversation_id: str | None=None, env: Mapping[str, str] | None=None) -> dict[str, Any]:
+		from Df.Harness.Arch.ReadOnlyTurnSpecification import ReadOnlyTurnSpecification
 		from Df.Harness.lib.issue_turn import dfh_issue_evidence_files, dfh_load_issue_record
 		from Df.Harness.lib.shell import dfh_parse_issue_url
 		allow_triage = cls.is_fatigued_turn(canon_root, state_obj)
-		req_triage = 'triage_only' == str(mode or '').strip().lower()
-		iss_triage = False
+		allow_draft = ReadOnlyTurnSpecification.is_zero_code_writes_turn(canon_root, None, state_obj, conversation_id=conversation_id, env=env)
+		req_mode = str(mode or '').strip().lower() or None
 		parsed = dfh_parse_issue_url(clean_url) if clean_url else None
-		if None is not parsed:
-			rec = dfh_load_issue_record(dfh_issue_evidence_files(canon_root, parsed[0], parsed[1]))
-			iss_triage = cls.is_triage_only_record(rec)
-		if (req_triage or iss_triage) and (not allow_triage):
-			raise ValueError('DOC-5 / TRIAGE_ONLY_NOT_FATIGUED: "Mode": "triage_only" is permitted only on fatigued or compacted turns (compaction occurred or tool_step_count >= 80)')
-		return (allow_triage, req_triage or iss_triage)
+		iss_mode = cls.deferred_design_mode(dfh_load_issue_record(dfh_issue_evidence_files(canon_root, parsed[0], parsed[1]))) if None is not parsed else None
+		eff_mode = req_mode if req_mode in ('triage_only', 'design_draft') else iss_mode
+		err = cls.deferred_design_evidence_error(eff_mode, clean_url or '', allow_triage_only=allow_triage, allow_design_draft=allow_draft)
+		if None is not err:
+			raise ValueError(err)
+		return {'allow_triage_only': allow_triage, 'allow_design_draft': allow_draft, 'mode': eff_mode}

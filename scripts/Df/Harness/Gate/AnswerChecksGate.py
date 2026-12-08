@@ -20,7 +20,8 @@ class AnswerChecksGate:
 		if None is chk and None is not ctx.get('response'):
 			from Df.Harness.Arch.Evaluator import Evaluator
 			from agent_tools.arch.evaluator import evaluate_response_architecture
-			chk = evaluate_response_architecture(ctx.get('root'), ctx.get('turn'), ctx.get('response'), blocked_report=bool(ctx.get('blocked_report')), conversation_id=Evaluator.context_conversation_id(ctx.get('native'), ctx.get('value'), ctx.get('turn')))
+			# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+			chk = evaluate_response_architecture(ctx.get('root'), ctx.get('turn'), ctx.get('response'), blocked_report=bool(ctx.get('blocked_report')), conversation_id=Evaluator.context_conversation_id(ctx.get('native'), ctx.get('value'), ctx.get('turn')), turn_state=ctx.get('value'))
 			ctx['arch_chk'] = chk
 		return [] if (chk or {}).get('verified', True) else list((chk or {}).get('violations') or [])
 	# @used-by :meth:`AnswerChecksGate.run()`

@@ -263,10 +263,11 @@ class Builders:
 		return r
 	# 2026-11-28 "Reject invalid or foreign GitHub issues in problem-metadata builder and CLI": https://github.com/dmitry-ai/harness/issues/429
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Builders.build_problem()`
 	@staticmethod
-	def __validate_problem_issue(clean_url: str | None, *, project_root: str | Path | None, env: dict[str, str] | None, issue_spec: Any, mode: str | None=None) -> bool:
-		r = 'triage_only' == str(mode or '').strip().lower()
+	def __validate_problem_issue(clean_url: str | None, *, project_root: str | Path | None, env: dict[str, str] | None, issue_spec: Any, mode: str | None=None) -> str | None:
+		r = str(mode or '').strip().lower() or None
 		if None is not clean_url:
 			from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
 			from Df.Harness.Grounding.ProblemIssueSpecification import ProblemIssueSpecification
@@ -278,9 +279,10 @@ class Builders:
 				environ = dict(os.environ) if None is env else dict(env)
 				_, active_cid, _ = Builders.detect_env_platform(environ)
 				_, state_obj = Builders.__find_issue_state_pair(canon_root, active_cid)
-				allow_triage, r = TriageIssuePolicy.validate_problem_mode(clean_url, canon_root, state_obj, mode=mode)
+				pm = TriageIssuePolicy.validate_problem_mode(clean_url, canon_root, state_obj, mode=mode, conversation_id=active_cid, env=environ)
+				r = pm['mode']
 				reqs = list(state_obj.get('requests') or ()) if isinstance(state_obj, dict) else []
-				errs = ProblemIssueSpecification([{'issue': clean_url}], root=canon_root, turn_state=state_obj, requests=reqs, schema_mode='problem', strict_evidence=True, conversation_id=active_cid, allow_triage_only=allow_triage).validate()
+				errs = ProblemIssueSpecification([{'issue': clean_url, 'mode': r}], root=canon_root, turn_state=state_obj, requests=reqs, schema_mode='problem', strict_evidence=True, conversation_id=active_cid, allow_triage_only=pm['allow_triage_only'], allow_design_draft=pm['allow_design_draft']).validate()
 			if errs:
 				raise ValueError('; '.join(errs))
 		return r
@@ -317,11 +319,11 @@ class Builders:
 	@staticmethod
 	def build_problem(*, issue_url: str | None=None, project_root: str | Path | None=None, source_project_root: str | Path | None=None, allow_no_issue: bool=False, env: dict[str, str] | None=None, now: datetime | str | None=None, tz=None, issue_spec: Any=None, mode: str | None=None) -> dict[str, Any]:
 		clean_url = Builders.__normalize_problem_issue_url(issue_url, allow_no_issue=allow_no_issue)
-		is_triage = Builders.__validate_problem_issue(clean_url, project_root=project_root, env=env, issue_spec=issue_spec, mode=mode)
+		eff_mode = Builders.__validate_problem_issue(clean_url, project_root=project_root, env=env, issue_spec=issue_spec, mode=mode)
 		meta = Builders(project_root, env=env, now=now, tz=tz).build_github_issue(issue_url=clean_url or '')
 		meta['Issue'] = clean_url
-		if is_triage:
-			meta['Mode'] = 'triage_only'
+		if eff_mode in ('triage_only', 'design_draft'):
+			meta['Mode'] = eff_mode
 		return Builders.__insert_source_project(meta, project_root, source_project_root)
 	# @used-by :func:`agent_tools.meta.builders._collect_ag_issue_ctx()`
 	# @used-by :meth:`Builders.__collect_issue_env_ctx()`
@@ -345,6 +347,7 @@ class Builders:
 	# @used-by :func:`agent_tools.meta.builders._detect_env_platform()`
 	# @used-by :meth:`Builders.__validate_problem_issue()`
 	# @used-by :meth:`Builders.build_github_issue()`
+	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.is_zero_code_writes_for_workspace()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_fatigued_for_workspace()`
 	@staticmethod
 	def detect_env_platform(environ: dict[str, str]) -> tuple[str | None, str | None, int | None]:

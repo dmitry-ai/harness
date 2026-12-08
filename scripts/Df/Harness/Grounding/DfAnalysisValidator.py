@@ -37,6 +37,16 @@ class DfAnalysisValidator:
 		self.__requests = requests
 		self.__mode = mode
 		self.__turn_context = turn_context
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`DfAnalysisValidator.__check_issue_entries()`
+	def __allow_design_draft(self) -> bool:
+		tc = self.__turn_context if isinstance(self.__turn_context, dict) else {}
+		if 'allow_design_draft' in tc:
+			r = bool(tc['allow_design_draft'])
+		else:
+			from Df.Harness.Arch.ReadOnlyTurnSpecification import ReadOnlyTurnSpecification
+			r = ReadOnlyTurnSpecification.is_zero_code_writes_turn(tc.get('root'), tc.get('turn'), tc.get('turn_state'))
+		return r
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`DfAnalysisValidator.__check_issue_entries()`
 	# @used-by :meth:`DfAnalysisValidator.__dispatch_mode()`
@@ -56,7 +66,7 @@ class DfAnalysisValidator:
 	def __check_issue_entries(self, issue_entries: list[dict], schema_mode: str) -> list[str]:
 		tc = self.__turn_context if isinstance(self.__turn_context, dict) else {}
 		has_turn = bool(tc.get('turn') or tc.get('turn_state'))
-		return ProblemIssueSpecification(issue_entries, root=tc.get('root'), turn=tc.get('turn'), turn_state=tc.get('turn_state'), requests=self.__requests, schema_mode=schema_mode, native=tc.get('native'), check_completeness=has_turn, blocked_report=bool(tc.get('blocked_report', False)), allow_triage_only=self.__allow_triage_only()).validate()
+		return ProblemIssueSpecification(issue_entries, root=tc.get('root'), turn=tc.get('turn'), turn_state=tc.get('turn_state'), requests=self.__requests, schema_mode=schema_mode, native=tc.get('native'), check_completeness=has_turn, blocked_report=bool(tc.get('blocked_report', False)), allow_triage_only=self.__allow_triage_only(), allow_design_draft=self.__allow_design_draft()).validate()
 	# @used-by :meth:`DfAnalysisValidator.__check_item_group()`
 	@staticmethod
 	def __check_item_fields(label: str, body: str, *, require_link: bool, kind: str) -> list[str]:
