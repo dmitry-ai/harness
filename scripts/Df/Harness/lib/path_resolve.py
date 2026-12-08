@@ -141,6 +141,8 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.resolve()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_hook_emergency_and_path_tail()`
+# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_03_git_exe_roundtrips_special_chars_with_real_git_and_shells()`
+# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_04_paths_json_resolves_pwsh_and_candidates()`
 # @used-by :meth:`test_nested_workspace_tracking.NestedWorkspaceTrackingTests.test_01_nested_registered_project_under_marker_bearing_ancestor_without_overrides()`
 # @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 # @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_01_nested_registered_workspace_under_marker_bearing_ancestor_is_not_hijacked()`
@@ -311,6 +313,8 @@ def dfh_store_value(name: str, *, registry: Any=None) -> Any:
 # @used-by :func:`agent_tools.path_registry.tool_list()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__normalize_arg_token()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_git_from_path()`
+# @used-by :meth:`Df.Harness.Git.WorktreeLockFinder.WorktreeLockFinder.__resolve_pwsh()`
+# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_04_paths_json_resolves_pwsh_and_candidates()`
 def dfh_tool_list(name: str, *, project_root: str | Path | None=None, registry: Any=None) -> list[str]:
 	val = dfh_tool_value(name, project_root=project_root, registry=registry)
 	if isinstance(val, list):
@@ -322,7 +326,9 @@ def dfh_tool_list(name: str, *, project_root: str | Path | None=None, registry: 
 	return r
 # @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_effective_git_hooks_dir()`
 # @used-by :func:`agent_tools.path_registry.tool_path()`
-# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_git_from_path()`
+# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__excluded_shim_dirs()`
+# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_03_git_exe_roundtrips_special_chars_with_real_git_and_shells()`
+# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_04_paths_json_resolves_pwsh_and_candidates()`
 def dfh_tool_path(name: str, *, project_root: str | Path | None=None, registry: Any=None) -> Path:
 	val = dfh_tool_value(name, project_root=project_root, registry=registry)
 	if not isinstance(val, str):
