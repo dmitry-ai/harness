@@ -165,7 +165,6 @@ class Regex(O):
 	# @used-by :func:`Df.Harness.lib.text_sections.dfh_part_at()`
 	# @used-by :func:`Df.Harness.lib.text_sections.dfh_scope_blocks()`
 	# @used-by :func:`Df.Harness.lib.trace_common.dfh_local_uri_to_path()`
-	# @used-by :func:`Df.Harness.lib.uri.dfh_local_uri_to_path()`
 	# @used-by :func:`Df.Qa.lib.validation.check.df_is_email()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.QuantityMatcher.QuantityMatcher.__collect_unit_cands()`
 	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.__parse_raw_answers()`
@@ -192,6 +191,7 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__strip_lines()`
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__extract_m_sections()`
 	# @used-by :meth:`Df.Harness.Arch.VerdictDecoder.VerdictDecoder.strip_fence_if_present()`
+	# @used-by :meth:`Df.Harness.Codec.PathUriCodec.PathUriCodec.normalize_host_path()`
 	# @used-by :meth:`Df.Harness.Experiment.CallChainParser.CallChainParser.__tokenize()`
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__matched_tools()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.__check_header_placement()`
@@ -206,7 +206,6 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Gate.RulesManifest.RulesManifest.parse_frontmatter()`
 	# @used-by :meth:`Df.Harness.Gate.SendMessageGate.SendMessageGate.__is_duplicate_verdict_payload()`
 	# @used-by :meth:`Df.Harness.Git.BlobSizeValidator.BlobSizeValidator.__collect_push_revs()`
-	# @used-by :meth:`Df.Harness.Git.HostPathNormalizer.HostPathNormalizer.normalize()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_technical_spans()`
 	# @used-by :meth:`Df.Harness.Grounding.CliOutputJsonParser.CliOutputJsonParser.__truncated_top_level_failure()`
 	# @used-by :meth:`Df.Harness.Grounding.ContinuationBlockerSpecification.ContinuationBlockerSpecification.active_blocker_text()`

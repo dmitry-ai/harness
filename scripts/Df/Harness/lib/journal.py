@@ -1,15 +1,17 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
-import re
+from Df.Harness.Codec.PathUriCodec import PathUriCodec
 # 2026-11-26 "Create Df/Harness library for shared Harness helpers": https://github.com/dmitry-ai/harness/issues/379
+# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
 # Strip `file:///` scheme prefixes before Windows drive paths and trim trailing whitespace.
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_evaluate_prepared_match()`
 # @used-by :func:`check_stop_gate._strip_local_file_scheme()`
 # @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_cli_journal_and_project_helpers()`
 # @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_hook_and_transcript_callers_delegate_to_df_harness()`
+# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_strip_local_file_scheme_and_journal_delegation()`
 def dfh_strip_local_file_scheme(text: str) -> str:
-	return re.sub('file:///+(?=[A-Za-z]:/)', '', text or '', flags=re.IGNORECASE).rstrip('\r\n ')
+	return PathUriCodec.strip_local_file_scheme(text)
 # Resolve the canonical turns state directory for a Harness workspace root.
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_resolve_pre_invocation_target()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_routed_pre_invocation_root()`

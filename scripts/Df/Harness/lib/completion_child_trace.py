@@ -1,12 +1,13 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from Df.Harness.Codec.PathUriCodec import PathUriCodec
 from Df.Harness.lib.trace_common import dfh_parse_tool_args, dfh_read_jsonl_objects
 from Df.Harness.lib.trace_effects import dfh_init_turn_accumulator, dfh_merge_turn_accumulators, dfh_record_normalized_tool_effects
 import json
-import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # @used-by :func:`_process_tool_calls_row()`
+# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_iter_step_output_paths_and_trace_consumers()`
 def _collect_following_outputs(rows: list, pos: int, step_idx: int, seg: dict) -> list[str]:
 	outs: list[str] = []
 	for cand in rows[pos + 1:]:
@@ -18,8 +19,9 @@ def _collect_following_outputs(rows: list, pos: int, step_idx: int, seg: dict) -
 			c_str = str(cand.get('content'))
 			# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 			outs.append(c_str)
-			for m_out in re.finditer('file:///+([A-Za-z]:/[^\\s"\\\'<>`]+?/\\.system_generated/steps/\\d+/output\\.txt)', c_str):
-				seg['file_reads'].append((step_idx, m_out.group(1).replace('\\', '/')))
+			# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
+			for step_path in PathUriCodec.iter_step_output_paths(c_str):
+				seg['file_reads'].append((step_idx, step_path))
 	return outs
 # @used-by :func:`_process_response_item_row()`
 def _handle_child_call_item(root_p: Path, step_idx: int, pay: dict, seg: dict, pending_tdd: dict, pending_issue: dict) -> None:
@@ -97,6 +99,7 @@ def _record_child_step_ts(row: dict, step_idx: int, seg: dict) -> None:
 # @used-by :func:`Df.Harness.lib.completion_commands._load_check_context()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_child_trace_and_turn_routing()`
+# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_iter_step_output_paths_and_trace_consumers()`
 # @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
 def dfh_scan_child_trace_turn(root_p: Path, eff_conv: str, native: dict) -> dict:
 	if native.get('turns'):

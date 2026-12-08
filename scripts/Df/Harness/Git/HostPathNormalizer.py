@@ -1,10 +1,12 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
-import re
-_CYGDRIVE_RE = re.compile(r'^/(?:cygdrive|mnt)/([a-zA-Z])(?:/(.*))?$')
+from Df.Harness.Codec.PathUriCodec import PathUriCodec
+# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
+_CYGDRIVE_RE = PathUriCodec.CYGDRIVE_RE
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class HostPathNormalizer:
+	# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_prepare_worktrees_base_dir()`
 	# @used-by :func:`agent_tools.shell_audit.normalize_host_path()`
 	# @used-by :meth:`Df.Harness.Git.CredentialLockCleaner.CredentialLockCleaner.__collect_candidates()`
@@ -24,8 +26,10 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_code_write_event()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
+	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_host_path_normalizer_and_ntfs_whitespace()`
 	def __init__(self, value: str | Path) -> None:
-		self.__raw = str(value).strip()
+		self.__raw = value
+	# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_prepare_worktrees_base_dir()`
 	# @used-by :func:`agent_tools.shell_audit.normalize_host_path()`
 	# @used-by :meth:`Df.Harness.Git.CredentialLockCleaner.CredentialLockCleaner.__collect_candidates()`
@@ -45,12 +49,6 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_code_write_event()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
+	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_host_path_normalizer_and_ntfs_whitespace()`
 	def normalize(self) -> Path:
-		m = _CYGDRIVE_RE.match(self.__raw.replace('\\', '/'))
-		if not m:
-			r = Path(self.__raw)
-		else:
-			drive = m.group(1).upper()
-			rest = m.group(2) or ''
-			r = Path(f'{drive}:/{rest}')
-		return r
+		return PathUriCodec.normalize_host_path(self.__raw)

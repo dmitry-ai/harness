@@ -102,7 +102,8 @@ class CoreAndHarnessCodecsTests(unittest.TestCase):
 		core_files = sorted(core_dir.glob('*.py'))
 		harness_files = sorted(harness_dir.glob('*.py'))
 		self.assertEqual(['FileUriCodec.py', 'HtmlCodec.py'], [p.name for p in core_files])
-		self.assertEqual(['MarkdownLinkCodec.py', 'ShellArgCodec.py'], [p.name for p in harness_files])
+		# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
+		self.assertEqual(['MarkdownLinkCodec.py', 'PathUriCodec.py', 'ShellArgCodec.py'], [p.name for p in harness_files])
 		stdlib = set(sys.stdlib_module_names) | {'__future__'}
 		for py_file in core_files:
 			for mod in self.__imported_modules(py_file):

@@ -484,7 +484,6 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.runtime_cache._file_stat_key()`
 	# @used-by :func:`Df.Harness.lib.runtime_validate.dfh_expand_path()`
 	# @used-by :func:`Df.Harness.lib.trace_common.dfh_local_uri_to_path()`
-	# @used-by :func:`Df.Harness.lib.uri.dfh_local_uri_to_path()`
 	# @used-by :func:`check_pre_invocation._ensure_scripts_on_path()`
 	# @used-by :func:`check_stop_gate._ensure_scripts_on_path()`
 	# @used-by :func:`conftest.configure_test_environment()`
@@ -742,6 +741,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_path_cache_and_diff_cov_perf`
 	# @used-by :mod:`test_path_registry_perf`
 	# @used-by :mod:`test_path_registry`
+	# @used-by :mod:`test_path_uri_codec`
 	# @used-by :mod:`test_perf_improvement_skill_contract`
 	# @used-by :mod:`test_perf_profile_tests`
 	# @used-by :mod:`test_perf_sqlite_and_hook_telemetry`

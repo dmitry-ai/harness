@@ -1,6 +1,7 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from Df.Harness.Codec.PathUriCodec import PathUriCodec
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
 from Df.Harness.lib.shadow_hooks import SHADOW_JOURNAL_IDENTITY_HOOK
@@ -429,7 +430,9 @@ def dfh_step_file(side_dir: Path, step: int, *, directory: Path | None=None) -> 
 		eff_dir = Path(directory) if None is not directory else side_p.parent
 		r = side_p / dfh_journal_bucket_name(step) / f'{step}.md' if 3 <= dfh_detect_journal_version(eff_dir) else side_p / f'{step}.md'
 	return r
+# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
 # @used-by :func:`dfh_norm_journal_text()`
+# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_strip_local_file_scheme_and_journal_delegation()`
 # @used-by :mod:`agent_tools.completion`
 def dfh_strip_local_file_scheme(text: str) -> str:
-	return re.sub('file:///+(?=[A-Za-z]:/)', '', text or '', flags=re.IGNORECASE).rstrip('\r\n ')
+	return PathUriCodec.strip_local_file_scheme(text)

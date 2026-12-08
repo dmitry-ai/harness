@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+from Df.Harness.Codec.PathUriCodec import PathUriCodec
 from Df.Harness.lib.ag_inputs import dfh_antigravity_paths, dfh_conversation_db_path, dfh_extract_subagent_uuids, dfh_native_inputs, dfh_request_scope, dfh_transcript_path, dfh_workspace_context
 from Df.Harness.lib.ag_wire import dfh_configuration
 from Df.Harness.lib.clarifications_ops import dfh_build_segment_metadata, dfh_merge_segment_metadata
@@ -189,11 +190,12 @@ class TurnScanner:
 		cev = dfh_record_normalized_tool_effects(self.__root_p, step_idx, cname, raw_args, args_text, seg, track_turn_steps=True, cmd_outputs=matched, shell_violations_fn=self.__ops.get('shell_violations_fn'))
 		if cev and cev.get('outcome', {}).get('background_task_id') and 'bg_tdd_index' in seg:
 			seg['bg_tdd_index'][cev['outcome']['background_task_id']] = cev
+	# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
 	# @used-by :meth:`TurnScanner.__collect_outputs()`
 	def __record_step_output_reads(self, c_str: str, step_idx, file_reads) -> None:
 		if None is not file_reads and None is not step_idx:
-			for m_step_out in re.finditer('file:///+([A-Za-z]:/[^\\s"\\\'<>`]+?/\\.system_generated/steps/\\d+/output\\.txt)', c_str):
-				file_reads.append((step_idx, m_step_out.group(1).replace('\\', '/')))
+			for step_path in PathUriCodec.iter_step_output_paths(c_str):
+				file_reads.append((step_idx, step_path))
 	# @used-by :meth:`TurnScanner.__resolve_subagent_child()`
 	def __record_subagent_calls(self, child_cid: str, c_rows: list, anchor_step: int, seg: dict) -> tuple:
 		sub_bg: dict[str, dict] = {}

@@ -208,6 +208,7 @@ class ShellSegmenter:
 	# @used-by :meth:`test_df_proposal.ProposalTransformTests.test_reordering_moves_child_references_and_keeps_prose()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_13_runtime_import_does_not_prepend_shim_dir_to_path()`
 	# @used-by :meth:`test_onboarding.InitializationTests.test_concurrent_numbers_and_same_job_are_exclusive()`
+	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_layering_and_import_lightness()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_git_experiment_doc5_timesheet_and_shadow_consumers()`
 	# @used-by :meth:`test_tdd_rules_contract.TddRulesAndDocumentationContractTests.test_failfast_defaults_and_schedule_prohibition_contract()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`

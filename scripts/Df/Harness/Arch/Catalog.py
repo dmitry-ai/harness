@@ -114,6 +114,7 @@ class Catalog:
 	# @used-by :meth:`Df.Harness.Xref.Python.Model.Model.add_import_node()`
 	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.__imported_modules()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_catalog_and_spec_validator_resolve_patterns_and_idiom_exceptions()`
+	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.__imported_modules()`
 	@classmethod
 	def names(cls, *, catalog: dict | None=None) -> set[str]:
 		cat = cls.load() if None is catalog else catalog

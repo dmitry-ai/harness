@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 from urllib.parse import unquote, urldefrag, urlsplit
+from Df.Core.Codec.FileUriCodec import FileUriCodec
 from Df.Harness.Research.HtmlReferences import HtmlReferences
 from Df.Harness.Research.MarkdownHeadingParser import MarkdownHeadingParser
 from Df.Harness.lib.markdown import dfh_markdown_it_parser
@@ -14,6 +15,7 @@ class LinkAuditor:
 	# @used-by :func:`agent_tools.links.validate_file()`
 	# @used-by :meth:`Df.Harness.Git.CommitVerifier.CommitVerifier.__check_markdown()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_link_auditor_and_observation_bundle_scanner()`
+	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_link_auditor_delegates_to_file_uri_codec()`
 	def __init__(self, file_path: Path, **options) -> None:
 		self.__file_path = Path(file_path)
 		self.__options = options
@@ -83,12 +85,8 @@ class LinkAuditor:
 		if (parsed.scheme and 'file' != parsed.scheme and (not win_path)) or href.startswith('#'):
 			r: tuple[str | None, str] = (None, '')
 		else:
-			path_text = unquote(urldefrag(href)[0] if win_path else parsed.path)
-			if 'file' == parsed.scheme:
-				if parsed.netloc and 'localhost' != parsed.netloc:
-					path_text = parsed.netloc + path_text if re.fullmatch('[A-Za-z]:', parsed.netloc) else f'//{parsed.netloc}{path_text}'
-				if re.match('^/[A-Za-z]:/', path_text):
-					path_text = path_text[1:]
+			# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
+			path_text = FileUriCodec.decode_file_uri(href) if 'file' == parsed.scheme else unquote(urldefrag(href)[0] if win_path else parsed.path)
 			r = (path_text or None, unquote(parsed.fragment))
 		return r
 	# @used-by :meth:`LinkAuditor.validate_file()`
@@ -135,13 +133,15 @@ class LinkAuditor:
 	# @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_chat_reply_link_issues_allows_unencoded_file_uri_and_rejects_encoded()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cross_wave.DfHarnessS11Wave2CCrossWaveTests.test_link_audit_accepts_wave2c_call_sites_and_guarded_cdp_class_seam()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
+	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_link_auditor_delegates_to_file_uri_codec()`
 	# @used-by :mod:`agent_tools.links`
 	@classmethod
 	def readable_link_issues(cls, content: str, *, allow_unencoded_file_uri: bool=False) -> list[str]:
 		errors: list[str] = []
 		for target in cls.__collect_authored_targets(content):
 			if allow_unencoded_file_uri and target.lower().startswith('file:///') and ('%' not in target):
-				target_check = re.sub('^file:///+(?=[A-Za-z]:/)', '', target, flags=re.IGNORECASE)
+				# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
+				target_check = FileUriCodec.strip_local_file_scheme_prefix(target)
 				if dfh_readable_reference(target_check) == target_check:
 					continue
 			readable = dfh_readable_reference(target)
@@ -183,6 +183,7 @@ class LinkAuditor:
 	# @used-by :func:`agent_tools.links.validate_file()`
 	# @used-by :meth:`Df.Harness.Git.CommitVerifier.CommitVerifier.__check_markdown()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_link_auditor_and_observation_bundle_scanner()`
+	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_link_auditor_delegates_to_file_uri_codec()`
 	def validate_file(self) -> list[str]:
 		file_path = self.__file_path
 		try:
