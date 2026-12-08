@@ -9,6 +9,7 @@ class PreInvocationGate:
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
 	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
+	# @used-by :meth:`test_hook_payload_contracts.HookPayloadContractsTests.test_02_pre_invocation_input_and_output_contract()`
 	def __init__(self, payload: dict, *, backend_override: Path | None=None, settings_fn=None, begin_fn=None) -> None:
 		self.__payload = payload
 		self.__backend_override = backend_override
@@ -51,6 +52,7 @@ class PreInvocationGate:
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
 	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
+	# @used-by :meth:`test_hook_payload_contracts.HookPayloadContractsTests.test_02_pre_invocation_input_and_output_contract()`
 	def run(self) -> dict:
 		err_out, ctx = self.__resolve_invocation()
 		if None is not err_out:

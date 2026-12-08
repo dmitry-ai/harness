@@ -132,6 +132,7 @@ def dfh_is_scratch_draft_file(norm_p: str) -> bool:
 # @used-by :meth:`test_shadow_replay_m3.ShadowReplayM3Tests.test_exec2_rules_and_readme_document_shadow_replay_gate()`
 # @used-by :meth:`test_snapshot_latency_and_delegation_policy.SnapshotLatencyAndDelegationPolicyTests.test_delegation_rule_and_worktree_doc_codify_multi_track_policy_and_pass_audits()`
 # @used-by :meth:`test_tdd_rules_contract.TddRulesAndDocumentationContractTests.test_rules_and_docs_codify_tdd_contract_and_pass_lint_checks()`
+# @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_04_arch_protocol_documents_ast_manifest_and_forbids_manual_code4()`
 # @used-by :meth:`test_worktree_flow.WorktreeFlowTests.test_exec5_documents_worktree_and_landing_only_host_mutations()`
 def dfh_markdown_slop_issues(content: str) -> list[str]:
 	from Df.Harness.lib.hook_runtime_ops import dfh_scan_doc4_sentence_issues

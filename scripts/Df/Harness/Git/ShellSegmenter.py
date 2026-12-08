@@ -23,6 +23,8 @@ class ShellSegmenter:
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_norm_quote_text()`
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_quote_segments_present()`
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_resolve_local_href()`
+	# @used-by :func:`Df.Harness.lib.hook_budget_ops._top_level_violation()`
+	# @used-by :func:`Df.Harness.lib.hook_budget_ops.dfh_parse_importtime()`
 	# @used-by :func:`Df.Harness.lib.hook_runtime_ops.dfh_scan_doc4_sentence_issues()`
 	# @used-by :func:`Df.Harness.lib.hook_subagent_ops._process_row_message()`
 	# @used-by :func:`Df.Harness.lib.issue.dfh_build_create_payload()`
@@ -76,8 +78,6 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__extract_gh_method()`
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__matcher_candidates()`
-	# @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.__top_level_violation()`
-	# @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.parse_importtime()`
 	# @used-by :meth:`Df.Harness.Gate.LiteModeAuthorizationSpecification.LiteModeAuthorizationSpecification.__is_auth_question()`
 	# @used-by :meth:`Df.Harness.Gate.LiteModeAuthorizationSpecification.LiteModeAuthorizationSpecification.__is_diagnostic_question()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__collect_defined_globals()`

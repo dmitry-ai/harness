@@ -8,6 +8,7 @@ class MarkdownSlopGate:
 	# @used-by :func:`check_markdown_slop._evaluate_payload()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_markdown_slop()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_hook_subsystem_classes()`
+	# @used-by :meth:`test_hook_payload_contracts.HookPayloadContractsTests.test_03_pre_tool_use_and_stop_gate_envelopes_and_synthetic_ban()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_08_markdown_slop_gate_and_rules_failfast_policy_enforcement()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_markdown_slop_gate_ratchets_legacy_edits_blocks_new_blocks_and_handles_cwd_and_mismatch()`
@@ -40,6 +41,7 @@ class MarkdownSlopGate:
 	# @used-by :func:`check_markdown_slop._evaluate_payload()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_markdown_slop()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_hook_subsystem_classes()`
+	# @used-by :meth:`test_hook_payload_contracts.HookPayloadContractsTests.test_03_pre_tool_use_and_stop_gate_envelopes_and_synthetic_ban()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_08_markdown_slop_gate_and_rules_failfast_policy_enforcement()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_markdown_slop_gate_ratchets_legacy_edits_blocks_new_blocks_and_handles_cwd_and_mismatch()`

@@ -96,15 +96,16 @@ class Catalog:
 				r = hit
 				break
 		return r
+	# @used-by :func:`Df.Harness.lib.code_size_ops._extract_top_imports()`
+	# @used-by :func:`Df.Harness.lib.code_size_ops._is_override_import()`
+	# @used-by :func:`Df.Harness.lib.hook_budget_ops._extract_import_targets()`
 	# @used-by :func:`agent_tools.arch.catalog.catalog_pattern_names()`
 	# @used-by :func:`test_df_harness_s11_wave2e_arch._arch_backward_imports()`
 	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.__visit_import_node()`
 	# @used-by :meth:`Df.Harness.Arch.StructureVisitor.StructureVisitor.visit_Import()`
-	# @used-by :meth:`Df.Harness.Gate.CodeSizeAnalyzer.CodeSizeAnalyzer.__is_override_import()`
 	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanSpecification.CommandRegexBanSpecification.__collect_re_aliases()`
 	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanSpecification.CommandRegexBanSpecification.__find_shlex_imports()`
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__scan_embedded_in_tree()`
-	# @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.__extract_import_targets()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__collect_defined_globals()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__has_wildcard_import()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneChecker.SubprocessHygieneChecker.__collect_subprocess_bindings()`

@@ -183,6 +183,8 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__record_ancestor_slice()`
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__finalize_selection()`
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__parse_field_line()`
+	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__step_md_unit()`
+	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__update_fence()`
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__update_heading_stack()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__find_h2_block_end()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__is_pure_triage_h2_block()`
@@ -307,9 +309,9 @@ class Regex(O):
 	# Return True iff the subject matches the pattern without error.
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Text/Regex.php#L63-L67
 	# @used-by :func:`Df.Core.lib.text.regex.df_preg_test()`
-	# @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.__collect_child_blocks()`
-	# @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.__iter_exec_nodes()`
-	# @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.__stmt_header_calls()`
+	# @used-by :func:`Df.Harness.lib.hook_budget_ops._collect_child_blocks()`
+	# @used-by :func:`Df.Harness.lib.hook_budget_ops._iter_exec_nodes()`
+	# @used-by :func:`Df.Harness.lib.hook_budget_ops._stmt_header_calls()`
 	# @used-by :meth:`Regex.matchInt()`
 	def test(self) -> bool:
 		return dfc(self, lambda: None is not self.match() and False is not self.match())

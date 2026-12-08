@@ -198,6 +198,7 @@ def dfh_summary_primary_status(conversations_db: Path, conversation_id: str) -> 
 # @used-by :func:`check_pre_invocation._terminate_error()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.__resolve_ag_context()`
+# @used-by :meth:`test_hook_payload_contracts.HookPayloadContractsTests.test_02_pre_invocation_input_and_output_contract()`
 def dfh_terminate_error(message: str) -> dict:
 	return {'injectSteps': [{'errorMessage': {'userMessage': f'Harness PreInvocation turn-begin blocked: {message}'}}], 'terminationBehavior': 'terminate'}
 # @used-by :func:`check_pre_invocation._turn_step_already_covered()`

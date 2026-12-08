@@ -684,6 +684,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_heading_numbering`
 	# @used-by :mod:`test_hook_consolidation_and_scratch_fastpath`
 	# @used-by :mod:`test_hook_lazy_imports`
+	# @used-by :mod:`test_hook_payload_contracts`
 	# @used-by :mod:`test_hook_runner_e2e_budget`
 	# @used-by :mod:`test_hook_runner_watchdog`
 	# @used-by :mod:`test_hook_startup_and_manifest_specs`
@@ -803,6 +804,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_text_browser`
 	# @used-by :mod:`test_text_diagnostics`
 	# @used-by :mod:`test_text_native_binding`
+	# @used-by :mod:`test_tier0_code_budget_and_ast_manifest`
 	# @used-by :mod:`test_tier0_symbol_contract_verifier`
 	# @used-by :mod:`test_tracked_workspace_specification`
 	# @used-by :mod:`test_triage_split_and_regression_genealogy`

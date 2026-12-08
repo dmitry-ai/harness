@@ -7,7 +7,8 @@ class SpecValidator:
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	__ATX_RE = re.compile(r'^(#{1,6})\s+(.+?)\s*$')
 	__BACKTICK_RE = re.compile(r'`([^`\r\n]+)`')
-	__FENCE_RE = re.compile(r'```[\s\S]*?```')
+	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
+	__FENCE_LINE_RE = re.compile(r'^\s*(`{3,}|~{3,})')
 	__FIELD_LINE_RE = re.compile(r'^\s*(?:[-*+]|\d+[.)])?\s*(?:\*\*|__)?([A-Za-z_ \u0400-\u04ff]+?)(?:\*\*|__)?\s*[:\u2014]\s*(?:\*\*|__)?\s*(.+?)\s*$')
 	__IDENT_RE = re.compile(r'\b[A-Za-z_][A-Za-z0-9_./-]*\b')
 	__INLINE_CAT_RE = re.compile(r'\(\s*`?(Creational|Structural|Behavioral|Concurrency|Architectural)`?\s*\)', re.I)
@@ -78,6 +79,69 @@ class SpecValidator:
 				if None is not pname and pname not in patterns:
 					patterns.append(pname)
 		return (patterns, idioms)
+	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
+	# @used-by :meth:`SpecValidator.selected_spec_markdown()`
+	@staticmethod
+	def __collect_md_units(markdown_text: str) -> list[dict]:
+		units: list[dict] = []
+		stack: list[tuple[int, str]] = []
+		sec_state, in_fence, f_mark, sec_id = ('neutral', False, '', 0)
+		cur: dict | None = None
+		for line in (markdown_text or '').splitlines():
+			in_fence, f_mark, is_f = SpecValidator.__update_fence(line.strip(), in_fence, f_mark)
+			if is_f or in_fence:
+				cur = SpecValidator.__append_unit_line(units, cur, line, sec_state, 'framing', sec_id)
+			else:
+				cur, sec_state, sec_id = SpecValidator.__step_md_unit(units, cur, line, stack, sec_state, sec_id)
+		return units
+	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
+	# @used-by :meth:`SpecValidator.__collect_md_units()`
+	# @used-by :meth:`SpecValidator.__step_md_unit()`
+	@staticmethod
+	def __append_unit_line(units: list[dict], cur: dict | None, line: str, sec_state: str, kind: str, sec_id: int) -> dict:
+		if None is cur or cur['kind'] != kind or cur['sec_state'] != sec_state or cur['sec_id'] != sec_id:
+			cur = {'kind': kind, 'sec_state': sec_state, 'block_state': sec_state, 'sec_id': sec_id, 'lines': [line]}
+			units.append(cur)
+		else:
+			cur['lines'].append(line)
+		return cur
+	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
+	# @used-by :meth:`SpecValidator.__collect_md_units()`
+	@staticmethod
+	def __step_md_unit(units: list[dict], cur: dict | None, line: str, stack: list[tuple[int, str]], sec_state: str, sec_id: int) -> tuple[dict | None, str, int]:
+		if line.strip().startswith('#'):
+			sec_state = SpecValidator.__update_heading_stack(stack, line)
+			sec_id += 1
+			units.append({'kind': 'heading', 'sec_state': sec_state, 'block_state': sec_state, 'sec_id': sec_id, 'lines': [line]})
+			r: tuple[dict | None, str, int] = (None, sec_state, sec_id)
+		else:
+			key, val = SpecValidator.__parse_field_line(line)
+			if key in ('pattern', 'idiom_exception'):
+				cur = {'kind': 'spec', 'sec_state': sec_state, 'block_state': sec_state, 'sec_id': sec_id, 'lines': [line]}
+				units.append(cur)
+			elif None is not cur and 'spec' == cur['kind']:
+				cur['lines'].append(line)
+				st = str(val or '').strip().strip('`*') if 'status' == key else ''
+				cur['block_state'] = 'selected' if st and SpecValidator.__STATUS_SEL_RE.match(st) else ('rejected' if st and SpecValidator.__STATUS_REJ_RE.match(st) else cur['block_state'])
+			else:
+				cur = SpecValidator.__append_unit_line(units, cur, line, sec_state, 'framing', sec_id)
+			r = (cur, sec_state, sec_id)
+		return r
+	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
+	# @used-by :meth:`SpecValidator.__collect_md_units()`
+	# @used-by :meth:`SpecValidator.extract_specs()`
+	@staticmethod
+	def __update_fence(stripped: str, in_fence: bool, marker: str) -> tuple[bool, str, bool]:
+		m = SpecValidator.__FENCE_LINE_RE.match(stripped)
+		if None is m:
+			r = (in_fence, marker, False)
+		elif not in_fence:
+			r = (True, m.group(1)[0], True)
+		elif stripped.startswith(marker * 3):
+			r = (False, '', True)
+		else:
+			r = (in_fence, marker, True)
+		return r
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# @used-by :meth:`SpecValidator.extract_specs()`
 	@staticmethod
@@ -100,6 +164,7 @@ class SpecValidator:
 				spec['selected'] = False
 		return specs
 	# @used-by :meth:`SpecValidator.__step_extract_line()`
+	# @used-by :meth:`SpecValidator.__step_md_unit()`
 	@staticmethod
 	def __parse_field_line(line: str) -> tuple[str | None, str]:
 		m = SpecValidator.__FIELD_LINE_RE.match(line)
@@ -140,6 +205,7 @@ class SpecValidator:
 		return r
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# @used-by :meth:`SpecValidator.__step_extract_line()`
+	# @used-by :meth:`SpecValidator.__step_md_unit()`
 	@staticmethod
 	def __update_heading_stack(stack: list[tuple[int, str]], line: str) -> str:
 		m = SpecValidator.__ATX_RE.match(line.strip())
@@ -232,6 +298,7 @@ class SpecValidator:
 				found.append(rel)
 		return found
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
+	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 	# @used-by :func:`agent_tools.arch.spec.extract_arch_specs()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__ancestor_slice_triggers()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__is_candidate()`
@@ -240,15 +307,34 @@ class SpecValidator:
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_catalog_and_spec_validator_resolve_patterns_and_idiom_exceptions()`
 	@staticmethod
 	def extract_specs(markdown_text: str) -> list[dict]:
-		cleaned = SpecValidator.__FENCE_RE.sub('', markdown_text or '')
 		specs: list[dict] = []
 		stack: list[tuple[int, str]] = []
-		cur, section_state = (None, 'neutral')
-		for line in cleaned.splitlines():
-			cur, section_state = SpecValidator.__step_extract_line(line, cur, specs, stack, section_state)
+		cur, section_state, in_fence, f_mark = (None, 'neutral', False, '')
+		for line in (markdown_text or '').splitlines():
+			in_fence, f_mark, is_f = SpecValidator.__update_fence(line.strip(), in_fence, f_mark)
+			if not (is_f or in_fence):
+				cur, section_state = SpecValidator.__step_extract_line(line, cur, specs, stack, section_state)
 		if None is not cur:
 			specs.append(cur)
 		return SpecValidator.__finalize_selection(specs)
+	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`
+	# @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_02_selected_spec_markdown_and_symbol_contract_active_filtering()`
+	@staticmethod
+	def selected_spec_markdown(markdown_text: str) -> str:
+		units = SpecValidator.__collect_md_units(markdown_text)
+		sel_secs = {u['sec_id'] for u in units if 'spec' == u['kind'] and 'selected' == u['block_state']}
+		non_sel_secs = {u['sec_id'] for u in units if 'spec' == u['kind'] and 'selected' != u['block_state']}
+		drop_neutral = non_sel_secs - sel_secs if sel_secs else set()
+		out: list[str] = []
+		for u in units:
+			if 'rejected' == u['sec_state'] or 'rejected' == u['block_state'] or (u['sec_id'] in drop_neutral and 'neutral' == u['sec_state']):
+				continue
+			if sel_secs and 'spec' == u['kind'] and 'selected' != u['block_state']:
+				continue
+			out.extend(u['lines'])
+		return '\n'.join(out)
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# @used-by :func:`agent_tools.arch.spec.validate_arch_spec_markdown()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.response_unit_satisfied_by_design()`

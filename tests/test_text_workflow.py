@@ -84,6 +84,7 @@ class TextWorkspaceCase(TemporaryCase):
 			value = {'schema_version': 3, 'facts': captured['facts']}
 		r = (text_claims.save_registry(self.project, value), value)
 		return r
+	# @used-by :func:`Df.Harness.lib.code_size_ops._code_lines_and_semicolons()`
 	# @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_profile_agents()`
 	# @used-by :func:`Df.Harness.lib.text_core.dfh_bold_spans()`
 	# @used-by :func:`Df.Harness.lib.text_core.dfh_excerpt()`
@@ -102,7 +103,6 @@ class TextWorkspaceCase(TemporaryCase):
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.unwrap_watchdog()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.expand_text()`
 	# @used-by :meth:`Df.Harness.Command.ShellLexer.ShellLexer.split_segments()`
-	# @used-by :meth:`Df.Harness.Gate.CodeSizeAnalyzer.CodeSizeAnalyzer.__code_lines_and_semicolons()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleAnalyzer.CodeStyleAnalyzer.__scan_tokens()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__anchor_token_span()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.__trailing_comment_urls()`
