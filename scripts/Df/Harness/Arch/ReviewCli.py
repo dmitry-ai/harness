@@ -5,6 +5,8 @@ from pathlib import Path
 # 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.ReviewStore import ReviewStore
+# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
+from Df.Harness.Arch.TurnCompactionAdapter import TurnCompactionAdapter
 from agent_tools.cli_common import consume_scratch_input, load_operation_input, read_input_text
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class ReviewCli:
@@ -27,7 +29,9 @@ class ReviewCli:
 		resp_bytes = load_operation_input(args, args.response_file) if args.response_file else None
 		spec_bytes = load_operation_input(args, args.spec_file) if args.spec_file else None
 		eff_repo = RepoReceiptSpecification.resolve_default_repo(args.project, args.repo, kind=args.kind)
-		res = ReviewStore.prepare_package(args.project, args.parent, kind=args.kind, response_text=resp_bytes.decode('utf-8') if None is not resp_bytes else None, spec_text=spec_bytes.decode('utf-8') if None is not spec_bytes else None, repo=eff_repo, files=args.file or None, issue_url=args.issue, platform=getattr(args, 'platform', None), instance=getattr(args, 'instance', None))
+		# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
+		comp = TurnCompactionAdapter.resolve_compaction_count(args.project, conversation_id=args.parent, allow_native_lookup=True)
+		res = ReviewStore.prepare_package(args.project, args.parent, kind=args.kind, response_text=resp_bytes.decode('utf-8') if None is not resp_bytes else None, spec_text=spec_bytes.decode('utf-8') if None is not spec_bytes else None, repo=eff_repo, files=args.file or None, issue_url=args.issue, platform=getattr(args, 'platform', None), instance=getattr(args, 'instance', None), compaction_count=comp)
 		if None is not resp_bytes:
 			res = consume_scratch_input(args, args.response_file, resp_bytes, res)
 		if None is not spec_bytes:

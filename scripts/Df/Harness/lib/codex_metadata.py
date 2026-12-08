@@ -28,6 +28,22 @@ def _match_review_receipt(receipt: dict, root_p: Path, parent_id: str, reviewer_
 		if None is not package and package.is_file() and package.name in call_args and hashlib.sha256(package.read_bytes()).hexdigest() == receipt.get('package_sha256'):
 			r = {'package': receipt['package'], 'package_sha256': receipt['package_sha256'], 'call_id': call_id, 'output_step': index}
 	return r
+# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
+# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_codex()`
+def dfh_codex_assigned_package(root, c_rows: list, plaintext_prompts: list[str], parent_id: str, reviewer_id: str, pkg_rel: str, pkg_sha: str, *, role: str='ARCH') -> tuple[bool, list[str], bool]:
+	try:
+		rev_inputs = dfh_codex_review_inputs(root, c_rows, parent_id, reviewer_id, role=role)
+	except ValueError:
+		rev_inputs = []
+	pkg_name = Path(pkg_rel).name
+	by_plain = any((pkg_name in txt or pkg_sha in txt for txt in plaintext_prompts))
+	by_input = any((Path(str(it.get('package') or '')).name == pkg_name or it.get('package_sha256') == pkg_sha for it in rev_inputs))
+	eff_prompts = [*plaintext_prompts]
+	for it in rev_inputs:
+		raw_p = str(it.get('package') or '').strip()
+		if raw_p and raw_p not in eff_prompts:
+			eff_prompts.append(raw_p)
+	return (by_plain or by_input, eff_prompts, bool(rev_inputs))
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__build_extra_fields()`
 def dfh_codex_assignment_source(rows: list, meta: dict, assignment: str) -> str:
 	r: str | None = None
@@ -52,7 +68,9 @@ def dfh_codex_model(rows: list, before=None) -> dict:
 	if not contexts or (not contexts[-1].get('model')) or (not contexts[-1].get('effort')):
 		raise ValueError('Actual Codex model/effort is unavailable in native turn context')
 	return {key: contexts[-1][key] for key in ('model', 'effort')}
+# @used-by :func:`dfh_codex_assigned_package()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__build_extra_fields()`
+# @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__collect_arch_review_inputs()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
 def dfh_codex_review_inputs(root, rows: list, parent_id: str, reviewer_id: str, *, role: str='AA') -> list[dict]:
 	calls: dict = {}

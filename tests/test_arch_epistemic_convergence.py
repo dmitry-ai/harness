@@ -199,6 +199,7 @@ class EpistemicConvergenceTests(unittest.TestCase):
 			self.assertIn('DISPATCHED', err_dup or '')
 			self.assertNotIn('lite', (err_dup or '').lower())
 			self.assertNotIn('ask_question', (err_dup or '').lower())
+	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 	# @used-by :mod:`unittest`
 	def test_07_gate_enforces_compaction_rotation_via_recovery_receipt(self) -> None:
 		from Df.Harness.Arch.ReviewStore import ReviewStore
@@ -209,10 +210,12 @@ class EpistemicConvergenceTests(unittest.TestCase):
 			_record(proj, _CONV_A, 1, p1, findings=[{'id': 'K1', 'violation_class': 'other', 'severity': 'significant', 'status': 'open', 'target': 'scripts/m00.py', 'symbol': 'run', 'rule_id': 'r', 'description': 'K1.'}])
 			turns_dir = proj / '\ua616/data/turns'
 			turns_dir.mkdir(parents=True, exist_ok=True)
-			(turns_dir / 'tk-two-checkpoint-recovery.json').write_text(json.dumps({'checkpoint_steps': [120, 240]}), encoding='utf-8')
+			(turns_dir / 'tk-one.json').write_text(json.dumps({'key': 'tk-one', 'conversation_id': _CONV_A, 'status': 'open', 'native_start_step': 1}), encoding='utf-8')
+			(turns_dir / 'tk-one-checkpoint-recovery.json').write_text(json.dumps({'checkpoint_steps': [120]}), encoding='utf-8')
 			cmd = f'python scripts/harness.py arch-prepare "{proj.as_posix()}" --parent {_CONV_A} --kind design --issue {_ISSUE_573}'
-			self.assertIsNone(gate_shim.check('run_command', {'CommandLine': cmd}, {'cwd': str(proj), 'conversationId': _CONV_A, 'compaction_count': 1}))
-			err_comp = gate_shim.check('run_command', {'CommandLine': cmd}, {'cwd': str(proj), 'conversationId': _CONV_A, 'turnKey': 'tk-two'})
+			self.assertIsNone(gate_shim.check('run_command', {'CommandLine': cmd}, {'cwd': str(proj), 'conversationId': _CONV_A}))
+			(turns_dir / 'tk-one-checkpoint-recovery.json').write_text(json.dumps({'checkpoint_steps': [120, 240]}), encoding='utf-8')
+			err_comp = gate_shim.check('run_command', {'CommandLine': cmd}, {'cwd': str(proj), 'conversationId': _CONV_A})
 			self.assertIsNotNone(err_comp)
 			self.assertIn('CONTEXT_ROTATION_REQUIRED', err_comp or '')
 			self.assertNotIn('lite', (err_comp or '').lower())

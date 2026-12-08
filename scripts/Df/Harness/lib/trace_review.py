@@ -14,7 +14,8 @@ import json
 import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
-_ARCH_PKG_RE = re.compile(r'arch-reviews/packages/([A-Za-z0-9._-]+\.json)')
+# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
+_ARCH_PKG_RE = re.compile(r'arch-reviews[/\\]packages[/\\]([A-Za-z0-9._-]+\.json)')
 # @used-by :func:`_arch_target_repo_roots()`
 def _arch_index_packages(arch_dir: Path) -> tuple[bool, set[str]]:
 	idx_raw = arch_dir / 'index.json'
@@ -29,7 +30,15 @@ def _arch_index_packages(arch_dir: Path) -> tuple[bool, set[str]]:
 		except (OSError, ValueError):
 			r = (False, set())
 	return r
+# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 # @used-by :func:`dfh_build_native_review_proof()`
+# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
+# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_codex()`
+# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
+def dfh_review_trace_defects(root, prompts, rows, *, role: str='AA') -> tuple[list[str], list[str]]:
+	extra_roots = _arch_target_repo_roots(root, prompts) if 'ARCH' == role else ()
+	return (dfh_collect_prompt_bias_issues(prompts), dfh_reviewer_isolation_issues(root, rows, extra_allowed_roots=extra_roots))
+# @used-by :func:`dfh_review_trace_defects()`
 def _arch_target_repo_roots(root: Path, prompts) -> tuple[Path, ...]:
 	project_root = Path(root).resolve()
 	daily_root = next((p for p in project_root.parents if 'daily' == p.name), project_root.parent)
@@ -219,18 +228,17 @@ def _update_candidate_read_entry(entry: dict, rp: Path, args: dict, nxt_texts: l
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_build_native_review_proof_forwards_arch_role_on_bare_workspace()`
 # @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_arch_role_allows_downward_target_repo_only_and_blocks_ancestors_and_aa()`
 def dfh_build_native_review_proof(root, surface: str, parent_id: str, reviewer_id: str, agent_name: str, log_path, parent_log, raw_log_bytes: bytes, final_step, final_text: str, matched_prompts, rows, *, diff_error: str='Existing reviewer proof changed; preserve both and recheck native progress', extra_fields_fn=None, write: bool=True, role: str='AA') -> dict:
-	bias_issues = dfh_collect_prompt_bias_issues(matched_prompts)
+	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
+	bias_issues, isolation_issues = dfh_review_trace_defects(root, matched_prompts, rows, role=role)
 	if bias_issues:
 		raise ValueError('Reviewer prompt biases verdict or omits negative schema outcomes: ' + '; '.join(bias_issues))
-	extra_roots = _arch_target_repo_roots(root, matched_prompts) if 'ARCH' == role else ()
-	isolation_issues = dfh_reviewer_isolation_issues(root, rows, extra_allowed_roots=extra_roots)
 	if isolation_issues:
 		raise ValueError('Independent reviewer isolation violated: ' + '; '.join(isolation_issues))
 	extra = extra_fields_fn() if None is not extra_fields_fn else {}
 	digest = hashlib.sha256(raw_log_bytes).hexdigest()
 	proof = {'surface': surface, 'parent_id': parent_id, 'reviewer_id': reviewer_id, 'agent_name': agent_name, 'status': 'completed', 'native_log': str(log_path), 'parent_log': str(parent_log), 'native_log_sha256': digest, 'final_step': final_step, 'final_response_sha256': hashlib.sha256(final_text.encode('utf-8')).hexdigest(), 'final_response': final_text, **dfh_native_project_fields(root, role=role), **extra}
 	return dfh_persist_review_proof(root, reviewer_id, digest, final_text, proof, write=write, diff_error=diff_error)
-# @used-by :func:`dfh_build_native_review_proof()`
+# @used-by :func:`dfh_review_trace_defects()`
 def dfh_collect_prompt_bias_issues(prompts) -> list[str]:
 	r: list[str] = []
 	for prompt_text in prompts or ():
@@ -314,7 +322,15 @@ def dfh_require_turn_binding(selected, active, r, error_msg: str):
 	if not selected or (not active):
 		raise ValueError(error_msg)
 	return r
+# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 # @used-by :func:`dfh_build_native_review_proof()`
+# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
+# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_codex()`
+# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
+def dfh_review_trace_defects(root, prompts, rows, *, role: str='AA') -> tuple[list[str], list[str]]:
+	extra_roots = _arch_target_repo_roots(root, prompts) if 'ARCH' == role else ()
+	return (dfh_collect_prompt_bias_issues(prompts), dfh_reviewer_isolation_issues(root, rows, extra_allowed_roots=extra_roots))
+# @used-by :func:`dfh_review_trace_defects()`
 # @used-by :meth:`Df.Harness.Platform.TraceAnalyzer.TraceAnalyzer.run()`
 # @used-by :meth:`test_finalized_project_contract.FinalizedProjectContractTests.test_rename_project_preserves_all_seven_stages_config_journal_handoff_and_review_lineage()`
 # @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue47_partial_candidate_read_blocked()`

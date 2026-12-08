@@ -120,6 +120,7 @@ def dfh_extract_subagent_uuids(rows_slice: list) -> list[str]:
 			_extract_invoke_output_uuids(rows_list, pos, uuid_re, r)
 	return r
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_native_invocation()`
+# @used-by :func:`Df.Harness.lib.ag_review_wait.dfh_reviewer_incoming_prompts()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__select_invocation()`
 def dfh_find_subagent_invocations(parent_rows: list, child_id: str, agent_name: str, initial_prompt: str, *, require_inherit_error: str | None=None) -> tuple[list, list]:
 	matches, extra_messages = ([], [])

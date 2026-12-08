@@ -79,6 +79,7 @@ def dfh_iter_antigravity_subagents(call) -> list[dict]:
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_trace()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_state_db_files()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_resolve_hook_root()`
+# @used-by :meth:`Df.Harness.Arch.TurnCompactionAdapter.TurnCompactionAdapter.__resolve_codex_rollout()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__index_db_threads()`
 # @used-by :meth:`Df.Harness.Project.RegistrationValidator.RegistrationValidator.__check_antigravity()`
 def dfh_local_uri_to_path(value, *, require_absolute: bool=False) -> Path:
@@ -174,6 +175,7 @@ def dfh_parse_tool_args(raw) -> dict:
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_native_invocation()`
 # @used-by :func:`Df.Harness.lib.ag_review_wait._probe_reviewer_final()`
 # @used-by :func:`Df.Harness.lib.ag_review_wait.dfh_reviewer_assigned_package()`
+# @used-by :func:`Df.Harness.lib.ag_review_wait.dfh_reviewer_incoming_prompts()`
 # @used-by :func:`Df.Harness.lib.completion_child_trace.dfh_scan_child_trace_turn()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_pre_flush_begin_context()`
 # @used-by :func:`agent_tools.platforms.antigravity._ag_ops()`

@@ -8,6 +8,13 @@ import time
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 MAX_REVIEW_WAIT_SECONDS = 300.0
 _TERMINAL_SUMMARY_STATES = frozenset({'CASCADE_RUN_STATUS_IDLE', 'IDLE', 'COMPLETED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'KILLED'})
+# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
+# @used-by :func:`dfh_reviewer_incoming_prompts()`
+def _extend_unique_prompts(out: list[str], texts) -> None:
+	for raw in texts:
+		txt = str(raw or '').strip()
+		if txt and txt not in out:
+			out.append(txt)
 # @used-by :func:`dfh_wait_for_reviewer_final_step()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
@@ -44,6 +51,7 @@ def _probe_reviewer_final(paths: dict, backend: Path, reviewer_id: str, *, trans
 	return r
 # 2026-12-05 "Allow child subagent parent binding in Antigravity ReviewProver": https://github.com/dmitry-ai/harness/issues/549
 # @used-by :func:`dfh_reviewer_assigned_package()`
+# @used-by :func:`dfh_reviewer_incoming_prompts()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__first_assignment_input()`
 # @used-by :mod:`Df.Harness.lib.ag_review_wait`
 def dfh_is_incoming_assignment_row(idx: int, row: dict, parent_id: str | None) -> bool:
@@ -71,7 +79,6 @@ def dfh_resolve_parent_binding_inputs(backend, parent_id: str, parent_inputs: li
 	else:
 		r = [(item.get('step_index', idx), extract_transcript_fn(item)) for idx, item in enumerate(parent_inputs) if 'USER_INPUT' == item.get('type') and isinstance(item.get('content'), str)]
 	return r
-# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_proof_assignment()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
@@ -88,6 +95,17 @@ def dfh_reviewer_assigned_package(native_log: str | Path, package: str, *, paren
 			r = True
 			break
 	return r
+# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
+# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
+def dfh_reviewer_incoming_prompts(rows: list, *, parent_id: str | None=None, parent_log: Path | None=None, reviewer_id: str | None=None, agent_name: str='arch-auditor') -> list[str]:
+	out: list[str] = []
+	_extend_unique_prompts(out, (row.get('content') for idx, row in enumerate(rows or ()) if isinstance(row, dict) and dfh_is_incoming_assignment_row(idx, row, parent_id)))
+	if None is not parent_log and Path(parent_log).is_file() and reviewer_id:
+		from Df.Harness.lib.ag_inputs import dfh_find_subagent_invocations
+		p_rows = [r for r in dfh_read_jsonl_objects(Path(parent_log)) if isinstance(r, dict)]
+		matches, extra = dfh_find_subagent_invocations(p_rows, reviewer_id, agent_name, out[0] if out else '')
+		_extend_unique_prompts(out, (*(m[1].get('Prompt') for m in matches if isinstance(m[1], dict)), *extra))
+	return out
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.run()`
 def dfh_wait_for_reviewer_final_step(paths: dict, backend: Path, reviewer_id: str, *, wait_timeout: float=0.0, poll_interval: float=0.2, transcript_path_fn, db_path_fn, completed_statuses) -> tuple:
 	budget = min(max(0.0, float(wait_timeout or 0.0)), MAX_REVIEW_WAIT_SECONDS)

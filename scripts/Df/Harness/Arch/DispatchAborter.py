@@ -11,11 +11,13 @@ from Df.Harness.Arch.ReviewValidator import ReviewValidator
 # 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 from Df.Harness.Arch.VerdictDecoder import VerdictDecoder
 from Df.Harness.Platform.Antigravity.RetryableProofError import RetryableProofError
-from Df.Harness.lib.ag_review_wait import _is_reviewer_in_flight, dfh_reviewer_assigned_package
-from Df.Harness.lib.codex_metadata import dfh_codex_spawn
+# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
+from Df.Harness.lib.ag_review_wait import _is_reviewer_in_flight, dfh_reviewer_assigned_package, dfh_reviewer_incoming_prompts
+from Df.Harness.lib.codex_metadata import dfh_codex_assigned_package, dfh_codex_spawn
 from Df.Harness.lib.codex_trace import dfh_extract_codex_target_subagents
 from Df.Harness.lib.runtime_context import dfh_platform_settings
 from Df.Harness.lib.trace_common import dfh_open_readonly_sqlite, dfh_parse_tool_args, dfh_read_jsonl_objects
+from Df.Harness.lib.trace_review import dfh_review_trace_defects
 from agent_tools.path_registry import project_paths
 from agent_tools.research import inside
 import hashlib
@@ -27,6 +29,8 @@ class DispatchAborter:
 	__SURFACE_PLATFORMS = {'antigravity-ui': 'antigravity', 'codex-ui': 'codex'}
 	__UUID_RE = re.compile(r'[a-f0-9-]{36}')
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
+	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
+	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_05_dispatch_aborter_codex_missing_review_input_duality()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_codex_spoofed_agent_type_on_completed_paths()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_cross_package_and_unknown_surface_replay()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
@@ -240,9 +244,9 @@ class DispatchAborter:
 			spawn_type = str(DispatchAborter.__codex_proof_spawn_args(p_log, c_log, call_id).get('agent_type') or '').strip()
 			if spawn_type and exp_agent != spawn_type:
 				raise ValueError('Native Codex spawn_agent does not establish an ARCH role reviewer')
+	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 	# @used-by :meth:`DispatchAborter.__verify_crashed_fallback()`
-	@staticmethod
-	def __verify_crashed_antigravity(parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, backend: Any, instance: str | None) -> None:
+	def __verify_crashed_antigravity(self, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, backend: Any, instance: str | None) -> None:
 		from Df.Harness.lib.ag_inputs import dfh_antigravity_paths, dfh_transcript_path
 		exp_agent = str(dfh_platform_settings('antigravity').get('roles', {}).get('ARCH', {}).get('agent') or 'arch-auditor')
 		paths = dfh_antigravity_paths(backend=backend, instance=instance, conversation_id=reviewer_id)
@@ -254,13 +258,16 @@ class DispatchAborter:
 		if _is_reviewer_in_flight(conv_db, reviewer_id):
 			raise RetryableProofError('Antigravity arch-auditor is still running; wait before aborting')
 		log = dfh_transcript_path(paths['brain_dir'], reviewer_id)
-		if not log.is_file() or (not (dfh_reviewer_assigned_package(log, Path(pkg_rel).name, parent_id=parent_id) or dfh_reviewer_assigned_package(log, pkg_sha, parent_id=parent_id))):
+		rows = dfh_read_jsonl_objects(log) if log.is_file() else []
+		prompts = dfh_reviewer_incoming_prompts(rows, parent_id=parent_id, parent_log=dfh_transcript_path(paths['brain_dir'], parent_id), reviewer_id=reviewer_id, agent_name=exp_agent)
+		if not rows or (not any((Path(pkg_rel).name in txt or pkg_sha in txt for txt in prompts))):
 			raise ValueError('Crashed Antigravity reviewer was not assigned this frozen package')
-		resps = [row.get('content') for row in dfh_read_jsonl_objects(log) if isinstance(row, dict) and 'PLANNER_RESPONSE' == row.get('type') and str(row.get('content') or '').strip()]
-		DispatchAborter.__reject_any_valid_verdict(resps, pkg, pkg_rel, pkg_sha)
+		if not any(dfh_review_trace_defects(self.__root, prompts, rows, role='ARCH')):
+			resps = [row.get('content') for row in rows if isinstance(row, dict) and 'PLANNER_RESPONSE' == row.get('type') and str(row.get('content') or '').strip()]
+			DispatchAborter.__reject_any_valid_verdict(resps, pkg, pkg_rel, pkg_sha)
+	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 	# @used-by :meth:`DispatchAborter.__verify_crashed_fallback()`
-	@staticmethod
-	def __verify_crashed_codex(parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, backend: Any, instance: str | None) -> None:
+	def __verify_crashed_codex(self, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, backend: Any, instance: str | None) -> None:
 		from Df.Harness.lib.codex_trace import dfh_codex_paths, dfh_codex_trace
 		paths = dfh_codex_paths(backend, profile=instance, conversation_id=reviewer_id)
 		_, _, _, p_rows = dfh_codex_trace(paths['home'], parent_id, paths=paths)
@@ -271,22 +278,23 @@ class DispatchAborter:
 		if lifecycle and 'task_started' == lifecycle[-1].get('type'):
 			raise RetryableProofError('Codex arch-auditor is still running; wait before aborting')
 		prompts = DispatchAborter.__codex_plaintext_prompts(p_rows, reviewer_id, inv[2].get('message'))
-		if not any((Path(pkg_rel).name in txt or pkg_sha in txt for txt in prompts)):
+		assigned, eff_prompts, has_in = dfh_codex_assigned_package(self.__root, c_rows, prompts, parent_id, reviewer_id, pkg_rel, pkg_sha, role='ARCH')
+		if not assigned:
 			raise ValueError('Crashed Codex reviewer was not assigned this frozen package')
-		done = [ev.get('last_agent_message') for ev in events if 'task_complete' == ev.get('type') and str(ev.get('last_agent_message') or '').strip()]
-		DispatchAborter.__reject_any_valid_verdict(done, pkg, pkg_rel, pkg_sha)
+		if has_in and (not any(dfh_review_trace_defects(self.__root, eff_prompts, c_rows, role='ARCH'))):
+			done = [ev.get('last_agent_message') for ev in events if 'task_complete' == ev.get('type') and str(ev.get('last_agent_message') or '').strip()]
+			DispatchAborter.__reject_any_valid_verdict(done, pkg, pkg_rel, pkg_sha)
 	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
-	@staticmethod
-	def __verify_crashed_fallback(parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, *, platform: str | None, instance: str | None) -> None:
+	def __verify_crashed_fallback(self, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, *, platform: str | None, instance: str | None) -> None:
 		if not all((DispatchAborter.__UUID_RE.fullmatch(x.lower()) for x in (parent_id, reviewer_id))):
 			raise ValueError('Native parent/reviewer UUIDs required for crashed-reviewer abort')
 		from Df.Harness.Meta.MetricsSummarizer import MetricsSummarizer
 		res_plat, res_backend, res_inst = MetricsSummarizer.resolve_target(platform, None, instance, conversation_id=reviewer_id)
 		plat_adapter = DispatchAborter.__resolve_fallback_adapter(res_plat)
 		if 'antigravity' == plat_adapter:
-			DispatchAborter.__verify_crashed_antigravity(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst)
+			self.__verify_crashed_antigravity(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst)
 		elif 'codex' == plat_adapter:
-			DispatchAborter.__verify_crashed_codex(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst)
+			self.__verify_crashed_codex(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst)
 		else:
 			raise ValueError(f'Unsupported platform for crashed-reviewer abort fallback: {plat_adapter!r}')
 	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
@@ -327,6 +335,8 @@ class DispatchAborter:
 		DispatchAborter.__verify_evidence_arch_role(proof)
 		DispatchAborter.__reject_any_valid_verdict([proof.get('final_response'), *DispatchAborter.__trace_response_texts(proof.get('surface'), proof.get('native_log'))], pkg, pkg_rel, pkg_sha)
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
+	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
+	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_05_dispatch_aborter_codex_missing_review_input_duality()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_codex_spoofed_agent_type_on_completed_paths()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_cross_package_and_unknown_surface_replay()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
