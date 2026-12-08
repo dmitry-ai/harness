@@ -126,6 +126,7 @@ def validate_content(content: str, *, local_anchors: bool=False, unique_urls: bo
 # @used-by :meth:`test_perf_improvement_skill_contract.PerfImprovementSkillContractTests.test_adapters_and_readme_document_skill_and_perf_cli_and_pass_lint()`
 # @used-by :meth:`test_perf_improvement_skill_contract.PerfImprovementSkillContractTests.test_perf_improvement_skill_discovered_and_references_pass_lint()`
 # @used-by :meth:`test_publication_lifecycle.PublicationLifecycleTests.test_creation_publishes_supplied_site_and_reinit_keeps_the_card()`
+# @used-by :meth:`test_r2_harness_docs_contract.R2HarnessDocsContractTests.__assert_clean_doc()`
 # @used-by :meth:`test_readable_links.ReadableReferenceTests.test_readable_navigation_links_can_address_a_directory()`
 # @used-by :meth:`test_readable_links.ReadableReferenceTests.test_readable_source_survives_a_renderer_that_encodes_its_href()`
 # @used-by :meth:`test_readable_links.ReadableReferenceTests.test_utf8_anchor_and_balanced_parentheses_need_no_url_encoding()`

@@ -111,6 +111,7 @@ def default_context_config(root: Path | None=None):
 # @used-by :meth:`test_git_ignore.GlobalGitIgnoreTests.test_doctor_reports_and_validates_global_git_ignore()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_all_disabled_and_claude_code_only_environment_without_antigravity_or_codex()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_future_environment_claude_code_is_supported_without_roles_or_adapters()`
+# @used-by :meth:`test_r2_harness_docs_contract.R2HarnessDocsContractTests.test_01_architecture_rule_and_skill_reflect_r2_workflow_within_budgets()`
 # @used-by :meth:`test_rules_architecture_m2.RulesArchitectureM2Tests.test_always_on_budget_and_three_layer_partition()`
 # @used-by :meth:`test_rules_audit.RulesAuditTests.test_cli_rules_audit_and_semantic_brief_and_live_harness_green()`
 # @used-by :meth:`test_rules_audit.RulesAuditTests.test_doctor_and_rules_audit_default_to_active_checkout_rules()`

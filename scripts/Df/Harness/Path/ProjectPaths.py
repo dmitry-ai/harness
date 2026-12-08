@@ -754,6 +754,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_python315_lazy_imports_launchers`
 	# @used-by :mod:`test_python_integrity_gate`
 	# @used-by :mod:`test_python_xref`
+	# @used-by :mod:`test_r2_harness_docs_contract`
 	# @used-by :mod:`test_readonly_arch_triggers_and_provenance`
 	# @used-by :mod:`test_repo_link_gate`
 	# @used-by :mod:`test_repo_locator_perf`

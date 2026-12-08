@@ -8,9 +8,11 @@ Run host-global mutations (`harness.py build-native`, `harness.py install-global
 `df_github_issue.py` accepts `--repo-root <path>` and prioritizes an explicit `--repo-root` or an active linked worktree `cwd` ahead of `project_paths.code_repos`.  
 
 <!-- 2026-11-26 "Add multi-MB hook latency canary and codify multi-track delegation policy": https://github.com/dmitry-ai/harness/issues/357 -->  
-## Multi-Track Delegation and Snapshot Promotion Canary
+<!-- 2026-12-08 "Align Harness rules and documentation with R2 bounded architecture workflow": https://github.com/dmitry-ai/harness/issues/618 -->  
+## Multi-Track Delegation, Single-Pass Worktree Audits, and Snapshot Promotion Canary
 
 For requests spanning `>= 3` independent coding tracks, prefer short-lived per-track worktrees with parallel `self` subagents on disjoint file scopes and sequential coordinator landings onto `main` via `worktree-land` rather than accumulating a monolithic branch.  
+Under `WorktreeAuditPolicy`, bounded worktree tasks touching `<= 8` production files implement and pass tests, `CODE-4` SLOC checks, hook startup budgets, and `xref-check` inside the linked worktree first, then pass a single unified `arch-prepare --kind code_diff --spec-file <macro-spec>` (`unified_design: true`) audit instead of separate `design` and `code_diff` cycles; multi-track changes are audited strictly one task per package.  
 Runtime snapshot promotion runs an isolated multi-MB synthetic transcript `PreToolUse` latency canary that rejects releases whose median latency across `3` runs exceeds `1.5s`, and inspects `fallback.log` for new `TimeoutError` spikes strictly newer than the previous promotion timestamp (blocking promotion only when `fail_on_fallback_spike=True` so emergency hotfixes remain unblocked).  
 
 <!-- 2026-11-26 "Codify single-source diff executability contract across Harness gates and runtime snapshot": https://github.com/dmitry-ai/harness/issues/360 -->  

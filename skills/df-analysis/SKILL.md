@@ -85,7 +85,9 @@ Inside each `## N. <Problem>` block:
 1. `### N.5. Способы устранения` (`Solutions`): at least two competing systemic solution methods (`#### N.5.1. M-N-1`, `#### N.5.2. M-N-2`, …) per §1.2 (including `ARCH-1` patterns and mandatory `FILE-6` warning banner when applicable).  
 1. `### N.6. Рекомендуемый план устранения` (`Recommended Plan`): concrete next-step remediation plan linked to the open parent issue.  
 <!-- 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581 -->  
-On fatigued or compacted mixed turns (`compaction` occurred or `tool_step_count >= 80`), incidental problems in `# 𝙸𝙸. Новые проблемы` may be filed in `triage_only` mode (`"Mode": "triage_only"` in `### N.1` and `Status: triage_only` in the parent issue), recording verified forensics (`### N.1`–`### N.4`) without premature `### N.5`/`### N.6` or `## Architecture` patches; implementation, inheritance, child `--parent` creation, and Git commits remain blocked until a clean design turn upgrades the parent issue with an approved architecture.  
+<!-- 2026-12-08 "Align Harness rules and documentation with R2 bounded architecture workflow": https://github.com/dmitry-ai/harness/issues/618 -->  
+On zero-code-write analytical turns (`ReadOnlyTurnSpecification`), responses including `## 4` / `M-*` architectural recommendations are checked at deterministic Tier-0 only (`SpecValidator` + `ParadigmInvariantSpecification`, `0` LLM `arch-auditor` calls), and newly filed parent issues use `design_draft` mode (`"Mode": "design_draft"` via `problem-metadata --mode design_draft` and `Status: design_draft` in the parent issue); on fatigued or compacted mixed turns (`compaction` occurred or `tool_step_count >= 80`), incidental problems in `# 𝙸𝙸. Новые проблемы` may alternatively be filed in `triage_only` mode (`"Mode": "triage_only"` and `Status: triage_only`) recording verified forensics (`### N.1`–`### N.4`) without premature `### N.5`/`### N.6` or `## Architecture` patches.  
+Both `design_draft` and `triage_only` keep `Issue-First` inheritance, child `--parent` creation, and Git commits blocked until an implementation turn upgrades the parent issue with `## Architecture (Software Design Patterns)` (verified across `Service`, `IssueLintRunner`, `Linter`, `Builders`, `DfAnalysisValidator`, and `TurnAuditor`).  
 
 ### 2.2 Mandatory Four Separate Analyses for Standalone Complex Incidents
 
@@ -114,7 +116,7 @@ The `"Issue"` key is mandatory and strictly validated by `ProblemIssueSpecificat
 Generate this block deterministically with:  
 
 ```text
-python <scripts>/harness.py problem-metadata <project> --issue https://github.com/<owner>/<repo>/issues/<N> [--source-project <owning-project>] --format markdown
+python <scripts>/harness.py problem-metadata <project> --issue https://github.com/<owner>/<repo>/issues/<N> [--source-project <owning-project>] [--mode triage_only|design_draft] --format markdown
 ```
 
 #### `## 1.` Problem Description
