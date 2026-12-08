@@ -54,6 +54,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Analysis.Validator.Validator.__check_legacy_argument()`
 	# @used-by :meth:`Df.Harness.Arch.Catalog.Catalog.__candidate_pattern_keys()`
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__artifact_hash_and_text()`
+	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.__sanitize_entry()`
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__dotted_candidates()`
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__is_dotted_python_target()`
 	# @used-by :meth:`Df.Harness.Arch.FindingSignatureNormalizer.FindingSignatureNormalizer.__is_dotted_python()`
@@ -68,6 +69,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Command.PythonCliFsm.PythonCliFsm.is_python_executable()`
 	# @used-by :meth:`Df.Harness.Command.WrapperUnwrapper.WrapperUnwrapper.__split_env_pair()`
 	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.__check_serp()`
+	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__consume_list_or_pos()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__consume_opt()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.parse_prepare_commands()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__resolve_root_from_refs()`

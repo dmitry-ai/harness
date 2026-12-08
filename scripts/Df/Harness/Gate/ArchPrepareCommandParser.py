@@ -8,7 +8,9 @@ from Df.Harness.Git.ShellSegmenter import ShellSegmenter
 from agent_tools.shell_audit import normalize_host_path
 import re
 class ArchPrepareCommandParser:
-	__FLAG_MAP = {'--issue': 'issue_url', '--kind': 'kind', '--parent': 'parent_id', '--repo': 'repo', '--spec-file': 'spec_file'}
+	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+	__FLAG_MAP = {'--issue': 'issue_url', '--kind': 'kind', '--parent': 'parent_id', '--remediation-log': 'remediation_log', '--repo': 'repo', '--spec-file': 'spec_file'}
+	__LIST_FLAGS = {'--file': 'files', '--remediation': 'remediations'}
 	__PKG_REF_RE = re.compile(r'((?:[^\s"\'`]*[/\\])?\ua616[/\\]data[/\\]arch-reviews[/\\]packages[/\\][A-Za-z0-9._-]+\.json)')
 	# @used-by :meth:`ArchPrepareCommandParser.__parse_tokens()`
 	@staticmethod
@@ -31,22 +33,34 @@ class ArchPrepareCommandParser:
 	# @used-by :meth:`ArchPrepareCommandParser.__parse_segment()`
 	@staticmethod
 	def __parse_tokens(args: list[str], cwd: Path | None) -> dict[str, Any]:
-		rec: dict[str, Any] = {'project': None, 'parent_id': None, 'kind': None, 'issue_url': None, 'repo': None, 'spec_file': None, 'files': []}
+		rec: dict[str, Any] = {'project': None, 'parent_id': None, 'kind': None, 'issue_url': None, 'repo': None, 'spec_file': None, 'remediation_log': None, 'files': [], 'remediations': []}
 		pos = 0
 		while pos < len(args):
 			tok = args[pos]
 			key, val, step = ArchPrepareCommandParser.__consume_opt(args, pos)
 			if None is not key:
 				rec[key] = val
-			elif '--file' == tok and pos + 1 < len(args):
-				rec['files'].append(args[pos + 1])
-				step = 2
-			elif (not tok.startswith('-')) and None is rec['project']:
-				rec['project'] = ArchPrepareCommandParser.__resolve_path(tok, cwd)
+			else:
+				step = ArchPrepareCommandParser.__consume_list_or_pos(args, pos, tok, rec, cwd)
 			pos += step
 		if None is not rec['repo']:
 			rec['repo'] = ArchPrepareCommandParser.__resolve_path(rec['repo'], cwd)
 		return rec
+	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+	# @used-by :meth:`ArchPrepareCommandParser.__parse_tokens()`
+	@staticmethod
+	def __consume_list_or_pos(args: list[str], pos: int, tok: str, rec: dict[str, Any], cwd: Path | None) -> int:
+		step = 1
+		if tok in ArchPrepareCommandParser.__LIST_FLAGS and pos + 1 < len(args):
+			rec[ArchPrepareCommandParser.__LIST_FLAGS[tok]].append(args[pos + 1])
+			step = 2
+		elif '=' in tok and tok.split('=', 1)[0] in ArchPrepareCommandParser.__LIST_FLAGS:
+			flag, rhs = tok.split('=', 1)
+			rec[ArchPrepareCommandParser.__LIST_FLAGS[flag]].append(rhs)
+		elif (not tok.startswith('-')) and None is rec['project']:
+			rec['project'] = ArchPrepareCommandParser.__resolve_path(tok, cwd)
+		return step
+	# @used-by :meth:`ArchPrepareCommandParser.__consume_list_or_pos()`
 	# @used-by :meth:`ArchPrepareCommandParser.__parse_tokens()`
 	@staticmethod
 	def __resolve_path(raw: str, cwd: Path | None) -> Path:
@@ -62,6 +76,7 @@ class ArchPrepareCommandParser:
 				found.append(norm)
 		return found
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_run_command()`
+	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_05_cli_remediation_flags_parser_and_protocol()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	@staticmethod
 	def parse_prepare_commands(command: str, *, cwd: Path | None=None) -> list[dict[str, Any]]:

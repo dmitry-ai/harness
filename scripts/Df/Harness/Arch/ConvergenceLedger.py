@@ -1,14 +1,14 @@
 # 2026-12-07 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
+# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 from __future__ import annotations
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 import hashlib
 import json
-import math
 import subprocess
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
@@ -21,26 +21,30 @@ class ConvergenceLedger:
 	CONVERGING = 'CONVERGING'
 	DELTA_VERIFY = 'DELTA_VERIFY'
 	HARD_BLOCKED = 'HARD_BLOCKED'
+	HARD_MAX_ROUNDS = 3
 	LOW_NOVELTY_RATIO = 0.98
-	MAX_ADAPTIVE_ROUNDS = 8
+	MAX_BONUS_ROUNDS = 1
+	MAX_ROUNDS = 2
 	OPEN = 'OPEN'
 	REPEAT_STREAK_LIMIT = 2
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	@staticmethod
 	def __apply_approved(entry: dict[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str) -> None:
-		entry.update({'state': ConvergenceLedger.OPEN, 'effective_rounds': 0, 'repeat_streak': 0, 'last_signatures': [], 'remediation': None, 'thrash_reasons': [], 'rotation_pending': False, 'base_approved_sha256': pkg_sha, 'last_approved_sha256': pkg_sha, 'last_review_id': review_id, 'last_parent_id': parent_id, 'updated_at': now_iso})
+		entry.update({'state': ConvergenceLedger.OPEN, 'total_rounds': 0, 'effective_rounds': 0, 'max_rounds': ConvergenceLedger.MAX_ROUNDS, 'rotation_epoch': 0, 'repeat_streak': 0, 'last_signatures': [], 'resolved_signatures': [], 'seen_artifact_hashes': [], 'last_spec_text': None, 'round1_package_sha256': None, 'round1_findings': [], 'round1_module_hashes': {}, 'round1_flagged_modules': [], 'cycle_open_sigs': [], 'cycle_flagged_modules': [], 'remediation': None, 'thrash_reasons': [], 'rotation_pending': False, 'base_approved_sha256': pkg_sha, 'last_approved_sha256': pkg_sha, 'last_review_id': review_id, 'last_parent_id': parent_id, 'updated_at': now_iso})
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	@staticmethod
-	def __apply_needs_changes(index: Mapping[str, Any], entry: dict[str, Any], pkg: Mapping[str, Any], verdict: Mapping[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str) -> None:
+	def __apply_needs_changes(index: Mapping[str, Any], entry: dict[str, Any], pkg: Mapping[str, Any], verdict: Mapping[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str, *, findings_override: Sequence[Mapping[str, Any]] | None=None) -> None:
 		round_idx = int(entry.get('total_rounds') or 0) + 1
 		mod_hashes = dict(pkg.get('module_hashes') or {})
-		ConvergenceLedger.__init_round1_baseline(entry, round_idx, mod_hashes, verdict.get('findings') or ())
-		classified = DeltaPinnedAudit.classify_late_discoveries(verdict.get('findings') or (), round_index=round_idx, round1_module_hashes=entry.get('round1_module_hashes') or {}, current_module_hashes=mod_hashes, round1_flagged_modules=entry.get('round1_flagged_modules') or ())
+		eff_findings = list(findings_override) if None is not findings_override else list(verdict.get('findings') or ())
+		prev_spec = str(entry.get('last_spec_text') or '')
+		ConvergenceLedger.__update_cycle_baseline(entry, round_idx, pkg, pkg_sha, eff_findings)
+		classified = DeltaPinnedAudit.classify_late_discoveries(eff_findings, round_index=round_idx, round1_module_hashes=entry.get('round1_module_hashes') or {}, current_module_hashes=mod_hashes, round1_flagged_modules=entry.get('round1_flagged_modules') or ())
 		all_sigs, active_sigs, late_only = ConvergenceLedger.__split_signatures(classified)
 		still_open = ConvergenceLedger.__open_artifact_sigs(index, str(entry.get('artifact_key') or ''))
-		metrics = ConvergenceLedger.__compute_convergence_metrics(entry, pkg, all_sigs, active_sigs, late_only, mod_hashes, still_open)
-		dv = DeltaPinnedAudit.evaluate_delta_verify(verdict, pkg_sha)
-		clean_hashes = DeltaPinnedAudit.compute_clean_module_hashes(mod_hashes, verdict.get('findings') or ())
+		metrics = ConvergenceLedger.__compute_convergence_metrics(entry, pkg, round_idx, prev_spec, classified, all_sigs, active_sigs, late_only, mod_hashes, still_open)
+		dv = DeltaPinnedAudit.evaluate_delta_verify({**dict(verdict), 'findings': eff_findings}, pkg_sha)
+		clean_hashes = DeltaPinnedAudit.compute_clean_module_hashes(mod_hashes, eff_findings)
 		ConvergenceLedger.__commit_needs_changes_state(entry, pkg, pkg_sha, review_id, parent_id, now_iso, round_idx, metrics, dv, clean_hashes)
 	# @used-by :meth:`ConvergenceLedger.__compute_convergence_metrics()`
 	@staticmethod
@@ -60,30 +64,44 @@ class ConvergenceLedger:
 			except (OSError, subprocess.SubprocessError):
 				r = None
 		return r
+	# @used-by :meth:`ConvergenceLedger.__evaluate_entry_prepare()`
+	@staticmethod
+	def __check_unblock_condition(entry: Mapping[str, Any], kind: str, parent_id: str | None, repo: Path | None, participant_count: int) -> str | None:
+		last_p = str(entry.get('last_parent_id') or '').strip().lower()
+		cur_p = str(parent_id or '').strip().lower()
+		rem = entry.get('remediation') or {}
+		if cur_p and last_p and cur_p != last_p:
+			r: str | None = 'context_rotation'
+		elif 'design' == kind and 'split_design_into_child_tasks' == rem.get('action') and 0 < participant_count <= RemediationPolicy.DESIGN_SPLIT_THRESHOLD:
+			r = 'design_split'
+		elif 'code_diff' == kind and RemediationPolicy.has_new_behavioral_test(repo, str(rem.get('blocked_test_fingerprint') or '')):
+			r = 'red_first_test'
+		else:
+			r = None
+		return r
 	# @used-by :meth:`ConvergenceLedger.__apply_needs_changes()`
 	@staticmethod
 	def __commit_needs_changes_state(entry: dict[str, Any], pkg: Mapping[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str, round_idx: int, m: dict[str, Any], dv: dict[str, Any], clean_hashes: dict[str, str]) -> None:
 		entry.update({'total_rounds': round_idx, 'effective_rounds': m['effective_rounds'], 'max_rounds': m['max_rounds'], 'repeat_streak': m['repeat_streak'], 'last_signatures': sorted(m['all_sigs']), 'resolved_signatures': sorted(m['resolved']), 'seen_artifact_hashes': m['seen_hashes'][-32:], 'last_norm_text': m['norm_txt'], 'last_module_hashes': dict(pkg.get('module_hashes') or {}), 'last_review_id': review_id, 'last_parent_id': parent_id, 'thrash_reasons': m['thrash_reasons'], 'updated_at': now_iso})
 		if clean_hashes:
 			entry['clean_module_hashes'] = clean_hashes
-		if m['thrash_reasons']:
+		if ConvergenceLedger.HARD_MAX_ROUNDS <= round_idx:
+			reasons = list(dict.fromkeys([*m['thrash_reasons'], 'hard_round_cap_exceeded']))
+			entry.update({'state': ConvergenceLedger.HARD_BLOCKED, 'thrash_reasons': reasons, 'rotation_pending': False, 'remediation': {'state': ConvergenceLedger.HARD_BLOCKED, 'action': 'blocked_report', 'message': f'HARD_BLOCKED: reached terminal round cap ({ConvergenceLedger.HARD_MAX_ROUNDS}); stop retrying and prepare a structured --blocked-report.'}})
+		elif m['thrash_reasons']:
 			repo_p = Path(pkg['target_repo']) if pkg.get('target_repo') else None
 			decision = RemediationPolicy.decide(entry, kind=str(pkg.get('subject_kind') or 'design'), participant_count=m['participant_count'], audit_clusters=pkg.get('audit_clusters') or (), thrash_reasons=m['thrash_reasons'], repeat_set=m['repeat_set'], regression_set=m['regression_set'], repo=repo_p)
-			entry['state'] = decision['state']
-			entry['remediation'] = decision
-			entry['rotation_pending'] = ConvergenceLedger.CONTEXT_ROTATION_REQUIRED == decision['state']
+			entry.update({'state': decision['state'], 'remediation': decision, 'rotation_pending': ConvergenceLedger.CONTEXT_ROTATION_REQUIRED == decision['state']})
 		else:
-			entry['state'] = ConvergenceLedger.DELTA_VERIFY if dv['eligible'] else ConvergenceLedger.CONVERGING
-			entry['remediation'] = None
+			entry.update({'state': ConvergenceLedger.DELTA_VERIFY if dv['eligible'] else ConvergenceLedger.CONVERGING, 'remediation': None})
 			if dv['eligible']:
 				entry['base_approved_sha256'] = dv['base_approved_sha256']
 	# @used-by :meth:`ConvergenceLedger.__apply_needs_changes()`
 	@staticmethod
-	def __compute_convergence_metrics(entry: dict[str, Any], pkg: Mapping[str, Any], all_sigs: set[str], active_sigs: set[str], late_only: bool, mod_hashes: dict[str, str], still_open: set[str]) -> dict[str, Any]:
+	def __compute_convergence_metrics(entry: dict[str, Any], pkg: Mapping[str, Any], round_idx: int, prev_spec: str, classified: Sequence[Mapping[str, Any]], all_sigs: set[str], active_sigs: set[str], late_only: bool, mod_hashes: dict[str, str], still_open: set[str]) -> dict[str, Any]:
 		prev_sigs = set(entry.get('last_signatures') or ())
 		resolved = set(entry.get('resolved_signatures') or ()) | (prev_sigs - all_sigs - still_open)
-		repeat_set = active_sigs & prev_sigs
-		regression_set = active_sigs & (resolved - prev_sigs)
+		repeat_set, regression_set = (active_sigs & prev_sigs, active_sigs & (resolved - prev_sigs))
 		repeat_streak = int(entry.get('repeat_streak') or 0) + 1 if repeat_set else 0
 		art_hash, norm_txt = ConvergenceLedger.__artifact_hash_and_text(pkg, mod_hashes)
 		seen_hashes = list(entry.get('seen_artifact_hashes') or ())
@@ -92,17 +110,47 @@ class ConvergenceLedger:
 			seen_hashes.append(art_hash)
 		low_nov = ConvergenceLedger.__is_low_novelty(entry, norm_txt, mod_hashes, repeat_set)
 		p_count = max(len(mod_hashes), len(DeltaPinnedAudit.select_cluster_candidates(pkg.get('modules') or {}, pkg.get('declared_participants') or ())))
-		max_rounds = min(ConvergenceLedger.MAX_ADAPTIVE_ROUNDS, 3 + math.ceil(math.log2(max(2, 1 + p_count))))
+		bonus = ConvergenceLedger.__grants_bonus_round(entry, pkg, round_idx, prev_spec, classified, prev_sigs, repeat_set)
+		max_rounds = ConvergenceLedger.MAX_ROUNDS + (ConvergenceLedger.MAX_BONUS_ROUNDS if bonus else 0)
 		eff_rounds = int(entry.get('effective_rounds') or 0) + (0 if late_only else 1)
-		reasons = ConvergenceLedger.__thrash_reasons(regression_set, repeat_streak, hash_cycle, low_nov, eff_rounds, max_rounds)
+		reasons = ConvergenceLedger.__thrash_reasons(set() if bonus else regression_set, repeat_streak, hash_cycle, low_nov, eff_rounds, max_rounds)
 		return {'all_sigs': all_sigs, 'resolved': resolved, 'repeat_set': repeat_set, 'regression_set': regression_set, 'repeat_streak': repeat_streak, 'seen_hashes': seen_hashes, 'norm_txt': norm_txt, 'participant_count': p_count, 'max_rounds': max_rounds, 'effective_rounds': eff_rounds, 'thrash_reasons': reasons}
-	# @used-by :meth:`ConvergenceLedger.__apply_needs_changes()`
+	# @used-by :meth:`ConvergenceLedger.check_prepare_allowed()`
 	@staticmethod
-	def __init_round1_baseline(entry: dict[str, Any], round_idx: int, mod_hashes: dict[str, str], findings: Any) -> None:
-		if 1 == round_idx and (not entry.get('round1_module_hashes')) and mod_hashes:
-			entry['round1_module_hashes'] = dict(mod_hashes)
-			flagged = {rel for f in findings or () if isinstance(f, Mapping) and 'open' == f.get('status') for rel in mod_hashes if FindingScopeSpecification.target_matches(f.get('target'), rel)}
-			entry['round1_flagged_modules'] = sorted(flagged)
+	def __evaluate_entry_prepare(entry: Any, key: str, kind: str, parent_id: str | None, repo: Path | None, participant_count: int) -> dict[str, Any]:
+		if not isinstance(entry, Mapping):
+			r: dict[str, Any] = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.OPEN, 'unblock': None}
+		elif ConvergenceLedger.HARD_BLOCKED == entry.get('state'):
+			r = {'allowed': False, 'state': ConvergenceLedger.HARD_BLOCKED, 'reason': f"HARD_BLOCKED on {key}: post-rotation thrashing persisted ({', '.join(entry.get('thrash_reasons') or ())}); prepare a structured --blocked-report."}
+		elif ConvergenceLedger.CONTEXT_ROTATION_REQUIRED == entry.get('state'):
+			unblock = ConvergenceLedger.__check_unblock_condition(entry, kind, parent_id, repo, participant_count)
+			if None is not unblock:
+				r = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.CONVERGING, 'unblock': unblock}
+			else:
+				rem = entry.get('remediation') or {}
+				r = {'allowed': False, 'state': ConvergenceLedger.CONTEXT_ROTATION_REQUIRED, 'action': rem.get('action'), 'reason': f"CONTEXT_ROTATION_REQUIRED on {key} ({rem.get('action')}): {rem.get('message')}"}
+		else:
+			r = {'allowed': True, 'reason': None, 'state': str(entry.get('state') or ConvergenceLedger.OPEN), 'unblock': None}
+		return r
+	# @used-by :meth:`ConvergenceLedger.__compute_convergence_metrics()`
+	@staticmethod
+	def __grants_bonus_round(entry: Mapping[str, Any], pkg: Mapping[str, Any], round_idx: int, prev_spec: str, classified: Sequence[Mapping[str, Any]], prev_sigs: set[str], repeat_set: set[str]) -> bool:
+		r = False
+		if 2 == round_idx and 0 == int(entry.get('rotation_epoch') or 0) and (not repeat_set):
+			spec_diff = DeltaPinnedAudit.build_spec_diff(prev_spec, str(pkg.get('spec_text') or pkg.get('response_text') or ''))
+			changed = DeltaPinnedAudit.compute_round2_changed_targets(pkg, entry, spec_diff)
+			r = DeltaPinnedAudit.has_new_in_changed(classified, changed_targets=changed, prev_sigs=prev_sigs)
+		return r
+	# @used-by :meth:`ConvergenceLedger.delta_context_for_prepare()`
+	@staticmethod
+	def __has_existing_package(index: Mapping[str, Any], subject_sha256: str | None, key: str) -> bool:
+		r = False
+		if subject_sha256:
+			for item in (index.get('packages') or {}).values():
+				if isinstance(item, Mapping) and item.get('subject_sha256') == subject_sha256 and ReviewPackageState.ABORTED != item.get('state') and ConvergenceLedger.artifact_key(item.get('issue_url'), str(item.get('subject_kind') or 'design'), target_repo=item.get('target_repo')) == key:
+					r = True
+					break
+		return r
 	# @used-by :meth:`ConvergenceLedger.__compute_convergence_metrics()`
 	@staticmethod
 	def __is_low_novelty(entry: Mapping[str, Any], norm_txt: str, mod_hashes: dict[str, str], repeat_set: set[str]) -> bool:
@@ -142,13 +190,28 @@ class ConvergenceLedger:
 		if max_rounds <= eff_rounds:
 			out.append('adaptive_ceiling_exceeded')
 		return out
+	# @used-by :meth:`ConvergenceLedger.__apply_needs_changes()`
+	@staticmethod
+	def __update_cycle_baseline(entry: dict[str, Any], round_idx: int, pkg: Mapping[str, Any], pkg_sha: str, findings: Sequence[Mapping[str, Any]]) -> None:
+		all_targets = DeltaPinnedAudit.package_targets(pkg)
+		flagged = {rel for f in findings or () if isinstance(f, Mapping) and 'open' == f.get('status') for rel in all_targets if FindingScopeSpecification.target_matches(f.get('target'), rel)}
+		if 1 == round_idx:
+			entry['round1_package_sha256'] = pkg_sha
+			entry['round1_module_hashes'] = dict(pkg.get('module_hashes') or {})
+			entry['round1_flagged_modules'] = sorted(flagged)
+			entry['round1_findings'] = [DeltaPinnedAudit.compact_finding(f) for f in findings or () if isinstance(f, Mapping) and 'open' == f.get('status')]
+		entry['cycle_flagged_modules'] = sorted(set(entry.get('cycle_flagged_modules') or ()) | flagged)
+		entry['cycle_open_sigs'] = sorted(set(entry.get('cycle_open_sigs') or ()) | FindingSignatureNormalizer.normalize_findings(findings or (), only_open=True))
+		entry['last_spec_text'] = str(pkg.get('spec_text') or pkg.get('response_text') or '')
+	# @used-by :meth:`ConvergenceLedger.__has_existing_package()`
 	# @used-by :meth:`ConvergenceLedger.__open_artifact_sigs()`
 	# @used-by :meth:`ConvergenceLedger.check_dispatch_allowed()`
 	# @used-by :meth:`ConvergenceLedger.check_prepare_allowed()`
 	# @used-by :meth:`ConvergenceLedger.consume_rotation_on_prepare()`
 	# @used-by :meth:`ConvergenceLedger.delta_context_for_prepare()`
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__persist_review_index()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__evaluate_round2_scope()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	@staticmethod
@@ -162,7 +225,7 @@ class ConvergenceLedger:
 		else:
 			r = f"no-issue::{norm_repo or 'local'}::{kind}"
 		return r
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__apply_dispatches()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.apply_dispatches()`
 	@staticmethod
 	def check_dispatch_allowed(index: Mapping[str, Any], package_refs: tuple[str, ...] | list[str], *, parent_id: str | None=None) -> dict[str, Any]:
 		r: dict[str, Any] = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.OPEN}
@@ -196,39 +259,7 @@ class ConvergenceLedger:
 			entry = ledgers.get(key) if isinstance(ledgers, Mapping) else None
 			r = ConvergenceLedger.__evaluate_entry_prepare(entry, key, kind, parent_id, repo, participant_count)
 		return r
-	# @used-by :meth:`ConvergenceLedger.check_prepare_allowed()`
-	@staticmethod
-	def __evaluate_entry_prepare(entry: Any, key: str, kind: str, parent_id: str | None, repo: Path | None, participant_count: int) -> dict[str, Any]:
-		if not isinstance(entry, Mapping):
-			r: dict[str, Any] = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.OPEN, 'unblock': None}
-		elif ConvergenceLedger.HARD_BLOCKED == entry.get('state'):
-			r = {'allowed': False, 'state': ConvergenceLedger.HARD_BLOCKED, 'reason': f"HARD_BLOCKED on {key}: post-rotation thrashing persisted ({', '.join(entry.get('thrash_reasons') or ())}); prepare a structured --blocked-report."}
-		elif ConvergenceLedger.CONTEXT_ROTATION_REQUIRED == entry.get('state'):
-			unblock = ConvergenceLedger.__check_unblock_condition(entry, kind, parent_id, repo, participant_count)
-			if None is not unblock:
-				r = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.CONVERGING, 'unblock': unblock}
-			else:
-				rem = entry.get('remediation') or {}
-				r = {'allowed': False, 'state': ConvergenceLedger.CONTEXT_ROTATION_REQUIRED, 'action': rem.get('action'), 'reason': f"CONTEXT_ROTATION_REQUIRED on {key} ({rem.get('action')}): {rem.get('message')}"}
-		else:
-			r = {'allowed': True, 'reason': None, 'state': str(entry.get('state') or ConvergenceLedger.OPEN), 'unblock': None}
-		return r
-	# @used-by :meth:`ConvergenceLedger.__evaluate_entry_prepare()`
-	@staticmethod
-	def __check_unblock_condition(entry: Mapping[str, Any], kind: str, parent_id: str | None, repo: Path | None, participant_count: int) -> str | None:
-		last_p = str(entry.get('last_parent_id') or '').strip().lower()
-		cur_p = str(parent_id or '').strip().lower()
-		rem = entry.get('remediation') or {}
-		if cur_p and last_p and cur_p != last_p:
-			r: str | None = 'context_rotation'
-		elif 'design' == kind and 'split_design_into_child_tasks' == rem.get('action') and 0 < participant_count <= RemediationPolicy.DESIGN_SPLIT_THRESHOLD:
-			r = 'design_split'
-		elif 'code_diff' == kind and RemediationPolicy.has_new_behavioral_test(repo, str(rem.get('blocked_test_fingerprint') or '')):
-			r = 'red_first_test'
-		else:
-			r = None
-		return r
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__register_package_index()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.register_package_index()`
 	@staticmethod
 	def consume_rotation_on_prepare(index: dict[str, Any], *, issue_url: str | None, kind: str, parent_id: str | None, target_repo: str | None=None, unblock: str | None=None) -> None:
 		ledgers = index.get('convergence_ledgers')
@@ -238,42 +269,39 @@ class ConvergenceLedger:
 			last_p = str(entry.get('last_parent_id') or '').strip().lower()
 			cur_p = str(parent_id or '').strip().lower()
 			rotated = bool(cur_p and last_p and cur_p != last_p and (ConvergenceLedger.CONTEXT_ROTATION_REQUIRED == entry.get('state') or entry.get('rotation_pending')))
-			if rotated:
-				entry['rotation_epoch'] = max(int(entry.get('rotation_epoch') or 0), 1)
-				entry['effective_rounds'] = 0
+			if rotated or unblock in ('design_split', 'red_first_test'):
+				entry['rotation_epoch'] = int(entry.get('rotation_epoch') or 0) + 1
 				entry['repeat_streak'] = 0
 				entry['state'] = ConvergenceLedger.CONVERGING
 				entry['remediation'] = None
 				entry['rotation_pending'] = False
-			elif unblock in ('design_split', 'red_first_test'):
-				entry['state'] = ConvergenceLedger.CONVERGING
-				entry['repeat_streak'] = 0
-				entry['remediation'] = None
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__prepare_convergence_guard()`
 	@staticmethod
-	def delta_context_for_prepare(index: Mapping[str, Any], *, issue_url: str | None, kind: str, module_hashes: Mapping[str, str], target_repo: str | None=None) -> dict[str, Any] | None:
+	def delta_context_for_prepare(index: Mapping[str, Any], *, issue_url: str | None, kind: str, module_hashes: Mapping[str, str], target_repo: str | None=None, cur_text: str='', subject_sha256: str | None=None, cached_approval: bool=False, remediation_log: Sequence[Any] | None=None) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
-		if 'code_diff' == kind and module_hashes:
-			key = ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)
-			ledgers = index.get('convergence_ledgers') or {}
-			entry = ledgers.get(key) if isinstance(ledgers, Mapping) else None
-			if isinstance(entry, Mapping) and ConvergenceLedger.DELTA_VERIFY == entry.get('state') and entry.get('base_approved_sha256'):
-				open_f = [f for f in index.get('open_findings') or () if isinstance(f, Mapping) and 'open' == f.get('status') and str(f.get('issue_url') or '').strip().lower() == str(issue_url or '').strip().lower()]
-				r = DeltaPinnedAudit.build_delta_verify_context(module_hashes, base_approved_sha256=str(entry['base_approved_sha256']), clean_module_hashes=entry.get('clean_module_hashes') or {}, open_findings=open_f)
+		key = ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)
+		ledgers = index.get('convergence_ledgers') or {}
+		entry = ledgers.get(key) if isinstance(ledgers, Mapping) else None
+		if (not cached_approval) and isinstance(entry, Mapping) and ConvergenceLedger.OPEN != entry.get('state') and 1 <= int(entry.get('total_rounds') or 0) and (not ConvergenceLedger.__has_existing_package(index, subject_sha256, key)):
+			open_f = [f for f in index.get('open_findings') or () if isinstance(f, Mapping) and 'open' == f.get('status') and ConvergenceLedger.artifact_key(f.get('issue_url'), str(f.get('subject_kind') or 'design'), target_repo=f.get('target_repo')) == key]
+			mode = 'DELTA_VERIFY' if ConvergenceLedger.DELTA_VERIFY == entry.get('state') and entry.get('base_approved_sha256') else 'DELTA_CHECKLIST'
+			spec_diff = DeltaPinnedAudit.build_spec_diff(str(entry.get('last_spec_text') or ''), cur_text)
+			r = DeltaPinnedAudit.build_delta_verify_context(module_hashes, base_approved_sha256=entry.get('base_approved_sha256'), clean_module_hashes=entry.get('clean_module_hashes') or {}, round_index=int(entry.get('total_rounds') or 0) + 1, audit_mode=mode, round1_findings=entry.get('round1_findings') or (), spec_diff=spec_diff, remediation_log=remediation_log or (), open_findings=open_f)
 		return r
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__persist_review_index()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
 	@staticmethod
-	def record_verdict(index: dict[str, Any], pkg: Mapping[str, Any], verdict: Mapping[str, Any], *, review_id: str, package_sha256: str, parent_id: str, now_iso: str | None=None) -> dict[str, Any]:
+	def record_verdict(index: dict[str, Any], pkg: Mapping[str, Any], verdict: Mapping[str, Any], *, review_id: str, package_sha256: str, parent_id: str, now_iso: str | None=None, effective_result: str | None=None, findings_override: Sequence[Mapping[str, Any]] | None=None) -> dict[str, Any]:
 		kind = str(pkg.get('subject_kind') or 'design')
 		key = ConvergenceLedger.artifact_key(pkg.get('issue_url'), kind, target_repo=pkg.get('target_repo'))
 		ledgers = index.setdefault('convergence_ledgers', {})
-		entry = ledgers.setdefault(key, {'artifact_key': key, 'issue_url': pkg.get('issue_url'), 'subject_kind': kind, 'target_repo': pkg.get('target_repo'), 'state': ConvergenceLedger.OPEN, 'total_rounds': 0, 'effective_rounds': 0, 'max_rounds': 4, 'repeat_streak': 0, 'rotation_epoch': 0, 'rotation_pending': False, 'last_signatures': [], 'resolved_signatures': [], 'seen_artifact_hashes': [], 'clean_module_hashes': {}, 'base_approved_sha256': None, 'remediation': None, 'thrash_reasons': []})
+		entry = ledgers.setdefault(key, {'artifact_key': key, 'issue_url': pkg.get('issue_url'), 'subject_kind': kind, 'target_repo': pkg.get('target_repo'), 'state': ConvergenceLedger.OPEN, 'total_rounds': 0, 'effective_rounds': 0, 'max_rounds': ConvergenceLedger.MAX_ROUNDS, 'repeat_streak': 0, 'rotation_epoch': 0, 'rotation_pending': False, 'last_signatures': [], 'resolved_signatures': [], 'seen_artifact_hashes': [], 'clean_module_hashes': {}, 'base_approved_sha256': None, 'remediation': None, 'thrash_reasons': []})
 		stamp = now_iso or datetime.now(timezone.utc).isoformat()
 		commit_sha = ConvergenceLedger.__base_commit_sha(pkg.get('target_repo'))
 		if None is not commit_sha:
 			entry['base_commit_sha'] = commit_sha
-		if 'approved' == verdict.get('result'):
+		eff = effective_result if None is not effective_result else verdict.get('result')
+		if 'approved' == eff:
 			ConvergenceLedger.__apply_approved(entry, package_sha256, review_id, parent_id, stamp)
 		else:
-			ConvergenceLedger.__apply_needs_changes(index, entry, pkg, verdict, package_sha256, review_id, parent_id, stamp)
+			ConvergenceLedger.__apply_needs_changes(index, entry, pkg, verdict, package_sha256, review_id, parent_id, stamp, findings_override=findings_override)
 		return dict(entry)

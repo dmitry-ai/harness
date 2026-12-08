@@ -341,7 +341,7 @@ class FindingScopeSpecification:
 		else:
 			r = False if 'design' == kind and has_mod else (triggered or (not target)) and FindingScopeSpecification.__is_owned_or_unknown(finding, conversation_id, owners)
 		return r
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__persist_review_index()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
 	# @used-by :meth:`FindingScopeSpecification.__is_owned_or_unknown()`
 	# @used-by :meth:`FindingScopeSpecification.__is_strictly_owned()`
 	# @used-by :meth:`FindingScopeSpecification.__same_code_diff_round()`
@@ -351,7 +351,7 @@ class FindingScopeSpecification:
 		return FindingScopeSpecification.__norm(finding.get('parent_id') or owners.get(str(finding.get('review_id') or '')))
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__update_approved_state()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__update_approved_state()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_case_insensitive_module_matching_and_basename_coverage()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_dotfile_entrypoints_and_dockerfile_match_code_classifier()`
 	@staticmethod
@@ -367,7 +367,7 @@ class FindingScopeSpecification:
 		by_issue = bool(issue) and same_issue and same_kind and ('code_diff' != kind or (has_covered and same_scope and (not FindingScopeSpecification.__is_module_target(finding.get('target')))))
 		return finding.get('subject_sha256') == pkg.get('subject_sha256') or by_module or by_issue or FindingScopeSpecification.__same_round(finding, pkg, parent_id, owners) or FindingScopeSpecification.__same_code_diff_round(finding, pkg, parent_id, owners, covered_rels)
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__update_rejected_state()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__update_rejected_state()`
 	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_02_design_finding_isolation_across_null_repo_and_disjoint_worktrees()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_review_store_collect_modules_preserves_dotfile_and_forwards_rejection_covered_rels()`
 	@staticmethod
@@ -375,9 +375,11 @@ class FindingScopeSpecification:
 		return finding.get('subject_sha256') == pkg.get('subject_sha256') or FindingScopeSpecification.__same_round(finding, pkg, parent_id, owners) or FindingScopeSpecification.__same_code_diff_round(finding, pkg, parent_id, owners, covered_rels)
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
-	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__init_round1_baseline()`
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__update_cycle_baseline()`
+	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.__is_in_scope_finding()`
 	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.classify_late_discoveries()`
 	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.compute_clean_module_hashes()`
+	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.has_new_in_changed()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_against_index()`
 	# @used-by :meth:`FindingScopeSpecification.__is_rotation_remediating()`
 	# @used-by :meth:`FindingScopeSpecification.__target_matches_any()`

@@ -545,6 +545,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_antigravity_child_parent_binding_549`
 	# @used-by :mod:`test_arch_audit_gates`
 	# @used-by :mod:`test_arch_auditor_tools`
+	# @used-by :mod:`test_arch_bounded_delta_convergence`
 	# @used-by :mod:`test_arch_convergence_contracts`
 	# @used-by :mod:`test_arch_cross_issue_design_isolation`
 	# @used-by :mod:`test_arch_delta_pinned_audit`

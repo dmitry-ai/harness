@@ -2,6 +2,7 @@
 from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
+import json
 # 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.ReviewStore import ReviewStore
@@ -23,20 +24,37 @@ class ReviewCli:
 		return ReviewStore.inspect_status(args.project, repo=args.repo, response_text=resp_txt, issue_url=args.issue, parent_id=getattr(args, 'parent', None))
 	# 2026-12-05 "Allow child subagent parent binding in Antigravity ReviewProver": https://github.com/dmitry-ai/harness/issues/549
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
+	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 	# @used-by :meth:`ReviewCli.register()`
 	@staticmethod
 	def __exec_arch_prepare(args) -> dict:
 		resp_bytes = load_operation_input(args, args.response_file) if args.response_file else None
 		spec_bytes = load_operation_input(args, args.spec_file) if args.spec_file else None
+		rem_path = getattr(args, 'remediation_log', None)
+		rem_bytes = load_operation_input(args, rem_path) if rem_path else None
+		rem_entries = ReviewCli.__load_remediation_entries(rem_bytes, getattr(args, 'remediation', None))
 		eff_repo = RepoReceiptSpecification.resolve_default_repo(args.project, args.repo, kind=args.kind)
 		# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 		comp = TurnCompactionAdapter.resolve_compaction_count(args.project, conversation_id=args.parent, allow_native_lookup=True)
-		res = ReviewStore.prepare_package(args.project, args.parent, kind=args.kind, response_text=resp_bytes.decode('utf-8') if None is not resp_bytes else None, spec_text=spec_bytes.decode('utf-8') if None is not spec_bytes else None, repo=eff_repo, files=args.file or None, issue_url=args.issue, platform=getattr(args, 'platform', None), instance=getattr(args, 'instance', None), compaction_count=comp)
-		if None is not resp_bytes:
-			res = consume_scratch_input(args, args.response_file, resp_bytes, res)
-		if None is not spec_bytes:
-			res = consume_scratch_input(args, args.spec_file, spec_bytes, res)
+		res = ReviewStore.prepare_package(args.project, args.parent, kind=args.kind, response_text=resp_bytes.decode('utf-8') if None is not resp_bytes else None, spec_text=spec_bytes.decode('utf-8') if None is not spec_bytes else None, repo=eff_repo, files=args.file or None, issue_url=args.issue, platform=getattr(args, 'platform', None), instance=getattr(args, 'instance', None), compaction_count=comp, remediation_log=rem_entries or None)
+		for path_arg, raw_b in ((args.response_file, resp_bytes), (args.spec_file, spec_bytes), (rem_path, rem_bytes)):
+			if None is not raw_b:
+				res = consume_scratch_input(args, path_arg, raw_b, res)
 		return res
+	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+	# @used-by :meth:`ReviewCli.__exec_arch_prepare()`
+	@staticmethod
+	def __load_remediation_entries(rem_bytes: bytes | None, cli_items) -> list:
+		out: list = []
+		if None is not rem_bytes:
+			parsed = json.loads(rem_bytes.decode('utf-8'))
+			if isinstance(parsed, list):
+				out.extend(parsed)
+			elif isinstance(parsed, dict):
+				out.extend(({'finding_id': k, 'summary': v} for k, v in parsed.items()))
+		if cli_items:
+			out.extend(cli_items)
+		return out
 	# @used-by :meth:`ReviewCli.register()`
 	@staticmethod
 	def __exec_arch_record_review(args) -> dict:
@@ -60,6 +78,7 @@ class ReviewCli:
 			r = '\n'.join(lines) + '\n'
 		return r
 	# @used-by :func:`agent_tools.arch.review_cli.register_arch_commands()`
+	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_05_cli_remediation_flags_parser_and_protocol()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_arch_check_parent_filters_foreign_findings()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_cli_registers_command()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_cli_registers_and_executes_all_arch_commands()`
@@ -68,6 +87,6 @@ class ReviewCli:
 		register_fn('arch-abort-dispatch', 'Abort a deadlocked dispatched architecture review package when its reviewer could not produce a schema-valid verdict', (('project', {'type': Path}), ('--package', {'required': True, 'help': 'Dispatched package path or SHA-256 to transition DISPATCHED -> ABORTED'}), ('--parent', {'required': True, 'help': 'Parent conversation UUID'}), ('--reviewer', {'required': True, 'help': 'Dispatched arch-auditor conversation UUID'}), ('--reason', {'required': True, 'help': 'Concrete non-empty reason the dispatched auditor could not produce a valid verdict'}), ('--native-evidence', {'type': Path, 'help': 'Optional saved native-review-proof JSON path'}), ('--wait-timeout', {'type': float, 'default': 0.0, 'help': 'Bounded wait seconds for reviewer completion'})), ReviewCli.__exec_arch_abort_dispatch)
 		# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 		register_fn('arch-check', 'Run read-only architecture pattern specification and arch-auditor receipt diagnostics', (('project', {'type': Path}), ('--repo', {'type': Path, 'help': 'Optional code repository root to check structural triggers and cached modules'}), ('--response-file', {'type': Path, 'help': 'Optional UTF-8 candidate response Markdown file'}), ('--issue', {'help': 'Optional parent GitHub Issue URL'}), ('--parent', {'help': 'Optional conversation UUID; limits blocking findings to that conversation and unattributed findings'}), ('--format', {'choices': ('json', 'text'), 'default': 'json', 'help': 'Output format (default: json)'})), ReviewCli.__exec_arch_check, exit_code_fn=lambda res: 0 if res.get('valid') else 2, text_fn=ReviewCli.__format_arch_check)
-		register_fn('arch-prepare', 'Freeze an immutable architecture review package for independent arch-auditor verification', (('project', {'type': Path}), ('--parent', {'required': True, 'help': 'Parent conversation UUID'}), ('--kind', {'choices': ('design', 'code_diff', 'response'), 'required': True, 'help': 'Subject kind to freeze'}), ('--response-file', {'type': Path, 'help': 'Candidate response Markdown file (for --kind response)'}), ('--spec-file', {'type': Path, 'help': 'Architecture specification Markdown file (for --kind design or code_diff)'}), ('--repo', {'type': Path, 'help': 'Code repository root (for --kind code_diff)'}), ('--file', {'action': 'append', 'default': [], 'help': 'Explicit repo-relative production file path; repeatable'}), ('--issue', {'help': 'Optional parent GitHub Issue URL'}), ('--consume-input', {'action': 'store_true', 'help': 'Delete verified scratch input file(s) after success'})), ReviewCli.__exec_arch_prepare)
+		register_fn('arch-prepare', 'Freeze an immutable architecture review package for independent arch-auditor verification', (('project', {'type': Path}), ('--parent', {'required': True, 'help': 'Parent conversation UUID'}), ('--kind', {'choices': ('design', 'code_diff', 'response'), 'required': True, 'help': 'Subject kind to freeze'}), ('--response-file', {'type': Path, 'help': 'Candidate response Markdown file (for --kind response)'}), ('--spec-file', {'type': Path, 'help': 'Architecture specification Markdown file (for --kind design or code_diff)'}), ('--repo', {'type': Path, 'help': 'Code repository root (for --kind code_diff)'}), ('--file', {'action': 'append', 'default': [], 'help': 'Explicit repo-relative production file path; repeatable'}), ('--issue', {'help': 'Optional parent GitHub Issue URL'}), ('--remediation-log', {'type': Path, 'help': 'Optional UTF-8 JSON remediation log mapping Round-1 finding IDs to changes'}), ('--remediation', {'action': 'append', 'default': [], 'help': 'Repeatable ID=summary remediation note for Round 2 delta verification'}), ('--consume-input', {'action': 'store_true', 'help': 'Delete verified scratch input file(s) after success'})), ReviewCli.__exec_arch_prepare)
 		register_fn('arch-record-review', 'Validate and record an immutable arch-auditor falsifier verdict with native provenance proof', (('project', {'type': Path}), ('--report', {'type': Path, 'required': True, 'help': 'UTF-8 JSON verdict file emitted by arch-auditor'}), ('--parent', {'required': True, 'help': 'Parent conversation UUID'}), ('--reviewer', {'required': True, 'help': 'Independent arch-auditor subagent conversation UUID'}), ('--native-evidence', {'type': Path, 'help': 'Optional saved native-review-proof JSON path'}), ('--wait-timeout', {'type': float, 'default': 0.0, 'help': 'Bounded wait seconds for reviewer completion'}), ('--consume-input', {'action': 'store_true', 'help': 'Delete verified scratch report file after recording'})), ReviewCli.__exec_arch_record_review)
 		register_fn('arch-review-input', 'Read and cryptographically verify an immutable architecture review package inside arch-auditor', (('project', {'type': Path}), ('--package', {'required': True, 'help': 'Project-relative path to frozen package under ꘖ/data/arch-reviews/packages/'}), ('--parent', {'help': 'Optional parent conversation UUID'}), ('--reviewer', {'help': 'Optional reviewer conversation UUID'})), ReviewCli.__exec_arch_review_input)

@@ -5,6 +5,25 @@ from typing import Any
 from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class ReviewValidator:
+	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+	CANONICAL_RULE_IDS = frozenset({
+		'arch-1:idiom_exception_invalid',
+		'arch-1:missing_pattern',
+		'arch-1:overengineering',
+		'arch-1:participant_mismatch',
+		'arch-1:pattern_washing',
+		'arch-1:suboptimal_paradigm',
+		'arch-2:contract_mismatch',
+		'arch-2:data_flow_defect',
+		'arch-2:external_spec_conformance',
+		'arch-2:isolation_breach',
+		'arch-2:liveness_no_self_lock',
+		'arch-2:producer_consumer_roundtrip',
+		'arch-2:runtime_budget',
+		'arch-2:source_of_truth_boundary',
+		'code-4:budget_exceeded',
+		'other',
+	})
 	__FINDING_CLASSES = frozenset({'missing_pattern', 'other', 'overengineering', 'participant_mismatch', 'pattern_washing', 'suboptimal_paradigm'})
 	__FINDING_SEVERITIES = frozenset({'critical', 'minor', 'significant'})
 	__FINDING_STATUSES = frozenset({'open', 'resolved'})
@@ -25,6 +44,10 @@ class ReviewValidator:
 		else:
 			r = [f'findings[{idx}].{fld} must be a non-empty string' for fld in ('id', 'target', 'description') if not isinstance(item.get(fld), str) or not item[fld].strip()]
 			r.extend((f'findings[{idx}].{opt} must be a non-empty string when provided' for opt in ('symbol', 'rule_id') if None is not item.get(opt) and ((not isinstance(item.get(opt), str)) or (not item[opt].strip()))))
+			# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+			raw_rid = item.get('rule_id')
+			if isinstance(raw_rid, str) and raw_rid.strip() and raw_rid.strip().lower() not in ReviewValidator.CANONICAL_RULE_IDS:
+				r.append(f'findings[{idx}].rule_id must be a canonical rule_id from ReviewValidator.CANONICAL_RULE_IDS')
 			for fld, allowed, msg in (('violation_class', ReviewValidator.__FINDING_CLASSES, 'is invalid'), ('severity', ReviewValidator.__FINDING_SEVERITIES, 'is invalid'), ('status', ReviewValidator.__FINDING_STATUSES, 'must be open or resolved')):
 				if item.get(fld) not in allowed:
 					r.append(f'findings[{idx}].{fld} {msg}')
@@ -121,6 +144,7 @@ class ReviewValidator:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__reject_if_valid_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
+	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_02_canonical_rule_ids_and_report_contract_exposure()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_01_finding_signature_normalizer_and_validator_symbol_rule_id()`
 	# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_validator_rejects_pattern_washing_and_rubber_stamp_approvals()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_validator_and_facade_alias()`

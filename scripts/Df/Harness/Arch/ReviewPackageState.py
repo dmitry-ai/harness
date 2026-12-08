@@ -27,12 +27,25 @@ class ReviewPackageState:
 	def __can_transition(current: Any, target: str) -> bool:
 		cur = ReviewPackageState.FROZEN if None is current else str(current)
 		return target in ReviewPackageState.__TRANSITIONS.get(cur, frozenset())
+	# @used-by :meth:`ReviewPackageState.mark_recorded()`
+	@staticmethod
+	def __duration_ms(dispatched_at: Any, recorded_at: str) -> int | None:
+		r: int | None = None
+		if isinstance(dispatched_at, str) and dispatched_at.strip():
+			try:
+				start = datetime.fromisoformat(dispatched_at.strip().replace('Z', '+00:00'))
+				end = datetime.fromisoformat(recorded_at.strip().replace('Z', '+00:00'))
+				r = max(0, int((end - start).total_seconds() * 1000))
+			except ValueError:
+				r = None
+		return r
 	# @used-by :meth:`ReviewPackageState.__to_dispatched_item()`
 	# @used-by :meth:`ReviewPackageState.pending_dispatched()`
 	@staticmethod
 	def __entry_scope_key(entry: dict[str, Any]) -> str:
 		raw = entry.get('scope_key')
 		return str(raw) if raw else ReviewPackageState.scope_key(entry.get('parent_id'), entry.get('issue_url'), entry.get('subject_kind'))
+	# @used-by :meth:`ReviewPackageState.audit_duration_ms()`
 	# @used-by :meth:`ReviewPackageState.mark_aborted()`
 	# @used-by :meth:`ReviewPackageState.mark_recorded()`
 	@staticmethod
@@ -46,6 +59,14 @@ class ReviewPackageState:
 		ok_pid = None is pid or ReviewPackageState.__norm(entry.get('parent_id')) == pid
 		ok_iss = None is iss or ReviewPackageState.__norm_issue(entry.get('issue_url')) == iss
 		return ok_pid and ok_iss
+	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__record_review_entry()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
+	@staticmethod
+	def audit_duration_ms(index: dict[str, Any], pkg_sha: str) -> int | None:
+		entry = ReviewPackageState.__lookup_package(index, pkg_sha)
+		val = entry.get('audit_duration_ms') if None is not entry else None
+		return val if isinstance(val, int) and (not isinstance(val, bool)) else None
 	# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
 	# @used-by :meth:`ReviewPackageState.find_package()`
 	# @used-by :meth:`ReviewPackageState.mark_dispatched()`
@@ -111,11 +132,19 @@ class ReviewPackageState:
 		iss = None if None is issue_url else ReviewPackageState.__norm_issue(issue_url)
 		out = [ReviewPackageState.__to_dispatched_item(sha, e) for sha, e in ReviewPackageState.__package_items(index) if ReviewPackageState.DISPATCHED == e.get('state') and ReviewPackageState.__matches_filter(e, pid, iss)]
 		return ReviewPackageState.__sort_dispatched(out)
+	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__record_review_entry()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
+	@staticmethod
+	def audit_duration_ms(index: dict[str, Any], pkg_sha: str) -> int | None:
+		entry = ReviewPackageState.__lookup_package(index, pkg_sha)
+		val = entry.get('audit_duration_ms') if None is not entry else None
+		return val if isinstance(val, int) and (not isinstance(val, bool)) else None
 	# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.check_dispatch_allowed()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__load_dispatched_target()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__apply_dispatches()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.apply_dispatches()`
 	@staticmethod
 	def find_package(index: dict[str, Any], package_ref: str) -> tuple[str, dict[str, Any]] | None:
 		norm_ref = ReviewPackageState.__norm_path(package_ref)
@@ -145,7 +174,7 @@ class ReviewPackageState:
 			if None is not reviewer_id:
 				entry['aborted_reviewer_id'] = reviewer_id
 		return r
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__apply_dispatches()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.apply_dispatches()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_cached_approval_persists_terminal_cached_state_without_deadlock()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_full_lifecycle_frozen_dispatched_recorded_and_inspect_status()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_reprepare_preserves_dispatched_and_recorded_unless_superseded_by_cached()`
@@ -163,18 +192,23 @@ class ReviewPackageState:
 						r = pkg_sha
 					break
 		return r
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__record_review_entry()`
+	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__record_review_entry()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_cached_approval_persists_terminal_cached_state_without_deadlock()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_scope_key_and_pending_dispatched_isolation()`
 	@staticmethod
-	def mark_recorded(index: dict[str, Any], pkg_sha: str, *, result: str | None=None, review_id: str | None=None, recorded_at: str | None=None) -> bool:
+	def mark_recorded(index: dict[str, Any], pkg_sha: str, *, result: str | None=None, raw_result: str | None=None, review_id: str | None=None, recorded_at: str | None=None) -> bool:
 		entry = ReviewPackageState.__lookup_package(index, pkg_sha)
 		r = None is not entry and ReviewPackageState.__can_transition(entry.get('state'), ReviewPackageState.RECORDED)
 		if r:
+			stamp = recorded_at or ReviewPackageState.__utc_now()
 			entry['state'] = ReviewPackageState.RECORDED
-			entry['recorded_at'] = recorded_at or ReviewPackageState.__utc_now()
+			entry['recorded_at'] = stamp
+			entry['audit_duration_ms'] = ReviewPackageState.__duration_ms(entry.get('dispatched_at'), stamp)
 			if None is not result:
 				entry['result'] = result
+			if None is not raw_result:
+				entry['raw_result'] = raw_result
 			if None is not review_id:
 				entry['review_id'] = review_id
 		return r
@@ -187,7 +221,7 @@ class ReviewPackageState:
 		excl = ReviewPackageState.__norm(exclude_pkg_sha)
 		out = [ReviewPackageState.__to_dispatched_item(sha, e) for sha, e in ReviewPackageState.__package_items(index) if ReviewPackageState.DISPATCHED == e.get('state') and ReviewPackageState.__entry_scope_key(e) == target and ((not excl) or sha.lower() != excl)]
 		return ReviewPackageState.__sort_dispatched(out)
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__register_package_index()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.register_package_index()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_terminal_recorded_and_cached_invariants_in_register_package()`
 	@staticmethod
 	def register_package(index: dict[str, Any], pkg_rel: str, pkg_sha: str, payload: dict[str, Any], *, cached_approval: bool, created_at: str | None=None) -> str:

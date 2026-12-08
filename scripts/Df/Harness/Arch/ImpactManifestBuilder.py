@@ -17,6 +17,7 @@ class ImpactManifestBuilder:
 	__SKIP_DIRS = frozenset({'.agents', '.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'out', 'target', 'tests', 'venv', '\ua616', '\ua66e'})
 	__USED_BY_RE = re.compile(r'#\s*@used-by\s+:(?:class|func|meth|mod):`([^`]+)`')
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_impact_consumers()`
+	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_03_target_neighbors_delta_verify_and_round2_advisory_promotion()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_04_transitive_consumers_used_by_and_cycles_in_impact_manifest()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_04_impact_manifest_builder_derives_deterministic_allowed_cross_imports()`
 	def __init__(self, repo: Path) -> None:
@@ -59,6 +60,16 @@ class ImpactManifestBuilder:
 			for alias in ImpactManifestBuilder.__aliases_for_rel(rel):
 				amap.setdefault(alias, rel)
 		return amap
+	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+	# @used-by :meth:`ImpactManifestBuilder.build()`
+	@staticmethod
+	def __build_target_neighbors(targets: list[str], dep_graph: dict[str, set[str]]) -> dict[str, list[str]]:
+		out: dict[str, list[str]] = {}
+		for t in targets:
+			fwd = {d for d in dep_graph.get(t, set()) if d != t}
+			rev = {src for src, deps in dep_graph.items() if t in deps and src != t}
+			out[t] = sorted(fwd | rev)
+		return out
 	# @used-by :meth:`ImpactManifestBuilder.__record_export_node()`
 	@staticmethod
 	def __class_method_exports(cls_node: ast.ClassDef) -> dict[str, int | None]:
@@ -292,13 +303,14 @@ class ImpactManifestBuilder:
 			refs.add(node.id)
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_impact_consumers()`
+	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_03_target_neighbors_delta_verify_and_round2_advisory_promotion()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_04_transitive_consumers_used_by_and_cycles_in_impact_manifest()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_04_impact_manifest_builder_derives_deterministic_allowed_cross_imports()`
 	def build(self, target_rels: Sequence[str], *, spec_text: str | None=None, declared_participants: Sequence[str]=()) -> dict[str, Any]:
 		targets = sorted({str(x).strip().replace('\\', '/').lstrip('./') for x in target_rels if str(x).strip()})
 		allowed = ImpactManifestBuilder.derive_allowed_cross_imports(self.__repo, targets, declared_participants, spec_text) if self.__repo.is_dir() else []
 		if (not targets) or (not self.__repo.is_dir()):
-			r: dict[str, Any] = {'targets': targets, 'direct_consumers': [], 'transitive_consumers': [], 'dependency_order': targets, 'cycle_nodes': [], 'unmentioned_direct_consumers': [], 'breaking_symbol_changes': [], 'omitted_breaking_consumers': [], 'allowed_cross_imports': allowed}
+			r: dict[str, Any] = {'targets': targets, 'direct_consumers': [], 'transitive_consumers': [], 'dependency_order': targets, 'cycle_nodes': [], 'unmentioned_direct_consumers': [], 'breaking_symbol_changes': [], 'omitted_breaking_consumers': [], 'allowed_cross_imports': allowed, 'target_neighbors': {t: [] for t in targets}}
 		else:
 			repo_files = ImpactManifestBuilder.__collect_repo_files(self.__repo)
 			alias_map = ImpactManifestBuilder.__build_alias_map(repo_files)
@@ -308,7 +320,9 @@ class ImpactManifestBuilder:
 			target_set = set(targets)
 			unmentioned = [c for c in sorted(direct) if not ImpactManifestBuilder.__is_mentioned(c, spec_text, target_set)]
 			omitted_breaking = ImpactManifestBuilder.__omitted_breaking(direct, dep_graph, changed_by_file, parsed, spec_text, target_set)
-			r = {'targets': targets, 'direct_consumers': sorted(direct), 'transitive_consumers': sorted(transitive), 'dependency_order': order, 'cycle_nodes': cycles, 'unmentioned_direct_consumers': unmentioned, 'breaking_symbol_changes': changes, 'omitted_breaking_consumers': omitted_breaking, 'allowed_cross_imports': allowed}
+			# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+			neighbors = ImpactManifestBuilder.__build_target_neighbors(targets, dep_graph)
+			r = {'targets': targets, 'direct_consumers': sorted(direct), 'transitive_consumers': sorted(transitive), 'dependency_order': order, 'cycle_nodes': cycles, 'unmentioned_direct_consumers': unmentioned, 'breaking_symbol_changes': changes, 'omitted_breaking_consumers': omitted_breaking, 'allowed_cross_imports': allowed, 'target_neighbors': neighbors}
 		return r
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# 2026-12-07 "Use lightweight derive_allowed_cross_imports in DesignProxyEvaluator fallback": https://github.com/dmitry-ai/harness/issues/580

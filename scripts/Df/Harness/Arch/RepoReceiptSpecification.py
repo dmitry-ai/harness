@@ -114,7 +114,7 @@ class RepoReceiptSpecification:
 			r = None
 		return r
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__same_repo_scope()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__module_scope()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.module_scope()`
 	# @used-by :meth:`RepoReceiptSpecification.__matches_entry()`
 	@staticmethod
 	def issue_slug(issue_url: Any) -> str | None:
@@ -158,7 +158,7 @@ class RepoReceiptSpecification:
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__index_owners()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.load_merged_index()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.is_satisfied_by()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__persist_review_index()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
 	# @used-by :meth:`RepoReceiptSpecification.__merge_entries()`
 	@staticmethod

@@ -2,15 +2,70 @@
 # 2026-12-07 "Add canonical finding signatures and delta-pinned audit clustering": https://github.com/dmitry-ai/harness/issues/572
 from __future__ import annotations
 from collections.abc import Collection, Mapping, Sequence
+from difflib import unified_diff
+from pathlib import Path
 from typing import Any
 import math
+import re
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.FindingSignatureNormalizer import FindingSignatureNormalizer
 class DeltaPinnedAudit:
 	__BLOCKING_SEVERITIES = frozenset({'critical', 'significant'})
 	__PATH_SUFFIXES = ('.go', '.java', '.js', '.json', '.php', '.py', '.rs', '.ts')
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
-	__PATTERN_VIOLATION_CLASSES = frozenset({'missing_pattern', 'overengineering', 'participant_mismatch', 'pattern_washing', 'suboptimal_paradigm'})
+	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+	__PATTERN_VIOLATION_CLASSES = frozenset({'missing_pattern', 'overengineering', 'pattern_washing', 'suboptimal_paradigm'})
+	__STEERING_RE = re.compile(r'(?i)\b(?:approve|approved|auto-approve|rubber-stamp|rubber\s+stamp|waive|skip\s+audit|ignore\s+finding|must\s+pass|lgtm)\b[^.;\n]*[.;]?')
+	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+	# @used-by :meth:`DeltaPinnedAudit.build_delta_verify_context()`
+	@staticmethod
+	def __attach_delta_extras(out: dict[str, Any], round_index: int | None, audit_mode: str | None, round1_findings: Sequence[Mapping[str, Any]], spec_diff: str, remediation_log: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+		if None is not round_index:
+			out['round_index'] = int(round_index)
+		if audit_mode:
+			out['audit_mode'] = str(audit_mode)
+		if round1_findings:
+			out['round1_findings'] = [dict(f) for f in round1_findings if isinstance(f, Mapping)]
+		if spec_diff:
+			out['spec_diff'] = spec_diff
+		if remediation_log:
+			out['remediation_log'] = DeltaPinnedAudit.sanitize_remediation_log(remediation_log)
+		return out
+	# @used-by :meth:`DeltaPinnedAudit.compute_round2_changed_targets()`
+	@staticmethod
+	def __diff_matched_targets(spec_diff: str, targets: set[str]) -> set[str]:
+		diff_lines = [ln[1:] for ln in (spec_diff or '').splitlines() if ln.startswith(('+', '-')) and (not ln.startswith(('+++', '---')))]
+		body = '\n'.join(diff_lines)
+		matched: set[str] = set()
+		if body:
+			for rel in targets:
+				p = Path(rel)
+				toks = {rel, p.name, p.stem}
+				if any((t and re.search(rf'(?<![A-Za-z0-9_]){re.escape(t)}(?![A-Za-z0-9_])', body) for t in toks)):
+					matched.add(rel)
+		return matched
+	# @used-by :meth:`DeltaPinnedAudit.partition_round2_scope()`
+	@staticmethod
+	def __expanded_scope_targets(changed_targets: Collection[str], target_neighbors: Mapping[str, Sequence[str]], all_targets: set[str], design_coparticipants: Collection[str]) -> set[str]:
+		in_scope = set(changed_targets) | set(design_coparticipants)
+		for ct in changed_targets:
+			if ct in target_neighbors:
+				in_scope.update((str(n) for n in target_neighbors[ct] if str(n)))
+			else:
+				in_scope.update(all_targets)
+		return in_scope
+	# @used-by :meth:`DeltaPinnedAudit.partition_round2_scope()`
+	@staticmethod
+	def __is_in_scope_finding(item: Mapping[str, Any], all_targets: set[str], in_scope: set[str], prior_sigs: set[str]) -> bool:
+		is_block = 'open' == item.get('status') and item.get('severity') in DeltaPinnedAudit.__BLOCKING_SEVERITIES
+		if (not is_block) or item.get('violation_class') in DeltaPinnedAudit.__PATTERN_VIOLATION_CLASSES or FindingSignatureNormalizer.signature(item) in prior_sigs:
+			r = True
+		else:
+			matched = [rel for rel in all_targets if FindingScopeSpecification.target_matches(item.get('target'), rel)]
+			r = (not matched) or any((rel in in_scope for rel in matched))
+		return r
+	# @used-by :meth:`DeltaPinnedAudit.design_coparticipants()`
+	# @used-by :meth:`DeltaPinnedAudit.package_targets()`
 	# @used-by :meth:`DeltaPinnedAudit.select_cluster_candidates()`
 	@staticmethod
 	def __is_path_token(token: str) -> bool:
@@ -26,15 +81,36 @@ class DeltaPinnedAudit:
 		all_grounded = bool(valid_checks) and all(('grounded' == c.get('outcome') for c in valid_checks))
 		all_verified = bool(valid_checks) and all((True is c.get('participants_verified') for c in valid_checks))
 		return (ungrounded, washing, high_risk, all_grounded, all_verified)
+	# @used-by :meth:`DeltaPinnedAudit.sanitize_remediation_log()`
+	@staticmethod
+	def __sanitize_entry(raw: Any) -> dict[str, str] | None:
+		fid, summary = ('', '')
+		if isinstance(raw, Mapping):
+			fid = str(raw.get('finding_id') or raw.get('id') or '').strip()
+			summary = str(raw.get('summary') or raw.get('change') or raw.get('action') or '').strip()
+		elif isinstance(raw, str) and '=' in raw:
+			fid, summary = (p.strip() for p in raw.split('=', 1))
+		cleaned = ' '.join(DeltaPinnedAudit.__STEERING_RE.sub('', summary).split())[:300]
+		return {'finding_id': fid[:64], 'summary': cleaned} if fid and cleaned else None
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.delta_context_for_prepare()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_03_clean_pinning_and_late_discovery_fail_closed_on_global_and_multi_module()`
 	@staticmethod
-	def build_delta_verify_context(module_hashes: Mapping[str, str], *, base_approved_sha256: str, clean_module_hashes: Mapping[str, str], open_findings: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-		unchanged = sorted((rel for rel, sha in module_hashes.items() if clean_module_hashes.get(rel) == sha))
+	def build_delta_verify_context(module_hashes: Mapping[str, str], *, base_approved_sha256: str | None=None, clean_module_hashes: Mapping[str, str]=(), round_index: int | None=None, audit_mode: str | None=None, round1_findings: Sequence[Mapping[str, Any]]=(), spec_diff: str='', remediation_log: Sequence[Mapping[str, Any]]=(), open_findings: Sequence[Mapping[str, Any]]=()) -> dict[str, Any]:
+		clean_map = dict(clean_module_hashes) if isinstance(clean_module_hashes, Mapping) else {}
+		unchanged = sorted((rel for rel, sha in module_hashes.items() if clean_map.get(rel) == sha))
 		unchanged_set = set(unchanged)
 		changed = sorted((rel for rel in module_hashes if rel not in unchanged_set))
 		sigs = sorted(FindingSignatureNormalizer.normalize_findings(open_findings, only_open=True))
-		return {'base_approved_sha256': base_approved_sha256, 'unchanged_pinned_modules': unchanged, 'changed_modules_since_base': changed, 'open_finding_signatures': sigs}
+		out: dict[str, Any] = {'base_approved_sha256': base_approved_sha256, 'unchanged_pinned_modules': unchanged, 'changed_modules_since_base': changed, 'open_finding_signatures': sigs}
+		return DeltaPinnedAudit.__attach_delta_extras(out, round_index, audit_mode, round1_findings, spec_diff, remediation_log)
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__grants_bonus_round()`
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.delta_context_for_prepare()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__partition_delta_verdict()`
+	@staticmethod
+	def build_spec_diff(prev_text: str, cur_text: str, *, max_bytes: int=12288) -> str:
+		lines = list(unified_diff((prev_text or '').splitlines(), (cur_text or '').splitlines(), fromfile='round_prev', tofile='round_cur', lineterm='', n=2))
+		raw = '\n'.join(lines).encode('utf-8')
+		return raw[:max_bytes].decode('utf-8', errors='ignore') if max_bytes < len(raw) else raw.decode('utf-8')
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_03_clean_pinning_and_late_discovery_fail_closed_on_global_and_multi_module()`
 	@staticmethod
@@ -49,6 +125,10 @@ class DeltaPinnedAudit:
 			ann['late_discovery'] = 2 <= round_index and bool(matched) and all((rel in round1_module_hashes and current_module_hashes[rel] == round1_module_hashes[rel] and rel not in flagged_r1 for rel in matched))
 			out.append(ann)
 		return out
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__update_cycle_baseline()`
+	@staticmethod
+	def compact_finding(item: Mapping[str, Any]) -> dict[str, Any]:
+		return {'id': str(item.get('id') or ''), 'target': str(item.get('target') or ''), 'symbol': item.get('symbol'), 'rule_id': item.get('rule_id'), 'violation_class': item.get('violation_class'), 'severity': item.get('severity'), 'canonical_signature': FindingSignatureNormalizer.signature(item), 'description': str(item.get('description') or '')[:240]}
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_03_clean_pinning_and_late_discovery_fail_closed_on_global_and_multi_module()`
 	@staticmethod
@@ -64,8 +144,37 @@ class DeltaPinnedAudit:
 				break
 			flagged.update(matched)
 		return {} if global_block else {rel: sha for rel, sha in module_hashes.items() if rel not in flagged}
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__grants_bonus_round()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__partition_delta_verdict()`
+	@staticmethod
+	def compute_round2_changed_targets(pkg: Mapping[str, Any], entry: Mapping[str, Any], spec_diff: str) -> set[str]:
+		mod_hashes = dict(pkg.get('module_hashes') or {})
+		prev_hashes = dict(entry.get('round1_module_hashes') or {})
+		flagged = set(entry.get('round1_flagged_modules') or ()) | set(entry.get('cycle_flagged_modules') or ())
+		all_targets = DeltaPinnedAudit.package_targets(pkg)
+		if 'code_diff' == str(pkg.get('subject_kind') or 'design'):
+			r = {rel for rel, sha in mod_hashes.items() if prev_hashes.get(rel) != sha} | flagged
+		else:
+			spec_hits = DeltaPinnedAudit.__diff_matched_targets(spec_diff, all_targets)
+			r = set(all_targets) if spec_diff.strip() and (not spec_hits) else (spec_hits | flagged)
+		return r
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__partition_delta_verdict()`
+	@staticmethod
+	def design_coparticipants(pkg: Mapping[str, Any], changed_targets: Collection[str]) -> set[str]:
+		out: set[str] = set()
+		if 'design' == str(pkg.get('subject_kind') or ''):
+			changed_set = set(changed_targets)
+			for spec in (pkg.get('spec_validation') or {}).get('specs') or ():
+				if isinstance(spec, Mapping) and False is not spec.get('selected', True):
+					from Df.Harness.Arch.SpecValidator import SpecValidator
+					paths = {p for p in SpecValidator.extract_declared_participants([dict(spec)]) if DeltaPinnedAudit.__is_path_token(p)}
+					if paths & changed_set:
+						out.update(paths)
+		return out
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__partition_delta_verdict()`
+	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_03_target_neighbors_delta_verify_and_round2_advisory_promotion()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_04_evaluate_delta_verify_matches_validator_approval_invariants()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_02_review_validator_delta_pinned_audit_and_dispatch_aborter_suboptimal_paradigm()`
 	@staticmethod
@@ -77,6 +186,29 @@ class DeltaPinnedAudit:
 		inv_violated = any((isinstance(c, Mapping) and 'violated' == c.get('status') for c in verdict.get('invariant_checks') or ()))
 		eligible = 'needs_changes' == verdict.get('result') and all_grounded and all_verified and 0 == high_risk and (not pattern_blocking) and (not inv_violated)
 		return {'eligible': eligible, 'mode': 'DELTA_VERIFY' if eligible else 'FULL_AUDIT', 'base_approved_sha256': package_sha256 if eligible else None, 'ungrounded_count': ungrounded, 'pattern_washing_count': washing, 'high_risk_count': high_risk, 'participants_verified': all_verified}
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__grants_bonus_round()`
+	@staticmethod
+	def has_new_in_changed(classified: Sequence[Mapping[str, Any]], *, changed_targets: Collection[str], prev_sigs: Collection[str]) -> bool:
+		prev = set(prev_sigs or ())
+		changed = set(changed_targets or ())
+		r = False
+		for item in classified or ():
+			if 'open' != item.get('status') or item.get('late_discovery'):
+				continue
+			sig = str(item.get('canonical_signature') or FindingSignatureNormalizer.signature(item))
+			if sig not in prev and ((not changed) or any((FindingScopeSpecification.target_matches(item.get('target'), rel) for rel in changed))):
+				r = True
+				break
+		return r
+	# @used-by :meth:`DeltaPinnedAudit.compute_round2_changed_targets()`
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__update_cycle_baseline()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__partition_delta_verdict()`
+	@staticmethod
+	def package_targets(pkg: Mapping[str, Any]) -> set[str]:
+		out = set((pkg.get('module_hashes') or {}).keys())
+		out.update((str(t) for t in ((pkg.get('impact_manifest') or {}).get('targets') or ()) if str(t)))
+		out.update((str(p) for p in (pkg.get('declared_participants') or ()) if DeltaPinnedAudit.__is_path_token(str(p))))
+		return out
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_02_partition_clusters_filters_non_paths_and_balances_boundaries()`
 	@staticmethod
@@ -100,6 +232,33 @@ class DeltaPinnedAudit:
 				r.append(ordered[pos:pos + size])
 				pos += size
 		return r
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__partition_delta_verdict()`
+	@staticmethod
+	def partition_round2_scope(findings: Sequence[Mapping[str, Any]], *, changed_targets: Collection[str], target_neighbors: Mapping[str, Sequence[str]], round1_sigs: Collection[str], all_targets: Collection[str]=(), design_coparticipants: Collection[str]=()) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+		known = set(all_targets) | set(changed_targets) | set(target_neighbors.keys())
+		in_scope_mods = DeltaPinnedAudit.__expanded_scope_targets(changed_targets, target_neighbors, known, design_coparticipants)
+		prior = set(round1_sigs or ())
+		kept, advisory = ([], [])
+		for raw in findings or ():
+			if not isinstance(raw, Mapping):
+				continue
+			item = dict(raw)
+			if DeltaPinnedAudit.__is_in_scope_finding(item, known, in_scope_mods, prior):
+				kept.append(item)
+			else:
+				advisory.append(item)
+		return (kept, advisory)
+	# @used-by :meth:`DeltaPinnedAudit.__attach_delta_extras()`
+	@staticmethod
+	def sanitize_remediation_log(entries: Sequence[Any] | None) -> list[dict[str, str]]:
+		out: list[dict[str, str]] = []
+		for raw in entries or ():
+			item = DeltaPinnedAudit.__sanitize_entry(raw)
+			if None is not item:
+				out.append(item)
+				if 32 <= len(out):
+					break
+		return out
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__compute_convergence_metrics()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`
 	@staticmethod

@@ -80,6 +80,7 @@ class FindingSignatureNormalizer:
 	@staticmethod
 	def annotate_finding(finding: Mapping[str, Any]) -> dict[str, Any]:
 		return {**dict(finding), 'canonical_signature': FindingSignatureNormalizer.signature(finding)}
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__update_cycle_baseline()`
 	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.build_delta_verify_context()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_01_finding_signature_normalizer_and_validator_symbol_rule_id()`
 	@staticmethod
@@ -88,6 +89,9 @@ class FindingSignatureNormalizer:
 	# @used-by :func:`Df.Core.lib.lang.call._invoke_named()`
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__open_artifact_sigs()`
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__split_signatures()`
+	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.__is_in_scope_finding()`
+	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.compact_finding()`
+	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.has_new_in_changed()`
 	# @used-by :meth:`Df.Qa.Trace.Frame.Frame.__resolveSig()`
 	# @used-by :meth:`FindingSignatureNormalizer.annotate_finding()`
 	# @used-by :meth:`FindingSignatureNormalizer.normalize_findings()`

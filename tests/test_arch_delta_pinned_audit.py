@@ -90,11 +90,14 @@ class DeltaPinnedAuditTests(unittest.TestCase):
 		self.assertTrue(dv_ok['eligible'])
 		self.assertEqual('DELTA_VERIFY', dv_ok['mode'])
 		self.assertEqual('pkg-r3', dv_ok['base_approved_sha256'])
+		# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+		dv_pm = DeltaPinnedAudit.evaluate_delta_verify({'result': 'needs_changes', 'pattern_checks': [ok_check], 'findings': [{**other_f[0], 'violation_class': 'participant_mismatch'}]}, 'pkg-r3')
+		self.assertTrue(dv_pm['eligible'])
 		for bad_verdict in (
 			{'result': 'needs_changes', 'pattern_checks': [], 'findings': other_f},
 			{'result': 'needs_changes', 'pattern_checks': [{**ok_check, 'outcome': 'overengineered'}], 'findings': other_f},
 			{'result': 'needs_changes', 'pattern_checks': [{**ok_check, 'overengineering_risk': 'high'}], 'findings': other_f},
-			{'result': 'needs_changes', 'pattern_checks': [ok_check], 'findings': [{**other_f[0], 'violation_class': 'participant_mismatch'}]},
+			{'result': 'needs_changes', 'pattern_checks': [ok_check], 'findings': [{**other_f[0], 'violation_class': 'pattern_washing'}]},
 		):
 			res = DeltaPinnedAudit.evaluate_delta_verify(bad_verdict, 'pkg-r3')
 			self.assertFalse(res['eligible'], bad_verdict)
