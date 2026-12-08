@@ -1,8 +1,7 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
-import re
+from Df.Core.Codec.FileUriCodec import FileUriCodec
 # 2026-11-26 "Extract general duplicated helpers into Df/Core and Df/Qa": https://github.com/dmitry-ai/harness/issues/378
 # Return True iff resolved `child` lies inside or equals resolved `parent`.
 # @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_fs_and_git_helpers()`
@@ -45,13 +44,9 @@ def df_stat_sig(path: str | Path) -> tuple[int, int] | None:
 	except OSError:
 		r = None
 	return r
+# 2026-12-08 "Introduce layered Core and Harness text codecs with initial consumer migration": https://github.com/dmitry-ai/harness/issues/622
 # Decode a `file://` URI into a readable host path string.
+# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.test_consumer_delegation_and_behavior()`
 # @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_fs_and_git_helpers()`
 def df_uri_file_decode(uri: str) -> str:
-	parsed = urlsplit(uri)
-	path = unquote(parsed.path)
-	if parsed.netloc and 'localhost' != parsed.netloc:
-		path = '//' + parsed.netloc + path
-	elif re.match('^/[A-Za-z]:/', path):
-		path = path[1:]
-	return path
+	return FileUriCodec.decode_file_uri(uri)

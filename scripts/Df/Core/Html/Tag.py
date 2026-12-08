@@ -1,7 +1,7 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from typing import Any
-import html
+from Df.Core.Codec.HtmlCodec import HtmlCodec
 from Df.Core.lib.array.clean.main import df_clean_r
 from Df.Core.lib.array.map.k import df_map_k
 from Df.Core.lib.cache.dfc import dfc
@@ -18,6 +18,7 @@ class Tag:
 	# 2022-11-21 Clean null/empty/False attributes via df_clean_r().
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Html/Tag.php#L4-L42
 	# @used-by :func:`Df.Core.lib.html.df_tag()`
+	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.test_consumer_delegation_and_behavior()`
 	# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_html_js_and_option()`
 	def __init__(self, tag: str, attrs: dict[str, Any] | None=None, content: str | list[str]='', multiline: bool | None=None) -> None:
 		raw = {} if None is attrs else attrs
@@ -42,7 +43,8 @@ class Tag:
 		df_param_sne(k, 0)
 		df_assert(v)
 		raw = df_cc_s(v) if isinstance(v, list) else str(v)
-		escaped = html.escape(raw, quote=False).replace("'", '&#39;')
+		# 2026-12-08 "Introduce layered Core and Harness text codecs with initial consumer migration": https://github.com/dmitry-ai/harness/issues/622
+		escaped = HtmlCodec.escape_single_quoted_attr(raw)
 		return f"{k}='{escaped}'"
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Html/Tag.php#L57-L109
 	# @used-by :meth:`Tag.render()`
@@ -65,6 +67,7 @@ class Tag:
 		return self.__tag in tags
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Html/Tag.php#L44-L49
 	# @used-by :func:`Df.Core.lib.html.df_tag()`
+	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.test_consumer_delegation_and_behavior()`
 	# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_html_js_and_option()`
 	def render(self) -> str:
 		c = self.__contentStr()

@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from Df.Harness.Codec.ShellArgCodec import ShellArgCodec
 from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Git.GitGlobalOptsScanner import GitGlobalOptsScanner
 from Df.Harness.Git.GitSegmentExtractor import GitSegmentExtractor
@@ -13,6 +14,7 @@ READ_SUBCOMMANDS = ('status', 'diff', 'log', 'rev-parse', 'show', 'ls-files')
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 class GitReadAudit:
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.unflagged_git_read_commands()`
+	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.test_consumer_delegation_and_behavior()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_git_read_audit_unquote_and_tag_selector()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
@@ -41,7 +43,8 @@ class GitReadAudit:
 					out.append(snippet)
 	# @used-by :meth:`GitReadAudit.detect()`
 	def __scan_shell_candidates(self, out: list[str]) -> None:
-		exec_cmds = [raw[1:-1] if raw.startswith('`') else self.__unquote(raw) for cm in _EXEC_CMD_RE.finditer(self.__text) for raw in (cm.group(1),)] if 'exec_command' in self.__text else []
+		# 2026-12-08 "Introduce layered Core and Harness text codecs with initial consumer migration": https://github.com/dmitry-ai/harness/issues/622
+		exec_cmds = [ShellArgCodec.unquote_literal(cm.group(1)) for cm in _EXEC_CMD_RE.finditer(self.__text)] if 'exec_command' in self.__text else []
 		for candidate in exec_cmds or [self.__text]:
 			if not GitReadAudit.__has_opt_locks_env(candidate):
 				for segment, tokens in GitSegmentExtractor(candidate).extract():
@@ -49,15 +52,8 @@ class GitReadAudit:
 						normalized = ' '.join(segment.strip().split())
 						if normalized not in out:
 							out.append(normalized)
-	# @used-by :meth:`GitReadAudit.__scan_shell_candidates()`
-	@staticmethod
-	def __unquote(token: str) -> str:
-		if not (2 <= len(token) and token[0] == token[-1] and token[0] in ('"', "'")):
-			r = token
-		else:
-			r = token[1:-1].replace('\\"', '"').replace("\\'", "'").replace('\\\\', '\\')
-		return r
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.unflagged_git_read_commands()`
+	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.test_consumer_delegation_and_behavior()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_git_read_audit_unquote_and_tag_selector()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`

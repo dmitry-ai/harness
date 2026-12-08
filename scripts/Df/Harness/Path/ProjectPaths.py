@@ -456,7 +456,6 @@ class ProjectPaths:
 	def metrics_json(self) -> Path:
 		return Path(self.paths_str['metrics_json'])
 	# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
-	# @used-by :func:`Df.Core.lib.fs.df_uri_file_decode()`
 	# @used-by :func:`Df.Harness.lib.browser.dfh_endpoint_with_meta()`
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_is_client_deliverable_path()`
 	# @used-by :func:`Df.Harness.lib.completion_links._normalize_file_href_path()`
@@ -489,6 +488,7 @@ class ProjectPaths:
 	# @used-by :func:`check_pre_invocation._ensure_scripts_on_path()`
 	# @used-by :func:`check_stop_gate._ensure_scripts_on_path()`
 	# @used-by :func:`conftest.configure_test_environment()`
+	# @used-by :meth:`Df.Core.Codec.FileUriCodec.FileUriCodec.decode_file_uri()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationHtmlResolver.ObservationHtmlResolver.resolve()`
 	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.__should_include_url()`
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__prune_delivered_checkpoint_recovery()`
@@ -592,6 +592,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_conflict_reservation_adopt`
 	# @used-by :mod:`test_context_and_storage_determinism`
 	# @used-by :mod:`test_contract_invariants`
+	# @used-by :mod:`test_core_and_harness_codecs`
 	# @used-by :mod:`test_cross_gate_readonly_and_lite_regressions`
 	# @used-by :mod:`test_cross_repo_arch_audit`
 	# @used-by :mod:`test_cross_repo_issue_urls`
