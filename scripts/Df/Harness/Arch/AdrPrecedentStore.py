@@ -118,7 +118,7 @@ class AdrPrecedentStore:
 		else:
 			r = [dict(f) for f in findings or () if isinstance(f, Mapping) and (not AdrPrecedentStore.is_covered_by_precedent(index, f))]
 		return r
-	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__compute_convergence_metrics()`
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceMetricsEvaluator.ConvergenceMetricsEvaluator.compute_metrics()`
 	@staticmethod
 	def has_normative_disagreement(findings: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 		return [dict(f) for f in findings or () if isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in AdrPrecedentStore.__BLOCKING_SEVERITIES and str(f.get('violation_class') or '').strip().casefold() in AdrPrecedentStore.NORMATIVE_CLASSES]

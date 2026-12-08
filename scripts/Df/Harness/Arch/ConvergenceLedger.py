@@ -4,16 +4,14 @@
 from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
-from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
-import hashlib
-import json
 import subprocess
 # 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
+# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
+from Df.Harness.Arch.ConvergenceMetricsEvaluator import ConvergenceMetricsEvaluator
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
-from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.FindingSignatureNormalizer import FindingSignatureNormalizer
 from Df.Harness.Arch.RemediationPolicy import RemediationPolicy
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
@@ -35,6 +33,7 @@ class ConvergenceLedger:
 	@staticmethod
 	def __apply_approved(entry: dict[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str) -> None:
 		entry.update({'state': ConvergenceLedger.OPEN, 'total_rounds': 0, 'effective_rounds': 0, 'max_rounds': ConvergenceLedger.MAX_ROUNDS, 'rotation_epoch': 0, 'repeat_streak': 0, 'last_signatures': [], 'resolved_signatures': [], 'seen_artifact_hashes': [], 'last_spec_text': None, 'round1_package_sha256': None, 'round1_findings': [], 'round1_module_hashes': {}, 'round1_flagged_modules': [], 'cycle_open_sigs': [], 'cycle_flagged_modules': [], 'remediation': None, 'thrash_reasons': [], 'rotation_pending': False, 'base_approved_sha256': pkg_sha, 'last_approved_sha256': pkg_sha, 'last_review_id': review_id, 'last_parent_id': parent_id, 'updated_at': now_iso})
+	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	@staticmethod
 	def __apply_needs_changes(index: Mapping[str, Any], entry: dict[str, Any], pkg: Mapping[str, Any], verdict: Mapping[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str, *, findings_override: Sequence[Mapping[str, Any]] | None=None) -> None:
@@ -44,23 +43,14 @@ class ConvergenceLedger:
 		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 		eff_findings = AdrPrecedentStore.filter_uncovered_findings(index, raw_f)
 		prev_spec = str(entry.get('last_spec_text') or '')
-		ConvergenceLedger.__update_cycle_baseline(entry, round_idx, pkg, pkg_sha, eff_findings)
+		ConvergenceMetricsEvaluator.update_cycle_baseline(entry, round_idx, pkg, pkg_sha, eff_findings)
 		classified = DeltaPinnedAudit.classify_late_discoveries(eff_findings, round_index=round_idx, round1_module_hashes=entry.get('round1_module_hashes') or {}, current_module_hashes=mod_hashes, round1_flagged_modules=entry.get('round1_flagged_modules') or ())
-		all_sigs, active_sigs, late_only = ConvergenceLedger.__split_signatures(classified)
+		all_sigs, active_sigs, late_only = ConvergenceMetricsEvaluator.split_signatures(classified)
 		still_open = ConvergenceLedger.__open_artifact_sigs(index, str(entry.get('artifact_key') or ''))
-		metrics = ConvergenceLedger.__compute_convergence_metrics(entry, pkg, round_idx, prev_spec, classified, all_sigs, active_sigs, late_only, mod_hashes, still_open)
+		metrics = ConvergenceMetricsEvaluator.compute_metrics(entry, pkg, round_idx, prev_spec, classified, all_sigs, active_sigs, late_only, mod_hashes, still_open, max_rounds_base=ConvergenceLedger.MAX_ROUNDS, max_bonus_rounds=ConvergenceLedger.MAX_BONUS_ROUNDS, repeat_streak_limit=ConvergenceLedger.REPEAT_STREAK_LIMIT, low_novelty_ratio=ConvergenceLedger.LOW_NOVELTY_RATIO)
 		dv = DeltaPinnedAudit.evaluate_delta_verify({**dict(verdict), 'findings': eff_findings}, pkg_sha)
 		clean_hashes = DeltaPinnedAudit.compute_clean_module_hashes(mod_hashes, eff_findings)
 		ConvergenceLedger.__commit_needs_changes_state(entry, pkg, pkg_sha, review_id, parent_id, now_iso, round_idx, metrics, dv, clean_hashes)
-	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
-	# @used-by :meth:`ConvergenceLedger.__compute_convergence_metrics()`
-	@staticmethod
-	def __artifact_hash_and_text(pkg: Mapping[str, Any], mod_hashes: dict[str, str]) -> tuple[str, str]:
-		raw_txt = str(pkg.get('spec_text') or pkg.get('response_text') or '')
-		norm_txt = ' '.join(raw_txt.split())
-		adr_keys = sorted((str(p.get('precedent_key') or '') for p in (pkg.get('accepted_adr_precedents') or ()) if isinstance(p, Mapping) and p.get('precedent_key')))
-		basis = json.dumps({'text': norm_txt, 'modules': sorted(mod_hashes.items()), 'adr_precedents': adr_keys}, sort_keys=True, ensure_ascii=False)
-		return (hashlib.sha256(basis.encode('utf-8')).hexdigest(), norm_txt)
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	@staticmethod
 	def __base_commit_sha(target_repo: str | None) -> str | None:
@@ -104,25 +94,6 @@ class ConvergenceLedger:
 			entry.update({'state': ConvergenceLedger.DELTA_VERIFY if dv['eligible'] else ConvergenceLedger.CONVERGING, 'remediation': None})
 			if dv['eligible']:
 				entry['base_approved_sha256'] = dv['base_approved_sha256']
-	# @used-by :meth:`ConvergenceLedger.__apply_needs_changes()`
-	@staticmethod
-	def __compute_convergence_metrics(entry: dict[str, Any], pkg: Mapping[str, Any], round_idx: int, prev_spec: str, classified: Sequence[Mapping[str, Any]], all_sigs: set[str], active_sigs: set[str], late_only: bool, mod_hashes: dict[str, str], still_open: set[str]) -> dict[str, Any]:
-		prev_sigs = set(entry.get('last_signatures') or ())
-		resolved = set(entry.get('resolved_signatures') or ()) | (prev_sigs - all_sigs - still_open)
-		repeat_set, regression_set = (active_sigs & prev_sigs, active_sigs & (resolved - prev_sigs))
-		repeat_streak = int(entry.get('repeat_streak') or 0) + 1 if repeat_set else 0
-		art_hash, norm_txt = ConvergenceLedger.__artifact_hash_and_text(pkg, mod_hashes)
-		seen_hashes = list(entry.get('seen_artifact_hashes') or ())
-		hash_cycle = art_hash in seen_hashes
-		if not hash_cycle:
-			seen_hashes.append(art_hash)
-		low_nov = ConvergenceLedger.__is_low_novelty(entry, norm_txt, mod_hashes, repeat_set)
-		p_count = max(len(mod_hashes), len(DeltaPinnedAudit.select_cluster_candidates(pkg.get('modules') or {}, pkg.get('declared_participants') or ())))
-		bonus = ConvergenceLedger.__grants_bonus_round(entry, pkg, round_idx, prev_spec, classified, prev_sigs, repeat_set)
-		max_rounds = max(ConvergenceLedger.MAX_ROUNDS + (ConvergenceLedger.MAX_BONUS_ROUNDS if bonus else 0), int(entry.get('max_rounds') or ConvergenceLedger.MAX_ROUNDS))
-		eff_rounds = int(entry.get('effective_rounds') or 0) + (0 if late_only else 1)
-		reasons = ConvergenceLedger.__thrash_reasons(set() if bonus else regression_set, repeat_streak, hash_cycle, low_nov, eff_rounds, max_rounds)
-		return {'all_sigs': all_sigs, 'resolved': resolved, 'repeat_set': repeat_set, 'regression_set': regression_set, 'repeat_streak': repeat_streak, 'seen_hashes': seen_hashes, 'norm_txt': norm_txt, 'participant_count': p_count, 'max_rounds': max_rounds, 'effective_rounds': eff_rounds, 'thrash_reasons': reasons, 'normative': AdrPrecedentStore.has_normative_disagreement(classified)}
 	# @used-by :meth:`ConvergenceLedger.check_prepare_allowed()`
 	@staticmethod
 	def __evaluate_entry_prepare(entry: Any, key: str, kind: str, parent_id: str | None, repo: Path | None, participant_count: int) -> dict[str, Any]:
@@ -142,15 +113,6 @@ class ConvergenceLedger:
 		else:
 			r = {'allowed': True, 'reason': None, 'state': str(entry.get('state') or ConvergenceLedger.OPEN), 'unblock': None}
 		return r
-	# @used-by :meth:`ConvergenceLedger.__compute_convergence_metrics()`
-	@staticmethod
-	def __grants_bonus_round(entry: Mapping[str, Any], pkg: Mapping[str, Any], round_idx: int, prev_spec: str, classified: Sequence[Mapping[str, Any]], prev_sigs: set[str], repeat_set: set[str]) -> bool:
-		r = False
-		if 2 == round_idx and 0 == int(entry.get('rotation_epoch') or 0) and (not repeat_set):
-			spec_diff = DeltaPinnedAudit.build_spec_diff(prev_spec, str(pkg.get('spec_text') or pkg.get('response_text') or ''))
-			changed = DeltaPinnedAudit.compute_round2_changed_targets(pkg, entry, spec_diff)
-			r = DeltaPinnedAudit.has_new_in_changed(classified, changed_targets=changed, prev_sigs=prev_sigs)
-		return r
 	# @used-by :meth:`ConvergenceLedger.delta_context_for_prepare()`
 	@staticmethod
 	def __has_existing_package(index: Mapping[str, Any], subject_sha256: str | None, key: str) -> bool:
@@ -161,12 +123,6 @@ class ConvergenceLedger:
 					r = True
 					break
 		return r
-	# @used-by :meth:`ConvergenceLedger.__compute_convergence_metrics()`
-	@staticmethod
-	def __is_low_novelty(entry: Mapping[str, Any], norm_txt: str, mod_hashes: dict[str, str], repeat_set: set[str]) -> bool:
-		prev_txt = str(entry.get('last_norm_text') or '')
-		same_mods = mod_hashes == dict(entry.get('last_module_hashes') or {})
-		return bool(repeat_set) and bool(prev_txt) and same_mods and ConvergenceLedger.LOW_NOVELTY_RATIO <= SequenceMatcher(None, prev_txt, norm_txt).ratio()
 	# @used-by :meth:`ConvergenceLedger.__apply_needs_changes()`
 	@staticmethod
 	def __open_artifact_sigs(index: Mapping[str, Any], key: str) -> set[str]:
@@ -175,44 +131,6 @@ class ConvergenceLedger:
 			if isinstance(f, Mapping) and 'open' == f.get('status') and ConvergenceLedger.artifact_key(f.get('issue_url'), str(f.get('subject_kind') or 'design'), target_repo=f.get('target_repo')) == key:
 				out.add(FindingSignatureNormalizer.signature(f))
 		return out
-	# @used-by :meth:`ConvergenceLedger.__apply_needs_changes()`
-	@staticmethod
-	def __split_signatures(classified: list[dict[str, Any]]) -> tuple[set[str], set[str], bool]:
-		open_f = [f for f in classified if 'open' == f.get('status')]
-		blocking = [f for f in open_f if f.get('severity') in ('significant', 'critical')]
-		target_f = blocking if blocking else open_f
-		all_sigs = {str(f.get('canonical_signature') or FindingSignatureNormalizer.signature(f)) for f in target_f}
-		late_sigs = {str(f.get('canonical_signature') or FindingSignatureNormalizer.signature(f)) for f in target_f if f.get('late_discovery')}
-		active_sigs = all_sigs - late_sigs
-		return (all_sigs, active_sigs, bool(all_sigs) and (not active_sigs))
-	# @used-by :meth:`ConvergenceLedger.__compute_convergence_metrics()`
-	@staticmethod
-	def __thrash_reasons(regression_set: set[str], repeat_streak: int, hash_cycle: bool, low_nov: bool, eff_rounds: int, max_rounds: int) -> list[str]:
-		out: list[str] = []
-		if regression_set:
-			out.append('oscillation_regression')
-		if ConvergenceLedger.REPEAT_STREAK_LIMIT <= repeat_streak:
-			out.append('repeat_stagnation')
-		if hash_cycle:
-			out.append('cyclic_artifact_hash')
-		if low_nov:
-			out.append('low_novelty_resubmission')
-		if max_rounds <= eff_rounds:
-			out.append('adaptive_ceiling_exceeded')
-		return out
-	# @used-by :meth:`ConvergenceLedger.__apply_needs_changes()`
-	@staticmethod
-	def __update_cycle_baseline(entry: dict[str, Any], round_idx: int, pkg: Mapping[str, Any], pkg_sha: str, findings: Sequence[Mapping[str, Any]]) -> None:
-		all_targets = DeltaPinnedAudit.package_targets(pkg)
-		flagged = {rel for f in findings or () if isinstance(f, Mapping) and 'open' == f.get('status') for rel in all_targets if FindingScopeSpecification.target_matches(f.get('target'), rel)}
-		if 1 == round_idx:
-			entry['round1_package_sha256'] = pkg_sha
-			entry['round1_module_hashes'] = dict(pkg.get('module_hashes') or {})
-			entry['round1_flagged_modules'] = sorted(flagged)
-			entry['round1_findings'] = [DeltaPinnedAudit.compact_finding(f) for f in findings or () if isinstance(f, Mapping) and 'open' == f.get('status')]
-		entry['cycle_flagged_modules'] = sorted(set(entry.get('cycle_flagged_modules') or ()) | flagged)
-		entry['cycle_open_sigs'] = sorted(set(entry.get('cycle_open_sigs') or ()) | FindingSignatureNormalizer.normalize_findings(findings or (), only_open=True))
-		entry['last_spec_text'] = str(pkg.get('spec_text') or pkg.get('response_text') or '')
 	# @used-by :meth:`ConvergenceLedger.__has_existing_package()`
 	# @used-by :meth:`ConvergenceLedger.__open_artifact_sigs()`
 	# @used-by :meth:`ConvergenceLedger.check_dispatch_allowed()`

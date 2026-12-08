@@ -103,8 +103,8 @@ class DeltaPinnedAudit:
 		sigs = sorted(FindingSignatureNormalizer.normalize_findings(open_findings, only_open=True))
 		out: dict[str, Any] = {'base_approved_sha256': base_approved_sha256, 'unchanged_pinned_modules': unchanged, 'changed_modules_since_base': changed, 'open_finding_signatures': sigs}
 		return DeltaPinnedAudit.__attach_delta_extras(out, round_index, audit_mode, round1_findings, spec_diff, remediation_log)
-	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__grants_bonus_round()`
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.delta_context_for_prepare()`
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceMetricsEvaluator.ConvergenceMetricsEvaluator.__grants_bonus_round()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__partition_delta_verdict()`
 	@staticmethod
 	def build_spec_diff(prev_text: str, cur_text: str, *, max_bytes: int=12288) -> str:
@@ -125,7 +125,7 @@ class DeltaPinnedAudit:
 			ann['late_discovery'] = 2 <= round_index and bool(matched) and all((rel in round1_module_hashes and current_module_hashes[rel] == round1_module_hashes[rel] and rel not in flagged_r1 for rel in matched))
 			out.append(ann)
 		return out
-	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__update_cycle_baseline()`
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceMetricsEvaluator.ConvergenceMetricsEvaluator.update_cycle_baseline()`
 	@staticmethod
 	def compact_finding(item: Mapping[str, Any]) -> dict[str, Any]:
 		return {'id': str(item.get('id') or ''), 'target': str(item.get('target') or ''), 'symbol': item.get('symbol'), 'rule_id': item.get('rule_id'), 'violation_class': item.get('violation_class'), 'severity': item.get('severity'), 'canonical_signature': FindingSignatureNormalizer.signature(item), 'description': str(item.get('description') or '')[:240]}
@@ -144,7 +144,7 @@ class DeltaPinnedAudit:
 				break
 			flagged.update(matched)
 		return {} if global_block else {rel: sha for rel, sha in module_hashes.items() if rel not in flagged}
-	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__grants_bonus_round()`
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceMetricsEvaluator.ConvergenceMetricsEvaluator.__grants_bonus_round()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__partition_delta_verdict()`
 	@staticmethod
 	def compute_round2_changed_targets(pkg: Mapping[str, Any], entry: Mapping[str, Any], spec_diff: str) -> set[str]:
@@ -186,7 +186,7 @@ class DeltaPinnedAudit:
 		inv_violated = any((isinstance(c, Mapping) and 'violated' == c.get('status') for c in verdict.get('invariant_checks') or ()))
 		eligible = 'needs_changes' == verdict.get('result') and all_grounded and all_verified and 0 == high_risk and (not pattern_blocking) and (not inv_violated)
 		return {'eligible': eligible, 'mode': 'DELTA_VERIFY' if eligible else 'FULL_AUDIT', 'base_approved_sha256': package_sha256 if eligible else None, 'ungrounded_count': ungrounded, 'pattern_washing_count': washing, 'high_risk_count': high_risk, 'participants_verified': all_verified}
-	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__grants_bonus_round()`
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceMetricsEvaluator.ConvergenceMetricsEvaluator.__grants_bonus_round()`
 	@staticmethod
 	def has_new_in_changed(classified: Sequence[Mapping[str, Any]], *, changed_targets: Collection[str], prev_sigs: Collection[str]) -> bool:
 		prev = set(prev_sigs or ())
@@ -201,7 +201,7 @@ class DeltaPinnedAudit:
 				break
 		return r
 	# @used-by :meth:`DeltaPinnedAudit.compute_round2_changed_targets()`
-	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__update_cycle_baseline()`
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceMetricsEvaluator.ConvergenceMetricsEvaluator.update_cycle_baseline()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__partition_delta_verdict()`
 	@staticmethod
 	def package_targets(pkg: Mapping[str, Any]) -> set[str]:
@@ -259,7 +259,7 @@ class DeltaPinnedAudit:
 				if 32 <= len(out):
 					break
 		return out
-	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__compute_convergence_metrics()`
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceMetricsEvaluator.ConvergenceMetricsEvaluator.compute_metrics()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`
 	@staticmethod
 	def select_cluster_candidates(modules: Mapping[str, Any], declared_participants: Sequence[str]) -> list[str]:

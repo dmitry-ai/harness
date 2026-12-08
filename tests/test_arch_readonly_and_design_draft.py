@@ -98,6 +98,8 @@ class ArchReadOnlyAndDesignDraftTests(unittest.TestCase):
 			tdata.update({'status': 'open', 'conversation_id': 'cid-1'})
 			tf.write_text(json.dumps(tdata), encoding='utf-8')
 			out: list[str] = []
+			# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
+			# @uses :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__scan_turn_file()`
 			DesignProxyEvaluator._DesignProxyEvaluator__scan_turn_file(tf, ['cid-1'], out)
 			self.assertEqual([], out)
 	# @used-by :mod:`unittest`

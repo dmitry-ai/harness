@@ -1,12 +1,12 @@
 # 2026-12-07 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 from __future__ import annotations
-from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 import json
-import re
+# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
+from Df.Harness.Arch.DesignIssueScopeResolver import DesignIssueScopeResolver
 from Df.Harness.Arch.ImpactManifestBuilder import ImpactManifestBuilder
 from Df.Harness.Arch.SpecValidator import SpecValidator
 from Df.Harness.Arch.SymbolContractVerifier import SymbolContractVerifier
@@ -14,20 +14,8 @@ from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 # 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 from agent_tools.tdd.classifier import classify_code_path
 class DesignProxyEvaluator:
-	__ISSUE_URL_RE = re.compile(r'https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\d+)\b', re.I)
 	__PATH_SUFFIXES = ('.go', '.java', '.js', '.json', '.php', '.py', '.rs', '.ts')
 	__SHARED_UTIL_ROOTS = ('Df.Core', 'Df.Harness.lib', 'agent_tools')
-	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
-	@staticmethod
-	def __active_turn_issue_urls(roots: Sequence[Path], repo: Path | None, conversation_id: str | None) -> list[str]:
-		cid = str(conversation_id or '').strip().lower()
-		out: list[str] = []
-		if cid:
-			cand_cids = [cid]
-			DesignProxyEvaluator.__extend_parent_cids(cand_cids, roots, cid)
-			for rt in roots:
-				DesignProxyEvaluator.__collect_turn_urls_in_root(rt, cand_cids, out)
-		return out
 	# @used-by :meth:`DesignProxyEvaluator.__design_mismatch_reason()`
 	@staticmethod
 	def __allowed_imports_for_pkg(pkg: Mapping[str, Any], repo: Path | None) -> set[str]:
@@ -44,16 +32,14 @@ class DesignProxyEvaluator:
 			else:
 				r = set()
 		return r
-	# @used-by :meth:`DesignProxyEvaluator.__active_turn_issue_urls()`
+	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
+	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
 	@staticmethod
-	def __collect_turn_urls_in_root(root: Path, cand_cids: Sequence[str], out: list[str]) -> None:
-		tdir = root / '\ua616/data/turns'
-		if tdir.is_dir():
-			for tf in sorted(tdir.glob('*.json')):
-				if '-' in tf.stem:
-					continue
-				DesignProxyEvaluator.__scan_turn_file(tf, cand_cids, out)
-	# @used-by :meth:`DesignProxyEvaluator.verify_code_entries()`
+	def __build_pre_tool_entry(rel: str, old_text: str | None, new_text: str) -> dict[str, Any]:
+		new_sym = TriggerClassifier.extract_symbols(new_text, rel_path=rel)
+		old_sym = TriggerClassifier.extract_symbols(old_text, rel_path=rel) if old_text else {'cross_imports': set()}
+		return {'rel': rel, 'symbols': new_sym['classes'] | new_sym['functions'], 'head_cross_imports': old_sym['cross_imports'], 'new_cross_imports': new_sym['cross_imports']}
+	# @used-by :meth:`DesignProxyEvaluator.__first_design_error()`
 	@staticmethod
 	def __design_mismatch_reason(design_entry: Mapping[str, Any], roots: Sequence[Path], code_entries: Sequence[Mapping[str, Any]], repo: Path | None, *, require_symbol_on_unscoped: bool=True) -> str | None:
 		pkg = DesignProxyEvaluator.__load_package(design_entry, roots)
@@ -80,16 +66,20 @@ class DesignProxyEvaluator:
 				r = err
 				break
 		return r
-	# @used-by :meth:`DesignProxyEvaluator.__active_turn_issue_urls()`
+	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
+	# @used-by :meth:`DesignProxyEvaluator.verify_code_entries()`
 	@staticmethod
-	def __extend_parent_cids(cand_cids: list[str], roots: Sequence[Path], cid: str) -> None:
-		try:
-			from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
-			p_cid = TurnScopeResolver.resolve_primary_cid('', cid)
-			if p_cid and p_cid.lower() not in cand_cids:
-				cand_cids.append(p_cid.lower())
-		except Exception:
-			pass
+	def __first_design_error(designs: Sequence[Mapping[str, Any]], roots: Sequence[Path], code_entries: Sequence[Mapping[str, Any]], repo: Path | None, *, require_symbol_on_unscoped: bool) -> list[str]:
+		first_err: str | None = None
+		matched = False
+		for entry in reversed(designs):
+			err = DesignProxyEvaluator.__design_mismatch_reason(entry, roots, code_entries, repo, require_symbol_on_unscoped=require_symbol_on_unscoped)
+			if None is err:
+				matched = True
+				break
+			if None is first_err:
+				first_err = err
+		return [] if matched else ([first_err] if None is not first_err else [])
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`DesignProxyEvaluator.response_unit_satisfied_by_design()`
 	@staticmethod
@@ -125,53 +115,23 @@ class DesignProxyEvaluator:
 	def __path_covered(rel: str, path_toks: Sequence[str]) -> bool:
 		norm = rel.strip().replace('\\', '/').lstrip('./')
 		return any((norm == tok or norm.endswith('/' + tok) or tok.endswith('/' + norm) for tok in path_toks))
-	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
-	# @used-by :meth:`DesignProxyEvaluator.__scan_turn_file()`
-	@staticmethod
-	def __extract_active_gh_urls(raw_gh: Any) -> list[str]:
-		items = raw_gh.values() if isinstance(raw_gh, dict) else raw_gh if isinstance(raw_gh, list) else ()
-		urls: list[str] = []
-		for item in items:
-			if isinstance(item, dict):
-				raw_u = str(item.get('url') or item.get('html_url') or '').strip()
-				if raw_u and str(item.get('mode') or '').strip().lower() not in ('triage_only', 'design_draft'):
-					urls.append(raw_u)
-			elif isinstance(item, str) and item.strip():
-				urls.append(item.strip())
-		return urls
-	# @used-by :meth:`DesignProxyEvaluator.__collect_turn_urls_in_root()`
+	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_04_design_draft_linter_proxy_evidence_and_issue_locks()`
 	@staticmethod
 	def __scan_turn_file(tf: Path, cand_cids: Sequence[str], out: list[str]) -> None:
-		try:
-			data = json.loads(tf.read_text(encoding='utf-8'))
-		except (OSError, ValueError):
-			data = None
-		if isinstance(data, dict) and 'open' == data.get('status') and str(data.get('conversation_id') or '').strip().lower() in cand_cids:
-			for raw_u in DesignProxyEvaluator.__extract_active_gh_urls(data.get('github_issues')):
-				if raw_u not in out:
-					out.append(raw_u)
-	# @used-by :meth:`DesignProxyEvaluator.__select_designs()`
-	# @used-by :meth:`DesignProxyEvaluator.response_unit_satisfied_by_design()`
-	@staticmethod
-	def __scoped_urls(raw_urls: Sequence[str], roots: Sequence[Path], repo: Path | None) -> set[str]:
-		out: set[str] = set()
-		for u in raw_urls:
-			norm = u.strip().lower()
-			if norm:
-				out.add(norm)
-				out.add(DesignProxyEvaluator.resolve_parent_issue_url(u, roots, repo).lower())
-		return out
+		DesignIssueScopeResolver.scan_turn_file(tf, cand_cids, out)
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
 	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
 	# @used-by :meth:`DesignProxyEvaluator.verify_code_entries()`
 	@staticmethod
 	def __select_designs(index: Mapping[str, Any], roots: Sequence[Path], repo: Path | None, diff_urls: Sequence[str], turn_urls: Sequence[str]) -> list[dict[str, Any]]:
 		designs = [v for v in (index.get('approved_subjects') or {}).values() if isinstance(v, dict) and ('design' == v.get('kind') or ('code_diff' == v.get('kind') and True is v.get('unified_design')))]
 		if diff_urls:
-			scoped = DesignProxyEvaluator.__scoped_urls(diff_urls, roots, repo)
+			scoped = DesignIssueScopeResolver.scoped_urls(diff_urls, roots, repo)
 			r = [d for d in designs if str(d.get('issue_url') or '').strip().lower() in scoped]
 		elif turn_urls:
-			scoped = DesignProxyEvaluator.__scoped_urls(turn_urls, roots, repo)
+			scoped = DesignIssueScopeResolver.scoped_urls(turn_urls, roots, repo)
 			r = [d for d in designs if str(d.get('issue_url') or '').strip().lower() in scoped]
 		elif None is not repo and (Path(repo).resolve() / '.git').is_file():
 			r = []
@@ -206,57 +166,18 @@ class DesignProxyEvaluator:
 			new_edges = set(ce.get('new_cross_imports') or ()) - set(ce.get('head_cross_imports') or ())
 			r = sorted((e for e in new_edges if not DesignProxyEvaluator.__edge_allowed(e, allowed)))
 		return r
-	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
+	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`
+	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_01_design_issue_scope_resolver_extracts_resolves_and_filters_turns()`
 	@staticmethod
 	def extract_added_issue_urls(base_text: str | None, new_text: str | None) -> list[str]:
-		found: list[str] = []
-		if 'github.com/' in (new_text or ''):
-			base_counts = Counter((ln.strip() for ln in (base_text or '').splitlines())) if None is not base_text else Counter()
-			for raw_ln in (new_text or '').splitlines():
-				ln = raw_ln.strip()
-				if 0 < base_counts[ln]:
-					base_counts[ln] -= 1
-					continue
-				for slug, num in DesignProxyEvaluator.__ISSUE_URL_RE.findall(ln):
-					url = f'https://github.com/{slug}/issues/{num}'
-					if url not in found:
-						found.append(url)
-		return found
-	# @used-by :meth:`DesignProxyEvaluator.__scoped_urls()`
+		return DesignIssueScopeResolver.extract_added_issue_urls(base_text, new_text)
+	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__is_unified_design()`
+	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_01_design_issue_scope_resolver_extracts_resolves_and_filters_turns()`
 	@staticmethod
 	def resolve_parent_issue_url(issue_url: str, roots: Sequence[Path], repo: Path | None) -> str:
-		m = DesignProxyEvaluator.__ISSUE_URL_RE.search(str(issue_url or ''))
-		r = str(issue_url or '').strip()
-		if None is not m:
-			from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
-			slug, cur_num = (m.group(1), int(m.group(2)))
-			cand_repos = [repo] if None is not repo else []
-			for _ in range(2):
-				nxt = DesignProxyEvaluator.__lookup_parent_num(roots, slug, cur_num, cand_repos, EvidenceWorkspace)
-				if None is nxt or nxt == cur_num:
-					break
-				cur_num = nxt
-			r = f'https://github.com/{slug}/issues/{cur_num}'
-		return r
-	# @used-by :meth:`DesignProxyEvaluator.resolve_parent_issue_url()`
-	@staticmethod
-	def __lookup_parent_num(roots: Sequence[Path], slug: str, num: int, cand_repos: list[Path], ew_cls: Any) -> int | None:
-		r: int | None = None
-		for rt in roots:
-			ev_files = ew_cls.evidence_issue_files(rt, slug, f'issue-{num}.json', candidate_repos=cand_repos)
-			if not ev_files:
-				continue
-			try:
-				data = json.loads(ev_files[0].read_text(encoding='utf-8'))
-				pnum = data.get('parent_number') if isinstance(data, dict) else None
-				if isinstance(pnum, int) and (not isinstance(pnum, bool)):
-					r = pnum
-					break
-			except (OSError, ValueError):
-				pass
-		return r
+		return DesignIssueScopeResolver.resolve_parent_issue_url(issue_url, roots, repo)
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__all_units_satisfied()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_03_unified_worktree_code_diff_with_spec_runs_full_design_invariants_and_satisfies_proxy()`
 	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_04_design_proxy_filters_test_paths_via_canonical_code_classifier()`
@@ -265,7 +186,7 @@ class DesignProxyEvaluator:
 		urls = list(unit_detail.get('issue_urls') or ())
 		r = False
 		if 'new_problems' != unit_detail.get('section_origin') and (not unit_detail.get('has_proposal_markers')) and urls:
-			scoped = DesignProxyEvaluator.__scoped_urls(urls, roots, workspace_root)
+			scoped = DesignIssueScopeResolver.scoped_urls(urls, roots, workspace_root)
 			u_text = str(unit_detail.get('text') or '')
 			# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 			u_paths = [p for p in SymbolContractVerifier.extract_code_paths(u_text) if 'production' == classify_code_path(Path(p))]
@@ -295,8 +216,10 @@ class DesignProxyEvaluator:
 			pats_ok = (not u_pats) or u_pats.issubset(d_pats)
 			r = paths_ok and pats_ok
 		return r
+	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
 	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__check_uncached_staged()`
+	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_03_design_proxy_evaluator_pre_tool_and_code_entries_parity()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_03_unified_worktree_code_diff_with_spec_runs_full_design_invariants_and_satisfies_proxy()`
 	@staticmethod
 	def verify_code_entries(code_entries: Sequence[Mapping[str, Any]], index: Mapping[str, Any], roots: Sequence[Path], *, repo: Path | None, diff_urls: Sequence[str]=(), turn_urls: Sequence[str]=(), allow_code_diff_fallback: bool=False, require_symbol_on_unscoped: bool=True) -> list[str]:
@@ -306,38 +229,28 @@ class DesignProxyEvaluator:
 			files_s = ', '.join((str(e.get('rel') or '') for e in code_entries[:6]))
 			r: list[str] = [] if has_cd else [f'ARCH-AUDIT-GATE: Staged architectural diff ({files_s}) lacks a matching approved arch-auditor receipt; run arch-prepare, invoke arch-auditor, and record with arch-record-review.']
 		else:
-			first_err: str | None = None
-			matched = False
-			for entry in reversed(designs):
-				err = DesignProxyEvaluator.__design_mismatch_reason(entry, roots, code_entries, repo, require_symbol_on_unscoped=require_symbol_on_unscoped or bool(diff_urls or turn_urls))
-				if None is err:
-					matched = True
-					break
-				if None is first_err:
-					first_err = err
-			r = [] if matched else ([first_err] if None is not first_err else [])
+			r = DesignProxyEvaluator.__first_design_error(designs, roots, code_entries, repo, require_symbol_on_unscoped=require_symbol_on_unscoped or bool(diff_urls or turn_urls))
 		return r
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
 	# @used-by :meth:`DesignProxyEvaluator.verify_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_with_design_or_worktree()`
+	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_03_design_proxy_evaluator_pre_tool_and_code_entries_parity()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02b_worktree_policy_never_shadows_design_and_tracks_post_allow()`
 	@staticmethod
 	def evaluate_pre_tool_write(rel: str, old_text: str | None, new_text: str, trig: Mapping[str, Any], index: Mapping[str, Any], roots: Sequence[Path], *, repo: Path | None, conversation_id: str | None) -> tuple[str, str | None]:
 		from agent_tools.tdd.enforcement import _git_head_text
-		head_txt = _git_head_text(repo, rel) if 'github.com/' in new_text and None is not repo else None
-		diff_urls = DesignProxyEvaluator.extract_added_issue_urls(head_txt if None is not head_txt else old_text, new_text) if 'github.com/' in new_text else []
-		turn_urls = [] if diff_urls else DesignProxyEvaluator.__active_turn_issue_urls(roots, repo, conversation_id)
-		new_sym = TriggerClassifier.extract_symbols(new_text, rel_path=rel)
-		old_sym = TriggerClassifier.extract_symbols(old_text, rel_path=rel) if old_text else {'cross_imports': set()}
-		entry = {'rel': rel, 'symbols': new_sym['classes'] | new_sym['functions'], 'head_cross_imports': old_sym['cross_imports'], 'new_cross_imports': new_sym['cross_imports']}
-		designs = DesignProxyEvaluator.__select_designs(index, roots, repo, diff_urls, turn_urls)
+		has_gh = 'github.com/' in new_text
+		head_txt = _git_head_text(repo, rel) if has_gh and None is not repo else None
+		diff_urls = DesignIssueScopeResolver.extract_added_issue_urls(head_txt if None is not head_txt else old_text, new_text) if has_gh else []
+		turn_urls = [] if diff_urls else DesignIssueScopeResolver.active_turn_issue_urls(roots, repo, conversation_id)
+		entry = DesignProxyEvaluator.__build_pre_tool_entry(rel, old_text, new_text)
 		errs = DesignProxyEvaluator.verify_code_entries([entry], index, roots, repo=repo, diff_urls=diff_urls, turn_urls=turn_urls, allow_code_diff_fallback=True, require_symbol_on_unscoped=False)
 		if not errs:
 			r: tuple[str, str | None] = ('matched', None)
-		elif designs:
-			r = ('design_mismatch', errs[0])
 		else:
-			r = ('no_governing_design', errs[0])
+			designs = DesignProxyEvaluator.__select_designs(index, roots, repo, diff_urls, turn_urls)
+			r = ('design_mismatch' if designs else 'no_governing_design', errs[0])
 		return r
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02b_worktree_policy_never_shadows_design_and_tracks_post_allow()`
 	@staticmethod

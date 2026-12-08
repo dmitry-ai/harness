@@ -551,6 +551,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_delta_pinned_audit`
 	# @used-by :mod:`test_arch_design_proxy`
 	# @used-by :mod:`test_arch_epistemic_convergence`
+	# @used-by :mod:`test_arch_evaluator_and_ledger_decomposition`
 	# @used-by :mod:`test_arch_finding_scope`
 	# @used-by :mod:`test_arch_finding_supersession`
 	# @used-by :mod:`test_arch_pre_prepare_static_gate`
