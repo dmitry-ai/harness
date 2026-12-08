@@ -148,9 +148,12 @@ class TurnTelemetryRecorderTests(unittest.TestCase):
 				target.parent.mkdir(parents=True)
 				target.write_text('x = 1\n', encoding='utf-8')
 			dual_wt_py, dual_code_py, v2_py, unreg_py = targets
+			(v2 / '\ua616/paths.json').write_text(json.dumps({'profile': 'v2_software'}), encoding='utf-8')
 			with patch('Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.resolve_turn_context', return_value=None), patch('Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.resolve_target', side_effect=lambda p, **_kw: {'classification': 'production', 'rel_path': p.name}), patch('Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.resolve_primary_cid', side_effect=lambda _plat, cid: CID_LIVE if cid_child == cid else cid):
 				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(dual_wt_py)}, {'conversationId': cid_child, 'workspacePaths': [dual_wt_py.parent.as_uri()]})
 				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(dual_code_py)}, {'conversationId': cid_child, 'cwd': str(dual_code_py.parent)})
+				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(v2_py)}, {'conversationId': cid_child, 'cwd': str(v2_py.parent)})
+				(v2 / '\ua616/paths.json').write_text(json.dumps({'paths': {'turns_dir': 'custom'}}), encoding='utf-8')
 				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(v2_py)}, {'conversationId': cid_child, 'cwd': str(v2_py.parent)})
 				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(unreg_py)}, {'conversationId': CID_LIVE, 'cwd': str(unreg_py.parent)})
 				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(unreg_py)}, {'conversationId': cid_child, 'cwd': str(unreg_py.parent)})
