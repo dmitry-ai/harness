@@ -50,6 +50,7 @@ class Later(datetime):
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
 	# @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.__init__()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.__active_window_5h_steps()`
+	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__merge_into_target()`
 	# @used-by :meth:`Df.Harness.Experiment.PlanPreparer.PlanPreparer.prepare_plan()`
 	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__init_run()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.write()`

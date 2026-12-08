@@ -210,9 +210,9 @@ def dfh_resolve_antigravity_backend(backend: Any=None, *, instance: str | None=N
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_antigravity_paths()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._match_ag_instance_by_transcript()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._resolve_ag_from_settings()`
-# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_resolve_ag_summary_db()`
 # @used-by :func:`agent_tools.runtime.resolve_antigravity_paths()`
 # @used-by :func:`dfh_resolve_antigravity_backend()`
+# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.resolve_ag_summary_db()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__resolve_native_paths()`
 def dfh_resolve_antigravity_paths(backend: Any=None, *, instance: str | None=None, conversation_id: str | None=None, config: dict | None=None, settings_fn: Any=None, find_conv_fn: Any=None, instances_fn: Any=None) -> dict:
 	cfg_all = dfh_safe_load_cfg(config, settings_fn, reraise=None is backend)

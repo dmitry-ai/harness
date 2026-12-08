@@ -293,6 +293,7 @@ def dfh_resolve_project_root(target: str | Path, *, registry: Any=None, env: dic
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_same_saved_request()`
 # @used-by :func:`agent_tools.path_registry.same_project_root()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__validate_receipt()`
+# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.sync_begin_telemetry()`
 def dfh_same_project_root(first: str | Path | None, second: str | Path | None, *, registry: Any=None) -> bool:
 	from agent_tools.project_rename_state import same_project_root_check
 	reg = registry or dfh_load_registry()

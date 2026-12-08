@@ -227,6 +227,7 @@ def _write_compaction_index_file(root: Path, key: str, turn: dict, comp_check: d
 # @used-by :meth:`test_turn_completion.CompletionCase.test_child_foreign_root_and_foreign_profile_never_create_user_pairs()`
 # @used-by :meth:`test_turn_completion.CompletionCase.test_steering_during_begin_invalidates_the_prepared_request_snapshot()`
 # @used-by :meth:`test_turn_completion.CompletionCase.test_switching_active_native_turn_during_prepare_records_no_answer()`
+# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_02_handoff_launcher_turn_and_begin_live_wire_telemetry_consolidation_and_pointers()`
 def begin(root, conversation=None, *, platform=None, backend=None, watch=False, watch_dir=None, journal_directory=None, dry_run=False):
 	return dfh_begin(root, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, dry_run=dry_run, ops=_completion_ops())
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
@@ -277,6 +278,7 @@ def execute(args):
 # @used-by :func:`_completion_ops()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__maybe_handoff()`
 # @used-by :meth:`test_journal_integrity.JournalIntegrityM4Tests.test_handoff_launcher_turn_cascades_followup_without_job_url_and_clears_reservation()`
+# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_02_handoff_launcher_turn_and_begin_live_wire_telemetry_consolidation_and_pointers()`
 def handoff_launcher_turn(launcher_root, target_root, job_id, *, conversation_id=None) -> list[dict]:
 	return dfh_handoff_launcher_turn(launcher_root, target_root, job_id, conversation_id=conversation_id, ops=_completion_ops())
 # @used-by :meth:`test_runtime_cache_and_evidence_fastpath_m9.RuntimeCacheAndEvidenceFastpathM9Tests.test_tdd_and_issue_first_check_skip_shell_violation_scanning()`

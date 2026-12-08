@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 from Df.Harness.lib.journal_core import TURN_RESERVATIONS_FILE, dfh_state_dir
@@ -58,6 +59,10 @@ def _mark_conflict_in_map(reservations: dict[str, dict], turn_key: str, request_
 	if req_list and _prune_other_request_overlaps(reservations, target, set(req_list)):
 		changed = True
 	return changed
+# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
+# @used-by :func:`dfh_prune_stale_reservations_batch()`
+def _matches_expected_reservation(cur: Any, expected: Any) -> bool:
+	return isinstance(cur, dict) and (not dfh_is_released_conflict(cur)) and ((not isinstance(expected, dict)) or (cur.get('steps') == expected.get('steps') and cur.get('conversation_id') == expected.get('conversation_id')))
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`dfh_read_turn_reservations()`
 def _parse_reservation_map(raw: dict) -> dict[str, dict]:
@@ -116,6 +121,7 @@ def _valid_candidate_steps(directory: Path, cand_entry: dict, request_ids: list[
 # @used-by :func:`_active_reserved_steps()`
 # @used-by :func:`_find_candidate_entry()`
 # @used-by :func:`_mark_conflict_in_map()`
+# @used-by :func:`_matches_expected_reservation()`
 # @used-by :func:`_valid_candidate_steps()`
 # @used-by :func:`dfh_read_turn_reservations()`
 # @used-by :func:`dfh_reserve_turn_steps()`
@@ -129,6 +135,7 @@ def dfh_is_released_conflict(entry: Any) -> bool:
 # @used-by :func:`Df.Harness.lib.journal_sync_ops._collect_all_open_candidates()`
 # @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_foreign_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
+# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_stale_open_reservations()`
 # @used-by :meth:`test_addon_observability.AddonObservabilityTests.test_conflict_recording_and_reconciliation_prune_terminal_reservations()`
 # @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_all_open_prune_then_all_open_adopt_conflict_reuses_reserved_steps()`
 # @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_cli_journal_sync_conflict_then_adopt_restores_reserved_steps()`
@@ -141,6 +148,8 @@ def dfh_is_released_conflict(entry: Any) -> bool:
 # @used-by :meth:`test_service_finalization_exempt_and_sync_all_open.ServiceFinalizationAndSyncAllOpenTests.test_journal_sync_all_open_reconciles_idle_turns_and_honors_adopt_conflict()`
 # @used-by :meth:`test_stop_emergency_capture_and_foreign_sync.StopEmergencyCaptureAndForeignSyncTests.test_begin_syncs_idle_open_foreign_reservation_and_skips_conflict_failed_and_running()`
 # @used-by :meth:`test_stop_emergency_capture_and_foreign_sync.StopEmergencyCaptureAndForeignSyncTests.test_stop_gate_fail_open_persists_emergency_capture_and_sync_avoids_duplicate()`
+# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_04_prune_stale_open_reservations_handles_gt_max_existing_custom_folder_fn_and_codex_protection()`
+# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_05_foreign_sync_batch_skip_exclusions_and_open_turn_syncer_post_sync_pruning()`
 def dfh_iter_turn_reservations(directory: Path, *, include_released: bool=False) -> dict[str, dict]:
 	return dfh_read_turn_reservations(directory, include_released=include_released)
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
@@ -160,6 +169,24 @@ def dfh_mark_conflict_reservation_released(directory: Path, turn_key: str, *, re
 			if r:
 				dfh_write_turn_reservations(eff, reservations)
 	return r
+# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
+# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_stale_open_reservations()`
+def dfh_prune_stale_reservations_batch(directory: Path, candidates: Mapping[str, dict[str, Any]] | Iterable[str]) -> list[str]:
+	eff = Path(directory).resolve()
+	journal_state = dfh_state_dir(eff)
+	pruned: list[str] = []
+	is_map = isinstance(candidates, Mapping)
+	keys = list(candidates.keys()) if is_map else [str(k) for k in candidates if k]
+	if keys and (journal_state / TURN_RESERVATIONS_FILE).is_file():
+		with dfh_locked(journal_state / 'writer.lock'):
+			reservations = dfh_read_turn_reservations(eff, include_released=True)
+			for tk in keys:
+				if _matches_expected_reservation(reservations.get(tk), candidates[tk] if is_map else None):
+					del reservations[tk]
+					pruned.append(tk)
+			if pruned:
+				dfh_write_turn_reservations(eff, reservations)
+	return sorted(pruned)
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`dfh_release_turn_steps()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prune_reservations()`
@@ -176,11 +203,13 @@ def dfh_prune_turn_reservations_locked(directory: Path, turn_key: str | None, re
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`dfh_iter_turn_reservations()`
 # @used-by :func:`dfh_mark_conflict_reservation_released()`
+# @used-by :func:`dfh_prune_stale_reservations_batch()`
 # @used-by :func:`dfh_prune_turn_reservations_locked()`
 # @used-by :func:`dfh_reserve_turn_steps()`
 # @used-by :func:`dfh_reserved_step_ids()`
 # @used-by :func:`dfh_resolve_turn_step_candidates()`
 # @used-by :func:`dfh_trim_turn_reservation()`
+# @used-by :func:`test_turn_telemetry_and_stale_open_pruning._write_state_and_res()`
 def dfh_read_turn_reservations(directory: Path, *, include_released: bool=False) -> dict[str, dict]:
 	res_file = dfh_state_dir(Path(directory).resolve()) / TURN_RESERVATIONS_FILE
 	r: dict[str, dict] = {}
@@ -201,6 +230,7 @@ def dfh_read_turn_reservations(directory: Path, *, include_released: bool=False)
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_finalize_conflict_turn()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
 # @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_concurrent_mutators_preserve_unrelated_released_conflict_and_drop_overlapping_wholesale()`
+# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_05_foreign_sync_batch_skip_exclusions_and_open_turn_syncer_post_sync_pruning()`
 def dfh_release_turn_steps(directory: Path, turn_key: str, *, request_ids: list[str] | None=None) -> bool:
 	eff = Path(directory).resolve()
 	journal_state = dfh_state_dir(eff)
@@ -286,8 +316,10 @@ def dfh_trim_turn_reservation(directory: Path, turn_key: str, keep_request_ids: 
 	return r
 # @used-by :func:`_persist_reservation_update()`
 # @used-by :func:`dfh_mark_conflict_reservation_released()`
+# @used-by :func:`dfh_prune_stale_reservations_batch()`
 # @used-by :func:`dfh_prune_turn_reservations_locked()`
 # @used-by :func:`dfh_trim_turn_reservation()`
+# @used-by :func:`test_turn_telemetry_and_stale_open_pruning._write_state_and_res()`
 def dfh_write_turn_reservations(directory: Path, reservations: dict[str, dict]) -> None:
 	eff = Path(directory).resolve()
 	res_file = dfh_state_dir(eff) / TURN_RESERVATIONS_FILE

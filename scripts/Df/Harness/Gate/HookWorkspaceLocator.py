@@ -140,6 +140,9 @@ class HookWorkspaceLocator:
 		else:
 			r = (cur, def_dir) if def_dir.is_dir() and (not any((cls.is_link(s) for s in (cur / '\ua616', cur / '\ua616/data', def_dir)))) else None
 		return r
+	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__collect_candidate_paths()`
+	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__is_matching_launcher_turn()`
+	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__read_budget_snapshot()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__atomic_write_json()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.read()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__collect_cid_turns()`

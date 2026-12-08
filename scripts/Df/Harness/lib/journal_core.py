@@ -362,6 +362,7 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_step_errors()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_verify_answer()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_mark_conflict_reservation_released()`
+# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_prune_stale_reservations_batch()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_prune_turn_reservations_locked()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_read_turn_reservations()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_release_turn_steps()`

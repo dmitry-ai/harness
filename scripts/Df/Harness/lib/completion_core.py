@@ -478,6 +478,7 @@ def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None
 # @used-by :func:`Df.Harness.lib.completion_record._maybe_prepend_journal_metadata()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._build_dry_run_checkpoint()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._execute_checkpoint_recovery()`
+# @used-by :func:`Df.Harness.lib.completion_recovery._handoff_single_turn()`
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_handoff_launcher_turn()`
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_ratchet_ok()`
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_similar_project_exempt()`

@@ -3,16 +3,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Core.lib.json_io import df_json_dict_load
+# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
+from Df.Harness.Journal.LivenessProbe import LivenessProbe
 # 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
 from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES as _TURN_AUX_SUFFIXES
 from Df.Harness.lib.journal_core import TURN_RESERVATIONS_FILE, dfh_state_dir
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 from Df.Harness.lib.journal_records import dfh_completed_request_group_index, dfh_get_existing_step_ids, dfh_step_errors
 from Df.Harness.lib.journal_reservations import dfh_is_released_conflict, dfh_iter_turn_reservations, dfh_mark_conflict_reservation_released, dfh_release_turn_steps
-from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
-from Df.Harness.lib.runtime_resolve import dfh_resolve_antigravity_paths
 import re
-import sqlite3
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 SEQUENCE_RECOVERY_FILE = 'sequence-recovery.json'
 _OTHER_JOB_RE = re.compile('~(\\d{10,})')
@@ -152,6 +151,10 @@ def dfh_check_project_journal_problems(pp: Any) -> list[dict]:
 		for msg in dfh_orphaned_reservation_issues(jdir, project_root=pp.root):
 			r.append(problem('journal.orphaned_reservation', pp.rel_to_root(res_file), msg, file=res_file))
 	return r
+# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
+# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
+def dfh_classify_ag_liveness(st: dict[str, Any], cid: str) -> str:
+	return LivenessProbe.classify_antigravity_liveness(st, cid)
 # @used-by :func:`Df.Harness.lib.completion_core.dfh_conversation_journal_steps()`
 def dfh_collect_conversation_journal_steps(t_dir: Path, jdir: Path, cid: str, *, iter_groups_fn: Any, iter_res_fn: Any, read_fn: Any, same_j_fn: Any) -> list[int]:
 	steps = _group_steps_for_cid(jdir, cid, iter_groups_fn)
@@ -195,28 +198,16 @@ def dfh_finalize_project_check(pp: Any, issues: list[dict], default_file: Path) 
 		if not issue.get('file'):
 			issue['file'] = str(default_file)
 	return {'issues': issues, 'semantic_truth_verified': False, 'valid': not issues}
-# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.run()`
+# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
+# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
+def dfh_is_ag_turn_abandoned(st: dict[str, Any], cid: str) -> bool:
+	return LivenessProbe.is_ag_turn_abandoned(st, cid)
+# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_sync_and_upgrade()`
+# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
 # @used-by :mod:`agent_tools.journal_liveness`
 def dfh_is_conversation_running_live(r_key: str, entry: dict[str, Any], by_key: dict[str, dict[str, Any]]) -> bool:
-	st = by_key.get(r_key)
-	cid = str(entry.get('conversation_id') or (st.get('conversation_id') if isinstance(st, dict) else '') or '').strip()
-	r = False
-	if isinstance(st, dict) and cid and 'open' == st.get('status'):
-		rec = st.get('native_reconciliation')
-		if not (isinstance(rec, dict) and False is rec.get('valid')) and 'antigravity' == dfh_platform_adapter_name(st.get('platform')):
-			db_path = dfh_resolve_ag_summary_db(st, cid)
-			if None is not db_path and db_path.is_file():
-				try:
-					conn = sqlite3.connect(db_path.resolve().as_uri() + '?mode=ro', uri=True, timeout=5)
-					try:
-						row = conn.execute('SELECT status, killed FROM conversation_summaries WHERE conversation_id=?', (cid,)).fetchone()
-					finally:
-						conn.close()
-					r = None is not row and 'CASCADE_RUN_STATUS_RUNNING' == row[0] and (not row[1])
-				except (OSError, sqlite3.Error):
-					r = False
-	return r
+	return LivenessProbe.is_conversation_running_live(r_key, entry, by_key)
 # @used-by :func:`dfh_validate_step_cli()`
 # @used-by :meth:`Df.Harness.Project.Rename.PostRenameVerifier.PostRenameVerifier.__collect_journal_errors()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
@@ -261,6 +252,12 @@ def dfh_prune_overlapping_reservations(reservations: dict[str, dict], turn_key: 
 				else:
 					reservations[r_key] = updated
 	return changed
+# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
+# @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_foreign_open_reservations()`
+# @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
+# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_04_prune_stale_open_reservations_handles_gt_max_existing_custom_folder_fn_and_codex_protection()`
+def dfh_prune_stale_open_reservations(root: Path, jdir: Path, *, folder_fn: Any, read_fn: Any, candidate_skips: Any=None, exclude_cids: Any=None) -> list[str]:
+	return LivenessProbe.prune_stale_open_reservations(root, jdir, folder_fn=folder_fn, read_fn=read_fn, candidate_skips=candidate_skips, exclude_cids=exclude_cids)
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_foreign_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
@@ -278,21 +275,10 @@ def dfh_prune_terminal_conflict_reservations(root: Path, jdir: Path, *, folder_f
 			if _prune_one_conflict_reservation(jdir, turn_key, entry, st, max_existing, _is_stale_released_conflict(st, entry, existing_ids, committed_rids, ack_gaps)):
 				pruned.append(turn_key)
 	return pruned
-# @used-by :func:`Df.Harness.lib.journal_sync_ops._antigravity_summary_is_idle()`
-# @used-by :func:`dfh_is_conversation_running_live()`
+# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
+# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
 def dfh_resolve_ag_summary_db(st: dict[str, Any], cid: str) -> Path | None:
-	backend_raw = str(st.get('native_backend') or '').strip()
-	r: Path | None = None
-	if backend_raw:
-		cand = Path(backend_raw) / 'conversation_summaries.db'
-		r = cand if cand.is_file() else None
-	if None is r:
-		try:
-			cand2 = Path(dfh_resolve_antigravity_paths(backend=backend_raw or None, conversation_id=cid)['conversations_db'])
-			r = cand2 if cand2.is_file() else None
-		except (OSError, ValueError, KeyError):
-			r = None
-	return r
+	return LivenessProbe.resolve_ag_summary_db(st, cid)
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
 def dfh_sync_begin_turn_state(root: Path, value: dict, native: dict, turn: dict, native_reconciliation: dict | None, *, dir_fn: Any, recorded_fn: Any, reserve_fn: Any) -> None:
 	if 'open' == value.get('status') and (not recorded_fn(value)) and (not turn.get('completed')):
@@ -335,6 +321,7 @@ def dfh_turn_matches_handoff(st: dict, st_cid: str, job_str: str | None, prior_c
 # @used-by :func:`agent_tools.journal_integrity._reservation_orphan_reason()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
+# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
 def dfh_turn_state_orphan_reason(r_key: str, st: dict, cid: str, max_start_by_cid: dict[str, int]) -> str | None:
 	rec, start, st_val = (st.get('native_reconciliation'), st.get('native_start_step'), st.get('status'))
 	if 'open' != st_val:

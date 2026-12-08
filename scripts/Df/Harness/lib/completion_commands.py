@@ -6,6 +6,8 @@ from Df.Harness.Completion.AnswerPreparer import AnswerPreparer
 from Df.Harness.Completion.JournalReconciler import JournalReconciler
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 from Df.Harness.Completion.TurnReceiptRepository import TurnReceiptRepository
+# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
+from Df.Harness.Completion.TurnTelemetryRepository import TurnTelemetryRepository
 from Df.Harness.Journal.OpenTurnSyncer import OpenTurnSyncer
 from Df.Harness.lib.blocked_report_ops import dfh_evaluate_check_workflow_errors
 from Df.Harness.lib.cli_input import dfh_consume_scratch_input, dfh_load_operation_input
@@ -87,6 +89,9 @@ def _begin_live(root: Path, native: dict[str, Any], turn: dict[str, Any], journa
 			if value['compaction_check'].get('occurred') and (not turn.get('completed')) and value.get('status') not in ('delivered', 'conflict'):
 				value['compaction_check']['index_file'] = dfh_write_compaction_index_file(root, value['key'], turn, value['compaction_check'], folder_fn=folder_fn, now_fn=ops.get('now') or dfh_now, json_fn=ops.get('json') or dfh_json, hash_fn=ops.get('hash') or dfh_hash)
 			(ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=ops)))(path, value)
+			# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
+			if 'open' == value.get('status'):
+				TurnTelemetryRepository.sync_begin_telemetry(root, native, turn, value, launcher_handoff, folder_fn)
 	result = _build_begin_result(root, path, value, turn, dry_run=False, ops=ops)
 	return _attach_begin_extras(result, root, native, value, launcher_handoff, foreign_rec, native_rec, ops)
 # @used-by :func:`_begin_live()`

@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 from typing import Any
+# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
+from Df.Harness.Completion.TurnTelemetryRepository import TurnTelemetryRepository
 from Df.Harness.lib.completion_checks import dfh_call_turn_status, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_tdd_status
 from Df.Harness.lib.completion_child_trace import dfh_scan_child_trace_turn
 from Df.Harness.lib.completion_compaction import dfh_build_compaction_file_index, dfh_compact_compaction_check, dfh_compaction_status, dfh_write_compaction_index_file
@@ -83,6 +85,10 @@ def _handoff_single_turn(sf: Path, launcher_p: Path, target_p: Path, job_str: st
 		cur['status'] = 'handed_off'
 		cur['handed_off_to'] = {'project_root': str(target_p), 'job_id': job_str, 'handed_off_at': (ops.get('now') or dfh_now)()}
 		(ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=ops)))(sf, cur)
+		# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
+		t_turns = (ops.get('folder') or dfh_turns_folder)(target_p)
+		be_raw = str(cur.get('native_backend') or '').strip()
+		TurnTelemetryRepository.sync_handoff_pointer(sf.parent, target_p, t_turns, str(cur.get('conversation_id') or ''), key, native_start_step=cur.get('native_start_step'), backend=Path(be_raw) if be_raw else None, turn_id=cur.get('native_turn_id'))
 		r = {'turn_key': key, 'conversation_id': cur.get('conversation_id'), 'launcher_root': str(launcher_p), 'target_root': str(target_p), 'job_id': job_str, 'status': 'handed_off'}
 	return r
 # @used-by :func:`dfh_handoff_launcher_turn()`
