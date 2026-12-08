@@ -39,7 +39,9 @@ def dfh_check_doc_grounding_and_links(proj_root: Path, content: str, p_obj: Path
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
 # @used-by :meth:`test_hook_consolidation_and_scratch_fastpath.HookConsolidationAndScratchFastpathTests.test_scratch_markdown_draft_enforces_doc4_without_root_inference_or_budget_scan()`
 # @used-by :meth:`test_onboarding.InitializationTests.test_native_manifests_and_full_initial_port()`
+# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
 # @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
+# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_05_obsolete_dfh_check_turn_budget_gate_removed_from_markdown_hooks()`
 # @used-by :meth:`test_repo_link_gate.RepoLinkGateTests.test_issue_linter_staged_gate_and_markdown_hook_enforce_repo_link_ban()`
 # @used-by :meth:`test_scratch_slop_and_grounding_loc_m7.ScratchSlopAndGroundingLocM7Tests.test_non_scratch_md_reports_all_unique_grounding_issues_with_line_numbers_and_relpaths()`
 # @used-by :meth:`test_scratch_slop_and_grounding_loc_m7.ScratchSlopAndGroundingLocM7Tests.test_scratch_draft_defers_grounding_but_keeps_doc4_syntax_checks()`
@@ -54,15 +56,9 @@ def dfh_check_markdown_content(content, path=None, *, baseline: str | None=None)
 			norm_p = path_str.replace('\\', '/').lower()
 			if not dfh_is_request_journal_file(norm_p) and (not dfh_is_scratch_draft_file(norm_p)) and '/source/' not in norm_p and 'source.md' != p_obj.name.lower():
 				proj_root = dfh_infer_project_root(p_obj)
-				r = dfh_check_turn_budget_gate(proj_root, p_obj)
-				if None is r:
-					r = dfh_check_doc_grounding_and_links(proj_root, content, p_obj, baseline=baseline)
+				# 2026-12-08 "Add RecoveryExemptionPolicy and migrate StallCircuitGate to ActiveTurnPointer": https://github.com/dmitry-ai/harness/issues/639
+				r = dfh_check_doc_grounding_and_links(proj_root, content, p_obj, baseline=baseline)
 	return r
-# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
-# @used-by :func:`dfh_check_markdown_content()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
-def dfh_check_turn_budget_gate(proj_root: Path, target: Path) -> str | None:
-	return None
 # @used-by :func:`dfh_check_markdown_content()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 def dfh_infer_project_root(target: Path) -> Path:

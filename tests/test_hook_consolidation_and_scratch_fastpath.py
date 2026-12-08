@@ -78,15 +78,16 @@ class HookConsolidationAndScratchFastpathTests(unittest.TestCase):
 			proj = Path(td).resolve() / 'proj'
 			scratch_md = proj / '\ua616/data/scratch/answer-0123456789abcdef.md'
 			normal_md = proj / 'notes.md'
-			with patch.object(hook_markdown_ops, 'dfh_infer_project_root', side_effect=AssertionError('must not scan root on scratch')), patch.object(hook_markdown_ops, 'dfh_check_turn_budget_gate', side_effect=AssertionError('must not scan budget on scratch')):
+			# 2026-12-08 "Add RecoveryExemptionPolicy and migrate StallCircuitGate to ActiveTurnPointer": https://github.com/dmitry-ai/harness/issues/639
+			self.assertFalse(hasattr(hook_markdown_ops, 'dfh_check_turn_budget_gate'))
+			with patch.object(hook_markdown_ops, 'dfh_infer_project_root', side_effect=AssertionError('must not scan root on scratch')):
 				self.assertIsNone(hook_markdown_ops.dfh_check_markdown_content('Clean single sentence.  \n', path=scratch_md))
 				slop = hook_markdown_ops.dfh_check_markdown_content('First short sentence. Second sentence on same line.\n', path=scratch_md)
 			self.assertIsNotNone(slop)
 			self.assertIn('multiple sentences', str(slop))
-			with patch.object(hook_markdown_ops, 'dfh_infer_project_root', return_value=proj) as mock_root, patch.object(hook_markdown_ops, 'dfh_check_turn_budget_gate', return_value=None) as mock_budget, patch.object(hook_markdown_ops, 'dfh_check_doc_grounding_and_links', return_value=None) as mock_ground:
+			with patch.object(hook_markdown_ops, 'dfh_infer_project_root', return_value=proj) as mock_root, patch.object(hook_markdown_ops, 'dfh_check_doc_grounding_and_links', return_value=None) as mock_ground:
 				self.assertIsNone(hook_markdown_ops.dfh_check_markdown_content('Clean single sentence.  \n', path=normal_md))
 			mock_root.assert_called_once()
-			mock_budget.assert_called_once()
 			mock_ground.assert_called_once()
 if '__main__' == __name__:
 	unittest.main()

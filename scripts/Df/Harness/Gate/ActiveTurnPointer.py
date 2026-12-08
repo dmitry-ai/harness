@@ -324,6 +324,7 @@ class ActiveTurnPointer:
 		with suppress(OSError, ValueError):
 			data = json.loads(p.read_text(encoding='utf-8')) if (p := cls.pointer_path(turns_dir, norm_cid)).is_file() and (not cls.__is_link(p)) else None
 		return data if isinstance(data, dict) and norm_cid == str(data.get('conversation_id') or '').strip().lower() else None
+	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_04_dual_repo_handoff_and_scoped_turn_context_cache()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_05_stale_step_cache_miss_and_overlay_fail_closed_to_lazy_fallback()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_09_r2_preflush_unmatched_step_nested_boundary_worktree_fallback_and_value_cache()`
@@ -366,6 +367,7 @@ class ActiveTurnPointer:
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_08_turn_budget_counter_lazy_trace_event_cache_and_reconciler_cleanup()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_10_r2_fail_closed_backend_missing_step_and_delivered_fast_exit_no_resurrect()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_13_r3_dual_repo_nested_agents_opt_out_never_unwraps_to_parent()`
+	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_04_stall_circuit_gate_uses_active_turn_pointer_with_zero_heavy_or_budget_imports()`
 	@classmethod
 	def write(cls, turns_dir: Path | str, conversation_id: str, payload: Mapping[str, Any]) -> Path | None:
 		norm_cid = str(conversation_id or '').strip().lower()

@@ -765,6 +765,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_python_xref`
 	# @used-by :mod:`test_r2_harness_docs_contract`
 	# @used-by :mod:`test_readonly_arch_triggers_and_provenance`
+	# @used-by :mod:`test_recovery_exemption_policy`
 	# @used-by :mod:`test_remaining_codec_consumers`
 	# @used-by :mod:`test_repo_link_gate`
 	# @used-by :mod:`test_repo_locator_perf`

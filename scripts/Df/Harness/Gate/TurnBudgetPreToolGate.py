@@ -234,7 +234,6 @@ class TurnBudgetPreToolGate:
 				counter.increment(rows=())
 		return None
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
-	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
 	# @used-by :meth:`TurnBudgetPreToolGate.check()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_recovery_exemptions_pass_through_when_tripped_and_reject_chaining()`
@@ -267,7 +266,6 @@ class TurnBudgetPreToolGate:
 							ctr.record_write_telemetry(rel, is_production=is_prod, is_tracked=is_tracked)
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
-	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
 	# @used-by :meth:`TurnBudgetPreToolGate.__resolve_telemetry_binding()`
 	# @used-by :meth:`TurnBudgetPreToolGate.check()`
 	@staticmethod

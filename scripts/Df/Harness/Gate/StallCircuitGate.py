@@ -2,8 +2,10 @@
 # 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-08 "Add RecoveryExemptionPolicy and migrate StallCircuitGate to ActiveTurnPointer": https://github.com/dmitry-ai/harness/issues/639
+from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+from Df.Harness.Gate.RecoveryExemptionPolicy import RecoveryExemptionPolicy
 from Df.Harness.Gate.StallCircuitState import StallCircuitState
-from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
 import re
 _GATE_NAME_RE = re.compile(r'^REJECTED\s*\(([^)]+)\)\s*:', re.I)
 # @used-by :mod:`agent_tools.gates.stall_circuit`
@@ -19,12 +21,13 @@ class StallCircuitGate:
 		self.__backend_override = backend_override
 		self.__settings_fn = settings_fn
 		self.__max_denials = max_consecutive_denials
+	# 2026-12-08 "Add RecoveryExemptionPolicy and migrate StallCircuitGate to ActiveTurnPointer": https://github.com/dmitry-ai/harness/issues/639
 	# @used-by :meth:`StallCircuitGate.check()`
 	# @used-by :meth:`StallCircuitGate.record_outcome()`
 	def __resolve_state(self, name: str, args: dict | None, payload: dict | None) -> StallCircuitState | None:
 		r: StallCircuitState | None = None
-		if name in StallCircuitGate.TOOLS and isinstance(payload, dict) and (not TurnBudgetPreToolGate.is_recovery_exempt(name, args or {})):
-			binding = TurnBudgetPreToolGate.resolve_turn_context(payload, backend_override=self.__backend_override, settings_fn=self.__settings_fn)
+		if name in StallCircuitGate.TOOLS and isinstance(payload, dict) and (not RecoveryExemptionPolicy.is_recovery_exempt(name, args or {})):
+			binding = ActiveTurnPointer.resolve_turn_context(payload, backend_override=self.__backend_override, settings_fn=self.__settings_fn)
 			if None is not binding:
 				r = StallCircuitState(binding['turns_dir'], binding['turn_key'], binding['session_id'], max_consecutive_denials=self.__max_denials)
 		return r

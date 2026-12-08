@@ -149,6 +149,7 @@ class CommandParser:
 		for seg in ShellLexer(command).split_token_segments():
 			resolver.consume_assignment(seg)
 		return {'env': dict(resolver.env_vars), 'local': dict(resolver.local_vars)}
+	# @used-by :meth:`Df.Harness.Gate.RecoveryExemptionPolicy.RecoveryExemptionPolicy.is_recovery_command()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__is_recovery_command()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_facade_helpers_cover_watchdog_masking_and_recovery()`
 	@classmethod
@@ -240,6 +241,7 @@ class CommandParser:
 		return cls.__parse_tokens(str(command or ''), LocalBindingResolver(), is_loop=False)
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.missing_failfast_flag()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.missing_timeout_guard()`
+	# @used-by :meth:`Df.Harness.Gate.RecoveryExemptionPolicy.RecoveryExemptionPolicy.is_recovery_command()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__evaluate_answer_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__is_recovery_command()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_cpython_cli_fsm_matches_live_interpreter()`

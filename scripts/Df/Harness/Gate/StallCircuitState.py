@@ -24,6 +24,8 @@ class StallCircuitState:
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_13_rules_server_gate_allow_flushes_deferred_gates_atomically()`
+	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_03_stall_circuit_state_message_guides_scratch_answer_draft_without_unsolicited_lite()`
+	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_04_stall_circuit_gate_uses_active_turn_pointer_with_zero_heavy_or_budget_imports()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_distinct_consecutive_denials_reset_streak_and_fingerprint_normalization()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
@@ -104,6 +106,7 @@ class StallCircuitState:
 		except OSError:
 			pass
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.check()`
+	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_03_stall_circuit_state_message_guides_scratch_answer_draft_without_unsolicited_lite()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_distinct_consecutive_denials_reset_streak_and_fingerprint_normalization()`
 	def check_allowed(self) -> str | None:
 		r: str | None = None
@@ -112,7 +115,8 @@ class StallCircuitState:
 			if StallCircuitState.TRIPPED_STALL == data['state']:
 				gate = data.get('last_gate') or 'UNKNOWN-GATE'
 				count = data.get('consecutive_denials') or self.__max_denials
-				r = f'Zero-progress stall circuit tripped ({gate}, consecutive_denials={count}/{self.__max_denials}). Stop repeating the rejected action, persist verified state to \ua616/data/continuation.md, and exit via harness.py answer-prepare --blocked-report or ask the user for one-shot lite permission.'
+				# 2026-12-08 "Add RecoveryExemptionPolicy and migrate StallCircuitGate to ActiveTurnPointer": https://github.com/dmitry-ai/harness/issues/639
+				r = f'Zero-progress stall circuit tripped ({gate}, consecutive_denials={count}/{self.__max_denials}). Stop repeating the rejected action, persist verified machine state to \ua616/data/continuation.md, write the user-facing recovery draft to \ua616/data/scratch/answer-{self.__turn_key}.md, and exit via harness.py answer-prepare --blocked-report.'
 		return r
 	# @used-by :meth:`StallCircuitState.__apply_denial()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_distinct_consecutive_denials_reset_streak_and_fingerprint_normalization()`
@@ -131,6 +135,8 @@ class StallCircuitState:
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.record_outcome()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_13_rules_server_gate_allow_flushes_deferred_gates_atomically()`
+	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_03_stall_circuit_state_message_guides_scratch_answer_draft_without_unsolicited_lite()`
+	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_04_stall_circuit_gate_uses_active_turn_pointer_with_zero_heavy_or_budget_imports()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_distinct_consecutive_denials_reset_streak_and_fingerprint_normalization()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
