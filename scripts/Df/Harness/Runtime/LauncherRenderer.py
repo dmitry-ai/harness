@@ -12,8 +12,10 @@ class LauncherRenderer:
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_deploy_git_hooks()`
 	# @used-by :func:`agent_tools.runtime_launchers.git_hook_launcher_source()`
 	# @used-by :func:`agent_tools.runtime_launchers.harness_hook_runner_source()`
+	# @used-by :func:`test_hook_timing_diagnostics._stage_store()`
 	# @used-by :func:`test_perf_sqlite_and_hook_telemetry._stage_minimal_hook_store()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_runtime_and_shadow_subsystem_classes()`
+	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_02_launcher_renderer_and_runner_capture_terminate_and_error_diagnostics()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_02_launcher_runner_logs_hook_timings_fail_open_rotates_and_handles_concurrency()`
 	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_canonical_hooks_manifest_git_wrapper_runner_and_pre_invocation_emit_lazy_imports()`
 	def __init__(self, primary: str | Path, *, store_dir: str | Path | None=None, kind: str='hook_runner') -> None:
@@ -27,8 +29,10 @@ class LauncherRenderer:
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_deploy_git_hooks()`
 	# @used-by :func:`agent_tools.runtime_launchers.git_hook_launcher_source()`
 	# @used-by :func:`agent_tools.runtime_launchers.harness_hook_runner_source()`
+	# @used-by :func:`test_hook_timing_diagnostics._stage_store()`
 	# @used-by :func:`test_perf_sqlite_and_hook_telemetry._stage_minimal_hook_store()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_runtime_and_shadow_subsystem_classes()`
+	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_02_launcher_renderer_and_runner_capture_terminate_and_error_diagnostics()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_02_launcher_runner_logs_hook_timings_fail_open_rotates_and_handles_concurrency()`
 	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_canonical_hooks_manifest_git_wrapper_runner_and_pre_invocation_emit_lazy_imports()`
 	def run(self) -> str:
@@ -42,6 +46,9 @@ class LauncherRenderer:
 			log_lit = json.dumps(HookTimingLogRepository.LOG_FILENAME, ensure_ascii=True)
 			bak_lit = json.dumps(HookTimingLogRepository.BACKUP_FILENAME, ensure_ascii=True)
 			fields_lit = repr(tuple(HookTimingLogRepository.SCHEMA_FIELDS))
-			t_consts = f'TIMING_LOG_FILENAME = {log_lit}\nTIMING_BACKUP_FILENAME = {bak_lit}\nTIMING_MAX_BYTES = {int(HookTimingLogRepository.MAX_BYTES)}\nTIMING_SCHEMA_FIELDS = {fields_lit}\n'
+			# 2026-12-08 "Add conditional diagnostic fields to HookTimingLogRepository and hook runner telemetry": https://github.com/dmitry-ai/harness/issues/597
+			opt_lit = repr(tuple(HookTimingLogRepository.OPTIONAL_DIAGNOSTIC_FIELDS))
+			dec_lit = repr(tuple(HookTimingLogRepository.DIAGNOSTIC_DECISIONS))
+			t_consts = f'TIMING_LOG_FILENAME = {log_lit}\nTIMING_BACKUP_FILENAME = {bak_lit}\nTIMING_MAX_BYTES = {int(HookTimingLogRepository.MAX_BYTES)}\nTIMING_SCHEMA_FIELDS = {fields_lit}\nTIMING_OPTIONAL_DIAGNOSTIC_FIELDS = {opt_lit}\nTIMING_DIAGNOSTIC_DECISIONS = {dec_lit}\nTIMING_MAX_DIAGNOSTIC_CHARS = {int(HookTimingLogRepository.MAX_DIAGNOSTIC_CHARS)}\n'
 			r = HOOK_RUNNER_HEADER + RUNNER_COMMON + consts + t_consts + HOOK_DISCOVERY + HOOK_TIMING + HOOK_MAIN
 		return r

@@ -684,6 +684,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_hook_runner_e2e_budget`
 	# @used-by :mod:`test_hook_runner_watchdog`
 	# @used-by :mod:`test_hook_startup_and_manifest_specs`
+	# @used-by :mod:`test_hook_timing_diagnostics`
 	# @used-by :mod:`test_hook_trace_cache_and_watchdog`
 	# @used-by :mod:`test_hook_unification`
 	# @used-by :mod:`test_incomplete_scope_regression_matrix`

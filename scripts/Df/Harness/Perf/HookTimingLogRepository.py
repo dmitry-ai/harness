@@ -12,16 +12,35 @@ import time
 # 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
 class HookTimingLogRepository:
 	BACKUP_FILENAME = 'hook-timings.jsonl.1'
+	# 2026-12-08 "Add conditional diagnostic fields to HookTimingLogRepository and hook runner telemetry": https://github.com/dmitry-ai/harness/issues/597
+	DIAGNOSTIC_DECISIONS = ('terminate', 'error', 'timeout_fallback')
 	LOG_FILENAME = 'hook-timings.jsonl'
 	MAX_BYTES = 2_097_152
+	MAX_DIAGNOSTIC_CHARS = 400
+	OPTIONAL_DIAGNOSTIC_FIELDS = ('cwd', 'detail')
 	SCHEMA_FIELDS = ('ts', 'script', 'event', 'conversation_id', 'elapsed_ms', 'decision', 'snapshot_sha')
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
+	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_01_repository_diagnostic_constants_and_conditional_enrichment()`
+	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_02_launcher_renderer_and_runner_capture_terminate_and_error_diagnostics()`
+	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_03_watchdog_timeout_fallback_preserves_detail_override_over_lkg_reason()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_02_launcher_runner_logs_hook_timings_fail_open_rotates_and_handles_concurrency()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_04_timesheet_builder_joins_sqlite_milliseconds_and_hook_timings_including_post_reply_stop()`
 	def __init__(self, store_dir: str | Path | None=None, *, max_bytes: int=MAX_BYTES) -> None:
 		self.__store_dir = HookTimingLogRepository.__resolve_store(store_dir)
 		self.__max_bytes = max(1, int(max_bytes))
+	# 2026-12-08 "Add conditional diagnostic fields to HookTimingLogRepository and hook runner telemetry": https://github.com/dmitry-ai/harness/issues/597
+	# @used-by :meth:`HookTimingLogRepository.append_record()`
+	@classmethod
+	def __build_payload(cls, record: dict[str, Any]) -> dict[str, Any]:
+		payload = {k: record.get(k) for k in cls.SCHEMA_FIELDS}
+		if str(payload.get('decision') or '') in cls.DIAGNOSTIC_DECISIONS:
+			for key in cls.OPTIONAL_DIAGNOSTIC_FIELDS:
+				raw = record.get(key)
+				norm = str(raw).strip()[:cls.MAX_DIAGNOSTIC_CHARS] if None is not raw else ''
+				if norm:
+					payload[key] = norm
+		return payload
 	# @used-by :meth:`HookTimingLogRepository.query()`
 	@staticmethod
 	def __matches(rec: dict[str, Any], cid: str | None, start_ts: float | None, end_ts: float | None) -> bool:
@@ -99,6 +118,7 @@ class HookTimingLogRepository:
 				os.lseek(fd, 0, os.SEEK_SET)
 				msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
 		return locked
+	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_01_repository_diagnostic_constants_and_conditional_enrichment()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_04_timesheet_builder_joins_sqlite_milliseconds_and_hook_timings_including_post_reply_stop()`
 	def append_record(self, record: dict[str, Any]) -> bool:
@@ -106,7 +126,8 @@ class HookTimingLogRepository:
 		try:
 			self.__store_dir.mkdir(parents=True, exist_ok=True)
 			self.rotate_if_needed()
-			payload = {k: record.get(k) for k in self.SCHEMA_FIELDS}
+			# 2026-12-08 "Add conditional diagnostic fields to HookTimingLogRepository and hook runner telemetry": https://github.com/dmitry-ai/harness/issues/597
+			payload = self.__build_payload(record)
 			line = (json.dumps(payload, ensure_ascii=True, separators=(',', ':')) + '\n').encode('utf-8')
 			flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, 'O_BINARY', 0)
 			fd = os.open(str(self.log_path()), flags, 0o666)
@@ -129,10 +150,14 @@ class HookTimingLogRepository:
 	# @used-by :meth:`HookTimingLogRepository.append_record()`
 	# @used-by :meth:`HookTimingLogRepository.query()`
 	# @used-by :meth:`HookTimingLogRepository.rotate_if_needed()`
+	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_01_repository_diagnostic_constants_and_conditional_enrichment()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
 	def log_path(self) -> Path:
 		return self.__store_dir / self.LOG_FILENAME
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
+	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_01_repository_diagnostic_constants_and_conditional_enrichment()`
+	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_02_launcher_renderer_and_runner_capture_terminate_and_error_diagnostics()`
+	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_03_watchdog_timeout_fallback_preserves_detail_override_over_lkg_reason()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_02_launcher_runner_logs_hook_timings_fail_open_rotates_and_handles_concurrency()`
 	def query(self, *, conversation_id: str | None=None, start_ts: float | None=None, end_ts: float | None=None) -> list[dict[str, Any]]:
@@ -154,6 +179,7 @@ class HookTimingLogRepository:
 		return r
 	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__build_hooks_section()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
+	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_01_repository_diagnostic_constants_and_conditional_enrichment()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
 	@staticmethod
 	def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:

@@ -41,8 +41,10 @@ RUNNER_COMMON = (
 	'\t\t\tpass\n'
 	'\treturn _WATCHDOG_DEFAULTS.get(script_name, 6.0)\n'
 	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+	# 2026-12-08 "Add conditional diagnostic fields to HookTimingLogRepository and hook runner telemetry": https://github.com/dmitry-ai/harness/issues/597
 	'def _timeout_fallback_exit(store: Path, script_name: str, cur_sha: str, prev_sha: str, extra_argv: list[str], raw_stdin: str, timeout_s: float, orig_out, orig_err, *, t0: float | None=None) -> None:\n'
-	"\t_log_fallback(store, script_name, cur_sha, prev_sha, TimeoutError(f'Hook watchdog timeout after {timeout_s:g}s'), err_stream=orig_err)\n"
+	"\ttimeout_msg = f'Hook watchdog timeout after {timeout_s:g}s'\n"
+	'\t_log_fallback(store, script_name, cur_sha, prev_sha, TimeoutError(timeout_msg), err_stream=orig_err)\n'
 	"\trc, lkg_out = (1, '')\n"
 	'\tif prev_sha and prev_sha != cur_sha:\n'
 	"\t\tlkg_path = (store / 'releases' / prev_sha / 'scripts' / script_name).resolve()\n"
@@ -61,7 +63,7 @@ RUNNER_COMMON = (
 	'\t\t\texcept (OSError, subprocess.SubprocessError) as exc:\n'
 	'\t\t\t\torig_err.write(f"{type(exc).__name__}: {exc}\\n")\n'
 	"\tif '_append_hook_timing' in globals() and None is not t0:\n"
-	"\t\t_append_hook_timing(store, script_name, raw_stdin, lkg_out, rc, (time.perf_counter() - t0) * 1000.0, prev_sha or cur_sha, decision_override='timeout_fallback')\n"
+	"\t\t_append_hook_timing(store, script_name, raw_stdin, lkg_out, rc, (time.perf_counter() - t0) * 1000.0, prev_sha or cur_sha, decision_override='timeout_fallback', detail_override=timeout_msg)\n"
 	'\torig_out.flush()\n'
 	'\torig_err.flush()\n'
 	'\tos._exit(rc)\n'
@@ -267,7 +269,34 @@ HOOK_TIMING = '\n'.join((
 	'\t\t\tos.write(fd, line)',
 	'\tfinally:',
 	'\t\tos.close(fd)',
-	'def _append_hook_timing(store: Path, script_name: str, raw_stdin: str, out: str, rc: int, elapsed_ms: float, snapshot_sha: str, *, decision_override: str | None=None) -> None:',
+	# 2026-12-08 "Add conditional diagnostic fields to HookTimingLogRepository and hook runner telemetry": https://github.com/dmitry-ai/harness/issues/597
+	'def _extract_timing_cwd(raw_stdin: str) -> str:',
+	'\tr = ""',
+	'\ttry:',
+	'\t\tdata = json.loads(raw_stdin) if raw_stdin.strip() else {}',
+	'\texcept ValueError:',
+	'\t\tdata = {}',
+	'\tif isinstance(data, dict):',
+	'\t\tr = str(data.get("cwd") or "").strip()',
+	'\t\tif not r and isinstance(data.get("workspacePaths"), list):',
+	'\t\t\tr = next((str(x).strip() for x in data["workspacePaths"] if isinstance(x, str) and x.strip()), "")',
+	'\treturn r',
+	'def _extract_timing_detail(out: str, rc: int, detail_override: str | None) -> str:',
+	'\tr = str(detail_override).strip() if None is not detail_override else ""',
+	'\tif not r:',
+	'\t\ttry:',
+	'\t\t\tobj = json.loads(out) if out.strip() else None',
+	'\t\texcept ValueError:',
+	'\t\t\tobj = None',
+	'\t\tif isinstance(obj, dict):',
+	'\t\t\tsteps = obj.get("injectSteps") if isinstance(obj.get("injectSteps"), list) else ()',
+	'\t\t\tr = next((str(st["errorMessage"].get("userMessage") or "").strip() for st in steps if isinstance(st, dict) and isinstance(st.get("errorMessage"), dict) and str(st["errorMessage"].get("userMessage") or "").strip()), "") or str(obj.get("reason") or "").strip()',
+	'\t\telif out.strip():',
+	'\t\t\tr = out.strip()',
+	'\t\tif not r:',
+	'\t\t\tr = f"rc={rc}"',
+	'\treturn r',
+	'def _append_hook_timing(store: Path, script_name: str, raw_stdin: str, out: str, rc: int, elapsed_ms: float, snapshot_sha: str, *, decision_override: str | None=None, detail_override: str | None=None) -> None:',
 	'\ttry:',
 	'\t\tstore.mkdir(parents=True, exist_ok=True)',
 	'\t\tlp = store / TIMING_LOG_FILENAME',
@@ -277,8 +306,16 @@ HOOK_TIMING = '\n'.join((
 	'\t\t\texcept OSError:',
 	'\t\t\t\tpass',
 	"\t\tts = datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')",
-	"\t\tvals = (ts, script_name, _EVENT_BY_SCRIPT.get(script_name, 'Hook'), _extract_timing_cid(raw_stdin), round(max(0.0, float(elapsed_ms)), 3), decision_override if decision_override else _extract_timing_decision(out, rc), snapshot_sha)",
+	'\t\tdecision = decision_override if decision_override else _extract_timing_decision(out, rc)',
+	"\t\tvals = (ts, script_name, _EVENT_BY_SCRIPT.get(script_name, 'Hook'), _extract_timing_cid(raw_stdin), round(max(0.0, float(elapsed_ms)), 3), decision, snapshot_sha)",
 	'\t\trec = dict(zip(TIMING_SCHEMA_FIELDS, vals))',
+	'\t\tif decision in TIMING_DIAGNOSTIC_DECISIONS:',
+	'\t\t\tdiag = {"cwd": _extract_timing_cwd(raw_stdin), "detail": _extract_timing_detail(out, rc, detail_override)}',
+	'\t\t\tfor key in TIMING_OPTIONAL_DIAGNOSTIC_FIELDS:',
+	'\t\t\t\traw_v = diag.get(key)',
+	'\t\t\t\tnorm = str(raw_v).strip()[:TIMING_MAX_DIAGNOSTIC_CHARS] if None is not raw_v else ""',
+	'\t\t\t\tif norm:',
+	'\t\t\t\t\trec[key] = norm',
 	"\t\tline = (json.dumps(rec, ensure_ascii=True, separators=(',', ':')) + '\\n').encode('utf-8')",
 	'\t\t_write_timing_bytes(lp, line)',
 	'\texcept Exception:',
