@@ -24,6 +24,7 @@ class RepoReceiptSpecification:
 			r = False
 		return r
 	# @used-by :meth:`RepoReceiptSpecification.__merge_entries()`
+	# @used-by :meth:`RepoReceiptSpecification.__merge_issue_map()`
 	# @used-by :meth:`RepoReceiptSpecification.__merge_modules()`
 	@staticmethod
 	def __matches_entry(issue_url: Any, slug: str | None, *, cross_repo: bool) -> bool:
@@ -35,13 +36,18 @@ class RepoReceiptSpecification:
 		else:
 			r = None is entry_slug or entry_slug == slug
 		return r
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# @used-by :meth:`RepoReceiptSpecification.__merge_entries()`
+	@staticmethod
+	def __merge_issue_map(dest: dict[str, Any], raw: dict[str, Any] | None, slug: str | None, *, cross_repo: bool) -> None:
+		for key, item in (raw or {}).items():
+			if isinstance(item, dict) and RepoReceiptSpecification.__matches_entry(item.get('issue_url'), slug, cross_repo=cross_repo):
+				dest[key] = item
 	# @used-by :meth:`RepoReceiptSpecification.__merge_harness_index()`
 	# @used-by :meth:`RepoReceiptSpecification.load_scoped_index()`
 	@staticmethod
 	def __merge_entries(merged: dict[str, Any], data: dict[str, Any], slug: str | None, *, cross_repo: bool) -> None:
-		for key, item in (data.get('approved_subjects') or {}).items():
-			if isinstance(item, dict) and RepoReceiptSpecification.__matches_entry(item.get('issue_url'), slug, cross_repo=cross_repo):
-				merged['approved_subjects'][key] = item
+		RepoReceiptSpecification.__merge_issue_map(merged['approved_subjects'], data.get('approved_subjects'), slug, cross_repo=cross_repo)
 		for item in data.get('open_findings') or ():
 			if isinstance(item, dict) and RepoReceiptSpecification.__matches_entry(item.get('issue_url'), slug, cross_repo=cross_repo):
 				merged['open_findings'].append(item)
@@ -49,9 +55,9 @@ class RepoReceiptSpecification:
 		merged.setdefault('review_owners', {}).update(RepoReceiptSpecification.review_owners(data))
 		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 		# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
-		for key, item in (data.get('convergence_ledgers') or {}).items():
-			if isinstance(item, dict) and RepoReceiptSpecification.__matches_entry(item.get('issue_url'), slug, cross_repo=cross_repo):
-				merged.setdefault('convergence_ledgers', {})[key] = item
+		RepoReceiptSpecification.__merge_issue_map(merged.setdefault('convergence_ledgers', {}), data.get('convergence_ledgers'), slug, cross_repo=cross_repo)
+		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+		RepoReceiptSpecification.__merge_issue_map(merged.setdefault('accepted_adr_precedents', {}), data.get('accepted_adr_precedents'), slug, cross_repo=cross_repo)
 		RepoReceiptSpecification.__merge_modules(merged['approved_modules'], data.get('approved_modules') or {}, slug, cross_repo=cross_repo)
 	# @used-by :meth:`RepoReceiptSpecification.load_scoped_index()`
 	@staticmethod
@@ -170,7 +176,8 @@ class RepoReceiptSpecification:
 		slug = RepoReceiptSpecification.repo_slug(repo)
 		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 		# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
-		merged: dict[str, Any] = {'approved_modules': {}, 'approved_subjects': {}, 'convergence_ledgers': {}, 'open_findings': []}
+		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+		merged: dict[str, Any] = {'accepted_adr_precedents': {}, 'approved_modules': {}, 'approved_subjects': {}, 'convergence_ledgers': {}, 'open_findings': []}
 		roots: list[Path] = []
 		loaded: set[str] = set()
 		for idx_p in local_idx_paths:

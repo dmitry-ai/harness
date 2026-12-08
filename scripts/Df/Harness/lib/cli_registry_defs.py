@@ -6,7 +6,8 @@ from Df.Harness.lib.cli_input import dfh_add_arg_specs
 import argparse
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
-ARCH_COMMANDS = frozenset({'arch-abort-dispatch', 'arch-check', 'arch-prepare', 'arch-record-review', 'arch-review-input'})
+# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+ARCH_COMMANDS = frozenset({'arch-abort-dispatch', 'arch-check', 'arch-prepare', 'arch-record-adr-precedent', 'arch-record-review', 'arch-review-input', 'arch-verify-factual-claim'})
 LITE_COMMANDS = frozenset({'lite-disable', 'lite-enable', 'lite-status'})
 REGISTRY: dict[str, dict] = {}
 _LOADED_GROUPS: set[str] = set()
@@ -112,6 +113,7 @@ def dfh_register_command(name: str, help_text: str, specs: tuple | list, handler
 	REGISTRY[name] = {'help': help_text, 'specs': specs, 'handler': handler, 'exit_code_fn': exit_code_fn, 'text_fn': text_fn}
 # @used-by :func:`_exec_cli_docs()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_cli_registry_and_send_message_gate_expose_arch_commands_and_block_verdict_duplication()`
+# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 # @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_cli_lite_enable_rejects_unauthorized_and_short_reason()`
 # @used-by :meth:`test_repo_tags.RepoTagsTests.test_cli_repo_tag_and_repo_tag_retro_registered()`

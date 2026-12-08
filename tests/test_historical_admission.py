@@ -43,6 +43,7 @@ class Later(datetime):
 	# @used-by :func:`Df.Harness.lib.runtime_context.dfh_request_day()`
 	# @used-by :func:`Df.Harness.lib.text_sources._write_attempt_if_newer()`
 	# @used-by :func:`test_worktree_isolation_gate._write_turn()`
+	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.record_precedent()`
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewPackageState.ReviewPackageState.__utc_now()`

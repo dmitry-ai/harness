@@ -4,6 +4,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
 from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
@@ -25,20 +27,34 @@ class ReviewLedgerWriter:
 				bucket.append(rec)
 				stored.append(rec)
 		return stored
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# @used-by :meth:`ReviewLedgerWriter.__evaluate_round2_scope()`
+	@staticmethod
+	def __evaluate_precedent_verdict(index: Mapping[str, Any], verdict: Mapping[str, Any], orig_f: list[dict[str, Any]]) -> tuple[str, str, list[dict[str, Any]], list[dict[str, Any]]] | None:
+		r: tuple[str, str, list[dict[str, Any]], list[dict[str, Any]]] | None = None
+		if 'needs_changes' == str(verdict['result']) and index.get('accepted_adr_precedents'):
+			uncovered = AdrPrecedentStore.filter_uncovered_findings(index, orig_f)
+			had_covered = len(uncovered) < len(orig_f)
+			has_block = any(('open' == f.get('status') and f.get('severity') in ReviewLedgerWriter.__BLOCKING_SEVERITIES for f in uncovered))
+			inv_bad = any((isinstance(c, Mapping) and 'violated' == c.get('status') for c in verdict.get('invariant_checks') or ()))
+			if had_covered and (not has_block) and (not inv_bad):
+				r = ('approved', 'accepted_adr_precedent', uncovered, [])
+		return r
 	# @used-by :meth:`ReviewLedgerWriter.persist_review_index()`
 	@staticmethod
 	def __evaluate_round2_scope(index: Mapping[str, Any], pkg: Mapping[str, Any], verdict: Mapping[str, Any]) -> tuple[str, str, list[dict[str, Any]], list[dict[str, Any]]]:
 		raw_res = str(verdict['result'])
 		orig_f = [dict(f) for f in verdict.get('findings') or () if isinstance(f, Mapping)]
-		key = ConvergenceLedger.artifact_key(pkg.get('issue_url'), str(pkg.get('subject_kind') or 'design'), target_repo=pkg.get('target_repo'))
-		entry = (index.get('convergence_ledgers') or {}).get(key)
-		round_idx = int(entry.get('total_rounds') or 0) + 1 if isinstance(entry, Mapping) else 1
-		dv_ctx = pkg.get('delta_verify_context') if isinstance(pkg.get('delta_verify_context'), Mapping) else {}
-		can_scope = 'needs_changes' == raw_res and 2 <= round_idx and isinstance(entry, Mapping) and ('DELTA_VERIFY' == dv_ctx.get('audit_mode') or ConvergenceLedger.DELTA_VERIFY == entry.get('state'))
-		if not can_scope:
-			r = (raw_res, 'direct_verdict', orig_f, [])
+		prec_res = ReviewLedgerWriter.__evaluate_precedent_verdict(index, verdict, orig_f)
+		if None is not prec_res:
+			r = prec_res
 		else:
-			r = ReviewLedgerWriter.__partition_delta_verdict(pkg, entry, verdict, orig_f)
+			key = ConvergenceLedger.artifact_key(pkg.get('issue_url'), str(pkg.get('subject_kind') or 'design'), target_repo=pkg.get('target_repo'))
+			entry = (index.get('convergence_ledgers') or {}).get(key)
+			round_idx = int(entry.get('total_rounds') or 0) + 1 if isinstance(entry, Mapping) else 1
+			dv_ctx = pkg.get('delta_verify_context') if isinstance(pkg.get('delta_verify_context'), Mapping) else {}
+			can_scope = 'needs_changes' == raw_res and 2 <= round_idx and isinstance(entry, Mapping) and ('DELTA_VERIFY' == dv_ctx.get('audit_mode') or ConvergenceLedger.DELTA_VERIFY == entry.get('state'))
+			r = ReviewLedgerWriter.__partition_delta_verdict(pkg, entry, verdict, orig_f) if can_scope else (raw_res, 'direct_verdict', orig_f, [])
 		return r
 	# @used-by :meth:`ReviewLedgerWriter.persist_review_index()`
 	@staticmethod
@@ -76,7 +92,9 @@ class ReviewLedgerWriter:
 		owner = rev_entry.get('parent_id') or pkg.get('parent_id')
 		patterns = [c['pattern'] for c in verdict.get('pattern_checks') or () if isinstance(c, Mapping) and c.get('pattern')]
 		subj_sha, target_repo = (pkg['subject_sha256'], pkg.get('target_repo'))
-		unit_extra = {'arch_unit_hashes': list(pkg['arch_unit_hashes'])} if 'response' == pkg['subject_kind'] and isinstance(pkg.get('arch_unit_hashes'), list) else {}
+		unit_extra: dict[str, Any] = {'arch_unit_hashes': list(pkg['arch_unit_hashes'])} if 'response' == pkg['subject_kind'] and isinstance(pkg.get('arch_unit_hashes'), list) else {}
+		if True is pkg.get('unified_design'):
+			unit_extra['unified_design'] = True
 		index['approved_subjects'][subj_sha] = {'kind': pkg['subject_kind'], 'review_id': rev_id, 'parent_id': owner, 'package': verdict['package'], 'response_sha256': pkg.get('response_sha256'), 'issue_url': pkg.get('issue_url'), 'target_repo': target_repo, 'patterns': patterns, 'recorded_at': recorded_at, **unit_extra}
 		scope = ReviewLedgerWriter.module_scope(root, target_repo, pkg.get('issue_url'))
 		cached: list[str] = []
@@ -96,7 +114,7 @@ class ReviewLedgerWriter:
 		covered_rels = set((pkg.get('module_hashes') or {}).keys())
 		kept = [f for f in index.get('open_findings') or () if not FindingScopeSpecification.is_superseded_by_rejection(f, pkg, owner, {}, covered_rels=covered_rels)]
 		for item in findings or ():
-			if isinstance(item, Mapping) and 'open' == item.get('status'):
+			if isinstance(item, Mapping) and 'open' == item.get('status') and (not AdrPrecedentStore.is_covered_by_precedent(index, item)):
 				kept.append({**dict(item), 'review_id': rev_entry['review_id'], 'parent_id': owner, 'reviewer_id': rev_entry['reviewer_id'], 'subject_sha256': subj_sha, 'subject_kind': pkg['subject_kind'], 'issue_url': pkg.get('issue_url'), 'target_repo': pkg.get('target_repo'), 'recorded_at': rev_entry['recorded_at']})
 		index['open_findings'] = kept
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.mark_packages_dispatched()`

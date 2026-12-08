@@ -207,6 +207,7 @@ def fetch(url, headers, timeout):
 # @used-by :meth:`Df.Harness.Analysis.Claim.ManifestPrimaryVerifier.ManifestPrimaryVerifier.__load_state()`
 # @used-by :meth:`Df.Harness.Analysis.Saver.Saver.save()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__load_dispatched_target()`
+# @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.verify()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__load_verified_package()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.read_review_input()`
@@ -255,6 +256,7 @@ def inside(root, relative):
 # @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.locked_update()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__subject_digest()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
+# @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.record_allowed_worktree_edit()`
 # @used-by :meth:`Df.Harness.Experiment.ArtifactIngestor.ArtifactIngestor.result_bytes()`
 # @used-by :meth:`Df.Harness.Experiment.PlanPreparer.PlanPreparer.prepare_plan()`
 # @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__write_run()`

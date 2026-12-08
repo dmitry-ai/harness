@@ -10,6 +10,8 @@ from typing import Any
 import hashlib
 import json
 import subprocess
+# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.FindingSignatureNormalizer import FindingSignatureNormalizer
@@ -27,6 +29,8 @@ class ConvergenceLedger:
 	MAX_ROUNDS = 2
 	OPEN = 'OPEN'
 	REPEAT_STREAK_LIMIT = 2
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	USER_ADR_REQUIRED = 'USER_ADR_REQUIRED'
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	@staticmethod
 	def __apply_approved(entry: dict[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str) -> None:
@@ -36,7 +40,9 @@ class ConvergenceLedger:
 	def __apply_needs_changes(index: Mapping[str, Any], entry: dict[str, Any], pkg: Mapping[str, Any], verdict: Mapping[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str, *, findings_override: Sequence[Mapping[str, Any]] | None=None) -> None:
 		round_idx = int(entry.get('total_rounds') or 0) + 1
 		mod_hashes = dict(pkg.get('module_hashes') or {})
-		eff_findings = list(findings_override) if None is not findings_override else list(verdict.get('findings') or ())
+		raw_f = list(findings_override) if None is not findings_override else list(verdict.get('findings') or ())
+		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+		eff_findings = AdrPrecedentStore.filter_uncovered_findings(index, raw_f)
 		prev_spec = str(entry.get('last_spec_text') or '')
 		ConvergenceLedger.__update_cycle_baseline(entry, round_idx, pkg, pkg_sha, eff_findings)
 		classified = DeltaPinnedAudit.classify_late_discoveries(eff_findings, round_index=round_idx, round1_module_hashes=entry.get('round1_module_hashes') or {}, current_module_hashes=mod_hashes, round1_flagged_modules=entry.get('round1_flagged_modules') or ())
@@ -46,12 +52,14 @@ class ConvergenceLedger:
 		dv = DeltaPinnedAudit.evaluate_delta_verify({**dict(verdict), 'findings': eff_findings}, pkg_sha)
 		clean_hashes = DeltaPinnedAudit.compute_clean_module_hashes(mod_hashes, eff_findings)
 		ConvergenceLedger.__commit_needs_changes_state(entry, pkg, pkg_sha, review_id, parent_id, now_iso, round_idx, metrics, dv, clean_hashes)
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`ConvergenceLedger.__compute_convergence_metrics()`
 	@staticmethod
 	def __artifact_hash_and_text(pkg: Mapping[str, Any], mod_hashes: dict[str, str]) -> tuple[str, str]:
 		raw_txt = str(pkg.get('spec_text') or pkg.get('response_text') or '')
 		norm_txt = ' '.join(raw_txt.split())
-		basis = json.dumps({'text': norm_txt, 'modules': sorted(mod_hashes.items())}, sort_keys=True, ensure_ascii=False)
+		adr_keys = sorted((str(p.get('precedent_key') or '') for p in (pkg.get('accepted_adr_precedents') or ()) if isinstance(p, Mapping) and p.get('precedent_key')))
+		basis = json.dumps({'text': norm_txt, 'modules': sorted(mod_hashes.items()), 'adr_precedents': adr_keys}, sort_keys=True, ensure_ascii=False)
 		return (hashlib.sha256(basis.encode('utf-8')).hexdigest(), norm_txt)
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	@staticmethod
@@ -85,12 +93,12 @@ class ConvergenceLedger:
 		entry.update({'total_rounds': round_idx, 'effective_rounds': m['effective_rounds'], 'max_rounds': m['max_rounds'], 'repeat_streak': m['repeat_streak'], 'last_signatures': sorted(m['all_sigs']), 'resolved_signatures': sorted(m['resolved']), 'seen_artifact_hashes': m['seen_hashes'][-32:], 'last_norm_text': m['norm_txt'], 'last_module_hashes': dict(pkg.get('module_hashes') or {}), 'last_review_id': review_id, 'last_parent_id': parent_id, 'thrash_reasons': m['thrash_reasons'], 'updated_at': now_iso})
 		if clean_hashes:
 			entry['clean_module_hashes'] = clean_hashes
-		if ConvergenceLedger.HARD_MAX_ROUNDS <= round_idx:
+		if ConvergenceLedger.HARD_MAX_ROUNDS + int(entry.get('post_adr_bonus_rounds') or 0) <= round_idx:
 			reasons = list(dict.fromkeys([*m['thrash_reasons'], 'hard_round_cap_exceeded']))
 			entry.update({'state': ConvergenceLedger.HARD_BLOCKED, 'thrash_reasons': reasons, 'rotation_pending': False, 'remediation': {'state': ConvergenceLedger.HARD_BLOCKED, 'action': 'blocked_report', 'message': f'HARD_BLOCKED: reached terminal round cap ({ConvergenceLedger.HARD_MAX_ROUNDS}); stop retrying and prepare a structured --blocked-report.'}})
 		elif m['thrash_reasons']:
 			repo_p = Path(pkg['target_repo']) if pkg.get('target_repo') else None
-			decision = RemediationPolicy.decide(entry, kind=str(pkg.get('subject_kind') or 'design'), participant_count=m['participant_count'], audit_clusters=pkg.get('audit_clusters') or (), thrash_reasons=m['thrash_reasons'], repeat_set=m['repeat_set'], regression_set=m['regression_set'], repo=repo_p)
+			decision = RemediationPolicy.decide(entry, kind=str(pkg.get('subject_kind') or 'design'), participant_count=m['participant_count'], audit_clusters=pkg.get('audit_clusters') or (), thrash_reasons=m['thrash_reasons'], repeat_set=m['repeat_set'], regression_set=m['regression_set'], repo=repo_p, normative_findings=m['normative'], round_idx=round_idx)
 			entry.update({'state': decision['state'], 'remediation': decision, 'rotation_pending': ConvergenceLedger.CONTEXT_ROTATION_REQUIRED == decision['state']})
 		else:
 			entry.update({'state': ConvergenceLedger.DELTA_VERIFY if dv['eligible'] else ConvergenceLedger.CONVERGING, 'remediation': None})
@@ -111,10 +119,10 @@ class ConvergenceLedger:
 		low_nov = ConvergenceLedger.__is_low_novelty(entry, norm_txt, mod_hashes, repeat_set)
 		p_count = max(len(mod_hashes), len(DeltaPinnedAudit.select_cluster_candidates(pkg.get('modules') or {}, pkg.get('declared_participants') or ())))
 		bonus = ConvergenceLedger.__grants_bonus_round(entry, pkg, round_idx, prev_spec, classified, prev_sigs, repeat_set)
-		max_rounds = ConvergenceLedger.MAX_ROUNDS + (ConvergenceLedger.MAX_BONUS_ROUNDS if bonus else 0)
+		max_rounds = max(ConvergenceLedger.MAX_ROUNDS + (ConvergenceLedger.MAX_BONUS_ROUNDS if bonus else 0), int(entry.get('max_rounds') or ConvergenceLedger.MAX_ROUNDS))
 		eff_rounds = int(entry.get('effective_rounds') or 0) + (0 if late_only else 1)
 		reasons = ConvergenceLedger.__thrash_reasons(set() if bonus else regression_set, repeat_streak, hash_cycle, low_nov, eff_rounds, max_rounds)
-		return {'all_sigs': all_sigs, 'resolved': resolved, 'repeat_set': repeat_set, 'regression_set': regression_set, 'repeat_streak': repeat_streak, 'seen_hashes': seen_hashes, 'norm_txt': norm_txt, 'participant_count': p_count, 'max_rounds': max_rounds, 'effective_rounds': eff_rounds, 'thrash_reasons': reasons}
+		return {'all_sigs': all_sigs, 'resolved': resolved, 'repeat_set': repeat_set, 'regression_set': regression_set, 'repeat_streak': repeat_streak, 'seen_hashes': seen_hashes, 'norm_txt': norm_txt, 'participant_count': p_count, 'max_rounds': max_rounds, 'effective_rounds': eff_rounds, 'thrash_reasons': reasons, 'normative': AdrPrecedentStore.has_normative_disagreement(classified)}
 	# @used-by :meth:`ConvergenceLedger.check_prepare_allowed()`
 	@staticmethod
 	def __evaluate_entry_prepare(entry: Any, key: str, kind: str, parent_id: str | None, repo: Path | None, participant_count: int) -> dict[str, Any]:
@@ -122,6 +130,8 @@ class ConvergenceLedger:
 			r: dict[str, Any] = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.OPEN, 'unblock': None}
 		elif ConvergenceLedger.HARD_BLOCKED == entry.get('state'):
 			r = {'allowed': False, 'state': ConvergenceLedger.HARD_BLOCKED, 'reason': f"HARD_BLOCKED on {key}: post-rotation thrashing persisted ({', '.join(entry.get('thrash_reasons') or ())}); prepare a structured --blocked-report."}
+		elif ConvergenceLedger.USER_ADR_REQUIRED == entry.get('state'):
+			r = {'allowed': False, 'state': ConvergenceLedger.USER_ADR_REQUIRED, 'action': 'user_adr_escalation', 'reason': f'USER_ADR_REQUIRED on {key}: post-Round-2 normative architectural disagreement requires user ADR decision via arch-record-adr-precedent.'}
 		elif ConvergenceLedger.CONTEXT_ROTATION_REQUIRED == entry.get('state'):
 			unblock = ConvergenceLedger.__check_unblock_condition(entry, kind, parent_id, repo, participant_count)
 			if None is not unblock:
@@ -210,8 +220,11 @@ class ConvergenceLedger:
 	# @used-by :meth:`ConvergenceLedger.consume_rotation_on_prepare()`
 	# @used-by :meth:`ConvergenceLedger.delta_context_for_prepare()`
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_adr_precedent()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__evaluate_round2_scope()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	@staticmethod
@@ -241,8 +254,9 @@ class ConvergenceLedger:
 				break
 			key = ConvergenceLedger.artifact_key(pkg_entry.get('issue_url'), str(pkg_entry.get('subject_kind') or 'design'), target_repo=pkg_entry.get('target_repo'))
 			led = ledgers.get(key) if isinstance(ledgers, Mapping) else None
-			if isinstance(led, Mapping) and ConvergenceLedger.HARD_BLOCKED == led.get('state'):
-				r = {'allowed': False, 'state': ConvergenceLedger.HARD_BLOCKED, 'reason': f'HARD_BLOCKED on {key}; stop dispatching arch-auditor and prepare a structured --blocked-report.'}
+			if isinstance(led, Mapping) and led.get('state') in (ConvergenceLedger.HARD_BLOCKED, ConvergenceLedger.USER_ADR_REQUIRED):
+				st = str(led.get('state'))
+				r = {'allowed': False, 'state': st, 'reason': f'{st} on {key}; stop dispatching arch-auditor until resolved.'}
 				break
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__prepare_convergence_guard()`
@@ -305,3 +319,18 @@ class ConvergenceLedger:
 		else:
 			ConvergenceLedger.__apply_needs_changes(index, entry, pkg, verdict, package_sha256, review_id, parent_id, stamp, findings_override=findings_override)
 		return dict(entry)
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.record_precedent()`
+	@staticmethod
+	def unblock_by_adr_precedent(index: dict[str, Any], artifact_key: str, *, precedent_key: str) -> dict[str, Any]:
+		entry = (index.get('convergence_ledgers') or {}).get(artifact_key)
+		if isinstance(entry, dict):
+			keys = list(entry.get('post_adr_precedent_keys') or ())
+			if precedent_key not in keys:
+				keys.append(precedent_key)
+			eff_r = int(entry.get('effective_rounds') or 0)
+			entry.update({'state': ConvergenceLedger.CONVERGING, 'remediation': None, 'rotation_pending': False, 'adr_escalated': True, 'repeat_streak': 0, 'post_adr_precedent_keys': keys, 'post_adr_bonus_rounds': int(entry.get('post_adr_bonus_rounds') or 0) + 1, 'max_rounds': max(int(entry.get('max_rounds') or ConvergenceLedger.MAX_ROUNDS), eff_r + 1)})
+			r = dict(entry)
+		else:
+			r = {}
+		return r

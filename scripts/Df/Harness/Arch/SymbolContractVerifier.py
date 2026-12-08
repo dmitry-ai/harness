@@ -196,13 +196,14 @@ class SymbolContractVerifier:
 			if rel.endswith('.py') and rel not in found:
 				found.append(rel)
 		return found
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	# @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_02_selected_spec_markdown_and_symbol_contract_active_filtering()`
 	@staticmethod
-	def verify(repo: Path | None, spec_text: str | None, *, spec_validation: dict[str, Any] | None=None, kind: str='design') -> list[str]:
+	def verify(repo: Path | None, spec_text: str | None, *, spec_validation: dict[str, Any] | None=None, kind: str='design', unified_design: bool=False) -> list[str]:
 		errs: list[str] = []
-		if 'design' == kind and None is not repo and Path(repo).is_dir() and bool(spec_text):
+		if ('design' == kind or unified_design) and None is not repo and Path(repo).is_dir() and bool(spec_text):
 			repo_p = Path(repo).resolve()
 			# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 			raw_specs = list((spec_validation or {}).get('specs') or ()) or SpecValidator.extract_specs(spec_text or '')

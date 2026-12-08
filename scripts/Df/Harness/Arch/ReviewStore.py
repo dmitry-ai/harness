@@ -8,7 +8,10 @@ import hashlib
 import json
 # 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
 # 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
+# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
 from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
+from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
 from Df.Harness.Arch.Enforcement import Enforcement
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 # 2026-12-07 "Add Tier-0 static preflight and transitive impact manifest to arch-prepare": https://github.com/dmitry-ai/harness/issues/571
@@ -41,6 +44,7 @@ class ReviewStore:
 	# @used-by :func:`test_arch_bounded_delta_convergence._record()`
 	# @used-by :func:`test_arch_epistemic_convergence._record()`
 	# @used-by :func:`test_arch_finding_supersession.record()`
+	# @used-by :func:`test_arch_worktree_claims_and_adr_precedents._record_verdict()`
 	# @used-by :func:`test_cross_repo_arch_audit._record()`
 	# @used-by :func:`test_review_package_state._record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
@@ -65,10 +69,11 @@ class ReviewStore:
 	# 2026-12-07 "Add Tier-0 static preflight and transitive impact manifest to arch-prepare": https://github.com/dmitry-ai/harness/issues/571
 	# 2026-12-07 "Add canonical finding signatures and delta-pinned audit clustering": https://github.com/dmitry-ai/harness/issues/572
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
-	def __build_package_payload(kind: str, parent_id: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None, *, workspace_root: Path | None=None, artifacts: dict[str, Any] | None=None, delta_context: dict[str, Any] | None=None) -> dict[str, Any]:
-		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo)
+	def __build_package_payload(kind: str, parent_id: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None, *, workspace_root: Path | None=None, artifacts: dict[str, Any] | None=None, delta_context: dict[str, Any] | None=None, precedents: Sequence[dict[str, Any]]=()) -> dict[str, Any]:
+		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo, precedents=precedents)
 		art = artifacts or {}
 		spec_src = spec_text if None is not spec_text else (response_text or '')
 		spec_res = art['spec_validation'] if 'spec_validation' in art else SpecValidator().validate(spec_src, require_full_fields='response' != kind)
@@ -77,6 +82,8 @@ class ReviewStore:
 			extras['arch_unit_hashes'] = ResponseUnitDigestSpecification.extract_units(response_text, workspace_root=workspace_root)['unit_hashes']
 		if delta_context:
 			extras['delta_verify_context'] = delta_context
+		if precedents:
+			extras['accepted_adr_precedents'] = list(precedents)
 		return {'schema_version': 1, 'review_mode': 'falsifier', 'subject_kind': kind, 'subject_sha256': subj_sha, 'parent_id': parent_id, 'issue_url': issue_url, 'target_repo': target_repo, 'response_text': response_text, 'response_sha256': hashlib.sha256(response_text.encode('utf-8')).hexdigest() if None is not response_text else None, 'spec_text': spec_text, 'declared_participants': list(spec_res['participants']), 'spec_validation': spec_res, 'modules': modules, 'module_hashes': {k: v['sha256'] for k, v in modules.items()}, **extras}
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`ReviewStore.prepare_package()`
@@ -110,6 +117,18 @@ class ReviewStore:
 			by_subj = subject_sha in (index.get('approved_subjects') or {})
 			by_mods = bool(modules) and all(((approved_mods.get(f'{scope}::{rel}' if scope else rel) or {}).get('sha256') == meta['sha256'] for rel, meta in modules.items()))
 			r = by_subj or by_mods
+		return r
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# @used-by :meth:`ReviewStore.prepare_package()`
+	@staticmethod
+	def __is_unified_design(kind: str, spec_text: str | None, issue_url: str | None, index: dict[str, Any], roots: Sequence[Path], repo: Path | None) -> bool:
+		r = False
+		if 'code_diff' == kind and bool(spec_text and spec_text.strip()):
+			scoped = {str(issue_url or '').strip().lower()} if issue_url else set()
+			if issue_url:
+				scoped.add(DesignProxyEvaluator.resolve_parent_issue_url(issue_url, roots, repo).lower())
+			has_prior = any((isinstance(v, dict) and 'design' == v.get('kind') and ((not scoped) or str(v.get('issue_url') or '').strip().lower() in scoped) for v in (index.get('approved_subjects') or {}).values()))
+			r = not has_prior
 		return r
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
@@ -166,13 +185,16 @@ class ReviewStore:
 		mod_hashes = {k: v['sha256'] for k, v in modules.items()}
 		eff_delta = delta_context if None is not delta_context else ConvergenceLedger.delta_context_for_prepare(local_idx, issue_url=issue_url, kind=kind, module_hashes=mod_hashes, target_repo=target_repo, cur_text=cur_text, subject_sha256=subject_sha256, cached_approval=cached, remediation_log=remediation_log)
 		return (chk, eff_delta)
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`ReviewStore.__build_package_payload()`
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
-	def __subject_digest(kind: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None) -> str:
+	def __subject_digest(kind: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None, *, precedents: Sequence[dict[str, Any]]=()) -> str:
 		basis: dict[str, Any] = {'kind': kind, 'issue_url': issue_url, 'response_sha256': hashlib.sha256(response_text.encode('utf-8')).hexdigest() if None is not response_text else None, 'spec_sha256': hashlib.sha256(spec_text.encode('utf-8')).hexdigest() if None is not spec_text else None, 'module_hashes': {k: v['sha256'] for k, v in sorted(modules.items())}}
 		if None is not target_repo:
 			basis['target_repo'] = target_repo
+		if precedents:
+			basis['accepted_adr_precedents'] = sorted((str(p.get('precedent_key') or '') for p in precedents if p.get('precedent_key')))
 		return hashlib.sha256(json_data(basis)).hexdigest()
 	# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_abort_dispatch()`
@@ -206,6 +228,7 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_cross_package_and_unknown_surface_replay()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_reenters_lifecycle()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_refuses_to_discard_valid_needs_changes_verdict()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_cached_approval_persists_terminal_cached_state_without_deadlock()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_full_lifecycle_frozen_dispatched_recorded_and_inspect_status()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_reprepare_preserves_dispatched_and_recorded_unless_superseded_by_cached()`
@@ -213,7 +236,7 @@ class ReviewStore:
 	def inspect_status(root: Path, *, repo: Path | None=None, response_text: str | None=None, issue_url: str | None=None, parent_id: str | None=None) -> dict[str, Any]:
 		index = ReviewIndexRepository.load(root)
 		owners = RepoReceiptSpecification.review_owners(index)
-		blocking = [f for f in index.get('open_findings') or () if 'open' == f.get('status') and f.get('severity') in ('significant', 'critical') and (None is issue_url or f.get('issue_url') == issue_url) and (None is parent_id or FindingScopeSpecification.applies_to_response(f, parent_id, owners))]
+		blocking = [f for f in index.get('open_findings') or () if 'open' == f.get('status') and f.get('severity') in ('significant', 'critical') and (not AdrPrecedentStore.is_covered_by_precedent(index, f)) and (None is issue_url or f.get('issue_url') == issue_url) and (None is parent_id or FindingScopeSpecification.applies_to_response(f, parent_id, owners))]
 		issues = [f"Open arch-auditor finding {f.get('id')} ({f.get('severity')}): {f.get('description')}" for f in blocking]
 		if None is not response_text:
 			spec_res = SpecValidator().validate(response_text, require_full_fields=False)
@@ -281,6 +304,11 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_04_transitive_consumers_used_by_and_cycles_in_impact_manifest()`
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_02_review_store_allows_consecutive_rejections_without_tripped_lock()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.__prepare_design()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02a_worktree_policy_cap_and_staged_commit_guard()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02b_worktree_policy_never_shadows_design_and_tracks_post_allow()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_03_unified_worktree_code_diff_with_spec_runs_full_design_invariants_and_satisfies_proxy()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_arch_role_allows_downward_target_repo_only_and_blocks_ancestors_and_aa()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`
@@ -311,15 +339,17 @@ class ReviewStore:
 		ParentBindingSpecification.validate_if_present(root, parent_id, platform=platform, instance=instance, backend=backend, role='ARCH')
 		eff_repo = RepoReceiptSpecification.resolve_default_repo(root, repo, kind=kind)
 		target_repo, modules = (ReviewStore.__normalize_repo(eff_repo), ReviewStore.__collect_modules(eff_repo, files))
-		# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
-		art = PrePrepareStaticGate.prepare_artifacts(kind, spec_text=spec_text, response_text=response_text, repo=eff_repo, modules=modules, root=root)
-		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo)
 		merged_idx, idx_roots = ReviewStore.__merged_index(root)
+		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+		unified = ReviewStore.__is_unified_design(kind, spec_text, issue_url, merged_idx, idx_roots, eff_repo)
+		art = PrePrepareStaticGate.prepare_artifacts(kind, spec_text=spec_text, response_text=response_text, repo=eff_repo, modules=modules, root=root, unified_design=unified)
+		precs = AdrPrecedentStore.scoped_precedents(merged_idx, targets=list(modules) or list(art['cluster_candidates']), issue_url=issue_url)
+		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo, precedents=precs)
 		cached = ReviewStore.__is_cached(root, merged_idx, subj_sha, modules, issue_url=issue_url, target_repo=target_repo, kind=kind, response_text=response_text, parent_id=parent_id, roots=idx_roots)
 		cur_txt = spec_text if None is not spec_text else (response_text or '')
 		# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 		chk, eff_delta = ReviewStore.__prepare_convergence_guard(root, kind=kind, parent_id=parent_id, issue_url=issue_url, target_repo=target_repo, repo=eff_repo, modules=modules, participant_count=len(art['cluster_candidates']), cached=cached, compaction_count=compaction_count, delta_context=delta_context, cur_text=cur_txt, subject_sha256=subj_sha, remediation_log=remediation_log)
-		payload = ReviewStore.__build_package_payload(kind, parent_id, response_text, spec_text, modules, issue_url, target_repo=target_repo, workspace_root=Path(root).resolve(), artifacts=art, delta_context=eff_delta)
+		payload = ReviewStore.__build_package_payload(kind, parent_id, response_text, spec_text, modules, issue_url, target_repo=target_repo, workspace_root=Path(root).resolve(), artifacts=art, delta_context=eff_delta, precedents=precs)
 		raw = json_data(payload)
 		pkg_sha = hashlib.sha256(raw).hexdigest()
 		pkg_rel, pkg_state = ReviewLedgerWriter.register_package_index(root, raw, pkg_sha, payload, cached, unblock=chk.get('unblock'))
@@ -343,6 +373,7 @@ class ReviewStore:
 	# @used-by :func:`test_arch_bounded_delta_convergence._record()`
 	# @used-by :func:`test_arch_epistemic_convergence._record()`
 	# @used-by :func:`test_arch_finding_supersession.record()`
+	# @used-by :func:`test_arch_worktree_claims_and_adr_precedents._record_verdict()`
 	# @used-by :func:`test_cross_repo_arch_audit._record()`
 	# @used-by :func:`test_review_package_state._record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`

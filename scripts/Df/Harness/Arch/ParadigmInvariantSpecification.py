@@ -194,13 +194,14 @@ class ParadigmInvariantSpecification:
 		elif cls.MIN_BOUNDARY_CLASSES > len(classes):
 			errs.append(f'DEGENERATE_PARADIGM_MATRIX: ## Paradigm Matrix requires >= {cls.MIN_BOUNDARY_CLASSES} distinct taxonomic boundary classes (found {len(classes)}: {sorted(classes)})')
 		return (errs, sorted(classes), len(alts))
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__evaluate_active_response()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_01_paradigm_matrix_taxonomic_orthogonality_invariants_and_scoped_activation()`
 	@classmethod
-	def evaluate(cls, kind: str, spec_text: str | None, *, target_rels: Sequence[str]=(), declared_participants: Sequence[str]=(), repo: Path | None=None, workspace_root: Path | None=None, strict: bool | None=None) -> dict[str, Any]:
-		req, reasons = cls.is_required(kind, spec_text, target_rels=target_rels, declared_participants=declared_participants, repo=repo, workspace_root=workspace_root, strict=strict)
+	def evaluate(cls, kind: str, spec_text: str | None, *, target_rels: Sequence[str]=(), declared_participants: Sequence[str]=(), repo: Path | None=None, workspace_root: Path | None=None, strict: bool | None=None, unified_design: bool=False) -> dict[str, Any]:
+		req, reasons = cls.is_required(kind, spec_text, target_rels=target_rels, declared_participants=declared_participants, repo=repo, workspace_root=workspace_root, strict=strict, unified_design=unified_design)
 		if not req:
 			r: dict[str, Any] = {'required': False, 'valid': True, 'reasons': [], 'violations': [], 'alternative_count': 0, 'distinct_boundary_classes': [], 'invariants': {}}
 		else:
@@ -210,10 +211,11 @@ class ParadigmInvariantSpecification:
 			viols = [*mat_errs, *inv_errs]
 			r = {'required': True, 'valid': not viols, 'reasons': reasons, 'violations': viols, 'alternative_count': alt_cnt, 'distinct_boundary_classes': classes, 'invariants': inv_map}
 		return r
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`ParadigmInvariantSpecification.evaluate()`
 	@classmethod
-	def is_required(cls, kind: str, spec_text: str | None, *, target_rels: Sequence[str]=(), declared_participants: Sequence[str]=(), repo: Path | None=None, workspace_root: Path | None=None, strict: bool | None=None) -> tuple[bool, list[str]]:
-		if 'design' != kind or (not spec_text):
+	def is_required(cls, kind: str, spec_text: str | None, *, target_rels: Sequence[str]=(), declared_participants: Sequence[str]=(), repo: Path | None=None, workspace_root: Path | None=None, strict: bool | None=None, unified_design: bool=False) -> tuple[bool, list[str]]:
+		if ('design' != kind and (not unified_design)) or (not spec_text):
 			r: tuple[bool, list[str]] = (False, [])
 		else:
 			clean = cls.__FENCE_RE.sub('', spec_text)

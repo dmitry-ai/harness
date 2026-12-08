@@ -194,7 +194,8 @@ class DfHarnessArchWave2eTests(unittest.TestCase):
 			cmds[name] = (handler, kw)
 		ReviewCli().register(_reg)
 		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
-		self.assertEqual({'arch-abort-dispatch', 'arch-check', 'arch-prepare', 'arch-record-review', 'arch-review-input'}, set(cmds))
+		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+		self.assertEqual({'arch-abort-dispatch', 'arch-check', 'arch-prepare', 'arch-record-adr-precedent', 'arch-record-review', 'arch-review-input', 'arch-verify-factual-claim'}, set(cmds))
 		facade_cmds: dict[str, tuple] = {}
 		register_arch_commands(lambda n, h, a, fn, **kw: facade_cmds.setdefault(n, (fn, kw)))
 		self.assertEqual(set(cmds), set(facade_cmds))

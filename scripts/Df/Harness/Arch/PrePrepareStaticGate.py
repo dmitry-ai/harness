@@ -144,8 +144,11 @@ class PrePrepareStaticGate:
 		clusters = art.get('audit_clusters')
 		if clusters and 1 < len(clusters):
 			out['audit_clusters'] = clusters
-		if 'design' == kind:
+		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+		if 'design' == kind or True is art.get('unified_design'):
 			out.update(PrePrepareStaticGate.__design_extras(art))
+		if True is art.get('unified_design'):
+			out['unified_design'] = True
 		ast_man = art.get('ast_manifest')
 		if isinstance(ast_man, dict) and ast_man:
 			out['ast_manifest'] = ast_man
@@ -153,6 +156,7 @@ class PrePrepareStaticGate:
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`
 	# @used-by :meth:`PrePrepareStaticGate.validate()`
 	# @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_03_preprepare_specless_code_diff_lazy_ratchet_and_ast_manifest()`
@@ -160,7 +164,7 @@ class PrePrepareStaticGate:
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_02_symbol_contract_verifier_catches_missing_readonly_member_and_planned_multiclass()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_03_symbol_contract_verifier_catches_xref_builtin_method_collision()`
 	@staticmethod
-	def check(kind: str, *, spec_text: str | None=None, repo: Path | None=None, target_rels: Sequence[str]=(), spec_validation: dict[str, Any] | None=None, root: Path | None=None, strict_paradigms: bool | None=None) -> dict[str, Any]:
+	def check(kind: str, *, spec_text: str | None=None, repo: Path | None=None, target_rels: Sequence[str]=(), spec_validation: dict[str, Any] | None=None, root: Path | None=None, strict_paradigms: bool | None=None, unified_design: bool=False) -> dict[str, Any]:
 		eff_spec = spec_validation if None is not spec_validation else (SpecValidator().validate(spec_text or '', require_full_fields=True) if 'design' == kind or ('code_diff' == kind and None is not spec_text) else None)
 		violations = PrePrepareStaticGate.__filter_spec(kind, spec_text, eff_spec)
 		sel_src = SpecValidator.selected_spec_markdown(spec_text) if spec_text else None
@@ -168,10 +172,10 @@ class PrePrepareStaticGate:
 		mod_errs, has_syntax = PrePrepareStaticGate.__filter_python_modules(repo, targets)
 		violations.extend(mod_errs)
 		if not has_syntax:
-			violations.extend(SymbolContractVerifier.verify(repo, sel_src, spec_validation=eff_spec, kind=kind))
+			violations.extend(SymbolContractVerifier.verify(repo, sel_src, spec_validation=eff_spec, kind=kind, unified_design=unified_design))
 		violations.extend(PrePrepareStaticGate.__filter_code_budgets(kind, repo, targets, has_syntax))
 		declared = list((eff_spec or {}).get('participants') or ())
-		paradigm = ParadigmInvariantSpecification.evaluate(kind, spec_text, target_rels=targets, declared_participants=declared, repo=repo, workspace_root=root, strict=strict_paradigms)
+		paradigm = ParadigmInvariantSpecification.evaluate(kind, spec_text, target_rels=targets, declared_participants=declared, repo=repo, workspace_root=root, strict=strict_paradigms, unified_design=unified_design)
 		violations.extend(paradigm['violations'])
 		imp_errs, manifest = PrePrepareStaticGate.__filter_impact_consumers(repo, targets, sel_src, has_syntax, declared_participants=declared)
 		violations.extend(imp_errs)
@@ -181,23 +185,24 @@ class PrePrepareStaticGate:
 	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	@staticmethod
-	def prepare_artifacts(kind: str, *, spec_text: str | None, response_text: str | None, repo: Path | None, modules: dict[str, dict[str, Any]], root: Path | None=None) -> dict[str, Any]:
+	def prepare_artifacts(kind: str, *, spec_text: str | None, response_text: str | None, repo: Path | None, modules: dict[str, dict[str, Any]], root: Path | None=None, unified_design: bool=False) -> dict[str, Any]:
 		check_spec = spec_text if None is not spec_text else response_text
 		need_spec = 'design' == kind or None is not check_spec
 		spec_res = SpecValidator().validate(check_spec or '', require_full_fields='response' != kind) if need_spec else {'valid': True, 'specs': [], 'patterns': [], 'participants': [], 'idiom_exceptions': [], 'issues': []}
-		chk = PrePrepareStaticGate.check(kind, spec_text=check_spec, repo=repo, target_rels=list(modules), spec_validation=spec_res if need_spec else None, root=root)
+		chk = PrePrepareStaticGate.check(kind, spec_text=check_spec, repo=repo, target_rels=list(modules), spec_validation=spec_res if need_spec else None, root=root, unified_design=unified_design)
 		if not chk['valid']:
 			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(chk['violations']))
 		impact_manifest = chk['impact_manifest']
 		sel_memento = SpecValidator.selected_spec_markdown(check_spec) if check_spec else None
-		spec_errs, excerpts = EvidenceMementoHydrator.hydrate(root, sel_memento, repo=repo, kind=kind)
+		spec_errs, excerpts = EvidenceMementoHydrator.hydrate(root, sel_memento, repo=repo, kind=kind, unified_design=unified_design)
 		if spec_errs:
 			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(spec_errs))
 		cluster_cands = DeltaPinnedAudit.select_cluster_candidates(modules, spec_res['participants'])
 		audit_clusters = DeltaPinnedAudit.partition_clusters(cluster_cands, dependency_order=impact_manifest.get('dependency_order') or ())
-		return {'spec_validation': spec_res, 'impact_manifest': impact_manifest, 'allowed_cross_imports': list(impact_manifest.get('allowed_cross_imports') or ()), 'external_spec_excerpts': excerpts, 'paradigm_invariants_required': bool(chk['paradigm']['required']), 'paradigm_matrix': chk['paradigm'], 'ast_manifest': chk['ast_manifest'], 'cluster_candidates': cluster_cands, 'audit_clusters': audit_clusters}
+		return {'spec_validation': spec_res, 'impact_manifest': impact_manifest, 'allowed_cross_imports': list(impact_manifest.get('allowed_cross_imports') or ()), 'external_spec_excerpts': excerpts, 'paradigm_invariants_required': bool(chk['paradigm']['required']), 'paradigm_matrix': chk['paradigm'], 'ast_manifest': chk['ast_manifest'], 'cluster_candidates': cluster_cands, 'audit_clusters': audit_clusters, 'unified_design': bool(unified_design)}
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_01_paradigm_matrix_taxonomic_orthogonality_invariants_and_scoped_activation()`
 	@staticmethod

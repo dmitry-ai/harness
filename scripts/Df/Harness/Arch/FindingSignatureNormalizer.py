@@ -34,6 +34,7 @@ class FindingSignatureNormalizer:
 			mod_parts, sym = (parts, '')
 		norm_p = FindingSignatureNormalizer.__strip_prefixes('/'.join(mod_parts) + '.py')
 		return (norm_p.casefold(), sym.strip().casefold())
+	# @used-by :meth:`FindingSignatureNormalizer.normalize_target_symbol()`
 	# @used-by :meth:`FindingSignatureNormalizer.signature()`
 	@staticmethod
 	def __parse_target(raw_target: Any) -> tuple[str, str]:
@@ -86,6 +87,28 @@ class FindingSignatureNormalizer:
 	@staticmethod
 	def normalize_findings(findings: Sequence[Mapping[str, Any]], *, only_open: bool=True) -> set[str]:
 		return {FindingSignatureNormalizer.signature(f) for f in findings or () if isinstance(f, Mapping) and ((not only_open) or 'open' == f.get('status'))}
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.build_precedent_key()`
+	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.record_precedent()`
+	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.scoped_precedents()`
+	# @used-by :meth:`FindingSignatureNormalizer.precedent_key()`
+	@staticmethod
+	def normalize_target_symbol(target: Any, symbol: Any=None) -> tuple[str, str]:
+		norm_path, extracted_sym = FindingSignatureNormalizer.__parse_target(target)
+		explicit_sym = str(symbol or '').strip().casefold()
+		sym = explicit_sym or extracted_sym
+		if '*' != norm_path and (not sym):
+			sym = '__module__'
+		return (norm_path, sym or '*')
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.is_covered_by_precedent()`
+	# @used-by :meth:`Df.Harness.Arch.RemediationPolicy.RemediationPolicy.__build_adr_card()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04a_precedent_keys_and_user_consent_verification()`
+	@staticmethod
+	def precedent_key(finding: Mapping[str, Any]) -> str:
+		norm_path, sym = FindingSignatureNormalizer.normalize_target_symbol(finding.get('target'), finding.get('symbol'))
+		vcls = str(finding.get('violation_class') or 'other').strip().casefold() or 'other'
+		return f'{norm_path}|{sym}|{vcls}'
 	# @used-by :func:`Df.Core.lib.lang.call._invoke_named()`
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__open_artifact_sigs()`
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__split_signatures()`

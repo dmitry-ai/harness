@@ -560,6 +560,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_spec_and_triggers`
 	# @used-by :mod:`test_arch_thrash_gate_removed`
 	# @used-by :mod:`test_arch_verdict_and_abort`
+	# @used-by :mod:`test_arch_worktree_claims_and_adr_precedents`
 	# @used-by :mod:`test_ask_question_clarifications_m8`
 	# @used-by :mod:`test_ask_question_pre_tool_gate`
 	# @used-by :mod:`test_atomic_prepare_and_narrowed_reconcile_m7`

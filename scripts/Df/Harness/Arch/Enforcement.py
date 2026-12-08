@@ -70,8 +70,24 @@ class Enforcement:
 			if mod_entry.get('sha256') == new_sha:
 				r = None
 			else:
-				from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
-				r = DesignProxyEvaluator.verify_pre_tool_write(rel, old_text, new_text, trig, index, roots, repo=repo_root, conversation_id=conversation_id)
+				# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+				r = Enforcement.__evaluate_write_with_design_or_worktree(rel, old_text, new_text, trig, index, roots, repo_root=repo_root, conversation_id=conversation_id)
+		return r
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# @used-by :meth:`Enforcement.__evaluate_write_against_index()`
+	@staticmethod
+	def __evaluate_write_with_design_or_worktree(rel: str, old_text: str | None, new_text: str, trig: dict[str, Any], index: dict[str, Any], roots: list[Path], *, repo_root: Path | None, conversation_id: str | None) -> str | None:
+		from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
+		status, err = DesignProxyEvaluator.evaluate_pre_tool_write(rel, old_text, new_text, trig, index, roots, repo=repo_root, conversation_id=conversation_id)
+		if 'no_governing_design' == status and None is not repo_root:
+			from Df.Harness.Arch.WorktreeAuditPolicy import WorktreeAuditPolicy
+			if WorktreeAuditPolicy.is_linked_worktree(repo_root):
+				ok, count = WorktreeAuditPolicy.allows_pre_tool_worktree_edit(repo_root, rel)
+				r: str | None = None if ok else f'ARCH-AUDIT-GATE: Worktree single-pass edit budget exceeded ({count}/{WorktreeAuditPolicy.MAX_WORKTREE_PROD_FILES} production files) on "{rel}"; split into bounded child tasks or obtain an approved design arch-auditor receipt.'
+			else:
+				r = err
+		else:
+			r = err
 		return r
 	# @used-by :meth:`Enforcement.__resolve_pre_tool_target()`
 	@staticmethod
@@ -172,6 +188,20 @@ class Enforcement:
 				diff_urls.extend((u for u in urls if u not in diff_urls))
 				entries.append(entry)
 		return (entries, total_sloc, diff_urls)
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# @used-by :meth:`Enforcement.arch_index_paths()`
+	@staticmethod
+	def __owning_root_for_path(res: Path) -> Path | None:
+		if 3 <= len(res.parents) and 'worktrees' == res.parent.name and 'data' == res.parents[1].name:
+			r: Path | None = res.parents[3]
+		elif (res / '.git').is_file():
+			from Df.Harness.Arch.WorktreeAuditPolicy import WorktreeAuditPolicy
+			r = WorktreeAuditPolicy.owning_project_root(res)
+		elif 4 <= len(res.parts) and ('\u2c0f', '\u227b', '\u2655', '\u26ef') == res.parts[-4:]:
+			r = res.parents[3]
+		else:
+			r = None
+		return r
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__merged_index()`
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
@@ -184,10 +214,9 @@ class Enforcement:
 				continue
 			res = Path(base).resolve()
 			roots.append(res)
-			if 3 <= len(res.parents) and 'worktrees' == res.parent.name and 'data' == res.parents[1].name:
-				roots.append(res.parents[3])
-			elif 4 <= len(res.parts) and ('\u2c0f', '\u227b', '\u2655', '\u26ef') == res.parts[-4:]:
-				roots.append(res.parents[3])
+			owner = Enforcement.__owning_root_for_path(res)
+			if None is not owner:
+				roots.append(owner)
 		seen: set[str] = set()
 		out: list[Path] = []
 		for root in roots:
@@ -198,17 +227,26 @@ class Enforcement:
 				out.append(idx)
 		return out
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Enforcement.__commit_finding_messages()`
 	# @used-by :meth:`Enforcement.__evaluate_write_against_index()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_resolves_legacy_review_owners_from_raw_index()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
 	@staticmethod
 	def blocking_findings(index: dict[str, Any], *, target: str | None=None, conversation_id: str | None=None) -> list[dict[str, Any]]:
 		owners = Enforcement.__index_owners(index)
+		has_precs = bool(index.get('accepted_adr_precedents'))
+		adr_cls = None
+		if has_precs:
+			from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
+			adr_cls = AdrPrecedentStore
 		out: list[dict[str, Any]] = []
 		for item in index.get('open_findings') or ():
 			if not isinstance(item, dict) or 'open' != item.get('status') or item.get('severity') not in ('significant', 'critical'):
+				continue
+			if None is not adr_cls and adr_cls.is_covered_by_precedent(index, item):
 				continue
 			if (None is target or item.get('target') == target or (not item.get('target'))) and (None is conversation_id or FindingScopeSpecification.applies_to_response(item, conversation_id, owners)):
 				out.append(item)
@@ -226,6 +264,8 @@ class Enforcement:
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_full_lifecycle_through_pretool_commit_and_stop_gate()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_null_issue_and_slash_target_supersession()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_partial_subset_and_same_issue_worktree_isolation()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02a_worktree_policy_cap_and_staged_commit_guard()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02b_worktree_policy_never_shadows_design_and_tracks_post_allow()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`
@@ -266,9 +306,11 @@ class Enforcement:
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__merged_index()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_03_unified_worktree_code_diff_with_spec_runs_full_design_invariants_and_satisfies_proxy()`
 	@staticmethod
 	def load_merged_index(idx_paths: list[Path]) -> tuple[dict[str, Any], list[Path]]:
-		merged: dict[str, Any] = {'approved_modules': {}, 'approved_subjects': {}, 'open_findings': [], 'review_owners': {}}
+		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+		merged: dict[str, Any] = {'accepted_adr_precedents': {}, 'approved_modules': {}, 'approved_subjects': {}, 'open_findings': [], 'review_owners': {}}
 		roots: list[Path] = []
 		for idx_p in idx_paths:
 			if not idx_p.is_file():
@@ -280,6 +322,7 @@ class Enforcement:
 			if not isinstance(data, dict):
 				continue
 			roots.append(idx_p.parents[3])
+			merged['accepted_adr_precedents'].update(data.get('accepted_adr_precedents') or {})
 			merged['approved_modules'].update(data.get('approved_modules') or {})
 			merged['approved_subjects'].update(data.get('approved_subjects') or {})
 			merged['open_findings'].extend(data.get('open_findings') or ())
@@ -294,6 +337,7 @@ class Enforcement:
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_verify_staged_excludes_comment_only_diffs_from_foreign_design_findings()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_verify_staged_scopes_findings_by_conversation_and_staged_target()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_full_lifecycle_through_pretool_commit_and_stop_gate()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02a_worktree_policy_cap_and_staged_commit_guard()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`

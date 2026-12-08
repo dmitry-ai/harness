@@ -201,6 +201,7 @@ def _validate_one_similar_group(grp: Any, idx: int, seen_ids: set[str], variable
 # @used-by :func:`Df.Harness.lib.path_resolve.dfh_same_project_root()`
 # @used-by :func:`Df.Harness.lib.request_binding.dfh_canonical_path()`
 # @used-by :func:`agent_tools.path_registry.canonicalize_root_dir()`
+# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.resolve_active_turn_consent()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__init__()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`

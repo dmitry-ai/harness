@@ -3,6 +3,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 import json
+# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
+from Df.Harness.Arch.FactualClaimVerifier import FactualClaimVerifier
 # 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.ReviewStore import ReviewStore
@@ -55,6 +58,12 @@ class ReviewCli:
 		if cli_items:
 			out.extend(cli_items)
 		return out
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# @used-by :meth:`ReviewCli.register()`
+	@staticmethod
+	def __exec_arch_record_adr_precedent(args) -> dict:
+		consent, cid = AdrPrecedentStore.resolve_active_turn_consent(args.project, conversation_id=getattr(args, 'conversation', None), platform=getattr(args, 'platform', None), backend=getattr(args, 'backend', None))
+		return AdrPrecedentStore.record_precedent(args.project, artifact_key=args.artifact_key, target=args.target, symbol=getattr(args, 'symbol', None), violation_class=args.violation_class, decision=args.decision, issue_url=getattr(args, 'issue', None), consent=consent, parent_id=cid or getattr(args, 'conversation', None))
 	# @used-by :meth:`ReviewCli.register()`
 	@staticmethod
 	def __exec_arch_record_review(args) -> dict:
@@ -65,6 +74,11 @@ class ReviewCli:
 	@staticmethod
 	def __exec_arch_review_input(args) -> dict:
 		return ReviewStore.read_review_input(args.project, args.package, parent_id=args.parent, reviewer_id=args.reviewer)
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# @used-by :meth:`ReviewCli.register()`
+	@staticmethod
+	def __exec_arch_verify_factual_claim(args) -> dict:
+		return FactualClaimVerifier.verify(args.repo, args.file, claim=args.claim, symbol=getattr(args, 'symbol', None), limit=getattr(args, 'limit', None))
 	# @used-by :meth:`ReviewCli.register()`
 	@staticmethod
 	def __format_arch_check(res: dict, args) -> str | None:
@@ -81,6 +95,7 @@ class ReviewCli:
 	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_05_cli_remediation_flags_parser_and_protocol()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_arch_check_parent_filters_foreign_findings()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_cli_registers_command()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_cli_registers_and_executes_all_arch_commands()`
 	def register(self, register_fn: Callable) -> None:
 		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
@@ -88,5 +103,8 @@ class ReviewCli:
 		# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 		register_fn('arch-check', 'Run read-only architecture pattern specification and arch-auditor receipt diagnostics', (('project', {'type': Path}), ('--repo', {'type': Path, 'help': 'Optional code repository root to check structural triggers and cached modules'}), ('--response-file', {'type': Path, 'help': 'Optional UTF-8 candidate response Markdown file'}), ('--issue', {'help': 'Optional parent GitHub Issue URL'}), ('--parent', {'help': 'Optional conversation UUID; limits blocking findings to that conversation and unattributed findings'}), ('--format', {'choices': ('json', 'text'), 'default': 'json', 'help': 'Output format (default: json)'})), ReviewCli.__exec_arch_check, exit_code_fn=lambda res: 0 if res.get('valid') else 2, text_fn=ReviewCli.__format_arch_check)
 		register_fn('arch-prepare', 'Freeze an immutable architecture review package for independent arch-auditor verification', (('project', {'type': Path}), ('--parent', {'required': True, 'help': 'Parent conversation UUID'}), ('--kind', {'choices': ('design', 'code_diff', 'response'), 'required': True, 'help': 'Subject kind to freeze'}), ('--response-file', {'type': Path, 'help': 'Candidate response Markdown file (for --kind response)'}), ('--spec-file', {'type': Path, 'help': 'Architecture specification Markdown file (for --kind design or code_diff)'}), ('--repo', {'type': Path, 'help': 'Code repository root (for --kind code_diff)'}), ('--file', {'action': 'append', 'default': [], 'help': 'Explicit repo-relative production file path; repeatable'}), ('--issue', {'help': 'Optional parent GitHub Issue URL'}), ('--remediation-log', {'type': Path, 'help': 'Optional UTF-8 JSON remediation log mapping Round-1 finding IDs to changes'}), ('--remediation', {'action': 'append', 'default': [], 'help': 'Repeatable ID=summary remediation note for Round 2 delta verification'}), ('--consume-input', {'action': 'store_true', 'help': 'Delete verified scratch input file(s) after success'})), ReviewCli.__exec_arch_prepare)
+		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+		register_fn('arch-record-adr-precedent', 'Record an immutable user-authorized ADR precedent for a post-Round-2 normative disagreement', (('project', {'type': Path}), ('--artifact-key', {'required': True, 'help': 'Convergence ledger artifact_key in USER_ADR_REQUIRED or post-Round-2 state'}), ('--target', {'required': True, 'help': 'Concrete module path for the precedent key (wildcards rejected)'}), ('--symbol', {'help': 'Optional symbol name (defaults to __module__ when path is concrete)'}), ('--violation-class', {'choices': ('missing_pattern', 'overengineering', 'suboptimal_paradigm'), 'required': True, 'help': 'Normative architectural violation class'}), ('--decision', {'required': True, 'help': 'Explicit user-approved ADR rationale (>= 30 chars)'}), ('--issue', {'help': 'Optional parent GitHub Issue URL'}), ('--conversation', {'help': 'Optional native conversation UUID for user consent verification'}), ('--backend', {'type': Path, 'help': 'Optional native backend directory override'})), ReviewCli.__exec_arch_record_adr_precedent)
 		register_fn('arch-record-review', 'Validate and record an immutable arch-auditor falsifier verdict with native provenance proof', (('project', {'type': Path}), ('--report', {'type': Path, 'required': True, 'help': 'UTF-8 JSON verdict file emitted by arch-auditor'}), ('--parent', {'required': True, 'help': 'Parent conversation UUID'}), ('--reviewer', {'required': True, 'help': 'Independent arch-auditor subagent conversation UUID'}), ('--native-evidence', {'type': Path, 'help': 'Optional saved native-review-proof JSON path'}), ('--wait-timeout', {'type': float, 'default': 0.0, 'help': 'Bounded wait seconds for reviewer completion'}), ('--consume-input', {'action': 'store_true', 'help': 'Delete verified scratch report file after recording'})), ReviewCli.__exec_arch_record_review)
 		register_fn('arch-review-input', 'Read and cryptographically verify an immutable architecture review package inside arch-auditor', (('project', {'type': Path}), ('--package', {'required': True, 'help': 'Project-relative path to frozen package under ꘖ/data/arch-reviews/packages/'}), ('--parent', {'help': 'Optional parent conversation UUID'}), ('--reviewer', {'help': 'Optional reviewer conversation UUID'})), ReviewCli.__exec_arch_review_input)
+		register_fn('arch-verify-factual-claim', 'Deterministically verify a factual AST symbol, import, or CODE-4 SLOC claim in milliseconds', (('repo', {'type': Path}), ('--file', {'required': True, 'help': 'Repository-relative Python file path'}), ('--claim', {'choices': ('import_exists', 'sloc_budget', 'symbol_exists'), 'required': True, 'help': 'Factual claim type to verify'}), ('--symbol', {'help': 'Symbol or dotted import name (required for symbol_exists and import_exists)'}), ('--limit', {'type': int, 'help': 'Optional explicit file SLOC cap override for sloc_budget'})), ReviewCli.__exec_arch_verify_factual_claim)

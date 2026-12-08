@@ -79,12 +79,13 @@ class EvidenceMementoHydrator:
 				if EvidenceMementoHydrator.MAX_URLS <= len(found):
 					break
 		return found
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`
 	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_02_memento_hydrator_filters_code_spans_caps_payload_and_fails_closed()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	@staticmethod
-	def hydrate(root: Path | None, spec_text: str | None, *, repo: Path | None=None, kind: str='design', strict_external_specs: bool | None=None) -> tuple[list[str], list[dict[str, Any]]]:
-		if 'design' != kind or None is root or (not spec_text):
+	def hydrate(root: Path | None, spec_text: str | None, *, repo: Path | None=None, kind: str='design', strict_external_specs: bool | None=None, unified_design: bool=False) -> tuple[list[str], list[dict[str, Any]]]:
+		if ('design' != kind and (not unified_design)) or None is root or (not spec_text):
 			r: tuple[list[str], list[dict[str, Any]]] = ([], [])
 		else:
 			slug = RepoReceiptSpecification.repo_slug(repo)

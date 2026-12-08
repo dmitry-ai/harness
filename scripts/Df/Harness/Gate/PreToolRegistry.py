@@ -42,6 +42,7 @@ class PreToolRegistry:
 	__NON_PRE_TOOL_MODULES = frozenset({'answer_checks', 'stop_checks'})
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
 	# @used-by :meth:`PreToolRegistry.discover()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02b_worktree_policy_never_shadows_design_and_tracks_post_allow()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_gate_classes_enforce_python_and_pretool_checks()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_analyzers_and_checkers()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_browser_bulk_read_external_write_and_registry_gates()`
@@ -151,6 +152,20 @@ class PreToolRegistry:
 		if 'agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and isinstance(payload, dict) and payload:
 			from Df.Harness.Gate.StallCircuitGate import StallCircuitGate
 			StallCircuitGate().record_outcome(name, args, payload, decision, denied_gate=denied_gate, denied_reason=denied_reason)
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# @used-by :meth:`PreToolRegistry.__run_chain()`
+	def __record_worktree_edit(self, name: str, args: dict, payload: dict, decision: dict) -> None:
+		if 'allow' == decision.get('decision') and 'agent_tools.gates' == self.__pkg_name and name in ('write_file', 'edit_file'):
+			raw_p = str((args or {}).get('Path') or '').strip()
+			if raw_p:
+				cwd_raw = str((payload or {}).get('cwd') or '').strip()
+				cand = Path(raw_p)
+				target = cand.resolve() if cand.is_absolute() else ((Path(cwd_raw).resolve() / cand).resolve() if cwd_raw else cand.resolve())
+				start = target if target.is_dir() else target.parent
+				wt = next((anc for anc in (start, *start.parents) if (anc / '.git').exists()), None)
+				if None is not wt and (wt / '.git').is_file() and target.is_relative_to(wt):
+					from Df.Harness.Arch.WorktreeAuditPolicy import WorktreeAuditPolicy
+					WorktreeAuditPolicy.record_allowed_worktree_edit(wt, target.relative_to(wt).as_posix())
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`PreToolRegistry.run()`
@@ -168,6 +183,8 @@ class PreToolRegistry:
 				r = {'decision': 'deny', 'reason': f"REJECTED ({gate['name']}): {err}"}
 				break
 		PreToolRegistry.__finalize_deferrals(r, lease_box, deferred_mods, pending_deferrals)
+		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+		self.__record_worktree_edit(name, args, payload, r)
 		if record_stall:
 			self.__record_stall_outcome(name, args, payload, r, denied_gate, denied_reason)
 		return r
@@ -211,6 +228,7 @@ class PreToolRegistry:
 		return gates
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02b_worktree_policy_never_shadows_design_and_tracks_post_allow()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_gate_classes_enforce_python_and_pretool_checks()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_analyzers_and_checkers()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_browser_bulk_read_external_write_and_registry_gates()`

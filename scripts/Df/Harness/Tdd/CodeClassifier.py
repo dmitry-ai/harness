@@ -173,6 +173,7 @@ class CodeClassifier:
 	# @used-by :func:`agent_tools.tdd.classifier.is_test_file()`
 	# @used-by :meth:`CodeClassifier.__count_dir_tests()`
 	# @used-by :meth:`CodeClassifier.classify()`
+	# @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.__verify_sloc()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeChecker.CodeSizeChecker.check()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeChecker.CodeSizeChecker.is_legacy_oversized_baseline()`

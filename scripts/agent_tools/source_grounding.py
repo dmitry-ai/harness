@@ -134,6 +134,7 @@ def quote_segments_present(q_raw: str, obs_norm: str, min_seg_len: int=12) -> bo
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_check_answer()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_recover_checkpoint()`
+# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.resolve_active_turn_consent()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :mod:`agent_tools.source_grounding`
 def read_only_grounding():

@@ -17,7 +17,7 @@ class DesignProxyEvaluator:
 	__ISSUE_URL_RE = re.compile(r'https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\d+)\b', re.I)
 	__PATH_SUFFIXES = ('.go', '.java', '.js', '.json', '.php', '.py', '.rs', '.ts')
 	__SHARED_UTIL_ROOTS = ('Df.Core', 'Df.Harness.lib', 'agent_tools')
-	# @used-by :meth:`DesignProxyEvaluator.verify_pre_tool_write()`
+	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
 	@staticmethod
 	def __active_turn_issue_urls(roots: Sequence[Path], repo: Path | None, conversation_id: str | None) -> list[str]:
 		cid = str(conversation_id or '').strip().lower()
@@ -90,11 +90,14 @@ class DesignProxyEvaluator:
 				cand_cids.append(p_cid.lower())
 		except Exception:
 			pass
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`DesignProxyEvaluator.response_unit_satisfied_by_design()`
 	@staticmethod
 	def __has_blocking_issue_finding(index: Mapping[str, Any], issue_url: str) -> bool:
 		norm = issue_url.strip().lower()
-		return any((isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in ('critical', 'significant') and str(f.get('issue_url') or '').strip().lower() == norm for f in (index.get('open_findings') or ())))
+		precs = index.get('accepted_adr_precedents')
+		from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
+		return any((isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in ('critical', 'significant') and str(f.get('issue_url') or '').strip().lower() == norm and (not (precs and AdrPrecedentStore.is_covered_by_precedent(index, f))) for f in (index.get('open_findings') or ())))
 	# @used-by :meth:`DesignProxyEvaluator.__entries_mismatch()`
 	# @used-by :meth:`DesignProxyEvaluator.__unit_matches_design_entry()`
 	@staticmethod
@@ -158,16 +161,20 @@ class DesignProxyEvaluator:
 				out.add(norm)
 				out.add(DesignProxyEvaluator.resolve_parent_issue_url(u, roots, repo).lower())
 		return out
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
 	# @used-by :meth:`DesignProxyEvaluator.verify_code_entries()`
 	@staticmethod
 	def __select_designs(index: Mapping[str, Any], roots: Sequence[Path], repo: Path | None, diff_urls: Sequence[str], turn_urls: Sequence[str]) -> list[dict[str, Any]]:
-		designs = [v for v in (index.get('approved_subjects') or {}).values() if isinstance(v, dict) and 'design' == v.get('kind')]
+		designs = [v for v in (index.get('approved_subjects') or {}).values() if isinstance(v, dict) and ('design' == v.get('kind') or ('code_diff' == v.get('kind') and True is v.get('unified_design')))]
 		if diff_urls:
 			scoped = DesignProxyEvaluator.__scoped_urls(diff_urls, roots, repo)
 			r = [d for d in designs if str(d.get('issue_url') or '').strip().lower() in scoped]
 		elif turn_urls:
 			scoped = DesignProxyEvaluator.__scoped_urls(turn_urls, roots, repo)
 			r = [d for d in designs if str(d.get('issue_url') or '').strip().lower() in scoped]
+		elif None is not repo and (Path(repo).resolve() / '.git').is_file():
+			r = []
 		else:
 			r = designs
 		return r
@@ -199,7 +206,7 @@ class DesignProxyEvaluator:
 			new_edges = set(ce.get('new_cross_imports') or ()) - set(ce.get('head_cross_imports') or ())
 			r = sorted((e for e in new_edges if not DesignProxyEvaluator.__edge_allowed(e, allowed)))
 		return r
-	# @used-by :meth:`DesignProxyEvaluator.verify_pre_tool_write()`
+	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`
 	@staticmethod
 	def extract_added_issue_urls(base_text: str | None, new_text: str | None) -> list[str]:
@@ -217,6 +224,7 @@ class DesignProxyEvaluator:
 						found.append(url)
 		return found
 	# @used-by :meth:`DesignProxyEvaluator.__scoped_urls()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__is_unified_design()`
 	@staticmethod
 	def resolve_parent_issue_url(issue_url: str, roots: Sequence[Path], repo: Path | None) -> str:
 		m = DesignProxyEvaluator.__ISSUE_URL_RE.search(str(issue_url or ''))
@@ -250,6 +258,7 @@ class DesignProxyEvaluator:
 				pass
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__all_units_satisfied()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_03_unified_worktree_code_diff_with_spec_runs_full_design_invariants_and_satisfies_proxy()`
 	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_04_design_proxy_filters_test_paths_via_canonical_code_classifier()`
 	@staticmethod
 	def response_unit_satisfied_by_design(unit_detail: Mapping[str, Any], index: Mapping[str, Any], parent_id: str | None, roots: Sequence[Path], *, workspace_root: Path | None=None) -> bool:
@@ -261,8 +270,9 @@ class DesignProxyEvaluator:
 			# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 			u_paths = [p for p in SymbolContractVerifier.extract_code_paths(u_text) if 'production' == classify_code_path(Path(p))]
 			u_pats = set(SpecValidator().validate(u_text, require_full_fields=False).get('patterns') or ())
+			# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 			for entry in reversed(list((index.get('approved_subjects') or {}).values())):
-				if not isinstance(entry, Mapping) or 'design' != entry.get('kind'):
+				if not isinstance(entry, Mapping) or ('design' != entry.get('kind') and (not ('code_diff' == entry.get('kind') and True is entry.get('unified_design')))):
 					continue
 				iss = str(entry.get('issue_url') or '').strip()
 				if iss.lower() not in scoped or DesignProxyEvaluator.__has_blocking_issue_finding(index, iss):
@@ -285,8 +295,9 @@ class DesignProxyEvaluator:
 			pats_ok = (not u_pats) or u_pats.issubset(d_pats)
 			r = paths_ok and pats_ok
 		return r
-	# @used-by :meth:`DesignProxyEvaluator.verify_pre_tool_write()`
+	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__check_uncached_staged()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_03_unified_worktree_code_diff_with_spec_runs_full_design_invariants_and_satisfies_proxy()`
 	@staticmethod
 	def verify_code_entries(code_entries: Sequence[Mapping[str, Any]], index: Mapping[str, Any], roots: Sequence[Path], *, repo: Path | None, diff_urls: Sequence[str]=(), turn_urls: Sequence[str]=(), allow_code_diff_fallback: bool=False, require_symbol_on_unscoped: bool=True) -> list[str]:
 		designs = DesignProxyEvaluator.__select_designs(index, roots, repo, diff_urls, turn_urls)
@@ -306,17 +317,29 @@ class DesignProxyEvaluator:
 					first_err = err
 			r = [] if matched else ([first_err] if None is not first_err else [])
 		return r
-	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_against_index()`
+	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# @used-by :meth:`DesignProxyEvaluator.verify_pre_tool_write()`
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_with_design_or_worktree()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02b_worktree_policy_never_shadows_design_and_tracks_post_allow()`
 	@staticmethod
-	def verify_pre_tool_write(rel: str, old_text: str | None, new_text: str, trig: Mapping[str, Any], index: Mapping[str, Any], roots: Sequence[Path], *, repo: Path | None, conversation_id: str | None) -> str | None:
+	def evaluate_pre_tool_write(rel: str, old_text: str | None, new_text: str, trig: Mapping[str, Any], index: Mapping[str, Any], roots: Sequence[Path], *, repo: Path | None, conversation_id: str | None) -> tuple[str, str | None]:
 		from agent_tools.tdd.enforcement import _git_head_text
-		diff_urls: list[str] = []
-		if 'github.com/' in new_text:
-			head_txt = _git_head_text(repo, rel) if None is not repo else None
-			diff_urls = DesignProxyEvaluator.extract_added_issue_urls(head_txt if None is not head_txt else old_text, new_text)
+		head_txt = _git_head_text(repo, rel) if 'github.com/' in new_text and None is not repo else None
+		diff_urls = DesignProxyEvaluator.extract_added_issue_urls(head_txt if None is not head_txt else old_text, new_text) if 'github.com/' in new_text else []
 		turn_urls = [] if diff_urls else DesignProxyEvaluator.__active_turn_issue_urls(roots, repo, conversation_id)
 		new_sym = TriggerClassifier.extract_symbols(new_text, rel_path=rel)
 		old_sym = TriggerClassifier.extract_symbols(old_text, rel_path=rel) if old_text else {'cross_imports': set()}
 		entry = {'rel': rel, 'symbols': new_sym['classes'] | new_sym['functions'], 'head_cross_imports': old_sym['cross_imports'], 'new_cross_imports': new_sym['cross_imports']}
+		designs = DesignProxyEvaluator.__select_designs(index, roots, repo, diff_urls, turn_urls)
 		errs = DesignProxyEvaluator.verify_code_entries([entry], index, roots, repo=repo, diff_urls=diff_urls, turn_urls=turn_urls, allow_code_diff_fallback=True, require_symbol_on_unscoped=False)
-		return errs[0] if errs else None
+		if not errs:
+			r: tuple[str, str | None] = ('matched', None)
+		elif designs:
+			r = ('design_mismatch', errs[0])
+		else:
+			r = ('no_governing_design', errs[0])
+		return r
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02b_worktree_policy_never_shadows_design_and_tracks_post_allow()`
+	@staticmethod
+	def verify_pre_tool_write(rel: str, old_text: str | None, new_text: str, trig: Mapping[str, Any], index: Mapping[str, Any], roots: Sequence[Path], *, repo: Path | None, conversation_id: str | None) -> str | None:
+		return DesignProxyEvaluator.evaluate_pre_tool_write(rel, old_text, new_text, trig, index, roots, repo=repo, conversation_id=conversation_id)[1]

@@ -101,6 +101,8 @@ class Catalog:
 	# @used-by :func:`Df.Harness.lib.hook_budget_ops._extract_import_targets()`
 	# @used-by :func:`agent_tools.arch.catalog.catalog_pattern_names()`
 	# @used-by :func:`test_df_harness_s11_wave2e_arch._arch_backward_imports()`
+	# @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.__collect_from_import()`
+	# @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.__collect_imports()`
 	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.__visit_import_node()`
 	# @used-by :meth:`Df.Harness.Arch.StructureVisitor.StructureVisitor.visit_Import()`
 	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanSpecification.CommandRegexBanSpecification.__collect_re_aliases()`
