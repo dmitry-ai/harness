@@ -143,6 +143,7 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :func:`agent_tools.worktree_flow.worktree_land()`
 # @used-by :func:`test_arch_review_cli._init_text_workspace()`
 # @used-by :func:`test_df_harness_s11_wave2a_workflow._seed_project()`
+# @used-by :func:`test_probe_error_claim_and_grounding._seed_grounding_project()`
 # @used-by :meth:`Df.Harness.Analysis.Claim.ManifestPrimaryVerifier.ManifestPrimaryVerifier.verify()`
 # @used-by :meth:`Df.Harness.Analysis.LocalSourceResolver.LocalSourceResolver.resolve()`
 # @used-by :meth:`Df.Harness.Analysis.Merger.Merger.save()`
@@ -178,6 +179,7 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
 # @used-by :meth:`Df.Harness.Grounding.DeliveredIssueTracker.DeliveredIssueTracker.__append_registry_turns_dir()`
 # @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__evidence_dirs()`
+# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_verified_probe_errors()`
 # @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__collect_client_urls()`
 # @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__init__()`

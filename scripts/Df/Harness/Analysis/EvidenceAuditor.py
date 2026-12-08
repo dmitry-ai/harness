@@ -18,6 +18,8 @@ class EvidenceAuditor:
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_validate_analysis()`
 	# @used-by :meth:`Df.Harness.Workflow.AnalysisCardAuditor.AnalysisCardAuditor.__init__()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_01_claim_graph_verifies_probe_error_facts_and_rejects_invalid_variants()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_03_evidence_auditor_counterevidence_still_rejects_error_probes()`
 	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_02_observation_resolver_gates_error_probes_by_flag()`
 	def __init__(self, root, value, *, skip_structural: bool=False) -> None:
 		self.__root = root
@@ -72,6 +74,8 @@ class EvidenceAuditor:
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_validate_analysis()`
 	# @used-by :meth:`Df.Harness.Workflow.AnalysisCardAuditor.AnalysisCardAuditor.__init__()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_01_claim_graph_verifies_probe_error_facts_and_rejects_invalid_variants()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_03_evidence_auditor_counterevidence_still_rejects_error_probes()`
 	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_02_observation_resolver_gates_error_probes_by_flag()`
 	def issues(self) -> list[dict]:
 		if not isinstance(self.__value, dict):

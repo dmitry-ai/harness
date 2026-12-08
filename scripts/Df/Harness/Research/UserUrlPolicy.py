@@ -44,10 +44,13 @@ class UserUrlPolicy:
 			if 'www.' == url[host_start:host_start + 4].lower():
 				r = url[:host_start] + url[host_start + 4:]
 		return r
+	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__expand_error_probe_aliases()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__expand_non_www_aliases()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__expand_topic_aliases()`
+	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_verified_probe_errors()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__expand_client_url_aliases()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__record_kb_url()`
+	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__url_keys()`
 	# @used-by :meth:`UserUrlPolicy.__init__()`
 	# @used-by :meth:`UserUrlPolicy.check_urls()`
 	# @used-by :meth:`UserUrlPolicy.collect_client_site_hosts()`
@@ -75,6 +78,7 @@ class UserUrlPolicy:
 				errors.append(f'LINK-5: Omit leading www. in user-facing client URL {url} -> use {clean} (or record failing non-www. root observation in \ua616/KB/Evidence)')
 		return errors
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_observation_bundle()`
+	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__record_apex_status()`
 	# @used-by :meth:`UserUrlPolicy.from_evidence_dir()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_policy_helpers_classification_and_immutability()`
 	@staticmethod
@@ -158,7 +162,9 @@ class UserUrlPolicy:
 		raw = (url or '').strip()
 		host = (urlsplit(raw).hostname or '').lower() if '://' in raw else ''
 		return bool(host and host.startswith('www.') and '.' in host[4:])
+	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__expand_error_probe_aliases()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__expand_non_www_aliases()`
+	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_verified_probe_errors()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__expand_client_url_aliases()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__record_kb_url()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__url_keys()`

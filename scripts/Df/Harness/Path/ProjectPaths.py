@@ -395,6 +395,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_factual_kb_note_issues()`
 	# @used-by :func:`Df.Harness.lib.text_claims.dfh_registry_path()`
 	# @used-by :func:`agent_tools.evidence.source_reference()`
+	# @used-by :func:`test_probe_error_claim_and_grounding._seed_grounding_project()`
 	# @used-by :meth:`Df.Harness.Analysis.LocalSourceResolver.LocalSourceResolver.resolve()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__load_base()`
 	# @used-by :meth:`Df.Harness.Analysis.Publisher.Publisher.__resolve_project_root()`
@@ -405,6 +406,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Experiment.ResultValidator.ResultValidator.__check_run()`
 	# @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.__load_raw()`
 	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__write_run()`
+	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_verified_probe_errors()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_kb_membership()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__collect_client_site_hosts()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__collect_client_urls()`
@@ -755,6 +757,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_perf_sqlite_and_hook_telemetry`
 	# @used-by :mod:`test_perf_timesheet`
 	# @used-by :mod:`test_polyglot_land`
+	# @used-by :mod:`test_probe_error_claim_and_grounding`
 	# @used-by :mod:`test_probe_error_observation_strategy`
 	# @used-by :mod:`test_problem_metadata`
 	# @used-by :mod:`test_problem_report_governance`
@@ -869,6 +872,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.request_binding.dfh_native_project_fields()`
 	# @used-by :func:`Df.Harness.lib.request_binding.dfh_native_project_id()`
 	# @used-by :func:`test_df_harness_s11_wave2a_workflow._seed_project()`
+	# @used-by :func:`test_probe_error_claim_and_grounding._seed_grounding_project()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.ManifestPrimaryVerifier.ManifestPrimaryVerifier.__load_state()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__match_upwork_root()`

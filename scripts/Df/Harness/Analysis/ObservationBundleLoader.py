@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from urllib.parse import urlsplit
+# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+from Df.Harness.lib.research import dfh_is_error_probe
 from agent_tools.research import classify_html_challenge, extract_github_blob_lines, extract_markdown, extractor_version
 import json
 import re
@@ -11,6 +13,7 @@ class ObservationBundleLoader:
 	# @used-by :func:`agent_tools.evidence_loader.load_observation_bundle()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_04_bundle_loader_and_ingestor_isolate_error_probes_and_aliases()`
 	def __init__(self, jfile: Path, data: dict, *, max_bytes: int) -> None:
 		self.__jfile = Path(jfile)
 		self.__data = data
@@ -106,6 +109,7 @@ class ObservationBundleLoader:
 	# @used-by :func:`agent_tools.evidence_loader.load_observation_bundle()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_04_bundle_loader_and_ingestor_isolate_error_probes_and_aliases()`
 	def load(self) -> dict:
 		urls_here = [u for u in (self.__data.get('url'), self.__data.get('final_url')) if isinstance(u, str) and u.startswith(('http://', 'https://'))]
 		host = (urlsplit(urls_here[0]).hostname or '').lower() if urls_here else ''
@@ -119,4 +123,7 @@ class ObservationBundleLoader:
 			self.__inspect_resp_bin(resp_bin, urls_here, host, valid_status, state)
 		ok = valid_status and (not state['shell_reason'])
 		reason = state['shell_reason'] or f"error={self.__data.get('error')} status={self.__data.get('status')}"
-		return {'urls': urls_here, 'host': host, 'valid': ok, 'reason': None if ok else reason, 'titles': state['titles'], 'anchors': state['anchors'], 'has_html_anchors': state['has_html_anchors'], 'texts': state['texts'], 'json_payload': state['json_payload']}
+		# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+		is_err = dfh_is_error_probe(self.__data)
+		err_text = json.dumps(self.__data, ensure_ascii=False) if is_err else ''
+		return {'urls': urls_here, 'host': host, 'valid': ok, 'reason': None if ok else reason, 'titles': state['titles'], 'anchors': state['anchors'], 'has_html_anchors': state['has_html_anchors'], 'texts': state['texts'], 'json_payload': state['json_payload'], 'is_error_probe': is_err, 'error_probe_text': err_text}

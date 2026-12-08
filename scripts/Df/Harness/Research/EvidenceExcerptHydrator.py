@@ -1,7 +1,7 @@
 # 2026-12-08 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 from __future__ import annotations
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from urllib.parse import urldefrag, urlsplit
@@ -21,10 +21,13 @@ class EvidenceExcerptHydrator:
 	__URL_RE = re.compile(r'https?://[^\s<>\]\)"\']+', re.I)
 	__WORKSPACE_GITHUB_SEGMENTS = frozenset({'commit', 'compare', 'issues', 'pull', 'releases'})
 	# @used-by :meth:`EvidenceExcerptHydrator.__select_urls_by_base()`
+	# @used-by :meth:`EvidenceExcerptHydrator.hydrate()`
 	@staticmethod
-	def __base_and_frag_key(url: str) -> tuple[str, str]:
+	def __base_and_frag_key(url: str, preserve_host_bases: Collection[str]=()) -> tuple[str, str]:
 		base, frag = urldefrag(url)
-		return (UserUrlPolicy.strip_www(base.strip()).rstrip('/').lower(), frag.lstrip('#').lower())
+		raw = base.strip().rstrip('/').lower()
+		stripped = UserUrlPolicy.strip_www(raw)
+		return (raw if stripped in preserve_host_bases else stripped, frag.lstrip('#').lower())
 	# @used-by :meth:`EvidenceExcerptHydrator.__build_anchor_fields()`
 	# @used-by :meth:`EvidenceExcerptHydrator.__build_quoted_fields()`
 	@staticmethod
@@ -186,9 +189,9 @@ class EvidenceExcerptHydrator:
 		return r
 	# @used-by :meth:`EvidenceExcerptHydrator.hydrate()`
 	@staticmethod
-	def __resolve_urls(urls_or_text: str | Sequence[str], *, exclude_slugs: Sequence[str], max_urls: int, exclude_workspace_github: bool) -> list[str]:
+	def __resolve_urls(urls_or_text: str | Sequence[str], *, exclude_slugs: Sequence[str], max_urls: int, exclude_workspace_github: bool, preserve_host_bases: Collection[str]=()) -> list[str]:
 		if isinstance(urls_or_text, str):
-			r = EvidenceExcerptHydrator.extract_external_doc_urls(urls_or_text, exclude_slugs=exclude_slugs, max_urls=max_urls, exclude_workspace_github=exclude_workspace_github)
+			r = EvidenceExcerptHydrator.extract_external_doc_urls(urls_or_text, exclude_slugs=exclude_slugs, max_urls=max_urls, exclude_workspace_github=exclude_workspace_github, preserve_host_bases=preserve_host_bases)
 		else:
 			excl = {str(s).strip().lower() for s in exclude_slugs if str(s).strip()}
 			cands: list[str] = []
@@ -198,18 +201,18 @@ class EvidenceExcerptHydrator:
 					parsed = urlsplit(url)
 					if (not excl and (not exclude_workspace_github)) or (not EvidenceExcerptHydrator.__is_excluded_github((parsed.hostname or '').lower(), parsed.path, excl, exclude_workspace_github)):
 						cands.append(url)
-			r = EvidenceExcerptHydrator.__select_urls_by_base(cands, max_urls=max_urls)
+			r = EvidenceExcerptHydrator.__select_urls_by_base(cands, max_urls=max_urls, preserve_host_bases=preserve_host_bases)
 		return r
 	# @used-by :meth:`EvidenceExcerptHydrator.__resolve_urls()`
 	# @used-by :meth:`EvidenceExcerptHydrator.extract_external_doc_urls()`
 	@staticmethod
-	def __select_urls_by_base(candidates: Sequence[str], *, max_urls: int) -> list[str]:
+	def __select_urls_by_base(candidates: Sequence[str], *, max_urls: int, preserve_host_bases: Collection[str]=()) -> list[str]:
 		limit = max(0, int(max_urls))
 		selected_bases: set[str] = set()
 		seen_pairs: set[tuple[str, str]] = set()
 		found: list[str] = []
 		for url in candidates:
-			base, frag = EvidenceExcerptHydrator.__base_and_frag_key(url)
+			base, frag = EvidenceExcerptHydrator.__base_and_frag_key(url, preserve_host_bases)
 			pair = (base, frag)
 			if base and pair not in seen_pairs and (base in selected_bases or limit > len(selected_bases)):
 				selected_bases.add(base)
@@ -246,27 +249,34 @@ class EvidenceExcerptHydrator:
 	# @used-by :meth:`EvidenceExcerptHydrator.__resolve_urls()`
 	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_01_extract_external_doc_urls_caps_unique_base_urls_and_preserves_all_fragments()`
 	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_07_pre_heading_quote_www_canonicalization_and_third_party_github_policy()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_09_evidence_excerpt_hydrator_preserves_distinct_hosts_for_allowed_error_probes()`
 	@staticmethod
-	def extract_external_doc_urls(text: str | None, *, exclude_slugs: Sequence[str]=(), max_urls: int=MAX_URLS, exclude_workspace_github: bool=False) -> list[str]:
+	def extract_external_doc_urls(text: str | None, *, exclude_slugs: Sequence[str]=(), max_urls: int=MAX_URLS, exclude_workspace_github: bool=False, preserve_host_bases: Collection[str]=()) -> list[str]:
 		cleaned = EvidenceExcerptHydrator.__INLINE_CODE_RE.sub(' ', EvidenceExcerptHydrator.__FENCE_RE.sub(' ', text or ''))
 		excl = {str(s).strip().lower() for s in exclude_slugs if str(s).strip()}
 		cands = [url for raw in EvidenceExcerptHydrator.__URL_RE.findall(cleaned) if (url := raw.rstrip('.,;:')) and EvidenceExcerptHydrator.__should_include_url(url, excl, exclude_workspace_github)]
-		return EvidenceExcerptHydrator.__select_urls_by_base(cands, max_urls=max_urls)
+		return EvidenceExcerptHydrator.__select_urls_by_base(cands, max_urls=max_urls, preserve_host_bases=preserve_host_bases)
+	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
 	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.hydrate()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__hydrate_evidence_memento()`
 	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_03_hydrator_byte_budget_strict_mode_and_arch_delegation()`
 	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_06_capacity_shared_budget_fits_all_40_review_and_12_arch_urls()`
 	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_08_dense_anchor_and_multi_quote_compaction_preserves_centered_quotes()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_06_evidence_querier_and_hydrator_admit_scoped_error_probes_only_when_allowed()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_07_error_probe_querier_ignores_untrusted_body_and_preserves_key_order()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_09_evidence_excerpt_hydrator_preserves_distinct_hosts_for_allowed_error_probes()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_10_failed_apex_valid_isolation_error_probe_metadata_only_and_nondict_locator_fail_closed()`
 	@staticmethod
-	def hydrate(root: Path | None, urls_or_text: str | Sequence[str] | None, *, per_url_quotes: Mapping[str, Sequence[str]] | None=None, max_urls: int=MAX_URLS, max_total_bytes: int=MAX_TOTAL_BYTES, max_excerpt_chars: int=MAX_EXCERPT_CHARS, exclude_slugs: Sequence[str]=(), strict: bool=False, error_template: str=__DEFAULT_MISSING_TEMPLATE, exclude_workspace_github: bool=False) -> tuple[list[str], list[dict[str, Any]]]:
+	def hydrate(root: Path | None, urls_or_text: str | Sequence[str] | None, *, per_url_quotes: Mapping[str, Sequence[str]] | None=None, max_urls: int=MAX_URLS, max_total_bytes: int=MAX_TOTAL_BYTES, max_excerpt_chars: int=MAX_EXCERPT_CHARS, exclude_slugs: Sequence[str]=(), strict: bool=False, error_template: str=__DEFAULT_MISSING_TEMPLATE, exclude_workspace_github: bool=False, allowed_error_probe_urls: Collection[str] | None=None) -> tuple[list[str], list[dict[str, Any]]]:
 		if None is root or (not urls_or_text):
 			r: tuple[list[str], list[dict[str, Any]]] = ([], [])
 		else:
-			ext_urls = EvidenceExcerptHydrator.__resolve_urls(urls_or_text, exclude_slugs=exclude_slugs, max_urls=max_urls, exclude_workspace_github=exclude_workspace_github)
+			preserve = {EvidenceExcerptHydrator.__base_and_frag_key(str(u or ''))[0] for u in (allowed_error_probe_urls or ()) if str(u or '').strip()}
+			ext_urls = EvidenceExcerptHydrator.__resolve_urls(urls_or_text, exclude_slugs=exclude_slugs, max_urls=max_urls, exclude_workspace_github=exclude_workspace_github, preserve_host_bases=preserve)
 			if not ext_urls:
 				r = ([], [])
 			else:
-				qres = EvidenceQuerier(root, urls=ext_urls, per_url_quotes=per_url_quotes, include_anchors=True, include_excerpts=True, max_excerpt_chars=max_excerpt_chars, exact_url_match=True, valid_only=True).query()
+				qres = EvidenceQuerier(root, urls=ext_urls, per_url_quotes=per_url_quotes, include_anchors=True, include_excerpts=True, max_excerpt_chars=max_excerpt_chars, exact_url_match=True, valid_only=True, allowed_error_probe_urls=allowed_error_probe_urls).query()
 				if qres['missing_urls'] and strict:
 					r = ([error_template.replace('{url}', u) for u in qres['missing_urls']], [])
 				else:

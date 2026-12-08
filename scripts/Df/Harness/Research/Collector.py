@@ -15,6 +15,7 @@ import uuid
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class Collector:
 	# @used-by :func:`agent_tools.research.collect()`
+	# @used-by :func:`test_probe_error_claim_and_grounding._collect_http()`
 	# @used-by :func:`test_probe_error_observation_strategy._collect_http()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__collect_single()`
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`
@@ -110,6 +111,7 @@ class Collector:
 				r = dfh_observed_use(root, {'cached': True, 'observation': entry['observation'], **meta})
 		return r
 	# @used-by :func:`agent_tools.research.collect()`
+	# @used-by :func:`test_probe_error_claim_and_grounding._collect_http()`
 	# @used-by :func:`test_probe_error_observation_strategy._collect_http()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__collect_single()`
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`

@@ -216,8 +216,11 @@ def dfh_inside(root, relative) -> Path:
 	return r
 # 2026-12-08 "Add ObservationLoadStrategy for saved error-probe metadata verification": https://github.com/dmitry-ai/harness/issues/634
 # @used-by :func:`dfh_observation_capabilities()`
+# @used-by :meth:`Df.Harness.Analysis.ObservationBundleLoader.ObservationBundleLoader.load()`
 # @used-by :meth:`Df.Harness.Analysis.ObservationContentLoader.ObservationContentLoader.__select_strategy()`
 # @used-by :meth:`Df.Harness.Analysis.ObservationResolver.ObservationResolver.resolve()`
+# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__build_entry()`
+# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__summarize_bundle()`
 # @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_01_error_probe_classification_and_capabilities()`
 def dfh_is_error_probe(meta: dict) -> bool:
 	if not isinstance(meta, dict) or 'http' != meta.get('kind', 'http'):

@@ -29,6 +29,9 @@ class ResponseAuditor:
 	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_03_response_auditor_auto_credits_verified_http_only_with_non_www_aliases()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_ratchets_against_pre_turn_commit_not_in_turn_commit()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_04_bundle_loader_and_ingestor_isolate_error_probes_and_aliases()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_05_response_auditor_credits_verified_probe_error_and_blocks_spoofs()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_10_failed_apex_valid_isolation_error_probe_metadata_only_and_nondict_locator_fail_closed()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_broken_apex_keeps_www_and_blocks_false_alias()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_response_auditor_aliases_www_subpages_and_blocks_authored_www()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_uncaptured_client_intake_www_url_has_no_deadlock()`
@@ -47,6 +50,9 @@ class ResponseAuditor:
 		self.observed_anchors: dict[str, set[str]] = {}
 		self.observed_texts: dict[str, list[str]] = {}
 		self.invalid_observations: dict[str, str] = {}
+		# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+		self.observed_error_probes, self.verified_probe_error_urls = (set(), set())
+		self.observed_error_probe_texts: dict[str, list[str]] = {}
 		# 2026-11-28 "Enforce non-www user URL policy with KB alias grounding": https://github.com/dmitry-ai/harness/issues/416
 		self.user_facing_urls: list[str] = []
 		self.working_apex_hosts: set[str] = set()
@@ -60,11 +66,13 @@ class ResponseAuditor:
 	# @used-by :meth:`ResponseAuditor.__check_touched_markdown()`
 	def __audit_touched_text(self, tf_path: Path, tf_text: str, grounding_cache: dict) -> list[str]:
 		baseline = MarkdownBaselineResolver(tf_path, turn=self.turn, turn_state=self.turn_state).resolve()
+		# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+		obs_texts = self.__grounding_observed_texts()
 		if None is baseline:
-			r = LocalSourceAuditor(self.root, tf_text, doc_path=tf_path, observed_texts=self.observed_texts, cache=grounding_cache).run()
+			r = LocalSourceAuditor(self.root, tf_text, doc_path=tf_path, observed_texts=obs_texts, cache=grounding_cache).run()
 		else:
-			before = LocalSourceAuditor(self.root, baseline, doc_path=tf_path, observed_texts=self.observed_texts, cache=grounding_cache, dedupe=False).run()
-			after = LocalSourceAuditor(self.root, tf_text, doc_path=tf_path, observed_texts=self.observed_texts, cache=grounding_cache, dedupe=False).run()
+			before = LocalSourceAuditor(self.root, baseline, doc_path=tf_path, observed_texts=obs_texts, cache=grounding_cache, dedupe=False).run()
+			after = LocalSourceAuditor(self.root, tf_text, doc_path=tf_path, observed_texts=obs_texts, cache=grounding_cache, dedupe=False).run()
 			r = MarkdownRatchet.new_grounding_issues(before, after)
 		return r
 	# 2026-11-28 "Enforce non-www user URL policy with KB alias grounding": https://github.com/dmitry-ai/harness/issues/416
@@ -74,8 +82,12 @@ class ResponseAuditor:
 		self.__check_link_observations()
 		for href, q_raw in self.attributed_quotes:
 			nu = EvidenceBundleIngestor.norm_url(href)
-			if nu not in self.client_urls and nu in self.observed_texts and self.observed_texts[nu]:
-				obs_blob = ' '.join((dfh_norm_quote_text(t) for t in self.observed_texts[nu]))
+			# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+			texts = list(self.observed_texts.get(nu) or ())
+			if nu in self.observed_error_probes and nu in self.verified_probe_error_urls:
+				texts.extend(self.observed_error_probe_texts.get(nu) or ())
+			if nu not in self.client_urls and texts:
+				obs_blob = ' '.join((dfh_norm_quote_text(t) for t in texts))
 				if not dfh_quote_segments_present(q_raw, obs_blob, 15):
 					preview = ' '.join(q_raw.split())[:80]
 					self.errors.append(f'VERIFY-1 / LINK-1: Verbatim quote \u00ab{preview}\u00bb attributed to {href} is absent from the saved observation in \ua616/KB/Evidence')
@@ -100,7 +112,9 @@ class ResponseAuditor:
 			nu = EvidenceBundleIngestor.norm_url(href)
 			if host not in ('localhost', '127.0.0.1', '::1') and nu not in self.client_urls:
 				tk = EvidenceBundleIngestor.discourse_topic_key(nu)
-				if nu not in self.observed_urls and (not tk or tk not in self.observed_topics):
+				# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+				in_err = nu in self.observed_error_probes and nu in self.verified_probe_error_urls
+				if nu not in self.observed_urls and (not tk or tk not in self.observed_topics) and (not in_err):
 					reason = f' ({self.invalid_observations[nu]})' if nu in self.invalid_observations else ''
 					qual = ' valid' if reason else ''
 					loc = '\ua616/KB/Evidence' if reason else '\ua616/KB/Evidence/HTTP or \ua616/KB/Evidence'
@@ -119,7 +133,8 @@ class ResponseAuditor:
 	# @used-by :meth:`ResponseAuditor.validate()`
 	def __check_local_grounding(self) -> None:
 		grounding_cache: dict = {}
-		for iss in LocalSourceAuditor(self.root, self.response, observed_texts=self.observed_texts, cache=grounding_cache).run():
+		# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+		for iss in LocalSourceAuditor(self.root, self.response, observed_texts=self.__grounding_observed_texts(), cache=grounding_cache).run():
 			if iss not in self.errors:
 				self.errors.append(iss)
 		for tf in self.touched_files or []:
@@ -223,6 +238,12 @@ class ResponseAuditor:
 		if None is not r and 1 == len(ext_in_block) and block.content:
 			self.__record_single_ext_quotes(ext_in_block[0], block.content)
 		return r
+	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+	# @used-by :meth:`ResponseAuditor.__audit_touched_text()`
+	# @used-by :meth:`ResponseAuditor.__check_local_grounding()`
+	def __grounding_observed_texts(self) -> dict[str, list[str]]:
+		extra = {nu: list(self.observed_texts.get(nu) or ()) + list(self.observed_error_probe_texts.get(nu) or ()) for nu in self.observed_error_probes & self.verified_probe_error_urls if self.observed_error_probe_texts.get(nu)}
+		return {**self.observed_texts, **extra} if extra else self.observed_texts
 	# 2026-11-28 "Enforce non-www user URL policy with KB alias grounding": https://github.com/dmitry-ai/harness/issues/416
 	# @used-by :meth:`ResponseAuditor.validate()`
 	def __needs_evidence_scan(self, pp) -> bool:
@@ -337,6 +358,8 @@ class ResponseAuditor:
 	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_03_response_auditor_auto_credits_verified_http_only_with_non_www_aliases()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_ratchets_against_pre_turn_commit_not_in_turn_commit()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_05_response_auditor_credits_verified_probe_error_and_blocks_spoofs()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_10_failed_apex_valid_isolation_error_probe_metadata_only_and_nondict_locator_fail_closed()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_broken_apex_keeps_www_and_blocks_false_alias()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_response_auditor_aliases_www_subpages_and_blocks_authored_www()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_uncaptured_client_intake_www_url_has_no_deadlock()`

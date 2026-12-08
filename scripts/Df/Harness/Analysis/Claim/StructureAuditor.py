@@ -11,7 +11,8 @@ from Df.Harness.Project.Diagnostics import Diagnostics
 import re
 KINDS = {'observation', 'client_report', 'hypothesis', 'recommendation', 'calculation'}
 STATUSES = {'verified', 'limited', 'unverified', 'unavailable', 'stale'}
-PROPERTIES = {'content', 'markup', 'dom', 'interaction', 'currency_transition', 'ip_country', 'admin_configuration', 'serp', 'platform_capability', 'calculation', 'comparison', 'modification', 'causality', 'business_impact', 'architecture_change', 'pricing_change'}
+# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+PROPERTIES = {'content', 'markup', 'dom', 'interaction', 'currency_transition', 'ip_country', 'admin_configuration', 'serp', 'platform_capability', 'probe_error', 'calculation', 'comparison', 'modification', 'causality', 'business_impact', 'architecture_change', 'pricing_change'}
 HASH = re.compile('^[a-f0-9]{64}$')
 ID = re.compile('^[A-Z][A-Z0-9-]*$')
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380

@@ -28,6 +28,9 @@ class ClaimGraph:
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_remaining_edge_paths()`
 	# @used-by :meth:`test_evidence_contract.ClaimGraphValidatorTests.test_claim_graph_validator_memoizes_diamond_dag_and_dns_cache()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_01_claim_graph_verifies_probe_error_facts_and_rejects_invalid_variants()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_02_multi_property_2xx_json_claim_verifies_response_bin_not_obs_json()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_10_failed_apex_valid_isolation_error_probe_metadata_only_and_nondict_locator_fail_closed()`
 	def __init__(self, value, *, root=None) -> None:
 		self.value = value
 		self.root = root
@@ -190,7 +193,8 @@ class ClaimGraph:
 	# @used-by :meth:`ClaimGraph.__load_direct_evidence()`
 	def __load_one_ref(self, ident: str, ef: str, claim: dict, ref: dict) -> None:
 		try:
-			caps, saved = PrimaryCapabilities(self.root, ref).resolve()
+			# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+			caps, saved = PrimaryCapabilities(self.root, ref, claim_properties=claim.get('properties') or ()).resolve()
 			self.capabilities[ident].update(caps)
 			self.refs[ref.get('id')] = (claim, ref, saved)
 			if 'observation' == ref.get('kind'):
@@ -264,6 +268,9 @@ class ClaimGraph:
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_remaining_edge_paths()`
 	# @used-by :meth:`test_evidence_contract.ClaimGraphValidatorTests.test_claim_graph_validator_memoizes_diamond_dag_and_dns_cache()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_01_claim_graph_verifies_probe_error_facts_and_rejects_invalid_variants()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_02_multi_property_2xx_json_claim_verifies_response_bin_not_obs_json()`
+	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_10_failed_apex_valid_isolation_error_probe_metadata_only_and_nondict_locator_fail_closed()`
 	def evidence_issues(self, *, skip_structural: bool=False) -> list[dict]:
 		structural = [] if skip_structural or not self.is_v3 else self.structural_issues()
 		if not self.is_v3 or structural:

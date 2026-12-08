@@ -19,7 +19,6 @@ import zipfile
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class Extractor:
 	# @used-by :func:`agent_tools.research.extract_bytes()`
-	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__attach_grep()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__hydrated_sections()`
 	# @used-by :meth:`Extractor.extract_file()`
 	# @used-by :meth:`Extractor.extract_observation()`
@@ -143,7 +142,6 @@ class Extractor:
 					pass
 		return r
 	# @used-by :func:`agent_tools.research.extract_bytes()`
-	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__attach_grep()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__hydrated_sections()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_extractor_docx_pdf_tracking_and_sitemap_images()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_extractor_json_summarizer_and_challenge_classifier()`
