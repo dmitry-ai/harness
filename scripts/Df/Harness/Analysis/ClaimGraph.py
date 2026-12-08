@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from copy import deepcopy
 from decimal import InvalidOperation
 from pathlib import Path
 from Df.Harness.Analysis.Claim.CalculationValidator import CalculationValidator
@@ -10,6 +11,7 @@ from Df.Harness.Analysis.Claim.ScopeCoverageAuditor import ScopeCoverageAuditor
 from Df.Harness.Analysis.Claim.StructureAuditor import StructureAuditor
 from Df.Harness.Project.Diagnostics import Diagnostics
 import hashlib
+import heapq
 import json
 import re
 _SECTIONS = ('identity', 'concerns', 'misconceptions', 'causes', 'methods')
@@ -20,6 +22,8 @@ class ClaimGraph:
 	# @used-by :func:`agent_tools.claims.evidence_contract_issues()`
 	# @used-by :meth:`Df.Harness.Analysis.EvidenceAuditor.EvidenceAuditor.issues()`
 	# @used-by :meth:`Df.Harness.Analysis.Validator.Validator.issues()`
+	# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_01_rehash_topological_multi_hop_intra_section_and_diamond()`
+	# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_02_rehash_preserves_cycles_and_unknown_deps_for_validator()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_remaining_edge_paths()`
@@ -48,6 +52,19 @@ class ClaimGraph:
 	# @used-by :meth:`ClaimGraph.__visit_cycle()`
 	def __add(self, code: str, field: str, message: str, claim=None) -> None:
 		self.issues.append(Diagnostics().problem(code, field, message, claim_id=claim.get('id') if claim else None))
+	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
+	# @used-by :meth:`ClaimGraph.__topo_rehash_claims()`
+	@staticmethod
+	def __build_dep_graph(claims: dict[str, dict]) -> tuple[dict[str, set[str]], dict[str, int]]:
+		dependents: dict[str, set[str]] = {cid: set() for cid in claims}
+		in_deg: dict[str, int] = {}
+		for cid, claim in claims.items():
+			known = ClaimGraph.__known_dep_ids(claim, claims)
+			in_deg[cid] = len(known)
+			for dep_id in known:
+				dependents[dep_id].add(cid)
+		return (dependents, in_deg)
+	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
 	# @used-by :meth:`ClaimGraph.__check_deps_and_caps()`
 	def __check_one_dep(self, field: str, claim: dict, dep, dep_ids: set[str]) -> None:
 		if isinstance(dep, dict) and isinstance(dep.get('claim_id'), str) and dep['claim_id'].strip():
@@ -56,10 +73,7 @@ class ClaimGraph:
 			if None is target:
 				self.__add('claim.reference', field + '/derived_from', 'Unknown dependency: ' + dep['claim_id'], claim)
 			else:
-				try:
-					target_hash = hashlib.sha256(json.dumps(target[2], ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
-				except (TypeError, ValueError):
-					target_hash = None
+				target_hash = self.__claim_sha256(target[2])
 				if dep.get('sha256') != target_hash:
 					self.__add('claim.stale_dependency', field + '/derived_from', 'Dependency changed; reassess the dependent claim and record its new revision', claim)
 				elif 'stale' == target[2].get('verification_status') and 'stale' != claim.get('verification_status'):
@@ -95,6 +109,16 @@ class ClaimGraph:
 			target = self.index.get(cid) if isinstance(cid, str) and cid.strip() else None
 			if target and 'verified' != target.get('verification_status'):
 				self.__add('claim.unverified_premise', field + '/derived_from', 'A verified conclusion cannot rely on an incomplete or hypothetical premise', claim)
+	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
+	# @used-by :meth:`ClaimGraph.__check_one_dep()`
+	# @used-by :meth:`ClaimGraph.__rehash_claim_deps()`
+	@staticmethod
+	def __claim_sha256(claim: dict) -> str | None:
+		try:
+			r: str | None = hashlib.sha256(json.dumps(claim, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
+		except (TypeError, ValueError):
+			r = None
+		return r
 	# @used-by :meth:`ClaimGraph.__verify_claim_evidence()`
 	def __has_http_dns_error(self) -> bool:
 		if None is self.http_dns_error_cached:
@@ -112,6 +136,18 @@ class ClaimGraph:
 							pass
 			self.http_dns_error_cached = found
 		return bool(self.http_dns_error_cached)
+	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
+	# @used-by :meth:`ClaimGraph.rehash_derived_dependencies()`
+	@staticmethod
+	def __index_claims(value: dict) -> dict[str, dict]:
+		claims: dict[str, dict] = {}
+		for sec in ('facts', 'claims', *_SECTIONS):
+			items = value.get(sec)
+			for claim in items if isinstance(items, list) else ():
+				ident = claim.get('id') if isinstance(claim, dict) else None
+				if isinstance(ident, str) and ident.strip() and ident not in claims:
+					claims[ident] = claim
+		return claims
 	# @used-by :meth:`ClaimGraph.__verify_claim_evidence()`
 	def __inherited(self, ident: str, active: set[str] | None=None) -> tuple[set[str], set[str], list[dict]]:
 		act = set() if None is active else active
@@ -133,6 +169,12 @@ class ClaimGraph:
 			if not act:
 				self.inherited_memo[ident] = r
 		return r
+	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
+	# @used-by :meth:`ClaimGraph.__build_dep_graph()`
+	@staticmethod
+	def __known_dep_ids(claim: dict, claims: dict[str, dict]) -> set[str]:
+		deps = claim.get('derived_from')
+		return {dep['claim_id'] for dep in (deps if isinstance(deps, list) else ()) if isinstance(dep, dict) and isinstance(dep.get('claim_id'), str) and dep['claim_id'] in claims}
 	# @used-by :meth:`ClaimGraph.evidence_issues()`
 	def __load_direct_evidence(self) -> None:
 		for field, _, claim in self.locations:
@@ -160,6 +202,31 @@ class ClaimGraph:
 	# @used-by :meth:`ClaimGraph.__init__()`
 	def __locations(self, value: dict) -> list[tuple[str, str, dict]]:
 		return [(f'/{sec}/{num}', sec, claim) for sec in ('facts', 'claims', *_SECTIONS) for num, claim in enumerate(value.get(sec, []) if isinstance(value.get(sec), list) else ()) if isinstance(claim, dict)]
+	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
+	# @used-by :meth:`ClaimGraph.__topo_rehash_claims()`
+	@staticmethod
+	def __rehash_claim_deps(claim: dict, claims: dict[str, dict]) -> None:
+		deps = claim.get('derived_from')
+		for dep in deps if isinstance(deps, list) else ():
+			cid = dep.get('claim_id') if isinstance(dep, dict) else None
+			if isinstance(cid, str) and cid in claims:
+				digest = ClaimGraph.__claim_sha256(claims[cid])
+				if None is not digest:
+					dep['sha256'] = digest
+	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
+	# @used-by :meth:`ClaimGraph.rehash_derived_dependencies()`
+	@staticmethod
+	def __topo_rehash_claims(claims: dict[str, dict]) -> None:
+		dependents, in_deg = ClaimGraph.__build_dep_graph(claims)
+		ready = [cid for cid, deg in in_deg.items() if 0 == deg]
+		heapq.heapify(ready)
+		while ready:
+			cid = heapq.heappop(ready)
+			ClaimGraph.__rehash_claim_deps(claims[cid], claims)
+			for nxt in sorted(dependents[cid]):
+				in_deg[nxt] -= 1
+				if 0 == in_deg[nxt]:
+					heapq.heappush(ready, nxt)
 	# @used-by :meth:`ClaimGraph.evidence_issues()`
 	def __verify_claim_evidence(self, field: str, claim: dict) -> None:
 		caps, obs_urls, obs_metas = self.__inherited(claim['id'])
@@ -209,9 +276,24 @@ class ClaimGraph:
 					self.__verify_claim_evidence(field, claim)
 			r = list(self.issues)
 		return r
+	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
+	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__save_partial()`
+	# @used-by :meth:`Df.Harness.Analysis.Saver.Saver.save()`
+	# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_01_rehash_topological_multi_hop_intra_section_and_diamond()`
+	# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_02_rehash_preserves_cycles_and_unknown_deps_for_validator()`
+	@staticmethod
+	def rehash_derived_dependencies(value: dict) -> dict:
+		if not isinstance(value, dict):
+			r = value
+		else:
+			r = deepcopy(value)
+			ClaimGraph.__topo_rehash_claims(ClaimGraph.__index_claims(r))
+		return r
 	# @used-by :func:`agent_tools.claims.contract_issues()`
 	# @used-by :meth:`ClaimGraph.evidence_issues()`
 	# @used-by :meth:`Df.Harness.Analysis.Validator.Validator.issues()`
+	# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_01_rehash_topological_multi_hop_intra_section_and_diamond()`
+	# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_02_rehash_preserves_cycles_and_unknown_deps_for_validator()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
 	# @used-by :meth:`test_evidence_contract.ClaimGraphValidatorTests.test_claim_graph_validator_memoizes_diamond_dag_and_dns_cache()`
 	def structural_issues(self) -> list[dict]:

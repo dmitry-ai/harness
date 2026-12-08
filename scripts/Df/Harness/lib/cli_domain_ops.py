@@ -174,16 +174,18 @@ def _op_review_disposition(args: Any) -> Any:
 def _op_review_input(args: Any) -> Any:
 	from agent_tools import workflow as flow
 	return flow.review_input(args.project, args.package)
+# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
 # @used-by :mod:`Df.Harness.lib.cli_domain_ops`
 def _op_save_analysis(args: Any) -> Any:
 	from agent_tools.research import inside
 	cand = args.candidate if '-' == str(args.candidate) else inside(args.project, args.candidate)
+	rehash_derived = bool(getattr(args, 'rehash_derived', False))
 	if getattr(args, 'merge', False) or getattr(args, 'partial', False):
 		from agent_tools.analysis_merge import save_merged_analysis
-		r = _load_consumed(args, cand, lambda data: save_merged_analysis(args.project, data, args.expected_sha256, partial=bool(getattr(args, 'partial', False))))
+		r = _load_consumed(args, cand, lambda data: save_merged_analysis(args.project, data, args.expected_sha256, partial=bool(getattr(args, 'partial', False)), rehash_derived=rehash_derived))
 	else:
 		from agent_tools.analysis import save_analysis
-		r = _load_consumed(args, cand, lambda data: save_analysis(args.project, data, args.expected_sha256))
+		r = _load_consumed(args, cand, lambda data: save_analysis(args.project, data, args.expected_sha256, rehash_derived=rehash_derived))
 	if getattr(args, 'promote_domain', False) and (not getattr(args, 'partial', False)):
 		from agent_tools.project_rename import apply_domain_promotion
 		r = apply_domain_promotion(args.project, json.loads(Path(r['target']).read_text(encoding='utf-8-sig')), r)

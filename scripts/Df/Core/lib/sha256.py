@@ -18,7 +18,7 @@ import hashlib
 # @used-by :meth:`Df.Harness.Analysis.Claim.ManifestPrimaryVerifier.ManifestPrimaryVerifier.__check_snapshot()`
 # @used-by :meth:`Df.Harness.Analysis.Claim.ManifestPrimaryVerifier.ManifestPrimaryVerifier.__load_state()`
 # @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__load_base()`
-# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.save()`
+# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__save_partial()`
 # @used-by :meth:`Df.Harness.Analysis.OwnedPublisher.OwnedPublisher.__commit_locked()`
 # @used-by :meth:`Df.Harness.Analysis.OwnedPublisher.OwnedPublisher.__write_new()`
 # @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__extract_legacy()`

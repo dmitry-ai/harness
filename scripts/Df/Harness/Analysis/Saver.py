@@ -1,6 +1,7 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from Df.Core.lib.sha256 import df_sha256
+from Df.Harness.Analysis.ClaimGraph import ClaimGraph
 from Df.Harness.Analysis.EvidenceAuditor import EvidenceAuditor
 from Df.Harness.Analysis.Validator import Validator
 from Df.Harness.Project.IssueValidator import IssueValidator
@@ -8,13 +9,15 @@ from agent_tools.storage import create_bytes, locked, replace_bytes, write_immut
 import json
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class Saver:
+	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
 	# @used-by :func:`agent_tools.analysis.save_analysis()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.save()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
-	def __init__(self, root, candidate, expected_sha256=None) -> None:
+	def __init__(self, root, candidate, expected_sha256=None, *, rehash_derived: bool=False) -> None:
 		self.__root = root
 		self.__candidate = candidate
 		self.__expected_sha256 = expected_sha256
+		self.__rehash_derived = rehash_derived
 	# @used-by :meth:`Saver.__commit_locked()`
 	def __check_expected(self, previous: bytes | None) -> None:
 		if None is not previous and df_sha256(previous) != self.__expected_sha256:
@@ -37,6 +40,7 @@ class Saver:
 			elif previous != payload:
 				replace_bytes(target, payload)
 		return str(target)
+	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
 	# @used-by :func:`agent_tools.analysis.save_analysis()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.save()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
@@ -45,6 +49,8 @@ class Saver:
 		from agent_tools.research import inside
 		pp = project_paths(self.__root, exact_root=True)
 		value = self.__candidate if isinstance(self.__candidate, dict) else json.loads(inside(pp.root, self.__candidate).read_text(encoding='utf-8-sig'))
+		if self.__rehash_derived:
+			value = ClaimGraph.rehash_derived_dependencies(value)
 		IssueValidator(Validator(value).issues()).require_valid()
 		Validator.require_current_contract(value)
 		IssueValidator(EvidenceAuditor(pp.root, value, skip_structural=True).issues()).require_valid()

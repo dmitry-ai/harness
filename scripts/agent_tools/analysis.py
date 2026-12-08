@@ -17,6 +17,9 @@ from .storage import replace_bytes
 # @used-by :meth:`test_analysis_workflow.AnalysisContractTests.test_no_counterevidence_needs_documented_review_and_real_sources()`
 # @used-by :meth:`test_analysis_workflow.AnalysisContractTests.test_source_registry_and_escaped_pointers_resolve()`
 # @used-by :meth:`test_analysis_workflow.ProjectCase.valid_review_analysis()`
+# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_03_save_analysis_rehash_derived_opt_in_and_default_reject()`
+# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_04_save_merged_analysis_rehash_derived_partial_and_full_commit()`
+# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_05_cli_save_analysis_rehash_derived_flag_wiring()`
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_6395_relative_to_5395_is_185357_percent_not_20()`
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_arbitrary_intake_receipt_cannot_promote_own_note_or_attachment()`
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_calculation_requires_sourced_common_units_and_explicit_percent_result()`
@@ -112,10 +115,12 @@ def render_analysis(value):
 # @used-by :mod:`agent_tools.analysis`
 def require_current_contract(value):
 	Validator.require_current_contract(value)
+# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_save_analysis()`
 # @used-by :func:`test_finalized_project_contract._seed_pre_review()`
 # @used-by :func:`test_project_domain_drift._save_and_publish()`
 # @used-by :func:`test_project_rename._seed_project_artifacts()`
+# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_03_save_analysis_rehash_derived_opt_in_and_default_reject()`
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_arbitrary_intake_receipt_cannot_promote_own_note_or_attachment()`
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_html_markup_cannot_hide_a_sign_between_spans()`
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_legacy_is_readable_but_cannot_be_newly_saved_or_published()`
@@ -125,8 +130,8 @@ def require_current_contract(value):
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_v3_save_checks_real_evidence_and_does_not_overwrite_invalid_candidate()`
 # @used-by :meth:`test_resume_exports.ResumeExportTests.test_analysis_commit_requires_current_hash_and_preserves_history()`
 # @used-by :mod:`agent_tools.analysis`
-def save_analysis(root, candidate, expected_sha256=None):
-	return Saver(root, candidate, expected_sha256).save()
+def save_analysis(root, candidate, expected_sha256=None, *, rehash_derived: bool=False):
+	return Saver(root, candidate, expected_sha256, rehash_derived=rehash_derived).save()
 # @used-by :mod:`agent_tools.analysis`
 def source_uri(argument, registry):
 	return Validator.source_uri(argument, registry)

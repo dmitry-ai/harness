@@ -35,7 +35,8 @@ PROJECT_SPECS = {
 	'resume': (('--reason', {'required': True}), ('--request-file', {'type': Path, 'help': 'Exact current user message; kept in service state until final journal'})),
 	'review-disposition': (('--review-id', {'required': True}), ('--finding-id', {'required': True}), ('--status', {'choices': ('resolved', 'rejected'), 'required': True}), ('--basis', {'required': True}), ('--evidence', {'action': 'append', 'required': True}), ('--parent', {'required': True})),
 	'review-input': (('--package', {'required': True}),),
-	'save-analysis': (('--candidate', {'required': True}), ('--expected-sha256', {}), ('--merge', {'action': 'store_true', 'help': 'Deep-merge candidate patch into existing Analysis.json or analysis-draft.json'}), ('--partial', {'action': 'store_true', 'help': 'Validate supplied claims and stage merged draft in \ua616/data/analysis-draft.json without committing Analysis.json'}), ('--promote-domain', {'action': 'store_true', 'help': 'Automatically promote a provisional topic folder to the resolved target domain'})),
+	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
+	'save-analysis': (('--candidate', {'required': True}), ('--expected-sha256', {}), ('--merge', {'action': 'store_true', 'help': 'Deep-merge candidate patch into existing Analysis.json or analysis-draft.json'}), ('--partial', {'action': 'store_true', 'help': 'Validate supplied claims and stage merged draft in \ua616/data/analysis-draft.json without committing Analysis.json'}), ('--promote-domain', {'action': 'store_true', 'help': 'Automatically promote a provisional topic folder to the resolved target domain'}), ('--rehash-derived', {'action': 'store_true', 'help': 'Topologically recompute derived_from claim sha256 digests before validation'})),
 	'source-ref': (('file', {}), ('--part', {'action': 'append', 'default': []})),
 	'sync-attachments': (('--media-descriptions', {'type': Path, 'help': 'Optional JSON mapping attachment filename/sha256/video URL to Markdown transcription/analysis'}), ('--no-fetch-videos', {'action': 'store_true', 'help': 'Skip network fetching for external video transcripts'})),
 	'unadopt-requests': (('--conversation', {}), ('--request-id', {'action': 'append', 'default': [], 'help': 'Specific request ID(s) to unadopt'})),
@@ -58,6 +59,7 @@ def _add_single_operation_parser(sub: Any, command: str, standalone: dict, stage
 		dfh_add_arg_specs(parser, specs)
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`agent_tools.operations.add_parsers()`
+# @used-by :func:`test_claim_graph_rehash_derived._parse_save_analysis_cli()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__add_targeted_subparser()`
 def dfh_add_operation_parsers(sub: Any, *, add_completion_fn=None, settings_fn=None, target_cmd: str | None=None) -> None:
 	selected = (target_cmd,) if None is not target_cmd and target_cmd in COMMANDS else COMMANDS

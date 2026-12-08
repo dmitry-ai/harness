@@ -236,6 +236,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.trace_review._arch_target_repo_roots()`
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__load_base()`
+	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__save_partial()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.save()`
 	# @used-by :meth:`Df.Harness.Analysis.OwnedPublisher.OwnedPublisher.publish()`
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.sync()`
@@ -568,6 +569,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_bounded_foreign_sync`
 	# @used-by :mod:`test_budget_status_scoping`
 	# @used-by :mod:`test_chat_reply_link_issues_m5`
+	# @used-by :mod:`test_claim_graph_rehash_derived`
 	# @used-by :mod:`test_clarification_stop_consent`
 	# @used-by :mod:`test_cleanup_audit`
 	# @used-by :mod:`test_cleanup_integration`

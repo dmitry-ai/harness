@@ -33,6 +33,7 @@ class TemporaryCase(unittest.TestCase):
 	# @used-by :meth:`GitTests.setUp()`
 	# @used-by :meth:`test_agents_loader.AgentsLoaderTests.setUp()`
 	# @used-by :meth:`test_analysis_workflow.ProjectCase.setUp()`
+	# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.setUp()`
 	# @used-by :meth:`test_cleanup.CleanupTests.setUp()`
 	# @used-by :meth:`test_cleanup_audit.CleanupAuditTests.setUp()`
 	# @used-by :meth:`test_cleanup_integration.CleanupIntegrationTests.setUp()`

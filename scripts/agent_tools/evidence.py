@@ -29,6 +29,7 @@ def contains_quote(text, quote, mode='exact'):
 # @used-by :meth:`test_analysis_workflow.AnalysisContractTests.test_quote_from_another_json_field_is_rejected()`
 # @used-by :meth:`test_analysis_workflow.AnalysisContractTests.test_source_registry_and_escaped_pointers_resolve()`
 # @used-by :meth:`test_analysis_workflow.ProjectCase.valid_review_analysis()`
+# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_03_save_analysis_rehash_derived_opt_in_and_default_reject()`
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_6395_relative_to_5395_is_185357_percent_not_20()`
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_agent_site_hypothesis_in_intake_manifest_is_not_primary()`
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_arbitrary_intake_receipt_cannot_promote_own_note_or_attachment()`

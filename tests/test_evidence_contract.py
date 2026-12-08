@@ -10,12 +10,14 @@ from agent_tools.analysis import analysis_issues, render_analysis, save_analysis
 from agent_tools.claims import all_claims, claim_index, claim_digest, contract_issues
 from agent_tools.evidence import evidence_issues
 from agent_tools.research import collect, Response
+# @used-by :func:`test_claim_graph_rehash_derived._derived_claim()`
 # @used-by :func:`v3_analysis()`
 # @used-by :meth:`EvidenceContractTests.price_analysis()`
 # @used-by :meth:`EvidenceContractTests.test_misconception_hypothesis_requires_alternatives_and_discriminating_check()`
 # @used-by :meth:`test_text_workflow.TextClaimRevisionTests.dependent_registry()`
 def claim_metadata(ident, *, knowledge_type='observation', status='verified'):
 	return {'id': ident, 'essence': 'The captured page contains the stated text.', 'assessment_basis': 'Exact saved bytes at this URL; no statement about UI execution.', 'knowledge_type': knowledge_type, 'verification_status': status, 'scope': {'description': 'One captured public page at the recorded time.', 'sample': ['https://example.org/source'], 'limitations': ['One sample; no admin access.']}, 'properties': ['content'], 'materiality': 'routine', 'novelty': 'new', 'category': 'descriptive', 'derived_from': [], 'evidence': [], 'missing_checks': [] if 'verified' == status else ['Run the discriminating browser/admin check.'], 'impact': {'severity': 'unknown', 'basis': 'No business impact measured.', 'evidence_claim_ids': []}}
+# @used-by :func:`test_claim_graph_rehash_derived._build_multi_hop_analysis()`
 # @used-by :meth:`ClaimGraphValidatorTests.test_claim_graph_validator_memoizes_diamond_dag_and_dns_cache()`
 # @used-by :meth:`ClaimGraphValidatorTests.test_collect_claim_closure_and_save_registry_single_structural_pass()`
 # @used-by :meth:`EvidenceContractTests.price_analysis()`
@@ -49,6 +51,8 @@ def claim_metadata(ident, *, knowledge_type='observation', status='verified'):
 # @used-by :meth:`EvidenceContractTests.test_v3_documentation_requires_verified_anchor_or_genuine_no_anchor_section()`
 # @used-by :meth:`EvidenceContractTests.test_v3_save_checks_real_evidence_and_does_not_overwrite_invalid_candidate()`
 # @used-by :meth:`EvidenceContractTests.test_verified_observation_rejects_ungrounded_numbers_in_essence()`
+# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_02_rehash_preserves_cycles_and_unknown_deps_for_validator()`
+# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_04_save_merged_analysis_rehash_derived_partial_and_full_commit()`
 # @used-by :meth:`test_publication_lifecycle.PublicationLifecycleTests.test_explicit_website_is_published_and_reused_without_overwriting_card_or_metadata()`
 # @used-by :meth:`test_publication_lifecycle.PublicationLifecycleTests.test_new_analysis_cannot_finish_with_an_unpublished_website_card()`
 # @used-by :meth:`test_publication_lifecycle.PublicationLifecycleTests.test_website_and_red_flags_have_stable_order_and_preserve_manual_edits()`

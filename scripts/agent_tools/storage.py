@@ -63,7 +63,7 @@ def journal_data_dir_for(eff: Path) -> Path:
 # @used-by :func:`Df.Harness.lib.text_sources.dfh_source_attempt()`
 # @used-by :func:`Df.Harness.lib.text_workflow.dfh_write_candidate_output()`
 # @used-by :func:`agent_tools.completion._completion_ops()`
-# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.save()`
+# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__save_partial()`
 # @used-by :meth:`Df.Harness.Analysis.OwnedPublisher.OwnedPublisher.publish()`
 # @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.sync()`
 # @used-by :meth:`Df.Harness.Analysis.Saver.Saver.__commit_locked()`
@@ -123,7 +123,7 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :func:`agent_tools.cleanup.remove_antigravity()`
 # @used-by :func:`agent_tools.cleanup.restore_antigravity()`
 # @used-by :func:`agent_tools.native_profiles._facade_ops()`
-# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.save()`
+# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__save_partial()`
 # @used-by :meth:`Df.Harness.Analysis.OwnedPublisher.OwnedPublisher.__init__()`
 # @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__write_card()`
 # @used-by :meth:`Df.Harness.Analysis.Saver.Saver.__commit_locked()`

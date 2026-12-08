@@ -82,6 +82,9 @@ def all_claims(value):
 # @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__find_snapshot()`
 # @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__verify_target_artifacts()`
 # @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.claim_snapshot()`
+# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_01_rehash_topological_multi_hop_intra_section_and_diamond()`
+# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_02_rehash_preserves_cycles_and_unknown_deps_for_validator()`
+# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_04_save_merged_analysis_rehash_derived_partial_and_full_commit()`
 # @used-by :meth:`test_evidence_contract.ClaimGraphValidatorTests.test_claim_graph_validator_memoizes_diamond_dag_and_dns_cache()`
 # @used-by :meth:`test_evidence_contract.ClaimGraphValidatorTests.test_collect_claim_closure_and_save_registry_single_structural_pass()`
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.price_analysis()`
@@ -102,6 +105,9 @@ def claim_digest(claim):
 # @used-by :meth:`Df.Harness.Text.ClaimMapValidator.ClaimMapValidator.__load_registry()`
 # @used-by :meth:`Df.Harness.Text.ClaimRegistryStore.ClaimRegistryStore.save()`
 # @used-by :meth:`test_analysis_workflow.ProjectCase.review_package()`
+# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_01_rehash_topological_multi_hop_intra_section_and_diamond()`
+# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_02_rehash_preserves_cycles_and_unknown_deps_for_validator()`
+# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_04_save_merged_analysis_rehash_derived_partial_and_full_commit()`
 # @used-by :meth:`test_evidence_contract.ClaimGraphValidatorTests.test_collect_claim_closure_and_save_registry_single_structural_pass()`
 # @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_claim_index_includes_facts_and_all_five_stages()`
 # @used-by :meth:`test_text_workflow.TextClaimRevisionTests.test_primary_revision_marks_all_transitive_dependents_stale_and_archives_old_bytes()`
