@@ -1,13 +1,16 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
+from Df.Harness.Git.CommitMessagePolicySpecification import CommitMessagePolicySpecification
 # 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
 from Df.Harness.Git.ParentChildCommitSpecification import ParentChildCommitSpecification
-from Df.Harness.lib.shell import dfh_normalize_commit_message, dfh_parse_issue_url
+from Df.Harness.lib.shell import dfh_parse_issue_url
 import json
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class IssueWorkflowVerifier:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_issue_workflow()`
+	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_03_issue_workflow_verifier_gates_urls_and_staged_diff_on_is_issue_tracked()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_issue_workflow_verifier_tracked_evidence()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_worktree_locks_and_issues()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03b_triage_locks_direct_and_child_commits_until_parent_upgraded()`
@@ -80,19 +83,18 @@ class IssueWorkflowVerifier:
 			proj_root = self.__gate.tdd_project_root()
 			for url in urls:
 				self.__verify_single_url(proj_root, repo_slug, url)
+	# 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_issue_workflow()`
+	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_03_issue_workflow_verifier_gates_urls_and_staged_diff_on_is_issue_tracked()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_issue_workflow_verifier_tracked_evidence()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_worktree_locks_and_issues()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03b_triage_locks_direct_and_child_commits_until_parent_upgraded()`
 	# @uses :meth:`Df.Harness.Git.RepoGate.RepoGate.__getattr__()`
 	def verify(self, relative: list[str], message: str | None=None, *, agent_context: bool=True) -> None:
 		if agent_context:
-			stripped_msg = None
-			if None is not message:
-				stripped_msg = dfh_normalize_commit_message(message)
-				if None is dfh_parse_issue_url(stripped_msg):
-					raise ValueError('Commit message for an agent commit must contain only the GitHub Issue URL (https://github.com/<owner>/<repo>/issues/<N>)')
-			from agent_tools.tdd.exemption import verify_staged_issue_urls
-			all_new = verify_staged_issue_urls(self.__gate, relative, stripped_msg, project_root=self.__gate.tdd_project_root())
-			if self.__gate.is_issue_tracked():
+			spec = CommitMessagePolicySpecification(self.__gate)
+			if spec.is_issue_tracked():
+				stripped_msg = spec.verify(message)
+				from agent_tools.tdd.exemption import verify_staged_issue_urls
+				all_new = verify_staged_issue_urls(self.__gate, relative, stripped_msg, project_root=self.__gate.tdd_project_root())
 				self.__verify_tracked_evidence(stripped_msg, all_new)

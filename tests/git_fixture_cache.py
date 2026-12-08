@@ -69,6 +69,7 @@ def clone_template_bare_repo(dest: Path, *, initial_branch: str='main') -> Path:
 	shutil.copytree(tmpl, target, dirs_exist_ok=True)
 	assert (target / 'HEAD').is_file(), f'Template bare HEAD missing in {target}'
 	return target
+# @used-by :func:`test_commit_message_policy_spec._init_repo()`
 # @used-by :func:`test_issue_first_completion._init_github_project()`
 # @used-by :func:`test_runtime_snapshot._seed_harness_git_repo()`
 # @used-by :func:`test_tdd_completion._build_template_project()`

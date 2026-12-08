@@ -192,7 +192,8 @@ class AgentsLoaderTests(TemporaryCase):
 		self.assertEqual(git_gate.commit(code_repo, ['mod.py', 'tests/test_mod.py'], 'https://github.com/dmitry-ai/harness/issues/26', execute=True), ['mod.py', 'tests/test_mod.py'])
 		with self.assertRaisesRegex(ValueError, 'git commit --no-verify/-n is prohibited'):
 			git_shim.prepare_git_invocation(['commit', '--no-verify', '-m', 'https://github.com/dmitry-ai/harness/issues/26'], cwd=code_repo)
-		self.assertEqual(len(git_gate.prohibited_git_write_commands('git commit --no-verify -m "x" && git filter-branch -f')), 3)
+		# 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
+		self.assertEqual(len(git_gate.prohibited_git_write_commands('git commit --no-verify -a -m "x" && git filter-branch -f')), 3)
 		script.write_text('# https://github.com/dmitry-ai/harness/issues/26\nx = 2\n', encoding='utf-8')
 		test_mod.write_text('# https://github.com/dmitry-ai/harness/issues/26\nimport unittest\nclass T(unittest.TestCase):\n\tdef test_x(self):\n\t\tself.assertEqual(1, 1)\n\tdef test_x2(self):\n\t\tself.assertEqual(2, 2)\n', encoding='utf-8')
 		subprocess.run(['git', 'add', 'mod.py', 'tests/test_mod.py'], cwd=code_repo, check=True, capture_output=True)

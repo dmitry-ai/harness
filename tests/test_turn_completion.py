@@ -1657,8 +1657,9 @@ class AntigravityCompletionTests(unittest.TestCase):
 		self.assertTrue(lock_fresh.exists())
 		bare = self.root / 'remote-blobs.git'
 		subprocess.run(['git', 'init', '--bare', str(bare)], check=True, capture_output=True)
-		repo = self.root / 'blob-repo'
-		repo.mkdir(parents=True, exist_ok=True)
+		# 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
+		repo = self.root / 'blob-proj/code'
+		list(map(Path.mkdir, (repo.parent, repo.parent / '_', repo)))
 		subprocess.run(['git', 'init'], cwd=repo, check=True, capture_output=True)
 		subprocess.run(['git', 'config', 'user.email', 'test@example.com'], cwd=repo, check=True, capture_output=True)
 		subprocess.run(['git', 'config', 'user.name', 'Test'], cwd=repo, check=True, capture_output=True)

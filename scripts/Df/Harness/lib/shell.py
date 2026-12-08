@@ -27,17 +27,16 @@ def dfh_extract_comment_issue_urls(text: str) -> set[str]:
 def dfh_extract_issue_urls(text: str) -> list[str]:
 	return dfa_unique_fast(_GITHUB_ISSUE_URL_RE.findall(text or ''))
 # @used-by :func:`agent_tools.shell_audit.normalize_commit_message()`
-# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.verify()`
-# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_commit()`
+# @used-by :meth:`Df.Harness.Git.CommitMessagePolicySpecification.CommitMessagePolicySpecification.is_satisfied_by()`
+# @used-by :meth:`Df.Harness.Git.CommitMessagePolicySpecification.CommitMessagePolicySpecification.verify()`
 # @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
 def dfh_normalize_commit_message(message: str | None) -> str:
 	return '\n'.join((line for line in (message or '').splitlines() if not line.startswith('#'))).strip()
 # @used-by :func:`Df.Harness.lib.issue_turn.dfh_merge_turn_issue_item()`
 # @used-by :func:`agent_tools.shell_audit.parse_issue_url()`
 # @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.validate_problem_mode()`
+# @used-by :meth:`Df.Harness.Git.CommitMessagePolicySpecification.CommitMessagePolicySpecification.is_satisfied_by()`
 # @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_single_url()`
-# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.verify()`
-# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_commit()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__extract_request_refs()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__committed_parent_numbers()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__has_workspace_parent_issue()`

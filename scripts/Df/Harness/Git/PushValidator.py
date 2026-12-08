@@ -3,12 +3,13 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Git.AgentContextDetector import AgentContextDetector
 from Df.Harness.Git.CommitArgsParser import CommitArgsParser
+from Df.Harness.Git.CommitMessagePolicySpecification import CommitMessagePolicySpecification
 from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 from Df.Harness.Git.ShellInspector import ShellInspector
-from Df.Harness.lib.shell import dfh_normalize_commit_message, dfh_parse_issue_url
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class PushValidator:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
+	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_02_push_validator_allows_untracked_and_blocks_tracked_prose()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_push_validator_commit_msg_file_and_specs()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
 	def __init__(self, gate) -> None:
@@ -47,8 +48,8 @@ class PushValidator:
 			if all_flag:
 				raise ValueError('EXEC-5 violation: git commit -a/--all is prohibited for agents; stage and commit only an explicit file list')
 			msg = self.__read_commit_msg(msg, msg_file, cwd)
-			if None is not msg and None is dfh_parse_issue_url(dfh_normalize_commit_message(msg)):
-				raise ValueError('EXEC-5 violation: commit message for an agent commit must contain only the GitHub Issue URL (https://github.com/<owner>/<repo>/issues/<N>)')
+			# 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
+			CommitMessagePolicySpecification(self.__gate).verify(msg, prefix='EXEC-5 violation: ')
 		if (self.__gate.root / '.git').exists():
 			clean = self.__resolve_commit_specs(pathspecs)
 			if clean:
@@ -56,6 +57,7 @@ class PushValidator:
 				if is_agent:
 					self.__gate.verify_agent_staged(clean, message=msg, use_index=not bool(pathspecs))
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
+	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_02_push_validator_allows_untracked_and_blocks_tracked_prose()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_push_validator_commit_msg_file_and_specs()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
 	def validate(self, argv: list[str] | tuple[str, ...], *, subcommand: str | None=None, cwd: Path | None=None, agent_context: bool | None=None) -> None:

@@ -507,6 +507,10 @@ class GitTests(TemporaryCase):
 	@override
 	def setUp(self):
 		super().setUp()
+		# 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
+		(self.root / '_').mkdir()
+		self.root = self.root / 'code'
+		self.root.mkdir()
 		self.git('init', '-q')
 		self.git('config', 'user.name', 'Local Test')
 		self.git('config', 'user.email', 'local-test@example.invalid')
