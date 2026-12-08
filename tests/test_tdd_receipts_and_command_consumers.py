@@ -21,8 +21,8 @@ class TestTddReceiptsAndCommandConsumers(unittest.TestCase):
 		from Df.Harness.Gate.ExternalWriteGate import ExternalWriteGate
 		from Df.Harness.Gate.FailfastGate import FailfastGate
 		from Df.Harness.Gate.JournalWriteGate import JournalWriteGate
+		from Df.Harness.Gate.RecoveryExemptionPolicy import RecoveryExemptionPolicy
 		from Df.Harness.Gate.ServerHygieneGate import ServerHygieneGate
-		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
 		from Df.Harness.Git.CdpBypassAudit import CdpBypassAudit
 		from Df.Harness.lib import trace_review
 		from agent_tools.shell_audit import has_cdp_protocol_target
@@ -35,7 +35,8 @@ class TestTddReceiptsAndCommandConsumers(unittest.TestCase):
 		self.assertEqual([], trace_review._check_isolation_call(Path.cwd(), Path.cwd().parent, 'run_command', {}, 'python -c "import pathlib; txt = pathlib.Path(\'a.py\').read_text(); print(\'Set-Content\' in txt, \'write_text\' in txt)"'))
 		self.assertTrue(trace_review._check_isolation_call(Path.cwd(), Path.cwd().parent, 'run_command', {}, 'Set-Content out.txt "hi"'))
 		self.assertTrue(trace_review._check_isolation_call(Path.cwd(), Path.cwd().parent, 'run_command', {}, 'python -c "import pathlib; pathlib.Path(\'out.txt\').write_text(\'x\')"'))
-		self.assertTrue(TurnBudgetPreToolGate.is_recovery_exempt('run_command', {'CommandLine': 'python -X lazy_imports=all scripts/harness.py answer-prepare .'}))
+		# 2026-12-09 "Retire TurnBudgetPreToolGate and record post-allow telemetry via TurnTelemetryRecorder": https://github.com/dmitry-ai/harness/issues/642
+		self.assertTrue(RecoveryExemptionPolicy.is_recovery_exempt('run_command', {'CommandLine': 'python -X lazy_imports=all scripts/harness.py answer-prepare .'}))
 		self.assertIsNotNone(ExternalWriteGate().check('run_command', {'CommandLine': 'gh issue create --title x'}))
 		self.assertIsNotNone(JournalWriteGate().check('run_command', {'CommandLine': 'python -X utf8 scripts/record_step.py'}))
 		self.assertIsNone(JournalWriteGate().check('run_command', {'CommandLine': 'git rm scripts/record_step.py'}))

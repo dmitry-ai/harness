@@ -59,7 +59,6 @@ class WorkspaceContextFacade:
 	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fallback()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_tracked_context()`
-	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_tracked_context()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_tracked_context()`
 	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_01_resolve_pre_invocation_and_hook_context_agree_on_nested_and_file_uri()`
 	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_02_multi_instance_terminate_fast_path_and_startup_budget()`

@@ -33,7 +33,6 @@ def discover_pre_tool_gates(*, tool_name: str | None=None, extra_dirs: list[Path
 # @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_productive_overnight_run_and_progress_resets_denial_streak()`
 # @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_read_only_untracked_and_child_conversations_skip_with_zero_files()`
 # @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_recovery_operations_pass_through_when_tripped_without_resetting_stall()`
-# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_code_autonomy_and_client_blocking()`
 # @used-by :meth:`test_worktree_cleanup_guard.WorktreeCleanupGuardTests.test_pre_tool_use_blocks_raw_git_worktree_remove()`
 # @used-by :meth:`test_worktree_cleanup_guard.WorktreeCleanupGuardTests.test_pre_tool_use_blocks_silent_shell_deletion_of_managed_worktrees()`
 # @used-by :meth:`test_worktree_isolation_gate.WorktreeIsolationGateTests.test_harness_main_blocks_write_and_edit_while_linked_worktree_allows()`

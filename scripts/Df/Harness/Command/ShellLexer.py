@@ -20,7 +20,6 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__normalize_test_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.RecoveryExemptionPolicy.RecoveryExemptionPolicy.is_recovery_command()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__evaluate_answer_cmd()`
-	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__is_recovery_command()`
 	# @used-by :meth:`Df.Harness.Git.ShellSegmenter.ShellSegmenter.split()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__auto_node_spec()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__embedded_targets()`
@@ -289,7 +288,6 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__normalize_test_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.RecoveryExemptionPolicy.RecoveryExemptionPolicy.is_recovery_command()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__evaluate_answer_cmd()`
-	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__is_recovery_command()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__auto_node_spec()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__embedded_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.extract_cmd_paths()`

@@ -221,7 +221,7 @@ class IssueFirstPreToolEvaluator:
 			r = (events, requests)
 		return r
 	# @used-by :func:`agent_tools.issue_first_gate.resolve_issue_first_target()`
-	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__classify_write_target()`
+	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__classify_write_target()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_pending_targets()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_write_target()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.build_code_write_event()`

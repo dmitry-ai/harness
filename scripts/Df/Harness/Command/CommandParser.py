@@ -150,7 +150,6 @@ class CommandParser:
 			resolver.consume_assignment(seg)
 		return {'env': dict(resolver.env_vars), 'local': dict(resolver.local_vars)}
 	# @used-by :meth:`Df.Harness.Gate.RecoveryExemptionPolicy.RecoveryExemptionPolicy.is_recovery_command()`
-	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__is_recovery_command()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_facade_helpers_cover_watchdog_masking_and_recovery()`
 	@classmethod
 	def is_clean_harness_recovery(cls, command: str) -> bool:
@@ -243,7 +242,6 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.missing_timeout_guard()`
 	# @used-by :meth:`Df.Harness.Gate.RecoveryExemptionPolicy.RecoveryExemptionPolicy.is_recovery_command()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__evaluate_answer_cmd()`
-	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__is_recovery_command()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_cpython_cli_fsm_matches_live_interpreter()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_cpython_script_and_double_dash_parsing()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_facade_helpers_cover_watchdog_masking_and_recovery()`

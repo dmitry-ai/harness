@@ -124,7 +124,7 @@ class StallCircuitBreakerTests(unittest.TestCase):
 		self.assertIn('STALL-CIRCUIT-GATE', names)
 		self.assertLess(names.index('STALL-CIRCUIT-GATE'), names.index('RULES-BUDGET-GATE'))
 		self.assertLess(names.index('STALL-CIRCUIT-GATE'), names.index('ARCH-AUDIT-GATE'))
-		self.assertLess(names.index('STALL-CIRCUIT-GATE'), names.index('EXEC-4-TURN-BUDGET-GATE'))
+		self.assertNotIn('EXEC-4-TURN-BUDGET-GATE', names)
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
 			seeded = _seed_tracked_turn(base, 'stall-repo', turn_key='tripkey1')
@@ -273,10 +273,11 @@ class StallCircuitBreakerTests(unittest.TestCase):
 				self.assertEqual('deny', MarkdownSlopGate(bad_md).run()['decision'])
 				self.assertEqual(idx, json.loads(md_stall.read_text(encoding='utf-8'))['consecutive_denials'])
 			self.assertIn('STALL-CIRCUIT-GATE', RulesServerGate(bad_md).run()['reason'])
+	# 2026-12-09 "Retire TurnBudgetPreToolGate and record post-allow telemetry via TurnTelemetryRecorder": https://github.com/dmitry-ai/harness/issues/642
 	# @used-by :mod:`unittest`
 	def test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path(self) -> None:
+		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 		from Df.Harness.Gate.StallCircuitState import StallCircuitState
-		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
 		from Df.Harness.Hook.MarkdownSlopGate import MarkdownSlopGate
 		from Df.Harness.Hook.RulesServerGate import RulesServerGate
 		from unittest.mock import patch
@@ -294,9 +295,9 @@ class StallCircuitBreakerTests(unittest.TestCase):
 			self.assertIn('STALL-CIRCUIT-GATE', RulesServerGate(dual_md).run()['reason'])
 			s2 = _seed_tracked_turn(base, 'ctx-share', turn_key='ctxtk1')
 			calls: list[int] = []
-			orig = TurnBudgetPreToolGate._TurnBudgetPreToolGate__resolve_tracked_context
+			orig = ActiveTurnPointer._ActiveTurnPointer__resolve_fallback
 			ok_pay = {**s2['payload'], 'toolCall': {'name': 'run_command', 'args': {'CommandLine': 'python --version'}}}
-			with patch.object(TurnBudgetPreToolGate, '_TurnBudgetPreToolGate__resolve_tracked_context', lambda s, p: (calls.append(1) or orig(s, p))):
+			with patch.object(ActiveTurnPointer, '_ActiveTurnPointer__resolve_fallback', classmethod(lambda cls, *a, **kw: (calls.append(1) or orig(*a, **kw)))):
 				self.assertEqual('allow', RulesServerGate(ok_pay).run()['decision'])
 			self.assertEqual(1, len(calls))
 			st = StallCircuitState(s2['turns_dir'], 'ctxtk1', s2['cid'])

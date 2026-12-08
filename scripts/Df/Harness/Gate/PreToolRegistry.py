@@ -35,8 +35,7 @@ class PreToolRegistry:
 		'stall_circuit': frozenset({'write_file', 'edit_file', 'run_command', 'invoke_subagent'}),
 		'subprocess_hygiene': frozenset({'write_file', 'edit_file'}),
 		'tdd': frozenset({'run_command', 'write_file', 'edit_file'}),
-		# 2026-12-02 "Implement TurnBudgetPreToolGate with TurnBudgetCounter and code-workspace ceilings": https://github.com/dmitry-ai/harness/issues/521
-		'turn_budget': frozenset({'write_file', 'edit_file', 'run_command', 'invoke_subagent'}),
+		# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 		'worktree_isolation': frozenset({'write_file', 'edit_file', 'run_command'}),
 		'xref': frozenset({'write_file', 'edit_file'}),
 	}
@@ -112,7 +111,6 @@ class PreToolRegistry:
 	# @uses :func:`agent_tools.gates.stall_circuit.check()`
 	# @uses :func:`agent_tools.gates.subprocess_hygiene.check()`
 	# @uses :func:`agent_tools.gates.tdd.check()`
-	# @uses :func:`agent_tools.gates.turn_budget.check()`
 	# @uses :func:`agent_tools.gates.worktree_isolation.check()`
 	# @uses :func:`agent_tools.gates.xref.check()`
 	def __load_builtin_entry(self, mod_name: str) -> dict | None:
@@ -222,6 +220,7 @@ class PreToolRegistry:
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_01_arch_thrash_gate_is_deregistered_and_modules_deleted()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_gate_registry_repo_tag_and_rules_auditor()`
 	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_04_registry_priority_and_non_waivable_policy_under_lite_lease()`
+	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_01_turn_budget_gate_physically_deleted_and_deregistered()`
 	@staticmethod
 	def discover(*, tool_name: str | None=None, extra_dirs: list[Path] | tuple[Path, ...] | None=None, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> list[dict]:
 		reg = PreToolRegistry(pkg_name=pkg_name, pkg_dir=pkg_dir)
@@ -245,7 +244,7 @@ class PreToolRegistry:
 		if not ('agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and isinstance(payload, dict) and payload):
 			r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)
 		else:
-			from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
-			with TurnBudgetPreToolGate.scoped_turn_context():
+			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+			with ActiveTurnPointer.scoped_turn_context():
 				r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)
 		return r

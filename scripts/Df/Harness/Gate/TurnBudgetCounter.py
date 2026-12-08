@@ -10,8 +10,8 @@ import json
 import re
 _SAFE_KEY_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 class TurnBudgetCounter:
-	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.check()`
-	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.record_allowed_write_telemetry()`
+	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_step_telemetry()`
+	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_write_telemetry()`
 	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_03_turn_budget_counter_atomic_sidecar_preserves_telemetry()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_turn_budget_counter_o1_persistence_and_trace_event_cache_checkpoints()`
 	def __init__(self, root: str | Path, turns_dir: Path, turn_key: str, conversation_id: str, *, transcript_path: Path | None=None, turn_id: str | None=None) -> None:
@@ -87,7 +87,7 @@ class TurnBudgetCounter:
 	def build_turn_dict(self, tool_step_count: int, *, checkpoint_steps: Sequence[int] | None=None, rows: Sequence[Mapping[str, Any]] | None=None, touched_files: Sequence[str]=()) -> dict[str, Any]:
 		cps = list(checkpoint_steps) if None is not checkpoint_steps else self.__checkpoint_steps(rows)
 		return {'compaction': {'checkpoint_steps': cps}, 'delegation': {'tool_step_count': int(tool_step_count)}, 'touched_files': list(touched_files), 'turn_id': self.__turn_id or self.__turn_key}
-	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_step_telemetry()`
 	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_03_turn_budget_counter_atomic_sidecar_preserves_telemetry()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_turn_budget_counter_o1_persistence_and_trace_event_cache_checkpoints()`
 	def increment(self, *, count_step: bool=True, rows: Sequence[Mapping[str, Any]] | None=None, touched_files: Sequence[str]=()) -> dict[str, Any]:
@@ -103,7 +103,7 @@ class TurnBudgetCounter:
 			count = raw if isinstance(raw, int) and (not isinstance(raw, bool)) and 0 <= raw else 0
 		return self.build_turn_dict(count, rows=rows, touched_files=touched_files)
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
-	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.record_allowed_write_telemetry()`
+	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_write_telemetry()`
 	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_03_turn_budget_counter_atomic_sidecar_preserves_telemetry()`
 	def record_write_telemetry(self, rel_path: str, *, is_production: bool, is_tracked: bool) -> dict[str, Any]:
 		norm = str(rel_path or '').strip().replace('\\', '/')

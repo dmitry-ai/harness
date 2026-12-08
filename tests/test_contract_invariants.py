@@ -197,9 +197,10 @@ def _seed_topology_workspace(base: Path, topology: str) -> tuple[Path, Path, boo
 		ws.mkdir(parents=True)
 	return (ws.resolve(), expected.resolve(), expect_tracked, proj_dir)
 # @used-by :func:`_run_roundtrip_topology_case()`
+# 2026-12-09 "Retire TurnBudgetPreToolGate and record post-allow telemetry via TurnTelemetryRecorder": https://github.com/dmitry-ai/harness/issues/642
 def _assert_all_hooks_agree(case: unittest.TestCase, ws: Path, expected: Path, expect_tracked: bool, backend: Path, tx: Path, topology: str) -> None:
+	from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 	from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-	from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
 	from Df.Harness.Hook.PreInvocationGate import PreInvocationGate
 	from Df.Harness.Hook.StopGate import StopGate
 	from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
@@ -208,7 +209,7 @@ def _assert_all_hooks_agree(case: unittest.TestCase, ws: Path, expected: Path, e
 	err_out, pre_ctx = WorkspaceContextFacade.resolve_pre_invocation(pay, backend_override=backend)
 	stop_ctx = WorkspaceContextFacade.resolve_hook_context(_stop_payload(ws, tx), backend_override=backend)
 	pol_bind = GateEnforcementPolicy.resolve_pre_tool_turn_binding(pay, backend_override=backend)
-	bud_bind = TurnBudgetPreToolGate.resolve_turn_context(pay, backend_override=backend)
+	bud_bind = ActiveTurnPointer.resolve_turn_context(pay, backend_override=backend)
 	if expect_tracked:
 		case.assertIsNone(err_out, topology)
 		case.assertIsNotNone(pre_ctx, topology)

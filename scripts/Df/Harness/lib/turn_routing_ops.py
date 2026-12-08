@@ -102,7 +102,6 @@ def dfh_read_optional_transcript_rows(brain_dir: Path, conversation_id: str, t_p
 # @used-by :meth:`Df.Harness.Completion.TurnRouter.TurnRouter.run()`
 # @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_routed_fallback()`
 # @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`
-# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_routed_state()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__sync_handed_off_pointer()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__find_reply_path()`
 def dfh_resolve_active_turn_state(t_dir: Path, session_id: str, last_user_step: int, *, rows: list[dict] | None=None, user_text: str | None=None) -> dict | None:
@@ -113,7 +112,6 @@ def dfh_resolve_active_turn_state(t_dir: Path, session_id: str, last_user_step: 
 # @used-by :meth:`Df.Harness.Completion.TurnRouter.TurnRouter.run()`
 # @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_routed_fallback()`
 # @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`
-# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_routed_state()`
 def dfh_resolve_handoff_target_root(t_dir: Path, session_id: str, last_user_step: int, *, brain_dir: Path | None=None, conversations_dir: Path | None=None, t_path: Path | None=None, rows: list[dict] | None=None, user_text: str | None=None) -> Path | None:
 	eff_rows = rows if None is not rows else (dfh_read_optional_transcript_rows(brain_dir, session_id, t_path=t_path) if None is not brain_dir else [])
 	eff_text = user_text if None is not user_text else _extract_user_text(eff_rows, last_user_step, conversations_dir, session_id)

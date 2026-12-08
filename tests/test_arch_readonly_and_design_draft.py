@@ -116,12 +116,13 @@ class ArchReadOnlyAndDesignDraftTests(unittest.TestCase):
 			self.assertEqual(1, res['repos']['o/r']['production_write_count'])
 			self.assertEqual(2, res['repos']['o/r']['code_write_count'])
 	# @used-by :mod:`unittest`
+	# 2026-12-09 "Retire TurnBudgetPreToolGate and record post-allow telemetry via TurnTelemetryRecorder": https://github.com/dmitry-ai/harness/issues/642
 	def test_06_rules_server_gate_does_not_record_telemetry_on_denied_call(self) -> None:
-		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
+		from Df.Harness.Gate.TurnTelemetryRecorder import TurnTelemetryRecorder
 		from Df.Harness.Hook.RulesServerGate import RulesServerGate
 		calls: list[str] = []
 		payload = {'toolCall': {'name': 'write_file', 'args': {'Path': 'docs/bad.md', 'Content': '# x'}}, 'cwd': str(_REPO)}
-		with patch.object(TurnBudgetPreToolGate, 'record_allowed_write_telemetry', side_effect=lambda *a, **kw: calls.append('recorded')):
+		with patch.object(TurnTelemetryRecorder, 'record_allowed_write_telemetry', side_effect=lambda *a, **kw: calls.append('recorded')):
 			with patch('agent_tools.gates.run_pre_tool_gates', return_value={'decision': 'allow'}):
 				with patch.object(RulesServerGate, '_RulesServerGate__apply_markdown_slop', return_value={'decision': 'deny', 'reason': 'MARKDOWN_SLOP'}):
 					dec = RulesServerGate(payload).run()
@@ -130,14 +131,14 @@ class ArchReadOnlyAndDesignDraftTests(unittest.TestCase):
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :mod:`unittest`
 	def test_07_write_telemetry_skips_scratch_meta_and_classifies_worktree_code(self) -> None:
-		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
+		from Df.Harness.Gate.TurnTelemetryRecorder import TurnTelemetryRecorder
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			scratch_f = root / '\ua616/data/scratch/answer-deadbeef.md'
 			wt_py = root / '\ua616/data/worktrees/demo/scripts/a.py'
-			self.assertEqual([], TurnBudgetPreToolGate._TurnBudgetPreToolGate__collect_write_targets('write_file', {'Path': str(scratch_f), 'Content': 'hi'}, root))
-			self.assertEqual([(wt_py, 'x = 1')], TurnBudgetPreToolGate._TurnBudgetPreToolGate__collect_write_targets('write_file', {'Path': str(wt_py), 'Content': 'x = 1'}, root))
-			is_prod, is_tracked, _ = TurnBudgetPreToolGate._TurnBudgetPreToolGate__classify_write_target(wt_py, 'x = 1', root)
+			self.assertEqual([], TurnTelemetryRecorder._TurnTelemetryRecorder__collect_write_targets('write_file', {'Path': str(scratch_f), 'Content': 'hi'}, root))
+			self.assertEqual([(wt_py, 'x = 1')], TurnTelemetryRecorder._TurnTelemetryRecorder__collect_write_targets('write_file', {'Path': str(wt_py), 'Content': 'x = 1'}, root))
+			is_prod, is_tracked, _ = TurnTelemetryRecorder._TurnTelemetryRecorder__classify_write_target(wt_py, 'x = 1', root)
 			self.assertTrue(is_prod)
 			self.assertFalse(is_tracked)
 if '__main__' == __name__:

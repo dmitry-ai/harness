@@ -16,8 +16,9 @@ class GateEnforcementPolicy:
 	})
 	DEFERRABLE_HOOK_GATES = frozenset({'markdown_slop'})
 	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
+	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 	DEFERRABLE_PRE_TOOL_MODULES = frozenset({
-		'arch_audit', 'bulk_source_read', 'code_size', 'code_style', 'issue_comment', 'issue_first', 'rules_budget', 'stall_circuit', 'tdd', 'turn_budget', 'xref',
+		'arch_audit', 'bulk_source_read', 'code_size', 'code_style', 'issue_comment', 'issue_first', 'rules_budget', 'stall_circuit', 'tdd', 'xref',
 	})
 	NON_WAIVABLE_ANSWER_GATES = frozenset({
 		'blocked_report', 'factual_kb_note', 'journal_admission', 'language_and_stub', 'prepared', 'review_authorize', 'scatter_banner', 'turn_unchanged', 'workflow', 'workflow_adoption',

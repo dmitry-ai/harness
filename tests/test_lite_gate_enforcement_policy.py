@@ -116,7 +116,8 @@ class LiteGateEnforcementPolicyTests(unittest.TestCase):
 		for nw_m in ('ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subprocess_hygiene', 'worktree_isolation', '_harness_gate_ext_custom', '', None):
 			self.assertFalse(GateEnforcementPolicy.can_defer_pre_tool_module(nw_m), nw_m)
 		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
-		for df_m in ('arch_audit', 'bulk_source_read', 'code_size', 'code_style', 'issue_comment', 'issue_first', 'rules_budget', 'stall_circuit', 'tdd', 'turn_budget', 'xref'):
+		# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
+		for df_m in ('arch_audit', 'bulk_source_read', 'code_size', 'code_style', 'issue_comment', 'issue_first', 'rules_budget', 'stall_circuit', 'tdd', 'xref'):
 			self.assertTrue(GateEnforcementPolicy.can_defer_pre_tool_module(df_m), df_m)
 		with tempfile.TemporaryDirectory() as td:
 			turns_dir = Path(td).resolve() / '\ua616/data/turns'
@@ -482,7 +483,7 @@ class LiteGateEnforcementPolicyTests(unittest.TestCase):
 				for _ in range(StallCircuitState.MAX_CONSECUTIVE_IDENTICAL_DENIALS):
 					StallCircuitState(t_dir, 'tk-r1', CID_A).record_denial('DEMO-GATE', 'same denial')
 				ff_pl = {**pl, 'toolCall': {'name': 'run_command', 'args': {'CommandLine': 'pytest tests/x.py', 'WaitMsBeforeAsync': 500}}}
-				with patch('Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.resolve_turn_context', return_value={'canon_root': proj, 'log_file': tx, 'rows': [], 'session_id': CID_A, 'turn_id': 't1', 'turn_key': 'tk-r1', 'turns_dir': t_dir}), patch('agent_tools.failfast_gate.evaluate_pre_tool_use_test_failfast', return_value=('failfast deny', None)):
+				with patch('Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.resolve_turn_context', return_value={'canon_root': proj, 'log_file': tx, 'rows': [], 'session_id': CID_A, 'turn_id': 't1', 'turn_key': 'tk-r1', 'turns_dir': t_dir}), patch('agent_tools.failfast_gate.evaluate_pre_tool_use_test_failfast', return_value=('failfast deny', None)):
 					self.assertEqual('deny', RulesServerGate(ff_pl).run()['decision'])
 				self.assertEqual([], LiteOverrideStore.load_lease(t_dir, 'tk-r1')['deferred_gates'])
 				md_pl = {**pl, 'toolCall': {'name': 'write_file', 'args': {'Path': str(proj / 'note.md'), 'Content': '| a | b |\n| --- | --- |\n| 1 | 2 |\n'}}}
@@ -508,7 +509,7 @@ class LiteGateEnforcementPolicyTests(unittest.TestCase):
 			resolved = GateEnforcementPolicy.resolve_pre_tool_lease(pl, backend_override=backend)
 			md_pl = {**pl, 'toolCall': {'name': 'write_file', 'args': {'Path': str(proj / 'note.md'), 'Content': '| a | b |\n| --- | --- |\n| 1 | 2 |\n'}}}
 			binding = {'canon_root': proj, 'log_file': tx, 'rows': [], 'session_id': CID_A, 'turn_id': 't1', 'turn_key': 'tk-fl', 'turns_dir': t_dir}
-			with patch.object(GateEnforcementPolicy, 'resolve_pre_tool_lease', return_value=resolved), patch('Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.resolve_turn_context', return_value=binding):
+			with patch.object(GateEnforcementPolicy, 'resolve_pre_tool_lease', return_value=resolved), patch('Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.resolve_turn_context', return_value=binding):
 				self.assertEqual('allow', RulesServerGate(md_pl).run()['decision'])
 			self.assertEqual({'stall_circuit', 'markdown_slop'}, set(LiteOverrideStore.load_lease(t_dir, 'tk-fl')['deferred_gates']))
 if '__main__' == __name__:

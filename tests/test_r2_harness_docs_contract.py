@@ -66,7 +66,8 @@ class R2HarnessDocsContractTests(unittest.TestCase):
 		for cmd in sorted(ARCH_COMMANDS):
 			self.assertIn(cmd, readme_txt, f'Registered ARCH command {cmd!r} missing from scripts/README-agent-tools.md')
 		reg_txt = self.__assert_clean_doc('scripts/docs/plugin-registries.md')
-		for tok in ('WorktreeAuditPolicy', 'EPISTEMIC-CONVERGENCE-GATE', 'EXEC-4-TURN-BUDGET-GATE', 'code_size_ops', 'hook_budget_ops'):
+		# 2026-12-09 "Retire TurnBudgetPreToolGate and record post-allow telemetry via TurnTelemetryRecorder": https://github.com/dmitry-ai/harness/issues/642
+		for tok in ('WorktreeAuditPolicy', 'EPISTEMIC-CONVERGENCE-GATE', 'TurnTelemetryRecorder', 'code_size_ops', 'hook_budget_ops'):
 			self.assertIn(tok, reg_txt, f'Missing {tok!r} in scripts/docs/plugin-registries.md')
 		wt_txt = self.__assert_clean_doc('scripts/docs/worktrees-and-testing.md')
 		for tok in ('WorktreeAuditPolicy', 'unified_design', '<= 8'):

@@ -13,6 +13,8 @@ class RulesServerGate:
 	# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
+	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_code_autonomy_and_client_blocking()`
+	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_02_rules_server_gate_records_telemetry_only_on_allow_never_on_deny()`
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
 	# @used-by :meth:`RulesServerGate.run()`
@@ -46,11 +48,12 @@ class RulesServerGate:
 			from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 			GateEnforcementPolicy.flush_deferred_pre_tools(pending_deferrals)
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 	# @used-by :meth:`RulesServerGate.run()`
-	def __flush_write_telemetry(self, name: str, args: dict, decision: dict) -> None:
-		if 'allow' == decision.get('decision') and name in ('edit_file', 'run_command', 'write_file'):
-			from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
-			TurnBudgetPreToolGate.record_allowed_write_telemetry(name, args, self.__payload)
+	def __flush_telemetry(self, name: str, args: dict, decision: dict) -> None:
+		if 'allow' == decision.get('decision') and name in ('edit_file', 'invoke_subagent', 'run_command', 'write_file'):
+			from Df.Harness.Gate.TurnTelemetryRecorder import TurnTelemetryRecorder
+			TurnTelemetryRecorder.record_allowed_telemetry(name, args, self.__payload)
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
@@ -64,6 +67,8 @@ class RulesServerGate:
 	# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
+	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_code_autonomy_and_client_blocking()`
+	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_02_rules_server_gate_records_telemetry_only_on_allow_never_on_deny()`
 	def run(self) -> dict:
 		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 		from agent_tools.gates import run_pre_tool_gates
@@ -71,16 +76,16 @@ class RulesServerGate:
 		name, args = (tool_call.get('name', ''), tool_call.get('args', {}))
 		pending: dict = {}
 		if name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit']:
+			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 			from Df.Harness.Gate.StallCircuitGate import StallCircuitGate
-			from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
-			with TurnBudgetPreToolGate.scoped_turn_context():
+			with ActiveTurnPointer.scoped_turn_context():
 				dec = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending))
 				r = self.__apply_markdown_slop(name, args, dec, self.__payload, pending)
 				self.__flush_pending_deferrals(r, pending)
-				self.__flush_write_telemetry(name, args, r)
+				self.__flush_telemetry(name, args, r)
 				StallCircuitGate().record_outcome(name, args, self.__payload, r, denied_gate=StallCircuitGate.extract_denied_gate(r.get('reason')), denied_reason=r.get('reason'))
 		else:
 			r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending))
 			self.__flush_pending_deferrals(r, pending)
-			self.__flush_write_telemetry(name, args, r)
+			self.__flush_telemetry(name, args, r)
 		return r
