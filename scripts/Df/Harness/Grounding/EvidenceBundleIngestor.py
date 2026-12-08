@@ -10,8 +10,6 @@ from Df.Harness.lib.research import MAX_BYTES
 from agent_tools.evidence_loader import load_observation_bundle
 import json
 import re
-# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
-_CLAIM_SECTIONS = ('facts', 'claims', 'identity', 'concerns', 'misconceptions', 'causes', 'methods')
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class EvidenceBundleIngestor:
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
@@ -122,6 +120,7 @@ class EvidenceBundleIngestor:
 		else:
 			self.__record_valid_bundle(bundle, is_http=self.__is_http_evidence_path(jfile))
 	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
 	# @used-by :meth:`EvidenceBundleIngestor.ingest()`
 	def __ingest_verified_probe_errors(self, failed: set[str]) -> None:
 		probes = getattr(self.__auditor, 'observed_error_probes', None)
@@ -129,32 +128,17 @@ class EvidenceBundleIngestor:
 		if isinstance(probes, set) and probes and isinstance(target, set):
 			from agent_tools.path_registry import project_paths
 			data = self.__read_json_dict(project_paths(self.__auditor.root, exact_root=True).kb_dir / 'Analysis.json')
-			for claim in self.__iter_verified_probe_claims(data):
-				for ref in claim.get('evidence') or ():
-					nu = self.__verified_probe_ref_url(claim, ref)
-					if nu:
-						target.add(nu)
-						alias = UserUrlPolicy.non_www_alias(nu)
-						if alias and UserUrlPolicy.apex_host(nu) not in failed:
-							target.add(alias)
+			for nu in PrimaryCapabilities.verified_probe_error_urls(self.__auditor.root, data):
+				target.add(nu)
+				alias = UserUrlPolicy.non_www_alias(nu)
+				if alias and UserUrlPolicy.apex_host(nu) not in failed:
+					target.add(alias)
 	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 	# @used-by :meth:`EvidenceBundleIngestor.__ingest_observation_bundle()`
 	@staticmethod
 	def __is_http_evidence_path(jfile: Path) -> bool:
 		parts = [p.lower() for p in jfile.parts]
 		return any(('evidence' == parts[i] and 'http' == parts[i + 1] for i in range(len(parts) - 1)))
-	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
-	# @used-by :meth:`EvidenceBundleIngestor.__ingest_verified_probe_errors()`
-	@staticmethod
-	def __iter_verified_probe_claims(data: dict) -> list[dict]:
-		out: list[dict] = []
-		for sec in _CLAIM_SECTIONS:
-			items = data.get(sec)
-			for claim in items if isinstance(items, list) else ():
-				props = claim.get('properties') if isinstance(claim, dict) else None
-				if isinstance(claim, dict) and 'verified' == claim.get('verification_status') and 'hypothesis' != claim.get('knowledge_type') and (not claim.get('missing_checks')) and isinstance(props, list) and 'probe_error' in props:
-					out.append(claim)
-		return out
 	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
 	# @used-by :meth:`EvidenceBundleIngestor.__ingest_verified_probe_errors()`
 	@staticmethod
@@ -247,18 +231,6 @@ class EvidenceBundleIngestor:
 			self.__auditor.observed_http_urls.add(nu)
 		if tk and hasattr(self.__auditor, 'observed_http_topics'):
 			self.__auditor.observed_http_topics.add(tk)
-	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
-	# @used-by :meth:`EvidenceBundleIngestor.__ingest_verified_probe_errors()`
-	def __verified_probe_ref_url(self, claim: dict, ref) -> str | None:
-		r: str | None = None
-		if isinstance(ref, dict) and 'observation' == ref.get('kind'):
-			try:
-				caps, saved = PrimaryCapabilities(self.__auditor.root, ref, claim_properties=claim.get('properties') or ()).resolve()
-			except (OSError, ValueError, KeyError, IndexError, TypeError, UnicodeError, ImportError):
-				caps, saved = (set(), {})
-			if 'probe_error' in caps and True is saved.get('probe_metadata') and isinstance(ref.get('source'), str):
-				r = self.norm_url(ref['source'])
-		return r
 	# @used-by :func:`agent_tools.response_grounding._discourse_topic_key()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_kb_membership()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_link_observations()`
@@ -294,7 +266,6 @@ class EvidenceBundleIngestor:
 	# @used-by :meth:`EvidenceBundleIngestor.__record_invalid_bundle()`
 	# @used-by :meth:`EvidenceBundleIngestor.__record_topic_entry()`
 	# @used-by :meth:`EvidenceBundleIngestor.__record_valid_bundle()`
-	# @used-by :meth:`EvidenceBundleIngestor.__verified_probe_ref_url()`
 	@staticmethod
 	def norm_url(url: str) -> str:
 		return urldefrag(url.strip())[0].rstrip('/')

@@ -16,6 +16,8 @@ class PromptBiasSpecification:
 	# @used-by :func:`Df.Harness.lib.trace_review.dfh_prompt_bias_issues()`
 	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.check()`
 	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_02_prompt_bias_specification_upwork_and_arch_modes()`
+	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_01_builder_leaf_import_isolation_and_neutral_falsifier_and_standard_prompts()`
+	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_03_package_preparer_emits_prompt_and_input_receipt_exposes_it()`
 	def __init__(self, review_kind: Literal['upwork', 'arch']='upwork') -> None:
 		if review_kind not in PromptBiasSpecification.__VALID_KINDS:
 			raise ValueError(f'Unsupported review_kind: {review_kind!r}')
@@ -66,6 +68,8 @@ class PromptBiasSpecification:
 	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.check()`
 	# @used-by :meth:`PromptBiasSpecification.collect_issues()`
 	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_02_prompt_bias_specification_upwork_and_arch_modes()`
+	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_01_builder_leaf_import_isolation_and_neutral_falsifier_and_standard_prompts()`
+	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_03_package_preparer_emits_prompt_and_input_receipt_exposes_it()`
 	def issues(self, prompt_text: str) -> list[str]:
 		r: list[str] = []
 		if isinstance(prompt_text, str) and prompt_text.strip():

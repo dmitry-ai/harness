@@ -60,8 +60,8 @@ import hashlib
 # @used-by :meth:`Df.Harness.Review.NativeProofVerifier.NativeProofVerifier.verify()`
 # @used-by :meth:`Df.Harness.Review.PackageEnvelopeReader.PackageEnvelopeReader.read_envelope()`
 # @used-by :meth:`Df.Harness.Review.PackageEnvelopeReader.PackageEnvelopeReader.subject_digest()`
+# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__persist_package()`
 # @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__write_candidate()`
-# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.prepare()`
 # @used-by :meth:`Df.Harness.Review.ReportAuthenticator.ReportAuthenticator.__auth_independent()`
 # @used-by :meth:`Df.Harness.Review.ReviewAuthorizer.ReviewAuthorizer.authorize()`
 # @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__load_and_check()`

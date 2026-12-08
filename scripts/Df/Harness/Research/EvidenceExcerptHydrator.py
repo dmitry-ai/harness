@@ -21,7 +21,7 @@ class EvidenceExcerptHydrator:
 	__URL_RE = re.compile(r'https?://[^\s<>\]\)"\']+', re.I)
 	__WORKSPACE_GITHUB_SEGMENTS = frozenset({'commit', 'compare', 'issues', 'pull', 'releases'})
 	# @used-by :meth:`EvidenceExcerptHydrator.__select_urls_by_base()`
-	# @used-by :meth:`EvidenceExcerptHydrator.hydrate()`
+	# @used-by :meth:`EvidenceExcerptHydrator.preserve_host_bases()`
 	@staticmethod
 	def __base_and_frag_key(url: str, preserve_host_bases: Collection[str]=()) -> tuple[str, str]:
 		base, frag = urldefrag(url)
@@ -271,7 +271,7 @@ class EvidenceExcerptHydrator:
 		if None is root or (not urls_or_text):
 			r: tuple[list[str], list[dict[str, Any]]] = ([], [])
 		else:
-			preserve = {EvidenceExcerptHydrator.__base_and_frag_key(str(u or ''))[0] for u in (allowed_error_probe_urls or ()) if str(u or '').strip()}
+			preserve = EvidenceExcerptHydrator.preserve_host_bases(allowed_error_probe_urls)
 			ext_urls = EvidenceExcerptHydrator.__resolve_urls(urls_or_text, exclude_slugs=exclude_slugs, max_urls=max_urls, exclude_workspace_github=exclude_workspace_github, preserve_host_bases=preserve)
 			if not ext_urls:
 				r = ([], [])
@@ -282,3 +282,9 @@ class EvidenceExcerptHydrator:
 				else:
 					r = ([], EvidenceExcerptHydrator.__cap_excerpts(qres['observations'], max_urls=max_urls, max_total_bytes=max_total_bytes, max_excerpt_chars=max_excerpt_chars))
 		return r
+	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
+	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__hydrate_evidence_memento()`
+	# @used-by :meth:`EvidenceExcerptHydrator.hydrate()`
+	@staticmethod
+	def preserve_host_bases(urls: Collection[str] | None) -> set[str]:
+		return {EvidenceExcerptHydrator.__base_and_frag_key(str(u or ''))[0] for u in (urls or ()) if str(u or '').strip()}

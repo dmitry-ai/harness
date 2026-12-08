@@ -28,6 +28,7 @@ class ReviewPromptPreToolGate:
 		return [item for item in subs if isinstance(item, dict)] if isinstance(subs, list) else []
 	# @used-by :func:`agent_tools.gates.review_prompt.check()`
 	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_03_pre_tool_gate_classifies_scopes_and_allows_non_review_subagents()`
+	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_01_builder_leaf_import_isolation_and_neutral_falsifier_and_standard_prompts()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		if 'invoke_subagent' == name and isinstance(args, dict):

@@ -301,8 +301,9 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__collect_obs_files()`
 	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.extract_file()`
 	# @used-by :meth:`Df.Harness.Review.DispositionRecorder.DispositionRecorder.record()`
+	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__persist_package()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__write_candidate()`
-	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.prepare()`
+	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__write_reviewer_prompt()`
 	# @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__write_artifacts()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.default_context_config()`
 	# @used-by :meth:`Df.Harness.Workflow.HashCollector.HashCollector.evidence_paths()`
@@ -784,6 +785,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_review_contract_package_and_paths_m6`
 	# @used-by :mod:`test_review_package_state`
 	# @used-by :mod:`test_review_target_claim_and_wait_m5`
+	# @used-by :mod:`test_reviewer_prompt_builder`
 	# @used-by :mod:`test_rules_architecture_m2`
 	# @used-by :mod:`test_rules_audit`
 	# @used-by :mod:`test_rules_progressive_disclosure`

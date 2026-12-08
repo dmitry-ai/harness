@@ -274,7 +274,7 @@ def inside(root, relative):
 # @used-by :meth:`Df.Harness.Review.DispositionRecorder.DispositionRecorder.record()`
 # @used-by :meth:`Df.Harness.Review.MerkleCacheUpdater.MerkleCacheUpdater.update()`
 # @used-by :meth:`Df.Harness.Review.PackageEnvelopeReader.PackageEnvelopeReader.subject_digest()`
-# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.prepare()`
+# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__persist_package()`
 # @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__write_artifacts()`
 # @used-by :meth:`Df.Harness.Workflow.StateUpdater.StateUpdater.update()`
 # @used-by :meth:`test_df_harness_s11_wave2a_facade_exports.DfHarnessS11Wave2aFacadeExportsTests.test_review_facade_reexports_json_data()`

@@ -186,8 +186,9 @@ def replace_bytes(path: Path, data: bytes):
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__save_executor_metadata()`
 # @used-by :meth:`Df.Harness.Review.DispositionRecorder.DispositionRecorder.record()`
+# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__persist_package()`
 # @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__write_candidate()`
-# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.prepare()`
+# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__write_reviewer_prompt()`
 # @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__write_artifacts()`
 # @used-by :meth:`Df.Harness.Text.ReviewPreparer.ReviewPreparer.prepare()`
 # @used-by :meth:`Df.Harness.Text.SourceProber.SourceProber.probe()`

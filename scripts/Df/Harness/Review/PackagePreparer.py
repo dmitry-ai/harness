@@ -4,6 +4,8 @@ from pathlib import Path
 # 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 from urllib.parse import urldefrag
 from Df.Core.lib.sha256 import df_sha256
+# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
+from Df.Harness.Analysis.Claim.PrimaryCapabilities import PrimaryCapabilities
 # 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 from Df.Harness.Research.EvidenceExcerptHydrator import EvidenceExcerptHydrator
 from Df.Harness.Review.BlindPredicateBuilder import BlindPredicateBuilder
@@ -12,6 +14,8 @@ from Df.Harness.Review.MerkleDeltaCalculator import MerkleDeltaCalculator
 from Df.Harness.Review.PackageEnvelopeReader import PackageEnvelopeReader
 from Df.Harness.Review.QuorumEvaluator import QuorumEvaluator
 from Df.Harness.Review.ReportValidator import REVIEW_SCHEMA, SCOPES
+# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
+from Df.Harness.Review.ReviewerPromptBuilder import ReviewerPromptBuilder
 from Df.Harness.Review.ReviewModeResolver import ReviewModeResolver
 from Df.Qa.lib.validation.check_strict import df_is_sne
 from agent_tools.research import json_data
@@ -27,6 +31,9 @@ class PackagePreparer:
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_review_lifecycle_and_validators_extra()`
 	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_04_package_preparer_and_input_receipt_expose_evidence_memento()`
 	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_05_response_only_external_url_hydrated_into_evidence_memento()`
+	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_03_package_preparer_emits_prompt_and_input_receipt_exposes_it()`
+	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_04_package_preparer_hydrates_verified_probe_error_and_blocks_forged_claims()`
+	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_05_apex_probe_error_preserves_live_www_sibling_and_ignores_primary_evidence()`
 	def __init__(self, root, parent_id: str, spec: dict, response: str, *, analysis_fn=None, approved_fn=None) -> None:
 		self.__root = Path(root).resolve()
 		self.__parent_id = parent_id
@@ -67,13 +74,16 @@ class PackagePreparer:
 						bucket.append(quote)
 		return (urls, quotes)
 	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
 	# @used-by :meth:`PackagePreparer.__build_data()`
 	def __hydrate_evidence_memento(self, value: dict) -> list[dict]:
 		urls, per_url_quotes = self.__collect_analysis_evidence(value)
-		for resp_url in EvidenceExcerptHydrator.extract_external_doc_urls(self.__response, max_urls=EvidenceExcerptHydrator.MAX_URLS):
+		allowed_probes = PrimaryCapabilities.verified_probe_error_urls(self.__root, value)
+		preserve = EvidenceExcerptHydrator.preserve_host_bases(allowed_probes)
+		for resp_url in EvidenceExcerptHydrator.extract_external_doc_urls(self.__response, max_urls=EvidenceExcerptHydrator.MAX_URLS, preserve_host_bases=preserve):
 			if resp_url not in urls:
 				urls.append(resp_url)
-		_, excerpts = EvidenceExcerptHydrator.hydrate(self.__root, urls, per_url_quotes=per_url_quotes, max_urls=EvidenceExcerptHydrator.MAX_URLS, max_total_bytes=EvidenceExcerptHydrator.MAX_TOTAL_BYTES, strict=False)
+		_, excerpts = EvidenceExcerptHydrator.hydrate(self.__root, urls, per_url_quotes=per_url_quotes, max_urls=EvidenceExcerptHydrator.MAX_URLS, max_total_bytes=EvidenceExcerptHydrator.MAX_TOTAL_BYTES, strict=False, allowed_error_probe_urls=allowed_probes or None)
 		return excerpts
 	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 	# @used-by :meth:`PackagePreparer.__collect_analysis_evidence()`
@@ -88,6 +98,16 @@ class PackagePreparer:
 						if isinstance(item, dict):
 							out.extend((ref for ref in list(item.get('evidence') or ()) + list(item.get('primary_evidence') or ()) if isinstance(ref, dict)))
 		return out
+	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
+	# @used-by :meth:`PackagePreparer.prepare()`
+	def __persist_package(self, pp, data: dict) -> dict:
+		pkg_bytes = json_data(data)
+		pkg_sha = df_sha256(pkg_bytes)
+		path = pp.evidence_dir / 'Reviews' / (pkg_sha + '-inputs.json')
+		write_immutable_bytes(path, pkg_bytes, diff_error=_DIFF_ERR)
+		pkg_rel = path.relative_to(self.__root).as_posix()
+		prompt_rel = self.__write_reviewer_prompt(pp, pkg_rel, pkg_sha, data)
+		return {'package': pkg_rel, 'package_sha256': pkg_sha, 'reviewer_prompt': prompt_rel, **data}
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`PackagePreparer.prepare()`
 	def __validate_response(self, value: dict) -> None:
@@ -112,10 +132,21 @@ class PackagePreparer:
 		candidate = pp.evidence_dir / 'Reviews/Candidates' / (resp_sha + '.txt')
 		write_immutable_bytes(candidate, payload, diff_error=_DIFF_ERR)
 		return (candidate, resp_sha, payload)
+	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
+	# @used-by :meth:`PackagePreparer.__persist_package()`
+	def __write_reviewer_prompt(self, pp, pkg_rel: str, pkg_sha: str, data: dict) -> str:
+		prompt_text = ReviewerPromptBuilder(pkg_rel, pkg_sha, review_mode=data.get('review_mode'), response_rel=data['response']['file'], project_root=str(self.__root), evidence_memento_count=len(data.get('evidence_memento') or ())).build()
+		prompt_path = pp.evidence_dir / 'Reviews' / (pkg_sha + '-prompt.md')
+		write_immutable_bytes(prompt_path, prompt_text.encode('utf-8'), diff_error=_DIFF_ERR)
+		return prompt_path.relative_to(self.__root).as_posix()
+	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
 	# @used-by :func:`agent_tools.review.prepare()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_review_lifecycle_and_validators_extra()`
 	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_04_package_preparer_and_input_receipt_expose_evidence_memento()`
 	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_05_response_only_external_url_hydrated_into_evidence_memento()`
+	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_03_package_preparer_emits_prompt_and_input_receipt_exposes_it()`
+	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_04_package_preparer_hydrates_verified_probe_error_and_blocks_forged_claims()`
+	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_05_apex_probe_error_preserves_live_www_sibling_and_ignores_primary_evidence()`
 	def prepare(self) -> dict:
 		from Df.Harness.Workflow.StateLoader import StateLoader
 		from agent_tools.path_registry import project_paths
@@ -131,7 +162,4 @@ class PackagePreparer:
 		classified = Classifier(self.__root, state, value, approved_fn=self.__approved_fn).classify(self.__spec, self.__response)
 		candidate, resp_sha, payload = self.__write_candidate(pp)
 		data = self.__build_data(state, requests, value, classified, candidate, resp_sha, payload)
-		pkg_bytes = json_data(data)
-		path = pp.evidence_dir / 'Reviews' / (df_sha256(pkg_bytes) + '-inputs.json')
-		write_immutable_bytes(path, pkg_bytes, diff_error=_DIFF_ERR)
-		return {'package': path.relative_to(self.__root).as_posix(), 'package_sha256': df_sha256(pkg_bytes), **data}
+		return self.__persist_package(pp, data)
