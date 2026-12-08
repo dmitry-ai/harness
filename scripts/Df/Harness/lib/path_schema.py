@@ -197,7 +197,6 @@ def _validate_one_similar_group(grp: Any, idx: int, seen_ids: set[str], variable
 # @used-by :func:`Df.Harness.lib.path_discovery._project_file_matches_root()`
 # @used-by :func:`Df.Harness.lib.path_resolve._build_or_fetch_project_paths()`
 # @used-by :func:`Df.Harness.lib.path_resolve._find_overlay_ancestor()`
-# @used-by :func:`Df.Harness.lib.path_resolve.dfh_is_tracked_workspace()`
 # @used-by :func:`Df.Harness.lib.path_resolve.dfh_resolve_project_root()`
 # @used-by :func:`Df.Harness.lib.path_resolve.dfh_same_project_root()`
 # @used-by :func:`Df.Harness.lib.request_binding.dfh_canonical_path()`
@@ -210,6 +209,7 @@ def _validate_one_similar_group(grp: Any, idx: int, seen_ids: set[str], variable
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init_similar_projects()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__eval_groups()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.run()`
+# @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.resolve()`
 def dfh_canonicalize_root_dir(value: str | Path, reg: Any) -> Path:
 	rv = reg.resolved_variables
 	names = {'agent': rv.get('AGENT_DIR_NAME', '\ua616'), 'art': rv.get('ARTIFACTS_DIR_NAME', '\u2c0f'), 'art_out': rv.get('ARTIFACTS_OUT_DIR_NAME', '\u227b'), 'deliv': rv.get('DELIVERABLES_DIR_NAME', '\u2655'), 'meta': rv.get('META_DIR_NAME', '_'), 'srv': rv.get('SERVER_DIR_NAME', '\U0001d412'), 'sw': rv.get('SOFTWARE_DIR_NAME', '\u26ef'), 'web': rv.get('WEBSITE_DIR_NAME', '\U0001d416')}

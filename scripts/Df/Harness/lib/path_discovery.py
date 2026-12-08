@@ -305,7 +305,7 @@ def dfh_find_local_marker_root(start: Path, reg: Any) -> tuple[int | None, Path 
 	if None is r[0]:
 		r = _match_journal_fallback(bounded, reg, names['journal'])
 	return r
-# @used-by :func:`Df.Harness.lib.path_resolve.dfh_is_tracked_workspace()`
+# @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.resolve()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
 def dfh_is_registered_single_project(canon: Path, *, registry: Any, projects_dirs: Any=None) -> bool:
 	target_key = dfh_path_key(canon)

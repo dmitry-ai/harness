@@ -5,7 +5,8 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Path.ProjectPaths import ProjectPaths
 from Df.Harness.Path.Registry import Registry
-from Df.Harness.lib.path_discovery import dfh_find_local_marker_root, dfh_is_registered_single_project, dfh_refresh_known_overlay_links
+from Df.Harness.Path.TrackedWorkspaceSpecification import TrackedWorkspaceSpecification
+from Df.Harness.lib.path_discovery import dfh_find_local_marker_root, dfh_refresh_known_overlay_links
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir, dfh_discover_overlay_file, dfh_infer_default_profile, dfh_journal_cache_sig
 from Df.Harness.lib.path_state import DEFAULT_REGISTRY_FILE, DISCOVERY_STATE, OVERLAY_REVERSE_MAP, PROJECT_PATHS_CACHE, REGISTRY_CACHE, SHADOW_LOAD_HOOK, dfh_lookup_fast_project_paths, dfh_lru_get, dfh_lru_put, dfh_resolve_reverse_map, dfh_store_fast_project_paths
 from Df.Harness.lib.path_template import dfh_env_fingerprint, dfh_is_linked, dfh_path_key
@@ -80,36 +81,13 @@ def _stat_unlinked_registry(target: Path) -> tuple[Path, os.stat_result]:
 			raise ValueError(f'Linked paths.json registry refused: {target}')
 		raise
 	return (target_abs, lst)
-# @used-by :func:`dfh_is_tracked_workspace()`
-def _workspace_is_explicitly_tracked(root: Path, reg: Any) -> bool | None:
-	rk = dfh_path_key(root)
-	if rk in reg.untracked_workspaces or None is not dfh_workspace_override(root, registry=reg):
-		r: bool | None = False
-	else:
-		pp = dfh_project_paths(root, registry=reg, exact_root=True)
-		if False is pp.tracked:
-			r = False
-		elif pp.has_overlay or pp.project_json.is_file() or pp.journal_dir.is_dir() or pp.turns_dir.is_dir():
-			r = True
-		else:
-			r = None
-	return r
+# 2026-12-08 "Extract TrackedWorkspaceSpecification with exact canonical root boundary": https://github.com/dmitry-ai/harness/issues/596
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_tracked_workspace()`
 # @used-by :func:`agent_tools.path_registry.is_tracked_workspace()`
+# @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_01_nested_registered_workspace_under_marker_bearing_ancestor_is_not_hijacked()`
+# @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_02_opt_outs_direct_artifacts_and_dual_repo_v2_canonicalization_preserved()`
 def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_dirs: Any=None) -> tuple[bool, Path]:
-	reg = registry or dfh_load_registry()
-	raw_canon = dfh_canonicalize_root_dir(root, reg)
-	direct = _workspace_is_explicitly_tracked(raw_canon, reg)
-	if None is not direct:
-		r = (direct, raw_canon)
-	else:
-		resolved = dfh_resolve_project_root(raw_canon, registry=reg)
-		res_hit = _workspace_is_explicitly_tracked(resolved, reg) if dfh_path_key(resolved) != dfh_path_key(raw_canon) else None
-		if None is not res_hit:
-			r = (res_hit, resolved)
-		else:
-			r = (dfh_is_registered_single_project(raw_canon, registry=reg, projects_dirs=projects_dirs), raw_canon)
-	return r
+	return TrackedWorkspaceSpecification.resolve(root, registry=registry, projects_dirs=projects_dirs)
 # @used-by :func:`Df.Harness.lib.admission_ops.dfh_resolve_admission_proof_file()`
 # @used-by :func:`Df.Harness.lib.cli_domain_ops.dfh_analysis_root()`
 # @used-by :func:`Df.Harness.lib.codex_metadata.dfh_codex_review_inputs()`
@@ -141,7 +119,6 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :func:`Df.Harness.lib.runtime_validate.dfh_expand_path()`
 # @used-by :func:`Df.Harness.lib.shadow_clone.dfh_shadow_isolation_context()`
 # @used-by :func:`agent_tools.path_registry.load_registry()`
-# @used-by :func:`dfh_is_tracked_workspace()`
 # @used-by :func:`dfh_project_paths()`
 # @used-by :func:`dfh_relocated_harness_code_dirs()`
 # @used-by :func:`dfh_relocated_roots()`
@@ -158,9 +135,12 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__init__()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init__()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__init__()`
+# @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.resolve()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_hook_emergency_and_path_tail()`
 # @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
+# @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_01_nested_registered_workspace_under_marker_bearing_ancestor_is_not_hijacked()`
+# @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_02_opt_outs_direct_artifacts_and_dual_repo_v2_canonicalization_preserved()`
 def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | Path | None=None, env: dict[str, str] | None=None, default_registry_file: Path=DEFAULT_REGISTRY_FILE) -> Registry:
 	target = _resolve_registry_target(registry_path, primary, env, default_registry_file)
 	target_abs, lst = _stat_unlinked_registry(target)
@@ -213,7 +193,6 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by :func:`Df.Harness.lib.storage.dfh_data_dir_for()`
 # @used-by :func:`Df.Harness.lib.trace_review._arch_target_repo_roots()`
 # @used-by :func:`Df.Harness.lib.trace_review.dfh_persist_review_proof()`
-# @used-by :func:`_workspace_is_explicitly_tracked()`
 # @used-by :func:`agent_tools.path_registry.project_paths()`
 # @used-by :func:`dfh_resolve_journal_data_dir()`
 # @used-by :func:`dfh_tool_value()`
@@ -230,6 +209,7 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__eval_overlay_peers()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__match_roots()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.run()`
+# @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.__evaluate_explicit()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__resolve_day()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__find_reply_path()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
@@ -280,7 +260,6 @@ def dfh_resolve_journal_data_dir(eff: Path) -> Path:
 # @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_infer_project_root()`
 # @used-by :func:`_build_or_fetch_project_paths()`
 # @used-by :func:`agent_tools.path_registry.resolve_project_root()`
-# @used-by :func:`dfh_is_tracked_workspace()`
 # @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 def dfh_resolve_project_root(target: str | Path, *, registry: Any=None, env: dict[str, str] | None=None, default_registry_file: Path=DEFAULT_REGISTRY_FILE) -> Path:
 	reg = registry or dfh_load_registry(env=env)
@@ -383,9 +362,9 @@ def dfh_var_value(name: str, *, registry: Any=None) -> str:
 		raise KeyError(f'Unknown registry variable: {name}')
 	return reg.resolved_variables[name]
 # @used-by :func:`Df.Harness.lib.cleanup_audit_ops.dfh_resolve_cleanup_log_root()`
-# @used-by :func:`_workspace_is_explicitly_tracked()`
 # @used-by :func:`agent_tools.path_registry.workspace_override()`
 # @used-by :func:`dfh_resolve_journal_data_dir()`
+# @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.__evaluate_explicit()`
 def dfh_workspace_override(path: str | Path, key: str | None=None, *, registry: Any=None) -> Any:
 	reg = registry or dfh_load_registry()
 	entry = reg.workspace_overrides.get(dfh_path_key(Path(path).resolve()))

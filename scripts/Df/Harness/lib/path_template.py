@@ -262,8 +262,6 @@ def dfh_normalize_path_str(raw: str, *, preserve_trailing_slash: bool=False) -> 
 # @used-by :func:`Df.Harness.lib.path_discovery.dfh_is_registered_single_project()`
 # @used-by :func:`Df.Harness.lib.path_resolve._find_overlay_ancestor()`
 # @used-by :func:`Df.Harness.lib.path_resolve._resolve_from_markers_or_reverse()`
-# @used-by :func:`Df.Harness.lib.path_resolve._workspace_is_explicitly_tracked()`
-# @used-by :func:`Df.Harness.lib.path_resolve.dfh_is_tracked_workspace()`
 # @used-by :func:`Df.Harness.lib.path_resolve.dfh_relocated_harness_code_dirs()`
 # @used-by :func:`Df.Harness.lib.path_resolve.dfh_resolve_project_root()`
 # @used-by :func:`Df.Harness.lib.path_resolve.dfh_same_project_root()`
@@ -291,6 +289,7 @@ def dfh_normalize_path_str(raw: str, *, preserve_trailing_slash: bool=False) -> 
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__record_peer()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__resolve_input_files()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.run()`
+# @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.__evaluate_explicit()`
 # @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 def dfh_path_key(value: str | Path) -> str:
 	return str(value).replace('\\', '/').rstrip('/').casefold()

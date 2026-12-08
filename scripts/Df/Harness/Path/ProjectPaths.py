@@ -344,8 +344,8 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.journal_core.dfh_resolve_journal_dir()`
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_check_project_journal_problems()`
 	# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_ensure_project_journal_upgraded()`
-	# @used-by :func:`Df.Harness.lib.path_resolve._workspace_is_explicitly_tracked()`
 	# @used-by :func:`Df.Harness.lib.path_state._fast_sig()`
+	# @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.__evaluate_explicit()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_journal_upgrade()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.default_context_config()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
@@ -798,6 +798,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_text_diagnostics`
 	# @used-by :mod:`test_text_native_binding`
 	# @used-by :mod:`test_tier0_symbol_contract_verifier`
+	# @used-by :mod:`test_tracked_workspace_specification`
 	# @used-by :mod:`test_triage_split_and_regression_genealogy`
 	# @used-by :mod:`test_turn_auditor_not_planned_close`
 	# @used-by :mod:`test_turn_begin_status_and_auditors`
@@ -834,7 +835,6 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._needs_upwork_adoption()`
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_delegation_status()`
 	# @used-by :func:`Df.Harness.lib.completion_commands._try_launcher_handoff()`
-	# @used-by :func:`Df.Harness.lib.path_resolve._workspace_is_explicitly_tracked()`
 	# @used-by :func:`Df.Harness.lib.path_state._fast_sig()`
 	# @used-by :func:`Df.Harness.lib.request_binding.dfh_completion_project_id()`
 	# @used-by :func:`Df.Harness.lib.request_binding.dfh_native_project_fields()`
@@ -848,6 +848,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__collect_client_urls()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__needs_evidence_scan()`
 	# @used-by :meth:`Df.Harness.Meta.ProjectIdentity.ProjectIdentity.__lookup_name_from_project_json()`
+	# @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.__evaluate_explicit()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__resolve_day()`
 	# @used-by :meth:`Df.Harness.Project.AttachmentKbSyncer.AttachmentKbSyncer.sync()`
 	# @used-by :meth:`Df.Harness.Project.DriftAuditor.DriftAuditor.audit()`
@@ -974,7 +975,6 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_load_violation_receipt()`
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_check_turn_budget_gate()`
 	# @used-by :func:`Df.Harness.lib.journal.dfh_turns_dir()`
-	# @used-by :func:`Df.Harness.lib.path_resolve._workspace_is_explicitly_tracked()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__turns_dir_for_root()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__check_df_issue_turn_intent()`
@@ -988,6 +988,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Issue.PendingPeerFinder.PendingPeerFinder.find()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__find_issue_state_pair()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
+	# @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.__evaluate_explicit()`
 	# @used-by :meth:`Df.Harness.Project.Rename.PostRenameVerifier.PostRenameVerifier.__launcher_stale_files()`
 	# @used-by :meth:`Df.Harness.Project.Rename.StateRewriter.StateRewriter.rewrite()`
 	# @used-by :meth:`Df.Harness.Project.Rename.StateRewriter.StateRewriter.rewrite_launcher_handoffs()`
