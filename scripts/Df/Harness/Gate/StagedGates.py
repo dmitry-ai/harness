@@ -10,6 +10,8 @@ from Df.Harness.Gate.HookStartupBudgetSpecification import HookStartupBudgetSpec
 from Df.Harness.Gate.IssueCommentStagedGate import IssueCommentStagedGate
 from Df.Harness.Gate.RepoLinkGate import RepoLinkGate
 from Df.Harness.Gate.RulesAuditor import RulesAuditor
+# 2026-12-08 "Add SingleCodecAstVisitor boundary guard to StagedGates": https://github.com/dmitry-ai/harness/issues/625
+from Df.Harness.Gate.SingleCodecAstVisitor import SingleCodecAstVisitor
 from Df.Harness.Gate.SubprocessHygieneStagedGate import SubprocessHygieneStagedGate
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 from Df.Harness.Gate.TurnBeginCommandSpecification import TurnBeginCommandSpecification
@@ -24,6 +26,7 @@ class StagedGates:
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_05_staged_gates_enforces_all_three_specs_using_git_index_isolation()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_07_staged_gates_catches_culp_2_gcm_culp_3_init_and_culp_6_cli_runner()`
+	# @used-by :meth:`test_single_codec_boundary.SingleCodecBoundaryTests.test_git_index_isolation_and_staged_gates()`
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True) -> None:
 		self.__repo_root = repo_root
 		self.__staged_paths = staged_paths
@@ -33,6 +36,7 @@ class StagedGates:
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_05_staged_gates_enforces_all_three_specs_using_git_index_isolation()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_07_staged_gates_catches_culp_2_gcm_culp_3_init_and_culp_6_cli_runner()`
+	# @used-by :meth:`test_single_codec_boundary.SingleCodecBoundaryTests.test_git_index_isolation_and_staged_gates()`
 	def verify(self) -> list[str]:
 		violations = SubprocessHygieneStagedGate(self.__repo_root, self.__staged_paths, use_index=self.__use_index).verify()
 		violations.extend(CodeStyleStagedGate(self.__repo_root, self.__staged_paths, use_index=self.__use_index).verify())
@@ -46,6 +50,8 @@ class StagedGates:
 		violations.extend(TurnBeginCommandSpecification.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
 		violations.extend(CommandRegexBanSpecification.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
+		# 2026-12-08 "Add SingleCodecAstVisitor boundary guard to StagedGates": https://github.com/dmitry-ai/harness/issues/625
+		violations.extend(SingleCodecAstVisitor.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		violations.extend(verify_staged_arch_audit(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		warn = DiffContract.check_staged_mixed_commit_warning(self.__repo_root, self.__staged_paths, use_index=self.__use_index)
 		if None is not warn:

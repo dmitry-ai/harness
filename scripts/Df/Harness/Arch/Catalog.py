@@ -110,6 +110,8 @@ class Catalog:
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__scan_embedded_in_tree()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__collect_defined_globals()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__has_wildcard_import()`
+	# @used-by :meth:`Df.Harness.Gate.SingleCodecAstVisitor.SingleCodecAstVisitor.__record_import()`
+	# @used-by :meth:`Df.Harness.Gate.SingleCodecAstVisitor.SingleCodecAstVisitor.__record_import_from()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneChecker.SubprocessHygieneChecker.__collect_subprocess_bindings()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Model.Model.add_import_node()`
 	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.__imported_modules()`
