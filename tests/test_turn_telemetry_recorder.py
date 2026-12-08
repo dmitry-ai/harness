@@ -3,6 +3,7 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+import hashlib
 import importlib
 import json
 import sqlite3
@@ -17,6 +18,8 @@ if str(SCRIPTS_DIR) not in sys.path:
 CID_LIVE = 'aaaaaaaa-1111-2222-3333-444444444444'
 # @used-by :meth:`TurnTelemetryRecorderTests.test_02_rules_server_gate_records_telemetry_only_on_allow_never_on_deny()`
 # @used-by :meth:`TurnTelemetryRecorderTests.test_03_scoped_turn_context_uses_active_turn_pointer_with_zero_heavy_imports()`
+# @used-by :meth:`TurnTelemetryRecorderTests.test_07_cold_bootstrap_o1_sha256_and_fail_closed_parity()`
+# @used-by :meth:`TurnTelemetryRecorderTests.test_09_grandchild_multihop_and_pointerless_child_forwards_backend_to_cache_pointer()`
 def _seed_pointer_workspace(base: Path, *, turn_key: str='tk-642', step_idx: int=5) -> tuple[Path, Path, Path, dict]:
 	from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 	proj = (base / 'proj').resolve()
@@ -107,17 +110,18 @@ class TurnTelemetryRecorderTests(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def test_04_write_telemetry_skips_meta_paths_and_records_worktree_production_writes(self) -> None:
 		from Df.Harness.Gate.TurnTelemetryRecorder import TurnTelemetryRecorder
+		cid_child = 'bbbbbbbb-1111-2222-3333-444444444444'
 		with tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp).resolve()
 			turns_dir = root / '\ua616/data/turns'
 			turns_dir.mkdir(parents=True, exist_ok=True)
-			(turns_dir / 'tkwt.json').write_text(json.dumps({'conversation_id': CID_LIVE, 'key': 'tkwt', 'native_turn_id': 'ag-wt', 'status': 'open'}), encoding='utf-8')
+			(turns_dir / 'tkwt.json').write_text(json.dumps({'conversation_id': CID_LIVE, 'key': 'tkwt', 'native_start_step': 2, 'native_turn_id': 'ag-wt', 'status': 'open'}), encoding='utf-8')
 			wt_py = root / '\ua616/data/worktrees/t1/scripts/Df/Harness/NewMod.py'
 			wt_py.parent.mkdir(parents=True, exist_ok=True)
 			wt_py.write_text('x = 1\n', encoding='utf-8')
 			scratch_f = root / '\ua616/data/scratch/note.md'
-			pay = {'conversationId': CID_LIVE, 'cwd': str(wt_py.parent)}
-			with patch('Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.resolve_turn_context', return_value=None), patch('Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.resolve_target', return_value={'classification': 'production', 'rel_path': 'scripts/Df/Harness/NewMod.py'}):
+			pay = {'conversationId': cid_child, 'cwd': str(wt_py.parent)}
+			with patch('Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.resolve_turn_context', return_value=None), patch('Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.resolve_target', return_value={'classification': 'production', 'rel_path': 'scripts/Df/Harness/NewMod.py'}), patch('Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.resolve_primary_cid', return_value=CID_LIVE):
 				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'hi', 'Path': str(scratch_f)}, pay)
 				self.assertFalse((turns_dir / 'tkwt-budget.json').exists())
 				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(wt_py)}, pay)
@@ -126,31 +130,33 @@ class TurnTelemetryRecorderTests(unittest.TestCase):
 			self.assertEqual(1, data['tracked_code_write_count'])
 			self.assertEqual(['scripts/Df/Harness/NewMod.py'], data['production_touched_files'])
 	# @used-by :mod:`unittest`
-	def test_05_child_write_telemetry_supports_dual_repo_v2_software_subdirs_and_workspace_paths(self) -> None:
+	def test_05_child_write_telemetry_supports_dual_v2_uri_and_blocks_ancestor_hijack(self) -> None:
+		from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 		from Df.Harness.Gate.TurnTelemetryRecorder import TurnTelemetryRecorder
 		cid_child = 'bbbbbbbb-1111-2222-3333-444444444444'
+		self.assertFalse(hasattr(HookWorkspaceLocator, 'find_turns_dir'))
 		with tempfile.TemporaryDirectory() as tmp:
 			base = Path(tmp).resolve()
-			dual, v2, flat = (base / 'dual', base / 'v2proj', base / 'flatproj')
-			dual_turns, v2_turns, flat_turns = (dual / '_/\ua616/data/turns', v2 / '\ua616/data/turns', flat / '\ua616/data/turns')
-			for tdir, key in ((dual_turns, 'tkdual'), (v2_turns, 'tkv2'), (flat_turns, 'tkflat')):
+			dual, v2, ancestor = (base / 'dual', base / 'v2proj', base / 'Software')
+			dual_turns, v2_turns, anc_turns = (dual / '_/\ua616/data/turns', v2 / '\ua616/data/turns', ancestor / '\ua616/data/turns')
+			for tdir, key in ((dual_turns, 'tkdual'), (v2_turns, 'tkv2'), (anc_turns, 'tkanc')):
 				tdir.mkdir(parents=True)
-				(tdir / f'{key}.json').write_text(json.dumps({'conversation_id': CID_LIVE, 'key': key, 'native_turn_id': f'ag-{key}', 'status': 'open'}), encoding='utf-8')
+				(tdir / f'{key}.json').write_text(json.dumps({'conversation_id': CID_LIVE, 'key': key, 'native_start_step': 1, 'native_turn_id': f'ag-{key}', 'status': 'open'}), encoding='utf-8')
 			(dual / 'code').mkdir()
-			targets = (dual / '_/\ua616/data/worktrees/wt1/scripts/A.py', dual / 'code/src/D.py', v2 / '\u2c0f/\u227b/\u2655/\u26ef/scripts/B.py', flat / 'src/nested/C.py')
+			targets = (dual / '_/\ua616/data/worktrees/wt1/scripts/A.py', dual / 'code/src/D.py', v2 / '\u2c0f/\u227b/\u2655/\u26ef/scripts/B.py', ancestor / 'Vendor/Unregistered/C.py')
 			for target in targets:
 				target.parent.mkdir(parents=True)
 				target.write_text('x = 1\n', encoding='utf-8')
-			dual_wt_py, dual_code_py, v2_py, flat_py = targets
-			with patch('Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.resolve_turn_context', return_value=None), patch('Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.resolve_target', side_effect=lambda p, **_kw: {'classification': 'production', 'rel_path': p.name}), patch('Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.resolve_primary_cid', side_effect=lambda _plat, cid: CID_LIVE if cid_child == cid else cid) as mock_prim:
+			dual_wt_py, dual_code_py, v2_py, unreg_py = targets
+			with patch('Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.resolve_turn_context', return_value=None), patch('Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.resolve_target', side_effect=lambda p, **_kw: {'classification': 'production', 'rel_path': p.name}), patch('Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.resolve_primary_cid', side_effect=lambda _plat, cid: CID_LIVE if cid_child == cid else cid):
 				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(dual_wt_py)}, {'conversationId': cid_child, 'workspacePaths': [dual_wt_py.parent.as_uri()]})
 				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(dual_code_py)}, {'conversationId': cid_child, 'cwd': str(dual_code_py.parent)})
 				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(v2_py)}, {'conversationId': cid_child, 'cwd': str(v2_py.parent)})
-				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(flat_py)}, {'conversationId': CID_LIVE, 'cwd': str(flat_py.parent)})
-				self.assertEqual(3, mock_prim.call_count)
+				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(unreg_py)}, {'conversationId': CID_LIVE, 'cwd': str(unreg_py.parent)})
+				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(unreg_py)}, {'conversationId': cid_child, 'cwd': str(unreg_py.parent)})
 			self.assertEqual(2, json.loads((dual_turns / 'tkdual-budget.json').read_text(encoding='utf-8'))['production_write_count'])
 			self.assertEqual(1, json.loads((v2_turns / 'tkv2-budget.json').read_text(encoding='utf-8'))['production_write_count'])
-			self.assertEqual(1, json.loads((flat_turns / 'tkflat-budget.json').read_text(encoding='utf-8'))['production_write_count'])
+			self.assertFalse((anc_turns / 'tkanc-budget.json').exists())
 	# @used-by :mod:`unittest`
 	def test_06_untracked_write_telemetry_skips_turn_scope_resolver_and_meta_imports(self) -> None:
 		with tempfile.TemporaryDirectory() as tmp:
@@ -168,5 +174,99 @@ class TurnTelemetryRecorderTests(unittest.TestCase):
 			)
 			proc = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=True, stdin=subprocess.DEVNULL, timeout=30)
 			self.assertEqual([], json.loads(proc.stdout.strip().splitlines()[-1])['heavy'])
+	# @used-by :mod:`unittest`
+	def test_07_cold_bootstrap_o1_sha256_and_fail_closed_parity(self) -> None:
+		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			backend = (base / 'ag_backend').resolve()
+			exp_key = hashlib.sha256((json.dumps(['antigravity', str(backend), CID_LIVE, f'ag-{CID_LIVE}-0'], ensure_ascii=False, indent=2) + '\n').encode('utf-8')).hexdigest()[:40]
+			proj, turns_dir, _, _ = _seed_pointer_workspace(base, turn_key=exp_key, step_idx=0)
+			for ptr in turns_dir.glob('*-active-context.json'):
+				ptr.unlink()
+			log = backend / 'brain' / CID_LIVE / '.system_generated/logs/transcript_full.jsonl'
+			log.parent.mkdir(parents=True, exist_ok=True)
+			log.write_text(json.dumps({'step_index': 0, 'type': 'USER_INPUT', 'content': 'Hi'}) + '\n', encoding='utf-8')
+			pay = {'cwd': str(proj), 'transcriptPath': str(log)}
+			code = (
+				'import json, sys\n'
+				f'sys.path.insert(0, {str(SCRIPTS_DIR)!r})\n'
+				'from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer\n'
+				f'b = ActiveTurnPointer.resolve_turn_context({pay!r})\n'
+				'leaked = [m for m in ("Df.Harness.lib.hook_pre_invocation_ops", "Df.Harness.lib.hook_stop_ops", "Df.Harness.Journal.Publisher") if m in sys.modules]\n'
+				'print(json.dumps({"key": b.get("turn_key") if b else None, "leaked": leaked}))\n'
+			)
+			out = json.loads(subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=True, stdin=subprocess.DEVNULL, timeout=30).stdout.strip().splitlines()[-1])
+			self.assertEqual(exp_key, out['key'])
+			self.assertEqual([], out['leaked'])
+			(turns_dir / f'{CID_LIVE}-active-context.json').unlink()
+			(turns_dir / f'{exp_key}.json').write_text(json.dumps({'conversation_id': CID_LIVE, 'key': exp_key, 'native_backend': str(base / 'other_be'), 'native_start_step': 0, 'status': 'open'}), encoding='utf-8')
+			with patch.object(ActiveTurnPointer, '_ActiveTurnPointer__resolve_fallback', return_value={'turn_key': 'fb-be'}) as fb_be:
+				self.assertEqual('fb-be', ActiveTurnPointer.resolve_turn_context(pay)['turn_key'])
+				self.assertEqual(1, fb_be.call_count)
+			(turns_dir / f'{exp_key}.json').write_text(json.dumps({'conversation_id': CID_LIVE, 'key': exp_key, 'native_backend': str(backend), 'native_start_step': 0, 'status': 'open'}), encoding='utf-8')
+			(turns_dir / 'tk-642.json').write_text(json.dumps({'conversation_id': CID_LIVE, 'key': 'tk-642', 'native_turn_id': f'ag-{CID_LIVE}-0', 'status': 'handed_off'}), encoding='utf-8')
+			with patch.object(ActiveTurnPointer, '_ActiveTurnPointer__resolve_fallback', return_value={'turn_key': 'fb-hy'}) as fb_hy:
+				self.assertEqual('fb-hy', ActiveTurnPointer.resolve_turn_context(pay)['turn_key'])
+				self.assertEqual(1, fb_hy.call_count)
+	# @used-by :mod:`unittest`
+	def test_08_child_transcript_only_ranking_and_handoff_write_telemetry(self) -> None:
+		from Df.Harness.Gate.TurnTelemetryRecorder import TurnTelemetryRecorder
+		cid_child = 'cccccccc-1111-2222-3333-444444444444'
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			launcher, target, backend = (base / 'launcher', base / 'target', base / 'ag_backend')
+			l_turns, t_turns = (launcher / '\ua616/data/turns', target / '\ua616/data/turns')
+			for d in (l_turns, t_turns, backend):
+				d.mkdir(parents=True)
+			conn = sqlite3.connect(str(backend / 'conversation_summaries.db'))
+			conn.execute('CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, parent_conversation_id TEXT)')
+			conn.execute('INSERT INTO conversation_summaries VALUES (?, ?)', (cid_child, CID_LIVE))
+			conn.commit()
+			conn.close()
+			child_log = backend / 'brain' / cid_child / '.system_generated/logs/transcript_full.jsonl'
+			child_log.parent.mkdir(parents=True)
+			child_log.write_text('{}\n', encoding='utf-8')
+			(l_turns / 'tk0old.json').write_text(json.dumps({'conversation_id': CID_LIVE, 'key': 'tk0old', 'native_start_step': 0, 'status': 'open'}), encoding='utf-8')
+			(l_turns / 'tk1ho.json').write_text(json.dumps({'conversation_id': CID_LIVE, 'handed_off_to': {'project_root': str(target)}, 'key': 'tk1ho', 'native_start_step': 5, 'status': 'handed_off'}), encoding='utf-8')
+			(t_turns / 'tk2old.json').write_text(json.dumps({'conversation_id': CID_LIVE, 'key': 'tk2old', 'native_start_step': 1, 'status': 'open'}), encoding='utf-8')
+			(t_turns / 'tk2cur.json').write_text(json.dumps({'conversation_id': CID_LIVE, 'key': 'tk2cur', 'native_start_step': 5, 'status': 'open'}), encoding='utf-8')
+			app_py = target / 'scripts/app.py'
+			app_py.parent.mkdir(parents=True)
+			app_py.write_text('x = 1\n', encoding='utf-8')
+			pay = {'cwd': str(launcher), 'transcriptPath': str(child_log)}
+			with patch('Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.resolve_target', return_value={'classification': 'production', 'rel_path': 'scripts/app.py'}), patch('Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.resolve_primary_cid', side_effect=AssertionError('should use pure-stdlib summary DB first')):
+				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(app_py)}, pay)
+			self.assertFalse((l_turns / 'tk0old-budget.json').exists())
+			self.assertFalse((t_turns / 'tk2old-budget.json').exists())
+			self.assertEqual(1, json.loads((t_turns / 'tk2cur-budget.json').read_text(encoding='utf-8'))['production_write_count'])
+	# @used-by :mod:`unittest`
+	def test_09_grandchild_multihop_and_pointerless_child_forwards_backend_to_cache_pointer(self) -> None:
+		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+		from Df.Harness.Gate.TurnTelemetryRecorder import TurnTelemetryRecorder
+		cid_child, cid_grand = ('cccccccc-1111-2222-3333-444444444444', 'dddddddd-1111-2222-3333-444444444444')
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			backend = (base / 'ag_backend').resolve()
+			exp_key = hashlib.sha256((json.dumps(['antigravity', str(backend), CID_LIVE, f'ag-{CID_LIVE}-0'], ensure_ascii=False, indent=2) + '\n').encode('utf-8')).hexdigest()[:40]
+			proj, turns_dir, _, _ = _seed_pointer_workspace(base, turn_key=exp_key, step_idx=0)
+			for ptr in turns_dir.glob('*-active-context.json'):
+				ptr.unlink()
+			conn = sqlite3.connect(str(backend / 'conversation_summaries.db'))
+			conn.execute('CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, parent_conversation_id TEXT)')
+			conn.executemany('INSERT INTO conversation_summaries VALUES (?, ?)', ((CID_LIVE, ''), (cid_child, CID_LIVE), (cid_grand, cid_child)))
+			conn.commit()
+			conn.close()
+			g_log = backend / 'brain' / cid_grand / '.system_generated/logs/transcript_full.jsonl'
+			g_log.parent.mkdir(parents=True)
+			g_log.write_text('{}\n', encoding='utf-8')
+			app_py = proj / 'scripts/grand.py'
+			app_py.parent.mkdir(parents=True)
+			app_py.write_text('x = 1\n', encoding='utf-8')
+			pay = {'cwd': str(proj), 'transcriptPath': str(g_log)}
+			with patch.object(ActiveTurnPointer, '_ActiveTurnPointer__resolve_fallback', side_effect=AssertionError('must use O(1) eff_be bootstrap')), patch('Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.resolve_target', return_value={'classification': 'production', 'rel_path': 'scripts/grand.py'}):
+				TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Content': 'x = 1\n', 'Path': str(app_py)}, pay)
+			self.assertIsNotNone(ActiveTurnPointer.read(turns_dir, CID_LIVE))
+			self.assertEqual(1, json.loads((turns_dir / f'{exp_key}-budget.json').read_text(encoding='utf-8'))['production_write_count'])
 if '__main__' == __name__:
 	unittest.main()

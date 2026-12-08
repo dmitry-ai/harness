@@ -64,6 +64,7 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.read_review_input()`
 	# @used-by :meth:`Df.Harness.Arch.VerdictDecoder.VerdictDecoder.parse_verdict_bytes()`
 	# @used-by :meth:`Df.Harness.Experiment.AssertionEvaluator.AssertionEvaluator.__select_raw()`
+	# @used-by :meth:`Df.Harness.Gate.HookWorkspaceLocator.HookWorkspaceLocator.__state_competes()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__read_staged_markdown()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.__cat_file_type()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.__load_blob_text()`
@@ -72,6 +73,7 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__inspect_workspace_auto_files()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__load_rule_entries()`
 	# @used-by :meth:`Df.Harness.Gate.RulesManifest.RulesManifest.inspect_rule()`
+	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__collect_cid_turns()`
 	# @used-by :meth:`Df.Harness.Git.BlobSizeValidator.BlobSizeValidator.__verify_push()`
 	# @used-by :meth:`Df.Harness.Git.BlobSizeValidator.BlobSizeValidator.__verify_staged()`
 	# @used-by :meth:`Df.Harness.Git.BlobUrlBuilder.BlobUrlBuilder.__validate_blob_fragment()`

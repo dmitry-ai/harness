@@ -2,13 +2,14 @@
 # 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 from __future__ import annotations
 from collections.abc import Mapping
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
-# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 from Df.Harness.Gate.RecoveryExemptionPolicy import RecoveryExemptionPolicy
 from Df.Harness.Gate.TurnBudgetCounter import TurnBudgetCounter
+import json
 class TurnTelemetryRecorder:
 	STEP_TOOLS = frozenset({'edit_file', 'invoke_subagent', 'run_command', 'write_file'})
 	WRITE_TOOLS = frozenset({'edit_file', 'run_command', 'write_file'})
@@ -28,6 +29,26 @@ class TurnTelemetryRecorder:
 		rel = str(info['rel_path']) if is_tracked else abs_p.as_posix()
 		is_prod = 'production' == (info['classification'] if is_tracked else classify_code_path(abs_p, content=content))
 		return (is_prod, is_tracked, rel)
+	# @used-by :meth:`TurnTelemetryRecorder.__scan_parent_open_turn()`
+	@staticmethod
+	def __collect_cid_turns(tdir: Path, cid: str) -> list[tuple[tuple[int, str, int, str], Path, dict[str, Any]]]:
+		from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
+		cid_low = cid.lower()
+		cid_b = cid_low.encode('ascii')
+		rows: list[tuple[tuple[int, str, int, str], Path, dict[str, Any]]] = []
+		if tdir.is_dir():
+			for sf in sorted(tdir.glob('*.json')):
+				if sf.name.endswith(AUX_TURN_SUFFIXES) or HookWorkspaceLocator.is_link(sf):
+					continue
+				with suppress(OSError, UnicodeDecodeError, ValueError):
+					raw = sf.read_bytes()
+					if cid_b in raw.lower():
+						st = json.loads(raw.decode('utf-8'))
+						if isinstance(st, dict) and cid_low == str(st.get('conversation_id') or '').strip().lower():
+							step = st.get('native_start_step')
+							rank = (step if isinstance(step, int) and (not isinstance(step, bool)) else -1, str(st.get('updated_at') or ''), sf.stat().st_mtime_ns, str(st.get('key') or sf.stem))
+							rows.append((rank, sf, st))
+		return sorted(rows, key=lambda item: item[0], reverse=True)
 	# @used-by :meth:`TurnTelemetryRecorder.record_allowed_write_telemetry()`
 	@staticmethod
 	def __collect_write_targets(name: str, args: Mapping[str, Any], cwd: Path | None) -> list[tuple[Path, str | None]]:
@@ -44,16 +65,16 @@ class TurnTelemetryRecorder:
 	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 	# @used-by :meth:`TurnTelemetryRecorder.__resolve_telemetry_binding()`
 	@classmethod
-	def __find_parent_open_binding(cls, payload: Mapping[str, Any], raw_cid: str, found_turns: tuple[Path, Path] | None) -> dict[str, Any] | None:
+	def __find_parent_open_binding(cls, payload: Mapping[str, Any], raw_cid: str, t_path: Path | None, found_turns: tuple[Path, Path] | None, *, backend_override: Path | None=None, settings_fn: Any=None) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
 		if raw_cid and None is not found_turns:
-			canon_root, tdir = found_turns
-			from Df.Harness.lib.hook_runtime_ops import dfh_iter_turn_state_files
-			open_turns = [(tf, td) for tf, td in dfh_iter_turn_state_files(tdir, exclude_hyphen=True) if 'open' == td.get('status')]
-			hit = cls.__match_or_resolve_open_turn(payload, open_turns, raw_cid) if open_turns else None
-			if None is not hit:
-				tf, tdata, matched_cid = hit
-				r = {'canon_root': canon_root, 'log_file': None, 'rows': [], 'session_id': matched_cid, 'turn_id': tdata.get('native_turn_id'), 'turn_key': str(tdata.get('key') or tf.stem), 'turns_dir': tdir}
+			prim_cid = cls.__resolve_child_parent_cid(payload, raw_cid, t_path, backend_override)
+			if None is not prim_cid:
+				key_field = 'sessionId' if payload.get('sessionId') and (not payload.get('conversationId')) and None is t_path else 'conversationId'
+				parent_pay = {**{k: v for k, v in payload.items() if k not in ('conversationId', 'conversation_id', 'sessionId', 'session_id', 'transcriptPath')}, key_field: prim_cid}
+				eff_be = HookWorkspaceLocator.active_backend(t_path, backend_override)
+				ptr_hit = ActiveTurnPointer.resolve_turn_context(parent_pay, backend_override=eff_be, settings_fn=settings_fn)
+				r = ptr_hit if None is not ptr_hit else cls.__scan_parent_open_turn(found_turns[0], found_turns[1], prim_cid)
 		return r
 	# @used-by :meth:`TurnTelemetryRecorder.__collect_write_targets()`
 	@staticmethod
@@ -68,28 +89,36 @@ class TurnTelemetryRecorder:
 		else:
 			r = False
 		return r
-	# @used-by :meth:`TurnTelemetryRecorder.__match_or_resolve_open_turn()`
-	@staticmethod
-	def __match_open_turn(open_turns: list[tuple[Path, dict[str, Any]]], cid: str) -> tuple[Path, dict[str, Any], str] | None:
-		low = cid.lower()
-		return next(((tf, td, cid) for tf, td in open_turns if low == str(td.get('conversation_id') or '').strip().lower()), None)
-	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 	# @used-by :meth:`TurnTelemetryRecorder.__find_parent_open_binding()`
-	@classmethod
-	def __match_or_resolve_open_turn(cls, payload: Mapping[str, Any], open_turns: list[tuple[Path, dict[str, Any]]], raw_cid: str) -> tuple[Path, dict[str, Any], str] | None:
-		hit = cls.__match_open_turn(open_turns, raw_cid)
-		if None is hit:
+	@staticmethod
+	def __resolve_child_parent_cid(payload: Mapping[str, Any], raw_cid: str, t_path: Path | None, backend_override: Path | None) -> str | None:
+		be = HookWorkspaceLocator.active_backend(t_path, backend_override)
+		prim = HookWorkspaceLocator.summary_parent_cid(be, raw_cid.lower()) if None is not be else None
+		if None is prim:
 			from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
-			plat = 'antigravity' if payload.get('conversationId') else ('codex' if payload.get('sessionId') else '')
-			prim_cid = TurnScopeResolver.resolve_primary_cid(plat, raw_cid)
-			if prim_cid and prim_cid.lower() != raw_cid.lower():
-				hit = cls.__match_open_turn(open_turns, prim_cid)
-		return hit
+			plat = 'antigravity' if payload.get('conversationId') or None is not t_path else ('codex' if payload.get('sessionId') else '')
+			cand = TurnScopeResolver.resolve_primary_cid(plat, raw_cid)
+			prim = cand if cand and cand.lower() != raw_cid.lower() else None
+		elif prim.lower() == raw_cid.lower():
+			prim = None
+		return prim
 	# @used-by :meth:`TurnTelemetryRecorder.record_allowed_write_telemetry()`
 	@classmethod
-	def __resolve_telemetry_binding(cls, payload: Mapping[str, Any], raw_cid: str, found_turns: tuple[Path, Path] | None, *, backend_override: Path | None=None, settings_fn: Any=None) -> dict[str, Any] | None:
+	def __resolve_telemetry_binding(cls, payload: Mapping[str, Any], raw_cid: str, t_path: Path | None, found_turns: tuple[Path, Path] | None, *, backend_override: Path | None=None, settings_fn: Any=None) -> dict[str, Any] | None:
 		binding = ActiveTurnPointer.resolve_turn_context(payload, backend_override=backend_override, settings_fn=settings_fn)
-		return binding if None is not binding else cls.__find_parent_open_binding(payload, raw_cid, found_turns)
+		return binding if None is not binding else cls.__find_parent_open_binding(payload, raw_cid, t_path, found_turns, backend_override=backend_override, settings_fn=settings_fn)
+	# @used-by :meth:`TurnTelemetryRecorder.__find_parent_open_binding()`
+	@classmethod
+	def __scan_parent_open_turn(cls, canon_root: Path, tdir: Path, prim_cid: str) -> dict[str, Any] | None:
+		rows = cls.__collect_cid_turns(tdir, prim_cid)
+		if rows and 'handed_off' == rows[0][2].get('status') and isinstance(rows[0][2].get('handed_off_to'), dict):
+			h_raw = str(rows[0][2]['handed_off_to'].get('project_root') or '').strip()
+			next_found = HookWorkspaceLocator.fast_turns_dir(Path(h_raw)) if h_raw else None
+			if None is not next_found and next_found[1].resolve() != tdir.resolve():
+				canon_root, tdir = next_found
+				rows = cls.__collect_cid_turns(tdir, prim_cid)
+		hit = next(((sf, st) for _, sf, st in rows if 'open' == st.get('status')), None)
+		return {'canon_root': canon_root, 'log_file': None, 'rows': [], 'session_id': prim_cid, 'turn_id': hit[1].get('native_turn_id'), 'turn_key': str(hit[1].get('key') or hit[0].stem), 'turns_dir': tdir} if None is not hit else None
 	# @used-by :meth:`TurnTelemetryRecorder.__collect_write_targets()`
 	@staticmethod
 	def __shell_write_targets(cmd: str, cwd: Path | None) -> list[tuple[Path, str | None]]:
@@ -121,14 +150,16 @@ class TurnTelemetryRecorder:
 		return step_info
 	# @used-by :meth:`TurnTelemetryRecorder.record_allowed_telemetry()`
 	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_04_write_telemetry_skips_meta_paths_and_records_worktree_production_writes()`
-	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_05_child_write_telemetry_supports_dual_repo_v2_software_subdirs_and_workspace_paths()`
+	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_05_child_write_telemetry_supports_dual_v2_uri_and_blocks_ancestor_hijack()`
+	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_08_child_transcript_only_ranking_and_handoff_write_telemetry()`
+	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_09_grandchild_multihop_and_pointerless_child_forwards_backend_to_cache_pointer()`
 	@classmethod
 	def record_allowed_write_telemetry(cls, name: str, args: Mapping[str, Any] | None, payload: Mapping[str, Any] | None, *, backend_override: Path | None=None, settings_fn: Any=None) -> None:
 		if name in cls.WRITE_TOOLS and isinstance(payload, Mapping) and payload:
-			raw_cid, cwd, found_turns = HookWorkspaceLocator.resolve_payload_workspace(payload)
+			raw_cid, cwd, t_path, found_turns = HookWorkspaceLocator.resolve_payload_workspace(payload)
 			targets = cls.__collect_write_targets(name, args or {}, cwd)
 			if targets:
-				binding = cls.__resolve_telemetry_binding(payload, raw_cid, found_turns, backend_override=backend_override, settings_fn=settings_fn)
+				binding = cls.__resolve_telemetry_binding(payload, raw_cid, t_path, found_turns, backend_override=backend_override, settings_fn=settings_fn)
 				if None is not binding:
 					ctr = TurnBudgetCounter(binding['canon_root'], binding['turns_dir'], binding['turn_key'], binding['session_id'], transcript_path=binding['log_file'], turn_id=binding['turn_id'])
 					for abs_p, content in targets:

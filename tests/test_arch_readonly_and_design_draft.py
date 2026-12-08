@@ -115,8 +115,8 @@ class ArchReadOnlyAndDesignDraftTests(unittest.TestCase):
 			self.assertFalse(res['verified'])
 			self.assertEqual(1, res['repos']['o/r']['production_write_count'])
 			self.assertEqual(2, res['repos']['o/r']['code_write_count'])
-	# @used-by :mod:`unittest`
 	# 2026-12-09 "Retire TurnBudgetPreToolGate and record post-allow telemetry via TurnTelemetryRecorder": https://github.com/dmitry-ai/harness/issues/642
+	# @used-by :mod:`unittest`
 	def test_06_rules_server_gate_does_not_record_telemetry_on_denied_call(self) -> None:
 		from Df.Harness.Gate.TurnTelemetryRecorder import TurnTelemetryRecorder
 		from Df.Harness.Hook.RulesServerGate import RulesServerGate

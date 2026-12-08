@@ -33,11 +33,31 @@ class ActiveTurnPointer:
 				with suppress(OSError):
 					tmp.unlink(missing_ok=True)
 		return r
+	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
+	# @used-by :meth:`ActiveTurnPointer.__resolve_fast()`
+	@classmethod
+	def __bootstrap_open_binding(cls, cid: str, found: tuple[Path, Path], t_path: Path | None, backend_override: Path | None) -> tuple[bool, dict[str, Any] | None]:
+		active_be = HookWorkspaceLocator.active_backend(t_path, backend_override)
+		r: tuple[bool, dict[str, Any] | None] = (False, None)
+		if None is not active_be:
+			if HookWorkspaceLocator.summary_parent_cid(active_be, cid):
+				r = (True, None)
+			else:
+				live = cls.__latest_user_step(active_be / 'conversations' / f'{cid}.db')
+				hit = HookWorkspaceLocator.expected_open_state(found[1], active_be, cid, live) if None is not live else None
+				if None is not hit:
+					tid = str(hit[1].get('native_turn_id') or '').strip() or f'ag-{cid}-{live}'
+					binding = cls.__build_binding(found[0], found[1], hit[0], cid, backend=active_be, t_path=t_path, native_start_step=live, handoff_target_root=None, launcher_turns_dir=None, turn_id=tid, rows=[])
+					cls.__cache_fallback_pointers(found[1], binding)
+					r = (True, binding)
+		return r
+	# @used-by :meth:`ActiveTurnPointer.__bootstrap_open_binding()`
 	# @used-by :meth:`ActiveTurnPointer.__fallback_binding()`
 	# @used-by :meth:`ActiveTurnPointer.__primary_binding()`
 	@staticmethod
 	def __build_binding(canon_root: Path, turns_dir: Path, turn_key: str, session_id: str, *, backend: Path | None, t_path: Path | None, native_start_step: int | None, handoff_target_root: Path | None, launcher_turns_dir: Path | None, turn_id: str | None, rows: list[Mapping[str, Any]]) -> dict[str, Any]:
 		return {'backend': backend, 'canon_root': canon_root, 'handoff_target_root': handoff_target_root, 'launcher_turns_dir': launcher_turns_dir, 'log_file': t_path, 'native_start_step': native_start_step, 'rows': rows, 'session_id': session_id, 't_path': t_path, 'turn_id': turn_id, 'turn_key': turn_key, 'turns_dir': turns_dir}
+	# @used-by :meth:`ActiveTurnPointer.__bootstrap_open_binding()`
 	# @used-by :meth:`ActiveTurnPointer.__fallback_binding()`
 	@classmethod
 	def __cache_fallback_pointers(cls, orig_turns: Path, binding: dict[str, Any]) -> None:
@@ -46,18 +66,28 @@ class ActiveTurnPointer:
 		for target_dir in (turns_dir, orig_turns):
 			if target_dir.is_dir() and (target_dir is turns_dir or target_dir.resolve() != turns_dir.resolve()):
 				cls.write(target_dir, cid, doc)
+	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
+	# @used-by :meth:`ActiveTurnPointer.__fallback_binding()`
+	@staticmethod
+	def __derive_turn_key(backend: Path | None, sid: str, eff_u: int | None) -> str:
+		if None is eff_u:
+			r = ''
+		elif None is not backend and ((backend / 'conversation_summaries.db').is_file() or (backend / 'conversations' / f'{sid}.db').is_file()):
+			from Df.Harness.lib.hook_pre_invocation_ops import dfh_expected_turn_key
+			r = dfh_expected_turn_key(backend, sid, eff_u)
+		else:
+			r = f'{sid}-{eff_u}'
+		return r
+	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 	# @used-by :meth:`ActiveTurnPointer.__resolve_fallback()`
 	@classmethod
 	def __fallback_binding(cls, ctx: dict[str, Any], payload: Mapping[str, Any], log_f: Path | None, rows: list[Mapping[str, Any]]) -> dict[str, Any] | None:
-		from Df.Harness.lib.hook_pre_invocation_ops import dfh_expected_turn_key
 		sid, backend = (ctx['session_id'], ctx['backend'])
 		db_step = cls.__latest_user_step(ctx['conversations_dir'] / f'{sid}.db') if ctx.get('conversations_dir') else None
 		eff_u = max(filter(lambda v: None is not v, (db_step, cls.__last_user_step(rows))), default=None)
 		orig_turns, canon_root, turns_dir, matched, h_root, l_turns = cls.__resolve_routed_fallback(ctx, log_f, rows, eff_u)
 		matched_key = str((matched or {}).get('key') or '').strip()
-		has_ag = None is not backend and ((backend / 'conversation_summaries.db').is_file() or (backend / 'conversations' / f'{sid}.db').is_file())
-		derived = (dfh_expected_turn_key(backend, sid, eff_u) if has_ag else f'{sid}-{eff_u}') if None is not eff_u else ''
-		turn_key = matched_key or str(payload.get('turnKey') or payload.get('turn_key') or '').strip() or derived
+		turn_key = matched_key or str(payload.get('turnKey') or payload.get('turn_key') or '').strip() or cls.__derive_turn_key(backend, sid, eff_u)
 		r: dict[str, Any] | None = None
 		if turn_key:
 			turn_id = str((matched or {}).get('native_turn_id') or '').strip() or (None if None is eff_u else f'ag-{sid}-{eff_u}')
@@ -91,6 +121,7 @@ class ActiveTurnPointer:
 	def __last_user_step(rows: list[Mapping[str, Any]]) -> int | None:
 		steps = [row.get('step_index') if isinstance(row.get('step_index'), int) and (not isinstance(row.get('step_index'), bool)) else idx for idx, row in enumerate(rows) if isinstance(row, Mapping) and 'USER_INPUT' == row.get('type')]
 		return steps[-1] if steps else None
+	# @used-by :meth:`ActiveTurnPointer.__bootstrap_open_binding()`
 	# @used-by :meth:`ActiveTurnPointer.__fallback_binding()`
 	# @used-by :meth:`ActiveTurnPointer.__is_fresh_primary()`
 	@staticmethod
@@ -104,7 +135,7 @@ class ActiveTurnPointer:
 	# @used-by :meth:`ActiveTurnPointer.__resolve_fast()`
 	@classmethod
 	def __primary_binding(cls, ptr: Mapping[str, Any], cid: str, found: tuple[Path, Path], t_path: Path | None, backend_override: Path | None) -> tuple[bool, dict[str, Any] | None]:
-		active_be = Path(backend_override).resolve() if None is not backend_override else (t_path.parents[4].resolve() if None is not t_path and 5 <= len(t_path.parents) and 'brain' == t_path.parents[3].name else None)
+		active_be = HookWorkspaceLocator.active_backend(t_path, backend_override)
 		ptr_be = str(ptr.get('backend') or '').strip()
 		backend = active_be or (Path(ptr_be).resolve() if ptr_be else None)
 		fresh, step = cls.__is_fresh_primary(ptr, cid, backend, active_be)
@@ -131,13 +162,22 @@ class ActiveTurnPointer:
 			log_f = ctx['t_path'] if None is not ctx['t_path'] and ctx['t_path'].is_file() else next(filter(Path.is_file, (logs / 'transcript_full.jsonl', logs / 'transcript.jsonl')), None)
 			r = cls.__fallback_binding(ctx, payload, log_f, TraceEventCache(log_f, cwd=ctx['canon_root']).run() if None is not log_f else [])
 		return r
+	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 	# @used-by :meth:`ActiveTurnPointer.resolve_turn_context()`
 	@classmethod
 	def __resolve_fast(cls, cid: str, raw_root: Path, t_path: Path | None, *, backend_override: Path | None) -> tuple[bool, dict[str, Any] | None]:
 		found = HookWorkspaceLocator.fast_turns_dir(raw_root)
 		ptr = cls.read(found[1], cid) if None is not found else None
 		role = str(ptr.get('role') or '').strip().lower() if None is not ptr else ''
-		return (True, None) if 'child' == role else (cls.__primary_binding(ptr, cid, found, t_path, backend_override) if 'primary' == role and None is not found and None is not ptr else (False, None))
+		if 'child' == role:
+			r: tuple[bool, dict[str, Any] | None] = (True, None)
+		elif 'primary' == role and None is not found and None is not ptr:
+			r = cls.__primary_binding(ptr, cid, found, t_path, backend_override)
+		elif None is ptr and None is not found:
+			r = cls.__bootstrap_open_binding(cid, found, t_path, backend_override)
+		else:
+			r = (False, None)
+		return r
 	# @used-by :meth:`ActiveTurnPointer.__primary_binding()`
 	@classmethod
 	def __resolve_fast_handoff(cls, ptr: Mapping[str, Any], cid: str, root_dir: Path, turns_dir: Path, step: int | None) -> tuple[Path, Path, str, Path | None, Path | None] | None:
@@ -239,6 +279,7 @@ class ActiveTurnPointer:
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_10_r2_fail_closed_backend_missing_step_and_delivered_fast_exit_no_resurrect()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_11_r2_same_step_handoff_invalidates_stale_launcher_pointer_and_cleans_on_delivery()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_12_r3_handed_off_delivered_no_resurrect_and_missing_target_pointer_backfill()`
+	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_09_grandchild_multihop_and_pointerless_child_forwards_backend_to_cache_pointer()`
 	@classmethod
 	def read(cls, turns_dir: Path | str, conversation_id: str) -> dict[str, Any] | None:
 		data, norm_cid = (None, str(conversation_id or '').strip().lower())
@@ -247,6 +288,7 @@ class ActiveTurnPointer:
 		return data if isinstance(data, dict) and norm_cid == str(data.get('conversation_id') or '').strip().lower() else None
 	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
+	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__find_parent_open_binding()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__resolve_telemetry_binding()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_step_telemetry()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_04_dual_repo_handoff_and_scoped_turn_context_cache()`
@@ -256,6 +298,7 @@ class ActiveTurnPointer:
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_11_r2_same_step_handoff_invalidates_stale_launcher_pointer_and_cleans_on_delivery()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_12_r3_handed_off_delivered_no_resurrect_and_missing_target_pointer_backfill()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_13_r3_dual_repo_nested_agents_opt_out_never_unwraps_to_parent()`
+	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_07_cold_bootstrap_o1_sha256_and_fail_closed_parity()`
 	@classmethod
 	def resolve_turn_context(cls, payload: Mapping[str, Any] | dict[str, Any], *, backend_override: Path | None=None, settings_fn: Any=None) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None

@@ -290,8 +290,8 @@ class TurnBudgetPreToolGateTests(unittest.TestCase):
 			self.assertEqual('allow', dec['decision'])
 			saved_cli = json.loads((client_seeded['turns_dir'] / f"{client_seeded['turn_key']}-budget.json").read_text(encoding='utf-8'))
 			self.assertEqual(501, saved_cli['tool_step_count'])
-	# @used-by :mod:`unittest`
 	# 2026-12-09 "Retire TurnBudgetPreToolGate and record post-allow telemetry via TurnTelemetryRecorder": https://github.com/dmitry-ai/harness/issues/642
+	# @used-by :mod:`unittest`
 	def test_pre_tool_gate_routes_launcher_handoff_and_enforces_client_project_ceilings(self) -> None:
 		from Df.Harness.Gate.TurnTelemetryRecorder import TurnTelemetryRecorder
 		with tempfile.TemporaryDirectory() as td:
