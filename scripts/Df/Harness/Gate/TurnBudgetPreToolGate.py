@@ -54,11 +54,25 @@ class TurnBudgetPreToolGate:
 	def __classify_write_target(abs_p: Path, content: str | None, cwd: Path | None) -> tuple[bool, bool, str]:
 		from Df.Harness.Issue.IssueFirstPreToolEvaluator import IssueFirstPreToolEvaluator
 		from agent_tools.tdd.classifier import classify_code_path
-		info = IssueFirstPreToolEvaluator.resolve_target(abs_p, cwd)
+		info = IssueFirstPreToolEvaluator.resolve_target(abs_p, content=content)
 		is_tracked = None is not info
 		rel = str(info['rel_path']) if is_tracked else abs_p.as_posix()
-		is_prod = 'production' == classify_code_path(abs_p, content=content)
+		is_prod = 'production' == (info['classification'] if is_tracked else classify_code_path(abs_p, content=content))
 		return (is_prod, is_tracked, rel)
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`TurnBudgetPreToolGate.__collect_write_targets()`
+	@staticmethod
+	def __is_meta_write_path(abs_p: Path) -> bool:
+		parts = abs_p.parts
+		if '.git' in parts or '\ua66e' in parts:
+			r = True
+		elif '\ua616' in parts:
+			idx = next((i for i in range(len(parts) - 1, -1, -1) if '\ua616' == parts[i]), -1)
+			tail = parts[idx + 1:]
+			r = not (3 < len(tail) and ('data', 'worktrees') == tail[:2])
+		else:
+			r = False
+		return r
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`TurnBudgetPreToolGate.record_allowed_write_telemetry()`
 	@staticmethod
@@ -66,13 +80,13 @@ class TurnBudgetPreToolGate:
 		if name in ('edit_file', 'write_file'):
 			raw = str(args.get('Path') or args.get('path') or args.get('TargetFile') or '').strip()
 			content = args.get('Content') if isinstance(args.get('Content'), str) else None
-			r = [(TurnBudgetPreToolGate.__abs_target_path(raw, cwd), content)] if raw else []
+			cands = [(TurnBudgetPreToolGate.__abs_target_path(raw, cwd), content)] if raw else []
 		elif 'run_command' == name:
 			cmd = str(args.get('CommandLine') or args.get('command') or '').strip()
-			r = TurnBudgetPreToolGate.__shell_write_targets(cmd, cwd) if cmd else []
+			cands = TurnBudgetPreToolGate.__shell_write_targets(cmd, cwd) if cmd else []
 		else:
-			r = []
-		return r
+			cands = []
+		return [(p, c) for p, c in cands if not TurnBudgetPreToolGate.__is_meta_write_path(p)]
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`TurnBudgetPreToolGate.__resolve_telemetry_binding()`
 	@staticmethod

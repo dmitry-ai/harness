@@ -125,5 +125,18 @@ class ArchReadOnlyAndDesignDraftTests(unittest.TestCase):
 					dec = RulesServerGate(payload).run()
 		self.assertEqual('deny', dec['decision'])
 		self.assertEqual([], calls)
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :mod:`unittest`
+	def test_07_write_telemetry_skips_scratch_meta_and_classifies_worktree_code(self) -> None:
+		from Df.Harness.Gate.TurnBudgetPreToolGate import TurnBudgetPreToolGate
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			scratch_f = root / '\ua616/data/scratch/answer-deadbeef.md'
+			wt_py = root / '\ua616/data/worktrees/demo/scripts/a.py'
+			self.assertEqual([], TurnBudgetPreToolGate._TurnBudgetPreToolGate__collect_write_targets('write_file', {'Path': str(scratch_f), 'Content': 'hi'}, root))
+			self.assertEqual([(wt_py, 'x = 1')], TurnBudgetPreToolGate._TurnBudgetPreToolGate__collect_write_targets('write_file', {'Path': str(wt_py), 'Content': 'x = 1'}, root))
+			is_prod, is_tracked, _ = TurnBudgetPreToolGate._TurnBudgetPreToolGate__classify_write_target(wt_py, 'x = 1', root)
+			self.assertTrue(is_prod)
+			self.assertFalse(is_tracked)
 if '__main__' == __name__:
 	unittest.main()
