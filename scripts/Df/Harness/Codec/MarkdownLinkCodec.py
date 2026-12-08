@@ -14,7 +14,9 @@ class MarkdownLinkCodec:
 		if any((char in target for char in '\r\n<>')):
 			raise ValueError('A document link cannot contain line endings or literal angle brackets')
 		return f'<{target}>' if any((char.isspace() or char in '()' for char in target)) else target
+	# @used-by :func:`Df.Harness.lib.research.dfh_markdown_link()`
 	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.test_markdown_link_codec()`
+	# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_file_uri_codec_decode_percent_and_research_helpers()`
 	@staticmethod
 	def format_link(label: str | None, target: str) -> str:
 		destination = MarkdownLinkCodec.format_destination(target)

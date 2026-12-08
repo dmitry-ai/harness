@@ -1,7 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
+from Df.Core.Codec.FileUriCodec import FileUriCodec
 from Df.Core.lib.array.first import df_first
 # 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 import json
@@ -230,22 +231,16 @@ class OutcomeParser:
 			elif OutcomeParser.__NODE_FAIL_LOG_RE.search(text):
 				r = 1
 		return r
+	# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
 	# @used-by :func:`agent_tools.tdd.outcomes._uri_to_local_path()`
 	# @used-by :meth:`OutcomeParser.__extract_bg_meta()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_outcome_service_substantive_and_worktree_scope()`
+	# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_outcome_parser_and_trace_common_file_uri_delegation()`
 	@staticmethod
 	def uri_to_local_path(uri: str) -> Path | None:
 		raw = (uri or '').strip()
 		if not raw:
 			r = None
-		elif not raw.lower().startswith('file:'):
-			r = Path(raw)
 		else:
-			parsed = urlsplit(raw)
-			p_str = unquote(parsed.path)
-			if parsed.netloc and re.fullmatch(r'[A-Za-z]:', parsed.netloc):
-				p_str = parsed.netloc + p_str
-			elif re.match(r'^/[A-Za-z]:/', p_str):
-				p_str = p_str[1:]
-			r = Path(p_str)
+			r = Path(FileUriCodec.decode_file_uri(raw) if raw.lower().startswith('file:') else raw)
 		return r

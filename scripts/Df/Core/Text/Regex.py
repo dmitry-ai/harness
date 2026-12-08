@@ -121,7 +121,6 @@ class Regex(O):
 	# @used-by :func:`Df.Harness.lib.ag_inputs._extract_event_direct_uuids()`
 	# @used-by :func:`Df.Harness.lib.clarifications_ops._parse_answers()`
 	# @used-by :func:`Df.Harness.lib.clarifications_ops._parse_output_envelope()`
-	# @used-by :func:`Df.Harness.lib.completion_links._normalize_file_href_path()`
 	# @used-by :func:`Df.Harness.lib.completion_links._validate_single_href()`
 	# @used-by :func:`Df.Harness.lib.config_blocks._collect_root_edits()`
 	# @used-by :func:`Df.Harness.lib.config_blocks.dfh_frontmatter()`
@@ -141,7 +140,6 @@ class Regex(O):
 	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_extract_implemented_m_roots()`
 	# @used-by :func:`Df.Harness.lib.journal_upgrade._execute_upgrade()`
 	# @used-by :func:`Df.Harness.lib.journal_upgrade._summarize_v2_buckets()`
-	# @used-by :func:`Df.Harness.lib.markdown.dfh_decode_file_uri()`
 	# @used-by :func:`Df.Harness.lib.markdown.dfh_extract_markdown_section_list()`
 	# @used-by :func:`Df.Harness.lib.path_template._expand_braced_token()`
 	# @used-by :func:`Df.Harness.lib.path_template._split_path_root()`
@@ -151,7 +149,6 @@ class Regex(O):
 	# @used-by :func:`Df.Harness.lib.request_binding._slash_link_upwork_ids()`
 	# @used-by :func:`Df.Harness.lib.request_binding._strip_user_request_wrapper()`
 	# @used-by :func:`Df.Harness.lib.request_binding.dfh_extract_leading_upwork_init_ids()`
-	# @used-by :func:`Df.Harness.lib.research.dfh_readable_reference()`
 	# @used-by :func:`Df.Harness.lib.rule_splitter._partition_rule_sections()`
 	# @used-by :func:`Df.Harness.lib.rule_splitter._used_rule_indices()`
 	# @used-by :func:`Df.Harness.lib.shell.dfh_extract_comment_issue_urls()`
@@ -164,7 +161,6 @@ class Regex(O):
 	# @used-by :func:`Df.Harness.lib.text_sections.dfh_iter_article_headings()`
 	# @used-by :func:`Df.Harness.lib.text_sections.dfh_part_at()`
 	# @used-by :func:`Df.Harness.lib.text_sections.dfh_scope_blocks()`
-	# @used-by :func:`Df.Harness.lib.trace_common.dfh_local_uri_to_path()`
 	# @used-by :func:`Df.Qa.lib.validation.check.df_is_email()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.QuantityMatcher.QuantityMatcher.__collect_unit_cands()`
 	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.__parse_raw_answers()`
@@ -241,7 +237,6 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Tdd.CommentScanners.CommentScanners.scan_cpp_raw()`
 	# @used-by :meth:`Df.Harness.Tdd.CommentScanners.CommentScanners.scan_heredoc()`
 	# @used-by :meth:`Df.Harness.Tdd.MarkupCommentLexer.MarkupCommentLexer.lex_dockerfile()`
-	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.uri_to_local_path()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.__removed_line_violations()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.parse_ratchet_ok_lines()`
 	# @used-by :meth:`Df.Harness.Tdd.ScriptCommentLexer.ScriptCommentLexer.__hash_block_step()`

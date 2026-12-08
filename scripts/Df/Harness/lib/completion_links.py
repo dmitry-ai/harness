@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from urllib.parse import unquote, urldefrag, urlsplit
+# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
+from Df.Core.Codec.FileUriCodec import FileUriCodec
 from Df.Harness.lib.journal_core import dfh_resolve_migrated_step_file
 import json
 import re
@@ -20,16 +22,12 @@ def _collect_inline_hrefs(block, html, hrefs: list[str], bare_urls_fn) -> None:
 			html.feed(token.content)
 		elif 'text' == token.type and 0 == depth:
 			hrefs.extend(bare_urls_fn(token.content))
+# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
 # @used-by :func:`_validate_local_href()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_compaction_and_response_links()`
+# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_completion_links_and_markdown_decode_file_uri()`
 def _normalize_file_href_path(href: str, parsed, windows_path: bool) -> str:
-	path_text = unquote(urldefrag(href)[0] if windows_path else parsed.path)
-	if 'file' == parsed.scheme.lower():
-		if parsed.netloc and 'localhost' != parsed.netloc:
-			path_text = parsed.netloc + path_text if re.fullmatch('[A-Za-z]:', parsed.netloc) else f'//{parsed.netloc}{path_text}'
-		if re.match('^/[A-Za-z]:/', path_text):
-			path_text = path_text[1:]
-	return path_text
+	return FileUriCodec.decode_file_uri(urldefrag(href)[0]) if 'file' == parsed.scheme.lower() else unquote(href.partition('#')[0] if windows_path else parsed.path)
 # @used-by :func:`dfh_response_link_issues()`
 def _resolve_base_dirs(root_p: Path, response_path: Path | None, scratch_dir: Path | None) -> list[Path]:
 	base_dirs = [root_p]

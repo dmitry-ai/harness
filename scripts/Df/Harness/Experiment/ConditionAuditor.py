@@ -1,17 +1,19 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from Df.Harness.Experiment.CallChainParser import CallChainParser
+# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
+from Df.Harness.lib.storage import dfh_iter_embedded_json_objects
 from agent_tools.research import request_context
-import json
-import re
 # 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 CONTEXT_FIELDS = {'browser_context_id', 'chrome_profile', 'currency', 'egress', 'language', 'selected_country', 'session', 'session_id', 'state_fingerprint', 'url_country'}
-MODE_PATTERNS = {'incognito': '"(?:incognito|isIncognito)"\\s*:\\s*true', 'normal': '"(?:incognito|isIncognito)"\\s*:\\s*false', 'isolated': '"isolated"\\s*:\\s*true'}
+# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
+MODE_PATTERNS: dict[str, tuple[tuple[str, ...], bool]] = {'incognito': (('incognito', 'isIncognito'), True), 'isolated': (('isolated',), True), 'normal': (('incognito', 'isIncognito'), False)}
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ConditionAuditor:
 	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_validators_and_evaluators()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
+	# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.__audit_session()`
 	def __init__(self, run: dict, artifacts: dict, native_texts_fn) -> None:
 		self.__run = run
 		self.__artifacts = artifacts
@@ -27,6 +29,7 @@ class ConditionAuditor:
 				issues.append('IP country needs a saved same-transport geolocation measurement, not a regional URL or language')
 			if self.__run['requirement']['method'] in ('browser_scenario', 'admin', 'serp') and any(('native-browser' != item.get('transport') for item in candidates)):
 				issues.append('Browser IP geography must be measured in that native browser transport; a Python HTTP client can have different proxy/egress')
+	# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
 	# @used-by :meth:`ConditionAuditor.issues()`
 	def __check_session(self, conditions: dict, issues: list[str]) -> None:
 		session = conditions.get('session', {})
@@ -34,10 +37,19 @@ class ConditionAuditor:
 			ids = session.get('evidence', [])
 			issues += self.evidence_issues(ids, self.__artifacts, 'Verified browser mode')
 			events = [ev for ev in self.__native_texts(ids) if 'inspect' in CallChainParser.event_actions(ev)]
-			texts = '\n'.join((json.dumps(ev.get('result'), ensure_ascii=False) for ev in events))
-			pattern = MODE_PATTERNS.get(session.get('mode'))
-			if not pattern or not re.search(pattern, texts.replace('\\"', '"')):
+			if not self.__matches_session_mode(events, session.get('mode')):
 				issues.append('Browser mode needs native browser context inspection; no cookies does not prove Incognito')
+	# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
+	# @used-by :meth:`ConditionAuditor.__check_session()`
+	@staticmethod
+	def __matches_session_mode(events: list[dict], mode) -> bool:
+		spec = MODE_PATTERNS.get(mode) if isinstance(mode, str) else None
+		if None is spec:
+			r = False
+		else:
+			keys, expected = spec
+			r = any((expected is obj.get(key) for ev in events for obj in dfh_iter_embedded_json_objects(ev.get('result')) for key in keys))
+		return r
 	# @used-by :meth:`ConditionAuditor.__check_egress()`
 	# @used-by :meth:`ConditionAuditor.__check_session()`
 	# @used-by :meth:`Df.Harness.Experiment.BrowserStepAuditor.BrowserStepAuditor.__check_phase()`
@@ -48,6 +60,7 @@ class ConditionAuditor:
 	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_validators_and_evaluators()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
+	# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.__audit_session()`
 	def issues(self) -> list[str]:
 		conditions = self.__run.get('conditions', {})
 		if not isinstance(conditions, dict):

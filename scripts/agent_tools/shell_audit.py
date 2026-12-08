@@ -1,9 +1,12 @@
 # 2026-11-14 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from pathlib import Path
 from Df.Core.lib.array.other.unique_fast import dfa_unique_fast
+# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
+from Df.Harness.Codec.ShellArgCodec import ShellArgCodec
 from Df.Harness.Git.CdpBypassAudit import CdpBypassAudit
 from Df.Harness.Git.GitSegmentExtractor import GitSegmentExtractor
-from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
+# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
+from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer, _CYGDRIVE_RE
 from Df.Harness.Git.ShellInspector import ShellInspector as ShellCommandInspector
 from Df.Harness.Git.ShellSegmenter import ShellSegmenter
 from Df.Harness.lib.shell import ISSUE_LINKED_CODE_SUFFIXES as _ISSUE_LINKED_CODE_SUFFIXES, READ_SUBCOMMANDS, dfh_extract_comment_issue_urls, dfh_normalize_commit_message, dfh_parse_issue_url, dfh_protected_browser_perimeter
@@ -11,7 +14,6 @@ from .runtime_cache import run_shell_violation_scan
 import re
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 _COMMIT_MESSAGE_ISSUE_URL_RE = re.compile('^https://github\\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\\d+)$')
-_CYGDRIVE_RE = re.compile('^/(?:cygdrive|mnt)/([a-zA-Z])(?:/(.*))?$')
 _GITHUB_ISSUE_URL_RE = re.compile('https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/\\d+\\b')
 _VALUE_GLOBAL_OPTS = ('-C', '--git-dir', '--work-tree', '-c', '--exec-path', '--namespace', '--super-prefix', '--config-env')
 _INSPECTOR = ShellCommandInspector()
@@ -28,13 +30,10 @@ def _scan_git_global_opts(argv: list[str] | tuple[str, ...], *, base_dir: Path |
 # @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__collect_failfast_warnings()`
 def _split_shell_segments(cmd: str) -> list[str]:
 	return ShellSegmenter(cmd).split()
-# @used-by unused
+# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
+# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_shell_audit_unquote_and_cygdrive_dedup()`
 def _unquote(token: str) -> str:
-	if not (2 <= len(token) and token[0] == token[-1] and token[0] in ('"', "'")):
-		r = token
-	else:
-		r = token[1:-1].replace('\\"', '"').replace("\\'", "'").replace('\\\\', '\\')
-	return r
+	return ShellArgCodec.unquote(token)
 # @used-by :func:`agent_tools.git_gate.verify_git_write_invocation()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__prepare()`
 # @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.is_git_commit_command()`

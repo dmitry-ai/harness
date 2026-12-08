@@ -100,6 +100,7 @@ def dfh_data_dir_for(path: Path, *, exact_root: bool=False) -> Path:
 # @used-by :func:`_iter_str_json_objects()`
 # @used-by :func:`agent_tools.platforms.codex._json_objects()`
 # @used-by :func:`agent_tools.storage.iter_embedded_json_objects()`
+# @used-by :meth:`Df.Harness.Experiment.ConditionAuditor.ConditionAuditor.__matches_session_mode()`
 def dfh_iter_embedded_json_objects(value: Any, *, parse_root: bool=True, recursive: bool=True):
 	if isinstance(value, dict):
 		yield value

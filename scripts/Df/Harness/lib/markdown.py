@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from urllib.parse import unquote, urldefrag, urlsplit
+# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
+from Df.Core.Codec.FileUriCodec import FileUriCodec
 from Df.Core.lib.text.trim import df_trim_text_left
 from Df.Harness.lib.research import dfh_readable_reference
 import re
@@ -23,12 +25,14 @@ def _consume_link(tokens, start: int, label_types: tuple[str, ...]) -> tuple[str
 			parts.append(inner.content)
 		pos += 1
 	return (href, ''.join(parts), pos)
+# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
 # @used-by :func:`Df.Harness.lib.grounding.dfh_resolve_local_href()`
 # @used-by :func:`agent_tools.links.decode_file_uri()`
 # @used-by :func:`agent_tools.markdown_links.decode_file_uri()`
 # @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__resolve_workspace_uri()`
 # @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__has_repo_uri_or_slug()`
 # @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
+# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_completion_links_and_markdown_decode_file_uri()`
 def dfh_decode_file_uri(reference: str, *, reject_remote: bool=False) -> str:
 	raw = urldefrag((reference or '').strip())[0]
 	parsed = urlsplit(raw)
@@ -37,12 +41,7 @@ def dfh_decode_file_uri(reference: str, *, reject_remote: bool=False) -> str:
 	else:
 		if reject_remote and parsed.netloc and 'localhost' != parsed.netloc.lower():
 			raise ValueError('Remote file URI is not a local project source')
-		path = unquote(parsed.path)
-		if parsed.netloc and 'localhost' != parsed.netloc.lower():
-			path = parsed.netloc + path
-		if re.match('^/[A-Za-z]:/', path):
-			path = path[1:]
-		r = path
+		r = FileUriCodec.decode_file_uri(raw)
 	return r
 # @used-by :func:`agent_tools.markdown_links.display_address()`
 # @used-by :meth:`Df.Harness.Text.Article.LinkStyleAuditor.LinkStyleAuditor.__check_inline_labels()`

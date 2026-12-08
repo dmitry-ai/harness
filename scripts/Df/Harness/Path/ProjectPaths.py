@@ -462,7 +462,6 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.config_blocks.dfh_has_linked_ancestor()`
 	# @used-by :func:`Df.Harness.lib.grounding_md.dfh_is_documentation_url()`
 	# @used-by :func:`Df.Harness.lib.journal_upgrade._assert_not_linked_tree()`
-	# @used-by :func:`Df.Harness.lib.markdown.dfh_decode_file_uri()`
 	# @used-by :func:`Df.Harness.lib.markdown.dfh_display_address()`
 	# @used-by :func:`Df.Harness.lib.native_links.dfh_absolute()`
 	# @used-by :func:`Df.Harness.lib.native_links.dfh_direct_link_matches_target()`
@@ -480,10 +479,8 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.path_template.dfh_is_linked()`
 	# @used-by :func:`Df.Harness.lib.path_template.dfh_normalize_path_str()`
 	# @used-by :func:`Df.Harness.lib.project.dfh_resolve_overview_md()`
-	# @used-by :func:`Df.Harness.lib.research.dfh_readable_reference()`
 	# @used-by :func:`Df.Harness.lib.runtime_cache._file_stat_key()`
 	# @used-by :func:`Df.Harness.lib.runtime_validate.dfh_expand_path()`
-	# @used-by :func:`Df.Harness.lib.trace_common.dfh_local_uri_to_path()`
 	# @used-by :func:`check_pre_invocation._ensure_scripts_on_path()`
 	# @used-by :func:`check_stop_gate._ensure_scripts_on_path()`
 	# @used-by :func:`conftest.configure_test_environment()`
@@ -507,7 +504,6 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Research.UserUrlPolicy.UserUrlPolicy.format_card_url()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.__find_uncovered()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverageHook.DiffCoverageHook.prepare_env()`
-	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.uri_to_local_path()`
 	# @used-by :meth:`Df.Harness.Upwork.AttachmentDownloader.AttachmentDownloader.__build_headers()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_init()`
 	# @used-by :meth:`Df.Harness.Upwork.JobUrlParser.JobUrlParser.extract_upwork_job_url_id()`
@@ -759,6 +755,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_python_xref`
 	# @used-by :mod:`test_r2_harness_docs_contract`
 	# @used-by :mod:`test_readonly_arch_triggers_and_provenance`
+	# @used-by :mod:`test_remaining_codec_consumers`
 	# @used-by :mod:`test_repo_link_gate`
 	# @used-by :mod:`test_repo_locator_perf`
 	# @used-by :mod:`test_repo_tag_close_gate`

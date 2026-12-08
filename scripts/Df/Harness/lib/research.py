@@ -4,6 +4,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import URLError
 from urllib.parse import urldefrag, urlsplit
+# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
+from Df.Core.Codec.FileUriCodec import FileUriCodec
+from Df.Harness.Codec.MarkdownLinkCodec import MarkdownLinkCodec
 import hashlib
 import html as html_lib
 import json
@@ -230,14 +233,11 @@ def dfh_inside(root, relative) -> Path:
 # @used-by :meth:`Df.Harness.Text.WorkspaceCheckRunner.WorkspaceCheckRunner.__persist_check()`
 def dfh_json_data(value) -> bytes:
 	return (json.dumps(value, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
+# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
 # @used-by :func:`agent_tools.links.markdown_link()`
+# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_file_uri_codec_decode_percent_and_research_helpers()`
 def dfh_markdown_link(label: str | None, target: str | Path) -> str:
-	target_s = dfh_readable_reference(target)
-	if any((char in target_s for char in '\r\n<>')):
-		raise ValueError('A document link cannot contain line endings or literal angle brackets')
-	text = (target_s if None is label else label).replace('\\', '\\\\').replace('[', '\\[').replace(']', '\\]')
-	destination = f'<{target_s}>' if any((char.isspace() or char in '()' for char in target_s)) else target_s
-	return f'[{text}]({destination})'
+	return MarkdownLinkCodec.format_link(label, dfh_readable_reference(target))
 # @used-by :func:`agent_tools.research.metric_counts()`
 # @used-by :func:`dfh_bounded_metrics()`
 # @used-by :func:`dfh_observed_use()`
@@ -271,6 +271,7 @@ def dfh_observed_use(root, result):
 		value['recent'] = (value['recent'] + [event])[-32:]
 		replace_bytes(path, dfh_json_data(value))
 	return result
+# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
 # @used-by :func:`Df.Harness.lib.markdown.dfh_display_address()`
 # @used-by :func:`Df.Harness.lib.text_sources.dfh_source_attempt()`
 # @used-by :func:`Df.Harness.lib.text_sources.dfh_source_urls()`
@@ -285,17 +286,13 @@ def dfh_observed_use(root, result):
 # @used-by :meth:`Df.Harness.Text.SourceEvaluator.SourceEvaluator.__validate_spec()`
 # @used-by :meth:`Df.Harness.Text.SourceEvaluator.SourceEvaluator.evaluate()`
 # @used-by :meth:`Df.Harness.Text.SourceReceiptStore.SourceReceiptStore.save()`
+# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_file_uri_codec_decode_percent_and_research_helpers()`
 def dfh_readable_reference(value: str | Path) -> str:
 	text = value.as_posix() if isinstance(value, Path) else value
 	base, fragment_sep, fragment = text.partition('#')
 	path, query_sep, query = base.partition('?')
 	if path.lower().startswith('file:'):
-		parsed = urlsplit(path)
-		path = parsed.path
-		if parsed.netloc and 'localhost' != parsed.netloc:
-			path = '//' + parsed.netloc + path
-		elif re.match('^/[A-Za-z]:/', path):
-			path = path[1:]
+		path = FileUriCodec.decode_file_uri(path, decode_percent=False)
 	return re.sub('(?:%[0-9a-fA-F]{2})+', _decode_readable_match, path) + query_sep + query + fragment_sep + re.sub('(?:%[0-9a-fA-F]{2})+', _decode_readable_match, fragment)
 # @used-by :func:`agent_tools.research.request_context()`
 # @used-by :func:`dfh_request_key()`
