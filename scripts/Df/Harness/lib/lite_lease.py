@@ -48,7 +48,6 @@ def _turn_rank(st: dict[str, Any], *, by_step: bool) -> tuple:
 # @used-by :func:`dfh_follow_handoff_turns_dir()`
 # @used-by :func:`dfh_resolve_effective_turns_dir()`
 # @used-by :func:`dfh_same_turns_root()`
-# @used-by :meth:`Df.Harness.Arch.TurnCompactionAdapter.TurnCompactionAdapter.__resolve_turns_and_latest()`
 def dfh_canonical_workspace_root(project_root: Path | str) -> Path:
 	res = Path(project_root).resolve()
 	if 3 < len(res.parents) and 'worktrees' == res.parent.name and 'data' == res.parents[1].name:
@@ -105,7 +104,6 @@ def dfh_load_lite_lease(turns_dir: Path, turn_key: str) -> dict[str, Any] | None
 				r = data
 	return r
 # @used-by :func:`dfh_same_turns_root()`
-# @used-by :meth:`Df.Harness.Arch.TurnCompactionAdapter.TurnCompactionAdapter.__resolve_turns_and_latest()`
 # @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_03_lite_lease_single_newest_turn_and_handoff()`
 def dfh_resolve_effective_turns_dir(project_root: Path | str, conversation_id: str | None) -> tuple[Path, dict[str, Any] | None]:
 	canon = dfh_canonical_workspace_root(project_root)

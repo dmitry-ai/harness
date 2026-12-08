@@ -121,27 +121,34 @@ class EpistemicConvergenceTests(unittest.TestCase):
 			_record(proj_nov, _CONV_A, 1, pn1, findings=[{'id': 'N1', 'violation_class': 'other', 'severity': 'significant', 'status': 'open', 'target': 'scripts/m00.py', 'symbol': 'x', 'rule_id': 'other', 'description': 'Repeat.'}])
 			pn2 = ReviewStore.prepare_package(proj_nov, _CONV_A, kind='design', spec_text=long_spec + 'v2.\n', issue_url=_ISSUE_573)
 			rn2 = _record(proj_nov, _CONV_A, 2, pn2, findings=[{'id': 'N2', 'violation_class': 'other', 'severity': 'significant', 'status': 'open', 'target': 'scripts/m00.py', 'symbol': 'x', 'rule_id': 'other', 'description': 'Still repeated.'}])
-			self.assertEqual(ConvergenceLedger.CONTEXT_ROTATION_REQUIRED, rn2['convergence']['state'])
+			# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+			self.assertEqual(ConvergenceLedger.CONVERGING, rn2['convergence']['state'])
 			self.assertIn('low_novelty_resubmission', rn2['convergence']['thrash_reasons'])
+	# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 	# @used-by :mod:`unittest`
 	def test_04_design_split_and_compaction_guard(self) -> None:
+		from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
 		from Df.Harness.Arch.RemediationPolicy import RemediationPolicy
 		from Df.Harness.Arch.ReviewStore import ReviewStore
-		self.assertFalse(RemediationPolicy.should_rotate_for_compaction(1))
-		self.assertTrue(RemediationPolicy.should_rotate_for_compaction(2))
+		self.assertFalse(hasattr(ConvergenceLedger, 'CONTEXT_ROTATION_REQUIRED'))
+		self.assertFalse(hasattr(RemediationPolicy, 'COMPACTION_ROTATION_THRESHOLD'))
+		self.assertFalse(hasattr(RemediationPolicy, 'should_rotate_for_compaction'))
+		legacy_idx = {'convergence_ledgers': {f'{_ISSUE_573}::design': {'state': 'CONTEXT_ROTATION_REQUIRED', 'remediation': {'action': 'autonomous_context_rotation', 'message': 'Old block'}}}}
+		legacy_chk = ConvergenceLedger.check_prepare_allowed(legacy_idx, issue_url=_ISSUE_573, kind='design', parent_id=_CONV_A, compaction_count=5)
+		self.assertTrue(legacy_chk['allowed'])
+		self.assertEqual(ConvergenceLedger.CONVERGING, legacy_chk['state'])
 		with tempfile.TemporaryDirectory() as td:
 			proj_d = Path(td).resolve() / 'proj_d'
 			pd1 = ReviewStore.prepare_package(proj_d, _CONV_A, kind='design', spec_text=_spec(10, 'big design r1'), issue_url=_ISSUE_573)
 			_record(proj_d, _CONV_A, 1, pd1, findings=[{'id': 'D1', 'violation_class': 'other', 'severity': 'significant', 'status': 'open', 'target': 'scripts/m00.py', 'symbol': 'a', 'rule_id': 'other', 'description': 'S1.'}])
 			pd2 = ReviewStore.prepare_package(proj_d, _CONV_A, kind='design', spec_text=_spec(10, 'big design r2 with major rewrite'), issue_url=_ISSUE_573)
 			rd2 = _record(proj_d, _CONV_A, 2, pd2, findings=[{'id': 'D2', 'violation_class': 'other', 'severity': 'significant', 'status': 'open', 'target': 'scripts/m00.py', 'symbol': 'a', 'rule_id': 'other', 'description': 'S2.'}])
+			self.assertEqual(ConvergenceLedger.CONVERGING, rd2['convergence']['state'])
 			self.assertEqual('split_design_into_child_tasks', rd2['convergence']['remediation']['action'])
-			with self.assertRaisesRegex(ValueError, 'CONTEXT_ROTATION_REQUIRED'):
-				ReviewStore.prepare_package(proj_d, _CONV_A, kind='design', spec_text=_spec(10, 'still 10 modules'), issue_url=_ISSUE_573)
-			pd_split = ReviewStore.prepare_package(proj_d, _CONV_A, kind='design', spec_text=_spec(5, 'split into 5-module child'), issue_url=_ISSUE_573)
-			self.assertTrue(pd_split['valid'])
-			with self.assertRaisesRegex(ValueError, 'CONTEXT_ROTATION_REQUIRED'):
-				ReviewStore.prepare_package(proj_d, _CONV_A, kind='design', spec_text=_spec(5, 'compaction guard check'), issue_url=_ISSUE_573, compaction_count=2)
+			pd_10 = ReviewStore.prepare_package(proj_d, _CONV_A, kind='design', spec_text=_spec(10, 'still 10 modules'), issue_url=_ISSUE_573)
+			self.assertTrue(pd_10['valid'])
+			pd_comp = ReviewStore.prepare_package(proj_d, _CONV_A, kind='design', spec_text=_spec(5, 'compaction non-blocking check'), issue_url=_ISSUE_573, compaction_count=5)
+			self.assertTrue(pd_comp['valid'])
 	# @used-by :mod:`unittest`
 	def test_05_code_diff_red_test_unblock_and_rotation_cap(self) -> None:
 		from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
@@ -157,7 +164,7 @@ class EpistemicConvergenceTests(unittest.TestCase):
 			(repo / 'scripts/m00.py').write_text('class M00:\n\tdef run(self) -> int:\n\t\treturn 2\n', encoding='utf-8', newline='\n')
 			pc2 = ReviewStore.prepare_package(proj_c, _CONV_A, kind='code_diff', spec_text=_spec(1, 'code r2 major edit'), repo=repo, files=['scripts/m00.py'], issue_url=_ISSUE_573)
 			rc2 = _record(proj_c, _CONV_A, 2, pc2, findings=[{'id': 'C2', 'violation_class': 'other', 'severity': 'significant', 'status': 'open', 'target': 'scripts/m00.py', 'symbol': 'run', 'rule_id': 'other', 'description': 'C2.'}])
-			self.assertEqual('add_red_first_test_or_rotate', rc2['convergence']['remediation']['action'])
+			self.assertEqual('add_red_first_test_or_delegate_self', rc2['convergence']['remediation']['action'])
 			self.assertIsNone(Enforcement.evaluate_pre_tool_use('edit_file', {'Path': str(repo / 'scripts/m00.py'), 'Target': 'return 2', 'Replacement': 'return 4'}, {'cwd': str(repo), 'conversationId': _CONV_B}))
 			(repo / 'tests/test_m00_red.py').write_text('def test_red_first():\n\tassert 4 == 4\n', encoding='utf-8', newline='\n')
 			pc_unblocked = ReviewStore.prepare_package(proj_c, _CONV_A, kind='code_diff', spec_text=_spec(1, 'code r3 with red test'), repo=repo, files=['scripts/m00.py'], issue_url=_ISSUE_573)
@@ -202,10 +209,8 @@ class EpistemicConvergenceTests(unittest.TestCase):
 			(turns_dir / 'tk-one-checkpoint-recovery.json').write_text(json.dumps({'checkpoint_steps': [120]}), encoding='utf-8')
 			cmd = f'python scripts/harness.py arch-prepare "{proj.as_posix()}" --parent {_CONV_A} --kind design --issue {_ISSUE_573}'
 			self.assertIsNone(gate_shim.check('run_command', {'CommandLine': cmd}, {'cwd': str(proj), 'conversationId': _CONV_A}))
-			(turns_dir / 'tk-one-checkpoint-recovery.json').write_text(json.dumps({'checkpoint_steps': [120, 240]}), encoding='utf-8')
-			err_comp = gate_shim.check('run_command', {'CommandLine': cmd}, {'cwd': str(proj), 'conversationId': _CONV_A})
-			self.assertIsNotNone(err_comp)
-			self.assertIn('CONTEXT_ROTATION_REQUIRED', err_comp or '')
-			self.assertNotIn('lite', (err_comp or '').lower())
+			# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+			(turns_dir / 'tk-one-checkpoint-recovery.json').write_text(json.dumps({'checkpoint_steps': [120, 240, 360]}), encoding='utf-8')
+			self.assertIsNone(gate_shim.check('run_command', {'CommandLine': cmd}, {'cwd': str(proj), 'conversationId': _CONV_A}))
 if '__main__' == __name__:
 	unittest.main()

@@ -144,7 +144,8 @@ class FindingScopeSpecification:
 			else:
 				key = f"no-issue::{f_repo or 'local'}::code_diff"
 			led = convergence_ledgers.get(key)
-			r = isinstance(led, Mapping) and 'CONTEXT_ROTATION_REQUIRED' == led.get('state')
+			# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+			r = isinstance(led, Mapping) and None is not led.get('remediation') and led.get('state') in ('CONVERGING', 'CONTEXT_ROTATION_REQUIRED')
 		return r
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`FindingScopeSpecification.applies_to_write()`
@@ -347,6 +348,7 @@ class FindingScopeSpecification:
 	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_against_index()`
+	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates()`
 	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_02_design_finding_isolation_across_null_repo_and_disjoint_worktrees()`
 	@staticmethod
 	def applies_to_write(finding: Mapping[str, Any], conversation_id: str | None, rel: str, triggered: bool, owners: Mapping[str, Any], *, repo_root: Path | str | None=None, convergence_ledgers: Mapping[str, Any] | None=None) -> bool:

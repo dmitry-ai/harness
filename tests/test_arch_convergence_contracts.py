@@ -35,80 +35,54 @@ def _seed_ag_summary_db(conv_db: Path, rows: tuple[tuple[str, str, str, str, int
 def _valid_verdict_text(prep: dict) -> str:
 	v = {'schema_version': 1, 'review_mode': 'falsifier', 'package': prep['package'], 'package_sha256': prep['package_sha256'], 'result': 'needs_changes', 'summary': 'F1.', 'pattern_checks': [{'pattern': 'Adapter', 'category': 'Structural', 'participants_verified': True, 'overengineering_risk': 'low', 'outcome': 'grounded', 'evidence': 'OK.'}], 'findings': [{'id': 'F-1', 'violation_class': 'other', 'severity': 'significant', 'status': 'open', 'target': 'scripts/a.py', 'symbol': 'Alpha', 'rule_id': 'other', 'description': 'Fix.'}]}
 	return json.dumps(v)
-# @used-by :meth:`ArchConvergenceContractsTests.test_02_turn_compaction_adapter_cli_native_antigravity_and_codex_lookup()`
-def _write_codex_state_db(db_path: Path, cid: str, rollout_uri: str) -> None:
-	conn = sqlite3.connect(str(db_path))
-	try:
-		conn.execute('CREATE TABLE threads (id TEXT PRIMARY KEY, rollout_path TEXT)')
-		conn.execute('INSERT INTO threads (id, rollout_path) VALUES (?, ?)', (cid, rollout_uri))
-		conn.commit()
-	finally:
-		conn.close()
 class ArchConvergenceContractsTests(unittest.TestCase):
+	# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 	# @used-by :mod:`unittest`
-	def test_01_turn_compaction_adapter_live_authoritative_handoff_closed_and_trace_index(self) -> None:
-		from Df.Harness.Arch.TurnCompactionAdapter import TurnCompactionAdapter
-		with tempfile.TemporaryDirectory() as td:
-			base = Path(td).resolve()
-			launcher, daily = (base / 'launcher', base / 'daily')
-			(launcher / '\ua616/data/turns').mkdir(parents=True)
-			(daily / '\ua616/data/turns').mkdir(parents=True)
-			(launcher / '\ua616/data/turns/tk-old.json').write_text(json.dumps({'key': 'tk-old', 'conversation_id': _CONV_A, 'status': 'handed_off', 'native_start_step': 1, 'handed_off_to': {'project_root': str(daily)}}), encoding='utf-8')
-			(daily / '\ua616/data/turns/tk-open.json').write_text(json.dumps({'key': 'tk-open', 'conversation_id': _CONV_A, 'status': 'open', 'platform': 'antigravity', 'native_start_step': 10, 'compaction_check': {'occurred': True}}), encoding='utf-8')
-			(daily / '\ua616/data/turns/tk-open-checkpoint-recovery.json').write_text(json.dumps({'covered_checkpoint_step': 142}), encoding='utf-8')
-			self.assertEqual(1, TurnCompactionAdapter.resolve_compaction_count(launcher, conversation_id=_CONV_A))
-			(daily / '\ua616/data/turns' / f'{_CONV_A}-trace-index.json').write_text(json.dumps({'rows': [{'step_index': 10, 'type': 'USER_INPUT'}, {'step_index': 12, 'type': 'CHECKPOINT'}, {'step_index': 15, 'type': 'CHECKPOINT'}]}), encoding='utf-8')
-			self.assertEqual(2, TurnCompactionAdapter.resolve_compaction_count(launcher, conversation_id=_CONV_A))
-			tx_dir = base / 'brain' / _CONV_A / '.system_generated/logs'
-			tx_dir.mkdir(parents=True)
-			tx_compact, tx_full = (tx_dir / 'transcript.jsonl', tx_dir / 'transcript_full.jsonl')
-			tx_compact.write_text(json.dumps({'step_index': 10, 'type': 'USER_INPUT'}) + '\n', encoding='utf-8')
-			tx_full.write_text('\n'.join((json.dumps({'step_index': 10, 'type': 'USER_INPUT'}), json.dumps({'step_index': 11, 'type': 'CHECKPOINT'}))) + '\n', encoding='utf-8')
-			self.assertEqual(1, TurnCompactionAdapter.resolve_compaction_count(launcher, conversation_id=_CONV_A, transcript_path=tx_compact))
-			(daily / '\ua616/data/turns/tk-open.json').write_text(json.dumps({'key': 'tk-open', 'conversation_id': _CONV_A, 'status': 'delivered', 'platform': 'antigravity', 'native_start_step': 10}), encoding='utf-8')
-			self.assertEqual(0, TurnCompactionAdapter.resolve_compaction_count(launcher, conversation_id=_CONV_A, transcript_path=tx_full))
-			tx_full.write_text('\n'.join((json.dumps({'step_index': 10, 'type': 'USER_INPUT'}), json.dumps({'step_index': 20, 'type': 'USER_INPUT'}), json.dumps({'step_index': 21, 'type': 'CHECKPOINT'}), json.dumps({'step_index': 22, 'type': 'CHECKPOINT'}))) + '\n', encoding='utf-8')
-			self.assertEqual(2, TurnCompactionAdapter.resolve_compaction_count(launcher, conversation_id=_CONV_A, transcript_path=tx_full))
-	# @used-by :mod:`unittest`
-	def test_02_turn_compaction_adapter_cli_native_antigravity_and_codex_lookup(self) -> None:
-		from Df.Harness.Arch.TurnCompactionAdapter import TurnCompactionAdapter
-		with tempfile.TemporaryDirectory() as td:
-			base = Path(td).resolve()
-			ag_proj, ag_backend = (base / 'ag_proj', base / 'ag_backend')
-			(ag_proj / '\ua616/data/turns').mkdir(parents=True)
-			ag_logs = ag_backend / 'brain' / _CONV_A / '.system_generated/logs'
-			ag_logs.mkdir(parents=True)
-			(ag_logs / 'transcript.jsonl').write_text('\n'.join((json.dumps({'step_index': 5, 'type': 'USER_INPUT'}), json.dumps({'step_index': 6, 'type': 'CHECKPOINT'}), json.dumps({'step_index': 7, 'type': 'CHECKPOINT'}))) + '\n', encoding='utf-8')
-			(ag_proj / '\ua616/data/turns/tk-ag.json').write_text(json.dumps({'key': 'tk-ag', 'conversation_id': _CONV_A, 'status': 'open', 'platform': 'antigravity', 'native_backend': str(ag_backend), 'native_start_step': 5}), encoding='utf-8')
-			self.assertEqual(0, TurnCompactionAdapter.resolve_compaction_count(ag_proj, conversation_id=_CONV_A, allow_native_lookup=False))
-			self.assertEqual(2, TurnCompactionAdapter.resolve_compaction_count(ag_proj, conversation_id=_CONV_A, allow_native_lookup=True))
-			cx_proj, cx_home = (base / 'cx_proj', base / 'cx_home')
-			(cx_proj / '\ua616/data/turns').mkdir(parents=True)
-			cx_home.mkdir(parents=True)
-			rollout = cx_home / 'rollout.jsonl'
-			rollout.write_text('\n'.join((json.dumps({'type': 'event_msg', 'payload': {'type': 'task_started', 'turn_id': 't1'}}), json.dumps({'type': 'compacted'}), json.dumps({'type': 'event_msg', 'payload': {'type': 'context_compacted'}}))) + '\n', encoding='utf-8')
-			(cx_home / 'state_0_bad.sqlite').write_bytes(b'not-a-db')
-			_write_codex_state_db(cx_home / 'state_1.sqlite', _CONV_B, rollout.resolve().as_uri())
-			(cx_proj / '\ua616/data/turns/tk-cx.json').write_text(json.dumps({'key': 'tk-cx', 'conversation_id': _CONV_B, 'status': 'open', 'platform': 'codex', 'native_backend': str(cx_home), 'native_start_step': 0}), encoding='utf-8')
-			(cx_proj / '\ua616/data/turns' / f'{_CONV_B}-trace-index.json').write_text(json.dumps({'rows': [{'step_index': 0, 'type': 'USER_INPUT'}, {'step_index': 1, 'type': 'CHECKPOINT'}, {'step_index': 2, 'type': 'CHECKPOINT'}, {'step_index': 3, 'type': 'CHECKPOINT'}]}), encoding='utf-8')
-			self.assertEqual(0, TurnCompactionAdapter.resolve_compaction_count(cx_proj, conversation_id=_CONV_B, allow_native_lookup=False))
-			self.assertEqual(2, TurnCompactionAdapter.resolve_compaction_count(cx_proj, conversation_id=_CONV_B, allow_native_lookup=True))
-	# @used-by :mod:`unittest`
-	def test_03_epistemic_gate_first_prepare_live_cid_and_transcript_path_parity(self) -> None:
+	def test_01_epistemic_gate_never_blocks_on_compactions_and_adapter_removed(self) -> None:
 		from Df.Harness.Gate.EpistemicConvergenceGate import EpistemicConvergenceGate
+		self.assertFalse((SCRIPTS / 'Df/Harness/Arch/TurnCompactionAdapter.py').exists())
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
 			proj = base / 'proj'
 			(proj / '\ua616/data/turns').mkdir(parents=True)
 			tx = base / 'brain' / _CONV_A / '.system_generated/logs/transcript_full.jsonl'
 			tx.parent.mkdir(parents=True)
-			tx.write_text('\n'.join((json.dumps({'step_index': 1, 'type': 'USER_INPUT'}), json.dumps({'step_index': 2, 'type': 'CHECKPOINT'}), json.dumps({'step_index': 3, 'type': 'CHECKPOINT'}))) + '\n', encoding='utf-8')
-			(proj / '\ua616/data/turns/tk-a.json').write_text(json.dumps({'key': 'tk-a', 'conversation_id': _CONV_A, 'status': 'open', 'native_start_step': 1}), encoding='utf-8')
+			tx.write_text('\n'.join((json.dumps({'step_index': 1, 'type': 'USER_INPUT'}), json.dumps({'step_index': 2, 'type': 'CHECKPOINT'}), json.dumps({'step_index': 3, 'type': 'CHECKPOINT'}), json.dumps({'step_index': 4, 'type': 'CHECKPOINT'}))) + '\n', encoding='utf-8')
+			(proj / '\ua616/data/turns/tk-a.json').write_text(json.dumps({'key': 'tk-a', 'conversation_id': _CONV_A, 'status': 'open', 'native_start_step': 1, 'compaction_check': {'occurred': True, 'checkpoint_steps': [2, 3, 4]}}), encoding='utf-8')
+			(proj / '\ua616/data/turns/tk-a-checkpoint-recovery.json').write_text(json.dumps({'checkpoint_steps': [2, 3, 4], 'covered_checkpoint_step': 4}), encoding='utf-8')
 			cmd = f'python scripts/harness.py arch-prepare "{proj.as_posix()}" --parent {_CONV_B} --kind design --issue {_ISSUE_604}'
-			err_first = EpistemicConvergenceGate.check('run_command', {'CommandLine': cmd}, {'cwd': str(proj), 'conversationId': _CONV_A, 'transcript_path': str(tx)})
-			self.assertIn('CONTEXT_ROTATION_REQUIRED', err_first or '')
-			err_no_cid = EpistemicConvergenceGate.check('run_command', {'CommandLine': cmd}, {'cwd': str(proj), 'transcript_path': str(tx)})
-			self.assertIn('CONTEXT_ROTATION_REQUIRED', err_no_cid or '')
+			self.assertIsNone(EpistemicConvergenceGate.check('run_command', {'CommandLine': cmd}, {'cwd': str(proj), 'conversationId': _CONV_A, 'transcript_path': str(tx)}))
+			self.assertIsNone(EpistemicConvergenceGate.check('run_command', {'CommandLine': cmd}, {'cwd': str(proj), 'transcript_path': str(tx)}))
+	# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+	# @used-by :mod:`unittest`
+	def test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates(self) -> None:
+		from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
+		from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
+		from Df.Harness.Arch.RemediationPolicy import RemediationPolicy
+		from Df.Harness.Gate.EpistemicConvergenceGate import EpistemicConvergenceGate
+		self.assertFalse(hasattr(RemediationPolicy, 'has_new_behavioral_test'))
+		self.assertFalse(hasattr(RemediationPolicy, 'test_suite_fingerprint'))
+		key = ConvergenceLedger.artifact_key(_ISSUE_604, 'code_diff', target_repo='C:/repo')
+		for protected in (ConvergenceLedger.USER_ADR_REQUIRED, ConvergenceLedger.HARD_BLOCKED):
+			idx = {'convergence_ledgers': {key: {'state': protected, 'last_parent_id': _CONV_A, 'repeat_streak': 2, 'rotation_epoch': 0, 'remediation': {'state': protected, 'action': 'user_adr_escalation'}}}}
+			ConvergenceLedger.consume_rotation_on_prepare(idx, issue_url=_ISSUE_604, kind='code_diff', parent_id=_CONV_B, target_repo='C:/repo')
+			self.assertEqual(protected, idx['convergence_ledgers'][key]['state'])
+			self.assertEqual(0, idx['convergence_ledgers'][key]['rotation_epoch'])
+			finding = {'status': 'open', 'severity': 'significant', 'subject_kind': 'code_diff', 'parent_id': _CONV_A, 'issue_url': _ISSUE_604, 'target_repo': 'C:/repo', 'target': 'scripts/a.py'}
+			self.assertTrue(FindingScopeSpecification.applies_to_write(finding, _CONV_B, 'scripts/a.py', True, {}, repo_root='C:/repo', convergence_ledgers=idx['convergence_ledgers']))
+		conv_idx = {'convergence_ledgers': {key: {'state': ConvergenceLedger.CONVERGING, 'last_parent_id': _CONV_A, 'repeat_streak': 2, 'rotation_epoch': 0, 'remediation': {'state': ConvergenceLedger.CONVERGING, 'action': 'add_red_first_test_or_delegate_self'}}}}
+		ConvergenceLedger.consume_rotation_on_prepare(conv_idx, issue_url=_ISSUE_604, kind='code_diff', parent_id=_CONV_B, target_repo='C:/repo', unblock='cached_approval')
+		self.assertEqual(0, conv_idx['convergence_ledgers'][key]['rotation_epoch'])
+		ConvergenceLedger.consume_rotation_on_prepare(conv_idx, issue_url=_ISSUE_604, kind='code_diff', parent_id=_CONV_B, target_repo='C:/repo')
+		self.assertEqual(1, conv_idx['convergence_ledgers'][key]['rotation_epoch'])
+		self.assertEqual(0, conv_idx['convergence_ledgers'][key]['repeat_streak'])
+		dec = RemediationPolicy.decide({'artifact_key': key, 'rotation_epoch': 0}, kind='code_diff', participant_count=2, audit_clusters=(), thrash_reasons=('repeat_streak',), repeat_set=('s1',), regression_set=())
+		self.assertEqual('CONVERGING', dec['state'])
+		self.assertIn('invoke_subagent', dec['message'])
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			cmd = f'python scripts/harness.py arch-prepare "{proj.as_posix()}" --parent {_CONV_B} --kind design --issue {_ISSUE_604}'
+			self.assertIsNone(EpistemicConvergenceGate.check('run_command', {'CommandLine': cmd}, {'cwd': str(proj), 'conversationId': _CONV_A}))
 	# @used-by :mod:`unittest`
 	def test_04_dispatch_aborter_antigravity_trace_defect_duality(self) -> None:
 		from Df.Harness.Arch.DispatchAborter import DispatchAborter

@@ -79,7 +79,6 @@ def dfh_iter_antigravity_subagents(call) -> list[dict]:
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_trace()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_state_db_files()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_resolve_hook_root()`
-# @used-by :meth:`Df.Harness.Arch.TurnCompactionAdapter.TurnCompactionAdapter.__resolve_codex_rollout()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__index_db_threads()`
 # @used-by :meth:`Df.Harness.Project.RegistrationValidator.RegistrationValidator.__check_antigravity()`
 def dfh_local_uri_to_path(value, *, require_absolute: bool=False) -> Path:

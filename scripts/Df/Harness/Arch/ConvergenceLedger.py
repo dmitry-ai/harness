@@ -16,8 +16,8 @@ from Df.Harness.Arch.FindingSignatureNormalizer import FindingSignatureNormalize
 from Df.Harness.Arch.RemediationPolicy import RemediationPolicy
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 class ConvergenceLedger:
-	CONTEXT_ROTATION_REQUIRED = 'CONTEXT_ROTATION_REQUIRED'
 	CONVERGING = 'CONVERGING'
 	DELTA_VERIFY = 'DELTA_VERIFY'
 	HARD_BLOCKED = 'HARD_BLOCKED'
@@ -62,21 +62,14 @@ class ConvergenceLedger:
 			except (OSError, subprocess.SubprocessError):
 				r = None
 		return r
-	# @used-by :meth:`ConvergenceLedger.__evaluate_entry_prepare()`
+	# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+	# @used-by :meth:`ConvergenceLedger.consume_rotation_on_prepare()`
 	@staticmethod
-	def __check_unblock_condition(entry: Mapping[str, Any], kind: str, parent_id: str | None, repo: Path | None, participant_count: int) -> str | None:
+	def __can_rotate(entry: Mapping[str, Any], parent_id: str | None, unblock: str | None) -> bool:
 		last_p = str(entry.get('last_parent_id') or '').strip().lower()
 		cur_p = str(parent_id or '').strip().lower()
-		rem = entry.get('remediation') or {}
-		if cur_p and last_p and cur_p != last_p:
-			r: str | None = 'context_rotation'
-		elif 'design' == kind and 'split_design_into_child_tasks' == rem.get('action') and 0 < participant_count <= RemediationPolicy.DESIGN_SPLIT_THRESHOLD:
-			r = 'design_split'
-		elif 'code_diff' == kind and RemediationPolicy.has_new_behavioral_test(repo, str(rem.get('blocked_test_fingerprint') or '')):
-			r = 'red_first_test'
-		else:
-			r = None
-		return r
+		terminal = entry.get('state') in (ConvergenceLedger.HARD_BLOCKED, ConvergenceLedger.USER_ADR_REQUIRED)
+		return 'cached_approval' != unblock and (not terminal) and bool(cur_p) and bool(last_p) and cur_p != last_p and bool(entry.get('remediation'))
 	# @used-by :meth:`ConvergenceLedger.__apply_needs_changes()`
 	@staticmethod
 	def __commit_needs_changes_state(entry: dict[str, Any], pkg: Mapping[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str, round_idx: int, m: dict[str, Any], dv: dict[str, Any], clean_hashes: dict[str, str]) -> None:
@@ -89,27 +82,25 @@ class ConvergenceLedger:
 		elif m['thrash_reasons']:
 			repo_p = Path(pkg['target_repo']) if pkg.get('target_repo') else None
 			decision = RemediationPolicy.decide(entry, kind=str(pkg.get('subject_kind') or 'design'), participant_count=m['participant_count'], audit_clusters=pkg.get('audit_clusters') or (), thrash_reasons=m['thrash_reasons'], repeat_set=m['repeat_set'], regression_set=m['regression_set'], repo=repo_p, normative_findings=m['normative'], round_idx=round_idx)
-			entry.update({'state': decision['state'], 'remediation': decision, 'rotation_pending': ConvergenceLedger.CONTEXT_ROTATION_REQUIRED == decision['state']})
+			# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+			entry.update({'state': decision['state'], 'remediation': decision, 'rotation_pending': False})
 		else:
 			entry.update({'state': ConvergenceLedger.DELTA_VERIFY if dv['eligible'] else ConvergenceLedger.CONVERGING, 'remediation': None})
 			if dv['eligible']:
 				entry['base_approved_sha256'] = dv['base_approved_sha256']
+	# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 	# @used-by :meth:`ConvergenceLedger.check_prepare_allowed()`
 	@staticmethod
-	def __evaluate_entry_prepare(entry: Any, key: str, kind: str, parent_id: str | None, repo: Path | None, participant_count: int) -> dict[str, Any]:
+	def __evaluate_entry_prepare(entry: Any, key: str) -> dict[str, Any]:
 		if not isinstance(entry, Mapping):
 			r: dict[str, Any] = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.OPEN, 'unblock': None}
 		elif ConvergenceLedger.HARD_BLOCKED == entry.get('state'):
 			r = {'allowed': False, 'state': ConvergenceLedger.HARD_BLOCKED, 'reason': f"HARD_BLOCKED on {key}: post-rotation thrashing persisted ({', '.join(entry.get('thrash_reasons') or ())}); prepare a structured --blocked-report."}
 		elif ConvergenceLedger.USER_ADR_REQUIRED == entry.get('state'):
 			r = {'allowed': False, 'state': ConvergenceLedger.USER_ADR_REQUIRED, 'action': 'user_adr_escalation', 'reason': f'USER_ADR_REQUIRED on {key}: post-Round-2 normative architectural disagreement requires user ADR decision via arch-record-adr-precedent.'}
-		elif ConvergenceLedger.CONTEXT_ROTATION_REQUIRED == entry.get('state'):
-			unblock = ConvergenceLedger.__check_unblock_condition(entry, kind, parent_id, repo, participant_count)
-			if None is not unblock:
-				r = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.CONVERGING, 'unblock': unblock}
-			else:
-				rem = entry.get('remediation') or {}
-				r = {'allowed': False, 'state': ConvergenceLedger.CONTEXT_ROTATION_REQUIRED, 'action': rem.get('action'), 'reason': f"CONTEXT_ROTATION_REQUIRED on {key} ({rem.get('action')}): {rem.get('message')}"}
+		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+		elif 'CONTEXT_ROTATION_REQUIRED' == entry.get('state'):
+			r = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.CONVERGING, 'unblock': None}
 		else:
 			r = {'allowed': True, 'reason': None, 'state': str(entry.get('state') or ConvergenceLedger.OPEN), 'unblock': None}
 		return r
@@ -141,6 +132,7 @@ class ConvergenceLedger:
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_adr_precedent()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__evaluate_round2_scope()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
+	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
@@ -179,34 +171,32 @@ class ConvergenceLedger:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__prepare_convergence_guard()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_ledger_prepare()`
+	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_04_design_split_and_compaction_guard()`
 	@staticmethod
 	def check_prepare_allowed(index: Mapping[str, Any], *, issue_url: str | None, kind: str, parent_id: str | None=None, target_repo: str | None=None, repo: Path | None=None, participant_count: int=0, cached_approval: bool=False, compaction_count: int=0) -> dict[str, Any]:
+		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 		if cached_approval:
 			r: dict[str, Any] = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.OPEN, 'unblock': 'cached_approval'}
-		elif RemediationPolicy.should_rotate_for_compaction(compaction_count):
-			r = {'allowed': False, 'state': ConvergenceLedger.CONTEXT_ROTATION_REQUIRED, 'action': 'compaction_context_rotation', 'reason': f'CONTEXT_ROTATION_REQUIRED: Context compaction count ({compaction_count}) reached threshold ({RemediationPolicy.COMPACTION_ROTATION_THRESHOLD}); rotate to a clean context while keeping the artifact convergence ledger intact.'}
 		else:
 			key = ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)
 			ledgers = index.get('convergence_ledgers') or {}
 			entry = ledgers.get(key) if isinstance(ledgers, Mapping) else None
-			r = ConvergenceLedger.__evaluate_entry_prepare(entry, key, kind, parent_id, repo, participant_count)
+			r = ConvergenceLedger.__evaluate_entry_prepare(entry, key)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.register_package_index()`
+	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates()`
 	@staticmethod
 	def consume_rotation_on_prepare(index: dict[str, Any], *, issue_url: str | None, kind: str, parent_id: str | None, target_repo: str | None=None, unblock: str | None=None) -> None:
 		ledgers = index.get('convergence_ledgers')
 		key = ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)
 		entry = ledgers.get(key) if isinstance(ledgers, dict) else None
-		if isinstance(entry, dict):
-			last_p = str(entry.get('last_parent_id') or '').strip().lower()
-			cur_p = str(parent_id or '').strip().lower()
-			rotated = bool(cur_p and last_p and cur_p != last_p and (ConvergenceLedger.CONTEXT_ROTATION_REQUIRED == entry.get('state') or entry.get('rotation_pending')))
-			if rotated or unblock in ('design_split', 'red_first_test'):
-				entry['rotation_epoch'] = int(entry.get('rotation_epoch') or 0) + 1
-				entry['repeat_streak'] = 0
-				entry['state'] = ConvergenceLedger.CONVERGING
-				entry['remediation'] = None
-				entry['rotation_pending'] = False
+		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+		if isinstance(entry, dict) and ConvergenceLedger.__can_rotate(entry, parent_id, unblock):
+			entry['rotation_epoch'] = int(entry.get('rotation_epoch') or 0) + 1
+			entry['repeat_streak'] = 0
+			entry['state'] = ConvergenceLedger.CONVERGING
+			entry['remediation'] = None
+			entry['rotation_pending'] = False
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__prepare_convergence_guard()`
 	@staticmethod
 	def delta_context_for_prepare(index: Mapping[str, Any], *, issue_url: str | None, kind: str, module_hashes: Mapping[str, str], target_repo: str | None=None, cur_text: str='', subject_sha256: str | None=None, cached_approval: bool=False, remediation_log: Sequence[Any] | None=None) -> dict[str, Any] | None:

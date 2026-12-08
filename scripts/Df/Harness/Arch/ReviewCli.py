@@ -9,8 +9,7 @@ from Df.Harness.Arch.FactualClaimVerifier import FactualClaimVerifier
 # 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.ReviewStore import ReviewStore
-# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
-from Df.Harness.Arch.TurnCompactionAdapter import TurnCompactionAdapter
+# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 from agent_tools.cli_common import consume_scratch_input, load_operation_input, read_input_text
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class ReviewCli:
@@ -37,9 +36,8 @@ class ReviewCli:
 		rem_bytes = load_operation_input(args, rem_path) if rem_path else None
 		rem_entries = ReviewCli.__load_remediation_entries(rem_bytes, getattr(args, 'remediation', None))
 		eff_repo = RepoReceiptSpecification.resolve_default_repo(args.project, args.repo, kind=args.kind)
-		# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
-		comp = TurnCompactionAdapter.resolve_compaction_count(args.project, conversation_id=args.parent, allow_native_lookup=True)
-		res = ReviewStore.prepare_package(args.project, args.parent, kind=args.kind, response_text=resp_bytes.decode('utf-8') if None is not resp_bytes else None, spec_text=spec_bytes.decode('utf-8') if None is not spec_bytes else None, repo=eff_repo, files=args.file or None, issue_url=args.issue, platform=getattr(args, 'platform', None), instance=getattr(args, 'instance', None), compaction_count=comp, remediation_log=rem_entries or None)
+		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+		res = ReviewStore.prepare_package(args.project, args.parent, kind=args.kind, response_text=resp_bytes.decode('utf-8') if None is not resp_bytes else None, spec_text=spec_bytes.decode('utf-8') if None is not spec_bytes else None, repo=eff_repo, files=args.file or None, issue_url=args.issue, platform=getattr(args, 'platform', None), instance=getattr(args, 'instance', None), remediation_log=rem_entries or None)
 		for path_arg, raw_b in ((args.response_file, resp_bytes), (args.spec_file, spec_bytes), (rem_path, rem_bytes)):
 			if None is not raw_b:
 				res = consume_scratch_input(args, path_arg, raw_b, res)

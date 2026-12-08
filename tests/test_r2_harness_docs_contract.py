@@ -2,6 +2,7 @@
 # 2026-12-08 "Align Harness rules and documentation with R2 bounded architecture workflow": https://github.com/dmitry-ai/harness/issues/618
 from __future__ import annotations
 from pathlib import Path
+import re
 import sys
 import unittest
 WT_ROOT = Path(__file__).resolve().parents[1]
@@ -30,8 +31,12 @@ class R2HarnessDocsContractTests(unittest.TestCase):
 		for tok in ('Tier-0', 'design_draft', 'code_diff', 'DELTA_CHECKLIST', 'ADR'):
 			self.assertIn(tok, rule_txt, f'Missing R2 token {tok!r} in rules/12-architecture.md')
 		skill_txt = self.__assert_clean_doc('skills/df-architecture/SKILL.md')
-		for tok in ('ReadOnlyTurnSpecification', 'design_draft', 'WorktreeAuditPolicy', 'unified_design', 'CANONICAL_RULE_IDS', 'DELTA_CHECKLIST', 'remediation_log', 'advisory_backlog', 'MAX_ROUNDS', 'HARD_MAX_ROUNDS', 'ast_manifest', 'code_size_ops', 'hook_budget_ops', 'arch-verify-factual-claim', 'USER_ADR_REQUIRED', 'arch-record-adr-precedent', 'accepted_adr_precedents', 'arch-abort-dispatch', 'TurnCompactionAdapter'):
+		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+		for tok in ('ReadOnlyTurnSpecification', 'design_draft', 'WorktreeAuditPolicy', 'unified_design', 'CANONICAL_RULE_IDS', 'DELTA_CHECKLIST', 'remediation_log', 'advisory_backlog', 'MAX_ROUNDS', 'HARD_MAX_ROUNDS', 'ast_manifest', 'code_size_ops', 'hook_budget_ops', 'arch-verify-factual-claim', 'USER_ADR_REQUIRED', 'arch-record-adr-precedent', 'accepted_adr_precedents', 'arch-abort-dispatch'):
 			self.assertIn(tok, skill_txt, f'Missing R2 token {tok!r} in skills/df-architecture/SKILL.md')
+		skill_body = re.sub(r'<!--.*?-->', '', skill_txt, flags=re.S)
+		self.assertNotIn('compactions reach', skill_body)
+		self.assertNotIn('TurnCompactionAdapter', skill_body)
 		proto_txt = self.__assert_clean_doc('agents/arch-protocol.md')
 		for tok in ('DELTA_CHECKLIST', 'MAX_ROUNDS', 'advisory_backlog', 'accepted_adr_precedents', 'unified_design', 'ast_manifest'):
 			self.assertIn(tok, proto_txt, f'Missing R2 token {tok!r} in agents/arch-protocol.md')

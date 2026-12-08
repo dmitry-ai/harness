@@ -10,8 +10,7 @@ from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
 from Df.Harness.Arch.ReviewStore import ReviewStore
-# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
-from Df.Harness.Arch.TurnCompactionAdapter import TurnCompactionAdapter
+# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 from Df.Harness.Gate.ArchPrepareCommandParser import ArchPrepareCommandParser
 class EpistemicConvergenceGate:
 	NAME = 'EPISTEMIC-CONVERGENCE-GATE'
@@ -33,15 +32,16 @@ class EpistemicConvergenceGate:
 						r = str(res.get('reason') or 'Dispatch blocked by convergence policy.')
 		return r
 	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
+	# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 	# @used-by :meth:`EpistemicConvergenceGate.__check_prepare_cmd()`
 	@staticmethod
-	def __check_ledger_prepare(root: Path, index: dict[str, Any], cmd_info: dict[str, Any], payload: dict, *, live_cid: str | None, arg_cid: str | None) -> str | None:
+	def __check_ledger_prepare(root: Path, index: dict[str, Any], cmd_info: dict[str, Any], *, live_cid: str | None, arg_cid: str | None) -> str | None:
 		kind = str(cmd_info.get('kind') or 'design')
 		# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 		repo_p = RepoReceiptSpecification.resolve_default_repo(root, cmd_info.get('repo'), kind=kind)
 		t_repo = repo_p.as_posix() if isinstance(repo_p, Path) else None
-		comp = EpistemicConvergenceGate.__compaction_count(root, payload, live_cid=live_cid, arg_cid=arg_cid)
-		chk = ConvergenceLedger.check_prepare_allowed(index, issue_url=cmd_info.get('issue_url'), kind=kind, parent_id=arg_cid or live_cid, target_repo=t_repo, repo=repo_p if isinstance(repo_p, Path) else None, participant_count=len(cmd_info.get('files') or ()), compaction_count=comp)
+		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+		chk = ConvergenceLedger.check_prepare_allowed(index, issue_url=cmd_info.get('issue_url'), kind=kind, parent_id=arg_cid or live_cid, target_repo=t_repo, repo=repo_p if isinstance(repo_p, Path) else None, participant_count=len(cmd_info.get('files') or ()))
 		return None if chk.get('allowed', True) else str(chk.get('reason') or 'arch-prepare blocked by convergence ledger.')
 	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 	# @used-by :meth:`EpistemicConvergenceGate.__check_run_command()`
@@ -58,7 +58,8 @@ class EpistemicConvergenceGate:
 			if pending:
 				r = f"An arch-auditor package ({pending[0].get('package')}) is already DISPATCHED in this scope; record its verdict with arch-record-review or abort it with arch-abort-dispatch before running arch-prepare."
 			else:
-				r = EpistemicConvergenceGate.__check_ledger_prepare(root, index, cmd_info, payload, live_cid=live_cid, arg_cid=arg_cid)
+				# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+				r = EpistemicConvergenceGate.__check_ledger_prepare(root, index, cmd_info, live_cid=live_cid, arg_cid=arg_cid)
 		return r
 	# @used-by :meth:`EpistemicConvergenceGate.check()`
 	@staticmethod
@@ -70,18 +71,6 @@ class EpistemicConvergenceGate:
 			if None is not err:
 				r = err
 				break
-		return r
-	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
-	# @used-by :meth:`EpistemicConvergenceGate.__check_ledger_prepare()`
-	@staticmethod
-	def __compaction_count(root: Path, payload: dict, *, live_cid: str | None, arg_cid: str | None) -> int:
-		tx_path = payload.get('transcriptPath') or payload.get('transcript_path')
-		if live_cid:
-			r = TurnCompactionAdapter.resolve_compaction_count(root, conversation_id=live_cid, transcript_path=tx_path, allow_native_lookup=False)
-			if arg_cid and arg_cid.lower() != live_cid.lower():
-				r = max(r, TurnCompactionAdapter.resolve_compaction_count(root, conversation_id=arg_cid, allow_native_lookup=False))
-		else:
-			r = TurnCompactionAdapter.resolve_compaction_count(root, conversation_id=arg_cid, transcript_path=tx_path, allow_native_lookup=False)
 		return r
 	# @used-by :meth:`EpistemicConvergenceGate.__check_dispatch()`
 	# @used-by :meth:`EpistemicConvergenceGate.__check_prepare_cmd()`
@@ -117,7 +106,8 @@ class EpistemicConvergenceGate:
 				r = cwd
 		return r
 	# @used-by :func:`agent_tools.gates.epistemic_convergence.check()`
-	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_03_epistemic_gate_first_prepare_live_cid_and_transcript_path_parity()`
+	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_01_epistemic_gate_never_blocks_on_compactions_and_adapter_removed()`
+	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates()`
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_06_gate_never_locks_writes_enforces_single_flight_and_zero_lite_ask()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	@staticmethod
