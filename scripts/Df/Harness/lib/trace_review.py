@@ -1,6 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
+from Df.Harness.Review.PromptBiasSpecification import PromptBiasSpecification
 from Df.Harness.lib.path_resolve import dfh_project_paths
 from Df.Harness.lib.path_template import dfh_is_linked
 from Df.Harness.lib.proof_metadata import dfh_executor_metadata_equivalent, dfh_reuse_equivalent_proof
@@ -30,14 +32,6 @@ def _arch_index_packages(arch_dir: Path) -> tuple[bool, set[str]]:
 		except (OSError, ValueError):
 			r = (False, set())
 	return r
-# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
-# @used-by :func:`dfh_build_native_review_proof()`
-# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
-# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_codex()`
-# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
-def dfh_review_trace_defects(root, prompts, rows, *, role: str='AA') -> tuple[list[str], list[str]]:
-	extra_roots = _arch_target_repo_roots(root, prompts) if 'ARCH' == role else ()
-	return (dfh_collect_prompt_bias_issues(prompts), dfh_reviewer_isolation_issues(root, rows, extra_allowed_roots=extra_roots))
 # @used-by :func:`dfh_review_trace_defects()`
 def _arch_target_repo_roots(root: Path, prompts) -> tuple[Path, ...]:
 	project_root = Path(root).resolve()
@@ -238,14 +232,11 @@ def dfh_build_native_review_proof(root, surface: str, parent_id: str, reviewer_i
 	digest = hashlib.sha256(raw_log_bytes).hexdigest()
 	proof = {'surface': surface, 'parent_id': parent_id, 'reviewer_id': reviewer_id, 'agent_name': agent_name, 'status': 'completed', 'native_log': str(log_path), 'parent_log': str(parent_log), 'native_log_sha256': digest, 'final_step': final_step, 'final_response_sha256': hashlib.sha256(final_text.encode('utf-8')).hexdigest(), 'final_response': final_text, **dfh_native_project_fields(root, role=role), **extra}
 	return dfh_persist_review_proof(root, reviewer_id, digest, final_text, proof, write=write, diff_error=diff_error)
+# 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
 # @used-by :func:`dfh_review_trace_defects()`
-def dfh_collect_prompt_bias_issues(prompts) -> list[str]:
-	r: list[str] = []
-	for prompt_text in prompts or ():
-		for issue in dfh_prompt_bias_issues(prompt_text):
-			if issue not in r:
-				r.append(issue)
-	return r
+# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_05_trace_review_delegates_role_scoped_bias_checks()`
+def dfh_collect_prompt_bias_issues(prompts, *, review_kind: str='upwork') -> list[str]:
+	return PromptBiasSpecification(review_kind=review_kind).collect_issues(prompts)
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_native_requests()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_native_requests()`
 def dfh_current_turn_requests(selected, conversation_id: str, surface: str, error_msg: str, *, id_fmt: str='{cid}-{idx}', extra=None) -> list[dict]:
@@ -300,22 +291,10 @@ def dfh_persist_review_proof(root, reviewer_id: str, digest: str, final_text: st
 		else:
 			dfh_write_immutable_bytes(target, json_data(proof), diff_error=diff_error)
 	return {'proof': target.relative_to(root_p).as_posix() if target.is_relative_to(root_p) else target.as_posix(), **proof}
-# @used-by :func:`dfh_collect_prompt_bias_issues()`
-def dfh_prompt_bias_issues(prompt_text) -> list[str]:
-	if not isinstance(prompt_text, str) or (not prompt_text.strip()):
-		r: list[str] = []
-	else:
-		issues: list[str] = []
-		if re.search('["\']approved["\']|\\bresult["\']?\\s*:\\s*["\']?approved\\b', prompt_text, re.I) and (not re.search('\\bneeds_changes\\b', prompt_text, re.I)):
-			issues.append('prompt specifies result="approved" without "needs_changes"')
-		if re.search('["\']supported["\']|\\boutcome["\']?\\s*:\\s*["\']?supported\\b', prompt_text, re.I) and (not (re.search('\\bqualified\\b', prompt_text, re.I) and re.search('\\bunsupported\\b', prompt_text, re.I))):
-			issues.append('prompt specifies outcome="supported" without "qualified" and "unsupported"')
-		if re.search('["\']direct["\']|\\brelationship["\']?\\s*:\\s*["\']?direct\\b', prompt_text, re.I) and (not (re.search('\\bproxy\\b', prompt_text, re.I) and re.search('\\birrelevant\\b', prompt_text, re.I))):
-			issues.append('prompt specifies relationship="direct" without "proxy" and "irrelevant"')
-		if re.search('["\']findings["\']\\s*:\\s*\\[\\s*\\]', prompt_text) and (not (re.search('\\bseverity\\b', prompt_text, re.I) and re.search('\\bremediation\\b', prompt_text, re.I))):
-			issues.append('prompt hardcodes empty findings=[] without specifying finding object fields')
-		r = issues
-	return r
+# 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
+# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_05_trace_review_delegates_role_scoped_bias_checks()`
+def dfh_prompt_bias_issues(prompt_text, *, review_kind: str='upwork') -> list[str]:
+	return PromptBiasSpecification(review_kind=review_kind).issues(prompt_text)
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_require_current_binding()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_require_current_binding()`
 def dfh_require_turn_binding(selected, active, r, error_msg: str):
@@ -323,13 +302,17 @@ def dfh_require_turn_binding(selected, active, r, error_msg: str):
 		raise ValueError(error_msg)
 	return r
 # 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
+# 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
 # @used-by :func:`dfh_build_native_review_proof()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_codex()`
 # @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
+# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_05_trace_review_delegates_role_scoped_bias_checks()`
 def dfh_review_trace_defects(root, prompts, rows, *, role: str='AA') -> tuple[list[str], list[str]]:
-	extra_roots = _arch_target_repo_roots(root, prompts) if 'ARCH' == role else ()
-	return (dfh_collect_prompt_bias_issues(prompts), dfh_reviewer_isolation_issues(root, rows, extra_allowed_roots=extra_roots))
+	is_arch = 'ARCH' == role
+	extra_roots = _arch_target_repo_roots(root, prompts) if is_arch else ()
+	review_kind = 'arch' if is_arch else 'upwork'
+	return (dfh_collect_prompt_bias_issues(prompts, review_kind=review_kind), dfh_reviewer_isolation_issues(root, rows, extra_allowed_roots=extra_roots))
 # @used-by :func:`dfh_review_trace_defects()`
 # @used-by :meth:`Df.Harness.Platform.TraceAnalyzer.TraceAnalyzer.run()`
 # @used-by :meth:`test_finalized_project_contract.FinalizedProjectContractTests.test_rename_project_preserves_all_seven_stages_config_journal_handoff_and_review_lineage()`

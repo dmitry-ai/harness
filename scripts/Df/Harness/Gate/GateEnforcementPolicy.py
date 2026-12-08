@@ -25,8 +25,9 @@ class GateEnforcementPolicy:
 	NON_WAIVABLE_HOOK_GATES = frozenset({'test_failfast'})
 	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
 	# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
+	# 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
 	NON_WAIVABLE_PRE_TOOL_MODULES = frozenset({
-		'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'command_regex_ban', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subprocess_hygiene', 'worktree_isolation',
+		'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'command_regex_ban', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'review_prompt', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subprocess_hygiene', 'worktree_isolation',
 	})
 	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
 	@classmethod
@@ -94,6 +95,7 @@ class GateEnforcementPolicy:
 	# @used-by :meth:`GateEnforcementPolicy.can_defer_pre_tool_violation()`
 	# @used-by :meth:`test_command_regex_ban.TestCommandRegexBanAndCliLazyImports.test_pre_tool_gate_registry_policy_and_staged_gates()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_01_policy_classification_invariants_and_fail_closed_defaults()`
+	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_04_registry_priority_and_non_waivable_policy_under_lite_lease()`
 	@staticmethod
 	def can_defer_pre_tool_module(mod_key: str | None) -> bool:
 		return str(mod_key or '').strip() in GateEnforcementPolicy.DEFERRABLE_PRE_TOOL_MODULES
