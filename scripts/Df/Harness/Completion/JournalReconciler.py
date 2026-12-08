@@ -18,6 +18,9 @@ import shutil
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class JournalReconciler:
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
+	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_08_turn_budget_counter_lazy_trace_event_cache_and_reconciler_cleanup()`
+	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_11_r2_same_step_handoff_invalidates_stale_launcher_pointer_and_cleans_on_delivery()`
+	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_12_r3_handed_off_delivered_no_resurrect_and_missing_target_pointer_backfill()`
 	# @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_05_journal_reconciler_records_delivery_timing_without_mutating_journal_markdown()`
@@ -95,12 +98,14 @@ class JournalReconciler:
 		d = delivery if isinstance(delivery, dict) else {}
 		return {k: d[k] for k in ('delivered_completed_at', 'delivered_duration_s') if None is not d.get(k)}
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 	# @used-by :meth:`JournalReconciler.__complete_turn_delivery()`
 	def __finalize_delivered_sidecars(self, value: dict) -> None:
 		self.__prune_delivered_checkpoint_recovery(value['key'])
 		cid = str(self.native.get('conversation_id') or value.get('conversation_id') or '').strip()
 		tk = str(value.get('key') or '').strip()
 		if cid and tk:
+			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 			from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
 			folder = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
 			try:
@@ -109,6 +114,7 @@ class JournalReconciler:
 				has_lease = False
 			if has_lease:
 				LiteOverrideStore.mark_consumed(folder, cid, tk)
+			ActiveTurnPointer.clear_if_turn_key(folder, cid, tk)
 	# @used-by :meth:`JournalReconciler.__finalize_delivered_sidecars()`
 	def __prune_delivered_checkpoint_recovery(self, key: str) -> None:
 		folder = (self.__ops.get('folder') or dfh_turns_folder)(self.root)

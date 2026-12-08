@@ -7,6 +7,8 @@ import os
 import re
 import sqlite3
 import sys
+# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+import time
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 _OVERLAY_CANDIDATES = ('.agents/paths.json', '_/\ua616/paths.json', '\ua616/paths.json')
 _REDIRECTING_PATH_KEYS = frozenset({'agent_dir', 'data_dir', 'meta_dir', 'turns_dir'})
@@ -55,7 +57,9 @@ def _fast_backend(t_path_raw: str, backend_override: Path | None) -> Path | None
 		if 5 <= len(tp.parents) and 'brain' == tp.parents[3].name:
 			cand = tp.parents[4].resolve()
 	return cand if None is not cand and (cand / 'conversation_summaries.db').is_file() else None
+# @used-by :func:`_fast_handoff_target()`
 # @used-by :func:`_fast_primary_covered()`
+# @used-by :func:`_fast_write_child_context()`
 def _fast_default_turns_dir(root: Path) -> Path | None:
 	t_dir = root / '\ua616/data/turns'
 	r: Path | None = None
@@ -64,6 +68,33 @@ def _fast_default_turns_dir(root: Path) -> Path | None:
 		if 0 == len(ovs) or (1 == len(ovs) and _fast_overlay_allows_default(ovs[0])):
 			r = t_dir
 	return r
+# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+# @used-by :func:`_fast_handoff_target()`
+def _fast_file_sig(path: Path | None) -> list[int] | None:
+	r: list[int] | None = None
+	if None is not path:
+		try:
+			r = [(st := path.stat()).st_mtime_ns, st.st_size]
+		except OSError:
+			r = None
+	return r
+# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+# @used-by :func:`_fast_sync_primary_pointer()`
+def _fast_handoff_target(t_dir: Path, h_path: Path | None, tk: str) -> tuple[bool, Path | None, dict | None, list[int] | None]:
+	skip, h_dir, t_st, sig_p = (False, None, None, None if None is not h_path else (t_dir / f'{tk}.json'))
+	cand_dir = _fast_default_turns_dir(h_path) if None is not h_path else None
+	h_file = (cand_dir / f'{tk}.json') if None is not cand_dir and cand_dir.resolve() != t_dir.resolve() else None
+	if None is not h_file and h_file.is_file():
+		try:
+			parsed = json.loads(h_file.read_bytes().decode('utf-8'))
+			t_st = parsed if isinstance(parsed, dict) else None
+		except (OSError, ValueError):
+			t_st = None
+		if None is not t_st and 'delivered' == t_st.get('status'):
+			skip, t_st, sig_p = (True, None, None)
+		else:
+			h_dir, sig_p = (cand_dir, h_file)
+	return (skip, h_dir, t_st, _fast_file_sig(sig_p))
 # @used-by :func:`_fast_turn_covered()`
 def _fast_has_handoff(t_dir: Path, cid: str) -> bool:
 	cid_b = cid.encode('ascii')
@@ -83,6 +114,7 @@ def _fast_is_dual_repo(root: Path) -> bool:
 	return (root / '_/\ua616').exists() or (root / '_/\ua66e').exists() or ((root / '_').is_dir() and (root / 'code').is_dir())
 # @used-by :func:`_fast_default_turns_dir()`
 # @used-by :func:`_fast_overlay_allows_default()`
+# @used-by :func:`_fast_write_active_context()`
 def _fast_is_link(p: Path) -> bool:
 	return p.is_symlink() or (hasattr(p, 'is_junction') and p.is_junction())
 # @used-by :func:`_fast_primary_covered()`
@@ -123,6 +155,7 @@ def _fast_overlay_dict_safe(ov: dict) -> bool:
 		r = None is vars_v or (isinstance(vars_v, dict) and (not _REDIRECTING_VAR_KEYS.intersection(vars_v)))
 	return r
 # @used-by :func:`_fast_resolve_root()`
+# @used-by :func:`_fast_sync_primary_pointer()`
 def _fast_path_from_raw(raw: str) -> Path:
 	if raw.lower().startswith('file://'):
 		p_str = unquote(urlparse(raw).path)
@@ -132,14 +165,15 @@ def _fast_path_from_raw(raw: str) -> Path:
 	else:
 		r = Path(raw).resolve()
 	return r
+# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_try_fast_exit()`
-def _fast_primary_covered(root: Path, backend: Path, cid: str) -> bool:
+def _fast_primary_covered(root: Path, backend: Path, cid: str, t_path_raw: str='') -> bool:
 	t_dir = _fast_default_turns_dir(root)
-	r = False
-	if None is not t_dir:
-		step = _fast_latest_user_step(backend, cid)
-		r = None is not step and _fast_turn_covered(t_dir, backend, cid, step)
-	return r
+	step = _fast_latest_user_step(backend, cid) if None is not t_dir else None
+	st = _fast_turn_covered(t_dir, backend, cid, step) if None is not t_dir and None is not step else None
+	if None is not st and None is not t_dir and None is not step and 'delivered' != st.get('status'):
+		_fast_sync_primary_pointer(root, t_dir, backend, cid, step, st, t_path_raw)
+	return None is not st
 # @used-by :func:`_try_fast_exit()`
 def _fast_resolve_root(payload: dict) -> Path | None:
 	cwd_raw = str(payload.get('cwd') or '').strip()
@@ -166,12 +200,27 @@ def _fast_summary_primary(backend: Path, cid: str) -> str:
 		if None is not conn:
 			conn.close()
 	return r
+# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_primary_covered()`
-def _fast_turn_covered(t_dir: Path, backend: Path, cid: str, step: int) -> bool:
+def _fast_sync_primary_pointer(root: Path, t_dir: Path, backend: Path, cid: str, step: int, st: dict, t_path_raw: str) -> None:
+	tk = str(st.get('key') or '')
+	h_raw = str(st['handed_off_to'].get('project_root') or '').strip() if 'handed_off' == st.get('status') and isinstance(st.get('handed_off_to'), dict) else ''
+	h_path = Path(h_raw).resolve() if h_raw else None
+	skip, h_dir, t_st, s_sig = _fast_handoff_target(t_dir, h_path, tk)
+	if not skip:
+		h_str, l_str = (str(h_path), str(t_dir.resolve())) if None is not h_path else (None, None)
+		eff_root, eff_dir = (h_path, h_dir.resolve()) if None is not h_dir and None is not h_path else (root.resolve(), t_dir.resolve())
+		doc = {'backend': str(backend.resolve()), 'canon_root': str(eff_root), 'conversation_id': cid, 'handoff_target_root': h_str, 'launcher_turns_dir': l_str, 'native_start_step': step, 'role': 'primary', 'schema_version': 1, 'state_sig': s_sig, 't_path': str(_fast_path_from_raw(t_path_raw)) if t_path_raw else None, 'turn_id': str((t_st or st).get('native_turn_id') or '').strip() or f'ag-{cid}-{step}', 'turn_key': tk, 'turns_dir': str(eff_dir), 'updated_at': time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())}
+		_fast_write_active_context(t_dir, cid, doc)
+		if None is not h_dir:
+			_fast_write_active_context(h_dir, cid, doc)
+# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+# @used-by :func:`_fast_primary_covered()`
+def _fast_turn_covered(t_dir: Path, backend: Path, cid: str, step: int) -> dict | None:
 	identity = ['antigravity', str(backend.resolve()), cid, f'ag-{cid}-{step}']
 	key = hashlib.sha256((json.dumps(identity, ensure_ascii=False, indent=2) + '\n').encode('utf-8')).hexdigest()[:40]
 	st_p = t_dir / f'{key}.json'
-	r = False
+	r: dict | None = None
 	if st_p.is_file():
 		try:
 			st = json.loads(st_p.read_bytes().decode('utf-8'))
@@ -179,11 +228,31 @@ def _fast_turn_covered(t_dir: Path, backend: Path, cid: str, step: int) -> bool:
 			st = None
 		if isinstance(st, dict) and str(st.get('conversation_id') or '').strip().lower() == cid and (st.get('native_turn_id') == f'ag-{cid}-{step}' or step == st.get('native_start_step')):
 			status = st.get('status')
-			if status in ('delivered', 'handed_off', 'prepared'):
-				r = True
-			elif status in ('conflict', 'open'):
-				r = not _fast_has_handoff(t_dir, cid)
+			if status in ('delivered', 'handed_off', 'prepared') or (status in ('conflict', 'open') and (not _fast_has_handoff(t_dir, cid))):
+				r = {**st, 'key': str(st.get('key') or key)}
 	return r
+# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+# @used-by :func:`_fast_sync_primary_pointer()`
+# @used-by :func:`_fast_write_child_context()`
+def _fast_write_active_context(t_dir: Path, cid: str, data: dict) -> None:
+	target = t_dir / f'{cid}-active-context.json'
+	if not _fast_is_link(target):
+		tmp = t_dir / f'.{cid}-active-context.{os.getpid()}.{os.urandom(4).hex()}.tmp'
+		try:
+			with os.fdopen(os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as fh:
+				fh.write((json.dumps(data, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
+			os.replace(tmp, target)
+		except OSError:
+			try:
+				tmp.unlink(missing_ok=True)
+			except OSError:
+				pass
+# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+# @used-by :func:`_try_fast_exit()`
+def _fast_write_child_context(root: Path, backend: Path, cid: str) -> None:
+	t_dir = _fast_default_turns_dir(root)
+	if None is not t_dir:
+		_fast_write_active_context(t_dir, cid, {'backend': str(backend.resolve()), 'canon_root': str(root.resolve()), 'conversation_id': cid, 'role': 'child', 'schema_version': 1, 'updated_at': time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())})
 # @used-by unused
 def _format_turn_begin_message(canon_root: Path, res: dict) -> dict:
 	_ensure_scripts_on_path()
@@ -254,6 +323,10 @@ def _terminate_error(message: str) -> dict:
 	return dfh_terminate_error(message)
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`evaluate_pre_invocation_payload()`
+# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_06_pre_invocation_fast_exit_and_gate_write_primary_and_child_pointers()`
+# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_07_handoff_fast_exit_and_replay_pipeline_zero_launcher_orphans()`
+# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_10_r2_fail_closed_backend_missing_step_and_delivered_fast_exit_no_resurrect()`
+# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_12_r3_handed_off_delivered_no_resurrect_and_missing_target_pointer_backfill()`
 # @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_pre_invocation_fast_exit_fails_closed_on_missing_corrupt_or_empty_conv_db()`
 # @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_pre_invocation_fast_exit_respects_canonical_overlays_and_dual_repo_layouts()`
 # @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_pre_invocation_fast_exit_skips_heavy_imports_and_preserves_handoff()`
@@ -264,10 +337,15 @@ def _try_fast_exit(payload: dict, *, backend_override: Path | None=None) -> dict
 	if None is root:
 		r = {}
 	else:
-		backend = _fast_backend(str(payload.get('transcriptPath') or '').strip(), backend_override)
+		t_path_raw = str(payload.get('transcriptPath') or '').strip()
+		backend = _fast_backend(t_path_raw, backend_override)
 		if None is not backend:
 			p_status = _fast_summary_primary(backend, cid)
-			if 'child' == p_status or ('primary' == p_status and _fast_primary_covered(root, backend, cid)):
+			# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+			if 'primary' == p_status and _fast_primary_covered(root, backend, cid, t_path_raw):
+				r = {}
+			elif 'child' == p_status:
+				_fast_write_child_context(root, backend, cid)
 				r = {}
 	return r
 # @used-by unused
@@ -282,6 +360,11 @@ def _turns_dir(canon_root: Path) -> Path:
 	return dfh_turns_dir(canon_root, explicit_only=True)
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`main()`
+# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_06_pre_invocation_fast_exit_and_gate_write_primary_and_child_pointers()`
+# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_07_handoff_fast_exit_and_replay_pipeline_zero_launcher_orphans()`
+# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_10_r2_fail_closed_backend_missing_step_and_delivered_fast_exit_no_resurrect()`
+# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_11_r2_same_step_handoff_invalidates_stale_launcher_pointer_and_cleans_on_delivery()`
+# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_12_r3_handed_off_delivered_no_resurrect_and_missing_target_pointer_backfill()`
 # @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_quoted_and_non_leading_upwork_init_never_override_or_poison_and_support_cross_platform_commands()`
 # @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_pre_invocation_fast_exit_fails_closed_on_missing_corrupt_or_empty_conv_db()`
 # @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_pre_invocation_fast_exit_respects_canonical_overlays_and_dual_repo_layouts()`

@@ -536,6 +536,7 @@ class ProjectPaths:
 	# @used-by :mod:`safe_commit`
 	# @used-by :mod:`snapshot_draft`
 	# @used-by :mod:`split_project_rules`
+	# @used-by :mod:`test_active_turn_pointer`
 	# @used-by :mod:`test_addon_observability`
 	# @used-by :mod:`test_agent_tools`
 	# @used-by :mod:`test_antigravity_child_parent_binding_549`

@@ -2,12 +2,15 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Harness.lib.completion_commands import dfh_begin, dfh_check_answer, dfh_prepare
+# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
 from Df.Harness.lib.path_resolve import dfh_project_paths
 from Df.Harness.lib.shadow_clone import dfh_build_stop_transcript
 from Df.Harness.lib.turn_routing_ops import dfh_resolve_active_turn_state
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class ReplayPipeline:
 	# @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__run_shadow_mode()`
+	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_07_handoff_fast_exit_and_replay_pipeline_zero_launcher_orphans()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_shadow_pipeline_and_runner()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_shadow_tail()`
 	def __init__(self, shadow_project: Path, shadow_launcher: Path | None, shadow_root: Path, cid: str, platform: str, backend_dir: Path, native_tx: Path | None, response_file: Path | None, checks: dict, verified: list[str], errors: list[str]) -> None:
@@ -117,10 +120,11 @@ class ReplayPipeline:
 		from Df.Harness.Hook.PreInvocationGate import PreInvocationGate
 		target = self.__shadow_launcher or self.__shadow_project
 		l_turns = dfh_project_paths(self.__shadow_launcher, exact_root=True).turns_dir if None is not self.__shadow_launcher else None
-		before = {p.name for p in l_turns.glob('*.json')} if None is not l_turns and l_turns.is_dir() else set()
+		# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+		before = ReplayPipeline.__turn_state_names(l_turns)
 		payload = {'conversationId': self.__cid, 'cwd': str(target), **({'transcriptPath': str(self.__native_tx)} if None is not self.__native_tx else {})}
 		res = PreInvocationGate(payload, backend_override=self.__backend_dir).run()
-		after = {p.name for p in l_turns.glob('*.json')} if None is not l_turns and l_turns.is_dir() else set()
+		after = ReplayPipeline.__turn_state_names(l_turns)
 		orphans = len(after - before)
 		term = res.get('terminationBehavior')
 		self.__checks['pre_invocation'] = {'launcher_orphans_created': orphans, 'target': str(target), 'termination': term}
@@ -167,6 +171,11 @@ class ReplayPipeline:
 		except (OSError, ValueError) as exc:
 			self.__checks['turn_begin'] = {'error': str(exc)}
 			self.__errors.append(f'turn_begin: {exc}')
+	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+	# @used-by :meth:`ReplayPipeline.__run_pre_invocation()`
+	@staticmethod
+	def __turn_state_names(l_turns: Path | None) -> set[str]:
+		return {p.name for p in l_turns.glob('*.json') if not p.name.endswith(AUX_TURN_SUFFIXES)} if None is not l_turns and l_turns.is_dir() else set()
 	# @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__run_shadow_mode()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_shadow_pipeline_and_runner()`
 	def run(self) -> None:

@@ -21,9 +21,12 @@ def dfh_strip_local_file_scheme(text: str) -> str:
 # @used-by :func:`check_pre_invocation._turns_dir()`
 # @used-by :func:`check_stop_gate._turns_dir()`
 # @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
+# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_routed_fallback()`
 # @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`
 # @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__resolve_lite_lease()`
 # @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_routed_state()`
+# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__sync_handed_off_pointer()`
+# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__write_active_pointer()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_handoff()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_state_context()`
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_lite_override()`

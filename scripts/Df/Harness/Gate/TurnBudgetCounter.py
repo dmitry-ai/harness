@@ -5,7 +5,6 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from Df.Harness.Hook.TraceEventCache import TraceEventCache
 from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
 import json
 import re
@@ -33,9 +32,16 @@ class TurnBudgetCounter:
 			if isinstance(row, Mapping) and 'USER_INPUT' == row.get('type'):
 				last_idx = idx
 		return rows[last_idx + 1:] if 0 <= last_idx else rows
+	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 	# @used-by :meth:`TurnBudgetCounter.build_turn_dict()`
 	def __checkpoint_steps(self, rows: Sequence[Mapping[str, Any]] | None) -> list[int]:
-		eff_rows: Sequence[Mapping[str, Any]] = rows if None is not rows else (TraceEventCache(self.__transcript_path, cwd=self.__root).run() if None is not self.__transcript_path else ())
+		if None is not rows:
+			eff_rows: Sequence[Mapping[str, Any]] = rows
+		elif None is self.__transcript_path:
+			eff_rows = ()
+		else:
+			from Df.Harness.Hook.TraceEventCache import TraceEventCache
+			eff_rows = TraceEventCache(self.__transcript_path, cwd=self.__root).run()
 		steps: list[int] = []
 		for idx, row in enumerate(TurnBudgetCounter.__active_slice(eff_rows)):
 			if isinstance(row, Mapping) and 'CHECKPOINT' == row.get('type'):

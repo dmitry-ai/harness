@@ -9,12 +9,27 @@ class PreInvocationGate:
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
 	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
+	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_11_r2_same_step_handoff_invalidates_stale_launcher_pointer_and_cleans_on_delivery()`
 	# @used-by :meth:`test_hook_payload_contracts.HookPayloadContractsTests.test_02_pre_invocation_input_and_output_contract()`
 	def __init__(self, payload: dict, *, backend_override: Path | None=None, settings_fn=None, begin_fn=None) -> None:
 		self.__payload = payload
 		self.__backend_override = backend_override
 		self.__settings_fn = settings_fn
 		self.__begin_fn = begin_fn
+	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+	# @used-by :meth:`PreInvocationGate.__sync_handed_off_pointer()`
+	# @used-by :meth:`PreInvocationGate.__write_active_pointer()`
+	@staticmethod
+	def __pointer_doc(ctx: dict, canon_root: Path, turns_dir: Path, turn_key: str, step: int | None, *, handoff_target: Path | None, launcher_turns: Path | None, turn_id: str | None) -> dict:
+		cid = ctx['conversation_id']
+		st_p = turns_dir / f'{turn_key}.json'
+		try:
+			st = st_p.stat()
+			s_sig: list[int] | None = [st.st_mtime_ns, st.st_size]
+		except OSError:
+			s_sig = None
+		eff_tid = turn_id or (f'ag-{cid}-{step}' if None is not step else None)
+		return {'backend': str(ctx['backend'].resolve()), 'canon_root': str(canon_root.resolve()), 'conversation_id': cid, 'handoff_target_root': str(handoff_target.resolve()) if None is not handoff_target else None, 'launcher_turns_dir': str(launcher_turns.resolve()) if None is not launcher_turns else None, 'native_start_step': step, 'role': 'primary', 'schema_version': 1, 'state_sig': s_sig, 't_path': str(ctx['t_path'].resolve()) if None is not ctx.get('t_path') else None, 'turn_id': eff_tid, 'turn_key': turn_key, 'turns_dir': str(turns_dir.resolve())}
 	# 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
 	# @used-by :meth:`PreInvocationGate.run()`
 	def __resolve_invocation(self) -> tuple[dict | None, dict | None]:
@@ -27,8 +42,13 @@ class PreInvocationGate:
 		max_user_step = dfh_latest_completed_user_step(ag_ctx['conversations_dir'], ag_ctx['conversation_id'])
 		if None is not max_user_step:
 			target_root = dfh_resolve_pre_invocation_target(ag_ctx['canon_root'], ag_ctx['backend'], ag_ctx['conversation_id'], max_user_step, ag_ctx['brain_dir'], ag_ctx['conversations_dir'], ag_ctx['t_path'])
-			if None is not target_root:
-				r = {**ag_ctx, 'canon_root': target_root}
+			if None is target_root:
+				# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+				PreInvocationGate.__sync_handed_off_pointer(ag_ctx, max_user_step)
+			else:
+				# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+				launcher_root = ag_ctx['canon_root'] if target_root != ag_ctx['canon_root'] else None
+				r = {**ag_ctx, 'canon_root': target_root, 'launcher_root': launcher_root, 'max_user_step': max_user_step}
 		return r
 	# @used-by :meth:`PreInvocationGate.run()`
 	def __run_begin(self, ctx: dict) -> dict:
@@ -46,12 +66,51 @@ class PreInvocationGate:
 				r = {}
 			else:
 				if 'primary' == res.get('role') and res.get('turn_key') and 'handed_off' != res.get('status'):
+					# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+					PreInvocationGate.__write_active_pointer(ctx, res)
 					# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 					r = dfh_format_turn_begin_message(canon_root, res, conversation_id=conversation_id)
 		return r
+	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+	# @used-by :meth:`PreInvocationGate.__resolve_target()`
+	@staticmethod
+	def __sync_handed_off_pointer(ag_ctx: dict, step: int) -> None:
+		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+		from Df.Harness.lib import journal as dfh_journal
+		from Df.Harness.lib.turn_routing_ops import dfh_resolve_active_turn_state
+		orig_turns, cid = (dfh_journal.dfh_turns_dir(ag_ctx['canon_root'], explicit_only=True), ag_ctx['conversation_id'])
+		orig_st = dfh_resolve_active_turn_state(orig_turns, cid, step) if orig_turns.is_dir() else None
+		h_info = orig_st.get('handed_off_to') if isinstance(orig_st, dict) and 'handed_off' == orig_st.get('status') and isinstance(orig_st.get('handed_off_to'), dict) else {}
+		h_raw = str(h_info.get('project_root') or '').strip()
+		if h_raw and Path(h_raw).is_dir():
+			t_root = Path(h_raw).resolve()
+			t_turns = dfh_journal.dfh_turns_dir(t_root, explicit_only=True)
+			t_st = dfh_resolve_active_turn_state(t_turns, cid, step) if t_turns.is_dir() else None
+			eff_tk = str((t_st or orig_st).get('key') or '').strip()
+			if eff_tk and 'delivered' != (t_st or {}).get('status'):
+				doc = PreInvocationGate.__pointer_doc(ag_ctx, t_root, t_turns if isinstance(t_st, dict) else orig_turns, eff_tk, step, handoff_target=t_root, launcher_turns=orig_turns, turn_id=str((t_st or orig_st).get('native_turn_id') or '').strip() or None)
+				ActiveTurnPointer.write(orig_turns, cid, doc)
+				if isinstance(t_st, dict) and t_turns.is_dir() and t_turns.resolve() != orig_turns.resolve():
+					ActiveTurnPointer.write(t_turns, cid, doc)
+	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+	# @used-by :meth:`PreInvocationGate.__run_begin()`
+	@staticmethod
+	def __write_active_pointer(ctx: dict, res: dict) -> None:
+		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+		from Df.Harness.lib import journal as dfh_journal
+		canon_root, cid = (ctx['canon_root'], ctx['conversation_id'])
+		turns_dir = dfh_journal.dfh_turns_dir(canon_root, explicit_only=True)
+		l_root = ctx.get('launcher_root')
+		l_turns = dfh_journal.dfh_turns_dir(l_root, explicit_only=True) if None is not l_root else None
+		doc = PreInvocationGate.__pointer_doc(ctx, canon_root, turns_dir, str(res['turn_key']), ctx.get('max_user_step'), handoff_target=canon_root if None is not l_turns else None, launcher_turns=l_turns, turn_id=None)
+		if turns_dir.is_dir():
+			ActiveTurnPointer.write(turns_dir, cid, doc)
+		if None is not l_turns and l_turns.is_dir() and l_turns.resolve() != turns_dir.resolve():
+			ActiveTurnPointer.write(l_turns, cid, doc)
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
 	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
+	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_11_r2_same_step_handoff_invalidates_stale_launcher_pointer_and_cleans_on_delivery()`
 	# @used-by :meth:`test_hook_payload_contracts.HookPayloadContractsTests.test_02_pre_invocation_input_and_output_contract()`
 	def run(self) -> dict:
 		err_out, ctx = self.__resolve_invocation()

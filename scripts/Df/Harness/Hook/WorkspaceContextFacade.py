@@ -57,6 +57,7 @@ class WorkspaceContextFacade:
 			r = dfh_resolve_ag_hook_paths(session_id, t_path=t_path, backend_override=backend_override, swallow_errors=True, settings_fn=settings_fn)
 		return r
 	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
+	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fallback()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_tracked_context()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBudgetPreToolGate.TurnBudgetPreToolGate.__resolve_tracked_context()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_tracked_context()`

@@ -308,6 +308,7 @@ def dfh_sync_begin_turn_state(root: Path, value: dict, native: dict, turn: dict,
 			value.pop('native_reconciliation', None)
 # @used-by :func:`_check_reconciliation_failures()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
+# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_01_aux_turn_suffixes_and_non_turn_state_suffixes_exclude_active_context()`
 # @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 # @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_aux_turn_suffixes_excludes_stall_sidecar_from_turn_scanners()`
 # @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_aux_turn_suffixes_excludes_budget_sidecar_from_turn_state_iteration()`

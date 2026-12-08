@@ -121,15 +121,17 @@ class TurnRoutingAndHandoffM6Tests(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def test_pre_invocation_routes_turn2_handed_off_to_daily_without_launcher_orphan(self) -> None:
 		with tempfile.TemporaryDirectory() as tmp:
+			# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+			from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
 			base = Path(tmp).resolve()
 			launcher, daily = _setup_launcher_and_daily(base)
 			backend, log_file = _build_ag_env(base, launcher, f'/upwork-init https://upwork.com/jobs/~{JOB_1}', 'Finish the analysis now.')
 			out = check_pre_invocation.evaluate_pre_invocation_payload({'conversationId': CID, 'cwd': str(launcher), 'transcriptPath': str(log_file)}, backend_override=backend)
 			msg = str(((out.get('injectSteps') or [{}])[0].get('systemMessage') or {}).get('systemMessage') or '')
 			self.assertIn(daily.as_posix(), msg, out)
-			self.assertEqual(['0d2d6db4bdc4b0a412770e7aec3fe1fdf8688d73.json'], sorted(p.name for p in (launcher / '\ua616/data/turns').glob('*.json')))
+			self.assertEqual(['0d2d6db4bdc4b0a412770e7aec3fe1fdf8688d73.json'], sorted(p.name for p in (launcher / '\ua616/data/turns').glob('*.json') if not p.name.endswith(AUX_TURN_SUFFIXES)))
 			self.assertEqual([], list((launcher / '\ua616/data').rglob('turn-reservations.json')))
-			all_daily = list((daily / '\ua616/data/turns').glob('*.json'))
+			all_daily = [p for p in (daily / '\ua616/data/turns').glob('*.json') if not p.name.endswith(AUX_TURN_SUFFIXES)]
 			self.assertEqual(2, len(all_daily))
 			daily_turns = [p for p in all_daily if 'open' == json.loads(p.read_text(encoding='utf-8')).get('status')]
 			self.assertEqual(1, len(daily_turns))
