@@ -167,6 +167,7 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 	if None is not SHADOW_LOAD_HOOK[0]:
 		r = SHADOW_LOAD_HOOK[0](r)
 	return r
+# @used-by :func:`Df.Harness.lib.cli_domain_ops._op_intake_rebuild()`
 # @used-by :func:`Df.Harness.lib.cli_domain_ops.dfh_execute_collect()`
 # @used-by :func:`Df.Harness.lib.cli_input.dfh_verify_scratch_input_path()`
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_delegation_status()`

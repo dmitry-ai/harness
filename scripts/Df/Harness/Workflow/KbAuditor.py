@@ -9,11 +9,13 @@ class KbAuditor:
 	# @used-by :meth:`Df.Harness.Workflow.HealthAuditor.HealthAuditor.kb_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests._exercise_stage_completer_and_auditors()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_question_registry_and_auditors()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_01_intake_indexer_emits_dual_mode_doc4_compliant_markdown()`
 	def __init__(self, root) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__root = project_paths(root, exact_root=True).root
 	# @used-by :func:`agent_tools.workflow.doc4_sentence_issues()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__validate_response()`
+	# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__is_doc4_clean()`
 	# @used-by :meth:`KbAuditor.issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests._exercise_stage_completer_and_auditors()`
 	@staticmethod
@@ -23,6 +25,7 @@ class KbAuditor:
 	# @used-by :meth:`Df.Harness.Workflow.HealthAuditor.HealthAuditor.kb_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests._exercise_stage_completer_and_auditors()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_question_registry_and_auditors()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_01_intake_indexer_emits_dual_mode_doc4_compliant_markdown()`
 	def issues(self) -> list[dict]:
 		from agent_tools.links import validate_file
 		r: list[dict] = []

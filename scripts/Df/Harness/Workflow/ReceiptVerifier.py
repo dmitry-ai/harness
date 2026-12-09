@@ -7,6 +7,7 @@ from agent_tools.research import inside
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ReceiptVerifier:
 	# @used-by :meth:`Df.Harness.Review.QuorumEvaluator.QuorumEvaluator.entry_proof_current()`
+	# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__apply()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRegistry.QuestionRegistry.current()`
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.receipt_current()`
 	# @used-by :meth:`Df.Harness.Workflow.StageStatusEvaluator.StageStatusEvaluator.__stage_current()`
@@ -35,6 +36,7 @@ class ReceiptVerifier:
 					r = v2_cand
 		return r
 	# @used-by :meth:`Df.Harness.Review.QuorumEvaluator.QuorumEvaluator.entry_proof_current()`
+	# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__apply()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRegistry.QuestionRegistry.current()`
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.receipt_current()`
 	# @used-by :meth:`Df.Harness.Workflow.StageStatusEvaluator.StageStatusEvaluator.__stage_current()`

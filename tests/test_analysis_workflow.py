@@ -37,6 +37,7 @@ class ProjectCase(TemporaryCase):
 	# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.setUp()`
 	# @used-by :meth:`test_continuation_binding.CodexContinuationTests.setUp()`
 	# @used-by :meth:`test_falsifier_default_send_message_and_schedule_m8.FalsifierDefaultSendMessageAndScheduleM8Tests.setUp()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.setUp()`
 	# @used-by :meth:`test_native_review_binding_m4.NativeReviewBindingM4Tests.setUp()`
 	# @used-by :meth:`test_portability.CodexEvidenceTests.setUp()`
 	# @used-by :meth:`test_review_contract.ReviewContractTests.setUp()`
@@ -69,6 +70,11 @@ class ProjectCase(TemporaryCase):
 	# @used-by :meth:`test_continuation_binding.CodexContinuationTests.test_new_native_root_chat_imports_exact_continuation_and_allows_both_review_kinds()`
 	# @used-by :meth:`test_falsifier_default_send_message_and_schedule_m8.FalsifierDefaultSendMessageAndScheduleM8Tests._native_record()`
 	# @used-by :meth:`test_falsifier_default_send_message_and_schedule_m8.FalsifierDefaultSendMessageAndScheduleM8Tests.test_significant_prepare_review_defaults_to_falsifier_and_authorizes_single_auditor()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests._finish_demo_question()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_01_question_adder_rejects_generated_intake_index_and_claimer_rejects_role_placeholders()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_02_question_refresh_recovers_generated_index_and_blocks_substantive_edits()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_03_question_refresh_rejects_substantive_primary_change_and_supersedes_unblocks_registry()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_04_f1_to_f6_marker_spoof_crlf_reclaim_cycle_running_supersede_and_cli_parity()`
 	# @used-by :meth:`test_portability.CodexEvidenceTests.test_codex_workflow_reviews_current_kb_and_exports_exact_native_request_and_reply()`
 	# @used-by :meth:`test_portability.CodexEvidenceTests.test_proposal_export_selects_each_language_final_or_existing_draft()`
 	# @used-by :meth:`test_portability.CodexEvidenceTests.test_self_review_uses_codex_parent_evidence_without_requiring_antigravity()`
@@ -153,6 +159,7 @@ class ProjectCase(TemporaryCase):
 	# @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.setUp()`
 	# @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_finalize_stage_accepts_unencoded_file_uri_chat_links()`
 	# @used-by :meth:`test_falsifier_default_send_message_and_schedule_m8.FalsifierDefaultSendMessageAndScheduleM8Tests.setUp()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.setUp()`
 	# @used-by :meth:`test_portability.CodexEvidenceTests.test_codex_workflow_reviews_current_kb_and_exports_exact_native_request_and_reply()`
 	# @used-by :meth:`test_resume_exports.ResumeExportTests.test_analysis_commit_requires_current_hash_and_preserves_history()`
 	# @used-by :meth:`test_resume_exports.ResumeExportTests.test_new_question_invalidates_completed_research_and_dependent_analysis()`
@@ -266,6 +273,10 @@ class ProjectCase(TemporaryCase):
 	# @used-by :meth:`ContinuationTests.test_question_has_one_owner_and_explicit_handoff()`
 	# @used-by :meth:`ContinuationTests.test_search_cycle_returns_gap_or_requires_a_new_method()`
 	# @used-by :meth:`NativeReviewTests.test_workflow_classes_and_shared_attachment_inventory()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests._finish_demo_question()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_01_question_adder_rejects_generated_intake_index_and_claimer_rejects_role_placeholders()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_03_question_refresh_rejects_substantive_primary_change_and_supersedes_unblocks_registry()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_04_f1_to_f6_marker_spoof_crlf_reclaim_cycle_running_supersede_and_cli_parity()`
 	# @used-by :meth:`test_resume_exports.ResumeExportTests.test_new_question_invalidates_completed_research_and_dependent_analysis()`
 	# @used-by :meth:`test_review_contract.ReviewContractTests.test_cli_preregistered_unavailable_experiment_finishes_question_with_explicit_gap()`
 	def experiment_requirement(self, ident='R-CONTENT'):
@@ -275,6 +286,8 @@ class ProjectCase(TemporaryCase):
 	# https://github.com/dmitry-ai/harness/issues/10
 	# @used-by :meth:`ContinuationTests.test_question_has_one_owner_and_explicit_handoff()`
 	# @used-by :meth:`NativeReviewTests.test_workflow_classes_and_shared_attachment_inventory()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests._finish_demo_question()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_03_question_refresh_rejects_substantive_primary_change_and_supersedes_unblocks_registry()`
 	def experiment_gap(self, requirement):
 		from agent_tools.experiments import prepare_experiment, record_experiment
 		plan = prepare_experiment(self.project, requirement)

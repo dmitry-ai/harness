@@ -7,6 +7,7 @@ class SchemaHelp:
 	# @used-by :func:`agent_tools.schema_help.schema_help_payload()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_schema_help_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_04_f1_to_f6_marker_spoof_crlf_reclaim_cycle_running_supersede_and_cli_parity()`
 	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_01_topics_cli_choices_and_lazy_startup_isolation()`
 	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_03_review_topic_leaf_import_isolation_and_prompt_bias_zero()`
 	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_04_blocked_report_topic_matches_owner_and_roundtrips()`
@@ -83,9 +84,10 @@ class SchemaHelp:
 			'valid': True,
 			'topic': 'question',
 			'schema_version': 1,
-			'commands': ['harness.py question-add <project> --spec <question.json> [--consume-input]', 'harness.py question-claim <project> <Q-ID> --owner <owner>', 'harness.py question-search <project> <Q-ID> --owner <owner> --query <text> [--useful] [--method-change <text>]', 'harness.py question-handoff <project> <Q-ID> --previous-owner <old> --new-owner <new> --reason <text>'],
+			# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
+			'commands': ['harness.py question-add <project> --spec <question.json> [--supersedes <Q-ID>] [--consume-input]', 'harness.py question-claim <project> <Q-ID> --owner <owner>', 'harness.py question-refresh <project> <Q-ID> --reason <text>', 'harness.py question-search <project> <Q-ID> --owner <owner> --query <text> [--useful] [--method-change <text>]', 'harness.py question-handoff <project> <Q-ID> --previous-owner <old> --new-owner <new> --reason <text>'],
 			'required_fields': {'question_spec': ['id', 'question', 'impact', 'done_when', 'inputs', 'outputs', 'requirements'], 'adder_params': adder_params, 'requirement_item': ['id', 'claim', 'property', 'method', 'scope.objects', 'conditions', 'expected', 'falsification', 'discriminating_test', 'completion_criterion', 'alternatives', 'assertions']},
-			'enums': {'id_pattern': '^[A-Z][A-Z0-9-]*$', 'lifecycle_statuses': ['pending', 'running', 'complete', 'gap'], 'requirement_methods': list(METHODS), 'validator_owners': [QuestionAdder.__name__, RequirementValidator.__name__]},
+			'enums': {'id_pattern': '^[A-Z][A-Z0-9-]*$', 'lifecycle_statuses': ['pending', 'running', 'complete', 'gap', 'superseded'], 'requirement_methods': list(METHODS), 'validator_owners': [QuestionAdder.__name__, RequirementValidator.__name__]},
 			'common_pitfalls': ['CLI subcommand is question-add (backed by QuestionAdder / add_question); outputs must stay under \ua616/ and must never target \ua616/data/workflow*.', 'id must match ^[A-Z][A-Z0-9-]*$ and must not already exist in workflow.json questions.', 'inputs must be non-empty existing project files hashed at add time; modifying an input later invalidates question-finish.', 'requirements must be a non-empty list passing schema-help experiment (RequirementValidator).'],
 			'minimal_example': {'id': 'Q-CONTENT-1', 'question': 'Inspect target page markup for Product JSON-LD.', 'impact': 'Determines whether structured data is emitted in raw HTML.', 'done_when': 'Saved HTTP observation or explicit unavailability gap recorded.', 'inputs': ['\ua616/project.json'], 'outputs': ['\ua616/KB/Evidence/q-content-1-report.json'], 'requirements': [{'id': 'EXP-1', 'claim': 'Target page exposes Product JSON-LD.', 'property': 'markup', 'method': 'http', 'scope': {'objects': ['https://example.com/product']}, 'conditions': {'session': {'mode': 'unknown'}}, 'expected': 'JSON-LD script contains Product type.', 'falsification': 'No Product type appears in fetched HTML.', 'discriminating_test': 'Inspect extracted JSON-LD @type.', 'completion_criterion': 'Saved HTTP observation inspected.', 'alternatives': ['Markup injected only after client JS.'], 'assertions': [{'id': 'A-1', 'artifact_id': 'page_html', 'locator': {'type': 'text', 'value': 'Product'}, 'operator': 'contains', 'expected': 'Product', 'disconfirming': {'operator': 'equals', 'expected': ''}}]}]},
 		}
@@ -144,6 +146,7 @@ class SchemaHelp:
 	# @used-by :func:`agent_tools.schema_help.schema_help_payload()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_schema_help_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_04_f1_to_f6_marker_spoof_crlf_reclaim_cycle_running_supersede_and_cli_parity()`
 	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_01_topics_cli_choices_and_lazy_startup_isolation()`
 	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_03_review_topic_leaf_import_isolation_and_prompt_bias_zero()`
 	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_04_blocked_report_topic_matches_owner_and_roundtrips()`

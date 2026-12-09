@@ -59,6 +59,7 @@ class IntakeTests(TemporaryCase):
 	# @used-by :meth:`IntakeTests.test_process_death_after_partial_delete_recovers_using_permanent_receipt()`
 	# @used-by :meth:`IntakeTests.test_scope_name_and_directory_job_mismatch_are_preserved()`
 	# @used-by :meth:`IntakeTests.test_unknown_manual_material_and_empty_directories_are_preserved()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_01_intake_indexer_emits_dual_mode_doc4_compliant_markdown()`
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_m5_intake_job_snapshot_source_check_provenance_and_attempt_isolation()`
 	def capture_file(self, name, payload):
 		path = self.capture / name
@@ -85,6 +86,8 @@ class IntakeTests(TemporaryCase):
 	# @used-by :meth:`IntakeTests.test_unknown_manual_material_and_empty_directories_are_preserved()`
 	# @used-by :meth:`IntakeTests.test_user_note_in_previously_generated_index_is_preserved_on_retry()`
 	# @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_full_real_intake_receipt_binds_source_to_snapshot_and_rejects_relabelled_note()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_01_intake_indexer_emits_dual_mode_doc4_compliant_markdown()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_02_owned_publisher_migrates_legacy_line4_and_preserves_manual_notes()`
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_m5_intake_job_snapshot_source_check_provenance_and_attempt_isolation()`
 	def initialize(self, attachment=False):
 		assets = []
@@ -126,6 +129,8 @@ class IntakeTests(TemporaryCase):
 	# @used-by :meth:`IntakeTests.test_unknown_manual_material_and_empty_directories_are_preserved()`
 	# @used-by :meth:`IntakeTests.test_user_note_in_previously_generated_index_is_preserved_on_retry()`
 	# @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_full_real_intake_receipt_binds_source_to_snapshot_and_rejects_relabelled_note()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_01_intake_indexer_emits_dual_mode_doc4_compliant_markdown()`
+	# @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_02_owned_publisher_migrates_legacy_line4_and_preserves_manual_notes()`
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_m5_intake_job_snapshot_source_check_provenance_and_attempt_isolation()`
 	def commit(self, apply=True, capture=None):
 		return intake.commit_capture(capture or self.capture, incoming_root=self.incoming, daily_root=self.daily, apply=apply)

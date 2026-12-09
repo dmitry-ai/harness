@@ -198,6 +198,8 @@ def legacy_runner_global_hooks(primary=PRIMARY_AGENTS_DIR):
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_cli_instances_and_metrics_commands()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_instance_flag_and_codex_auto_lookup_for_handoff_and_audit()`
 # @used-by :meth:`test_intake.IntakeTests.test_cli_dry_run_then_apply_and_managed_init_integration()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_02_question_refresh_recovers_generated_index_and_blocks_substantive_edits()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_04_f1_to_f6_marker_spoof_crlf_reclaim_cycle_running_supersede_and_cli_parity()`
 # @used-by :meth:`test_landing_lease.LandingLeaseTests.test_cli_land_acquire_status_release()`
 # @used-by :meth:`test_parallel_runner.ParallelRunnerTests.test_parallel_runner_passes_all_modules_via_cli()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`

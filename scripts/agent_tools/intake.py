@@ -23,6 +23,7 @@ def _bytes(value):
 # @used-by :mod:`agent_tools.intake`
 def _hash(payload):
 	return df_sha256(payload)
+# @used-by :func:`Df.Harness.lib.cli_domain_ops._op_intake_rebuild()`
 # @used-by :func:`commit_capture()`
 # @used-by :meth:`test_intake.IntakeTests.test_concurrent_edit_after_copy_is_preserved_and_not_silently_replanned()`
 # @used-by :mod:`agent_tools.intake`

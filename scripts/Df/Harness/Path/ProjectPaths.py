@@ -393,6 +393,7 @@ class ProjectPaths:
 		self.__ensure_journal_initialized()
 		return int(self.__journal_version)
 	# @used-by :func:`Df.Harness.lib.browser.dfh_save_cdp_identity()`
+	# @used-by :func:`Df.Harness.lib.cli_domain_ops._op_intake_rebuild()`
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_factual_kb_note_issues()`
 	# @used-by :func:`Df.Harness.lib.text_claims.dfh_registry_path()`
 	# @used-by :func:`agent_tools.evidence.source_reference()`
@@ -708,6 +709,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_hook_trace_cache_and_watchdog`
 	# @used-by :mod:`test_hook_unification`
 	# @used-by :mod:`test_incomplete_scope_regression_matrix`
+	# @used-by :mod:`test_intake_doc4_and_question_recovery`
 	# @used-by :mod:`test_issue44`
 	# @used-by :mod:`test_issue45_to_48`
 	# @used-by :mod:`test_issue_close_acceptance`

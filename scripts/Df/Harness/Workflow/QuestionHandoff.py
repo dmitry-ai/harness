@@ -9,8 +9,9 @@ class QuestionHandoff:
 		from agent_tools.path_registry import project_paths
 		self.__root = project_paths(root, exact_root=True).root
 		self.__ident = ident
-		self.__previous_owner = previous_owner
-		self.__new_owner = new_owner
+		# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
+		self.__previous_owner = previous_owner.strip() if isinstance(previous_owner, str) else previous_owner
+		self.__new_owner = new_owner.strip() if isinstance(new_owner, str) else new_owner
 		self.__reason = reason
 		self.__update_fn = update_fn
 	# @used-by :meth:`QuestionHandoff.handoff()`
@@ -24,5 +25,8 @@ class QuestionHandoff:
 	def handoff(self) -> dict:
 		if not all((isinstance(s, str) and s.strip() for s in (self.__previous_owner, self.__new_owner, self.__reason))):
 			raise ValueError('Explicit previous owner, new owner and observed stopping reason required')
+		# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
+		from Df.Harness.Workflow.QuestionClaimer import QuestionClaimer
+		QuestionClaimer.validate_owner(self.__new_owner)
 		upd = (lambda ev, fn: StateUpdater(self.__root, ev, fn).update()) if None is self.__update_fn else (lambda ev, fn: self.__update_fn(self.__root, ev, fn))
 		return upd({'action': 'handoff', 'question_id': self.__ident, 'reason': self.__reason}, self.__apply)

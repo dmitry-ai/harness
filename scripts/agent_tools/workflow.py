@@ -13,13 +13,15 @@ from .evidence import evidence_issues
 # @used-by :mod:`agent_tools.workflow`
 def _target_complete(target, item):
 	return RegistrationStatusChecker.target_complete(target, item)
+# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_question_add()`
 # @used-by :meth:`test_analysis_workflow.ContinuationTests.test_question_has_one_owner_and_explicit_handoff()`
 # @used-by :meth:`test_analysis_workflow.ContinuationTests.test_search_cycle_returns_gap_or_requires_a_new_method()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_04_f1_to_f6_marker_spoof_crlf_reclaim_cycle_running_supersede_and_cli_parity()`
 # @used-by :meth:`test_resume_exports.ResumeExportTests.test_new_question_invalidates_completed_research_and_dependent_analysis()`
 # @used-by :mod:`agent_tools.workflow`
-def add_question(root, ident, question, impact, done_when, inputs, outputs, *, requirements=None):
-	return ResearchQuestionRegistry(root, update_fn=update).add(ident, question, impact, done_when, inputs, outputs, requirements=requirements)
+def add_question(root, ident, question, impact, done_when, inputs, outputs, *, requirements=None, supersedes=None):
+	return ResearchQuestionRegistry(root, update_fn=update).add(ident, question, impact, done_when, inputs, outputs, requirements=requirements, supersedes=supersedes)
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_adopt_requests()`
 # @used-by :func:`test_contract_invariants._run_parity_defect_case()`
 # @used-by :func:`test_finalized_project_contract._seed_pre_review()`
@@ -59,6 +61,7 @@ def check_project(root, *, prevalidated_analysis=None):
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_question_claim()`
 # @used-by :meth:`test_analysis_workflow.ContinuationTests.test_question_has_one_owner_and_explicit_handoff()`
 # @used-by :meth:`test_analysis_workflow.ContinuationTests.test_search_cycle_returns_gap_or_requires_a_new_method()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_04_f1_to_f6_marker_spoof_crlf_reclaim_cycle_running_supersede_and_cli_parity()`
 # @used-by :meth:`test_resume_exports.ResumeExportTests.test_new_question_invalidates_completed_research_and_dependent_analysis()`
 # @used-by :mod:`agent_tools.workflow`
 def claim_question(root, ident, owner):
@@ -72,6 +75,7 @@ def claim_question(root, ident, owner):
 # @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_significant_risk_cannot_finish_with_one_independent_aa()`
 # @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.test_blocked_report_records_journal_without_closing_workflow_or_allowing_finalize()`
 # @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_finalize_stage_accepts_unencoded_file_uri_chat_links()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_02_question_refresh_recovers_generated_index_and_blocks_substantive_edits()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_codex_workflow_reviews_current_kb_and_exports_exact_native_request_and_reply()`
 # @used-by :meth:`test_resume_exports.ResumeExportTests.test_new_question_invalidates_completed_research_and_dependent_analysis()`
 # @used-by :meth:`test_review_contract.ReviewContractTests.test_finalize_rejects_changed_journal_answer_after_approved_stage_receipts()`
@@ -100,6 +104,7 @@ def finish_question(root, ident, owner, outputs, gap=None, *, results=None):
 	return ResearchQuestionRegistry(root, update_fn=update).finish(ident, owner, outputs, gap=gap, results=results)
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_question_handoff()`
 # @used-by :meth:`test_analysis_workflow.ContinuationTests.test_question_has_one_owner_and_explicit_handoff()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_04_f1_to_f6_marker_spoof_crlf_reclaim_cycle_running_supersede_and_cli_parity()`
 # @used-by :mod:`agent_tools.workflow`
 def handoff(root, ident, previous_owner, new_owner, reason):
 	return ResearchQuestionRegistry(root, update_fn=update).handoff(ident, previous_owner, new_owner, reason)
@@ -145,6 +150,10 @@ def kb_paths(root):
 # @used-by :meth:`test_falsifier_default_send_message_and_schedule_m8.FalsifierDefaultSendMessageAndScheduleM8Tests.test_significant_prepare_review_defaults_to_falsifier_and_authorizes_single_auditor()`
 # @used-by :meth:`test_finalized_project_contract.FinalizedProjectContractTests.test_rename_project_preserves_all_seven_stages_config_journal_handoff_and_review_lineage()`
 # @used-by :meth:`test_finalized_project_contract.FinalizedProjectContractTests.test_render_analysis_promote_domain_preserves_finalized_invariants()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_01_question_adder_rejects_generated_intake_index_and_claimer_rejects_role_placeholders()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_02_question_refresh_recovers_generated_index_and_blocks_substantive_edits()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_03_question_refresh_rejects_substantive_primary_change_and_supersedes_unblocks_registry()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_04_f1_to_f6_marker_spoof_crlf_reclaim_cycle_running_supersede_and_cli_parity()`
 # @used-by :meth:`test_native_review_binding_m4.NativeReviewBindingM4Tests.setUp()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_exact_user_text_job_scope_and_cross_platform_request_merge()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_self_review_uses_codex_parent_evidence_without_requiring_antigravity()`
@@ -254,6 +263,12 @@ def record_review_disposition(root, review_id, finding_id, status, basis, eviden
 # @used-by :mod:`agent_tools.workflow`
 def record_search(root, ident, owner, query, useful=False, method_change=None):
 	return ResearchQuestionRegistry(root, update_fn=update).record_search(ident, owner, query, useful=useful, method_change=method_change)
+# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
+# @used-by :func:`Df.Harness.lib.cli_domain_ops._op_question_refresh()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_04_f1_to_f6_marker_spoof_crlf_reclaim_cycle_running_supersede_and_cli_parity()`
+# @used-by :mod:`agent_tools.workflow`
+def refresh_question(root, ident, reason):
+	return ResearchQuestionRegistry(root, update_fn=update).refresh(ident, reason)
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_disabled_codex_is_skipped_in_registration_workflow_cleanup_install_and_diagnostics()`
 # @used-by :meth:`test_registration_portability.RegistrationTests.test_workflow_registration_status_exposes_all_targets_and_pending_targets()`
 # @used-by :mod:`agent_tools.workflow`
@@ -274,6 +289,7 @@ def registration_status(root):
 # @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_finalize_stage_accepts_unencoded_file_uri_chat_links()`
 # @used-by :meth:`test_continuation_binding.CodexContinuationTests.setUp()`
 # @used-by :meth:`test_falsifier_default_send_message_and_schedule_m8.FalsifierDefaultSendMessageAndScheduleM8Tests.setUp()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.setUp()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.setUp()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_codex_workflow_reviews_current_kb_and_exports_exact_native_request_and_reply()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_exact_user_text_job_scope_and_cross_platform_request_merge()`
@@ -300,6 +316,7 @@ def review_input(root, package):
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.project_metrics()`
 # @used-by :meth:`test_finalized_project_contract.FinalizedProjectContractTests.test_rename_project_preserves_all_seven_stages_config_journal_handoff_and_review_lineage()`
 # @used-by :meth:`test_finalized_project_contract.FinalizedProjectContractTests.test_render_analysis_promote_domain_preserves_finalized_invariants()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_02_question_refresh_recovers_generated_index_and_blocks_substantive_edits()`
 # @used-by :mod:`agent_tools.workflow`
 def stage_statuses(root, state):
 	return WorkflowStateEngine(root).stage_statuses(state)
@@ -337,11 +354,16 @@ def unadopt_requests(root, conversation_id=None, request_ids=None):
 # @used-by :func:`handoff()`
 # @used-by :func:`record_current_answer()`
 # @used-by :func:`record_search()`
+# @used-by :func:`refresh_question()`
 # @used-by :func:`resume()`
 # @used-by :func:`unadopt_requests()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__post_finalize_workflow()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests._finish_demo_question()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_01_question_adder_rejects_generated_intake_index_and_claimer_rejects_role_placeholders()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_02_question_refresh_recovers_generated_index_and_blocks_substantive_edits()`
+# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_03_question_refresh_rejects_substantive_primary_change_and_supersedes_unblocks_registry()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_exact_user_text_job_scope_and_cross_platform_request_merge()`
 # @used-by :mod:`agent_tools.workflow`
 def update(root, event, change):
 	return WorkflowStateEngine(root).update(event, change)
-__all__ = ['ProjectHealthAuditor', 'ResearchQuestionRegistry', 'SECTIONS', 'STAGES', 'WorkflowStateEngine', '_target_complete', 'add_question', 'adopt_requests', 'analysis_issues', 'attachment_issues', 'check_project', 'claim_question', 'complete_stage', 'doc4_sentence_issues', 'evidence_issues', 'evidence_paths', 'file_hash', 'finish_question', 'handoff', 'hashes', 'kb_issues', 'kb_paths', 'load', 'now', 'prepare_review', 'publish_owned', 'publish_progress', 'question_contract_issues', 'questions_current', 'receipt_current', 'record_current_answer', 'record_review', 'record_review_disposition', 'record_search', 'registration_status', 'resume', 'review_input', 'stage_statuses', 'state_path', 'status', 'unadopt_requests', 'update']
+__all__ = ['ProjectHealthAuditor', 'ResearchQuestionRegistry', 'SECTIONS', 'STAGES', 'WorkflowStateEngine', '_target_complete', 'add_question', 'adopt_requests', 'analysis_issues', 'attachment_issues', 'check_project', 'claim_question', 'complete_stage', 'doc4_sentence_issues', 'evidence_issues', 'evidence_paths', 'file_hash', 'finish_question', 'handoff', 'hashes', 'kb_issues', 'kb_paths', 'load', 'now', 'prepare_review', 'publish_owned', 'publish_progress', 'question_contract_issues', 'questions_current', 'receipt_current', 'record_current_answer', 'record_review', 'record_review_disposition', 'record_search', 'refresh_question', 'registration_status', 'resume', 'review_input', 'stage_statuses', 'state_path', 'status', 'unadopt_requests', 'update']

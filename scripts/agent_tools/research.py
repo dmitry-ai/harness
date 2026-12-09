@@ -242,8 +242,10 @@ def fetch(url, headers, timeout):
 # @used-by :meth:`Df.Harness.Workflow.HashCollector.HashCollector.collect()`
 # @used-by :meth:`Df.Harness.Workflow.KbAuditor.KbAuditor.issues()`
 # @used-by :meth:`Df.Harness.Workflow.ProgressPublisher.ProgressPublisher.__question_lines()`
+# @used-by :meth:`Df.Harness.Workflow.QuestionAdder.QuestionAdder.__check_primary_inputs()`
 # @used-by :meth:`Df.Harness.Workflow.QuestionAdder.QuestionAdder.__validate_outputs()`
 # @used-by :meth:`Df.Harness.Workflow.QuestionFinisher.QuestionFinisher.__apply()`
+# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__verify_non_semantic_input()`
 # @used-by :meth:`Df.Harness.Workflow.ReceiptVerifier.ReceiptVerifier.__resolve_artifact()`
 # @used-by :meth:`Df.Harness.Workflow.StatusSnapshotBuilder.StatusSnapshotBuilder.__proposals()`
 # @used-by :meth:`Df.Harness.Workflow.WorkflowResumer.WorkflowResumer.__apply()`

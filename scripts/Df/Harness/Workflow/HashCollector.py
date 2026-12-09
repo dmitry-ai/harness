@@ -14,6 +14,7 @@ class HashCollector:
 	# @used-by :meth:`Df.Harness.Review.VerdictRecorder.VerdictRecorder.record()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionAdder.QuestionAdder.add()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionFinisher.QuestionFinisher.__apply()`
+	# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__apply()`
 	# @used-by :meth:`Df.Harness.Workflow.ReceiptVerifier.ReceiptVerifier.is_current()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__write_stage_receipt()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.complete()`
@@ -33,6 +34,7 @@ class HashCollector:
 	# @used-by :meth:`Df.Harness.Review.VerdictRecorder.VerdictRecorder.record()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionAdder.QuestionAdder.add()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionFinisher.QuestionFinisher.__apply()`
+	# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__apply()`
 	# @used-by :meth:`Df.Harness.Workflow.ReceiptVerifier.ReceiptVerifier.is_current()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__write_stage_receipt()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.complete()`
@@ -97,6 +99,7 @@ class HashCollector:
 	# @used-by :meth:`Df.Harness.Review.DispositionRecorder.DispositionRecorder.record()`
 	# @used-by :meth:`Df.Harness.Review.VerdictRecorder.VerdictRecorder.record()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionAdder.QuestionAdder.__apply()`
+	# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__apply()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionSearchRecorder.QuestionSearchRecorder.__apply()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__write_stage_receipt()`
 	# @used-by :meth:`Df.Harness.Workflow.StateUpdater.StateUpdater.update()`

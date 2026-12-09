@@ -43,6 +43,7 @@ import hashlib
 # @used-by :meth:`Df.Harness.Project.CardSyncer.CardSyncer.__write_result()`
 # @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__match_remaining_entry()`
 # @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__retire_entries()`
+# @used-by :meth:`Df.Harness.Project.Intake.IntakeIndexer.IntakeIndexer.__matches_legacy_intro()`
 # @used-by :meth:`Df.Harness.Project.Intake.IntakePathGuard.IntakePathGuard.retired_path()`
 # @used-by :meth:`Df.Harness.Project.Intake.ReceiptBuilder.ReceiptBuilder.__scan_existing()`
 # @used-by :meth:`Df.Harness.Project.Intake.ReceiptBuilder.ReceiptBuilder.build()`
@@ -70,6 +71,8 @@ import hashlib
 # @used-by :meth:`Df.Harness.Workflow.AnswerRecorder.AnswerRecorder.__resolve_steps()`
 # @used-by :meth:`Df.Harness.Workflow.AnswerRecorder.AnswerRecorder.record()`
 # @used-by :meth:`Df.Harness.Workflow.HashCollector.HashCollector.file_hash()`
+# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__is_formatting_only_history()`
+# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__verify_intake_index()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
 # @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_sha256_json_io_and_time_helpers()`
 def df_sha256(data: bytes) -> str:

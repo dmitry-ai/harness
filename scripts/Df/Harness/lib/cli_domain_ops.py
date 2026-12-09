@@ -83,6 +83,13 @@ def _op_git_read(args: Any) -> Any:
 	from agent_tools.git_gate import read_git
 	extra = [f'--{flag}' for flag in ('short', 'stat', 'check') if getattr(args, flag, False)] + list(args.git_args)
 	return read_git(args.project, args.git_subcommand, extra)
+# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
+# @used-by :mod:`Df.Harness.lib.cli_domain_ops`
+def _op_intake_rebuild(args: Any) -> Any:
+	from agent_tools import intake
+	intake._index(args.project)
+	pp = dfh_project_paths(args.project, exact_root=True)
+	return {'status': 'rebuilt', 'target': str((pp.kb_dir / 'Intake.md').resolve())}
 # @used-by :mod:`Df.Harness.lib.cli_domain_ops`
 def _op_metrics(args: Any) -> Any:
 	from agent_tools.metrics import project_metrics, summarize, summarize_instance
@@ -118,10 +125,15 @@ def _op_prepare_review(args: Any) -> Any:
 	payload = dfh_load_operation_input(args, args.response_file)
 	res = flow.prepare_review(args.project, args.parent, json.loads(spec_payload.decode('utf-8-sig')), payload.decode('utf-8'))
 	return dfh_consume_scratch_input(args, args.response_file, payload, dfh_consume_scratch_input(args, args.spec, spec_payload, res))
+# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
 # @used-by :mod:`Df.Harness.lib.cli_domain_ops`
 def _op_question_add(args: Any) -> Any:
 	from agent_tools import workflow as flow
-	return _load_consumed(args, args.spec, lambda spec: flow.add_question(args.project, spec['id'], spec['question'], spec['impact'], spec['done_when'], spec['inputs'], spec['outputs'], requirements=spec.get('requirements')))
+	# @used-by :func:`_op_question_add()`
+	def _add(spec: dict) -> dict:
+		sup = getattr(args, 'supersedes', None) or spec.get('supersedes')
+		return flow.add_question(args.project, spec['id'], spec['question'], spec['impact'], spec['done_when'], spec['inputs'], spec['outputs'], requirements=spec.get('requirements'), supersedes=sup)
+	return _load_consumed(args, args.spec, _add)
 # @used-by :mod:`Df.Harness.lib.cli_domain_ops`
 def _op_question_claim(args: Any) -> Any:
 	from agent_tools import workflow as flow
@@ -134,6 +146,11 @@ def _op_question_finish(args: Any) -> Any:
 def _op_question_handoff(args: Any) -> Any:
 	from agent_tools import workflow as flow
 	return flow.handoff(args.project, args.id, args.previous_owner, args.new_owner, args.reason)
+# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
+# @used-by :mod:`Df.Harness.lib.cli_domain_ops`
+def _op_question_refresh(args: Any) -> Any:
+	from agent_tools import workflow as flow
+	return flow.refresh_question(args.project, args.id, args.reason)
 # @used-by :mod:`Df.Harness.lib.cli_domain_ops`
 def _op_question_search(args: Any) -> Any:
 	from agent_tools import workflow as flow
@@ -266,6 +283,8 @@ OPERATION_HANDLERS = {
 	'extract': _op_extract,
 	'extract-file': _op_extract_file,
 	'git-read': _op_git_read,
+	# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
+	'intake-rebuild': _op_intake_rebuild,
 	'metrics': _op_metrics,
 	'native-executor-metadata': _op_native_executor_metadata,
 	'native-review-proof': _op_native_review_proof,
@@ -275,6 +294,8 @@ OPERATION_HANDLERS = {
 	'question-claim': _op_question_claim,
 	'question-finish': _op_question_finish,
 	'question-handoff': _op_question_handoff,
+	# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
+	'question-refresh': _op_question_refresh,
 	'question-search': _op_question_search,
 	'record-answer': _op_record_answer,
 	'record-experiment': _op_record_experiment,

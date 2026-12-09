@@ -6,17 +6,19 @@ from agent_tools.storage import locked, replace_bytes, write_immutable_bytes
 import json
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class OwnedPublisher:
+	# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
 	# @used-by :func:`agent_tools.analysis.publish_owned()`
 	# @used-by :meth:`Df.Harness.Analysis.Publisher.Publisher.publish()`
 	# @used-by :meth:`Df.Harness.Project.Intake.IntakeIndexer.IntakeIndexer.rebuild()`
 	# @used-by :meth:`Df.Harness.Workflow.ProgressPublisher.ProgressPublisher.publish()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
-	def __init__(self, target, content, *, source=None, history: bool=True, replace_fn=None) -> None:
+	def __init__(self, target, content, *, source=None, history: bool=True, replace_fn=None, legacy_match_fn=None) -> None:
 		self.__target = Path(target).resolve()
 		self.__payload = content.encode('utf-8') if isinstance(content, str) else content
 		self.__source = source
 		self.__history = history
 		self.__replace = replace_fn or replace_bytes
+		self.__legacy_match = legacy_match_fn
 	# @used-by :meth:`OwnedPublisher.publish()`
 	def __check_links(self) -> None:
 		if self.__target.suffix.lower() in ('.md', '.markdown', '.txt', '.html', '.htm'):
@@ -30,7 +32,9 @@ class OwnedPublisher:
 		key = str(self.__target)
 		previous = self.__target.read_bytes() if self.__target.exists() else None
 		expected = receipt.get(key, {}).get('sha256')
-		if None is not previous and previous != self.__payload and (df_sha256(previous) != expected):
+		# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
+		is_migrated = None is not previous and None is not self.__legacy_match and bool(self.__legacy_match(previous, expected))
+		if None is not previous and previous != self.__payload and (df_sha256(previous) != expected) and (not is_migrated):
 			candidate = write_immutable_bytes(state_dir / 'render-candidates' / (df_sha256(key.encode())[:16] + '-' + df_sha256(self.__payload)[:16] + self.__target.suffix), self.__payload)
 			r = {'status': 'conflict', 'target': str(self.__target), 'candidate': str(candidate), 'detail': 'Existing file is untracked or changed; preserved for reconciliation'}
 		else:

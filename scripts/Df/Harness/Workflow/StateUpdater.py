@@ -17,6 +17,7 @@ class StateUpdater:
 	# @used-by :meth:`Df.Harness.Workflow.QuestionClaimer.QuestionClaimer.claim()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionFinisher.QuestionFinisher.finish()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionHandoff.QuestionHandoff.handoff()`
+	# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.refresh()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionSearchRecorder.QuestionSearchRecorder.record()`
 	# @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.adopt()`
 	# @used-by :meth:`Df.Harness.Workflow.RequestUnadopter.RequestUnadopter.unadopt()`
@@ -38,6 +39,7 @@ class StateUpdater:
 	# @used-by :meth:`Df.Harness.Workflow.QuestionClaimer.QuestionClaimer.claim()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionFinisher.QuestionFinisher.finish()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionHandoff.QuestionHandoff.handoff()`
+	# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.refresh()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionSearchRecorder.QuestionSearchRecorder.record()`
 	# @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.adopt()`
 	# @used-by :meth:`Df.Harness.Workflow.RequestUnadopter.RequestUnadopter.unadopt()`

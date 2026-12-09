@@ -175,6 +175,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Upwork.PdfExtractor.PdfExtractor.__detect_bold_fonts()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__maybe_register()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__run_configure()`
+	# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__is_formatting_only_history()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Graph.Graph.__type_name_candidates()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.__expected_java_used_by()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Tags.Tags.__resolve_external_java_ref()`
