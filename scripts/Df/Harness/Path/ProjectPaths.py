@@ -687,6 +687,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_falsifier_and_schedule_subagent_gate_m8`
 	# @used-by :mod:`test_falsifier_default_send_message_and_schedule_m8`
 	# @used-by :mod:`test_finalized_project_contract`
+	# @used-by :mod:`test_gate_policy_invariant_spec`
 	# @used-by :mod:`test_gate_registry`
 	# @used-by :mod:`test_genealogy_and_response_proxy_scoping`
 	# @used-by :mod:`test_git_fixture_cache`
