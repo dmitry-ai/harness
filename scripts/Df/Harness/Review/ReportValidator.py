@@ -17,6 +17,8 @@ class ReportValidator:
 	# @used-by :meth:`test_leaf_review_contracts.LeafReviewContractsTests.test_03_upwork_validators_behavioral_parity_with_leaf_contract()`
 	# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_report_validator_covers_falsifier_and_text_checks()`
 	# @used-by :meth:`test_schema_help_and_analysis_merge_m10.SchemaHelpAndAnalysisMergeM10Tests.test_validators_emit_actionable_hints()`
+	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_01_producer_consumer_roundtrip_review_contracts_and_validator()`
+	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_03_upwork_150_plus_calls_rework_round_and_probe_error_hydration_e2e()`
 	def __init__(self, package: dict, *, candidate=None, text_checks=(), source_reviewer=None, require_envelope: bool=False) -> None:
 		from agent_tools.path_registry import canonicalize_root_dir
 		self.candidate = candidate
@@ -50,6 +52,8 @@ class ReportValidator:
 	# @used-by :meth:`test_leaf_review_contracts.LeafReviewContractsTests.test_03_upwork_validators_behavioral_parity_with_leaf_contract()`
 	# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_report_validator_covers_falsifier_and_text_checks()`
 	# @used-by :meth:`test_schema_help_and_analysis_merge_m10.SchemaHelpAndAnalysisMergeM10Tests.test_validators_emit_actionable_hints()`
+	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_01_producer_consumer_roundtrip_review_contracts_and_validator()`
+	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_03_upwork_150_plus_calls_rework_round_and_probe_error_hydration_e2e()`
 	def validate(self, data: dict) -> list[str]:
 		r = EnvelopeValidator(data, self.package, review_schema=REVIEW_SCHEMA, scopes=SCOPES, require_envelope=self.require_envelope).issues()
 		if self.is_falsifier_report(data):

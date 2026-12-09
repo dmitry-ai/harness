@@ -8,6 +8,7 @@ class ReviewerPromptBuilder:
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__write_reviewer_prompt()`
 	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_01_builder_leaf_import_isolation_and_neutral_falsifier_and_standard_prompts()`
 	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_02_builder_rejects_empty_package_or_sha_and_omits_ps51_workarounds()`
+	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_01_producer_consumer_roundtrip_review_contracts_and_validator()`
 	def __init__(self, package_rel: str, package_sha256: str, *, review_mode: str | None=None, response_rel: str | None=None, project_root: str | None=None, evidence_memento_count: int=0) -> None:
 		pkg = str(package_rel or '').strip().replace('\\', '/')
 		sha = str(package_sha256 or '').strip()
@@ -68,6 +69,7 @@ class ReviewerPromptBuilder:
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__write_reviewer_prompt()`
 	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_01_builder_leaf_import_isolation_and_neutral_falsifier_and_standard_prompts()`
 	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_02_builder_rejects_empty_package_or_sha_and_omits_ps51_workarounds()`
+	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_01_producer_consumer_roundtrip_review_contracts_and_validator()`
 	def build(self) -> str:
 		lines = self.__render_header_and_steps()
 		lines.extend(self.__render_contract_example())

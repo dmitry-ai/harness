@@ -16,6 +16,7 @@ class BudgetEvaluator:
 	# @used-by :func:`agent_tools.budget.compute_budget_status()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_completion_subsystem_classes()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_budget_evaluator_disables_code_workspace_ceilings_while_preserving_client_scoping()`
+	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_03_upwork_150_plus_calls_rework_round_and_probe_error_hydration_e2e()`
 	def __init__(self, root: str | Path, turn: dict[str, Any], *, turns_dir: Path | None=None, read_fn=None, max_checkpoints: int | None=None, max_tool_steps: int | None=None, max_window_5h_steps: int | None=None) -> None:
 		self.__root = Path(root)
 		self.__turn = turn
@@ -42,6 +43,7 @@ class BudgetEvaluator:
 	# @used-by :func:`agent_tools.budget.compute_budget_status()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_completion_subsystem_classes()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_budget_evaluator_disables_code_workspace_ceilings_while_preserving_client_scoping()`
+	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_03_upwork_150_plus_calls_rework_round_and_probe_error_hydration_e2e()`
 	def run(self) -> dict[str, Any]:
 		pp = dfh_project_paths(self.__root, exact_root=True)
 		turns_dir = self.__turns_dir if None is not self.__turns_dir else (pp.turns_dir if pp.has_explicit_path('turns_dir') else pp.data_dir / 'turns')

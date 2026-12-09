@@ -18,6 +18,7 @@ class Collector:
 	# @used-by :func:`test_probe_error_claim_and_grounding._collect_http()`
 	# @used-by :func:`test_probe_error_observation_strategy._collect_http()`
 	# @used-by :func:`test_reviewer_prompt_builder._seed_review_project()`
+	# @used-by :func:`test_upwork_workflow_roundtrip_and_cold_budget._seed_probe_review_project()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__collect_single()`
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`
 	# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.__collect_http_and_fallback()`
@@ -116,6 +117,7 @@ class Collector:
 	# @used-by :func:`test_probe_error_claim_and_grounding._collect_http()`
 	# @used-by :func:`test_probe_error_observation_strategy._collect_http()`
 	# @used-by :func:`test_reviewer_prompt_builder._seed_review_project()`
+	# @used-by :func:`test_upwork_workflow_roundtrip_and_cold_budget._seed_probe_review_project()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__collect_single()`
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`
 	# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.__collect_http_and_fallback()`

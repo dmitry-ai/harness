@@ -848,6 +848,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_upwork_data`
 	# @used-by :mod:`test_upwork_init_e2e`
 	# @used-by :mod:`test_upwork_v2_root_card`
+	# @used-by :mod:`test_upwork_workflow_roundtrip_and_cold_budget`
 	# @used-by :mod:`test_user_url_policy`
 	# @used-by :mod:`test_verification_observability`
 	# @used-by :mod:`test_watchdog_and_timeout_gate`

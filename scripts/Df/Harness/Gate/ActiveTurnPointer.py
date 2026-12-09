@@ -332,6 +332,7 @@ class ActiveTurnPointer:
 			if None is not tok:
 				cls.__SCOPED_CONTEXT.reset(tok)
 	# @used-by :func:`test_turn_telemetry_recorder._seed_pointer_workspace()`
+	# @used-by :func:`test_upwork_workflow_roundtrip_and_cold_budget._seed_handoff_client_turn()`
 	# @used-by :meth:`ActiveTurnPointer.__cache_fallback_pointers()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.sync_active_pointer()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.sync_handoff_pointer()`
