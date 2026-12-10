@@ -34,6 +34,7 @@ def _refresh_known_overlay_links(reg: PathRegistry) -> dict[str, Path]:
 # @used-by :func:`Df.Harness.lib.text_workflow.dfh_text_roots()`
 # @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.is_issue_tracked()`
 # @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.audit()`
+# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__turn_state_platform()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__insert_source_project()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_problem_issue()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_github_issue()`
@@ -199,6 +200,7 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__append_project_paths()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__index_discovery_roots()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
+# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__turn_state_platform()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__find_issue_state_pair()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__save_executor_metadata()`

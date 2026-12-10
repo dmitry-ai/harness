@@ -181,6 +181,7 @@ class TranscriptReader:
 			r = sorted({st for st in state['reserved_journal_steps'] if int is type(st) and 1 <= st})
 		return r
 	# @used-by :func:`agent_tools.meta.transcripts._find_turn_state_for_conversation()`
+	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__turn_state_platform()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__find_issue_state_pair()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_blocks_clarifications_builders_problem_codex_and_turn_state()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
@@ -195,6 +196,7 @@ class TranscriptReader:
 				r = (candidates[0][2], candidates[0][3])
 		return r
 	# @used-by :func:`agent_tools.meta.transcripts._parse_antigravity_source_metadata()`
+	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.env_with_conversation()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.detect_env_platform()`
 	@staticmethod
 	def parse_antigravity_source_metadata(env: dict[str, str]) -> tuple[str | None, int | None]:

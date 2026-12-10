@@ -19,6 +19,16 @@ def _active_turn_has_child(repo: str, num: int, turn: dict[str, Any] | None, tur
 	items = [a for a in ((turn or {}).get('issue_actions') or ()) if isinstance(a, dict)]
 	items.extend(dfh_active_turn_state_issues(turn, turn_state, root=root, active_cid=active_cid))
 	return any((str(it.get('repo') or '').strip().lower() == r_low and it.get('parent_number') == p_int and it.get('number') != p_int for it in items))
+# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
+# @used-by :func:`dfh_workspace_repo_slugs()`
+def _cand_github_slug(cand: Path) -> str | None:
+	from Df.Harness.Gate.RepoLinkResolver import RepoLinkResolver
+	try:
+		exists = cand.exists()
+	except (OSError, ValueError):
+		exists = False
+	_, slug = RepoLinkResolver.enclosing_github_repo(cand) if exists else (None, None)
+	return slug.lower() if slug else None
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 # 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 # @used-by :func:`_scan_temp_children()`
@@ -38,6 +48,17 @@ def _evidence_roots(rt: Path, *, include_global: bool=True) -> list[Path]:
 	if include_global and (not in_temp):
 		cands.append(store_path('github_evidence_dir'))
 	return list(dict.fromkeys((c.resolve() for c in cands)))
+# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
+# @used-by :func:`dfh_workspace_repo_slugs()`
+def _existing_root_dir(root: Any) -> Path | None:
+	r: Path | None = None
+	if isinstance(root, (Path, str)) and str(root).strip():
+		try:
+			cand = Path(root).resolve()
+			r = cand if cand.exists() else None
+		except (OSError, ValueError):
+			r = None
+	return r
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 # @used-by :func:`_scan_temp_children()`
 def _file_matches_parent(ifile: Path, repo: str, parent_num: int) -> bool:
@@ -301,23 +322,21 @@ def dfh_verify_multi_subtask_counts(impl_m_roots: list[str], per_repo: list[tupl
 			if total_child_urls < len(impl_m_roots):
 				violations.append(f'EXEC-5 violation: response implements {len(impl_m_roots)} autonomous M-* subtasks ({joined_m}) across {len(per_repo)} repositories, which requires at least {len(impl_m_roots)} parent-linked committed child subtask issues in total, found {total_child_urls}')
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.is_required()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.workspace_repo_slugs()`
+# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_01_workspace_repo_slugs_resolves_nested_monorepo_subdirectory()`
+# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
 def dfh_workspace_repo_slugs(root: Path | str | None) -> set[str]:
 	slugs: set[str] = set()
-	if None is not root and str(root).strip():
-		from Df.Harness.Issue.RepoLocator import RepoLocator, V2_CODE_RELS
+	root_p = _existing_root_dir(root)
+	if None is not root_p:
+		from Df.Harness.Issue.RepoLocator import V2_CODE_RELS
 		from agent_tools.path_registry import project_paths
-		root_p = Path(root).resolve()
 		cands: list[Path] = [root_p, root_p / 'code', *(root_p / rel for rel in V2_CODE_RELS)]
 		try:
 			cands = [*project_paths(root_p).code_repos, *cands]
 		except (OSError, ValueError):
 			pass
-		locator = RepoLocator()
-		for cand in cands:
-			if (cand / '.git').exists():
-				slug = locator.origin_repo_slug(cand)
-				if slug:
-					slugs.add(slug.lower())
+		slugs.update((s for cand in cands if None is not (s := _cand_github_slug(cand))))
 	return slugs

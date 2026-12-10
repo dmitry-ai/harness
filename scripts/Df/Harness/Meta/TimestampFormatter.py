@@ -88,6 +88,8 @@ class TimestampFormatter:
 		return r
 	# @used-by :func:`agent_tools.meta.formatting.posix_path()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__resolve_optional_path()`
+	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__summary_matches_root()`
+	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__uri_matches_target()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_trace()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.step_paths()`
 	# @used-by :meth:`Df.Harness.Meta.ProjectIdentity.ProjectIdentity.resolve()`

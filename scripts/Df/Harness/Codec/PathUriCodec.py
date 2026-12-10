@@ -17,6 +17,7 @@ class PathUriCodec:
 	def iter_step_output_paths(text: str) -> list[str]:
 		return [m.group(1).replace('\\', '/') for m in _STEP_OUTPUT_URI_RE.finditer(text or '')]
 	# @used-by :func:`Df.Harness.lib.uri.dfh_local_uri_to_path()`
+	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__uri_matches_target()`
 	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_local_uri_to_path_and_uri_lib_delegation()`
 	@staticmethod
 	def local_uri_to_path(value: Any, *, require_absolute: bool=False) -> Path:

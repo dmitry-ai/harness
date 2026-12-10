@@ -97,6 +97,7 @@ class RepoLinkResolver:
 			r = [] if None is blob_text else RepoLinkResolver.__validate_blob_anchor(url, rel_path, blob_text, frag)
 		return r
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+	# @used-by :func:`Df.Harness.lib.issue_turn._cand_github_slug()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_file_uri()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_relative_cross_repo()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.check_file()`

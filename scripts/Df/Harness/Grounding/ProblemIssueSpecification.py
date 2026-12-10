@@ -22,6 +22,7 @@ class ProblemIssueSpecification:
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_issue_entries()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_problem_issue()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
+	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_02_df_analysis_and_problem_spec_reject_null_issue_with_github_source_project_path()`
 	def __init__(self, entries: list[dict[str, Any]], *, root: Path | str | None=None, turn: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, requests: list | tuple=(), schema_mode: str='problem', strict_evidence: bool=False, conversation_id: str | None=None, native: dict[str, Any] | None=None, check_completeness: bool=False, blocked_report: bool=False, allow_triage_only: bool=False, allow_design_draft: bool=False) -> None:
 		self.__entries = entries
 		self.__root = Path(root).resolve() if None is not root and str(root).strip() else None
@@ -88,17 +89,17 @@ class ProblemIssueSpecification:
 			if None is not def_err:
 				errs.append(f'{prefix}{def_err}')
 			cls.__check_provenance(prefix, url, norm_url, iss_obj, ctx, errs)
+	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	@classmethod
 	def __check_null_policy(cls, entries: list[dict[str, Any]], root: Path | None, schema_mode: str, errs: list[str]) -> None:
-		if cls.has_github_repo(root):
-			if 'mixed_problem' == schema_mode:
-				for entry in entries:
-					if None is entry.get('issue'):
-						pfx = str(entry.get('prefix') or '')
-						errs.append(f'{pfx}DOC-5 / NULL_PROBLEM_ISSUE: Problem metadata "Issue" cannot be null in a GitHub-tracked workspace; open a dedicated open parent GitHub issue first')
-			elif entries and all((None is e.get('issue') for e in entries)):
-				errs.append('DOC-5 / NULL_PROBLEM_ISSUE: Problem analysis in a GitHub-tracked workspace cannot set "Issue": null on every track; cite an open parent GitHub issue for the primary defect')
+		ws_gh = cls.has_github_repo(root)
+		if 'mixed_problem' == schema_mode:
+			for entry in entries:
+				if None is entry.get('issue') and cls.__entry_has_github_repo(entry, ws_gh):
+					errs.append(f"{entry.get('prefix') or ''}DOC-5 / NULL_PROBLEM_ISSUE: Problem metadata \"Issue\" cannot be null in a GitHub-tracked workspace or Source Project; open a dedicated open parent GitHub issue first")
+		elif cls.__has_all_null_github_tracks(entries, ws_gh):
+			errs.append('DOC-5 / NULL_PROBLEM_ISSUE: Problem analysis in a GitHub-tracked workspace or Source Project cannot set "Issue": null on every track; cite an open parent GitHub issue for the primary defect')
 	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	def __check_omitted_created_issues(self, seen: set[str], ctx: dict[str, Any], errs: list[str]) -> None:
@@ -147,6 +148,20 @@ class ProblemIssueSpecification:
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	def __continuation_blocker_urls(self) -> set[str]:
 		return ContinuationBlockerSpecification(self.__root).active_blocker_urls() if self.__blocked_report and 'problem' == self.__schema_mode else set()
+	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
+	# @used-by :meth:`ProblemIssueSpecification.__check_null_policy()`
+	# @used-by :meth:`ProblemIssueSpecification.__has_all_null_github_tracks()`
+	@classmethod
+	def __entry_has_github_repo(cls, entry: dict[str, Any], ws_gh: bool) -> bool:
+		sp = entry.get('source_project')
+		raw_p = sp.get('Path') if isinstance(sp, dict) else None
+		src_ok = isinstance(raw_p, str) and bool(raw_p.strip()) and Path(raw_p.strip()).is_absolute()
+		return ws_gh or (src_ok and cls.has_github_repo(raw_p.strip()))
+	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
+	# @used-by :meth:`ProblemIssueSpecification.__check_null_policy()`
+	@classmethod
+	def __has_all_null_github_tracks(cls, entries: list[dict[str, Any]], ws_gh: bool) -> bool:
+		return bool(entries) and all((None is e.get('issue') for e in entries)) and any((cls.__entry_has_github_repo(e, ws_gh) for e in entries))
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	@staticmethod
 	def __has_local_evidence_dir(root: Path | None) -> bool:
@@ -244,6 +259,12 @@ class ProblemIssueSpecification:
 					out.add(url.rstrip('/').lower())
 		return out
 	# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
+	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__normalize_problem_issue_url()`
+	@classmethod
+	def assert_null_issue_allowed(cls, project_root: str | Path | None, source_project_root: str | Path | None=None, *, verified_clean: bool=False) -> None:
+		if (not verified_clean) and (cls.has_github_repo(project_root) or cls.has_github_repo(source_project_root)):
+			raise ValueError('DOC-5 / NULL_PROBLEM_ISSUE: --no-issue is prohibited when project or --source-project belongs to a GitHub-tracked repository; pass --issue <URL> (or --verified-clean for a verified-clean companion audit track)')
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_has_recorded_hook_issue()`
 	# @used-by :meth:`ProblemIssueSpecification.__check_evidence()`
 	# @used-by :meth:`ProblemIssueSpecification.__omitted_defect_url()`
@@ -254,7 +275,10 @@ class ProblemIssueSpecification:
 		return dfh_issue_evidence_files(root, repo_slug, issue_num, include_global=include_global)
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._code_workspace_blocked_issue()`
 	# @used-by :meth:`ProblemIssueSpecification.__check_null_policy()`
+	# @used-by :meth:`ProblemIssueSpecification.__entry_has_github_repo()`
+	# @used-by :meth:`ProblemIssueSpecification.assert_null_issue_allowed()`
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
+	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_01_workspace_repo_slugs_resolves_nested_monorepo_subdirectory()`
 	@classmethod
 	def has_github_repo(cls, root: Path | str | None) -> bool:
 		return bool(cls.workspace_repo_slugs(root))
@@ -286,6 +310,7 @@ class ProblemIssueSpecification:
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_issue_entries()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_problem_issue()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
+	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_02_df_analysis_and_problem_spec_reject_null_issue_with_github_source_project_path()`
 	def validate(self) -> list[str]:
 		errs: list[str] = []
 		self.__check_null_policy(self.__entries, self.__root, self.__schema_mode, errs)

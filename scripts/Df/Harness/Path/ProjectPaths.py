@@ -611,6 +611,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_cross_gate_readonly_and_lite_regressions`
 	# @used-by :mod:`test_cross_repo_arch_audit`
 	# @used-by :mod:`test_cross_repo_issue_urls`
+	# @used-by :mod:`test_cross_repo_null_issue_and_problem_metadata_cli`
 	# @used-by :mod:`test_cross_turn_issue_provenance`
 	# @used-by :mod:`test_df_analysis_companion_tracks`
 	# @used-by :mod:`test_df_analysis_rules_contract`
@@ -1036,6 +1037,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.issue_target_for_path()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.__load_exemptions()`
 	# @used-by :meth:`Df.Harness.Issue.PendingPeerFinder.PendingPeerFinder.find()`
+	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__turn_state_platform()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__find_issue_state_pair()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
 	# @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.__evaluate_explicit()`

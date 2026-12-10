@@ -6,6 +6,7 @@ from typing import Any
 from Df.Core.lib.array.clean.main import df_clean_null
 from Df.Harness.Meta.TimestampFormatter import TimestampFormatter
 import json
+import os
 import re
 import sys
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
@@ -43,6 +44,16 @@ class Blocks:
 		if last:
 			acts.add(last)
 		return acts
+	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
+	# @used-by :meth:`Blocks.env_with_conversation()`
+	@staticmethod
+	def __detect_conversation_platform(cid: str, project_root: str | Path | None, out: dict[str, str]) -> str:
+		r = Blocks.__turn_state_platform(cid, project_root)
+		if r not in ('antigravity', 'codex'):
+			from Df.Harness.Meta.Builders import Builders
+			env_plat = Builders.detect_env_platform(out)[0]
+			r = env_plat if env_plat in ('antigravity', 'codex') else ('codex' if out.get('CODEX_HOME') and (not out.get('ANTIGRAVITY_APP_DATA_DIR')) else 'antigravity')
+		return r
 	# @used-by :meth:`Blocks.__format_clarification_entry()`
 	@staticmethod
 	def __format_clarification_answers(item: dict[str, Any]) -> list[dict[str, str]]:
@@ -104,6 +115,18 @@ class Blocks:
 			if isinstance(parsed, dict):
 				r = parsed
 		return r
+	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
+	# @used-by :meth:`Blocks.__summary_matches_root()`
+	@staticmethod
+	def __parse_workspace_uris(raw_uris: Any) -> list[str]:
+		if isinstance(raw_uris, str):
+			try:
+				parsed = json.loads(raw_uris)
+			except ValueError:
+				parsed = []
+		else:
+			parsed = raw_uris
+		return [str(u).strip() for u in parsed if isinstance(u, str) and u.strip()] if isinstance(parsed, list) else []
 	# @used-by :meth:`Blocks.build_journal_trace()`
 	# @used-by :meth:`Blocks.build_turn_trace()`
 	@staticmethod
@@ -113,6 +136,43 @@ class Blocks:
 		else:
 			p = Path(path)
 			r = TimestampFormatter.posix_path(p.resolve() if p.is_absolute() else ((canon_root / p).resolve() if None is not canon_root else p))
+		return r
+	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
+	# @used-by :meth:`Blocks.summary_title_for_root()`
+	@staticmethod
+	def __summary_matches_root(summary_row: dict[str, Any], canon_root: Path) -> bool:
+		uris = Blocks.__parse_workspace_uris(summary_row.get('workspace_uris'))
+		if not uris:
+			r = True
+		else:
+			target = TimestampFormatter.posix_path(canon_root.resolve()).lower().rstrip('/')
+			r = any((Blocks.__uri_matches_target(u, target) for u in uris))
+		return r
+	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
+	# @used-by :meth:`Blocks.__detect_conversation_platform()`
+	@staticmethod
+	def __turn_state_platform(cid: str, project_root: str | Path | None) -> str:
+		r = ''
+		if None is not project_root and str(project_root).strip():
+			try:
+				from Df.Harness.Meta.TranscriptReader import TranscriptReader
+				from agent_tools.path_registry import canonicalize_root_dir, project_paths
+				hit = TranscriptReader.find_turn_state_for_conversation(project_paths(canonicalize_root_dir(project_root), exact_root=True).turns_dir, cid)
+				r = str((hit[1] or {}).get('platform') or '').strip().lower() if None is not hit else ''
+			except (OSError, ValueError):
+				r = ''
+		return r
+	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
+	# @used-by :meth:`Blocks.__summary_matches_root()`
+	@staticmethod
+	def __uri_matches_target(uri: str, target: str) -> bool:
+		r = False
+		if 'file:' == uri[:5].casefold():
+			from Df.Harness.Codec.PathUriCodec import PathUriCodec
+			try:
+				r = TimestampFormatter.posix_path(PathUriCodec.local_uri_to_path(uri, require_absolute=True)).lower().rstrip('/') == target
+			except (OSError, ValueError):
+				r = False
 		return r
 	# @used-by :func:`agent_tools.meta.blocks._build_agent_block()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_github_issue()`
@@ -253,6 +313,30 @@ class Blocks:
 			formatted = format_conversation_journal_title(all_steps)
 			r = title if title == formatted or (not re.fullmatch(r'\d+(?:,\s*\d+)*', title)) else formatted
 		return r
+	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_problem()`
+	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
+	@staticmethod
+	def env_with_conversation(env: dict[str, str] | None, conversation_id: str | None, project_root: str | Path | None=None) -> dict[str, str] | None:
+		cid = str(conversation_id or '').strip().lower()
+		if not cid:
+			r = env
+		else:
+			if not TimestampFormatter.UUID_RE.fullmatch(cid):
+				raise ValueError(f'Invalid --conversation UUID: {conversation_id}')
+			out = dict(os.environ) if None is env else dict(env)
+			if 'codex' == Blocks.__detect_conversation_platform(cid, project_root, out):
+				out['CODEX_THREAD_ID'] = cid
+				out.pop('ANTIGRAVITY_CONVERSATION_ID', None)
+				out.pop('ANTIGRAVITY_SOURCE_METADATA', None)
+			else:
+				out['ANTIGRAVITY_CONVERSATION_ID'] = cid
+				out.pop('CODEX_THREAD_ID', None)
+				from Df.Harness.Meta.TranscriptReader import TranscriptReader
+				if TranscriptReader.parse_antigravity_source_metadata(out)[0] != cid:
+					out.pop('ANTIGRAVITY_SOURCE_METADATA', None)
+			r = out
+		return r
 	# @used-by :func:`agent_tools.meta.blocks._resolve_conversation_steps()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_github_issue()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
@@ -273,3 +357,18 @@ class Blocks:
 		facade = sys.modules.get('agent_tools.metadata')
 		facade_fn = getattr(facade, name, default) if None is not facade else default
 		return facade_fn if facade_fn is not default else getattr(module, name, default)
+	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_github_issue()`
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
+	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_04_problem_metadata_cli_conversation_flag_and_launcher_title_filter()`
+	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
+	@staticmethod
+	def summary_title_for_root(summary_row: dict[str, Any] | None, canon_root: Path | None) -> str | None:
+		raw = str(summary_row.get('title') or '').strip() if isinstance(summary_row, dict) else ''
+		if not raw:
+			r: str | None = None
+		elif None is not canon_root and re.fullmatch(r'\d+(?:,\s*\d+)*', raw) and (not Blocks.__summary_matches_root(summary_row, canon_root)):
+			r = None
+		else:
+			r = raw
+		return r
