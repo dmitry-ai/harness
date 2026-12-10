@@ -12,6 +12,7 @@ class DomPoller:
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_cdp_session_headless_shell_and_dom_poller()`
 	# @used-by :meth:`test_dom_poller_settle.DomPollerSettleTests.__poll()`
+	# @used-by :meth:`test_dom_poller_settle.DomPollerSettleTests.test_05_settle_requires_complete_not_interactive_and_ignores_html_churn()`
 	def __init__(self, cdp_sess, session_id, timeout, *, single_pass=False, settle=0.0):
 		self.__sess = cdp_sess
 		self.__sid = session_id
@@ -22,15 +23,16 @@ class DomPoller:
 	# @used-by :meth:`DomPoller.__step()`
 	def __advance(self, val: dict, state: dict) -> bool:
 		done, state['seen'], immediate = self.__is_settled(val, state['seen'])
-		cur = (val.get('textLen'), len(val['html']))
+		cur = (done, val.get('textLen'))
 		state['since'] = state['since'] if cur == state['marker'] else time.time()
 		state['marker'] = cur
 		return done and (immediate or self.__settle <= time.time() - state['since'])
 	# @used-by :meth:`DomPoller.__advance()`
 	def __is_settled(self, val: dict, challenge_seen_at: float | None) -> tuple[bool, float | None, bool]:
 		html_str, cur_url = (val['html'], val.get('url') or '')
-		ready = val.get('readyState') in ('complete', 'interactive') and cur_url not in ('', 'about:blank') and (not cur_url.startswith('about:blank#'))
-		has_text = 0 < (val.get('textLen') or 0) or bool(re.sub('(?is)<(?:script|style|head|title)[^>]*>.*?</(?:script|style|head|title)>|<[^>]+>', '', html_str).strip())
+		ready_states = ('complete',) if 0 < self.__settle else ('complete', 'interactive')
+		ready = val.get('readyState') in ready_states and cur_url not in ('', 'about:blank') and (not cur_url.startswith('about:blank#'))
+		has_text = 0 < (val.get('textLen') or 0) if 0 < self.__settle else (0 < (val.get('textLen') or 0) or bool(re.sub('(?is)<(?:script|style|head|title)[^>]*>.*?</(?:script|style|head|title)>|<[^>]+>', '', html_str).strip()))
 		is_challenge = ChallengeClassifier(html_str).is_challenge()
 		if self.__single or (ready and has_text and (not is_challenge)):
 			r = (True, challenge_seen_at, self.__single)
@@ -71,6 +73,7 @@ class DomPoller:
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_cdp_session_headless_shell_and_dom_poller()`
 	# @used-by :meth:`test_dom_poller_settle.DomPollerSettleTests.__poll()`
+	# @used-by :meth:`test_dom_poller_settle.DomPollerSettleTests.test_05_settle_requires_complete_not_interactive_and_ignores_html_churn()`
 	def poll(self):
 		deadline, state = (time.time() + max(1.0, float(self.__timeout)), {'data': None, 'seen': None, 'marker': None, 'since': time.time()})
 		while not self.__step(state) and (not self.__single) and (time.time() < deadline):
