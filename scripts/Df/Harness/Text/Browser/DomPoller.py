@@ -4,6 +4,9 @@ import re
 import time
 from Df.Harness.Research.ChallengeClassifier import ChallengeClassifier
 from Df.Harness.lib.browser import DOM_CAPTURE_EXPR
+# 2026-12-10 "Defer DomPoller settle readiness while SPA loader classes are present": https://github.com/dmitry-ai/harness/issues/676
+_BUSY_ATTR_RE = re.compile(r'\baria-busy\s*=\s*["\']true["\']|\bclass\s*=\s*(?:"[^"]*\b(?:loader|loading-block|fa-spin)\b[^"]*"|\'[^\']*\b(?:loader|loading-block|fa-spin)\b[^\']*\')', re.IGNORECASE)
+_SCRIPT_STYLE_RE = re.compile(r'(?is)<(?:script|style)\b[^>]*>.*?</(?:script|style)>')
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class DomPoller:
 	# @used-by :func:`agent_tools.text_browser._poll_dom_on_session()`
@@ -33,8 +36,10 @@ class DomPoller:
 		ready_states = ('complete',) if 0 < self.__settle else ('complete', 'interactive')
 		ready = val.get('readyState') in ready_states and cur_url not in ('', 'about:blank') and (not cur_url.startswith('about:blank#'))
 		has_text = 0 < (val.get('textLen') or 0) if 0 < self.__settle else (0 < (val.get('textLen') or 0) or bool(re.sub('(?is)<(?:script|style|head|title)[^>]*>.*?</(?:script|style|head|title)>|<[^>]+>', '', html_str).strip()))
+		# 2026-12-10 "Defer DomPoller settle readiness while SPA loader classes are present": https://github.com/dmitry-ai/harness/issues/676
+		busy = 0 < self.__settle and bool(_BUSY_ATTR_RE.search(_SCRIPT_STYLE_RE.sub('', html_str)))
 		is_challenge = ChallengeClassifier(html_str).is_challenge()
-		if self.__single or (ready and has_text and (not is_challenge)):
+		if self.__single or (ready and has_text and (not busy) and (not is_challenge)):
 			r = (True, challenge_seen_at, self.__single)
 		elif is_challenge and 'complete' == val.get('readyState'):
 			seen = time.time() if None is challenge_seen_at else challenge_seen_at

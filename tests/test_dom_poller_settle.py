@@ -19,6 +19,8 @@ class DomPollerSettleTests(unittest.TestCase):
 	# @used-by :meth:`DomPollerSettleTests.test_04_a_challenge_page_is_not_delayed_by_settle()`
 	# @used-by :meth:`DomPollerSettleTests.test_05_settle_requires_complete_not_interactive_and_ignores_html_churn()`
 	# @used-by :meth:`DomPollerSettleTests.test_06_zero_textlen_shell_does_not_settle_when_settle_positive()`
+	# @used-by :meth:`DomPollerSettleTests.test_07_settle_waits_until_spa_loader_classes_clear()`
+	# @used-by :meth:`DomPollerSettleTests.test_08_settle_ignores_loader_tokens_inside_head_style_and_script()`
 	def __poll(self, pages: list, **kwargs) -> tuple:
 		now = [1000.0]
 		clock = SimpleNamespace(time=lambda: now[0], sleep=lambda seconds: now.__setitem__(0, now[0] + seconds))
@@ -68,5 +70,21 @@ class DomPollerSettleTests(unittest.TestCase):
 		hidden_shell = {'url': URL, 'html': '<html><body><span aria-hidden="true">Loading</span></body></html>', 'title': 'Portal', 'readyState': 'complete', 'textLen': 0}
 		data, _, _ = self.__poll([hidden_shell] * 8 + [FULL], settle=1.0)
 		self.assertIn('Message two', data['html'])
+	# 2026-12-10 "Defer DomPoller settle readiness while SPA loader classes are present": https://github.com/dmitry-ai/harness/issues/676
+	# @used-by :mod:`unittest`
+	def test_07_settle_waits_until_spa_loader_classes_clear(self) -> None:
+		busy_shell = {'url': URL, 'html': '<html><body><nav>Menu</nav><div class="loader"><svg class="fa-spin"></svg></div></body></html>', 'title': 'Portal', 'readyState': 'complete', 'textLen': 40}
+		data, _, _ = self.__poll([busy_shell] * 8 + [FULL], settle=1.0)
+		self.assertIn('Message two', data['html'])
+		aria_shell = {'url': URL, 'html': '<html><body><nav>Menu</nav><section aria-busy="true"></section></body></html>', 'title': 'Portal', 'readyState': 'complete', 'textLen': 40}
+		data_aria, _, _ = self.__poll([aria_shell] * 8 + [FULL], settle=1.0)
+		self.assertIn('Message two', data_aria['html'])
+	# 2026-12-10 "Defer DomPoller settle readiness while SPA loader classes are present": https://github.com/dmitry-ai/harness/issues/676
+	# @used-by :mod:`unittest`
+	def test_08_settle_ignores_loader_tokens_inside_head_style_and_script(self) -> None:
+		styled_full = {'url': URL, 'html': '<html><head><style>.fa-spin { animation: spin 1s; } .loader { display: block; }</style><script>const x = "<div class=\'loading-block\'></div>";</script></head><body><nav>Support</nav><div>Message two</div></body></html>', 'title': 'Portal', 'readyState': 'complete', 'textLen': 40}
+		data, _, elapsed = self.__poll([styled_full], settle=1.0, timeout=15.0)
+		self.assertIn('Message two', data['html'])
+		self.assertLess(elapsed, 3.0)
 if '__main__' == __name__:
 	unittest.main()
