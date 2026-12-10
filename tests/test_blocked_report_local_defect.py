@@ -52,5 +52,24 @@ class BlockedReportLocalDefectTests(unittest.TestCase):
 		exec1 = text.split('## EXEC-1', 1)[1].split('## EXEC-2', 1)[0]
 		self.assertIn('local Harness defect', exec1)
 		self.assertIn('never an external blocker', exec1)
+	# 2026-12-10 "Close the external-word and component-list holes in the local Harness defect blocker": https://github.com/dmitry-ai/harness/issues/672
+	# @used-by :mod:`unittest`
+	def test_06_external_words_never_exempt_a_local_exception(self) -> None:
+		from Df.Harness.Grounding.LocalHarnessDefectBlockerSpecification import LocalHarnessDefectBlockerSpecification
+		for bad in ('GuardedCdp raised PermissionError (M-2A not loaded); the fallback then hit a Cloudflare Turnstile on the login page', 'harness.py collect-browser failed with PermissionError after the Chrome session login expired', 'GuardedCdp \u0432\u044b\u0434\u0430\u043b PermissionError, \u0430 \u0440\u0435\u0437\u0435\u0440\u0432\u043d\u044b\u0439 \u0432\u0445\u043e\u0434 \u0443\u043f\u0451\u0440\u0441\u044f \u0432 \u043a\u0430\u043f\u0447\u0443 \u043d\u0430 \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0435 \u043b\u043e\u0433\u0438\u043d\u0430'):
+			self.assertIsNotNone(LocalHarnessDefectBlockerSpecification.issue(bad), bad)
+	# 2026-12-10 "Close the external-word and component-list holes in the local Harness defect blocker": https://github.com/dmitry-ai/harness/issues/672
+	# @used-by :mod:`unittest`
+	def test_07_any_harness_class_or_path_with_an_exception_is_a_local_defect(self) -> None:
+		from Df.Harness.Grounding.LocalHarnessDefectBlockerSpecification import LocalHarnessDefectBlockerSpecification
+		for bad in ('OpenerTabCreator failed with RuntimeError', 'DomPoller crashed: Traceback (most recent call last)', 'BatchCollector hit a KeyError on the second URL', 'scripts/Df/Harness/Upwork/JobExtractor.py raised AttributeError', 'agent_tools/text_browser.py ended with a Traceback', 'Df.Harness.Text.Browser.AnchorExtensionJunction ImportError on startup'):
+			self.assertIsNotNone(LocalHarnessDefectBlockerSpecification.issue(bad), bad)
+	# 2026-12-10 "Close the external-word and component-list holes in the local Harness defect blocker": https://github.com/dmitry-ai/harness/issues/672
+	# @used-by :mod:`unittest`
+	def test_08_a_wrapped_paragraph_is_checked_as_one_unit_and_client_errors_stay_accepted(self) -> None:
+		from Df.Harness.Grounding.LocalHarnessDefectBlockerSpecification import LocalHarnessDefectBlockerSpecification
+		self.assertIsNotNone(LocalHarnessDefectBlockerSpecification.issue('The collector stopped early.\nOpenerTabCreator reported\nPermissionError for the Default profile'))
+		self.assertIsNone(LocalHarnessDefectBlockerSpecification.issue('The client site returned a page with a ValueError message; harness.py collect-browser saved it unchanged'))
+		self.assertIsNone(LocalHarnessDefectBlockerSpecification.issue('First paragraph names DomPoller.\n\nSecond paragraph reports a KeyError in the client script'))
 if '__main__' == __name__:
 	unittest.main()

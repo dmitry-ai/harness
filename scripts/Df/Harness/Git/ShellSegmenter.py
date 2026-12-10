@@ -111,6 +111,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__record_direct_payload()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__record_topic_entry()`
 	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingSpecification.HeadingNumberingSpecification.__parse_arabic()`
+	# @used-by :meth:`Df.Harness.Grounding.LocalHarnessDefectBlockerSpecification.LocalHarnessDefectBlockerSpecification.issue()`
 	# @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__char_script()`
 	# @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__extract_body_prose()`
 	# @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__locale_to_target()`

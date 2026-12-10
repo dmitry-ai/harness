@@ -111,6 +111,8 @@ class TextWorkspaceCase(TemporaryCase):
 	# @used-by :meth:`Df.Harness.Grounding.CliOutputJsonParser.CliOutputJsonParser.extract_objects()`
 	# @used-by :meth:`Df.Harness.Grounding.DomainFactExtractor.DomainFactExtractor.__extract_kv_matches()`
 	# @used-by :meth:`Df.Harness.Grounding.DomainFactExtractor.DomainFactExtractor.ticket_message_issues()`
+	# @used-by :meth:`Df.Harness.Grounding.LocalHarnessDefectBlockerSpecification.LocalHarnessDefectBlockerSpecification.__paragraph_hit()`
+	# @used-by :meth:`Df.Harness.Grounding.LocalHarnessDefectBlockerSpecification.LocalHarnessDefectBlockerSpecification.__spans()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__has_unnegated_match()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__proposal_slice()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.has_enumerated_slop_title()`
