@@ -21,6 +21,7 @@ class BrowserCollector:
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_batch_http_and_browser_collectors_and_site_summarizer()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_01_cdp_dom_and_browser_collector_profile_isolation_and_scope()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
+	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_06_default_opener_tab_passes_source_evaluator_and_rejects_secondary_profile()`
 	def __init__(self, root, url, *, profile: str='html', scope: str='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age: float=86400, cdp_port=None, timeout: float=15, context=None, config=None, http_get=None, cdp_call=None, cdp_fetcher=None, headless_shell=None) -> None:
 		self.__root = root
 		self.__url = url
@@ -121,6 +122,7 @@ class BrowserCollector:
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_batch_http_and_browser_collectors_and_site_summarizer()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_01_cdp_dom_and_browser_collector_profile_isolation_and_scope()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
+	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_06_default_opener_tab_passes_source_evaluator_and_rejects_secondary_profile()`
 	def collect(self) -> dict:
 		if isinstance(self.__url, (list, tuple)) and 1 != len(self.__url):
 			norm_cp, norm_bctx, _, _, _ = self.__resolve_profile_context()

@@ -15,6 +15,7 @@ class SourceEvaluator:
 	# @used-by :meth:`Df.Harness.Text.SourceReceiptReader.SourceReceiptReader.read()`
 	# @used-by :meth:`Df.Harness.Text.SourceReceiptStore.SourceReceiptStore.save()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
+	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_06_default_opener_tab_passes_source_evaluator_and_rejects_secondary_profile()`
 	def __init__(self, root, candidate: str, spec) -> None:
 		self.__root = root
 		self.__candidate = candidate
@@ -47,12 +48,14 @@ class SourceEvaluator:
 		bctx_ok = None is ctx_bctx or (isinstance(target_profile, dict) and target_profile.get('browser_context_id') == ctx_bctx)
 		return tp_ok and cp_ok and bctx_ok
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
 	# @used-by :meth:`SourceEvaluator.__verify_dom_identity()`
 	@staticmethod
 	def __dom_mode_auth(data: dict, meta: dict, reported_ctx: dict, identity: str, raw_sha: str) -> bool:
 		sid, req_scope = (data.get('session_id'), meta.get('request_scope') or '')
-		tp = data.get('target_profile')
-		base_ok = isinstance(sid, str) and bool(sid) and reported_ctx.get('session_id') == sid and data.get('target_mode') in ('hidden_session_target', 'm2a_extension_background_tab') and meta.get('cdp_identity') == identity and meta.get('cdp_identity_sha256') in (None, raw_sha) and SourceEvaluator.__dom_context_matches_profile(reported_ctx, tp, meta)
+		tp, mode = (data.get('target_profile'), data.get('target_mode'))
+		mode_ok = mode in ('hidden_session_target', 'm2a_extension_background_tab') or ('default_opener_tab' == mode and (not (isinstance(tp, dict) and True is tp.get('secondary_profile'))))
+		base_ok = isinstance(sid, str) and bool(sid) and reported_ctx.get('session_id') == sid and mode_ok and meta.get('cdp_identity') == identity and meta.get('cdp_identity_sha256') in (None, raw_sha) and SourceEvaluator.__dom_context_matches_profile(reported_ctx, tp, meta)
 		if not base_ok:
 			r = False
 		else:
@@ -125,6 +128,7 @@ class SourceEvaluator:
 	# @used-by :meth:`Df.Harness.Text.SourceReceiptReader.SourceReceiptReader.read()`
 	# @used-by :meth:`Df.Harness.Text.SourceReceiptStore.SourceReceiptStore.save()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
+	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_06_default_opener_tab_passes_source_evaluator_and_rejects_secondary_profile()`
 	def evaluate(self) -> dict:
 		from agent_tools.claims import _verify_quote
 		self.__validate_spec()

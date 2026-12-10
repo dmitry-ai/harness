@@ -19,6 +19,7 @@ class _OpenerFakeCdp(_FakeMultiProfileCdp):
 	# @used-by :meth:`OpenerTabCreationTests.setUp()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_05_guarded_capture_restores_the_stable_path_when_m2a_is_absent()`
 	# @used-by :meth:`test_anchor_junction_diagnostics.AnchorJunctionDiagnosticsTests.setUp()`
+	# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.setUp()`
 	# @used-by :meth:`test_tab_chain_completion.TabChainCompletionTests.setUp()`
 	# @see :meth:`test_explicit_chrome_profile._FakeMultiProfileCdp.__init__()`
 	@override
@@ -45,6 +46,7 @@ class _OpenerFakeCdp(_FakeMultiProfileCdp):
 				t['url'] = params['url']
 		return {}
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_05_guarded_capture_restores_the_stable_path_when_m2a_is_absent()`
+	# @used-by :meth:`test_authenticated_batch_capture._TicketCdp.call()`
 	# @used-by :meth:`test_tab_chain_completion._UpworkOpenerCdp.call()`
 	# @used-by unittest
 	# @see :meth:`test_explicit_chrome_profile._FakeMultiProfileCdp.call()`
@@ -128,5 +130,19 @@ class OpenerTabCreationTests(unittest.TestCase):
 		with self.assertRaises(PermissionError):
 			self.__guard(chrome_profile='Profile 4').capture_authenticated_dom('https://example.invalid/case/3')
 		self.assertEqual([], self.browser.opened_by)
+	# @used-by :mod:`unittest`
+	def test_06_default_opener_tab_passes_source_evaluator_and_rejects_secondary_profile(self) -> None:
+		import json
+		from Df.Harness.Research.BrowserCollector import BrowserCollector
+		from Df.Harness.Text.SourceEvaluator import SourceEvaluator
+		self.browser.create_fail_once = True
+		url = 'https://example.invalid/captured'
+		item = BrowserCollector(self.root, url, session_id='chrome-default', config=self.cfg, http_get=self.browser.get, cdp_call=self.browser.call).collect()
+		self.assertEqual('default_opener_tab', item['target_mode'])
+		obs_meta = json.loads((self.root / '\ua616/KB' / item['observation']).read_text(encoding='utf-8'))
+		cand = f'Evidence at {url} confirms Profile 4 DOM.'
+		spec = {'url': url, 'currency': 'current', 'currency_basis': 'live', 'cdp_identity': item['cdp_identity'], 'evidence': {'source': url, 'quote': 'Profile 4 DOM', 'locator': {'type': 'text', 'value': 'Profile 4 DOM'}, 'documentation': False, 'observation': item['observation'], 'source_sha256': obs_meta['body_sha256']}}
+		self.assertEqual(url, SourceEvaluator(self.root, cand, spec).evaluate()['url'])
+		self.assertFalse(SourceEvaluator._SourceEvaluator__dom_mode_auth({'session_id': 'chrome-default', 'target_mode': 'default_opener_tab', 'target_profile': {'chrome_profile': 'Profile 4', 'secondary_profile': True}}, {'request_scope': 'CDP-session:chrome-default', 'cdp_identity': 'id.json'}, {'session_id': 'chrome-default', 'chrome_profile': 'Default'}, 'id.json', 'sha'))
 if '__main__' == __name__:
 	unittest.main()
