@@ -160,6 +160,7 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__download_assets()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.eval_session()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_cdp_dom_collector_and_cdp_session_pipe_lifecycle()`
+	# @used-by :meth:`test_dom_poller_settle.DomPollerSettleTests.__poll()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
 	def send(self, method, params=None, *, session_id=None, timeout_ms=12000):
 		params = deepcopy(params or {})

@@ -29,6 +29,7 @@ class O:
 		return self.offsetGet(k)
 	# 2017-07-13
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/O.php#L141-L149
+	# @used-by :meth:`test_dom_poller_settle.DomPollerSettleTests.__poll()`
 	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_02_question_refresh_recovers_generated_index_and_blocks_substantive_edits()`
 	def __setitem__(self, k: Any, v: Any) -> None:
 		self.offsetSet(k, v)

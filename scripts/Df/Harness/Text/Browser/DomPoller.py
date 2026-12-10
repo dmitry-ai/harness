@@ -11,30 +11,53 @@ class DomPoller:
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__poll_target()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_cdp_session_headless_shell_and_dom_poller()`
-	def __init__(self, cdp_sess, session_id, timeout, *, single_pass=False):
+	# @used-by :meth:`test_dom_poller_settle.DomPollerSettleTests.__poll()`
+	def __init__(self, cdp_sess, session_id, timeout, *, single_pass=False, settle=0.0):
 		self.__sess = cdp_sess
 		self.__sid = session_id
 		self.__timeout = timeout
 		self.__single = single_pass
-	# @used-by :meth:`DomPoller.poll()`
-	def __is_settled(self, val: dict, challenge_seen_at: float | None) -> tuple[bool, float | None]:
+		self.__settle = settle
+	# 2026-12-10 "Settle SPA content before DomPoller returns authenticated captures": https://github.com/dmitry-ai/harness/issues/673
+	# @used-by :meth:`DomPoller.__step()`
+	def __advance(self, val: dict, state: dict) -> bool:
+		done, state['seen'], immediate = self.__is_settled(val, state['seen'])
+		cur = (val.get('textLen'), len(val['html']))
+		state['since'] = state['since'] if cur == state['marker'] else time.time()
+		state['marker'] = cur
+		return done and (immediate or self.__settle <= time.time() - state['since'])
+	# @used-by :meth:`DomPoller.__advance()`
+	def __is_settled(self, val: dict, challenge_seen_at: float | None) -> tuple[bool, float | None, bool]:
 		html_str, cur_url = (val['html'], val.get('url') or '')
 		ready = val.get('readyState') in ('complete', 'interactive') and cur_url not in ('', 'about:blank') and (not cur_url.startswith('about:blank#'))
 		has_text = 0 < (val.get('textLen') or 0) or bool(re.sub('(?is)<(?:script|style|head|title)[^>]*>.*?</(?:script|style|head|title)>|<[^>]+>', '', html_str).strip())
 		is_challenge = ChallengeClassifier(html_str).is_challenge()
 		if self.__single or (ready and has_text and (not is_challenge)):
-			r = (True, challenge_seen_at)
+			r = (True, challenge_seen_at, self.__single)
 		elif is_challenge and 'complete' == val.get('readyState'):
 			seen = time.time() if None is challenge_seen_at else challenge_seen_at
-			r = (1.5 <= time.time() - seen, seen)
+			r = (1.5 <= time.time() - seen, seen, True)
 		else:
-			r = (False, challenge_seen_at)
+			r = (False, challenge_seen_at, False)
 		return r
-	# @used-by :meth:`DomPoller.poll()`
+	# @used-by :meth:`DomPoller.__step()`
 	def __read_once(self):
 		native = self.__sess.send('Runtime.evaluate', {'expression': DOM_CAPTURE_EXPR, 'throwOnSideEffect': True, 'returnByValue': True}, session_id=self.__sid)
 		val = native.get('result', {}).get('value') if isinstance(native, dict) and (not native.get('exceptionDetails')) else None
 		return val if isinstance(val, dict) and isinstance(val.get('html'), str) and val['html'].strip() else None
+	# 2026-12-10 "Settle SPA content before DomPoller returns authenticated captures": https://github.com/dmitry-ai/harness/issues/673
+	# @used-by :meth:`DomPoller.poll()`
+	def __step(self, state: dict) -> bool:
+		done = False
+		try:
+			val = self.__read_once()
+			if None is not val:
+				state['data'] = val
+				done = self.__advance(val, state)
+		except Exception:
+			if self.__single:
+				raise
+		return done
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_wait_repo()`
 	# @used-by :func:`agent_tools.text_browser._poll_dom_on_session()`
 	# @used-by :func:`test_stdin_detachment._kill_tree()`
@@ -47,20 +70,9 @@ class DomPoller:
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_cdp_session_headless_shell_and_dom_poller()`
+	# @used-by :meth:`test_dom_poller_settle.DomPollerSettleTests.__poll()`
 	def poll(self):
-		deadline, data, challenge_seen_at = (time.time() + max(1.0, float(self.__timeout)), None, None)
-		while True:
-			try:
-				val = self.__read_once()
-				if None is not val:
-					data = val
-					done, challenge_seen_at = self.__is_settled(val, challenge_seen_at)
-					if done:
-						break
-			except Exception:
-				if self.__single:
-					raise
-			if self.__single or time.time() >= deadline:
-				break
+		deadline, state = (time.time() + max(1.0, float(self.__timeout)), {'data': None, 'seen': None, 'marker': None, 'since': time.time()})
+		while not self.__step(state) and (not self.__single) and (time.time() < deadline):
 			time.sleep(0.3)
-		return data
+		return state['data']

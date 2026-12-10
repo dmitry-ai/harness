@@ -1,0 +1,52 @@
+# 2026-12-10 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+# 2026-12-10 "Settle SPA content before DomPoller returns authenticated captures": https://github.com/dmitry-ai/harness/issues/673
+from __future__ import annotations
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+import sys
+import unittest
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+from Df.Harness.Text.Browser.DomPoller import DomPoller
+URL = 'https://portal.invalid/case/1'
+SHELL = {'url': URL, 'html': '<html><body><nav>Support</nav><p>Loading</p></body></html>', 'title': 'Portal', 'readyState': 'complete', 'textLen': 18}
+FULL = {'url': URL, 'html': '<html><body><nav>Support</nav><div>Message one</div><div>Message two</div></body></html>', 'title': 'Portal', 'readyState': 'complete', 'textLen': 40}
+CHALLENGE = {'url': URL, 'html': '<html><head><title>Just a moment...</title></head><body><p>Checking your browser before accessing</p></body></html>', 'title': 'Just a moment...', 'readyState': 'complete', 'textLen': 40}
+class DomPollerSettleTests(unittest.TestCase):
+	# @used-by :meth:`DomPollerSettleTests.test_01_content_that_grows_after_the_first_ready_sample_is_returned_complete()`
+	# @used-by :meth:`DomPollerSettleTests.test_02_a_static_page_returns_after_the_settle_window()`
+	# @used-by :meth:`DomPollerSettleTests.test_03_zero_settle_keeps_the_first_ready_sample()`
+	# @used-by :meth:`DomPollerSettleTests.test_04_a_challenge_page_is_not_delayed_by_settle()`
+	def __poll(self, pages: list, **kwargs) -> tuple:
+		now = [1000.0]
+		clock = SimpleNamespace(time=lambda: now[0], sleep=lambda seconds: now.__setitem__(0, now[0] + seconds))
+		sess = mock.Mock()
+		sess.send.side_effect = lambda *_a, **_k: {'result': {'value': dict(pages[min(sess.send.call_count - 1, len(pages) - 1)])}}
+		with mock.patch('Df.Harness.Text.Browser.DomPoller.time', clock):
+			data = DomPoller(sess, 'sid', kwargs.pop('timeout', 60), **kwargs).poll()
+		return (data, sess.send.call_count, now[0] - 1000.0)
+	# @used-by :mod:`unittest`
+	def test_01_content_that_grows_after_the_first_ready_sample_is_returned_complete(self) -> None:
+		pages = [SHELL] * 4 + [FULL]
+		data, reads, _ = self.__poll(pages, settle=2.0)
+		self.assertIn('Message two', data['html'])
+		self.assertLess(5, reads)
+		self.assertNotIn('Message two', self.__poll(pages)[0]['html'])
+	# @used-by :mod:`unittest`
+	def test_02_a_static_page_returns_after_the_settle_window(self) -> None:
+		data, reads, elapsed = self.__poll([FULL], settle=1.0)
+		self.assertIn('Message one', data['html'])
+		self.assertLessEqual(1.0, elapsed)
+		self.assertLess(3, reads)
+	# @used-by :mod:`unittest`
+	def test_03_zero_settle_keeps_the_first_ready_sample(self) -> None:
+		_, reads, elapsed = self.__poll([FULL])
+		self.assertEqual(1, reads)
+		self.assertEqual(0.0, elapsed)
+	# @used-by :mod:`unittest`
+	def test_04_a_challenge_page_is_not_delayed_by_settle(self) -> None:
+		data, _, elapsed = self.__poll([CHALLENGE], settle=30.0)
+		self.assertIn('Just a moment', data['html'])
+		self.assertGreater(5.0, elapsed)
+if '__main__' == __name__:
+	unittest.main()
