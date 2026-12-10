@@ -15,5 +15,8 @@ from Df.Harness.lib.blocked_report_ops import _BLOCKER_HINT_RE, _CLIENT_HM_CLAIM
 # @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_rejects_plain_incomplete_doc5_client_tags_and_upwork_stages()`
 # @used-by :meth:`test_blocked_report_hygiene_and_doc5_m2.BlockedReportHygieneAndDoc5M2Tests.test_blocked_report_still_rejects_client_claim_ids_inside_doc5()`
 # @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_02_auditor_facade_and_ops_thread_response_path_and_preserve_629()`
+# @used-by :meth:`test_blocked_report_local_defect.BlockedReportLocalDefectTests.test_01_prose_blaming_a_local_harness_defect_is_rejected()`
+# @used-by :meth:`test_blocked_report_local_defect.BlockedReportLocalDefectTests.test_02_continuation_blocker_blaming_a_local_harness_defect_is_rejected()`
+# @used-by :meth:`test_blocked_report_local_defect.BlockedReportLocalDefectTests.test_03_fenced_mentions_and_external_blockers_are_accepted()`
 def blocked_report_issues(pp, response: str, *, workflow_exists: bool, is_finalized: bool, response_path: Path | str | None=None) -> list[str]:
 	return BlockedReportAuditor(pp, response, workflow_exists=workflow_exists, is_finalized=is_finalized, response_path=response_path).run()

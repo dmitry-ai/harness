@@ -156,6 +156,14 @@ def _is_doc5_blocker_analysis(response: str) -> bool:
 			blocks = StandaloneProblemSchema(roots).extract()['blocks']
 			r = any((0 in b['sections'] and {1, 2, 3, 4} <= set(b['sections']) for b in blocks))
 	return r
+# 2026-12-10 "Reject blocked reports that blame a local Harness defect": https://github.com/dmitry-ai/harness/issues/672
+# @used-by :func:`dfh_blocked_report_issues()`
+def _local_defect_blocker_issue(pp: Any, response: str) -> str | None:
+	from Df.Harness.Grounding.ContinuationBlockerSpecification import ContinuationBlockerSpecification
+	from Df.Harness.Grounding.LocalHarnessDefectBlockerSpecification import LocalHarnessDefectBlockerSpecification
+	from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
+	resp_prose = '\n'.join((line for _, line, fenced in dfh_mask_fenced_lines(response or '') if not fenced))
+	return LocalHarnessDefectBlockerSpecification.issue(resp_prose + '\n' + ContinuationBlockerSpecification(pp.root).active_blocker_prose())
 # @used-by :func:`_authorize_workflow_errors()`
 # @used-by :func:`dfh_audit_runner_workflow_scope()`
 def _needs_upwork_adoption(pp: Any, wf_cov: set, requests_list: list, is_fin: bool, substantive_hm: bool) -> bool:
@@ -256,9 +264,11 @@ def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, 
 	cont_err = _continuation_blocker_issue(pp.continuation_md, pp=pp, workflow_exists=workflow_exists)
 	# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 	forbid_err = _forbidden_blocked_report_reason_issue(pp, response)
+	# 2026-12-10 "Reject blocked reports that blame a local Harness defect": https://github.com/dmitry-ai/harness/issues/672
+	local_err = _local_defect_blocker_issue(pp, response)
 	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 	input_err = BlockedReportInputSpecification(pp).issue(response_path)
-	issues = [err for err in (scope_err, cont_err, forbid_err, input_err) if None is not err]
+	issues = [err for err in (scope_err, cont_err, forbid_err, local_err, input_err) if None is not err]
 	issues.extend(policy.review3_issues(response or '', is_doc5=is_doc5, has_stage_heading=dfh_has_forbidden_stage_heading(response or '')))
 	return issues
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
