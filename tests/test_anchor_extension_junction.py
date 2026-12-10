@@ -70,5 +70,11 @@ class AnchorExtensionJunctionTests(unittest.TestCase):
 		cap = GuardedCdp(root, {'session_id': 'chrome-default'}, config=deepcopy(cfg), http_get=browser.get, cdp_call=browser.call).capture_authenticated_dom('https://example.invalid/case/5')
 		self.assertEqual('default_opener_tab', cap['target_mode'])
 		self.assertTrue((self.stable / 'manifest.json').is_file())
+	# @used-by :mod:`unittest`
+	def test_06_from_config_reads_the_primary_session_profile(self) -> None:
+		profile = {'extension_path': str(self.ext), 'extension_stable_path': str(self.stable)}
+		cfg = {'text': {'browser': {'primary_session_id': 'p', 'sessions': {'p': {'profile': profile}}}}}
+		self.assertEqual('missing', AnchorExtensionJunction.from_config(cfg).ensure(check=True)['status'])
+		self.assertIsNone(AnchorExtensionJunction.from_config({}))
 if '__main__' == __name__:
 	unittest.main()

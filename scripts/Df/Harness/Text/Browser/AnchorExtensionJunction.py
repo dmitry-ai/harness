@@ -26,6 +26,7 @@ class AnchorExtensionJunction:
 			status = 'created' if 'missing' == state else 'repointed'
 		return {'status': status, 'path': str(self.__stable), 'target': str(self.__ext)}
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_install_global()`
+	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_06_from_config_reads_the_primary_session_profile()`
 	@staticmethod
 	def from_config(config: dict) -> AnchorExtensionJunction | None:
 		browser = (config.get('text') or {}).get('browser') or {}
