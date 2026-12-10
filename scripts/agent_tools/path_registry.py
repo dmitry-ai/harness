@@ -309,6 +309,9 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_02_auditor_facade_and_ops_thread_response_path_and_preserve_629()`
 # @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_03_check_answer_and_prepare_reject_continuation_and_accept_scratch_e2e()`
 # @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
+# @used-by :meth:`test_blocked_report_local_defect.BlockedReportLocalDefectTests.test_01_prose_blaming_a_local_harness_defect_is_rejected()`
+# @used-by :meth:`test_blocked_report_local_defect.BlockedReportLocalDefectTests.test_02_continuation_blocker_blaming_a_local_harness_defect_is_rejected()`
+# @used-by :meth:`test_blocked_report_local_defect.BlockedReportLocalDefectTests.test_03_fenced_mentions_and_external_blockers_are_accepted()`
 # @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_01_workflow_blocked_report_rejects_plain_non_doc5_response_like_step5()`
 # @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_02_continuation_freshness_rejects_stale_prior_turn_and_archived_only_continuation()`
 # @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_03_review3_structural_guard_blocks_renamed_hypotheses_and_probs_in_part1_while_allowing_part2()`

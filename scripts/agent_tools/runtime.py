@@ -287,6 +287,7 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :meth:`Df.Harness.Text.Browser.HeadlessShell.HeadlessShell.__init__()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__init__()`
 # @used-by :meth:`Df.Harness.Text.DiagnosticsScanner.DiagnosticsScanner.__init__()`
+# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_install_global()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.main()`
 # @used-by :meth:`Df.Harness.Upwork.ConfigurationChecker.ConfigurationChecker.__init__()`
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__init__()`

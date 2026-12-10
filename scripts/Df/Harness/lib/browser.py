@@ -227,8 +227,10 @@ def dfh_profile(session, config):
 	return (path, argument)
 # @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__require_secondary_context()`
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__verify_created_auth_context()`
+# @used-by :meth:`Df.Harness.Text.Browser.OpenerTabCreator.OpenerTabCreator.__discard()`
+# @used-by :meth:`Df.Harness.Text.Browser.OpenerTabCreator.OpenerTabCreator.__pick_opener()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__check_context_isolation()`
-# @used-by :meth:`Df.Harness.Text.Browser.TabCreator.TabCreator.__wait_target_id()`
+# @used-by :meth:`Df.Harness.Text.Browser.TabCreator.TabCreator.wait_target_id()`
 # @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__resolve_target()`
 # @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__verify_created_temp_context()`
 def dfh_query_target_infos(cdp_sess, fallback_targets):

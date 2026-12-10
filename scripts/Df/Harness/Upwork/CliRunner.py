@@ -243,7 +243,14 @@ class CliRunner:
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __run_install_global(self) -> dict:
 		from agent_tools.native_profiles import install_native_profiles
-		return install_native_profiles(self.__args.target_profile, check=self.__args.check)
+		from agent_tools.runtime import settings
+		# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
+		from Df.Harness.Text.Browser.AnchorExtensionJunction import AnchorExtensionJunction
+		r = install_native_profiles(self.__args.target_profile, check=self.__args.check)
+		junction = AnchorExtensionJunction.from_config(settings())
+		if None is not junction:
+			r['browser_extension_junction'] = junction.ensure(check=bool(self.__args.check))
+		return r
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __run_instances(self) -> dict:
 		from Df.Harness.Upwork.InstancesReporter import InstancesReporter

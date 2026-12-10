@@ -20,6 +20,7 @@ class AnchorStatusChecker:
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.setUp()`
+	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_05_secondary_profile_never_uses_opener_tab()`
 	def __init__(self, *, session_id=None, chrome_profile=None, init_sentinel_tab=None, config=None, http_get=None, cdp_call=None):
 		self.__cfg = settings() if None is config else deepcopy(config)
 		self.__sid = session_id or self.__cfg.get('text', {}).get('browser', {}).get('primary_session_id') or 'chrome-default'
@@ -80,6 +81,7 @@ class AnchorStatusChecker:
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.setUp()`
+	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_05_secondary_profile_never_uses_opener_tab()`
 	def check(self) -> dict:
 		session = dfh_session({'session_id': self.__sid}, self.__cfg)
 		prof_cfg = session.get('profile', {})

@@ -6,8 +6,12 @@ from datetime import datetime, timezone
 from fnmatch import fnmatchcase
 from pathlib import Path
 from urllib.parse import urldefrag, urlsplit
+# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
+from Df.Harness.Text.Browser.AnchorExtensionJunction import AnchorExtensionJunction
 from Df.Harness.Text.Browser.CdpSession import CdpSession
 from Df.Harness.Text.Browser.DomPoller import DomPoller
+# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
+from Df.Harness.Text.Browser.OpenerTabCreator import OpenerTabCreator
 from Df.Harness.Text.Browser.PreflightChecker import PreflightChecker
 from Df.Harness.Text.Browser.TabCreator import TabCreator
 from Df.Harness.Text.Browser.TabRemover import TabRemover
@@ -20,6 +24,7 @@ class GuardedCdp:
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.__resolve_guard()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.extract()`
+	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_05_guarded_capture_restores_the_stable_path_when_m2a_is_absent()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_dom_capturer_and_network_link_checker_fetch()`
@@ -30,6 +35,7 @@ class GuardedCdp:
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_02_dom_capturer_profile_validation_and_provenance_invariance()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
+	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.__guard()`
 	# @used-by :meth:`test_secondary_profile_read.SecondaryProfileReadTests.__guard()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.guard()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
@@ -48,8 +54,8 @@ class GuardedCdp:
 		self.__cdp_override = cdp_call
 		self.call_native = dfh_transport(self.config, cdp_call)
 		self.__owned = {}
-	# @used-by :meth:`GuardedCdp.__create_auth_target()`
 	# @used-by :meth:`GuardedCdp.__create_target_id()`
+	# @used-by :meth:`GuardedCdp.__fallback_create_tab()`
 	def __broker_create_tab(self, cdp_sess, anchor_target_id, verified_ctx, url, endpoint):
 		return TabCreator(cdp_sess, self.get, anchor_target_id, verified_ctx, url, endpoint).create()
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
@@ -68,9 +74,7 @@ class GuardedCdp:
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	def __create_auth_target(self, mux, report: dict, url: str) -> tuple[str, object, str]:
-		tp = report.get('target_profile') or {}
-		eff_ctx, allow_m2a = (tp.get('browser_context_id'), False is tp.get('secondary_profile'))
-		anchor_tid = report['profile'].get('anchor_target_id') if allow_m2a else None
+		eff_ctx = (report.get('target_profile') or {}).get('browser_context_id')
 		create_params = {'url': url, 'background': True, 'hidden': True, **({'browserContextId': eff_ctx} if eff_ctx else {})}
 		ext_tab_id, target_mode = (None, 'hidden_session_target')
 		try:
@@ -79,10 +83,8 @@ class GuardedCdp:
 		except RuntimeError as exc:
 			if not eff_ctx:
 				raise
-			if not anchor_tid:
-				raise PermissionError('Target profile cannot create a tab while another Chrome profile window is focused without M-2A anchor extension in Default') from exc
-			target_id, ext_tab_id = self.__broker_create_tab(mux, anchor_tid, eff_ctx, url, report['endpoint'])
-			target_mode = 'm2a_extension_background_tab'
+			# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
+			target_id, ext_tab_id, target_mode = self.__fallback_create_tab(mux, report, url, exc)
 		if not isinstance(target_id, str) or not target_id:
 			raise RuntimeError('Browser did not return a created target ID for authenticated capture')
 		return (target_id, ext_tab_id, target_mode)
@@ -114,6 +116,19 @@ class GuardedCdp:
 		if not isinstance(identifier, str) or not identifier or identifier == report['target'].get('id'):
 			raise RuntimeError('Browser did not return a distinct created target ID; no ownership is assigned')
 		return (identifier, ext_tab_id)
+	# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
+	# @used-by :meth:`GuardedCdp.__create_auth_target()`
+	def __fallback_create_tab(self, mux, report: dict, url: str, exc: RuntimeError) -> tuple[str, object, str]:
+		tp = report.get('target_profile') or {}
+		eff_ctx, in_default = (tp.get('browser_context_id'), False is tp.get('secondary_profile'))
+		anchor_tid = report['profile'].get('anchor_target_id') if in_default else None
+		if not in_default:
+			raise PermissionError('Target profile cannot create a tab while another Chrome profile window is focused without M-2A anchor extension in Default') from exc
+		self.__restore_anchor_path()
+		handlers = [('default_opener_tab', lambda: OpenerTabCreator(mux, self.get, eff_ctx, url, report['endpoint']).create())]
+		if anchor_tid:
+			handlers.insert(0, ('m2a_extension_background_tab', lambda: self.__broker_create_tab(mux, anchor_tid, eff_ctx, url, report['endpoint'])))
+		return self.__run_tab_chain(handlers)	# @used-by :meth:`GuardedCdp.__poll_target()`
 	# @used-by :meth:`GuardedCdp.__poll_target()`
 	def __fallback_ws(self, endpoint: str, target_id: str) -> str | None:
 		cur_list = self.get(endpoint + '/json/list')
@@ -155,6 +170,29 @@ class GuardedCdp:
 				after = PreflightChecker(self.spec, config=self.config, http_get=self.get, cdp_call=self.__cdp_override).check()
 				if after['valid']:
 					owned['url'] = after['target']['url']
+	# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
+	# @used-by :meth:`GuardedCdp.__fallback_create_tab()`
+	def __restore_anchor_path(self) -> None:
+		junction = AnchorExtensionJunction.from_profile(self.session.get('profile'))
+		if None is not junction:
+			try:
+				junction.ensure()
+			except OSError:
+				pass
+	# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
+	# @used-by :meth:`GuardedCdp.__fallback_create_tab()`
+	@staticmethod
+	def __run_tab_chain(handlers: list) -> tuple[str, object, str]:
+		r, first = (None, None)
+		for mode, create in handlers:
+			try:
+				r = (*create(), mode)
+				break
+			except (OSError, PermissionError, RuntimeError) as err:
+				first = first or err
+		if None is r:
+			raise first
+		return r
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	def __validate_auth_url(self, url: str) -> None:
 		if 'browser' != self.session['surface']:
@@ -223,6 +261,7 @@ class GuardedCdp:
 		return r
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
+	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_05_guarded_capture_restores_the_stable_path_when_m2a_is_absent()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
 	def capture_authenticated_dom(self, url, *, timeout=15):

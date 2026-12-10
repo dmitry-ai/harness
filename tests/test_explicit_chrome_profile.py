@@ -15,6 +15,7 @@ from Df.Harness.Text.Browser.PreflightChecker import PreflightChecker
 from Df.Harness.Upwork.CliRunner import CliRunner
 class _FakeMultiProfileCdp:
 	# @used-by :meth:`ExplicitChromeProfileTests.setUp()`
+	# @used-by :meth:`test_opener_tab_creation._OpenerFakeCdp.__init__()`
 	def __init__(self, *, isolated: bool=True) -> None:
 		self.isolated = isolated
 		self.calls: list[tuple[str, str, dict]] = []
@@ -61,6 +62,7 @@ class _FakeMultiProfileCdp:
 		origin = str(params.get('url') or '').rstrip('/')
 		self.cookies_by_ctx.setdefault(ctx, {}).setdefault(origin, set()).add(str(params.get('name') or ''))
 		return {'success': True}
+	# @used-by :meth:`test_opener_tab_creation._OpenerFakeCdp.call()`
 	# @used-by unittest
 	def call(self, ws_url: str, method: str, params: dict) -> dict:
 		self.calls.append((ws_url, method, deepcopy(params)))
@@ -88,6 +90,7 @@ class _FakeMultiProfileCdp:
 		else:
 			r = {}
 		return r
+	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_05_guarded_capture_restores_the_stable_path_when_m2a_is_absent()`
 	# @used-by unittest
 	def get(self, url: str):
 		if url.endswith('/json/version'):

@@ -7,6 +7,7 @@ from Df.Harness.lib.browser import dfh_query_target_infos
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class TabCreator:
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__broker_create_tab()`
+	# @used-by :meth:`Df.Harness.Text.Browser.OpenerTabCreator.OpenerTabCreator.__init__()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
 	def __init__(self, cdp_sess, get, anchor_target_id, verified_ctx, url, endpoint):
 		self.__sess = cdp_sess
@@ -23,26 +24,6 @@ class TabCreator:
 				self.__sess.send('Runtime.evaluate', {'expression': f'globalThis.__harnessBroker({arg})', 'awaitPromise': True, 'returnByValue': True}, session_id=anchor_sid)
 			except Exception:
 				pass
-	# @used-by :meth:`TabCreator.create()`
-	def __navigate(self, target_id: str) -> None:
-		page_sid = self.__sess.attach_target(target_id)
-		try:
-			self.__sess.send('Page.navigate', {'url': self.__url}, session_id=page_sid)
-		finally:
-			self.__sess.detach_target(page_sid)
-	# @used-by :meth:`TabCreator.create()`
-	def __wait_target_id(self, placeholder: str) -> str:
-		target_id, deadline = (None, time.time() + 5.0)
-		while time.time() < deadline:
-			infos = dfh_query_target_infos(self.__sess, self.__get(self.__endpoint + '/json/list'))
-			matches = [ti for ti in infos if 'page' == ti.get('type') and ti.get('browserContextId') == self.__ctx and (ti.get('url') == placeholder)]
-			if 1 == len(matches):
-				target_id = matches[0].get('targetId') or matches[0].get('id')
-				break
-			time.sleep(0.05)
-		if not isinstance(target_id, str) or not target_id:
-			raise RuntimeError('M-2A broker created tab could not be uniquely correlated in Target.getTargets')
-		return target_id
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__broker_create_tab()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
 	def create(self):
@@ -55,8 +36,8 @@ class TabCreator:
 			if not isinstance(broker_val, dict) or not broker_val.get('ok'):
 				raise PermissionError((broker_val or {}).get('error') or 'M-2A anchor extension broker failed to create background tab')
 			ext_tab_id = broker_val.get('tabId')
-			target_id = self.__wait_target_id(placeholder)
-			self.__navigate(target_id)
+			target_id = self.wait_target_id(placeholder)
+			self.navigate(target_id)
 			r = (target_id, ext_tab_id)
 		except Exception:
 			self.__cleanup_tab(anchor_sid, ext_tab_id)
@@ -64,3 +45,27 @@ class TabCreator:
 		finally:
 			self.__sess.detach_target(anchor_sid)
 		return r
+	# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
+	# @used-by :meth:`Df.Harness.Text.Browser.OpenerTabCreator.OpenerTabCreator.create()`
+	# @used-by :meth:`TabCreator.create()`
+	def navigate(self, target_id: str) -> None:
+		page_sid = self.__sess.attach_target(target_id)
+		try:
+			self.__sess.send('Page.navigate', {'url': self.__url}, session_id=page_sid)
+		finally:
+			self.__sess.detach_target(page_sid)
+	# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
+	# @used-by :meth:`Df.Harness.Text.Browser.OpenerTabCreator.OpenerTabCreator.create()`
+	# @used-by :meth:`TabCreator.create()`
+	def wait_target_id(self, placeholder: str) -> str:
+		target_id, deadline = (None, time.time() + 5.0)
+		while time.time() < deadline:
+			infos = dfh_query_target_infos(self.__sess, self.__get(self.__endpoint + '/json/list'))
+			matches = [ti for ti in infos if 'page' == ti.get('type') and ti.get('browserContextId') == self.__ctx and (ti.get('url') == placeholder)]
+			if 1 == len(matches):
+				target_id = matches[0].get('targetId') or matches[0].get('id')
+				break
+			time.sleep(0.05)
+		if not isinstance(target_id, str) or not target_id:
+			raise RuntimeError('Created placeholder tab could not be uniquely correlated in Target.getTargets')
+		return target_id

@@ -165,6 +165,7 @@
             "profile_directory": "Default",
             "extension_id": "ijadacmfoiadhndncikfnnpcmhkfdbhf",
             "extension_path": "${HARNESS_BROWSER_EXT_DIR}",
+            "extension_stable_path": "${HARNESS_BROWSER_EXT_STABLE_DIR}",
             "sentinel_origin": "https://harness-profile.invalid",
             "sentinel_cookie_name": "__harness_primary_profile"
           },

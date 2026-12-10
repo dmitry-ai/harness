@@ -524,6 +524,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Research.UserUrlPolicy.UserUrlPolicy.format_card_url()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.__find_uncovered()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverageHook.DiffCoverageHook.prepare_env()`
+	# @used-by :meth:`Df.Harness.Text.Browser.AnchorExtensionJunction.AnchorExtensionJunction.__state()`
 	# @used-by :meth:`Df.Harness.Upwork.AttachmentDownloader.AttachmentDownloader.__build_headers()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_init()`
 	# @used-by :meth:`Df.Harness.Upwork.JobUrlParser.JobUrlParser.extract_upwork_job_url_id()`
@@ -531,6 +532,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 	# @used-by :meth:`Df.Harness.Workflow.ProgressPublisher.ProgressPublisher.__question_lines()`
 	# @used-by :meth:`Df.Harness.Workflow.ProgressPublisher.ProgressPublisher.publish()`
+	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_04_check_mode_reports_without_creating_and_config_without_keys_is_skipped()`
 	# @used-by :meth:`test_df_dotpy_bootstrap.DfDotPyBootstrapTests.test_df_bootstrap_loads_dotpy_packages_and_sibling_modules()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_in_process_cache_shares_single_disk_read_across_pre_tool_gates()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`
@@ -560,6 +562,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_active_turn_pointer`
 	# @used-by :mod:`test_addon_observability`
 	# @used-by :mod:`test_agent_tools`
+	# @used-by :mod:`test_anchor_extension_junction`
 	# @used-by :mod:`test_antigravity_child_parent_binding_549`
 	# @used-by :mod:`test_arch_audit_gates`
 	# @used-by :mod:`test_arch_auditor_tools`
@@ -588,6 +591,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_blocked_report_code_workspace`
 	# @used-by :mod:`test_blocked_report_hygiene_and_doc5_m2`
 	# @used-by :mod:`test_blocked_report_input_spec`
+	# @used-by :mod:`test_blocked_report_local_defect`
 	# @used-by :mod:`test_blocked_report_m2`
 	# @used-by :mod:`test_blocked_report_policy_and_review3_guard`
 	# @used-by :mod:`test_bounded_foreign_sync`
@@ -761,6 +765,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_noncode_audit_false_positives`
 	# @used-by :mod:`test_observability_diagnostics`
 	# @used-by :mod:`test_open_child_deferral_gate`
+	# @used-by :mod:`test_opener_tab_creation`
 	# @used-by :mod:`test_optimistic_worktree_land`
 	# @used-by :mod:`test_paradigm_invariants_and_contract_locks`
 	# @used-by :mod:`test_parallel_runner`
