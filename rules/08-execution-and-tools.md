@@ -7,7 +7,7 @@ description: "Core execution invariants: deterministic tools, Red-First TDD, for
 Use tools in [README-agent-tools.md](../scripts/README-agent-tools.md) (read for CLI flags) instead of one-off scripts.  
 Collect external HTTP(S)/DOM via `harness.py collect|collect-http|collect-browser` (`--browser auto`); raw shell HTTP (`curl`/`urllib`/`requests`/`Invoke-WebRequest`) and `search_web` quotes are prohibited.  
 After three fruitless searches, report the gap or justify a method change.  
-A local Harness defect or regression (`GuardedCdp`, `M-2A`, gates, `harness.py`) is never an external blocker: open an issue, fix it in an isolated worktree with Red-First tests, run `install-global`, finish the original task, and never hand manual commands or browser clicks to the user (`--blocked-report` is rejected).  
+A local Harness defect is never an external blocker: repair it via worktree and `install-global`, never hand it to the user.  
 ## EXEC-2
 Satisfy `Issue-First` ([EXEC-5](#exec-5)) before tests or code in GitHub repos.  
 Red-First TDD: write a behavioral test (no source-reading/stubs) and observe `Red` before editing code (`Green`).  
