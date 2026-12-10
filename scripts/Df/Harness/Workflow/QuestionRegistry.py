@@ -19,6 +19,7 @@ class QuestionRegistry:
 	# @used-by :func:`agent_tools.workflow.questions_current()`
 	# @used-by :func:`agent_tools.workflow.record_search()`
 	# @used-by :func:`agent_tools.workflow.refresh_question()`
+	# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._complete_research_question()`
 	# @used-by :meth:`Df.Harness.Review.ReviewAuthorizer.ReviewAuthorizer.__check_prereqs()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__check_prereqs()`
 	# @used-by :meth:`Df.Harness.Workflow.StageStatusEvaluator.StageStatusEvaluator.__stage_current()`
@@ -56,6 +57,7 @@ class QuestionRegistry:
 		return r
 	# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
 	# @used-by :func:`agent_tools.workflow.add_question()`
+	# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._complete_research_question()`
 	# @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_workflow_classes_and_shared_attachment_inventory()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_z_workflow_adopt_answer_complete_and_finalize()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_z_workflow_remaining_branches()`
@@ -65,6 +67,7 @@ class QuestionRegistry:
 	def add(self, ident: str, question: str, impact: str, done_when: str, inputs: list, outputs: list, *, requirements=None, supersedes: str | None=None) -> dict:
 		return QuestionAdder(self.root, ident, question, impact, done_when, inputs, outputs, requirements=requirements, supersedes=supersedes, update_fn=self.__update_fn).add()
 	# @used-by :func:`agent_tools.workflow.claim_question()`
+	# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._complete_research_question()`
 	# @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_workflow_classes_and_shared_attachment_inventory()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_z_workflow_adopt_answer_complete_and_finalize()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_z_workflow_remaining_branches()`
@@ -91,6 +94,7 @@ class QuestionRegistry:
 		qs = state['questions']
 		return all((('superseded' == q['status'] and self.__is_valid_superseded(qid, qs)) or (q['status'] in ('complete', 'gap') and ReceiptVerifier(self.root, {'inputs': q['inputs'], 'outputs': q['results']}).is_current() and (not self.contract_issues(q))) for qid, q in qs.items()))
 	# @used-by :func:`agent_tools.workflow.finish_question()`
+	# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._complete_research_question()`
 	# @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_workflow_classes_and_shared_attachment_inventory()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_z_workflow_remaining_branches()`
 	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests._finish_demo_question()`

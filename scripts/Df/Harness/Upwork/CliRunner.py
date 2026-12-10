@@ -11,6 +11,7 @@ import sys
 class CliRunner:
 	__BUILTIN_COMMANDS = frozenset({'browser-anchor', 'build-native', 'cleanup', 'cleanup-report', 'configure', 'doctor', 'init', 'inspect', 'install-global', 'instances', 'intake-drain', 'journal-upgrade', 'paths', 'policy-instructions', 'register'})
 	# @used-by :func:`agent_tools.upwork_project.run()`
+	# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._run_init_with_real_incoming()`
 	# @used-by :meth:`CliRunner.main()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_cli_runner_dispatch_coverage()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
@@ -290,6 +291,7 @@ class CliRunner:
 		}
 	# @used-by :func:`agent_tools.upwork_project.main()`
 	# @used-by :func:`test_lite_override_store_and_cli._run_cli_main()`
+	# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._run_init_with_real_incoming()`
 	# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_04_r1_fixes_cli_symmetry_upwork_workspace_guard_and_null_payload_ancestor()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_turn_begin_message_answer_prepare_cmd_executes_first_try()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
@@ -306,6 +308,7 @@ class CliRunner:
 			r = cls(args).run() if None is run_fn else run_fn(args)
 		return r
 	# @used-by :func:`agent_tools.upwork_project.run()`
+	# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._run_init_with_real_incoming()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_cli_runner_dispatch_coverage()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 	def run(self) -> int:

@@ -245,6 +245,7 @@ def dfh_audit_runner_workflow_scope(runner: Any, *, factual_kb_fn, is_deliv_fn) 
 # @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_07_complete_stage_and_reply_prepared_invalidate_stale_continuation()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
 # @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_04_blocked_report_topic_matches_owner_and_roundtrips()`
+# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_04_adversarial_silent_blocked_report_client_prose_and_tier0_arch()`
 def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, is_finalized: bool, response_path: Path | str | None=None) -> list[str]:
 	from Df.Harness.Completion.BlockedReportInputSpecification import BlockedReportInputSpecification
 	# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444

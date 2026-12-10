@@ -28,6 +28,7 @@ from agent_tools.upwork_extract import RPC, SafeRedirect, attachment_path, decod
 # @used-by :func:`test_project_rename._init_provisional()`
 # @used-by :func:`test_project_rename_verification._seed_proposals_layout()`
 # @used-by :func:`test_upwork_init_e2e._source_capture()`
+# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._build_incoming_capture()`
 # @used-by :meth:`AttachmentTests.test_docx_and_text_attachments_saved_in_source_and_both_kbs()`
 # @used-by :meth:`EvidenceTests.test_embedded_fences_do_not_end_the_manual_description()`
 # @used-by :meth:`InitializationTests.init()`

@@ -34,6 +34,7 @@ class IntakeTests(TemporaryCase):
 	# https://github.com/dmitry-ai/harness/issues/305
 	# @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_full_real_intake_receipt_binds_source_to_snapshot_and_rejects_relabelled_note()`
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_m5_intake_job_snapshot_source_check_provenance_and_attempt_isolation()`
+	# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_02_intake_indexer_dual_mode_doc4_and_cli_recovery_roundtrip()`
 	# @used-by :mod:`unittest`
 	# @see :meth:`test_agent_tools.TemporaryCase.setUp()`
 	@override
@@ -61,6 +62,7 @@ class IntakeTests(TemporaryCase):
 	# @used-by :meth:`IntakeTests.test_unknown_manual_material_and_empty_directories_are_preserved()`
 	# @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_01_intake_indexer_emits_dual_mode_doc4_compliant_markdown()`
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_m5_intake_job_snapshot_source_check_provenance_and_attempt_isolation()`
+	# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_02_intake_indexer_dual_mode_doc4_and_cli_recovery_roundtrip()`
 	def capture_file(self, name, payload):
 		path = self.capture / name
 		path.parent.mkdir(parents=True, exist_ok=True)
@@ -89,6 +91,7 @@ class IntakeTests(TemporaryCase):
 	# @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_01_intake_indexer_emits_dual_mode_doc4_compliant_markdown()`
 	# @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_02_owned_publisher_migrates_legacy_line4_and_preserves_manual_notes()`
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_m5_intake_job_snapshot_source_check_provenance_and_attempt_isolation()`
+	# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_02_intake_indexer_dual_mode_doc4_and_cli_recovery_roundtrip()`
 	def initialize(self, attachment=False):
 		assets = []
 		if attachment:

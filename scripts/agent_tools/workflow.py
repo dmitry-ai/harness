@@ -178,6 +178,7 @@ def kb_paths(root):
 # @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_unpersisted_source_reads_and_af_worker_cannot_bypass_substantive_review()`
 # @used-by :meth:`test_turn_completion.CompletionCase.test_tracked_prepare_preserves_finalizer_receipt_without_duplicate_pair()`
 # @used-by :meth:`test_turn_completion.CompletionCase.tracked()`
+# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_01_full_e2e_real_incoming_capture_intake_doc4_questions_and_finalize()`
 # @used-by :mod:`agent_tools.workflow`
 def load(root):
 	return WorkflowStateEngine(root).load()
@@ -358,6 +359,7 @@ def unadopt_requests(root, conversation_id=None, request_ids=None):
 # @used-by :func:`record_search()`
 # @used-by :func:`refresh_question()`
 # @used-by :func:`resume()`
+# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._complete_research_question()`
 # @used-by :func:`unadopt_requests()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__post_finalize_workflow()`
 # @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_04_blocked_report_emits_workflow_adoption_diagnostics_for_orphaned_and_unadopted_requests()`

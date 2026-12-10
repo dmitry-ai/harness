@@ -31,7 +31,9 @@ BLOCKED_CID = '33333333-4444-4555-8666-777777777773'
 # @used-by :func:`test_finalized_project_contract._seed_pre_review()`
 # @used-by :func:`test_project_domain_drift._complete_review_and_prepare()`
 # @used-by :func:`test_project_domain_drift._prepare_pre_finalize_with_target()`
+# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._run_review_and_finalize_e2e()`
 # @used-by :meth:`UpworkInitFullE2ETests.test_e2e_blocked_report_doc5_and_shadowing_stop_gate_cli()`
+# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_01_full_e2e_real_incoming_capture_intake_doc4_questions_and_finalize()`
 def _wire(field: int, payload: bytes) -> bytes:
 	out = bytearray()
 	for val in ((field << 3) | 2, len(payload)):
@@ -45,6 +47,7 @@ def _wire(field: int, payload: bytes) -> bytes:
 # @used-by :func:`test_shadow_replay_m3._seed_pre_finalize_project()`
 # @used-by :meth:`UpworkInitFullE2ETests.test_e2e_blocked_report_doc5_and_shadowing_stop_gate_cli()`
 # @used-by :meth:`UpworkInitFullE2ETests.test_full_upwork_init_cli_and_hooks_lifecycle_two_turns()`
+# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_01_full_e2e_real_incoming_capture_intake_doc4_questions_and_finalize()`
 def _iso_env(home: Path) -> dict[str, str]:
 	return {**os.environ, 'USERPROFILE': str(home), 'HOME': str(home), 'APPDATA': str(home / 'AppData/Roaming'), 'HARNESS_TEST_NO_FSYNC': '1', 'GIT_OPTIONAL_LOCKS': '0', 'PYTHONIOENCODING': 'utf-8'}
 # 2026-11-26 "Cache template Git repositories and in-process CLI helpers in slow test fixtures": https://github.com/dmitry-ai/harness/issues/355
@@ -52,8 +55,10 @@ def _iso_env(home: Path) -> dict[str, str]:
 # @used-by :func:`_run_turn1_init_and_review()`
 # @used-by :func:`_run_turn2_continuation()`
 # @used-by :func:`test_shadow_replay_m3._seed_pre_finalize_project()`
+# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._run_review_and_finalize_e2e()`
 # @used-by :meth:`UpworkInitFullE2ETests.test_e2e_blocked_report_doc5_and_shadowing_stop_gate_cli()`
 # @used-by :meth:`UpworkInitFullE2ETests.test_full_upwork_init_cli_and_hooks_lifecycle_two_turns()`
+# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_01_full_e2e_real_incoming_capture_intake_doc4_questions_and_finalize()`
 def _run_cli(env: dict[str, str], *args: str, cwd: Path, expect_ok: bool=True) -> dict:
 	proc = run_harness_inprocess(args, cwd=cwd, env=env)
 	if expect_ok and 0 != proc.returncode:
@@ -75,6 +80,7 @@ def _run_hook(script: Path, payload: dict, env: dict[str, str], *, cwd: Path) ->
 # @used-by :func:`test_project_domain_drift._prepare_pre_finalize_with_target()`
 # @used-by :meth:`UpworkInitFullE2ETests.test_e2e_blocked_report_doc5_and_shadowing_stop_gate_cli()`
 # @used-by :meth:`UpworkInitFullE2ETests.test_full_upwork_init_cli_and_hooks_lifecycle_two_turns()`
+# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_01_full_e2e_real_incoming_capture_intake_doc4_questions_and_finalize()`
 def _write_transcript(backend: Path, cid: str, rows: list[dict]) -> Path:
 	tx = backend / 'brain' / cid / '.system_generated/logs/transcript_full.jsonl'
 	tx.parent.mkdir(parents=True, exist_ok=True)
@@ -88,6 +94,7 @@ def _write_transcript(backend: Path, cid: str, rows: list[dict]) -> Path:
 # @used-by :meth:`UpworkInitFullE2ETests.test_e2e_blocked_report_doc5_and_shadowing_stop_gate_cli()`
 # @used-by :meth:`test_journal_integrity.JournalIntegrityM4Tests.test_finalize_stage_blocks_step_gap_dangling_reservation_and_reconciliation_error()`
 # @used-by :meth:`test_project_domain_drift.ProjectDomainDriftTests.test_finalize_rejects_provisional_topic_when_target_domain_resolved()`
+# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_01_full_e2e_real_incoming_capture_intake_doc4_questions_and_finalize()`
 def _upsert_summary(backend: Path, cid: str, parent: str, ws_uris: list[str], status: str, last_user: int, agent_name: str) -> None:
 	with closing(sqlite3.connect(backend / 'conversation_summaries.db')) as conn:
 		conn.execute('CREATE TABLE IF NOT EXISTS conversation_summaries(conversation_id TEXT, parent_conversation_id TEXT, workspace_uris TEXT, status TEXT, not_fully_idle INTEGER, killed INTEGER, last_user_input_step_index INTEGER, agent_name TEXT)')
@@ -101,7 +108,9 @@ def _upsert_summary(backend: Path, cid: str, parent: str, ws_uris: list[str], st
 # @used-by :func:`test_finalized_project_contract._seed_pre_review()`
 # @used-by :func:`test_project_domain_drift._complete_review_and_prepare()`
 # @used-by :func:`test_project_domain_drift._prepare_pre_finalize_with_target()`
+# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._run_review_and_finalize_e2e()`
 # @used-by :meth:`UpworkInitFullE2ETests.test_e2e_blocked_report_doc5_and_shadowing_stop_gate_cli()`
+# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_01_full_e2e_real_incoming_capture_intake_doc4_questions_and_finalize()`
 def _write_steps_db(backend: Path, cid: str, step_rows: list[tuple[int, int, int, bytes | None]]) -> None:
 	(backend / 'conversations').mkdir(parents=True, exist_ok=True)
 	with closing(sqlite3.connect(backend / 'conversations' / f'{cid}.db')) as conn:
@@ -122,6 +131,7 @@ def _source_capture(base: Path) -> Path:
 	return src_file
 # @used-by :func:`_complete_pre_review_stages()`
 # @used-by :func:`test_finalized_project_contract._build_fixture_analysis()`
+# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_01_full_e2e_real_incoming_capture_intake_doc4_questions_and_finalize()`
 def _significant_analysis(proj: Path) -> dict:
 	from agent_tools.analysis import SECTIONS
 	pj = json.loads((proj / '\ua616/project.json').read_text(encoding='utf-8'))
@@ -133,6 +143,7 @@ def _significant_analysis(proj: Path) -> dict:
 # @used-by :func:`_run_turn1_init_and_review()`
 # @used-by :func:`test_finalized_project_contract._complete_review_and_finalize()`
 # @used-by :func:`test_project_domain_drift._complete_review_and_prepare()`
+# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._run_review_and_finalize_e2e()`
 def _write_falsifier_auditor(backend: Path, proj: Path, pkg: dict, cand_path: Path, parent_rows: list[dict]) -> Path:
 	from agent_tools.review import REVIEW_SCHEMA, SCOPES
 	pkg_name = Path(pkg['package']).name

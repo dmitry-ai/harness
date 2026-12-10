@@ -164,6 +164,7 @@ class ReadOnlyTurnSpecification:
 		return cls.has_verified_turn_provenance(turn, turn_state, turn_key=turn_key) and (not cls.has_production_code_edit(root, turn, turn_state, turn_key=turn_key))
 	# @used-by :meth:`ReadOnlyTurnSpecification.workspace_issue_allowances()`
 	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_01_readonly_workspace_with_nonempty_cid_and_multiple_open_turns()`
+	# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_03_adversarial_monorepo_null_issue_readonly_cid_and_triage_conflicts()`
 	@classmethod
 	def is_zero_code_writes_for_workspace(cls, root: Path | str | None, *, conversation_id: str | None=None, env: Mapping[str, str] | None=None) -> bool:
 		tdir = cls.__turns_dir_for_root(root)

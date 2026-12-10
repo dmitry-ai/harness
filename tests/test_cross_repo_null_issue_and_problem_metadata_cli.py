@@ -27,6 +27,7 @@ from git_fixture_cache import run_harness_inprocess
 # @used-by :meth:`CrossRepoNullIssueAndProblemMetadataCliTests.test_02_df_analysis_and_problem_spec_reject_null_issue_with_github_source_project_path()`
 # @used-by :meth:`CrossRepoNullIssueAndProblemMetadataCliTests.test_03_builders_reject_no_issue_on_github_project_or_source_project()`
 # @used-by :meth:`CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
+# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_03_adversarial_monorepo_null_issue_readonly_cid_and_triage_conflicts()`
 def _init_gh_repo(repo_dir: Path, slug: str='acme/upwork-mono') -> Path:
 	repo_dir.mkdir(parents=True, exist_ok=True)
 	subprocess.run(['git', 'init', '-q', str(repo_dir)], check=True, stdin=subprocess.DEVNULL, capture_output=True, timeout=30)

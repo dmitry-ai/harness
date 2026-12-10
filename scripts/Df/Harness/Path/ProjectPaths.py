@@ -229,6 +229,7 @@ class ProjectPaths:
 	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_07_complete_stage_and_reply_prepared_invalidate_stale_continuation()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
 	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_04_blocked_report_topic_matches_owner_and_roundtrips()`
+	# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_04_adversarial_silent_blocked_report_client_prose_and_tier0_arch()`
 	@property
 	def continuation_md(self) -> Path:
 		return Path(self.paths_str['continuation_md'])
@@ -273,6 +274,7 @@ class ProjectPaths:
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_path_subsystem_classes()`
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
+	# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_04_adversarial_silent_blocked_report_client_prose_and_tier0_arch()`
 	@property
 	def data_dir(self) -> Path:
 		return Path(self.paths_str['data_dir'])
@@ -856,6 +858,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_upwork_card_and_red_flags`
 	# @used-by :mod:`test_upwork_data`
 	# @used-by :mod:`test_upwork_init_e2e`
+	# @used-by :mod:`test_upwork_intake_and_blocked_report_e2e`
 	# @used-by :mod:`test_upwork_v2_root_card`
 	# @used-by :mod:`test_upwork_workflow_roundtrip_and_cold_budget`
 	# @used-by :mod:`test_user_url_policy`
