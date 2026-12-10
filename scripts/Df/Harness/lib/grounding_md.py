@@ -120,6 +120,7 @@ def dfh_markdown_table_issues(text: str) -> list[str]:
 # @used-by :func:`dfh_find_markdown_table_lines()`
 # @used-by :func:`dfh_parse_explicit_items()`
 # @used-by :func:`dfh_parse_section_items()`
+# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__strip_fenced()`
 # @used-by :meth:`Df.Harness.Grounding.ContinuationBlockerSpecification.ContinuationBlockerSpecification.active_blocker_text()`
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__requests_invoke_df_analysis()`
 # @used-by :meth:`Df.Harness.Grounding.HeadingTreeParser.HeadingTreeParser.parse()`

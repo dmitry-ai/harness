@@ -15,6 +15,7 @@ class StandaloneProblemSchema:
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._extract_doc5_issue_urls()`
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._is_doc5_blocker_analysis()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__build_doc5_context()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__problem_root_ids()`
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemTrackAuditor.ProblemTrackAuditor.extract_blocks()`
@@ -131,6 +132,7 @@ class StandaloneProblemSchema:
 		return {'blocks': blocks, 'desc_nodes': desc_nodes, 'errors': errs, 'method_bodies': method_bodies}
 	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__build_doc5_context()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__problem_root_ids()`
 	def extract_node_map(self) -> dict:
 		node_map = {'block_by_node': {}, 'containers': set(), 'sol_containers': set()}
 		blocks: list[dict] = []

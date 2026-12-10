@@ -223,6 +223,10 @@ class ProjectPaths:
 	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_02_auditor_facade_and_ops_thread_response_path_and_preserve_629()`
 	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_03_check_answer_and_prepare_reject_continuation_and_accept_scratch_e2e()`
 	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
+	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_02_continuation_freshness_rejects_stale_prior_turn_and_archived_only_continuation()`
+	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_04_blocked_report_emits_workflow_adoption_diagnostics_for_orphaned_and_unadopted_requests()`
+	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_05_schema_help_blocked_report_example_roundtrips_with_doc5_requirement()`
+	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_07_complete_stage_and_reply_prepared_invalidate_stale_continuation()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
 	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_04_blocked_report_topic_matches_owner_and_roundtrips()`
 	@property
@@ -579,6 +583,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_blocked_report_hygiene_and_doc5_m2`
 	# @used-by :mod:`test_blocked_report_input_spec`
 	# @used-by :mod:`test_blocked_report_m2`
+	# @used-by :mod:`test_blocked_report_policy_and_review3_guard`
 	# @used-by :mod:`test_bounded_foreign_sync`
 	# @used-by :mod:`test_budget_status_scoping`
 	# @used-by :mod:`test_chat_reply_link_issues_m5`
@@ -1046,6 +1051,7 @@ class ProjectPaths:
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_allows_4track_doc5_with_local_open_parent_issue_and_e2e_prepare()`
 	# @used-by :meth:`test_blocked_report_hygiene_and_doc5_m2.BlockedReportHygieneAndDoc5M2Tests.test_blocked_report_records_journal_despite_hygiene_failures_and_allows_doc5()`
 	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
+	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_04_blocked_report_emits_workflow_adoption_diagnostics_for_orphaned_and_unadopted_requests()`
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`

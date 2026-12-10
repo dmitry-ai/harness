@@ -242,6 +242,7 @@ def begin(root, conversation=None, *, platform=None, backend=None, watch=False, 
 # @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_03_check_answer_and_prepare_reject_continuation_and_accept_scratch_e2e()`
 # @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.test_blocked_report_records_journal_without_closing_workflow_or_allowing_finalize()`
 # @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.test_blocked_report_rejects_analytical_hm_claims_and_five_stage_content()`
+# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_01_workflow_blocked_report_rejects_plain_non_doc5_response_like_step5()`
 # @used-by :meth:`test_cli_command_grounding.CliCommandGroundingTests.test_answer_check_blocks_unverified_and_allows_shadow_replay_or_disclaimer()`
 # @used-by :meth:`test_df_analysis.DfAnalysisGatesTests.test_markdown_table_blocked_across_doc4_hook_linter_and_grounding()`
 # @used-by :meth:`test_df_analysis_companion_tracks.DfAnalysisCompanionTracksTests.test_four_separate_problem_analyses_validated_independently_ru_and_en()`
@@ -299,6 +300,7 @@ def issue_first_check_turn(root, conversation=None, *, platform=None, backend=No
 # @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_03_check_answer_and_prepare_reject_continuation_and_accept_scratch_e2e()`
 # @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.test_blocked_report_records_journal_without_closing_workflow_or_allowing_finalize()`
 # @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.test_blocked_report_rejects_analytical_hm_claims_and_five_stage_content()`
+# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_04_blocked_report_emits_workflow_adoption_diagnostics_for_orphaned_and_unadopted_requests()`
 # @used-by :meth:`test_cli_command_grounding.CliCommandGroundingTests.test_prepare_rejects_unverified_cli_recommendation()`
 # @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_04_lite_isolation_consent_and_post_turn_auto_expiration()`
 # @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.deliver()`

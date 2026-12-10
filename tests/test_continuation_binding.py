@@ -162,6 +162,7 @@ class CodexContinuationTests(ProjectCase):
 # @used-by :meth:`AntigravityContinuationTests.test_status_five_compacted_step_recovers_nested_protobuf_and_transcript_fallback()`
 # @used-by :meth:`test_blocked_report_hygiene_and_doc5_m2.BlockedReportHygieneAndDoc5M2Tests.setUp()`
 # @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.setUp()`
+# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.setUp()`
 # @used-by :meth:`test_review_target_claim_and_wait_m5.ReviewTargetClaimAndWaitM5Tests._setup_antigravity_reviewer()`
 def wire(field, payload):
 	# @used-by :func:`wire()`

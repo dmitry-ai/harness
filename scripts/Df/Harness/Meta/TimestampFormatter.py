@@ -70,6 +70,7 @@ class TimestampFormatter:
 		return None if not clean else (clean[0] if 1 == len(clean) else clean)
 	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_issue_created_at()`
 	# @used-by :func:`agent_tools.meta.formatting.parse_timestamp()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__event_epoch()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__state_failure_anchor()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__format_clarification_ts()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`

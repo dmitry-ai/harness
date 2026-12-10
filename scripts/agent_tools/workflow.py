@@ -28,6 +28,7 @@ def add_question(root, ident, question, impact, done_when, inputs, outputs, *, r
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_answer_check_and_prepare_reject_misaligned_pending_without_writing_journal()`
 # @used-by :meth:`test_blocked_report_hygiene_and_doc5_m2.BlockedReportHygieneAndDoc5M2Tests.setUp()`
 # @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.setUp()`
+# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.setUp()`
 # @used-by :meth:`test_continuation_binding.CodexContinuationTests.test_new_native_root_chat_imports_exact_continuation_and_allows_both_review_kinds()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_codex_workflow_reviews_current_kb_and_exports_exact_native_request_and_reply()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_exact_user_text_job_scope_and_cross_platform_request_merge()`
@@ -140,6 +141,7 @@ def kb_paths(root):
 # @used-by :meth:`test_blocked_report_hygiene_and_doc5_m2.BlockedReportHygieneAndDoc5M2Tests.setUp()`
 # @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.setUp()`
 # @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.test_blocked_report_records_journal_without_closing_workflow_or_allowing_finalize()`
+# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.setUp()`
 # @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_explicit_upwork_init_binds_generic_workspace_without_rewriting_user_text()`
 # @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_legacy_job_mention_after_foreign_init_cannot_reactivate_old_project()`
 # @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_native_workspace_supports_self_review_and_empty_metadata_keeps_legacy_job_id()`
@@ -358,6 +360,8 @@ def unadopt_requests(root, conversation_id=None, request_ids=None):
 # @used-by :func:`resume()`
 # @used-by :func:`unadopt_requests()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__post_finalize_workflow()`
+# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_04_blocked_report_emits_workflow_adoption_diagnostics_for_orphaned_and_unadopted_requests()`
+# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_07_complete_stage_and_reply_prepared_invalidate_stale_continuation()`
 # @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests._finish_demo_question()`
 # @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_01_question_adder_rejects_generated_intake_index_and_claimer_rejects_role_placeholders()`
 # @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_02_question_refresh_recovers_generated_index_and_blocks_substantive_edits()`

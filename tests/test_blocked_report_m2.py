@@ -15,6 +15,7 @@ for p in (str(SCRIPTS), str(TESTS)):
 		sys.path.insert(0, p)
 from agent_tools import completion, workflow as flow
 from test_analysis_workflow import ProjectCase
+from test_blocked_report_hygiene_and_doc5_m2 import DOC5_HARNESS_BLOCKER
 from test_continuation_binding import wire
 # 2026-11-24
 # "Add blocked-report mode to answer-prepare for pre-finalize workflow blockers":
@@ -59,10 +60,13 @@ class BlockedReportM2Tests(ProjectCase):
 		self.put_project('\ua616/data/continuation.md', body)
 	# @used-by :mod:`unittest`
 	def test_blocked_report_records_journal_without_closing_workflow_or_allowing_finalize(self) -> None:
-		report = '\u0410\u043d\u0430\u043b\u0438\u0437 \u043f\u0440\u0438\u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d \u0434\u043e \u043d\u0435\u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0439 \u0440\u0435\u0446\u0435\u043d\u0437\u0438\u0438 \u0438\u0437-\u0437\u0430 \u0432\u043d\u0435\u0448\u043d\u0435\u0433\u043e \u0431\u043b\u043e\u043a\u0435\u0440\u0430.\n\n\u0421\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0448\u0430\u0433: \u043f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0443 \u043f\u043e\u0441\u043b\u0435 \u0443\u0441\u0442\u0440\u0430\u043d\u0435\u043d\u0438\u044f \u0431\u043b\u043e\u043a\u0435\u0440\u0430.\n'
+		# 2026-12-10 "Implement BlockedReportPolicySpecification for pre-finalize DOC-5 and REVIEW-3 integrity": https://github.com/dmitry-ai/harness/issues/656
+		report = DOC5_HARNESS_BLOCKER
+		plain_report = '\u0410\u043d\u0430\u043b\u0438\u0437 \u043f\u0440\u0438\u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d \u0434\u043e \u043d\u0435\u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0439 \u0440\u0435\u0446\u0435\u043d\u0437\u0438\u0438 \u0438\u0437-\u0437\u0430 \u0432\u043d\u0435\u0448\u043d\u0435\u0433\u043e \u0431\u043b\u043e\u043a\u0435\u0440\u0430.\n\n\u0421\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0448\u0430\u0433: \u043f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0443 \u043f\u043e\u0441\u043b\u0435 \u0443\u0441\u0442\u0440\u0430\u043d\u0435\u043d\u0438\u044f \u0431\u043b\u043e\u043a\u0435\u0440\u0430.\n'
 		with self.assertRaisesRegex(ValueError, 'continuation\\.md'):
 			completion.prepare(self.project, report, self.cid, platform='antigravity', backend=self.backend, blocked_report=True)
 		self._write_continuation('# Continuation\n\n\u0411\u043b\u043e\u043a\u0435\u0440: \u043e\u0448\u0438\u0431\u043a\u0430 \u043f\u0440\u0438\u0432\u044f\u0437\u043a\u0438 \u043d\u0430 \u044d\u0442\u0430\u043f\u0435 native-review-proof.\n\u0421\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0448\u0430\u0433: \u043f\u0435\u0440\u0435\u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u043f\u043e\u0441\u043b\u0435 \u0438\u0441\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u044f.\n')
+		self.assertFalse(completion.check_answer(self.project, plain_report, self.cid, platform='antigravity', backend=self.backend, blocked_report=True)['valid'])
 		chk_ok = completion.check_answer(self.project, report, self.cid, platform='antigravity', backend=self.backend, blocked_report=True)
 		self.assertTrue(chk_ok['valid'], chk_ok)
 		res = completion.prepare(self.project, report, self.cid, platform='antigravity', backend=self.backend, blocked_report=True)

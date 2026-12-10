@@ -34,6 +34,7 @@ class ProjectCase(TemporaryCase):
 	# https://github.com/dmitry-ai/harness/issues/305
 	# @used-by :meth:`test_blocked_report_hygiene_and_doc5_m2.BlockedReportHygieneAndDoc5M2Tests.setUp()`
 	# @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.setUp()`
+	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.setUp()`
 	# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.setUp()`
 	# @used-by :meth:`test_continuation_binding.CodexContinuationTests.setUp()`
 	# @used-by :meth:`test_falsifier_default_send_message_and_schedule_m8.FalsifierDefaultSendMessageAndScheduleM8Tests.setUp()`
@@ -62,6 +63,9 @@ class ProjectCase(TemporaryCase):
 	# @used-by :meth:`PublicationTests.test_untracked_or_manually_edited_file_is_preserved_with_candidate()`
 	# @used-by :meth:`test_blocked_report_hygiene_and_doc5_m2.BlockedReportHygieneAndDoc5M2Tests.setUp()`
 	# @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests._write_continuation()`
+	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.setUp()`
+	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_02_continuation_freshness_rejects_stale_prior_turn_and_archived_only_continuation()`
+	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_05_schema_help_blocked_report_example_roundtrips_with_doc5_requirement()`
 	# @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_chat_reply_link_issues_allows_unencoded_file_uri_and_rejects_encoded()`
 	# @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_completion_and_grounding_match_chat_reply_link_policy()`
 	# @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_finalize_stage_accepts_unencoded_file_uri_chat_links()`
@@ -157,6 +161,7 @@ class ProjectCase(TemporaryCase):
 	# @used-by :meth:`ProjectCase.review_package()`
 	# @used-by :meth:`test_blocked_report_hygiene_and_doc5_m2.BlockedReportHygieneAndDoc5M2Tests.setUp()`
 	# @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.setUp()`
+	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.setUp()`
 	# @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_finalize_stage_accepts_unencoded_file_uri_chat_links()`
 	# @used-by :meth:`test_falsifier_default_send_message_and_schedule_m8.FalsifierDefaultSendMessageAndScheduleM8Tests.setUp()`
 	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.setUp()`

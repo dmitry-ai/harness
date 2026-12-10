@@ -27,8 +27,10 @@ class DfHarnessS11Wave2dCompletionCovTests(unittest.TestCase):
 			(root / '\ua616/data/workflow.json').write_text(json.dumps({'schema_version': 1, 'project_root': str(root), 'job_id': '~1111111111', 'stages': {'finalize': {'status': 'pending'}}, 'questions': {}, 'reviews': [], 'events': [], 'requests': [{'id': 'r1', 'native_conversation_id': _CID, 'response_prepared': {'sha256': 'old'}}]}), encoding='utf-8')
 			pp = dfh_project_paths(root, exact_root=True)
 			pp.continuation_md.write_text('Active blocker: waiting for external portal access before final report.', encoding='utf-8')
-			self.assertEqual(bro.dfh_blocked_report_issues(pp, 'Blocked due to error.\n', workflow_exists=True, is_finalized=False), [])
+			# 2026-12-10 "Implement BlockedReportPolicySpecification for pre-finalize DOC-5 and REVIEW-3 integrity": https://github.com/dmitry-ai/harness/issues/656
 			doc5 = '# 0\n"Issue": null\n# 1\nDesc\n# 2\nH-1\n# 3\nSrc\n# 4\nM-1\n'
+			self.assertTrue(bro.dfh_blocked_report_issues(pp, 'Blocked due to error.\n', workflow_exists=True, is_finalized=False))
+			self.assertEqual(bro.dfh_blocked_report_issues(pp, doc5, workflow_exists=True, is_finalized=False), [])
 			self.assertTrue(bro._is_doc5_blocker_analysis(doc5))
 			self.assertTrue(bro.dfh_pending_workflow_alignment_issues({'requests': [{'id': 'r1', 'native_conversation_id': _CID, 'response_prepared': {'sha256': 'old'}}]}, _CID, {'r1'}, response_sha='new'))
 			wf_errs = bro.dfh_evaluate_check_workflow_errors(root, pp, 'primary', 'H-1 claim\n', [{'id': 'r2', 'text': 'analyze'}], {'touched_files': []}, {'conversation_id': _CID}, {'aa_subagent_step_count': 0}, blocked_report=False, journal_directory=None, factual_kb_fn=lambda _r, _t: {'issues': [], 'has_normative': False, 'has_analysis': False}, is_deliv_fn=lambda _p, _r: False, dir_fn=lambda r, _j: r / '\ua66e')

@@ -57,6 +57,7 @@ class ContinuationBlockerSpecification:
 	# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 	# @used-by :meth:`ContinuationBlockerSpecification.active_blocker_prose()`
 	# @used-by :meth:`ContinuationBlockerSpecification.extract_from_text()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.continuation_issue()`
 	@staticmethod
 	def active_blocker_text(text: str) -> str:
 		lines: list[str] = []
