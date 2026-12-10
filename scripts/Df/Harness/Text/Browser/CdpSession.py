@@ -11,6 +11,7 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__init_sentinel()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__create_target_id()`
+	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.authenticated_batch()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.capture_authenticated_dom()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
 	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__mux()`
@@ -28,6 +29,7 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__init_sentinel()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__create_target_id()`
+	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.authenticated_batch()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.capture_authenticated_dom()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
 	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__mux()`
@@ -54,6 +56,7 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__init_sentinel()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__create_target_id()`
+	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.authenticated_batch()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.capture_authenticated_dom()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
 	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__mux()`
@@ -90,6 +93,7 @@ class CdpSession:
 	# @used-by :func:`test_df_harness_s11_wave2c_cov_browser._make_headless_mux()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__set_sentinel_cookie()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
+	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__navigate_tab()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__poll_target()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
 	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__probe_sentinel_page()`
@@ -131,6 +135,7 @@ class CdpSession:
 	# @used-by :func:`test_df_harness_s11_wave2c_cov_browser._make_headless_mux()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__set_sentinel_cookie()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
+	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__navigate_tab()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__poll_target()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
 	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__probe_sentinel_page()`
@@ -152,6 +157,8 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__close_target()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__create_auth_target()`
+	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__navigate_tab()`
+	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__wait_blank()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__create_context()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__dispose_target()`
@@ -161,6 +168,7 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.eval_session()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_cdp_dom_collector_and_cdp_session_pipe_lifecycle()`
 	# @used-by :meth:`test_dom_poller_settle.DomPollerSettleTests.__poll()`
+	# @used-by :meth:`test_dom_poller_settle.DomPollerSettleTests.test_05_settle_requires_complete_not_interactive_and_ignores_html_churn()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
 	def send(self, method, params=None, *, session_id=None, timeout_ms=12000):
 		params = deepcopy(params or {})

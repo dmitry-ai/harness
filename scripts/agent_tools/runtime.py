@@ -280,6 +280,7 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.update_projects_index()`
 # @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__resolve_session_id()`
 # @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__init__()`
+# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.authenticated_batch()`
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
 # @used-by :meth:`Df.Harness.Text.Browser.CdpSession.CdpSession.__init__()`
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__init__()`

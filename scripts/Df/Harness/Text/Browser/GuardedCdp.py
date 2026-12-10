@@ -18,13 +18,17 @@ from Df.Harness.Text.Browser.TabRemover import TabRemover
 # 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 from Df.Harness.lib.browser import dfh_checked_ws, dfh_endpoint, dfh_endpoint_lock, dfh_http_json, dfh_operation, dfh_query_target_infos, dfh_save_cdp_identity, dfh_session, dfh_transport, dfh_validate_profile_selector_args
 from agent_tools.runtime import settings
+import time
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class GuardedCdp:
+	__AUTH_SETTLE = 1.5
 	# @used-by :func:`test_text_browser.dom_fixture()`
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.__resolve_guard()`
+	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.authenticated_batch()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.extract()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_05_guarded_capture_restores_the_stable_path_when_m2a_is_absent()`
+	# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.test_04_navigate_tab_waits_for_about_blank_before_next_url()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_dom_capturer_and_network_link_checker_fetch()`
@@ -55,12 +59,45 @@ class GuardedCdp:
 		self.__cdp_override = cdp_call
 		self.call_native = dfh_transport(self.config, cdp_call)
 		self.__owned = {}
+	# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
+	# @used-by :meth:`GuardedCdp.authenticated_batch()`
+	def __batch_capture(self, mux, report: dict, url: str, tab: dict, timeout: float) -> dict:
+		self.__validate_auth_url(url)
+		single_pass = None is not self.__cdp_override
+		try:
+			if tab:
+				self.__navigate_tab(mux, tab['id'], url)
+			else:
+				tab['id'], tab['ext'], tab['mode'] = self.__create_auth_target(mux, report, url)
+			self.__verify_created_auth_context(mux, report['endpoint'], tab['id'], (report.get('target_profile') or {}).get('browser_context_id'))
+			data = self.__poll_target(mux, tab['id'], report['endpoint'], timeout, single_pass)
+			r = self.__capture_record(report, url, (tab['id'], tab['mode']), data, False)
+		except (OSError, ValueError, RuntimeError):
+			if tab:
+				allow_m2a = False is (report.get('target_profile') or {}).get('secondary_profile')
+				self.__broker_remove_tab(mux, report['profile'].get('anchor_target_id') if allow_m2a else None, tab['ext'] if allow_m2a else None, tab['id'])
+				tab.clear()
+			raise
+		return r
 	# @used-by :meth:`GuardedCdp.create_tab_chain()`
 	def __broker_create_tab(self, cdp_sess, anchor_target_id, verified_ctx, url, endpoint):
 		return TabCreator(cdp_sess, self.get, anchor_target_id, verified_ctx, url, endpoint).create()
+	# @used-by :meth:`GuardedCdp.__batch_capture()`
+	# @used-by :meth:`GuardedCdp.authenticated_batch()`
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	def __broker_remove_tab(self, cdp_sess, anchor_target_id, ext_tab_id, target_id):
 		return TabRemover(cdp_sess, anchor_target_id, ext_tab_id, target_id).remove()
+	# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
+	# @used-by :meth:`GuardedCdp.__batch_capture()`
+	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
+	def __capture_record(self, report: dict, url: str, target: tuple, data, closed: bool) -> dict:
+		target_id, target_mode = target
+		browser_ws, endpoint = (report['browser']['websocket_url'], report['endpoint'])
+		if not isinstance(data, dict) or not isinstance(data.get('html'), str) or (not data['html'].strip()):
+			raise RuntimeError('Authenticated CDP DOM capture returned empty or invalid HTML')
+		id_ref, id_hash = dfh_save_cdp_identity(self.root, {'schema_version': 1, 'observed_at': datetime.now(timezone.utc).isoformat(timespec='microseconds'), 'session_id': self.spec['session_id'], 'endpoint': endpoint, 'browser': report['browser']['product'], 'browser_websocket': browser_ws, 'target_id': target_id, 'target_mode': target_mode, 'closed_after_capture': closed, 'profile': report['profile'], 'target_profile': report.get('target_profile')})
+		return {'url': data.get('url') or url, 'html': data['html'], 'title': data.get('title') or '', 'target_id': target_id, 'target_mode': target_mode, 'closed_after_capture': closed, 'cdp_identity': id_ref, 'cdp_identity_sha256': id_hash, 'endpoint': endpoint, 'target_profile': report.get('target_profile')}
+	# @used-by :meth:`GuardedCdp.authenticated_batch()`
 	# @used-by :meth:`GuardedCdp.call()`
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	# @used-by :meth:`GuardedCdp.create_target()`
@@ -72,6 +109,7 @@ class GuardedCdp:
 			raise PermissionError('; '.join(report['issues']) or 'CDP profile/target is unknown')
 		return report
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+	# @used-by :meth:`GuardedCdp.__batch_capture()`
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	def __create_auth_target(self, mux, report: dict, url: str) -> tuple[str, object, str]:
 		eff_ctx = (report.get('target_profile') or {}).get('browser_context_id')
@@ -128,6 +166,7 @@ class GuardedCdp:
 		cur_list = self.get(endpoint + '/json/list')
 		found = next((t for t in cur_list if isinstance(t, dict) and t.get('id') == target_id and t.get('webSocketDebuggerUrl')), None)
 		return dfh_checked_ws(found['webSocketDebuggerUrl'], endpoint) if found else None
+	# @used-by :meth:`GuardedCdp.authenticated_batch()`
 	# @used-by :meth:`GuardedCdp.call()`
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	# @used-by :meth:`GuardedCdp.create_target()`
@@ -137,6 +176,18 @@ class GuardedCdp:
 	def __lock(self):
 		with dfh_endpoint_lock(dfh_endpoint(self.session), self.config):
 			yield
+	# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
+	# @used-by :meth:`GuardedCdp.__batch_capture()`
+	def __navigate_tab(self, mux, target_id: str, url: str) -> None:
+		self.__permitted('navigate')
+		sid = mux.attach_target(target_id)
+		try:
+			mux.send('Page.navigate', {'url': 'about:blank'}, session_id=sid)
+			self.__wait_blank(mux, sid)
+			mux.send('Page.navigate', {'url': url}, session_id=sid)
+		finally:
+			mux.detach_target(sid)
+	# @used-by :meth:`GuardedCdp.__navigate_tab()`
 	# @used-by :meth:`GuardedCdp.__validate_auth_url()`
 	# @used-by :meth:`GuardedCdp.call()`
 	# @used-by :meth:`GuardedCdp.create_target()`
@@ -146,12 +197,13 @@ class GuardedCdp:
 			allowed &= set(self.spec['allowed_operations'])
 		if op not in allowed:
 			raise PermissionError(f'CDP {op} is not authorized for this session')
+	# @used-by :meth:`GuardedCdp.__batch_capture()`
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	def __poll_target(self, mux, target_id: str, endpoint: str, timeout: float, single_pass: bool):
 		fb_ws = self.__fallback_ws(endpoint, target_id) if single_pass else None
 		page_sid = mux.attach_target(target_id, fallback_ws=fb_ws)
 		try:
-			r = DomPoller(mux, page_sid, timeout, single_pass=single_pass).poll()
+			r = DomPoller(mux, page_sid, timeout, single_pass=single_pass, settle=GuardedCdp.__AUTH_SETTLE).poll()
 		finally:
 			mux.detach_target(page_sid)
 		return r
@@ -182,6 +234,7 @@ class GuardedCdp:
 		if None is r:
 			raise first
 		return r
+	# @used-by :meth:`GuardedCdp.__batch_capture()`
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	def __validate_auth_url(self, url: str) -> None:
 		if 'browser' != self.session['surface']:
@@ -219,6 +272,7 @@ class GuardedCdp:
 			if True is not self.spec.get('allow_target_mutation') or target['id'] != self.spec.get('target_id') or ctx_bad or sec_bad:
 				raise PermissionError('Existing user/app targets permit only authorized reads and screenshots')
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+	# @used-by :meth:`GuardedCdp.__batch_capture()`
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	def __verify_created_auth_context(self, mux, endpoint: str, target_id: str, effective_ctx: str | None) -> None:
 		if effective_ctx:
@@ -226,6 +280,35 @@ class GuardedCdp:
 			t_info = next((ti for ti in infos if (ti.get('targetId') or ti.get('id')) == target_id), None)
 			if None is t_info or t_info.get('browserContextId') != effective_ctx:
 				raise PermissionError(f'Created authenticated target landed outside expected browserContextId {effective_ctx}')
+	# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
+	# @used-by :meth:`GuardedCdp.__navigate_tab()`
+	def __wait_blank(self, mux, sid: str) -> None:
+		deadline, blank = (time.time() + 2.0, False)
+		while not blank and time.time() < deadline:
+			try:
+				res = mux.send('Runtime.evaluate', {'expression': 'location.href', 'returnByValue': True}, session_id=sid)
+				val = (res.get('result') or {}).get('value') if isinstance(res, dict) and (not res.get('exceptionDetails')) else None
+				blank = 'about:blank' == (val.get('url') if isinstance(val, dict) else val)
+			except RuntimeError:
+				blank = False
+			if not blank:
+				time.sleep(0.01)
+		if not blank:
+			raise RuntimeError('Authenticated batch tab did not reset to about:blank before navigation')
+	# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
+	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.authenticated_batch()`
+	# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.test_04_navigate_tab_waits_for_about_blank_before_next_url()`
+	@contextmanager
+	def authenticated_batch(self, *, timeout=15):
+		with self.__lock():
+			report, tab = (self.__check(require_target=False), {})
+			allow_m2a = False is (report.get('target_profile') or {}).get('secondary_profile')
+			with CdpSession(report['browser']['websocket_url'], self.config, cdp_call=self.__cdp_override) as mux:
+				try:
+					yield (lambda url: self.__batch_capture(mux, report, url, tab, timeout))
+				finally:
+					if tab:
+						self.__broker_remove_tab(mux, report['profile'].get('anchor_target_id') if allow_m2a else None, tab['ext'] if allow_m2a else None, tab['id'])
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
@@ -267,10 +350,8 @@ class GuardedCdp:
 					data = self.__poll_target(mux, target_id, endpoint, timeout, single_pass)
 				finally:
 					closed = self.__broker_remove_tab(mux, anchor_tid, ext_tab_id if allow_m2a else None, target_id)
-			if not isinstance(data, dict) or not isinstance(data.get('html'), str) or (not data['html'].strip()):
-				raise RuntimeError('Authenticated CDP DOM capture returned empty or invalid HTML')
-			id_ref, id_hash = dfh_save_cdp_identity(self.root, {'schema_version': 1, 'observed_at': datetime.now(timezone.utc).isoformat(timespec='microseconds'), 'session_id': self.spec['session_id'], 'endpoint': endpoint, 'browser': report['browser']['product'], 'browser_websocket': browser_ws, 'target_id': target_id, 'target_mode': target_mode, 'closed_after_capture': closed, 'profile': report['profile'], 'target_profile': report.get('target_profile')})
-			r = {'url': data.get('url') or url, 'html': data['html'], 'title': data.get('title') or '', 'target_id': target_id, 'target_mode': target_mode, 'closed_after_capture': closed, 'cdp_identity': id_ref, 'cdp_identity_sha256': id_hash, 'endpoint': endpoint, 'target_profile': report.get('target_profile')}
+			# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
+			r = self.__capture_record(report, url, (target_id, target_mode), data, closed)
 		return r
 	# 2026-12-10 "Route every authenticated tab creation through the fallback chain": https://github.com/dmitry-ai/harness/issues/669
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__create_temp_tab()`

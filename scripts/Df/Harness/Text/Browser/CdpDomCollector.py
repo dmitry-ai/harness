@@ -1,6 +1,7 @@
 # 2026-11-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from copy import deepcopy
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urldefrag, urlsplit
@@ -16,6 +17,7 @@ class CdpDomCollector:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.text_browser.collect_cdp_dom()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__lazy_headless_fetch()`
+	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__open_batch()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__read_dom()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_cdp_dom_collector_and_cdp_session_pipe_lifecycle()`
@@ -87,6 +89,7 @@ class CdpDomCollector:
 		matches = [t for t in current_targets if isinstance(t, dict) and t.get('id') == target_id and t.get('webSocketDebuggerUrl')] if isinstance(current_targets, list) else []
 		return dfh_checked_ws(matches[0].get('webSocketDebuggerUrl'), endpoint) if matches else None
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :meth:`CdpDomCollector.authenticated_batch()`
 	# @used-by :meth:`CdpDomCollector.collect()`
 	def __resolve_guarded_spec(self, cfg: dict) -> dict | None:
 		sel = dfh_validate_profile_selector_args(chrome_profile=self.__chrome_profile, profile_directory=self.__profile_directory, browser_context_id=self.__browser_context_id)
@@ -98,6 +101,26 @@ class CdpDomCollector:
 		if has_prof and not sid:
 			raise PermissionError('Explicit Chrome profile DOM capture requires an authorized session_id or primary_session_id')
 		return {'session_id': sid, **({'chrome_profile': sel['chrome_profile']} if sel['chrome_profile'] else {}), **({'browser_context_id': sel['browser_context_id']} if sel['browser_context_id'] else {})} if sid else None
+	# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
+	# @used-by :meth:`CdpDomCollector.authenticated_batch()`
+	# @used-by :meth:`CdpDomCollector.collect()`
+	def __root_path(self) -> Path:
+		if None is self.__root or not str(self.__root).strip():
+			raise ValueError('An explicit project root is required')
+		r = Path(self.__root).resolve()
+		if not r.is_dir():
+			raise ValueError('Project root is not a directory')
+		return r
+	# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
+	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__open_batch()`
+	@contextmanager
+	def authenticated_batch(self):
+		root_path, cfg = (self.__root_path(), settings() if None is self.__config else deepcopy(self.__config))
+		spec = self.__resolve_guarded_spec(cfg)
+		if None is spec:
+			raise PermissionError('Authenticated batch capture requires an authorized session_id or primary_session_id')
+		with GuardedCdp(root_path, spec, config=cfg, http_get=self.__http_get, cdp_call=self.__cdp_call).authenticated_batch(timeout=self.__timeout) as capture:
+			yield (lambda _root, target, **_kw: capture(target))
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.text_browser.collect_cdp_dom()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__lazy_headless_fetch()`
@@ -106,11 +129,7 @@ class CdpDomCollector:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_cdp_dom_collector_and_cdp_session_pipe_lifecycle()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_01_cdp_dom_and_browser_collector_profile_isolation_and_scope()`
 	def collect(self) -> dict:
-		if None is self.__root or not str(self.__root).strip():
-			raise ValueError('An explicit project root is required')
-		root_path = Path(self.__root).resolve()
-		if not root_path.is_dir():
-			raise ValueError('Project root is not a directory')
+		root_path = self.__root_path()
 		cfg = settings() if None is self.__config else deepcopy(self.__config)
 		spec = self.__resolve_guarded_spec(cfg)
 		if None is not spec:

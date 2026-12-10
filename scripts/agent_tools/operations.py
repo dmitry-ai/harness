@@ -24,6 +24,7 @@ def add_parsers(sub, *, target_cmd: str | None=None):
 	return dfh_add_operation_parsers(sub, add_completion_fn=dfh_add_completion_parser_arguments, settings_fn=_runtime_mod.settings, target_cmd=target_cmd)
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.run()`
 # @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_html_links_json_summary_non_destructive_collect_and_scratch_cleanliness()`
+# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.test_05_auth_settle_is_compact_and_cli_forwards_timeout()`
 # @used-by :meth:`test_cli_registry.CliRegistryTests.test_operation_handlers_cover_all_non_completion_commands()`
 # @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 # @used-by :meth:`test_publication_lifecycle.PublicationLifecycleTests.test_collect_receipt_preserves_plan_after_input_is_consumed()`

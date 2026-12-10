@@ -6,6 +6,7 @@ from Df.Harness.Research.SiteSummarizer import SiteSummarizer
 # 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 from Df.Harness.lib.browser import dfh_validate_profile_selector_args
 from Df.Harness.lib.research import BROWSER_MODES, PROFILES
+from contextlib import ExitStack
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class BatchCollector:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
@@ -39,6 +40,11 @@ class BatchCollector:
 		if include_detail:
 			out['detail'] = 'A saved HTTP 403/404 is a completed observation, not a reason to repeat the same request blindly'
 		return out
+	# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
+	# @used-by :meth:`BatchCollector.__run_batch()`
+	@staticmethod
+	def __is_authenticated(opts: dict) -> bool:
+		return None is opts['cdp_fetcher'] and bool(opts['session_id'] or opts['chrome_profile'] or opts['browser_context_id'])
 	# @used-by :meth:`BatchCollector.__run_plan_entry()`
 	@staticmethod
 	def __lazy_headless_fetch(shared_shell: dict, proj_root, target: str, *, cdp_port=None, timeout: float=15, config=None, http_get=None, cdp_call=None) -> dict:
@@ -49,8 +55,25 @@ class BatchCollector:
 			shared_shell['instance'] = HeadlessShell(config).__enter__()
 		fn = dfh_browser_seam('collect_cdp_dom', lambda r, t, **kw: CdpDomCollector(r, t, **kw).collect())
 		return fn(proj_root, target, cdp_port=cdp_port, timeout=timeout, config=config, headless_shell=shared_shell['instance'])
-	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
+	# @used-by :meth:`BatchCollector.__run_batch()`
+	@staticmethod
+	def __open_batch(root, opts: dict):
+		from Df.Harness.Text.Browser.CdpDomCollector import CdpDomCollector
+		return CdpDomCollector(root, '', session_id=opts['session_id'], chrome_profile=opts['chrome_profile'], browser_context_id=opts['browser_context_id'], timeout=opts['timeout'], config=opts['config'], http_get=opts['http_get'], cdp_call=opts['cdp_call']).authenticated_batch()
+	# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
 	# @used-by :meth:`BatchCollector.collect_browser_batch()`
+	@classmethod
+	def __run_batch(cls, root, urls: list, opts: dict, shared_shell: dict, use_lazy: bool) -> list[dict]:
+		results: list[dict] = []
+		with ExitStack() as stack:
+			if cls.__is_authenticated(opts):
+				opts = {**opts, 'cdp_fetcher': stack.enter_context(cls.__open_batch(root, opts))}
+			for u in urls:
+				results.append(cls.__run_browser_url(root, u, opts, shared_shell, use_lazy))
+		return results
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :meth:`BatchCollector.__run_batch()`
 	@staticmethod
 	def __run_browser_url(root, url: str, opts: dict, shared_shell: dict, use_lazy: bool) -> dict:
 		try:
@@ -98,6 +121,9 @@ class BatchCollector:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.research.collect_browser_batch()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.collect()`
+	# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.__batch()`
+	# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.test_04_navigate_tab_waits_for_about_blank_before_next_url()`
+	# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.test_06_batch_requires_navigate_permission_and_recovers_dead_tab()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_batch_http_and_browser_collectors_and_site_summarizer()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_03_http_and_batch_collectors_fail_closed_validation_and_permission_propagation()`
 	@classmethod
@@ -111,8 +137,7 @@ class BatchCollector:
 		use_lazy = None is cdp_fetcher and None is http_get and None is cdp_call and None is cdp_port and (not (session_id or sel['chrome_profile'] or sel['browser_context_id']))
 		results: list[dict] = []
 		try:
-			for u in cleaned:
-				results.append(cls.__run_browser_url(root, u, opts, shared_shell, use_lazy))
+			results = cls.__run_batch(root, cleaned, opts, shared_shell, use_lazy)
 		finally:
 			if None is not shared_shell['instance']:
 				shared_shell['instance'].close()

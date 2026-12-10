@@ -288,7 +288,7 @@ def dfh_resolve_headless_shell(config=None):
 	return r
 # @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`
-# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.capture_authenticated_dom()`
+# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__capture_record()`
 # @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.collect()`
 # @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
 # @used-by :meth:`test_source_admission.SourceAdmissionTests.test_m4_collect_browser_public_and_authenticated_cdp_identity_provenance()`

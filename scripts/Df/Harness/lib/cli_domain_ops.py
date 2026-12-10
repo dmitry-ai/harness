@@ -53,12 +53,13 @@ def _op_check_project(args: Any) -> Any:
 def _op_collect(args: Any) -> Any:
 	return dfh_execute_collect(args)
 # 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
 # @used-by :mod:`Df.Harness.lib.cli_domain_ops`
 def _op_collect_browser(args: Any) -> Any:
 	from agent_tools.research import collect_browser, collect_browser_batch
 	urls = dfh_collect_urls(args, require_nonempty=True)
 	fn = collect_browser if 1 == len(urls) else collect_browser_batch
-	return fn(args.project, urls[0] if 1 == len(urls) else urls, profile=args.profile, scope=args.scope, session_id=getattr(args, 'session_id', None), chrome_profile=getattr(args, 'chrome_profile', None), browser_context_id=getattr(args, 'browser_context_id', None), refresh_reason=args.refresh_reason, cdp_port=getattr(args, 'cdp_port', None))
+	return fn(args.project, urls[0] if 1 == len(urls) else urls, profile=args.profile, scope=args.scope, session_id=getattr(args, 'session_id', None), chrome_profile=getattr(args, 'chrome_profile', None), browser_context_id=getattr(args, 'browser_context_id', None), refresh_reason=args.refresh_reason, cdp_port=getattr(args, 'cdp_port', None), timeout=float(15.0 if None is getattr(args, 'timeout', None) else args.timeout))
 # 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 # @used-by :mod:`Df.Harness.lib.cli_domain_ops`
 def _op_collect_http(args: Any) -> Any:
