@@ -533,6 +533,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Workflow.ProgressPublisher.ProgressPublisher.__question_lines()`
 	# @used-by :meth:`Df.Harness.Workflow.ProgressPublisher.ProgressPublisher.publish()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_04_check_mode_reports_without_creating_and_config_without_keys_is_skipped()`
+	# @used-by :meth:`test_anchor_junction_diagnostics.AnchorJunctionDiagnosticsTests.test_04_profile_without_stable_path_reports_no_junction()`
 	# @used-by :meth:`test_df_dotpy_bootstrap.DfDotPyBootstrapTests.test_df_bootstrap_loads_dotpy_packages_and_sibling_modules()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_in_process_cache_shares_single_disk_read_across_pre_tool_gates()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`
@@ -563,6 +564,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_addon_observability`
 	# @used-by :mod:`test_agent_tools`
 	# @used-by :mod:`test_anchor_extension_junction`
+	# @used-by :mod:`test_anchor_junction_diagnostics`
 	# @used-by :mod:`test_antigravity_child_parent_binding_549`
 	# @used-by :mod:`test_arch_audit_gates`
 	# @used-by :mod:`test_arch_auditor_tools`
@@ -834,6 +836,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_stop_gate_subagents_m1`
 	# @used-by :mod:`test_storage_fsync_guard`
 	# @used-by :mod:`test_subprocess_hygiene_and_tree_kill`
+	# @used-by :mod:`test_tab_chain_completion`
 	# @used-by :mod:`test_tdd_comment_exemption`
 	# @used-by :mod:`test_tdd_commit_reset_and_rebase`
 	# @used-by :mod:`test_tdd_completion`

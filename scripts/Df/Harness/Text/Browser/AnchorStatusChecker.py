@@ -13,6 +13,7 @@ from agent_tools.runtime import settings
 class AnchorStatusChecker:
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :func:`agent_tools.text_browser.browser_anchor_status()`
+	# @used-by :meth:`test_anchor_junction_diagnostics.AnchorJunctionDiagnosticsTests.test_02_anchor_status_reports_the_restored_junction()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_02_non_circular_anchor_bootstrap_and_explicit_profile_resolution()`
@@ -74,6 +75,7 @@ class AnchorStatusChecker:
 		return default_ctx
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :func:`agent_tools.text_browser.browser_anchor_status()`
+	# @used-by :meth:`test_anchor_junction_diagnostics.AnchorJunctionDiagnosticsTests.test_02_anchor_status_reports_the_restored_junction()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_02_non_circular_anchor_bootstrap_and_explicit_profile_resolution()`
@@ -89,4 +91,5 @@ class AnchorStatusChecker:
 		sentinel_initialized = self.__init_sentinel(session, sentinel_origin, sentinel_cookie) if isinstance(self.__init_tab, str) and self.__init_tab.strip() else False
 		spec = {'session_id': self.__sid, **({'chrome_profile': self.__chrome_profile} if self.__chrome_profile else {})}
 		report = PreflightChecker(spec, config=self.__cfg, http_get=self.__http_get, cdp_call=self.__cdp_call, require_target=False).check()
-		return {'valid': report['valid'], 'session_id': self.__sid, 'extension_id': prof_cfg.get('extension_id'), 'extension_path': prof_cfg.get('extension_path'), 'sentinel_origin': sentinel_origin, 'sentinel_cookie': sentinel_cookie, 'sentinel_initialized': sentinel_initialized, 'profile': report['profile'], 'target_profile': report.get('target_profile'), 'endpoint': report.get('endpoint'), 'issues': report['issues']}
+		# 2026-12-10 "Restore the stable M-2A extension path from the anchor diagnostics": https://github.com/dmitry-ai/harness/issues/671
+		return {'valid': report['valid'], 'session_id': self.__sid, 'extension_id': prof_cfg.get('extension_id'), 'extension_path': prof_cfg.get('extension_path'), 'sentinel_origin': sentinel_origin, 'sentinel_cookie': sentinel_cookie, 'sentinel_initialized': sentinel_initialized, 'profile': report['profile'], 'target_profile': report.get('target_profile'), 'endpoint': report.get('endpoint'), 'issues': report['issues'], 'anchor_junction': report.get('anchor_junction')}

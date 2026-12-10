@@ -18,6 +18,8 @@ from test_explicit_chrome_profile import _FakeMultiProfileCdp
 class _OpenerFakeCdp(_FakeMultiProfileCdp):
 	# @used-by :meth:`OpenerTabCreationTests.setUp()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_05_guarded_capture_restores_the_stable_path_when_m2a_is_absent()`
+	# @used-by :meth:`test_anchor_junction_diagnostics.AnchorJunctionDiagnosticsTests.setUp()`
+	# @used-by :meth:`test_tab_chain_completion.TabChainCompletionTests.setUp()`
 	# @see :meth:`test_explicit_chrome_profile._FakeMultiProfileCdp.__init__()`
 	@override
 	def __init__(self) -> None:
@@ -43,6 +45,7 @@ class _OpenerFakeCdp(_FakeMultiProfileCdp):
 				t['url'] = params['url']
 		return {}
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_05_guarded_capture_restores_the_stable_path_when_m2a_is_absent()`
+	# @used-by :meth:`test_tab_chain_completion._UpworkOpenerCdp.call()`
 	# @used-by unittest
 	# @see :meth:`test_explicit_chrome_profile._FakeMultiProfileCdp.call()`
 	@override

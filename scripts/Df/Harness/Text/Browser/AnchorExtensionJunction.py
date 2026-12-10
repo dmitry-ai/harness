@@ -2,7 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 import os
-# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
+# 2026-12-10 "Keep a stable ASCII path to the M-2A extension folder": https://github.com/dmitry-ai/harness/issues/671
 class AnchorExtensionJunction:
 	# @used-by :meth:`AnchorExtensionJunction.from_profile()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_01_missing_stable_path_becomes_a_junction_to_the_current_extension_folder()`
@@ -33,7 +33,7 @@ class AnchorExtensionJunction:
 		session = (browser.get('sessions') or {}).get(browser.get('primary_session_id')) or {}
 		return AnchorExtensionJunction.from_profile(session.get('profile'))
 	# @used-by :meth:`AnchorExtensionJunction.from_config()`
-	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__restore_anchor_path()`
+	# @used-by :meth:`AnchorExtensionJunction.restore()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_04_check_mode_reports_without_creating_and_config_without_keys_is_skipped()`
 	@staticmethod
 	def from_profile(profile) -> AnchorExtensionJunction | None:
@@ -48,6 +48,18 @@ class AnchorExtensionJunction:
 			_winapi.CreateJunction(str(self.__ext), str(self.__stable))
 		else:
 			os.symlink(self.__ext, self.__stable, target_is_directory=True)
+	# 2026-12-10 "Restore the stable M-2A extension path from the anchor diagnostics": https://github.com/dmitry-ai/harness/issues/671
+	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__restore_anchor_path()`
+	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__restore_anchor()`
+	@staticmethod
+	def restore(profile) -> dict | None:
+		junction, r = (AnchorExtensionJunction.from_profile(profile), None)
+		if None is not junction:
+			try:
+				r = junction.ensure()
+			except OSError as err:
+				r = {'status': 'error', 'detail': str(err)}
+		return r
 	# @used-by :meth:`AnchorExtensionJunction.ensure()`
 	def __state(self) -> str:
 		s = self.__stable

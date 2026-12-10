@@ -5,6 +5,8 @@ from fnmatch import fnmatchcase
 import subprocess
 from urllib.error import URLError
 from urllib.parse import urlsplit
+# 2026-12-10 "Restore the stable M-2A extension path from the anchor diagnostics": https://github.com/dmitry-ai/harness/issues/671
+from Df.Harness.Text.Browser.AnchorExtensionJunction import AnchorExtensionJunction
 from Df.Harness.Text.Browser.CdpSession import CdpSession
 # 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 from Df.Harness.Text.Browser.ProfileTargetResolver import ProfileTargetResolver
@@ -19,6 +21,7 @@ class PreflightChecker:
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__refresh_owned()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.create_target()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
+	# @used-by :meth:`test_anchor_junction_diagnostics.AnchorJunctionDiagnosticsTests.__preflight()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_02_non_circular_anchor_bootstrap_and_explicit_profile_resolution()`
@@ -246,12 +249,20 @@ class PreflightChecker:
 			report['target_profile'] = {'chrome_profile': 'Default', 'browser_context_id': None, 'secondary_profile': None, 'selector_source': 'default'}
 			r = []
 		return r
+	# 2026-12-10 "Restore the stable M-2A extension path from the anchor diagnostics": https://github.com/dmitry-ai/harness/issues/671
+	# @used-by :meth:`PreflightChecker.__run_checks()`
+	@staticmethod
+	def __restore_anchor(session: dict, report: dict) -> None:
+		junction = AnchorExtensionJunction.restore(session.get('profile'))
+		if None is not junction:
+			report['anchor_junction'] = junction
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`PreflightChecker.check()`
 	def __run_checks(self, report: dict) -> None:
 		selectors = dfh_validate_profile_selector_args(chrome_profile=self.__spec.get('chrome_profile'), profile_directory=self.__spec.get('profile_directory'), browser_context_id=self.__spec.get('browser_context_id'), allow_secondary_profile=self.__spec.get('allow_secondary_profile'), allow_target_mutation=self.__spec.get('allow_target_mutation'))
 		session = dfh_session(self.__spec, self.__config)
 		report['surface'] = session['surface']
+		PreflightChecker.__restore_anchor(session, report)
 		endpoint, active_ws_path, used_active_port, version, targets, browser_ws = self.__discover(session, self.__http_get or dfh_http_json)
 		call = dfh_transport(self.__config, self.__cdp_call)
 		report.update(endpoint=endpoint, browser={'product': version.get('Browser'), 'websocket_url': browser_ws}, inventory=[{key: item.get(key) for key in ('id', 'type', 'url', 'title')} for item in targets if isinstance(item, dict)])
@@ -316,6 +327,7 @@ class PreflightChecker:
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__refresh_owned()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.create_target()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
+	# @used-by :meth:`test_anchor_junction_diagnostics.AnchorJunctionDiagnosticsTests.__preflight()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_02_non_circular_anchor_bootstrap_and_explicit_profile_resolution()`
