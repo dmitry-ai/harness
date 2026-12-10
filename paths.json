@@ -175,6 +175,13 @@
     "${DF_CLIENTS}smokeday.com/m/2026-10-26": "${DF_CLIENTS}smokeday.com",
     "${DF_CLIENTS}smokeday.com/m/2026-10-26/code": "${DF_CLIENTS}smokeday.com",
     "${DF_CLIENTS}smokeday.com/m/2026-10-26/code/_my": "${DF_CLIENTS}smokeday.com",
+    "${DF_CLIENTS}innomuebles.com/m/2020-11-18": "${DF_CLIENTS}innomuebles.com",
+    "${DF_CLIENTS}innomuebles.com/m/2020-11-18/code": "${DF_CLIENTS}innomuebles.com",
+    "${DF_CLIENTS}innomuebles.com/m2/2025-09-03": "${DF_CLIENTS}innomuebles.com",
+    "${DF_CLIENTS}innomuebles.com/m2/2025-09-03/code": "${DF_CLIENTS}innomuebles.com",
+    "${DF_CLIENTS}innomuebles.com/m2/2025-09-03/code/_my": "${DF_CLIENTS}innomuebles.com",
+    "${DF_CLIENTS}innomuebles.com/s/209.87.158.12": "${DF_CLIENTS}innomuebles.com",
+    "${DF_CLIENTS}innomuebles.com/s/209.87.158.12/code": "${DF_CLIENTS}innomuebles.com",
     "${DF_GIT_CODE_ROOT}/5.9.188.84": "${DF_SERVERS_ROOT}"
   },
   "platform_layouts": {
@@ -241,6 +248,7 @@
       "${ANTIGRAVITY_ADDONS_ROOT}",
       "${CHATGPT_ADDONS_ROOT}",
       "${DF_CLIENTS}smokeday.com",
+      "${DF_CLIENTS}innomuebles.com",
       "${DF_SERVERS_ROOT}"
     ],
     "discovery_globs": [

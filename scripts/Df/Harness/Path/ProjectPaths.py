@@ -388,6 +388,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.journal_core.dfh_journal_pair_names()`
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__discover_overlays()`
 	# @used-by :meth:`ProjectPaths.to_dict()`
+	# @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.test_innomuebles_v2_root_discovery_relocations_and_repos()`
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_v1_journal_only_upgrade_preserves_v1_project_layout_and_historical_receipts()`
@@ -532,6 +533,7 @@ class ProjectPaths:
 	# @used-by :meth:`test_df_dotpy_bootstrap.DfDotPyBootstrapTests.test_df_bootstrap_loads_dotpy_packages_and_sibling_modules()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_in_process_cache_shares_single_disk_read_across_pre_tool_gates()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`
+	# @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.test_innomuebles_v2_root_discovery_relocations_and_repos()`
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
@@ -717,6 +719,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_hook_trace_cache_and_watchdog`
 	# @used-by :mod:`test_hook_unification`
 	# @used-by :mod:`test_incomplete_scope_regression_matrix`
+	# @used-by :mod:`test_innomuebles_paths`
 	# @used-by :mod:`test_intake_doc4_and_question_recovery`
 	# @used-by :mod:`test_issue44`
 	# @used-by :mod:`test_issue45_to_48`
