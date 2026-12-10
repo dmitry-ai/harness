@@ -37,6 +37,7 @@ class GuardedCdp:
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.__guard()`
 	# @used-by :meth:`test_secondary_profile_read.SecondaryProfileReadTests.__guard()`
+	# @used-by :meth:`test_tab_chain_completion.TabChainCompletionTests.__guard()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.guard()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
 	def __init__(self, root, spec, *, config=None, http_get=None, cdp_call=None):
@@ -54,8 +55,7 @@ class GuardedCdp:
 		self.__cdp_override = cdp_call
 		self.call_native = dfh_transport(self.config, cdp_call)
 		self.__owned = {}
-	# @used-by :meth:`GuardedCdp.__create_target_id()`
-	# @used-by :meth:`GuardedCdp.__fallback_create_tab()`
+	# @used-by :meth:`GuardedCdp.create_tab_chain()`
 	def __broker_create_tab(self, cdp_sess, anchor_target_id, verified_ctx, url, endpoint):
 		return TabCreator(cdp_sess, self.get, anchor_target_id, verified_ctx, url, endpoint).create()
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
@@ -109,10 +109,11 @@ class GuardedCdp:
 		except RuntimeError as exc:
 			if not eff_ctx:
 				raise
-			if not anchor_tid or (not background and (not hidden)):
+			if not background and (not hidden):
 				raise PermissionError('Cannot create tab in target profile while another Chrome profile is focused without M-2A anchor extension in Default') from exc
+			# 2026-12-10 "Route every authenticated tab creation through the fallback chain": https://github.com/dmitry-ai/harness/issues/669
 			with CdpSession(browser_ws, self.config, cdp_call=self.__cdp_override) as mux:
-				identifier, ext_tab_id = self.__broker_create_tab(mux, anchor_tid, eff_ctx, url, report['endpoint'])
+				identifier, ext_tab_id, _ = self.create_tab_chain(mux, eff_ctx, False is tp.get('secondary_profile'), anchor_tid, url, report['endpoint'], exc)
 		if not isinstance(identifier, str) or not identifier or identifier == report['target'].get('id'):
 			raise RuntimeError('Browser did not return a distinct created target ID; no ownership is assigned')
 		return (identifier, ext_tab_id)
@@ -120,15 +121,8 @@ class GuardedCdp:
 	# @used-by :meth:`GuardedCdp.__create_auth_target()`
 	def __fallback_create_tab(self, mux, report: dict, url: str, exc: RuntimeError) -> tuple[str, object, str]:
 		tp = report.get('target_profile') or {}
-		eff_ctx, in_default = (tp.get('browser_context_id'), False is tp.get('secondary_profile'))
-		anchor_tid = report['profile'].get('anchor_target_id') if in_default else None
-		if not in_default:
-			raise PermissionError('Target profile cannot create a tab while another Chrome profile window is focused without M-2A anchor extension in Default') from exc
-		self.__restore_anchor_path()
-		handlers = [('default_opener_tab', lambda: OpenerTabCreator(mux, self.get, eff_ctx, url, report['endpoint']).create())]
-		if anchor_tid:
-			handlers.insert(0, ('m2a_extension_background_tab', lambda: self.__broker_create_tab(mux, anchor_tid, eff_ctx, url, report['endpoint'])))
-		return self.__run_tab_chain(handlers)	# @used-by :meth:`GuardedCdp.__poll_target()`
+		in_default = False is tp.get('secondary_profile')
+		return self.create_tab_chain(mux, tp.get('browser_context_id'), in_default, report['profile'].get('anchor_target_id') if in_default else None, url, report['endpoint'], exc)
 	# @used-by :meth:`GuardedCdp.__poll_target()`
 	def __fallback_ws(self, endpoint: str, target_id: str) -> str | None:
 		cur_list = self.get(endpoint + '/json/list')
@@ -170,17 +164,12 @@ class GuardedCdp:
 				after = PreflightChecker(self.spec, config=self.config, http_get=self.get, cdp_call=self.__cdp_override).check()
 				if after['valid']:
 					owned['url'] = after['target']['url']
-	# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
-	# @used-by :meth:`GuardedCdp.__fallback_create_tab()`
+	# 2026-12-10 "Route every authenticated tab creation through the fallback chain": https://github.com/dmitry-ai/harness/issues/669
+	# @used-by :meth:`GuardedCdp.create_tab_chain()`
 	def __restore_anchor_path(self) -> None:
-		junction = AnchorExtensionJunction.from_profile(self.session.get('profile'))
-		if None is not junction:
-			try:
-				junction.ensure()
-			except OSError:
-				pass
+		AnchorExtensionJunction.restore(self.session.get('profile'))
 	# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
-	# @used-by :meth:`GuardedCdp.__fallback_create_tab()`
+	# @used-by :meth:`GuardedCdp.create_tab_chain()`
 	@staticmethod
 	def __run_tab_chain(handlers: list) -> tuple[str, object, str]:
 		r, first = (None, None)
@@ -283,6 +272,18 @@ class GuardedCdp:
 			id_ref, id_hash = dfh_save_cdp_identity(self.root, {'schema_version': 1, 'observed_at': datetime.now(timezone.utc).isoformat(timespec='microseconds'), 'session_id': self.spec['session_id'], 'endpoint': endpoint, 'browser': report['browser']['product'], 'browser_websocket': browser_ws, 'target_id': target_id, 'target_mode': target_mode, 'closed_after_capture': closed, 'profile': report['profile'], 'target_profile': report.get('target_profile')})
 			r = {'url': data.get('url') or url, 'html': data['html'], 'title': data.get('title') or '', 'target_id': target_id, 'target_mode': target_mode, 'closed_after_capture': closed, 'cdp_identity': id_ref, 'cdp_identity_sha256': id_hash, 'endpoint': endpoint, 'target_profile': report.get('target_profile')}
 		return r
+	# 2026-12-10 "Route every authenticated tab creation through the fallback chain": https://github.com/dmitry-ai/harness/issues/669
+	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__create_temp_tab()`
+	# @used-by :meth:`GuardedCdp.__create_target_id()`
+	# @used-by :meth:`GuardedCdp.__fallback_create_tab()`
+	def create_tab_chain(self, mux, verified_ctx, in_default: bool, anchor_tid, url: str, endpoint: str, exc: RuntimeError) -> tuple[str, object, str]:
+		if not in_default:
+			raise PermissionError('Target profile cannot create a tab while another Chrome profile window is focused without M-2A anchor extension in Default') from exc
+		self.__restore_anchor_path()
+		handlers = [('default_opener_tab', lambda: OpenerTabCreator(mux, self.get, verified_ctx, url, endpoint).create())]
+		if anchor_tid:
+			handlers.insert(0, ('m2a_extension_background_tab', lambda: self.__broker_create_tab(mux, anchor_tid, verified_ctx, url, endpoint)))
+		return self.__run_tab_chain(handlers)
 	# 2026-12-05 "Implement read-only access to secondary-profile tabs with Default-only creation": https://github.com/dmitry-ai/harness/issues/539
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`

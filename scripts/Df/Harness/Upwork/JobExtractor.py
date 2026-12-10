@@ -23,6 +23,7 @@ class JobExtractor:
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_extract_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_job_extractor_full_flow()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_04_upwork_job_extractor_explicit_profile_and_post_creation_guard()`
+	# @used-by :meth:`test_tab_chain_completion.TabChainCompletionTests.test_03_upwork_temp_tab_uses_the_opener_chain_and_is_closed()`
 	def __init__(self, url_or_id: str, cdp_port: int | None=9222, fetch_related: bool=True, attachments_dir=None, tab_id: str | None=None, *, session_id: str | None=None, chrome_profile: str | None=None, profile_directory: str | None=None, browser_context_id: str | None=None, config: dict | None=None, http_get=None, cdp_call=None) -> None:
 		sel = dfh_validate_profile_selector_args(chrome_profile=chrome_profile, profile_directory=profile_directory, browser_context_id=browser_context_id)
 		self.__url_or_id = url_or_id
@@ -58,9 +59,9 @@ class JobExtractor:
 		related, failures = self.__fetch_related_jobs(mux, page_sid, job_id, details) if self.__fetch_related else ({}, [])
 		assets, asset_failures = self.__download_assets(mux, page_sid, job)
 		return (details, related, failures, assets, asset_failures)
-	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# 2026-12-10 "Route every authenticated tab creation through the fallback chain": https://github.com/dmitry-ai/harness/issues/669
 	# @used-by :meth:`JobExtractor.__resolve_target()`
-	def __create_temp_tab(self, guard, mux, anchor_tid, verified_ctx, target_url: str, endpoint: str) -> tuple[str, str | None]:
+	def __create_temp_tab(self, guard, mux, in_default: bool, anchor_tid, verified_ctx, target_url: str, endpoint: str) -> tuple[str, str | None]:
 		params = {'url': target_url, 'background': True, 'hidden': True}
 		if verified_ctx:
 			params['browserContextId'] = verified_ctx
@@ -69,9 +70,9 @@ class JobExtractor:
 			res = mux.send('Target.createTarget', params)
 			target_id = res.get('targetId') if isinstance(res, dict) else None
 		except RuntimeError as exc:
-			if not verified_ctx or not anchor_tid:
-				raise PermissionError('No open Upwork job tab in target profile and cannot open background tab while another Chrome profile is focused without M-2A extension in Default') from exc
-			target_id, ext_tab_id = guard._broker_create_tab(mux, anchor_tid, verified_ctx, target_url, endpoint)
+			if not verified_ctx:
+				raise PermissionError('No open Upwork job tab in target profile and no verified browser context to open a background tab in') from exc
+			target_id, ext_tab_id, _ = guard.create_tab_chain(mux, verified_ctx, in_default, anchor_tid, target_url, endpoint, exc)
 		if not isinstance(target_id, str) or not target_id:
 			raise RuntimeError('Failed to open temporary Upwork tab in verified Chrome profile')
 		return (target_id, ext_tab_id)
@@ -117,7 +118,7 @@ class JobExtractor:
 			time.sleep(0.35)
 		return page
 	# @used-by :meth:`JobExtractor.__run_captured_session()`
-	def __resolve_target(self, guard, mux, raw_tabs: list, verified_ctx, anchor_tid, job_id: str, endpoint: str):
+	def __resolve_target(self, guard, mux, raw_tabs: list, verified_ctx, allow_m2a: bool, anchor_tid, job_id: str, endpoint: str):
 		from agent_tools.text_browser import _checked_ws, _query_target_infos
 		infos = _query_target_infos(mux, raw_tabs)
 		ctx_by_id = {(ti.get('targetId') or ti.get('id')): ti.get('browserContextId') for ti in infos if isinstance(ti, dict)}
@@ -132,7 +133,7 @@ class JobExtractor:
 		except ValueError:
 			if self.__tab_id:
 				raise
-			tid, ext_tid = self.__create_temp_tab(guard, mux, anchor_tid, verified_ctx, target_url, endpoint)
+			tid, ext_tid = self.__create_temp_tab(guard, mux, allow_m2a, anchor_tid, verified_ctx, target_url, endpoint)
 			r = (tid, target_url, True, ext_tid, None)
 		return r
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
@@ -153,7 +154,7 @@ class JobExtractor:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :meth:`JobExtractor.__run_mux()`
 	def __run_captured_session(self, guard, mux, raw_tabs: list, eff_ctx: str | None, allow_m2a: bool, anchor_tid: str | None, job_id: str, endpoint: str):
-		target_id, target_url, created_temp, ext_tab_id, fb_ws = self.__resolve_target(guard, mux, raw_tabs, eff_ctx, anchor_tid, job_id, endpoint)
+		target_id, target_url, created_temp, ext_tab_id, fb_ws = self.__resolve_target(guard, mux, raw_tabs, eff_ctx, allow_m2a, anchor_tid, job_id, endpoint)
 		try:
 			if created_temp and eff_ctx:
 				JobExtractor.__verify_created_temp_context(mux, target_id, eff_ctx)
@@ -210,6 +211,7 @@ class JobExtractor:
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_extract_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_job_extractor_full_flow()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_04_upwork_job_extractor_explicit_profile_and_post_creation_guard()`
+	# @used-by :meth:`test_tab_chain_completion.TabChainCompletionTests.test_03_upwork_temp_tab_uses_the_opener_chain_and_is_closed()`
 	def extract(self) -> dict:
 		from agent_tools.text_browser import GuardedCDP, preflight
 		job_id = JobUrlParser.normalize_job_id(self.__url_or_id)
