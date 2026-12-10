@@ -390,6 +390,7 @@ class ProjectPaths:
 	# @used-by :meth:`ProjectPaths.to_dict()`
 	# @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.test_innomuebles_v2_root_discovery_relocations_and_repos()`
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
+	# @used-by :meth:`test_ngp_paths.NgpPathsTests.test_ngp_v2_root_discovery_relocations_and_repos()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_v1_journal_only_upgrade_preserves_v1_project_layout_and_historical_receipts()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
@@ -535,6 +536,7 @@ class ProjectPaths:
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`
 	# @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.test_innomuebles_v2_root_discovery_relocations_and_repos()`
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
+	# @used-by :meth:`test_ngp_paths.NgpPathsTests.test_ngp_v2_root_discovery_relocations_and_repos()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_transitive_escapes_literal_dollar_in_env_and_relative_slot_anchoring()`
@@ -755,6 +757,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_native_review_binding_m4`
 	# @used-by :mod:`test_nested_workspace_canary_spec`
 	# @used-by :mod:`test_nested_workspace_tracking`
+	# @used-by :mod:`test_ngp_paths`
 	# @used-by :mod:`test_noncode_audit_false_positives`
 	# @used-by :mod:`test_observability_diagnostics`
 	# @used-by :mod:`test_open_child_deferral_gate`
