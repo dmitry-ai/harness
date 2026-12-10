@@ -9,11 +9,18 @@ from Df.Harness.Arch.MarkdownArchProposalSpecification import MarkdownArchPropos
 from Df.Harness.Arch.StructureVisitor import StructureVisitor
 # 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 from Df.Harness.Issue.RepoLocator import V2_CODE_RELS
+# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
 from Df.Harness.lib.markdown import FILE_URI_RE, dfh_decode_file_uri, dfh_extract_markdown_section_list
 from agent_tools.tdd.classifier import classify_code_path
+# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+_M_TOKEN = r'(?:\*\*|__)?(?:(?:\u0441\u043f\u043e\u0441\u043e\u0431|\u043c\u0435\u0442\u043e\u0434|method)\s+)?M-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])'
 _WS_CODE_PFX = '|'.join((re.escape(f'{p}/') for p in ('code', *V2_CODE_RELS)))
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class TriggerClassifier:
+	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+	M_LINE_RE = re.compile(rf'(?im)^(?:#{{1,6}}\s+{_M_TOKEN}|(?:\s*(?:[-*+]|\d+[.)])\s+)?{_M_TOKEN}(?:\*\*|__)?(?:\s*[:.\u2014\u2013]|\s+-\s+))')
+	M_TITLE_RE = re.compile(rf'(?i)^{_M_TOKEN}')
 	REGISTRY_PATH_HINTS = (
 		'gates/__init__.py',
 		'gates/answer_checks.py',
@@ -25,14 +32,11 @@ class TriggerClassifier:
 	)
 	__ARCH_HEADING_RE = re.compile(r'(?im)^#{1,4}\s+[^\n]*(?:\barchitecture\b|\btarget\s+architecture\b|\bsystem\s+design\b|\b\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440|\b\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0441\u0445\u0435\u043c\u0430)')
 	__DESIGN_VERB_RE = re.compile(r'(?i)\b(?:create|implement|introduce|refactor|redesign|decompose|build|architect|\u0441\u043e\u0437\u0434\u0430\u0442\u044c|\u0440\u0435\u0430\u043b\u0438\u0437\u043e\u0432\u0430\u0442\u044c|\u0432\u043d\u0435\u0434\u0440\u0438\u0442\u044c|\u043f\u0435\u0440\u0435\u043f\u0440\u043e\u0435\u043a\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c)\b')
-	__FENCE_RE = re.compile(r'```[\s\S]*?```')
 	__GENERIC_CLASS_RE = re.compile(r'\b(?:class|interface|protocol|trait|struct)\s+([A-Za-z_][A-Za-z0-9_]*)')
 	__GENERIC_FUNC_RE = re.compile(r'\b(?:function|def|func)\s+([A-Za-z_][A-Za-z0-9_]*)')
 	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	__ATX_LINE_RE = re.compile(r'^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*$')
-	__M_HEADING_RE = re.compile(r'(?im)^(?:#{1,6}\s+(?:\*\*|__)?M-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])|(?:\s*(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)?M-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])(?:\*\*|__)?(?:\s*[:.\u2014\u2013]|\s+-\s+))')
-	__M_TITLE_RE = re.compile(r'(?i)^(?:\*\*|__)?M-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])')
 	__MIN_NEW_MODULE_SLOC = 10
 	__MIN_SLOC_DELTA = 30
 	__STRUCT_TOKEN_PATS = (
@@ -218,7 +222,7 @@ class TriggerClassifier:
 		for line in (prose or '').splitlines():
 			m_hd = cls.__ATX_LINE_RE.match(line)
 			lvl = len(m_hd.group(1)) if None is not m_hd else 0
-			is_m = bool(cls.__M_TITLE_RE.match(HeadingNumberingSpecification.strip_heading_prefix(m_hd.group(2))[1])) if None is not m_hd else bool(cls.__M_HEADING_RE.search(line))
+			is_m = bool(cls.M_TITLE_RE.match(HeadingNumberingSpecification.strip_heading_prefix(m_hd.group(2))[1])) if None is not m_hd else bool(cls.M_LINE_RE.search(line))
 			if 1 <= active_lvl <= 6 and 0 == lvl:
 				sections[-1].append(line)
 			elif is_m:
@@ -294,6 +298,11 @@ class TriggerClassifier:
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r2_f1_f2_f3_f4_op_nouns_bridges_bold_m_uri_and_list_m11()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r3_f1_f2_f3_f4_newline_overlap_emphasis_and_update_verbs()`
+	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_02_mixed_turn_triage_only_with_slots_5_or_6_emits_conflict_and_still_triggers()`
+	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_03_trigger_classifier_detects_localized_m_heading_prefixes()`
+	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_05_localized_m_and_h4_solution_headings_preserve_triage_boundary()`
+	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_07_compound_h3_list_m_proposals_and_tilde_fence_roundtrip_parity()`
+	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_08_trailing_blank_lines_and_commonmark_tilde_four_backtick_fences()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02a_mixed_turn_and_builders_enforce_fatigue_and_skip_arch_receipts()`
 	@staticmethod
 	def classify_markdown(text: str, *, is_issue: bool=False, is_parent_issue: bool=False, workspace_root: Path | None=None) -> dict:
@@ -326,8 +335,10 @@ class TriggerClassifier:
 			r = {'classes': set(TriggerClassifier.__GENERIC_CLASS_RE.findall(txt)), 'interfaces': set(), 'functions': set(TriggerClassifier.__GENERIC_FUNC_RE.findall(txt)), 'imports': set(), 'cross_imports': set(), 'sloc': TriggerClassifier.__count_sloc(txt)}
 		return r
 	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
+	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__matches_unit_pred()`
 	# @used-by :meth:`TriggerClassifier.classify_markdown()`
 	@staticmethod
 	def normalize_markdown_prose(text: str, workspace_root: Path | None=None) -> str:
-		return TriggerClassifier.__strip_external_uris(TriggerClassifier.__FENCE_RE.sub('', text or ''), workspace_root)
+		unmasked = '\n'.join(('' if fenced else raw for _, raw, fenced in dfh_mask_fenced_lines(text or '')))
+		return TriggerClassifier.__strip_external_uris(unmasked, workspace_root)

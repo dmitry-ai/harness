@@ -175,6 +175,7 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__has_proposal_markers()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__is_atomic_unit()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__is_m_heading()`
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__is_proposal_heading()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__next_origin()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__record_ancestor_slice()`
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__finalize_selection()`
@@ -182,9 +183,11 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__step_md_unit()`
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__update_fence()`
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__update_heading_stack()`
+	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__extract_json_fences()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__find_h2_block_end()`
-	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__is_pure_triage_h2_block()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__strip_lines()`
+	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.has_solution_or_plan_body()`
+	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_solution_or_plan_heading()`
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__extract_m_sections()`
 	# @used-by :meth:`Df.Harness.Arch.VerdictDecoder.VerdictDecoder.strip_fence_if_present()`
 	# @used-by :meth:`Df.Harness.Codec.PathUriCodec.PathUriCodec.normalize_host_path()`

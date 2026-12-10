@@ -75,6 +75,12 @@ class MixedTurnProblemSchema:
 			method_bodies.append(slots[5][1])
 		sections = {dst: slots[src] for src, dst in ((1, 0), (2, 1), (3, 2), (5, 4)) if src in slots}
 		return {'index': idx, 'header': pnode.title, 'sections': sections, 'slots': slots, 'desc_node': desc_node, 'is_mixed': True, 'is_triage_only': is_triage}
+	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+	# @used-by :meth:`MixedTurnProblemSchema.__required_slots()`
+	@staticmethod
+	def __has_solution_descendant(pnode: HeadingNode) -> bool:
+		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
+		return TriageIssuePolicy.has_solution_or_plan_body(pnode.full_body)
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`MixedTurnProblemSchema.extract_node_map()`
 	def __index_problem_node(self, idx: int, pnode: HeadingNode, errs: list[str], state: dict) -> None:
@@ -91,20 +97,29 @@ class MixedTurnProblemSchema:
 			if 3 == sub.level and 5 == self.__classify_slot(sub.title, parent_nums=pnums):
 				state['containers'].add(id(sub))
 				state['sol_containers'].add(id(sub))
-	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-	# @used-by :meth:`MixedTurnProblemSchema.__extract_problem()`
-	def __required_slots(self, idx: int, pnode: HeadingNode, slots: dict[int, tuple[str, str]], errs: list[str], *, check_fatigue: bool=True) -> tuple[range, bool]:
-		is_decl = False
+	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+	# @used-by :meth:`MixedTurnProblemSchema.__required_slots()`
+	@staticmethod
+	def __is_triage_declared(slots: dict[int, tuple[str, str]]) -> bool:
+		r = False
 		if 1 in slots and 'triage_only' in slots[1][1].lower():
 			from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
-			is_decl = TriageIssuePolicy.is_triage_only_text(slots[1][1])
-		if is_decl and check_fatigue and (not self.__allow_triage_only):
+			r = TriageIssuePolicy.is_triage_only_text(slots[1][1])
+		return r
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+	# @used-by :meth:`MixedTurnProblemSchema.__extract_problem()`
+	def __required_slots(self, idx: int, pnode: HeadingNode, slots: dict[int, tuple[str, str]], errs: list[str], *, check_fatigue: bool=True) -> tuple[range, bool]:
+		if not self.__is_triage_declared(slots):
+			r = (range(1, 7), False)
+		elif check_fatigue and (not self.__allow_triage_only):
 			errs.append(f'[Problem #{idx}] DOC-5 / TRIAGE_ONLY_NOT_FATIGUED: Mixed-turn problem "{pnode.title}" declares "Mode": "triage_only", which is permitted only on fatigued or compacted turns (compaction occurred or tool_step_count >= 80)')
 			r = (range(1, 7), False)
-		elif is_decl:
-			r = (range(1, 5), 5 not in slots and 6 not in slots)
-		else:
+		elif 5 in slots or 6 in slots or self.__has_solution_descendant(pnode):
+			errs.append(f'[Problem #{idx}] DOC-5 / TRIAGE_ONLY_CONFLICT: Mixed-turn problem "{pnode.title}" declares "Mode": "triage_only" but also contains solution, architecture, or plan subsections; remove Mode or omit solution/plan content')
 			r = (range(1, 7), False)
+		else:
+			r = (range(1, 5), True)
 		return r
 	# @used-by :meth:`MixedTurnProblemSchema.__extract_problem()`
 	@staticmethod

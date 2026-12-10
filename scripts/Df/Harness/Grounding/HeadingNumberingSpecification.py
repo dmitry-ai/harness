@@ -232,8 +232,8 @@ class HeadingNumberingSpecification:
 		pat = re.compile(title_pat, re.I) if isinstance(title_pat, str) else title_pat
 		nodes = HeadingTreeParser.iter_all(HeadingTreeParser(text or '').parse())
 		return any((n.level <= max_level and bool(pat.match(cls.strip_heading_prefix(n.title)[1])) for n in nodes))
-	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__has_proposal_markers()`
-	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__is_sol_or_plan_heading()`
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__is_proposal_heading()`
+	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_solution_or_plan_heading()`
 	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.__classify_slot()`
 	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.__collect_problem_slots()`
 	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.__index_problem_node()`

@@ -14,6 +14,8 @@ from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
 from Df.Harness.Grounding.MixedTurnProblemSchema import MixedTurnProblemSchema
 from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
 from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
+# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
 import hashlib
 import json
 import re
@@ -23,7 +25,8 @@ _EMPTY_SHA = hashlib.sha256(b'').hexdigest()
 # 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 _ISSUE_URL_RE = re.compile(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/\d+\b', re.I)
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
-_M_TITLE_RE = re.compile(r'(?i)^(?:\*\*|__)?M-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])')
+# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+_M_TITLE_RE = TriggerClassifier.M_TITLE_RE
 _OPT_TITLE_RE = re.compile(r'(?i)^(?:\*\*|__)?Option\s+[A-Z0-9]+\b')
 _PROP_TEXT_RE = re.compile(r'(?i)(?:paradigm\s+matrix|target\s+architecture|proposed\s+architecture|\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430)')
 class ResponseUnitDigestSpecification:
@@ -95,19 +98,18 @@ class ResponseUnitDigestSpecification:
 					ResponseUnitDigestSpecification.__append_unit(leaf_units, unit_details, tree_ctx['ctx_by_id'].get(id(node), _EMPTY_SHA), u_text, heading=node.raw_line.strip(), origin=cur_origin)
 		return r
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
 	# @used-by :meth:`ResponseUnitDigestSpecification.__append_unit()`
 	@staticmethod
 	def __has_proposal_markers(u_text: str) -> bool:
 		r = False
-		for ln in (u_text or '').splitlines():
+		for _, ln, fenced in dfh_mask_fenced_lines(u_text or ''):
+			if fenced:
+				continue
 			m = _ATX_HEAD_RE.match(ln)
-			if None is not m:
-				tok = HeadingNumberingSpecification.parse_heading_token(m.group(2))
-				rest = tok['rest'] if None is not tok else m.group(2).strip()
-				is_slot = None is not tok and 'arabic' == tok['family'] and len(tok['nums']) in (2, 3) and tok['nums'][-1] in (5, 6)
-				if is_slot or _M_TITLE_RE.match(rest) or _OPT_TITLE_RE.match(rest) or _PROP_TEXT_RE.search(m.group(2)):
-					r = True
-					break
+			if ResponseUnitDigestSpecification.__is_proposal_heading(m.group(2)) if None is not m else bool(TriggerClassifier.M_LINE_RE.match(ln)):
+				r = True
+				break
 		return r
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
@@ -116,6 +118,14 @@ class ResponseUnitDigestSpecification:
 	def __is_m_heading(raw_heading: str) -> bool:
 		m = _ATX_HEAD_RE.match(raw_heading or '')
 		return None is not m and bool(_M_TITLE_RE.match(HeadingNumberingSpecification.strip_heading_prefix(m.group(2))[1]))
+	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+	# @used-by :meth:`ResponseUnitDigestSpecification.__has_proposal_markers()`
+	@staticmethod
+	def __is_proposal_heading(raw_title: str) -> bool:
+		tok = HeadingNumberingSpecification.parse_heading_token(raw_title)
+		rest = tok['rest'] if None is not tok else raw_title.strip()
+		is_slot = None is not tok and 'arabic' == tok['family'] and len(tok['nums']) in (2, 3) and tok['nums'][-1] in (5, 6)
+		return is_slot or bool(_M_TITLE_RE.match(rest) or _OPT_TITLE_RE.match(rest) or _PROP_TEXT_RE.search(raw_title))
 	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 	# @used-by :meth:`ResponseUnitDigestSpecification.__collect_tree()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.__record_ancestor_slice()`
@@ -246,6 +256,9 @@ class ResponseUnitDigestSpecification:
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_genuine_arch_proposals_stay_significant_and_cached_across_prose_edits()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r2_f1_f2_f3_f4_op_nouns_bridges_bold_m_uri_and_list_m11()`
+	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_05_localized_m_and_h4_solution_headings_preserve_triage_boundary()`
+	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_07_compound_h3_list_m_proposals_and_tilde_fence_roundtrip_parity()`
+	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_08_trailing_blank_lines_and_commonmark_tilde_four_backtick_fences()`
 	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_legacy_flat_doc5_and_non_chimera_lazy_package_extraction()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02a_mixed_turn_and_builders_enforce_fatigue_and_skip_arch_receipts()`
 	@staticmethod

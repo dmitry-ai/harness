@@ -163,6 +163,7 @@ class ReadOnlyTurnSpecification:
 	def is_readonly_turn(cls, root: Path | str | None, turn: Mapping[str, Any] | None=None, turn_state: Mapping[str, Any] | None=None, *, turn_key: str | None=None) -> bool:
 		return cls.has_verified_turn_provenance(turn, turn_state, turn_key=turn_key) and (not cls.has_production_code_edit(root, turn, turn_state, turn_key=turn_key))
 	# @used-by :meth:`ReadOnlyTurnSpecification.workspace_issue_allowances()`
+	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_01_readonly_workspace_with_nonempty_cid_and_multiple_open_turns()`
 	@classmethod
 	def is_zero_code_writes_for_workspace(cls, root: Path | str | None, *, conversation_id: str | None=None, env: Mapping[str, str] | None=None) -> bool:
 		tdir = cls.__turns_dir_for_root(root)
@@ -175,7 +176,8 @@ class ReadOnlyTurnSpecification:
 				eff_env = dict(os.environ) if None is env else dict(env)
 				plat, env_cid, _ = Builders.detect_env_platform(eff_env)
 				raw_cid = str(conversation_id or env_cid or '').strip()
-				cid = TurnScopeResolver.resolve_primary_cid(raw_cid, eff_env) if raw_cid else ''
+				# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+				cid = TurnScopeResolver.resolve_primary_cid(plat or '', raw_cid, env=eff_env) if raw_cid else ''
 				targets, _, _ = TurnScopeResolver(open_files, plat or '', cid or raw_cid, env=eff_env).select()
 				if 1 == len(targets):
 					tdata = cls.__read_json_dict(targets[0])

@@ -120,6 +120,12 @@ def dfh_markdown_table_issues(text: str) -> list[str]:
 # @used-by :func:`dfh_find_markdown_table_lines()`
 # @used-by :func:`dfh_parse_explicit_items()`
 # @used-by :func:`dfh_parse_section_items()`
+# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__has_proposal_markers()`
+# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__extract_json_fences()`
+# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__strip_fenced()`
+# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__strip_lines()`
+# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.has_solution_or_plan_body()`
+# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.normalize_markdown_prose()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__strip_fenced()`
 # @used-by :meth:`Df.Harness.Grounding.ContinuationBlockerSpecification.ContinuationBlockerSpecification.active_blocker_text()`
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__requests_invoke_df_analysis()`
