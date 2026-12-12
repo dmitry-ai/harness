@@ -120,6 +120,7 @@ def dfh_answer_groups(directory: str | Path, *, request_ids: Any=None) -> list[d
 			groups.append(group)
 	return groups
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_finalize_conflict_turn()`
+# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prepared_rids_committed()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_terminal_conflict_reservations()`
 # @used-by :func:`Df.Harness.lib.journal_reservations._valid_candidate_steps()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps()`

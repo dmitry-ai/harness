@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 from Df.Core.lib.json_io import df_json_dict_load
@@ -7,7 +8,7 @@ from Df.Core.lib.json_io import df_json_dict_load
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
 # 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
 from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES as _TURN_AUX_SUFFIXES
-from Df.Harness.lib.journal_core import TURN_RESERVATIONS_FILE, dfh_state_dir
+from Df.Harness.lib.journal_core import TURN_RESERVATIONS_FILE, dfh_resolve_journal_dir, dfh_state_dir
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 from Df.Harness.lib.journal_records import dfh_completed_request_group_index, dfh_get_existing_step_ids, dfh_step_errors
 from Df.Harness.lib.journal_reservations import dfh_is_released_conflict, dfh_iter_turn_reservations, dfh_mark_conflict_reservation_released, dfh_release_turn_steps
@@ -235,6 +236,18 @@ def dfh_missing_contiguous_steps(jdir: Path, ids: set[int]) -> list[int]:
 def dfh_orphaned_reservation_issues(jdir: Path, *, project_root: Path | None=None, conversation_ids: set[str] | None=None, require_empty_for_cids: bool=False) -> list[str]:
 	from Df.Harness.Journal.IntegrityAuditor import IntegrityAuditor
 	return IntegrityAuditor(jdir, project_root=project_root, conversation_ids=conversation_ids, require_empty_for_cids=require_empty_for_cids).run()['orphaned']
+# 2026-12-12 "Retire superseded and unowned committed prepared turns from pending-sync": https://github.com/dmitry-ai/harness/issues/685
+# @used-by :func:`dfh_route_foreign_sync_error()`
+# @used-by :func:`dfh_route_foreign_sync_outcome()`
+def dfh_prepared_rids_committed(root: Path, st: Mapping[str, Any], journal_directory: Any, turn_key: str, *, require_other_turn: bool) -> bool:
+	rids = [req['id'] for req in (st.get('requests') or ()) if isinstance(req, Mapping) and req.get('id')]
+	if not rids:
+		r = False
+	else:
+		jdir = dfh_resolve_journal_dir(root, st.get('journal') or journal_directory)
+		committed = dfh_completed_request_group_index(jdir)
+		r = all((rid in committed and ((not require_other_turn) or committed[rid][0].get('turn') != f'native-{turn_key}') for rid in rids))
+	return r
 # @used-by :func:`Df.Harness.lib.journal_reservations._prune_other_request_overlaps()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_prune_turn_reservations_locked()`
 def dfh_prune_overlapping_reservations(reservations: dict[str, dict], turn_key: str | None, req_set: set[str], committed_steps: set[int]) -> bool:
@@ -279,6 +292,21 @@ def dfh_prune_terminal_conflict_reservations(root: Path, jdir: Path, *, folder_f
 # @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
 def dfh_resolve_ag_summary_db(st: dict[str, Any], cid: str) -> Path | None:
 	return LivenessProbe.resolve_ag_summary_db(st, cid)
+# 2026-12-12 "Retire superseded and unowned committed prepared turns from pending-sync": https://github.com/dmitry-ai/harness/issues/685
+# @used-by :func:`Df.Harness.lib.journal_sync_ops._try_sync_foreign_entry()`
+def dfh_route_foreign_sync_error(root: Path, turn_key: str, cid: str, st: Mapping[str, Any], journal_directory: Any, exc: Exception) -> dict[str, Any]:
+	unowned = 'prepared' == st.get('status') and None is st.get('delivery') and 'no user turns owned by this project' in str(exc) and dfh_prepared_rids_committed(root, st, journal_directory, turn_key, require_other_turn=False)
+	return {'conversation_id': cid, 'error': str(exc), 'reason': 'unowned_historical_committed' if unowned else 'sync_error', 'turn_key': turn_key}
+# 2026-12-12 "Retire superseded and unowned committed prepared turns from pending-sync": https://github.com/dmitry-ai/harness/issues/685
+# @used-by :func:`Df.Harness.lib.journal_sync_ops._try_sync_foreign_entry()`
+def dfh_route_foreign_sync_outcome(root: Path, turn_key: str, cid: str, st: Mapping[str, Any], journal_directory: Any, res: Any, *, adopt_conflict: bool=False) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+	turns = res.get('turns') or () if isinstance(res, Mapping) else ()
+	missing_tk = not any((isinstance(t, Mapping) and turn_key == t.get('turn_key') for t in turns))
+	if (not adopt_conflict) and 'prepared' == st.get('status') and None is st.get('delivery') and missing_tk and dfh_prepared_rids_committed(root, st, journal_directory, turn_key, require_other_turn=True):
+		r: tuple[dict[str, Any] | None, dict[str, Any] | None] = (None, {'conversation_id': cid, 'reason': 'superseded_prepared_committed', 'turn_key': turn_key})
+	else:
+		r = LivenessProbe.route_sync_outcome(turn_key, cid, st, res, adopt_conflict=adopt_conflict)
+	return r
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
 def dfh_sync_begin_turn_state(root: Path, value: dict, native: dict, turn: dict, native_reconciliation: dict | None, *, dir_fn: Any, recorded_fn: Any, reserve_fn: Any) -> None:
 	if 'open' == value.get('status') and (not recorded_fn(value)) and (not turn.get('completed')):

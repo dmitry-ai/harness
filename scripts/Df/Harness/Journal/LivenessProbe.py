@@ -24,7 +24,9 @@ class LivenessProbe:
 	STATE_RUNNING_LIVE = 'running_live'
 	STATE_SUMMARY_DB_UNAVAILABLE = 'summary_db_unavailable'
 	__ABANDONED_STATES = frozenset({STATE_IDLE_NO_COMPLETED, STATE_MISSING_OR_KILLED})
-	__ABANDONED_SKIP_REASONS = frozenset({STATE_IDLE_NO_COMPLETED, STATE_MISSING_OR_KILLED, 'idle_pending_uncompleted', 'idle_superseded_uncompleted'})
+	# 2026-12-12 "Retire superseded and unowned committed prepared turns from pending-sync": https://github.com/dmitry-ai/harness/issues/685
+	__PREPARED_ABANDON_REASONS = frozenset({'superseded_prepared_committed', 'unowned_historical_committed'})
+	__ABANDONED_SKIP_REASONS = frozenset({STATE_IDLE_NO_COMPLETED, STATE_MISSING_OR_KILLED, 'idle_pending_uncompleted', 'idle_superseded_uncompleted', 'superseded_prepared_committed', 'unowned_historical_committed'})
 	__PROTECTED_SKIP_REASONS = frozenset({'capped', 'conversation_not_idle', 'current_conversation', STATE_SUMMARY_DB_UNAVAILABLE, 'sync_error'})
 	# @used-by :func:`agent_tools.journal_integrity._reservation_orphan_reason()`
 	# @used-by :func:`agent_tools.journal_liveness.classify_reservation_entry()`
@@ -116,7 +118,8 @@ class LivenessProbe:
 			if tk in abandon_reasons or skip_reason not in cls.__ABANDONED_SKIP_REASONS:
 				continue
 			st = cls.__safe_load_turn(turns_dir, tk, read_fn)
-			if isinstance(st, dict) and 'open' == st.get('status') and 'antigravity' == dfh_platform_adapter_name(st.get('platform')):
+			allowed_st = ('open', 'prepared') if skip_reason in cls.__PREPARED_ABANDON_REASONS else ('open',)
+			if isinstance(st, dict) and st.get('status') in allowed_st and 'antigravity' == dfh_platform_adapter_name(st.get('platform')):
 				cid_low = str(st.get('conversation_id') or '').strip().lower()
 				if cid_low not in excl:
 					abandon_reasons[tk] = skip_reason
@@ -136,7 +139,8 @@ class LivenessProbe:
 		if fp.is_file():
 			with dfh_locked(turns_dir / f'turn-{tk}.lock'):
 				cur = cls.__safe_load_turn(turns_dir, tk, read_fn)
-				if isinstance(cur, dict) and 'open' == cur.get('status') and 'antigravity' == dfh_platform_adapter_name(cur.get('platform')):
+				allowed_st = ('open', 'prepared') if reason in cls.__PREPARED_ABANDON_REASONS else ('open',)
+				if isinstance(cur, dict) and cur.get('status') in allowed_st and 'antigravity' == dfh_platform_adapter_name(cur.get('platform')):
 					cur['status'] = 'abandoned'
 					cur['abandoned_at'] = datetime.now(timezone.utc).isoformat()
 					cur['abandoned_reason'] = reason
@@ -311,7 +315,7 @@ class LivenessProbe:
 				r = None
 		return r
 	# 2026-12-12 "Align LivenessProbe tail completion with TurnScanner and transition abandoned turns": https://github.com/dmitry-ai/harness/issues/684
-	# @used-by :func:`Df.Harness.lib.journal_sync_ops._try_sync_foreign_entry()`
+	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_route_foreign_sync_outcome()`
 	@classmethod
 	def route_sync_outcome(cls, turn_key: str, cid: str, st: Mapping[str, Any], res: Any, *, adopt_conflict: bool=False) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
 		r: tuple[dict[str, Any] | None, dict[str, Any] | None] = ({'conversation_id': cid, 'result': res, 'turn_key': turn_key}, None)

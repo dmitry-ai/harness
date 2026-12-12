@@ -19,6 +19,7 @@ for p in (SCRIPTS, TESTS):
 # @used-by :meth:`LivenessTailAndAbandonedTurnsTests.test_01_liveness_probe_rejects_intermediate_step15_with_trailing_error_and_tool_call_tail()`
 # @used-by :meth:`LivenessTailAndAbandonedTurnsTests.test_02_foreign_batch_routes_idle_pending_uncompleted_to_pruning_without_starving_later_completed()`
 # @used-by :meth:`LivenessTailAndAbandonedTurnsTests.test_03_open_turn_syncer_transitions_unreserved_and_reserved_abandoned_open_files_preserving_codex_and_prepared()`
+# @used-by :meth:`LivenessTailAndAbandonedTurnsTests.test_05_retires_superseded_and_unowned_committed_prepared_turns_from_pending_index()`
 def _seed_ag_trace(backend: Path, proj: Path, cid: str, *, req_steps: list[int], db_steps: list[tuple[int, int, int]], tx_rows: list[dict] | None, status: str='CASCADE_RUN_STATUS_IDLE', not_fully_idle: int=0, killed: int=0) -> None:
 	from test_stop_emergency_capture_and_foreign_sync import _wire
 	(backend / 'conversations').mkdir(parents=True, exist_ok=True)
@@ -160,5 +161,39 @@ class LivenessTailAndAbandonedTurnsTests(unittest.TestCase):
 			self.assertEqual('open', loaded['status'])
 			self.assertNotIn('abandoned_at', loaded)
 			self.assertNotIn('abandoned_reason', loaded)
+	# 2026-12-12 "Retire superseded and unowned committed prepared turns from pending-sync": https://github.com/dmitry-ai/harness/issues/685
+	# @used-by :mod:`unittest`
+	def test_05_retires_superseded_and_unowned_committed_prepared_turns_from_pending_index(self) -> None:
+		from Df.Harness.lib import journal_core as jcore, journal_sync_ops as jso
+		from test_journal_integrity import _write_step_pair, _write_turn_json
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			proj, backend = (base / 'proj', base / 'ag_be')
+			jdir, tdir = (proj / '\ua66e', proj / '\ua616/data/turns')
+			_write_step_pair(jdir, 1)
+			_write_step_pair(jdir, 2)
+			c_sup, c_unown, c_norm = (f'99999999-9999-4999-8999-99999999990{i}' for i in range(1, 4))
+			for cid in (c_sup, c_unown, c_norm):
+				_seed_ag_trace(backend, proj, cid, req_steps=[0], db_steps=[(0, 14, 3), (5, 15, 3)], tx_rows=[{'step_index': 5, 'type': 'PLANNER_RESPONSE', 'content': 'Done.', 'tool_calls': []}])
+			ag_dir = jcore.dfh_state_dir(jdir) / 'answer-groups'
+			ag_dir.mkdir(parents=True, exist_ok=True)
+			(ag_dir / 'native-tk_other.json').write_text(json.dumps({'journal': str(jdir), 'request_ids': [f'{c_sup}-0', f'{c_sup}-10'], 'status': 'complete', 'steps': [1, 2], 'turn': 'native-tk_other'}), encoding='utf-8')
+			(ag_dir / 'native-tk_unown.json').write_text(json.dumps({'journal': str(jdir), 'request_ids': [f'{c_unown}-0'], 'status': 'complete', 'steps': [2], 'turn': 'native-tk_unown'}), encoding='utf-8')
+			_write_turn_json(proj, 'tk_sup', {'conversation_id': c_sup, 'delivery': None, 'journal': str(jdir), 'key': 'tk_sup', 'native_backend': str(backend), 'native_start_step': 10, 'platform': 'antigravity', 'prepared': {'journal_steps': [1]}, 'requests': [{'id': f'{c_sup}-10', 'native_step': 10}], 'status': 'prepared'})
+			_write_turn_json(proj, 'tk_unown', {'conversation_id': c_unown, 'delivery': None, 'journal': str(jdir), 'key': 'tk_unown', 'native_backend': str(backend), 'native_start_step': 0, 'platform': 'antigravity', 'prepared': {'journal_steps': [2]}, 'requests': [{'id': f'{c_unown}-0', 'native_step': 0}], 'status': 'prepared'})
+			_write_turn_json(proj, 'tk_norm', {'conversation_id': c_norm, 'delivery': None, 'journal': str(jdir), 'key': 'tk_norm', 'native_backend': str(backend), 'native_start_step': 0, 'platform': 'antigravity', 'prepared': {'journal_steps': [3]}, 'requests': [{'id': f'{c_norm}-0', 'native_step': 0}], 'status': 'prepared'})
+			read_fn = lambda p: json.loads(p.read_text(encoding='utf-8'))
+			jso.dfh_rebuild_pending_index(proj, folder_fn=lambda _r: tdir, read_fn=read_fn)
+			# @used-by :meth:`LivenessTailAndAbandonedTurnsTests.test_05_retires_superseded_and_unowned_committed_prepared_turns_from_pending_index()`
+			def _sync_stub(_r, cid, **_kw):
+				if c_unown == cid:
+					raise ValueError('Native conversation has no user turns owned by this project')
+				return {'conversation_id': cid, 'pending_native_turn': None, 'turns': [{'status': 'delivered', 'turn_key': 'tk_other'}] if c_sup == cid else [], 'valid': True}
+			jso.dfh_reconcile_foreign_open_reservations(proj, 'ffffffff-ffff-4fff-8fff-ffffffffffff', folder_fn=lambda _r: tdir, dir_fn=lambda _r, _j: jdir, read_fn=read_fn, sync_fn=_sync_stub)
+			self.assertEqual('abandoned', read_fn(tdir / 'tk_sup.json')['status'])
+			self.assertEqual('abandoned', read_fn(tdir / 'tk_unown.json')['status'])
+			self.assertEqual('prepared', read_fn(tdir / 'tk_norm.json')['status'])
+			idx_entries = (jso.dfh_read_index_doc(tdir) or {}).get('entries') or {}
+			self.assertEqual(['tk_norm'], sorted(idx_entries.keys()))
 if '__main__' == __name__:
 	unittest.main()

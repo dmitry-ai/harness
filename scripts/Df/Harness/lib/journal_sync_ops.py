@@ -5,7 +5,8 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
-from Df.Harness.lib.journal_integrity_ops import dfh_prune_stale_open_reservations, dfh_prune_terminal_conflict_reservations
+# 2026-12-12 "Retire superseded and unowned committed prepared turns from pending-sync": https://github.com/dmitry-ai/harness/issues/685
+from Df.Harness.lib.journal_integrity_ops import dfh_prune_stale_open_reservations, dfh_prune_terminal_conflict_reservations, dfh_route_foreign_sync_error, dfh_route_foreign_sync_outcome
 from Df.Harness.lib.journal_reservations import dfh_iter_turn_reservations
 from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
 from Df.Harness.lib.storage import dfh_replace_bytes
@@ -187,9 +188,10 @@ def _try_sync_foreign_entry(root: Path, turn_key: str, entry: dict[str, Any], jo
 			try:
 				res = sync_fn(root, cid, platform=st.get('platform'), backend=st.get('native_backend'), from_step=from_step, journal_directory=st.get('journal') or journal_directory, adopt_conflict=adopt_conflict)
 				# 2026-12-12 "Align LivenessProbe tail completion with TurnScanner and transition abandoned turns": https://github.com/dmitry-ai/harness/issues/684
-				r = LivenessProbe.route_sync_outcome(turn_key, cid, st, res, adopt_conflict=adopt_conflict)
+				# 2026-12-12 "Retire superseded and unowned committed prepared turns from pending-sync": https://github.com/dmitry-ai/harness/issues/685
+				r = dfh_route_foreign_sync_outcome(root, turn_key, cid, st, journal_directory, res, adopt_conflict=adopt_conflict)
 			except (OSError, ValueError, sqlite3.Error) as exc:
-				r = (None, {'conversation_id': cid, 'error': str(exc), 'reason': 'sync_error', 'turn_key': turn_key})
+				r = (None, dfh_route_foreign_sync_error(root, turn_key, cid, st, journal_directory, exc))
 	return r
 # @used-by :func:`dfh_order_candidates_by_recency()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_journal_tail()`
@@ -246,6 +248,7 @@ def dfh_prune_resolved_from_index(turns_dir: Path, pending_entries: dict[str, di
 # @used-by :func:`dfh_rebuild_pending_index()`
 # @used-by :func:`dfh_update_index_for_turn()`
 # @used-by :meth:`Df.Harness.Journal.PendingIndex.PendingIndex.run()`
+# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_05_retires_superseded_and_unowned_committed_prepared_turns_from_pending_index()`
 def dfh_read_index_doc(turns_dir: Path) -> dict[str, Any] | None:
 	idx_path = turns_dir / PENDING_INDEX_FILE
 	r: dict[str, Any] | None = None
@@ -258,6 +261,7 @@ def dfh_read_index_doc(turns_dir: Path) -> dict[str, Any] | None:
 			r = None
 	return r
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
+# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_05_retires_superseded_and_unowned_committed_prepared_turns_from_pending_index()`
 # @used-by :mod:`agent_tools.journal_pending_index`
 def dfh_rebuild_pending_index(root: Path, *, folder_fn: Any, read_fn: Any) -> dict[str, dict[str, Any]]:
 	turns_dir = folder_fn(root)
@@ -276,6 +280,7 @@ def dfh_reconcile_before_begin(root: Path, native: dict[str, Any], turn: dict[st
 # @used-by :meth:`test_bounded_foreign_sync.BoundedForeignSyncTests.test_reconcile_foreign_enforces_batch_cap_recency_order_and_index()`
 # @used-by :meth:`test_bounded_foreign_sync.BoundedForeignSyncTests.test_reconcile_foreign_stops_on_time_budget_while_all_open_sweeps_all()`
 # @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_02_foreign_batch_routes_idle_pending_uncompleted_to_pruning_without_starving_later_completed()`
+# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_05_retires_superseded_and_unowned_committed_prepared_turns_from_pending_index()`
 # @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_05_foreign_sync_batch_skip_exclusions_and_open_turn_syncer_post_sync_pruning()`
 # @used-by :mod:`agent_tools.journal_sync_all`
 def dfh_reconcile_foreign_open_reservations(root: Path, current_cid: str | None, *, journal_directory: Any=None, folder_fn: Any, dir_fn: Any, read_fn: Any, sync_fn: Any, max_entries: int=DEFAULT_FOREIGN_MAX_ENTRIES, time_budget_s: float=DEFAULT_FOREIGN_TIME_BUDGET_S) -> list[dict[str, Any]]:
