@@ -109,6 +109,7 @@ def dfh_platform_name(value: str | None=None, *, config: dict | None=None, setti
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__validate_codex_child_arch()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_codex_proof_agent_type()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
+# @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.__validate_arch_role()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.run()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ProofVerifier.ProofVerifier.run()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ToolTraceReader.ToolTraceReader.run()`

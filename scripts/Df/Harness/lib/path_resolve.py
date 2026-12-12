@@ -140,6 +140,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__init__()`
 # @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.resolve()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__collect_review_inputs()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.collect_verified_inputs()`
 # @used-by :meth:`helpers.CygwinShellStrategy.CygwinShellStrategy.__resolve_bash()`
 # @used-by :meth:`helpers.PwshShellStrategy.PwshShellStrategy.__resolve_pwsh()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`

@@ -26,8 +26,9 @@ import re
 import sqlite3
 class DispatchAborter:
 	__LIFECYCLE_EVENTS = frozenset({'task_complete', 'task_started', 'turn_aborted'})
-	__SURFACE_PLATFORMS = {'antigravity-ui': 'antigravity', 'codex-ui': 'codex'}
-	__UUID_RE = re.compile(r'[a-f0-9-]{36}')
+	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
+	__SURFACE_PLATFORMS = {'antigravity-ui': 'antigravity', 'codex-ui': 'codex', 'opencode-ui': 'opencode'}
+	__UUID_RE = re.compile(r'(?:[a-f0-9-]{36}|ses_[A-Za-z0-9_-]+)')
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_05_dispatch_aborter_codex_missing_review_input_duality()`
@@ -36,6 +37,9 @@ class DispatchAborter:
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_crashed_antigravity_and_codex_fallback_guards()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_refuses_to_discard_valid_needs_changes_verdict()`
+	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_01_dispatch_aborter_opencode_native_proof_and_valid_verdict_guard()`
+	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_02_dispatch_aborter_crashed_opencode_fallback_guards()`
+	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_04_r2_remediations_deadlock_duality_role_spoof_and_hardening()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_02_review_validator_delta_pinned_audit_and_dispatch_aborter_suboptimal_paradigm()`
 	def __init__(self, root: Path, *, proof_fn: Callable[..., dict[str, Any]] | None=None, assign_fn: Callable[..., bool] | None=None) -> None:
 		self.__root = Path(root)
@@ -112,9 +116,7 @@ class DispatchAborter:
 	@staticmethod
 	def __is_reviewer_consumed(index: dict[str, Any], reviewer_id: str) -> bool:
 		rev_low = reviewer_id.lower()
-		aborted = any((isinstance(it, dict) and str(it.get('reviewer_id') or '').strip().lower() == rev_low for it in index.get('aborted_dispatches') or ()))
-		recorded = any((isinstance(it, dict) and str(it.get('reviewer_id') or '').strip().lower() == rev_low for it in index.get('reviews') or ()))
-		return aborted or recorded
+		return any((isinstance(it, dict) and str(it.get('reviewer_id') or '').strip().lower() == rev_low for slot in ('aborted_dispatches', 'reviews') for it in (index.get(slot) or ())))
 	# @used-by :meth:`DispatchAborter.abort()`
 	def __load_dispatched_target(self, package_ref: str, parent_id: str) -> tuple[str, str, dict[str, Any]]:
 		index = ReviewIndexRepository.load(self.__root)
@@ -148,6 +150,7 @@ class DispatchAborter:
 	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
 	# @used-by :meth:`DispatchAborter.__verify_crashed_antigravity()`
 	# @used-by :meth:`DispatchAborter.__verify_crashed_codex()`
+	# @used-by :meth:`DispatchAborter.__verify_crashed_fallback()`
 	# @used-by :meth:`DispatchAborter.__verify_saved_evidence()`
 	@staticmethod
 	def __reject_any_valid_verdict(texts: Sequence[Any], pkg: dict[str, Any], pkg_rel: str, pkg_sha: str) -> None:
@@ -175,16 +178,16 @@ class DispatchAborter:
 	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
 	# @used-by :meth:`DispatchAborter.__verify_saved_evidence()`
 	@staticmethod
-	def __trace_response_texts(surface: Any, native_log: Any) -> list[str]:
+	def __trace_response_texts(surface: Any, native_log: Any, *, reviewer_id: str | None=None) -> list[str]:
 		r: list[str] = []
-		if isinstance(native_log, (str, Path)) and str(native_log).strip():
-			log_p = Path(native_log)
-			if log_p.is_file():
-				rows = dfh_read_jsonl_objects(log_p)
-				if 'antigravity-ui' == surface:
-					r = [str(row.get('content')) for row in rows if isinstance(row, dict) and 'PLANNER_RESPONSE' == row.get('type') and str(row.get('content') or '').strip()]
-				elif 'codex-ui' == surface:
-					r = [str(pay.get('last_agent_message')) for row in rows if isinstance(row, dict) and 'event_msg' == row.get('type') and isinstance(pay := row.get('payload'), dict) and 'task_complete' == pay.get('type') and str(pay.get('last_agent_message') or '').strip()]
+		if isinstance(native_log, (str, Path)) and str(native_log).strip() and (log_p := Path(native_log)).is_file():
+			if 'opencode-ui' == surface:
+				from Df.Harness.Arch.OpenCodeCrashVerifier import OpenCodeCrashVerifier
+				r = OpenCodeCrashVerifier.extract_response_texts(log_p, reviewer_id)
+			elif 'antigravity-ui' == surface:
+				r = [str(row.get('content')) for row in dfh_read_jsonl_objects(log_p) if isinstance(row, dict) and 'PLANNER_RESPONSE' == row.get('type') and str(row.get('content') or '').strip()]
+			elif 'codex-ui' == surface:
+				r = [str(pay.get('last_agent_message')) for row in dfh_read_jsonl_objects(log_p) if isinstance(row, dict) and 'event_msg' == row.get('type') and isinstance(pay := row.get('payload'), dict) and 'task_complete' == pay.get('type') and str(pay.get('last_agent_message') or '').strip()]
 		return r
 	# @used-by :meth:`DispatchAborter.__verify_crashed_codex()`
 	@staticmethod
@@ -225,7 +228,7 @@ class DispatchAborter:
 			else:
 				self.__verify_proof_assignment(proof, pkg_rel, pkg_sha, parent_id)
 				DispatchAborter.__verify_evidence_arch_role(proof)
-				DispatchAborter.__reject_any_valid_verdict([proof.get('final_response'), *DispatchAborter.__trace_response_texts(proof.get('surface'), proof.get('native_log'))], pkg, pkg_rel, pkg_sha)
+				DispatchAborter.__reject_any_valid_verdict([proof.get('final_response'), *DispatchAborter.__trace_response_texts(proof.get('surface'), proof.get('native_log'), reviewer_id=reviewer_id)], pkg, pkg_rel, pkg_sha)
 				r = 'native_proof'
 		return r
 	# @used-by :meth:`DispatchAborter.__verify_evidence_arch_role()`
@@ -290,11 +293,14 @@ class DispatchAborter:
 			raise ValueError('Native parent/reviewer UUIDs required for crashed-reviewer abort')
 		from Df.Harness.Meta.MetricsSummarizer import MetricsSummarizer
 		res_plat, res_backend, res_inst = MetricsSummarizer.resolve_target(platform, None, instance, conversation_id=reviewer_id)
-		plat_adapter = DispatchAborter.__resolve_fallback_adapter(res_plat)
+		plat_adapter = DispatchAborter.__resolve_fallback_adapter('opencode' if None is res_plat and reviewer_id.lower().startswith('ses_') else res_plat)
 		if 'antigravity' == plat_adapter:
 			self.__verify_crashed_antigravity(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst)
 		elif 'codex' == plat_adapter:
 			self.__verify_crashed_codex(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst)
+		elif 'opencode' == plat_adapter:
+			from Df.Harness.Arch.OpenCodeCrashVerifier import OpenCodeCrashVerifier
+			OpenCodeCrashVerifier.verify_crashed(self.__root, parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst, reject_verdict_fn=DispatchAborter.__reject_any_valid_verdict)
 		else:
 			raise ValueError(f'Unsupported platform for crashed-reviewer abort fallback: {plat_adapter!r}')
 	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
@@ -318,7 +324,7 @@ class DispatchAborter:
 			log = proof.get('native_log')
 			step = proof.get('final_step')
 			ok = bool(log) and (dfh_reviewer_assigned_package(log, pkg_name, parent_id=parent_id, final_step=step) or dfh_reviewer_assigned_package(log, pkg_sha, parent_id=parent_id, final_step=step))
-		elif 'codex-ui' == proof.get('surface'):
+		elif proof.get('surface') in ('codex-ui', 'opencode-ui'):
 			inputs = proof.get('review_inputs') if isinstance(proof.get('review_inputs'), list) else []
 			ok = any((isinstance(it, dict) and (Path(str(it.get('package') or '')).name == pkg_name or it.get('package_sha256') == pkg_sha) for it in inputs))
 		else:
@@ -333,7 +339,7 @@ class DispatchAborter:
 		if str(proof.get('parent_id') or '').strip().lower() != parent_id.lower() or str(proof.get('reviewer_id') or '').strip().lower() != reviewer_id.lower():
 			raise ValueError('Native evidence parent_id/reviewer_id does not match abort request')
 		DispatchAborter.__verify_evidence_arch_role(proof)
-		DispatchAborter.__reject_any_valid_verdict([proof.get('final_response'), *DispatchAborter.__trace_response_texts(proof.get('surface'), proof.get('native_log'))], pkg, pkg_rel, pkg_sha)
+		DispatchAborter.__reject_any_valid_verdict([proof.get('final_response'), *DispatchAborter.__trace_response_texts(proof.get('surface'), proof.get('native_log'), reviewer_id=reviewer_id)], pkg, pkg_rel, pkg_sha)
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_05_dispatch_aborter_codex_missing_review_input_duality()`
@@ -342,6 +348,9 @@ class DispatchAborter:
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_crashed_antigravity_and_codex_fallback_guards()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_refuses_to_discard_valid_needs_changes_verdict()`
+	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_01_dispatch_aborter_opencode_native_proof_and_valid_verdict_guard()`
+	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_02_dispatch_aborter_crashed_opencode_fallback_guards()`
+	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_04_r2_remediations_deadlock_duality_role_spoof_and_hardening()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_02_review_validator_delta_pinned_audit_and_dispatch_aborter_suboptimal_paradigm()`
 	def abort(self, package_ref: str, *, parent_id: str, reviewer_id: str, reason: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None) -> dict[str, Any]:
 		n_ref, n_par, n_rev, n_rsn = DispatchAborter.__validate_inputs(package_ref, parent_id, reviewer_id, reason)

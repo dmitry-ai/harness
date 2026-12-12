@@ -106,6 +106,8 @@ def dfh_local_uri_to_path(value, *, require_absolute: bool=False) -> Path:
 # @used-by :func:`Df.Harness.lib.oc_db._query_session_bundle()`
 # @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_child_sessions()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
+# @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.__resolve_canonical_sid()`
+# @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.extract_response_texts()`
 # @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__read_codex_rollout_map()`
 # @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.read_ag_summary_row()`
 # @used-by :meth:`Df.Harness.Perf.AntigravitySqliteTimelineAdapter.AntigravitySqliteTimelineAdapter.read_steps()`

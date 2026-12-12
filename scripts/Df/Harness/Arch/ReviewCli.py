@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 import json
+# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
+import os
 # 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
 from Df.Harness.Arch.FactualClaimVerifier import FactualClaimVerifier
@@ -68,10 +70,12 @@ class ReviewCli:
 		payload = load_operation_input(args, args.report)
 		res = ReviewStore(args.project).record_review(payload, parent_id=args.parent, reviewer_id=args.reviewer, native_evidence=args.native_evidence, wait_timeout=float(getattr(args, 'wait_timeout', 0.0)), platform=getattr(args, 'platform', None), instance=getattr(args, 'instance', None))
 		return consume_scratch_input(args, args.report, payload, res)
+	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 	# @used-by :meth:`ReviewCli.register()`
 	@staticmethod
 	def __exec_arch_review_input(args) -> dict:
-		return ReviewStore.read_review_input(args.project, args.package, parent_id=args.parent, reviewer_id=args.reviewer)
+		rev = args.reviewer or os.environ.get('OPENCODE_SESSION_ID') or os.environ.get('CODEX_THREAD_ID') or os.environ.get('ANTIGRAVITY_CONVERSATION_ID') or None
+		return ReviewStore.read_review_input(args.project, args.package, parent_id=args.parent, reviewer_id=rev)
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`ReviewCli.register()`
 	@staticmethod

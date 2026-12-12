@@ -264,6 +264,7 @@ class LivenessProbe:
 				r = cls.STATE_NOT_IDLE
 		return r
 	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+	# @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
 	# @used-by :meth:`LivenessProbe.classify_platform_liveness()`
 	# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_03_liveness_probe_and_journal_sync_classify_opencode_four_states()`
 	# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_05_active_child_multiturn_system_notice_and_tool_tail_edge_cases()`

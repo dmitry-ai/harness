@@ -15,6 +15,7 @@ class ReviewIndexRepository:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.read_review_input()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
 	# @used-by :meth:`ReviewIndexRepository.index_path()`
+	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests._seed_dispatched_package()`
 	@staticmethod
 	def arch_dir(root: Path) -> Path:
 		return project_paths(root, exact_root=True).data_dir / 'arch-reviews'
@@ -52,6 +53,7 @@ class ReviewIndexRepository:
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.register_package_index()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.mark_packages_dispatched()`
+	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests._seed_dispatched_package()`
 	@staticmethod
 	def locked_update(root: Path, mutator: Callable[[dict[str, Any]], tuple[Any, bool]]) -> Any:
 		idx_path = ReviewIndexRepository.index_path(root)

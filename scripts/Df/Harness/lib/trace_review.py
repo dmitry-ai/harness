@@ -326,6 +326,7 @@ def dfh_require_turn_binding(selected, active, r, error_msg: str):
 # @used-by :func:`dfh_build_native_review_proof()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_codex()`
+# @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
 # @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
 # @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_05_trace_review_delegates_role_scoped_bias_checks()`
 def dfh_review_trace_defects(root, prompts, rows, *, role: str='AA') -> tuple[list[str], list[str]]:

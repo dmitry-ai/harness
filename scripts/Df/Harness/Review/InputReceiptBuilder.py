@@ -15,6 +15,7 @@ class InputReceiptBuilder:
 	# @used-by :func:`agent_tools.review.input_receipt()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_review_lifecycle_and_validators_extra()`
 	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_04_package_preparer_and_input_receipt_expose_evidence_memento()`
+	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_03_agent_context_detector_landing_lease_enforcement_and_review_input_env()`
 	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_03_package_preparer_emits_prompt_and_input_receipt_exposes_it()`
 	def __init__(self, root, package: str, *, package_reader=None, inside_fn=None) -> None:
 		self.__root = root
@@ -36,12 +37,14 @@ class InputReceiptBuilder:
 	# @used-by :func:`agent_tools.review.input_receipt()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_review_lifecycle_and_validators_extra()`
 	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_04_package_preparer_and_input_receipt_expose_evidence_memento()`
+	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_03_agent_context_detector_landing_lease_enforcement_and_review_input_env()`
 	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_03_package_preparer_emits_prompt_and_input_receipt_exposes_it()`
 	def build(self) -> dict:
 		from Df.Harness.Workflow.HashCollector import HashCollector
 		from agent_tools.runtime import platform_name
 		data = PackageReader(self.__root, self.__package, inside_fn=self.__inside).read_package() if None is self.__package_reader else self.__package_reader(self.__root, self.__package)
-		reviewer = os.environ.get('CODEX_THREAD_ID') or os.environ.get('ANTIGRAVITY_CONVERSATION_ID')
+		# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
+		reviewer = os.environ.get('CODEX_THREAD_ID') or os.environ.get('ANTIGRAVITY_CONVERSATION_ID') or os.environ.get('OPENCODE_SESSION_ID')
 		if not reviewer and 'codex' == platform_name() and os.environ.get('CODEX_HOME'):
 			raise ValueError('Native Codex reviewer thread ID is unavailable')
 		handler = PackageReader.package_handler(data.get('kind'))

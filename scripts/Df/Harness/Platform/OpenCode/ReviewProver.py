@@ -25,6 +25,7 @@ _TRUNCATED_OUT_RE = re.compile(r'(?m)^\[(?:part of )?lines?\s+\d+(?:-\d+)?\s+of\
 class ReviewProver:
 	# @used-by :func:`agent_tools.platforms.opencode.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
+	# @used-by :meth:`ReviewProver.collect_verified_inputs()`
 	def __init__(self, root, parent_id: str, reviewer_id: str, *, backend=None, instance=None, write: bool=True, wait_timeout: float=0.0, role: str='AA', _ops: dict[str, Any] | None=None) -> None:
 		self.__root = root
 		self.__parent_id = parent_id
@@ -51,6 +52,7 @@ class ReviewProver:
 		if resolved_inst:
 			r['instance'] = resolved_inst
 		return r
+	# @used-by :meth:`ReviewProver.normalize_rows()`
 	# @used-by :meth:`ReviewProver.run()`
 	@classmethod
 	def __build_normalized_rows(cls, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
@@ -91,6 +93,7 @@ class ReviewProver:
 					r = (int(last_msg.get('seq') or 0), joined)
 		return r
 	# @used-by :meth:`ReviewProver.__collect_review_inputs()`
+	# @used-by :meth:`ReviewProver.collect_verified_inputs()`
 	def __extract_part_receipts(self, part: dict[str, Any], root_p: Path, seq: int, db_path: Path) -> list[dict[str, Any]]:
 		pdata = part.get('data') if 'tool' == part.get('type') else None
 		state = pdata.get('state') if isinstance(pdata, dict) and 'shell' == pdata.get('name') else None
@@ -208,6 +211,18 @@ class ReviewProver:
 	def canonical_trace_bytes(session: dict[str, Any], messages: list[dict[str, Any]], parts: dict[str, list[dict[str, Any]]]) -> bytes:
 		imm_sess = {k: session.get(k) for k in _IMMUTABLE_SESSION_KEYS}
 		return (json.dumps({'messages': messages, 'parts': parts, 'session': imm_sess}, ensure_ascii=False, sort_keys=True) + '\n').encode('utf-8')
+	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
+	# @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
+	@classmethod
+	def collect_verified_inputs(cls, root, parent_id: str, reviewer_id: str, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]], db_path: Path, *, role: str='ARCH') -> list[dict[str, Any]]:
+		prover = cls(root, parent_id, reviewer_id, write=False, role=role)
+		root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
+		return [item for msg in c_msgs for part in c_parts.get(str(msg['id']), ()) for item in prover.__extract_part_receipts(part, root_p, int(msg.get('seq') or 0), db_path)]
+	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
+	# @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
+	@classmethod
+	def normalize_rows(cls, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+		return cls.__build_normalized_rows(c_msgs, c_parts)
 	# @used-by :func:`agent_tools.platforms.opencode.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
 	def run(self) -> dict[str, Any]:
