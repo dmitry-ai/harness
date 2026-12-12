@@ -153,6 +153,7 @@ def dfh_extract_platform_homes(plat_cfg: Any, *, platform: str='', include_disab
 # @used-by :func:`Df.Harness.lib.runtime_context._resolve_registration_default()`
 # @used-by :func:`Df.Harness.lib.runtime_context.dfh_profile_name()`
 # @used-by :func:`Df.Harness.lib.runtime_conversations.dfh_find_conversation_instance()`
+# @used-by :func:`Df.Harness.lib.runtime_opencode.dfh_resolve_opencode_paths()`
 # @used-by :func:`Df.Harness.lib.runtime_resolve.dfh_resolve_antigravity_paths()`
 # @used-by :func:`Df.Harness.lib.runtime_resolve.dfh_resolve_codex_paths()`
 # @used-by :func:`_build_env_entry()`
@@ -177,6 +178,7 @@ def dfh_extract_platform_instances(plat_cfg: Any, *, platform: str='', include_d
 				out[inst_id] = _build_instance_entry(platform, plat_cfg, inst_id, inst_cfg, plat_enabled, inst_enabled)
 	return out
 # @used-by :func:`Df.Harness.lib.runtime_context.dfh_platform_name()`
+# @used-by :func:`Df.Harness.lib.runtime_opencode._resolve_oc_auto()`
 # @used-by :func:`Df.Harness.lib.runtime_resolve._ag_entry_from_auto()`
 # @used-by :func:`Df.Harness.lib.runtime_resolve._resolve_codex_home_choice()`
 # @used-by :func:`agent_tools.runtime.instance_entry()`
@@ -284,6 +286,7 @@ def dfh_platform_instances(platform: str, *, config: dict | None=None, include_d
 # @used-by :func:`Df.Harness.lib.runtime_context.dfh_platform_name()`
 # @used-by :func:`Df.Harness.lib.runtime_context.dfh_profile_name()`
 # @used-by :func:`Df.Harness.lib.runtime_context.dfh_registration_profile_name()`
+# @used-by :func:`Df.Harness.lib.runtime_opencode.dfh_resolve_opencode_paths()`
 # @used-by :func:`Df.Harness.lib.runtime_resolve.dfh_resolve_antigravity_paths()`
 # @used-by :func:`Df.Harness.lib.runtime_resolve.dfh_resolve_codex_home()`
 # @used-by :func:`Df.Harness.lib.runtime_resolve.dfh_resolve_codex_paths()`

@@ -144,6 +144,60 @@
         "primary_session_id": "chrome-default",
         "headless_shell": "${CHROME_HEADLESS_SHELL}"
       }
+    },
+    "opencode": {
+      "enabled": true,
+      "label": "OpenCode Desktop (O)",
+      "surface": "opencode-ui",
+      "adapter": "opencode",
+      "capabilities": [
+        "native_profiles",
+        "roles",
+        "executor_metadata",
+        "review_proof",
+        "trace_audit",
+        "handoff"
+      ],
+      "handoff": {
+        "session_db_relative": "opencode.db",
+        "service_registration_relative": ".local/state/opencode/service.json",
+        "notes": "Instances A0.O and A6.O run isolated OpenCode Desktop profiles using Google AI Ultra plan Gemini models (google-ai-plan); each instance has isolated config_dir, data_dir, state_dir, user_data_dir, and opencode.db derived via paths.json platform_layouts.opencode."
+      },
+      "instances_source": "addons_profiles_json",
+      "addons_profiles_json": "${OPENCODE_ADDONS_CODE}/Multi-Account/profiles.json",
+      "addons": {
+        "code_dir": "${OPENCODE_ADDONS_CODE}"
+      },
+      "subagents": {
+        "selection": "parent",
+        "fallback": "inherit",
+        "record_decision": true
+      },
+      "roles": {
+        "AA": {
+          "selection": "parent",
+          "agent": "upwork-aa"
+        },
+        "AF": {
+          "selection": "parent",
+          "agent": "af-worker"
+        },
+        "ARCH": {
+          "selection": "parent",
+          "agent": "arch-auditor"
+        }
+      },
+      "delegation": {
+        "tool": "subagent",
+        "complex_agent": "upwork-aa",
+        "simple_agent": "af-worker"
+      },
+      "browser": {
+        "cdp_port": 9222,
+        "owned_window_bounds": null,
+        "primary_session_id": "chrome-default",
+        "headless_shell": "${CHROME_HEADLESS_SHELL}"
+      }
     }
   },
   "text": {

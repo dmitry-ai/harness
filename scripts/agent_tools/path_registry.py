@@ -63,6 +63,7 @@ def canonicalize_root_dir(value: str | Path, *, registry: PathRegistry | None=No
 # @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.tearDown()`
 # @used-by :meth:`test_ngp_paths.NgpPathsTests.tearDown()`
 # @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.setUp()`
+# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_01_live_runtime_and_paths_register_opencode_a0o_a6o_without_ag_collision()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.tearDown()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_custom_overlay_end_to_end_context_workflow_text_diagnostics_and_completion_canonicalization()`

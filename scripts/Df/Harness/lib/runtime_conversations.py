@@ -7,6 +7,8 @@ from Df.Harness.lib.runtime_validate import dfh_resolve_glob_paths
 import re
 import sqlite3
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
+# 2026-12-12 "Register OpenCode platform layout and A0.O/A6.O profile resolution in runtime and paths": https://github.com/dmitry-ai/harness/issues/687
+OPENCODE_SESSION_RE = re.compile(r'^ses_[A-Za-z0-9_-]+$')
 # @used-by :func:`dfh_antigravity_backend_has_conversation()`
 def _ag_has_local_conv_files(brain_dir: Path | None, conv_dir: Path | None, conversation_id: str) -> bool:
 	in_brain = bool(brain_dir and (brain_dir / conversation_id).is_dir())
@@ -56,8 +58,19 @@ def _find_codex_conversation(plat_id: str, iid: str, item: dict, conversation_id
 		if trace:
 			r = {'backend_dir': str(Path(home_str)) if home_str else None, 'enabled': item['enabled'], 'id': iid, 'platform': plat_id, 'system_paths': sp, 'trace_file': trace}
 	return r
+# 2026-12-12 "Register OpenCode platform layout and A0.O/A6.O profile resolution in runtime and paths": https://github.com/dmitry-ai/harness/issues/687
+# @used-by :func:`dfh_find_conversation_instance()`
+def _find_opencode_conversation(plat_id: str, iid: str, item: dict, conversation_id: str) -> dict | None:
+	sp = item['system_paths']
+	db_raw = sp.get('db_path') or (str(Path(sp['data_dir']) / 'opencode.db') if sp.get('data_dir') else '')
+	r: dict | None = None
+	if db_raw and dfh_opencode_db_has_session(Path(db_raw), conversation_id):
+		data_dir = sp.get('data_dir') or str(Path(db_raw).parent)
+		r = {'backend_dir': str(Path(data_dir)), 'enabled': item['enabled'], 'id': iid, 'platform': plat_id, 'system_paths': sp, 'trace_file': str(Path(db_raw))}
+	return r
 # @used-by :func:`dfh_antigravity_backend_has_conversation()`
 # @used-by :func:`dfh_codex_home_conversation_trace()`
+# @used-by :func:`dfh_opencode_db_has_session()`
 def _query_sqlite_first(db_file: Path, sql: str, params: tuple[Any, ...]) -> tuple | None:
 	r: tuple | None = None
 	try:
@@ -76,6 +89,7 @@ def _resolve_ag_subpath(sp: dict, key: str, backend: Path | None, rel: str) -> P
 	else:
 		r = backend / rel if backend else None
 	return r
+# @used-by :func:`Df.Harness.lib.runtime_opencode.dfh_resolve_opencode_paths()`
 # @used-by :func:`Df.Harness.lib.runtime_resolve.dfh_resolve_antigravity_paths()`
 # @used-by :func:`Df.Harness.lib.runtime_resolve.dfh_resolve_codex_home()`
 # @used-by :func:`Df.Harness.lib.runtime_resolve.dfh_resolve_codex_paths()`
@@ -127,6 +141,7 @@ def dfh_codex_home_conversation_trace(home_dir: Any, conversation_id: str, *, sy
 		if None is r:
 			r = _codex_session_trace(home, sp, conversation_id)
 	return r
+# @used-by :func:`Df.Harness.lib.runtime_opencode._resolve_oc_by_conversation()`
 # @used-by :func:`Df.Harness.lib.runtime_resolve._codex_entry_from_auto()`
 # @used-by :func:`Df.Harness.lib.runtime_resolve._match_ag_conversation()`
 # @used-by :func:`Df.Harness.lib.runtime_resolve._resolve_codex_home_by_conv_or_profile()`
@@ -141,11 +156,21 @@ def dfh_find_conversation_instance(conversation_id: str, *, platform: str | None
 	else:
 		targets = list(cfg_all['platforms'])
 	found: list[dict] = []
+	finders = {'antigravity': _find_ag_conversation, 'codex': _find_codex_conversation, 'opencode': _find_opencode_conversation}
 	for plat_id in targets:
 		plat_cfg = cfg_all['platforms'][plat_id]
-		kind = dfh_platform_adapter_name(plat_id, plat_cfg)
-		for iid, item in dfh_extract_platform_instances(plat_cfg, platform=plat_id, include_disabled=include_disabled).items():
-			hit = _find_ag_conversation(plat_id, iid, item, conversation_id) if 'antigravity' == kind else (_find_codex_conversation(plat_id, iid, item, conversation_id) if 'codex' == kind else None)
-			if None is not hit:
-				found.append(hit)
+		finder = finders.get(dfh_platform_adapter_name(plat_id, plat_cfg))
+		if None is not finder:
+			for iid, item in dfh_extract_platform_instances(plat_cfg, platform=plat_id, include_disabled=include_disabled).items():
+				hit = finder(plat_id, iid, item, conversation_id)
+				if None is not hit:
+					found.append(hit)
 	return found
+# 2026-12-12 "Register OpenCode platform layout and A0.O/A6.O profile resolution in runtime and paths": https://github.com/dmitry-ai/harness/issues/687
+# @used-by :func:`_find_opencode_conversation()`
+def dfh_opencode_db_has_session(db_path: Any, conversation_id: str) -> bool:
+	r = False
+	if OPENCODE_SESSION_RE.fullmatch(str(conversation_id or '').strip()):
+		fp = Path(db_path) if db_path else None
+		r = bool(fp and fp.is_file() and _query_sqlite_first(fp, 'SELECT 1 FROM session_v2 WHERE id=?', (str(conversation_id).strip(),)))
+	return r

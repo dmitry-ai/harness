@@ -101,7 +101,8 @@ class RuntimeInstancesTests(TemporaryCase):
 	# @used-by :mod:`unittest`
 	def test_live_runtime_declares_environments_instances_enabled_states_and_system_paths(self):
 		live = runtime.settings(Path(__file__).resolve().parents[1] / 'runtime.json')
-		self.assertEqual(set(live['platforms']), {'antigravity', 'codex'})
+		# 2026-12-12 "Register OpenCode platform layout and A0.O/A6.O profile resolution in runtime and paths": https://github.com/dmitry-ai/harness/issues/687
+		self.assertEqual(set(live['platforms']), {'antigravity', 'codex', 'opencode'})
 		self.assertEqual(list(runtime.platform_instances('antigravity', config=live, include_disabled=False)), [p['id'] for p in json.loads(Path(live['platforms']['antigravity']['addons_profiles_json']).read_text(encoding='utf-8-sig'))['profiles'] if p.get('enabled', True)])
 		self.assertEqual(list(runtime.platform_instances('codex', config=live, include_disabled=False)), [])
 		self.assertEqual(list(runtime.platform_instances('codex', config=live, include_disabled=True)), ['C1', 'C2'])

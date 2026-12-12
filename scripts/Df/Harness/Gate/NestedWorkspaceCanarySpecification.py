@@ -96,6 +96,12 @@ class NestedWorkspaceCanarySpecification:
 		for key in ('addons_profiles_json', 'folders_json', 'instance_overrides', 'instances_source'):
 			ag_cfg.pop(key, None)
 		ag_cfg['instances'] = {'A0': {'enabled': True, 'home': ag_home.as_posix(), 'label': 'Canary A0', 'user_data_dir': (base / 'ag_udd').as_posix()}}
+		# 2026-12-12 "Register OpenCode platform layout and A0.O/A6.O profile resolution in runtime and paths": https://github.com/dmitry-ai/harness/issues/687
+		oc_cfg = raw_rt.get('platforms', {}).get('opencode')
+		if isinstance(oc_cfg, dict):
+			for key in ('addons_profiles_json', 'instance_overrides', 'instances_source'):
+				oc_cfg.pop(key, None)
+			oc_cfg['instances'] = {'A0.O': {'enabled': True, 'home': (base / 'oc_home').as_posix(), 'label': 'Canary A0.O', 'primary': True, 'profile_id': 'A0', 'user_data_dir': (base / 'oc_udd').as_posix()}}
 		(hc / 'runtime.json').write_text(json.dumps(raw_rt, indent='\t'), encoding='utf-8')
 	# @used-by :meth:`NestedWorkspaceCanarySpecification.run_probe()`
 	@staticmethod

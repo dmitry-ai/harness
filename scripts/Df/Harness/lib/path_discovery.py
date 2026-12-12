@@ -84,6 +84,13 @@ def _derive_ag_ctx_vars(adapter_kind: str, layout: dict[str, Any], explicit: dic
 		ctx_vars['INSTANCE_USER_DATA'] = udd_norm
 	if 'antigravity' == adapter_kind:
 		_add_ag_defaults(ctx_vars, explicit, layout.get('defaults') or {}, home_norm, reg.env)
+	# 2026-12-12 "Register OpenCode platform layout and A0.O/A6.O profile resolution in runtime and paths": https://github.com/dmitry-ai/harness/issues/687
+	elif 'opencode' == adapter_kind:
+		defs = layout.get('defaults') or {}
+		for slot, var in (('config_dir', 'INSTANCE_CONFIG_DIR'), ('data_dir', 'INSTANCE_DATA_DIR'), ('state_dir', 'INSTANCE_STATE_DIR')):
+			val = explicit.get(slot) or (dfh_expand_template(defs[slot], ctx_vars, env=reg.env, normalize=True) if home_norm and defs.get(slot) else None)
+			if val:
+				ctx_vars[var] = val
 	return ctx_vars
 # @used-by :func:`dfh_derive_platform_system_paths()`
 def _expand_platform_slots(layout: dict[str, Any], ctx_vars: dict[str, str], env: dict[str, str] | None) -> dict[str, str]:
@@ -106,7 +113,8 @@ def _fill_ag_derived_parents(paths_out: dict[str, str]) -> None:
 			paths_out['home'] = cfg_p.parent.parent.as_posix()
 # @used-by :func:`dfh_derive_platform_system_paths()`
 def _finalize_platform_paths(adapter_kind: str, paths_out: dict[str, str], plat_cfg: dict[str, Any], explicit: dict[str, str], reg: Any) -> dict[str, str]:
-	keys = ('folders_json', 'addons_profiles_json') if 'antigravity' == adapter_kind else (('ui_manage',) if 'codex' == adapter_kind else ())
+	# 2026-12-12 "Register OpenCode platform layout and A0.O/A6.O profile resolution in runtime and paths": https://github.com/dmitry-ai/harness/issues/687
+	keys = {'antigravity': ('folders_json', 'addons_profiles_json'), 'codex': ('ui_manage',), 'opencode': ('addons_profiles_json',)}.get(adapter_kind, ())
 	for key in keys:
 		if isinstance(plat_cfg.get(key), str) and plat_cfg[key].strip():
 			paths_out[key] = reg.expand(plat_cfg[key])
@@ -253,6 +261,7 @@ def dfh_candidate_discovery_roots(reg: Any) -> tuple[tuple, tuple[Path, ...]]:
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_proof_paths()`
 # @used-by :func:`Df.Harness.lib.cleanup_lifecycle_ops._probe_disabled_ag_db()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._fallback_default_ag_paths()`
+# @used-by :func:`Df.Harness.lib.runtime_opencode._resolve_oc_auto()`
 # @used-by :func:`Df.Harness.lib.runtime_resolve._ag_entry_from_auto()`
 # @used-by :func:`_collect_projects_dirs()`
 # @used-by :func:`agent_tools.path_registry.default_platform_paths()`

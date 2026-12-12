@@ -7,6 +7,8 @@ from Df.Harness.lib.path_template import dfh_normalize_path_str
 from Df.Harness.lib.runtime_context import CONTEXT_INSTANCE, CONTEXT_PROFILE, dfh_profile_name
 from Df.Harness.lib.runtime_conversations import dfh_antigravity_backend_has_conversation, dfh_codex_home_conversation_trace, dfh_find_conversation_instance, dfh_safe_load_cfg
 from Df.Harness.lib.runtime_instances import dfh_extract_platform_homes, dfh_extract_platform_instances, dfh_instance_entry, dfh_platform_key_for_adapter
+# 2026-12-12 "Register OpenCode platform layout and A0.O/A6.O profile resolution in runtime and paths": https://github.com/dmitry-ai/harness/issues/687
+from Df.Harness.lib.runtime_opencode import dfh_resolve_opencode_paths
 import os
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # @used-by :func:`_ag_entry_from_auto()`

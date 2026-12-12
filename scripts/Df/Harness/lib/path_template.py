@@ -120,6 +120,8 @@ def dfh_env_fingerprint(env: dict[str, str] | None) -> tuple:
 # @used-by :meth:`Df.Harness.Path.SlotResolver.SlotResolver.__resolve_one()`
 # @used-by :meth:`Df.Harness.Runtime.AddonsProfileAdapter.AddonsProfileAdapter.__attach_optional_fields()`
 # @used-by :meth:`Df.Harness.Runtime.AddonsProfileAdapter.AddonsProfileAdapter.__build_instance()`
+# @used-by :meth:`Df.Harness.Runtime.AddonsProfileAdapter.AddonsProfileAdapter.__build_instance_paths()`
+# @used-by :meth:`Df.Harness.Runtime.AddonsProfileAdapter.AddonsProfileAdapter.__resolve_label()`
 def dfh_escape_template_literal(value: str) -> str:
 	return str(value).replace('%', '%%').replace('${', '$${')
 # @used-by :func:`agent_tools.path_registry.expand_structure()`
@@ -140,6 +142,7 @@ def dfh_expand_structure(value: Any, variables: dict[str, str], *, env: dict[str
 		r = value
 	return r
 # @used-by :func:`Df.Harness.lib.path_discovery._add_ag_defaults()`
+# @used-by :func:`Df.Harness.lib.path_discovery._derive_ag_ctx_vars()`
 # @used-by :func:`Df.Harness.lib.path_discovery._expand_platform_slots()`
 # @used-by :func:`Df.Harness.lib.path_discovery._resolve_ag_backend_dir()`
 # @used-by :func:`Df.Harness.lib.path_discovery._resolve_ag_cfg_dir()`
