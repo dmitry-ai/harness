@@ -216,6 +216,7 @@ class ExecutionReceiptRepository:
 		return r
 	# @used-by :meth:`Df.Harness.Receipt.PytestReceiptPlugin.PytestReceiptPlugin.pytest_runtest_setup()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_receipt_repository_suppression_and_no_perf_import()`
+	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
 	@classmethod
 	@contextmanager
 	def suppress_context(cls) -> Iterator[None]:

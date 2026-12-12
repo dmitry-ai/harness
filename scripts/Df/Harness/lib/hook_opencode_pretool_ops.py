@@ -5,8 +5,13 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from Df.Harness.lib.oc_turn_window import dfh_oc_collect_or_empty, dfh_oc_current_turn_user_rows, dfh_oc_user_text
+import json
 import sqlite3
 # 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
+# @used-by :func:`_collect_oc_issue_first_from_parts()`
+# @used-by :func:`_collect_oc_tdd_from_parts()`
+# @used-by :func:`_load_oc_current_turn_tool_parts()`
 # @used-by :func:`_query_session_meta()`
 def _ms_to_iso(raw_ms: Any) -> str | None:
 	r: str | None = None
@@ -47,7 +52,8 @@ def _query_session_meta(conn: sqlite3.Connection, cid: str) -> tuple[str, str | 
 			p_ts = _ms_to_iso(ts_row[0]) if ts_row and None is not ts_row[0] else None
 		r = (real_id, root_p, str(row[2] or '').strip(), p_ts)
 	return r
-# @used-by :func:`_scan_oc_current_turn()`
+# @used-by :func:`dfh_oc_extract_issue_first_events()`
+# @used-by :func:`dfh_oc_extract_tdd_events()`
 # @used-by :func:`dfh_oc_root_parent_cid()`
 def _resolve_oc_session_and_db(payload: Mapping[str, Any], raw_cid: str | None=None, *, backend_override: Path | None=None, settings_fn: Any=None) -> tuple[Path | None, Path | None, str, str | None, str, str | None]:
 	from Df.Harness.lib.hook_opencode_ops import dfh_extract_opencode_session_id, dfh_resolve_opencode_hook_db
@@ -64,7 +70,8 @@ def _resolve_oc_session_and_db(payload: Mapping[str, Any], raw_cid: str | None=N
 			except (OSError, sqlite3.Error):
 				r = (None, None, '', None, '', None)
 	return r
-# @used-by :func:`_scan_oc_current_turn()`
+# @used-by :func:`dfh_oc_extract_issue_first_events()`
+# @used-by :func:`dfh_oc_extract_tdd_events()`
 def _resolve_scanner_root(sess_dir: str, cwd: Path | None, data_dir: Path) -> Path:
 	if sess_dir and Path(sess_dir).is_dir():
 		r = Path(sess_dir).resolve()
@@ -74,28 +81,170 @@ def _resolve_scanner_root(sess_dir: str, cwd: Path | None, data_dir: Path) -> Pa
 	else:
 		r = data_dir
 	return r
+# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
+_SHELL_TOOLS = frozenset({'exec', 'exec_command', 'run_command', 'shell'})
+_SUBAGENT_TOOLS = frozenset({'invoke_subagent', 'spawn_agent', 'subagent'})
+_WRITE_TOOLS = frozenset({'edit', 'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
+# @used-by :func:`_collect_oc_issue_first_from_parts()`
+def _append_oc_issue_first_shell(seq: int, ordinal: int | None, name: str, args: dict[str, Any], pdata: dict[str, Any], eff_root: Path, events: list[dict[str, Any]]) -> None:
+	from Df.Harness.Issue.IssueFirstPreToolEvaluator import IssueFirstPreToolEvaluator
+	from Df.Harness.Issue.RepoInitExtractor import RepoInitExtractor
+	from Df.Harness.lib.oc_db import dfh_oc_part_output_text
+	from agent_tools.tdd_gate import shell_write_targets
+	cmd, eff_cwd = _oc_shell_cmd_and_cwd(name, args, eff_root)
+	out_full = dfh_oc_part_output_text(pdata)
+	outs = [out_full] if out_full else []
+	inits = [ev for ev in events if 'repo_init' == ev.get('kind')]
+	for wt in shell_write_targets(cmd, cwd=eff_cwd):
+		ev = IssueFirstPreToolEvaluator.build_code_write_event(seq, wt, cwd=eff_cwd, sub_step=ordinal, cmd_outputs=outs, repo_inits=inits)
+		if None is not ev:
+			events.append(ev)
+	if outs:
+		events.extend(IssueFirstPreToolEvaluator.build_issue_action_events(seq, cmd, outs, sub_step=ordinal))
+		events.extend(RepoInitExtractor(seq, cmd, outs, cwd=eff_cwd, sub_step=ordinal, require_success=True).extract())
+# @used-by :func:`_collect_oc_issue_first_from_parts()`
+def _append_oc_issue_first_writes(seq: int, ordinal: int | None, name: str, args: dict[str, Any], eff_root: Path, events: list[dict[str, Any]]) -> None:
+	targets = _oc_part_write_targets(name, args)
+	if targets:
+		from Df.Harness.Issue.IssueFirstPreToolEvaluator import IssueFirstPreToolEvaluator
+		inits = [ev for ev in events if 'repo_init' == ev.get('kind')]
+		for raw_p, content in targets:
+			ev = IssueFirstPreToolEvaluator.build_code_write_event(seq, raw_p, cwd=eff_root, content=content, sub_step=ordinal, repo_inits=inits)
+			if None is not ev:
+				events.append(ev)
+# @used-by :func:`_collect_oc_tdd_from_parts()`
+def _append_oc_tdd_shell(seq: int, ordinal: int | None, name: str, args: dict[str, Any], pdata: dict[str, Any], eff_root: Path, acc: dict[str, list[dict[str, Any]]]) -> None:
+	from Df.Harness.lib.oc_db import dfh_oc_part_output_text
+	from agent_tools.tdd.events import build_command_tdd_event, record_tdd_tool_write_event
+	from agent_tools.tdd_gate import shell_code_write_targets
+	cmd, eff_cwd = _oc_shell_cmd_and_cwd(name, args, eff_root)
+	out_full = dfh_oc_part_output_text(pdata)
+	outs = [out_full] if out_full else []
+	for wt in shell_code_write_targets(cmd, cwd=eff_cwd):
+		record_tdd_tool_write_event(acc, seq, wt, cwd=eff_cwd, cmd_outputs=outs, sub_step=ordinal)
+	if cmd.strip():
+		acc['tdd_events'].append(build_command_tdd_event(seq, cmd, outs, cwd=eff_cwd, sub_step=ordinal))
+# @used-by :func:`_collect_oc_tdd_from_parts()`
+def _append_oc_tdd_writes(seq: int, ordinal: int | None, name: str, args: dict[str, Any], eff_root: Path, acc: dict[str, list[dict[str, Any]]]) -> None:
+	targets = _oc_part_write_targets(name, args)
+	if targets:
+		from agent_tools.tdd.events import record_tdd_tool_write_event
+		for raw_p, content in targets:
+			record_tdd_tool_write_event(acc, seq, raw_p, cwd=eff_root, content=content, sub_step=ordinal)
+# @used-by :func:`dfh_oc_extract_issue_first_events()`
+def _collect_oc_issue_first_from_parts(parts: list[tuple[int, int | None, dict[str, Any], Any]], eff_root: Path) -> tuple[list[dict[str, Any]], dict[int, str], bool, bool]:
+	events: list[dict[str, Any]] = []
+	step_ts: dict[int, str] = {}
+	has_shell, has_sub = (False, False)
+	for seq, ordinal, pdata, m_ts in parts:
+		if seq not in step_ts and None is not (iso := _ms_to_iso(m_ts)):
+			step_ts[seq] = iso
+		unpacked = _unpack_oc_tool_part(pdata)
+		if None is unpacked:
+			continue
+		name, args = unpacked
+		if name in _SHELL_TOOLS or name.endswith(('exec_command', 'run_command')):
+			has_shell = True
+			_append_oc_issue_first_shell(seq, ordinal, name, args, pdata, eff_root, events)
+		elif name in _SUBAGENT_TOOLS or name.endswith(('invoke_subagent', 'spawn_agent')):
+			has_sub = True
+		else:
+			_append_oc_issue_first_writes(seq, ordinal, name, args, eff_root, events)
+	return (events, step_ts, has_shell, has_sub)
+# @used-by :func:`dfh_oc_extract_tdd_events()`
+def _collect_oc_tdd_from_parts(parts: list[tuple[int, int | None, dict[str, Any], Any]], eff_root: Path) -> tuple[list[dict[str, Any]], dict[int, str], bool, bool]:
+	acc: dict[str, list[dict[str, Any]]] = {'tdd_events': []}
+	step_ts: dict[int, str] = {}
+	has_shell, has_sub = (False, False)
+	for seq, ordinal, pdata, m_ts in parts:
+		if seq not in step_ts and None is not (iso := _ms_to_iso(m_ts)):
+			step_ts[seq] = iso
+		unpacked = _unpack_oc_tool_part(pdata)
+		if None is unpacked:
+			continue
+		name, args = unpacked
+		if name in _SHELL_TOOLS or name.endswith(('exec_command', 'run_command')):
+			has_shell = True
+			_append_oc_tdd_shell(seq, ordinal, name, args, pdata, eff_root, acc)
+		elif name in _SUBAGENT_TOOLS or name.endswith(('invoke_subagent', 'spawn_agent')):
+			has_sub = True
+		else:
+			_append_oc_tdd_writes(seq, ordinal, name, args, eff_root, acc)
+	return (acc['tdd_events'], step_ts, has_shell, has_sub)
 # @used-by :func:`dfh_oc_extract_issue_first_events()`
 # @used-by :func:`dfh_oc_extract_tdd_events()`
-def _scan_oc_current_turn(payload: Mapping[str, Any], cwd: Path | None) -> tuple[dict[str, Any] | None, str, str | None, str | None]:
-	data_dir, db_p, real_id, root_p, sess_dir, parent_ts = _resolve_oc_session_and_db(payload)
-	r: tuple[dict[str, Any] | None, str, str | None, str | None] = (None, '', root_p, parent_ts)
-	if None is not data_dir and None is not db_p and real_id:
-		try:
-			from Df.Harness.Platform.OpenCode.TurnScanner import TurnScanner
-			eff_root = _resolve_scanner_root(sess_dir, cwd, data_dir)
-			scanned = TurnScanner(eff_root, real_id, backend=db_p).scan()
-			turns = scanned.get('turns') if isinstance(scanned, dict) else None
-			cur_turn = turns[-1] if isinstance(turns, list) and turns else None
-			r = (cur_turn, real_id, root_p, parent_ts)
-		except Exception:
-			r = (None, real_id, root_p, parent_ts)
+def _load_oc_current_turn_tool_parts(db_p: Path, real_id: str) -> tuple[bool, str | None, list[dict[str, str]], list[tuple[int, int | None, dict[str, Any], Any]]]:
+	r: tuple[bool, str | None, list[dict[str, str]], list[tuple[int, int | None, dict[str, Any], Any]]] = (False, None, [], [])
+	try:
+		with closing(sqlite3.connect(db_p.resolve().as_uri() + '?mode=ro', uri=True, timeout=5)) as conn:
+			u_rows = dfh_oc_current_turn_user_rows(conn, real_id)
+			if u_rows:
+				last_u, start_iso = (u_rows[0][0], _ms_to_iso(u_rows[0][1]))
+				reqs = [{'text': t} for t in (dfh_oc_user_text(row[2]) for row in u_rows) if t.strip()]
+				p_rows = conn.execute("SELECT m.seq, p.ordinal, p.data, m.time_created FROM session_message m JOIN session_part p ON p.message_id=m.id WHERE m.session_id=? AND m.seq>=? AND p.type='tool' ORDER BY m.seq ASC, p.ordinal ASC", (real_id, last_u)).fetchall()
+				parts = [(int(s or 0), o if int is type(o) else None, _parse_json_obj(d), ts) for s, o, d, ts in p_rows]
+				r = (True, start_iso, reqs, parts)
+	except (OSError, sqlite3.Error):
+		r = (False, None, [], [])
 	return r
 # @used-by :func:`dfh_oc_extract_issue_first_events()`
 # @used-by :func:`dfh_oc_extract_tdd_events()`
-def _turn_has_shell_or_subagent(turn: Mapping[str, Any]) -> bool:
-	deleg = turn.get('delegation') if isinstance(turn.get('delegation'), Mapping) else {}
-	has_cmd = any(('command' == ev.get('kind') for ev in (turn.get('tdd_events') or ()) if isinstance(ev, Mapping)))
-	return bool(has_cmd or deleg.get('subagent_step_count') or turn.get('issue_actions'))
+def _merge_oc_receipts(kind: str, events: list[dict], payload: Mapping[str, Any], cwd: Path | None, root_p: str | None, real_id: str, parent_ts: str | None, start_iso: str | None, step_ts: dict[int, str]) -> list[dict]:
+	from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
+	eff_tk = str(payload.get('turn_key') or payload.get('turnKey') or '').strip() or None
+	start_ts = parent_ts if None is not root_p else start_iso
+	cid = root_p or real_id
+	if 'issue' == kind:
+		recs = ReceiptEventAdapter.load_issue_receipts(target_path=cwd, conversation_id=cid, turn_key=eff_tk, start_ts=start_ts)
+		r = ReceiptEventAdapter.merge_issue_first_events(events, recs, step_timestamps=step_ts, has_run_command=True) if recs else events
+	else:
+		recs = ReceiptEventAdapter.load_tdd_receipts(target_path=cwd, conversation_id=cid, turn_key=eff_tk, start_ts=start_ts)
+		r = ReceiptEventAdapter.merge_tdd_events(events, recs, step_timestamps=step_ts, has_run_command=True) if recs else events
+	return r
+# @used-by :func:`_append_oc_issue_first_writes()`
+# @used-by :func:`_append_oc_tdd_writes()`
+def _oc_part_write_targets(name: str, args: dict[str, Any]) -> list[tuple[str, str | None]]:
+	if name in _WRITE_TOOLS or name.endswith(('edit_file', 'multi_replace_file_content', 'replace_file_content', 'write_file', 'write_to_file')):
+		raw_p, content = _oc_write_target_and_content(name, args)
+		r = [(raw_p, content)] if raw_p else []
+	elif 'patch' == name or 'apply_patch' in name:
+		from Df.Harness.lib.trace_effects import _extract_patch_paths
+		r = [(pt, None) for pt in _extract_patch_paths(name, args, '') if pt]
+	else:
+		r = []
+	return r
+# @used-by :func:`_append_oc_issue_first_shell()`
+# @used-by :func:`_append_oc_tdd_shell()`
+def _oc_shell_cmd_and_cwd(name: str, args: dict[str, Any], eff_root: Path) -> tuple[str, Path]:
+	cmd = str(args.get('CommandLine') or '') if name.endswith('run_command') else str(args.get('cmd') or args.get('command') or '')
+	raw_cwd = args.get('workdir') or args.get('Cwd')
+	eff_cwd = Path(raw_cwd) if isinstance(raw_cwd, str) and raw_cwd.strip() else eff_root
+	return (cmd, eff_cwd)
+# @used-by :func:`_oc_part_write_targets()`
+def _oc_write_target_and_content(name: str, args: dict[str, Any]) -> tuple[str, str | None]:
+	raw_p = str(args.get('Path') or args.get('TargetFile') or args.get('AbsolutePath') or args.get('path') or '').strip()
+	raw_c = args.get('Content') if name.endswith(('write_file', 'write_to_file')) else (args.get('content') if 'write' == name else None)
+	return (raw_p, raw_c if isinstance(raw_c, str) else None)
+# @used-by :func:`_load_oc_current_turn_tool_parts()`
+def _parse_json_obj(raw: Any) -> dict[str, Any]:
+	r: dict[str, Any] = {}
+	if isinstance(raw, str) and raw.strip():
+		try:
+			obj = json.loads(raw)
+			if isinstance(obj, dict):
+				r = obj
+		except ValueError:
+			r = {}
+	return r
+# @used-by :func:`_collect_oc_issue_first_from_parts()`
+# @used-by :func:`_collect_oc_tdd_from_parts()`
+def _unpack_oc_tool_part(pdata: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
+	state = pdata.get('state') if isinstance(pdata.get('state'), dict) else {}
+	r: tuple[str, dict[str, Any]] | None = None
+	if 'error' != state.get('status'):
+		args = state.get('input') if isinstance(state.get('input'), dict) else {}
+		r = (str(pdata.get('name') or ''), args)
+	return r
 # @used-by :func:`dfh_oc_fallback_turn_binding()`
 # @used-by :func:`dfh_oc_resolve_pre_tool_turn_binding()`
 def _route_oc_turn_state(ctx: dict[str, Any], rows: list[Mapping[str, Any]], last_user: int, u_text: str | None) -> tuple[Path, Path, Path, dict | None, Path | None, Path | None, bool]:
@@ -112,37 +261,41 @@ def _route_oc_turn_state(ctx: dict[str, Any], rows: list[Mapping[str, Any]], las
 	if unresolvable_handoff:
 		matched = None
 	return (orig_turns, canon_root, turns_dir, matched, h_root, l_turns, unresolvable_handoff)
+# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__evaluate_opencode()`
 # @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_07_r2_custom_db_worktree_cycle_handoff_o1_and_readonly_fastpath()`
+# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_02_pretool_fast_sqlite_scanner_avoids_turn_scanner_and_preserves_sub_step_and_subagent_isolation()`
+# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_04_pretool_fast_path_follows_steered_turn_boundary_and_resets_after_idle()`
+# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_06_pretool_fast_path_degrades_to_empty_events_when_event_builder_raises()`
 def dfh_oc_extract_issue_first_events(payload: Mapping[str, Any], *, cwd: Path | None=None) -> tuple[list[dict], list[dict], str | None]:
-	turn, real_id, root_p, parent_ts = _scan_oc_current_turn(payload, cwd)
-	events = list((turn or {}).get('issue_first_events') or ())
-	requests = list((turn or {}).get('requests') or ())
-	if None is not turn and real_id and _turn_has_shell_or_subagent(turn):
-		from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
-		eff_tk = str(payload.get('turn_key') or payload.get('turnKey') or '').strip() or None
-		step_ts = dict(turn.get('step_timestamps') or {})
-		start_ts = parent_ts if None is not root_p else turn.get('request_timestamp')
-		receipts = ReceiptEventAdapter.load_issue_receipts(target_path=cwd, conversation_id=root_p or real_id, turn_key=eff_tk, start_ts=start_ts)
-		if receipts:
-			events = ReceiptEventAdapter.merge_issue_first_events(events, receipts, step_timestamps=step_ts, has_run_command=True)
+	data_dir, db_p, real_id, root_p, sess_dir, parent_ts = _resolve_oc_session_and_db(payload)
+	events, requests = ([], [])
+	if None is not data_dir and None is not db_p and real_id:
+		loaded_ok, start_iso, requests, parts = _load_oc_current_turn_tool_parts(db_p, real_id)
+		if loaded_ok:
+			eff_root = _resolve_scanner_root(sess_dir, cwd, data_dir)
+			events, step_ts, has_shell, has_sub = dfh_oc_collect_or_empty(_collect_oc_issue_first_from_parts, parts, eff_root)
+			if has_shell or has_sub:
+				events = _merge_oc_receipts('issue', events, payload, cwd, root_p, real_id, parent_ts, start_iso, step_ts)
 	return (events, requests, root_p)
+# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
 # @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
+# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_02_pretool_fast_sqlite_scanner_avoids_turn_scanner_and_preserves_sub_step_and_subagent_isolation()`
+# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_04_pretool_fast_path_follows_steered_turn_boundary_and_resets_after_idle()`
+# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_06_pretool_fast_path_degrades_to_empty_events_when_event_builder_raises()`
 def dfh_oc_extract_tdd_events(payload: Mapping[str, Any], cwd: Path | None) -> list[dict]:
 	from Df.Harness.lib.hook_opencode_ops import dfh_is_opencode_payload
 	r: list[dict] = []
 	if dfh_is_opencode_payload(payload):
-		turn, real_id, root_p, parent_ts = _scan_oc_current_turn(payload, cwd)
-		events = list((turn or {}).get('tdd_events') or ())
-		if None is not turn and real_id and _turn_has_shell_or_subagent(turn):
-			from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
-			eff_tk = str(payload.get('turn_key') or payload.get('turnKey') or '').strip() or None
-			step_ts = dict(turn.get('step_timestamps') or {})
-			start_ts = parent_ts if None is not root_p else turn.get('request_timestamp')
-			receipts = ReceiptEventAdapter.load_tdd_receipts(target_path=cwd, conversation_id=root_p or real_id, turn_key=eff_tk, start_ts=start_ts)
-			if receipts:
-				events = ReceiptEventAdapter.merge_tdd_events(events, receipts, step_timestamps=step_ts, has_run_command=True)
-		r = events
+		data_dir, db_p, real_id, root_p, sess_dir, parent_ts = _resolve_oc_session_and_db(payload)
+		if None is not data_dir and None is not db_p and real_id:
+			loaded_ok, start_iso, _, parts = _load_oc_current_turn_tool_parts(db_p, real_id)
+			if loaded_ok:
+				eff_root = _resolve_scanner_root(sess_dir, cwd, data_dir)
+				events, step_ts, has_shell, has_sub = dfh_oc_collect_or_empty(_collect_oc_tdd_from_parts, parts, eff_root)
+				if has_shell or has_sub:
+					events = _merge_oc_receipts('tdd', events, payload, cwd, root_p, real_id, parent_ts, start_iso, step_ts)
+				r = events
 	return r
 # @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fallback()`
 def dfh_oc_fallback_turn_binding(ctx: dict[str, Any], payload: Mapping[str, Any], cache_fn: Callable[[Path, dict[str, Any]], None], build_fn: Callable[..., dict[str, Any]]) -> dict[str, Any] | None:

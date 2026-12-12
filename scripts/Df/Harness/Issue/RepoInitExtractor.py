@@ -12,6 +12,7 @@ _GH_CREATE_URL_RE = re.compile(r'https?://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-
 _SLUG_RE = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
 class RepoInitExtractor:
 	__GH_VALUE_FLAGS = frozenset({'-d', '--description', '-g', '--gitignore', '-h', '--homepage', '-l', '--license', '-s', '--source', '-t', '--template', '-r', '--remote'})
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_issue_first_shell()`
 	# @used-by :func:`agent_tools.issue_first_gate.build_repo_init_events()`
 	# @used-by :func:`agent_tools.issue_first_gate.is_turn_issue_shell_command()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__handle_run_command()`
@@ -178,6 +179,7 @@ class RepoInitExtractor:
 				sub_idx = idx
 				break
 		return (git_dir, sub_idx)
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_issue_first_shell()`
 	# @used-by :func:`agent_tools.issue_first_gate.build_repo_init_events()`
 	# @used-by :func:`agent_tools.issue_first_gate.is_turn_issue_shell_command()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__handle_run_command()`

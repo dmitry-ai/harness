@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping
 from pathlib import Path
 from Df.Harness.TestRunner.ProcessTree import ProcessTree
 import importlib.util
@@ -11,12 +12,16 @@ import tempfile
 import time
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class PytestWorkstealRunner:
+	# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
+	HOST_ENV_STRIP = frozenset({'OPENCODE', 'OPENCODE_ACCOUNT', 'OPENCODE_CLIENT', 'OPENCODE_DESKTOP_TEST_ROOT', 'OPENCODE_INSTANCE', 'OPENCODE_SESSION_ID', 'OPENCODE_TERMINAL'})
+	HOST_XDG_STRIP = frozenset({'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME'})
 	__FAILED_RE = re.compile(r'\b(\d+)\s+(?:failed|errors?)\b')
 	__PASSED_RE = re.compile(r'\b(\d+)\s+passed\b')
 	__SKIPPED_RE = re.compile(r'\b(\d+)\s+skipped\b')
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_worksteal()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
+	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
 	def __init__(self, tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, timeout: float=300.0, env_extra: dict[str, str] | None=None) -> None:
 		self.__tests_dir = tests_dir
 		self.__modules = modules
@@ -27,10 +32,12 @@ class PytestWorkstealRunner:
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_worksteal()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
+	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
 	def run(self) -> dict:
 		cmd = PytestWorkstealRunner.__build_pytest_cmd(self.__modules, workers=self.__workers, failfast=self.__failfast)
 		run_cwd = self.__tests_dir.parent if 'tests' == self.__tests_dir.name else self.__tests_dir
-		env = {'HARNESS_TEST_NO_FSYNC': '1', **os.environ, 'HARNESS_TEST_IN_WORKER': '1', 'PYTHONUTF8': '1', 'GIT_OPTIONAL_LOCKS': '0', **(self.__env_extra or {})}
+		# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
+		env = {'HARNESS_TEST_NO_FSYNC': '1', **PytestWorkstealRunner.strip_host_env(os.environ), 'HARNESS_TEST_IN_WORKER': '1', 'PYTHONUTF8': '1', 'GIT_OPTIONAL_LOCKS': '0', **(self.__env_extra or {})}
 		started, timed_out = (time.monotonic(), False)
 		with tempfile.TemporaryFile() as out_file:
 			proc = subprocess.Popen(cmd, cwd=str(run_cwd), stdin=subprocess.DEVNULL, stdout=out_file, stderr=subprocess.STDOUT, env=env, **ProcessTree.POPEN_TREE_KWARGS)
@@ -91,6 +98,15 @@ class PytestWorkstealRunner:
 		st = 'timeout' if raw['timed_out'] else ('passed' if ok else 'failed')
 		res = [{'elapsed': raw['elapsed'], 'module': 'pytest-xdist', 'output': raw['output'], 'returncode': raw['returncode'], 'skipped': raw['skipped_tests'], 'status': st, 'tests': raw['total_tests']}]
 		return {'cancelled_modules': 0, 'elapsed': raw['elapsed'], 'exit_code': 0 if ok else 1, 'failed_modules': 0 if ok or raw['timed_out'] else 1, 'failfast': bool(failfast), 'module_timeout': float(module_timeout), 'ok': ok, 'passed_modules': len(ordered) if ok else 0, 'results': res, 'runner': 'pytest', 'scheduled_order': [m.relative_to(base).as_posix() for m in ordered], 'skipped_tests': raw['skipped_tests'], 'tests_dir': base.as_posix(), 'timed_out_modules': 1 if raw['timed_out'] else 0, 'total_modules': len(ordered), 'total_tests': raw['total_tests'], 'workers': workers}
+	# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
+	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__spawn_and_wait_module()`
+	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_module_proc()`
+	# @used-by :meth:`PytestWorkstealRunner.run()`
+	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_05_strip_host_env_keeps_xdg_variables_when_no_opencode_markers_present()`
+	@staticmethod
+	def strip_host_env(env: Mapping[str, str]) -> dict[str, str]:
+		drop = PytestWorkstealRunner.HOST_ENV_STRIP | (PytestWorkstealRunner.HOST_XDG_STRIP if any((k.upper().startswith('OPENCODE') for k in env)) else frozenset())
+		return {k: v for k, v in env.items() if k.upper() not in drop}
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.xdist_available()`
 	# @used-by :meth:`PytestWorkstealRunner.resolve_runner_mode()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`

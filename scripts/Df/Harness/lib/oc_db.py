@@ -144,6 +144,8 @@ def dfh_oc_native_requests(root, conversation_id: str, *, backend=None, instance
 	session, messages, _ = dfh_oc_session_messages_and_parts(db_path, conversation_id)
 	selected, _, _ = dfh_oc_request_scope(root, session, messages)
 	return dfh_current_turn_requests(selected, conversation_id, 'opencode-ui', 'Native OpenCode requests do not identify this project; open the session in the exact project directory or pass its /upwork-init URL', id_fmt='opencode:{cid}:{idx}', extra={'native_db_path': str(db_path)})
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_issue_first_shell()`
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_tdd_shell()`
 # @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.__match_spawn_part()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__match_spawn_part()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__extract_part_receipts()`

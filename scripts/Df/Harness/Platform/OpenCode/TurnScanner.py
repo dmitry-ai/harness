@@ -13,8 +13,8 @@ _AF_AGENT_RE = re.compile(r'\baf\b', re.I)
 _FINAL_FINISH_VALUES = frozenset({'end_turn', 'length', 'stop'})
 class TurnScanner:
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
-	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._scan_oc_current_turn()`
 	# @used-by :func:`agent_tools.platforms.opencode.native_answers()`
+	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_01_turn_scanner_propagates_part_ordinal_as_sub_step_for_same_message_tdd_ordering()`
 	def __init__(self, root, conversation_id: str, *, backend=None, instance=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops = _ops or {}
 		self.__root = root
@@ -157,6 +157,12 @@ class TurnScanner:
 			if calls:
 				rows.append({'tool_calls': calls})
 		return rows
+	# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
+	# @used-by :meth:`TurnScanner.__record_tool_part()`
+	@staticmethod
+	def __part_ordinal(part: dict[str, Any]) -> int | None:
+		raw = part.get('ordinal')
+		return raw if isinstance(raw, int) and (not isinstance(raw, bool)) else None
 	# @used-by :meth:`TurnScanner.__record_tool_part()`
 	def __record_bg_shell_if_pending(self, seq: int, name: str, raw_args: dict[str, Any], state: dict[str, Any], tdd_ev: dict[str, Any] | None, acc: dict[str, Any]) -> None:
 		if 'shell' == name:
@@ -188,7 +194,8 @@ class TurnScanner:
 		if 'error' != state.get('status'):
 			cur['issue_actions'].extend(({**act, 'step': seq} for act in extract_issue_actions_from_outputs(outs)))
 			self.__record_subagent_spawns(name, raw_args, state, out_full, acc)
-			tdd_ev = dfh_record_normalized_tool_effects(self.__root_p, seq, name, raw_args, json.dumps(raw_args, ensure_ascii=False), acc, extra_violation={'call_id': part.get('call_id')}, track_turn_steps=True, cmd_outputs=outs, shell_violations_fn=self.__ops.get('shell_violations_fn'))
+			# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
+			tdd_ev = dfh_record_normalized_tool_effects(self.__root_p, seq, name, raw_args, json.dumps(raw_args, ensure_ascii=False), acc, extra_violation={'call_id': part.get('call_id')}, track_turn_steps=True, cmd_outputs=outs, sub_step=self.__part_ordinal(part), shell_violations_fn=self.__ops.get('shell_violations_fn'))
 			self.__record_bg_shell_if_pending(seq, name, raw_args, state, tdd_ev, acc)
 	# @used-by :meth:`TurnScanner.__scan_active_msg()`
 	@staticmethod
@@ -293,8 +300,8 @@ class TurnScanner:
 					sub_pos += 1
 		return grand_ids
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
-	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._scan_oc_current_turn()`
 	# @used-by :func:`agent_tools.platforms.opencode.native_answers()`
+	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_01_turn_scanner_propagates_part_ordinal_as_sub_step_for_same_message_tdd_ordering()`
 	def scan(self) -> dict[str, Any]:
 		self.__load_context()
 		self.__scan_messages()

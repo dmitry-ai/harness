@@ -27,6 +27,7 @@ def _single_test_file_in_args(seg: str) -> bool:
 # @used-by :mod:`agent_tools.tdd`
 def classify_test_command(cmd: str, *, scope_root: Path | None=None) -> dict:
 	return CommandInspector(cmd, scope_root=scope_root, unique_fn=dfa_unique_fast).classify_test_command()
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_tdd_shell()`
 # @used-by :func:`Df.Harness.lib.trace_effects._record_shell_tdd()`
 # @used-by :meth:`test_issue_first_gate.IssueFirstGateCoreTests.test_shell_write_targets_detects_test_production_and_doc_writes()`
 # @used-by :meth:`test_shell_herestring_write_targets_m4.ShellHerestringWriteTargetsM4Tests.test_ignores_arrows_and_html_inside_powershell_herestring()`
@@ -45,6 +46,7 @@ def shell_code_write_targets(cmd: str, *, cwd: Path | None=None) -> list[Path]:
 # @used-by :mod:`agent_tools.tdd`
 def shell_test_delete_targets(cmd: str, *, cwd: Path | None=None) -> list[Path]:
 	return CommandInspector.shell_test_delete_targets(cmd, cwd=cwd)
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_issue_first_shell()`
 # @used-by :func:`agent_tools.issue_first_gate.record_shell_issue_first_events()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__handle_run_command()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__collect_pending_targets()`

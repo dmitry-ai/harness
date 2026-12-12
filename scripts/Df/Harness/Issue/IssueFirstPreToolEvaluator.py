@@ -167,6 +167,8 @@ class IssueFirstPreToolEvaluator:
 			reqs = [{'text': str(rows[p].get('content') or '')} for p in user_positions[k_start:] if str(rows[p].get('content') or '').strip()]
 			r = (rows[user_positions[k_start] + 1:], reqs, start_ts)
 		return r
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_issue_first_shell()`
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_issue_first_writes()`
 	# @used-by :func:`agent_tools.issue_first_gate.build_code_write_issue_first_event()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.extract_antigravity_events()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_issue_build_write_event_parent_linked_urls_and_dense_range()`
@@ -186,6 +188,7 @@ class IssueFirstPreToolEvaluator:
 				if subagent_id:
 					r['subagent_id'] = str(subagent_id)
 		return r
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_issue_first_shell()`
 	# @used-by :func:`agent_tools.issue_first_gate.build_issue_action_events()`
 	# @used-by :meth:`Df.Harness.Issue.BgTaskRecorder.BgTaskRecorder.__record_seg_issues()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.extract_antigravity_events()`

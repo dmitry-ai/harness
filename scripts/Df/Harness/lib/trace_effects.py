@@ -88,6 +88,7 @@ def _enqueue_bfs_seeds(seeds, visited: set, queued_pairs: set) -> list:
 			queue.append((seed_cid, 1, seed_hint, seed_parent))
 	return queue
 # 2026-12-12 "Implement OpenCode SQLite TurnScanner and platform adapter core": https://github.com/dmitry-ai/harness/issues/688
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._oc_part_write_targets()`
 # @used-by :func:`dfh_record_normalized_tool_effects()`
 def _extract_patch_paths(name: str, args: dict, scan_text: str) -> list[str]:
 	if 'patch' != name and 'apply_patch' not in name:

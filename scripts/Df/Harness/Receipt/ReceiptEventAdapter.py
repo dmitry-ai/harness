@@ -111,7 +111,7 @@ class ReceiptEventAdapter:
 		pairs.sort(key=lambda item: (item[1], item[0]))
 		return pairs
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_issue_first_status()`
-	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_extract_issue_first_events()`
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._merge_oc_receipts()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
 	@staticmethod
 	def load_issue_receipts(*, target_path: Path | None=None, turns_dir: Path | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None) -> list[dict[str, Any]]:
@@ -121,7 +121,7 @@ class ReceiptEventAdapter:
 			r = ExecutionReceiptRepository.query(turns_dir=turns_dir, target_path=target_path, kind='issue_action', conversation_id=conversation_id, actor_conversation_id=actor_conversation_id, turn_key=turn_key, start_ts=start_ts, end_ts=end_ts)
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_tdd_status()`
-	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_extract_tdd_events()`
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._merge_oc_receipts()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__merge_receipts()`
 	@classmethod
 	def load_tdd_receipts(cls, *, target_path: Path | None=None, turns_dir: Path | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None) -> list[dict[str, Any]]:
@@ -133,7 +133,7 @@ class ReceiptEventAdapter:
 			r = cls.__dedup_tdd_receipts(tests + lands)
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_issue_first_status()`
-	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_extract_issue_first_events()`
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._merge_oc_receipts()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
 	@classmethod
 	def merge_issue_first_events(cls, events: Sequence[dict[str, Any]], receipts: Sequence[Mapping[str, Any]], *, step_timestamps: Mapping[Any, Any] | None=None, has_run_command: bool=True, default_step: int=0) -> list[dict[str, Any]]:
@@ -153,7 +153,7 @@ class ReceiptEventAdapter:
 			merged.sort(key=lambda item: (int(item.get('step', 0)), int(item.get('sub_step', -1)), 0 if 'issue_action' == item.get('kind') else 1))
 		return merged
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_tdd_status()`
-	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_extract_tdd_events()`
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._merge_oc_receipts()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__merge_receipts()`
 	@classmethod
 	def merge_tdd_events(cls, events: Sequence[dict[str, Any]], receipts: Sequence[Mapping[str, Any]], *, step_timestamps: Mapping[Any, Any] | None=None, has_run_command: bool=True, default_step: int=0) -> list[dict[str, Any]]:
