@@ -107,6 +107,7 @@ class LiteOverrideStore:
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_lite_override_store_active_prepared_reprepare_and_consumed()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_lite_override_store_revocation_isolation_and_corrupt_handling()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_r1_f3_f4_f5_f6_prompt_hardening_store_invariants_cli_errors_and_evidence_scanners()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_02_gate_enforcement_policy_opencode_turn_binding_and_lite_lease()`
 	@classmethod
 	def enable(cls, turns_dir: Path, conversation_id: str, turn_key: str, *, consent: dict[str, Any], reason: str) -> dict[str, Any]:
 		cid, clean_reason = (str(conversation_id or '').strip(), str(reason or '').strip())

@@ -101,13 +101,16 @@ def _scan_stop_messages(conn: sqlite3.Connection, real_id: str, last_user: int) 
 			if _is_final_stop_assistant(mdata, has_tool, has_bg) and txt.strip():
 				last_text, post_sub_text = (txt, txt)
 	return (rows, segment, last_text, post_sub_text)
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._resolve_oc_session_and_db()`
 # @used-by :func:`dfh_resolve_opencode_hook_db()`
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.__resolve_opencode_context()`
 def dfh_extract_opencode_session_id(payload: Mapping[str, Any]) -> str:
 	raw = str(payload.get('conversationId') or payload.get('sessionId') or '').strip()
 	return raw if OPENCODE_SESSION_RE.fullmatch(raw) else ''
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_extract_tdd_events()`
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.resolve_hook_context()`
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.resolve_pre_invocation()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.evaluate()`
 def dfh_is_opencode_payload(payload: Any) -> bool:
 	r = False
 	if isinstance(payload, Mapping):
@@ -118,6 +121,8 @@ def dfh_is_opencode_payload(payload: Any) -> bool:
 			cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip()
 			r = bool(OPENCODE_SESSION_RE.fullmatch(cid)) and bool(str(payload.get('dbPath') or '').strip())
 	return r
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_fallback_turn_binding()`
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_resolve_pre_tool_turn_binding()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_step_and_target()`
 def dfh_oc_latest_user_turn(db_path: Path | None, session_id: str) -> tuple[int | None, str | None]:
 	r: tuple[int | None, str | None] = (None, None)
@@ -166,6 +171,7 @@ def dfh_oc_session_primary_status(db_path: Path | None, session_id: str) -> tupl
 		except (OSError, sqlite3.Error):
 			r = ('unavailable', '')
 	return r
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._resolve_oc_session_and_db()`
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.__resolve_opencode_context()`
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_06_stop_gate_lingering_job_finish_parity_and_instance_fallback()`
 def dfh_resolve_opencode_hook_db(payload: Mapping[str, Any], *, backend_override: Path | None=None, settings_fn: Any=None) -> tuple[Path | None, Path | None]:

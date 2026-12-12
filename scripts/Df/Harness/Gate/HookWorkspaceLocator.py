@@ -16,6 +16,8 @@ _REDIRECTING_PATH_KEYS = frozenset({'agent_dir', 'data_dir', 'meta_dir', 'turns_
 _REDIRECTING_VAR_KEYS = frozenset({'AGENT_DIR', 'AGENT_DIR_NAME', 'DATA_DIR', 'DATA_DIR_NAME', 'META_DIR_NAME', 'PROJECT_META_ROOT', 'TURNS_DIR'})
 _SAFE_DEFAULT_PROFILES = frozenset({'default', 'server', 'upwork', 'v2', 'v2_software', 'v2_upwork'})
 _SAFE_DUAL_PROFILES = frozenset({'dual_repo'})
+# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
+_OPENCODE_SID_RE = re.compile(r'^ses_[A-Za-z0-9_-]+$')
 _TRANSCRIPT_UUID_RE = re.compile(r'(?:^|[/\\])brain[/\\]([a-f0-9-]{36})(?:[/\\]|$)', re.IGNORECASE)
 _UUID_RE = re.compile(r'[a-f0-9-]{36}')
 class HookWorkspaceLocator:
@@ -40,12 +42,14 @@ class HookWorkspaceLocator:
 		return r
 	# @used-by :meth:`HookWorkspaceLocator.expected_open_state()`
 	@staticmethod
-	def __is_matching_open_state(st: Any, active_be: Path, cid: str, live: int) -> bool:
-		if not isinstance(st, dict) or 'open' != st.get('status') or st.get('handed_off_to') or cid != str(st.get('conversation_id') or '').strip().lower():
+	def __is_matching_open_state(st: Any, active_be: Path, cid: str, live: int, *, platform: str='antigravity') -> bool:
+		cid_low = cid.lower()
+		prefix = 'oc' if 'opencode' == platform else 'ag'
+		if not isinstance(st, dict) or 'open' != st.get('status') or st.get('handed_off_to') or cid_low != str(st.get('conversation_id') or '').strip().lower():
 			r = False
 		else:
 			step, tid, be_raw = (st.get('native_start_step'), str(st.get('native_turn_id') or '').strip().lower(), str(st.get('native_backend') or '').strip())
-			step_ok = (isinstance(step, int) and (not isinstance(step, bool)) and live == step) or f'ag-{cid}-{live}' == tid
+			step_ok = (isinstance(step, int) and (not isinstance(step, bool)) and live == step) or f'{prefix}-{cid_low}-{live}' == tid
 			be_ok = (not be_raw) or Path(be_raw).resolve() == active_be.resolve()
 			r = step_ok and be_ok
 		return r
@@ -72,11 +76,12 @@ class HookWorkspaceLocator:
 		except (UnicodeDecodeError, ValueError):
 			r = True
 		else:
-			if not isinstance(st, dict) or cid != str(st.get('conversation_id') or '').strip().lower():
+			if not isinstance(st, dict) or cid.lower() != str(st.get('conversation_id') or '').strip().lower():
 				r = False
 			else:
 				step, tid = (st.get('native_start_step'), str(st.get('native_turn_id') or '').strip().lower())
-				same_step = (isinstance(step, int) and (not isinstance(step, bool)) and live == step) or f'ag-{cid}-{live}' == tid
+				cid_l = cid.lower()
+				same_step = (isinstance(step, int) and (not isinstance(step, bool)) and live == step) or tid in (f'ag-{cid_l}-{live}', f'oc-{cid_l}-{live}')
 				r = bool('handed_off' == st.get('status') or st.get('handed_off_to') or same_step)
 		return r
 	# @used-by :meth:`HookWorkspaceLocator.unwrap_project_root()`
@@ -97,10 +102,30 @@ class HookWorkspaceLocator:
 	@staticmethod
 	def active_backend(t_path: Path | None, backend_override: Path | None) -> Path | None:
 		return Path(backend_override).resolve() if None is not backend_override else (t_path.parents[4].resolve() if None is not t_path and 5 <= len(t_path.parents) and 'brain' == t_path.parents[3].name else None)
+	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
+	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__bootstrap_opencode_binding()`
+	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__primary_binding()`
+	@staticmethod
+	def active_opencode_backend(payload: Mapping[str, Any] | None, backend_override: Path | None) -> tuple[Path | None, Path | None]:
+		raw_db = str((payload or {}).get('dbPath') or '').strip()
+		src = Path(backend_override) if None is not backend_override else (Path(raw_db) if raw_db else None)
+		r: tuple[Path | None, Path | None] = (None, None)
+		if None is not src:
+			cand = src.resolve()
+			if cand.is_file() or 'opencode.db' == cand.name.lower() or cand.suffix.lower() in ('.db', '.sqlite', '.sqlite3'):
+				r = (cand.parent, cand)
+			elif (cand / 'opencode.db').is_file():
+				r = (cand, cand / 'opencode.db')
+			elif (cand / 'data/opencode/opencode.db').is_file():
+				r = (cand / 'data/opencode', cand / 'data/opencode/opencode.db')
+		return r
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__bootstrap_open_binding()`
+	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__bootstrap_opencode_binding()`
 	@classmethod
-	def expected_open_state(cls, turns_dir: Path, active_be: Path, cid: str, live: int) -> tuple[str, dict[str, Any]] | None:
-		identity = ['antigravity', str(active_be.resolve()), cid, f'ag-{cid}-{live}']
+	def expected_open_state(cls, turns_dir: Path, active_be: Path, cid: str, live: int, *, platform: str='antigravity') -> tuple[str, dict[str, Any]] | None:
+		eff_plat = 'opencode' if 'opencode' == platform else 'antigravity'
+		prefix = 'oc' if 'opencode' == eff_plat else 'ag'
+		identity = [eff_plat, str(active_be.resolve()), cid, f'{prefix}-{cid}-{live}']
 		exp_key = hashlib.sha256((json.dumps(identity, ensure_ascii=False, indent=2) + '\n').encode('utf-8')).hexdigest()[:40]
 		st_p = turns_dir / f'{exp_key}.json'
 		r: tuple[str, dict[str, Any]] | None = None
@@ -109,20 +134,27 @@ class HookWorkspaceLocator:
 				st = json.loads(st_p.read_bytes().decode('utf-8'))
 			except (OSError, UnicodeDecodeError, ValueError):
 				st = None
-			if cls.__is_matching_open_state(st, active_be, cid, live) and (not cls.__has_competing_cid_state(turns_dir, exp_key, cid, live)):
+			if cls.__is_matching_open_state(st, active_be, cid, live, platform=eff_plat) and (not cls.__has_competing_cid_state(turns_dir, exp_key, cid.lower(), live)):
 				r = (str(st.get('key') or exp_key).strip() or exp_key, st)
 		return r
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.resolve_turn_context()`
 	# @used-by :meth:`HookWorkspaceLocator.resolve_payload_workspace()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_01_locator_and_active_turn_pointer_opencode_fast_bootstrap_and_case()`
 	@classmethod
 	def extract_payload_context(cls, payload: Mapping[str, Any]) -> tuple[str, Path | None, Path | None]:
 		t_raw = str(payload.get('transcriptPath') or '').strip()
-		cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip().lower()
-		m = _TRANSCRIPT_UUID_RE.search(t_raw) if (not _UUID_RE.fullmatch(cid)) and t_raw else None
-		cid = m.group(1).lower() if None is not m else cid
+		raw_cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip()
 		ws = payload.get('workspacePaths')
 		cwd_raw = str(payload.get('cwd') or '').strip() or (ws[0].strip() if isinstance(ws, list) and 1 == len(ws) and isinstance(ws[0], str) else '')
-		return (cid if _UUID_RE.fullmatch(cid) else '', cls.__path_from_raw(cwd_raw) if cwd_raw else None, cls.__path_from_raw(t_raw) if t_raw else None)
+		cwd_p = cls.__path_from_raw(cwd_raw) if cwd_raw else None
+		if _OPENCODE_SID_RE.fullmatch(raw_cid) and (not t_raw):
+			r: tuple[str, Path | None, Path | None] = (raw_cid, cwd_p, None)
+		else:
+			cid = raw_cid.lower()
+			m = _TRANSCRIPT_UUID_RE.search(t_raw) if (not _UUID_RE.fullmatch(cid)) and t_raw else None
+			cid = m.group(1).lower() if None is not m else cid
+			r = (cid if _UUID_RE.fullmatch(cid) else '', cwd_p, cls.__path_from_raw(t_raw) if t_raw else None)
+		return r
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__follow_fast_handoff()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fast()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__scan_parent_open_turn()`
@@ -153,6 +185,25 @@ class HookWorkspaceLocator:
 	@staticmethod
 	def is_link(path: Path) -> bool:
 		return path.is_symlink() or (hasattr(path, 'is_junction') and path.is_junction())
+	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
+	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__bootstrap_opencode_binding()`
+	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__is_fresh_primary()`
+	@staticmethod
+	def oc_session_step(db_p: Path | None, cid: str) -> tuple[str, str, int | None]:
+		r: tuple[str, str, int | None] = ('unavailable', '', None)
+		if None is not db_p and db_p.is_file() and cid:
+			with suppress(OSError, sqlite3.Error), closing(sqlite3.connect(db_p.resolve().as_uri() + '?mode=ro', uri=True, timeout=5)) as conn:
+				row = conn.execute('SELECT id, parent_id FROM session_v2 WHERE id=?', (cid,)).fetchone()
+				if None is row:
+					row = conn.execute('SELECT id, parent_id FROM session_v2 WHERE LOWER(id)=LOWER(?) LIMIT 1', (cid,)).fetchone()
+				if None is not row:
+					real_id = str(row[0])
+					if row[1]:
+						r = ('child', real_id, None)
+					else:
+						u_row = conn.execute("SELECT MAX(seq) FROM session_message WHERE session_id=? AND type='user'", (real_id,)).fetchone()
+						r = ('primary', real_id, int(u_row[0]) if u_row and None is not u_row[0] else None)
+		return r
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_write_telemetry()`
 	@classmethod
 	def resolve_payload_workspace(cls, payload: Mapping[str, Any]) -> tuple[str, Path | None, Path | None, tuple[Path, Path] | None]:
@@ -176,6 +227,7 @@ class HookWorkspaceLocator:
 					seen.add(nxt)
 					cur, r = (nxt, nxt)
 		return r
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._resolve_scanner_root()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fallback()`
 	# @used-by :meth:`HookWorkspaceLocator.fast_turns_dir()`
 	@classmethod

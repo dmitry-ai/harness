@@ -68,7 +68,7 @@ class TurnTelemetryRecorder:
 	def __find_parent_open_binding(cls, payload: Mapping[str, Any], raw_cid: str, t_path: Path | None, found_turns: tuple[Path, Path] | None, *, backend_override: Path | None=None, settings_fn: Any=None) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
 		if raw_cid and None is not found_turns:
-			prim_cid = cls.__resolve_child_parent_cid(payload, raw_cid, t_path, backend_override)
+			prim_cid = cls.__resolve_child_parent_cid(payload, raw_cid, t_path, backend_override, settings_fn=settings_fn)
 			if None is not prim_cid:
 				key_field = 'sessionId' if payload.get('sessionId') and (not payload.get('conversationId')) and None is t_path else 'conversationId'
 				parent_pay = {**{k: v for k, v in payload.items() if k not in ('conversationId', 'conversation_id', 'sessionId', 'session_id', 'transcriptPath')}, key_field: prim_cid}
@@ -89,16 +89,26 @@ class TurnTelemetryRecorder:
 		else:
 			r = False
 		return r
-	# @used-by :meth:`TurnTelemetryRecorder.__find_parent_open_binding()`
+	# @used-by :meth:`TurnTelemetryRecorder.__resolve_child_parent_cid()`
 	@staticmethod
-	def __resolve_child_parent_cid(payload: Mapping[str, Any], raw_cid: str, t_path: Path | None, backend_override: Path | None) -> str | None:
-		be = HookWorkspaceLocator.active_backend(t_path, backend_override)
-		prim = HookWorkspaceLocator.summary_parent_cid(be, raw_cid.lower()) if None is not be else None
+	def __fallback_scope_parent(payload: Mapping[str, Any], raw_cid: str, t_path: Path | None, is_oc: bool) -> str | None:
+		from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
+		plat = 'opencode' if is_oc else ('antigravity' if payload.get('conversationId') or None is not t_path else ('codex' if payload.get('sessionId') else ''))
+		cand = TurnScopeResolver.resolve_primary_cid(plat, raw_cid)
+		return cand if cand and cand.lower() != raw_cid.lower() else None
+	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
+	# @used-by :meth:`TurnTelemetryRecorder.__find_parent_open_binding()`
+	@classmethod
+	def __resolve_child_parent_cid(cls, payload: Mapping[str, Any], raw_cid: str, t_path: Path | None, backend_override: Path | None, *, settings_fn: Any=None) -> str | None:
+		is_oc = 'opencode' == str(payload.get('platform') or '').strip().lower() or (raw_cid.startswith('ses_') and None is t_path)
+		if is_oc:
+			from Df.Harness.lib.hook_opencode_pretool_ops import dfh_oc_root_parent_cid
+			prim = dfh_oc_root_parent_cid(payload, raw_cid, backend_override=backend_override, settings_fn=settings_fn)
+		else:
+			be = HookWorkspaceLocator.active_backend(t_path, backend_override)
+			prim = HookWorkspaceLocator.summary_parent_cid(be, raw_cid.lower()) if None is not be else None
 		if None is prim:
-			from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
-			plat = 'antigravity' if payload.get('conversationId') or None is not t_path else ('codex' if payload.get('sessionId') else '')
-			cand = TurnScopeResolver.resolve_primary_cid(plat, raw_cid)
-			prim = cand if cand and cand.lower() != raw_cid.lower() else None
+			prim = cls.__fallback_scope_parent(payload, raw_cid, t_path, is_oc)
 		elif prim.lower() == raw_cid.lower():
 			prim = None
 		return prim
@@ -145,6 +155,7 @@ class TurnTelemetryRecorder:
 				r = ctr.increment(rows=())
 		return r
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__flush_telemetry()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_03_turn_telemetry_recorder_opencode_primary_and_child_attribution()`
 	@classmethod
 	def record_allowed_telemetry(cls, name: str, args: Mapping[str, Any] | None, payload: Mapping[str, Any] | None, *, backend_override: Path | None=None, settings_fn: Any=None) -> dict[str, Any] | None:
 		step_info = cls.record_allowed_step_telemetry(name, args, payload, backend_override=backend_override, settings_fn=settings_fn)

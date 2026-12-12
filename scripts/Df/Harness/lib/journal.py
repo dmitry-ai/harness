@@ -13,6 +13,7 @@ from Df.Harness.Codec.PathUriCodec import PathUriCodec
 def dfh_strip_local_file_scheme(text: str) -> str:
 	return PathUriCodec.strip_local_file_scheme(text)
 # Resolve the canonical turns state directory for a Harness workspace root.
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._route_oc_turn_state()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_resolve_opencode_pre_invocation_target()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_resolve_pre_invocation_target()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_routed_pre_invocation_root()`

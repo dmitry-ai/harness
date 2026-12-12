@@ -75,11 +75,12 @@ class GateEnforcementPolicy:
 					r = (turns_dir, sid, turn_key)
 		return r
 	# 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
+	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
 	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_turn_binding()`
 	@staticmethod
 	def __resolve_tracked_context(payload: dict[str, Any], *, backend_override: Path | None=None, settings_fn=None) -> dict[str, Any] | None:
 		from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
-		return WorkspaceContextFacade.resolve_hook_context(payload, backend_override=backend_override, settings_fn=settings_fn)
+		return WorkspaceContextFacade.resolve_hook_context(payload, backend_override=backend_override, settings_fn=settings_fn, allow_opencode=True)
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._fail_gate()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.run()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
@@ -139,6 +140,7 @@ class GateEnforcementPolicy:
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_13_rules_server_gate_allow_flushes_deferred_gates_atomically()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_02_gate_enforcement_policy_opencode_turn_binding_and_lite_lease()`
 	@classmethod
 	def resolve_pre_tool_lease(cls, payload: dict[str, Any] | None, *, allow_prepared: bool=True, backend_override: Path | None=None, settings_fn=None) -> tuple[Path, str, str, dict[str, Any]] | None:
 		r: tuple[Path, str, str, dict[str, Any]] | None = None
@@ -151,11 +153,17 @@ class GateEnforcementPolicy:
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_02_gate_enforcement_policy_opencode_turn_binding_and_lite_lease()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_07_r2_custom_db_worktree_cycle_handoff_o1_and_readonly_fastpath()`
 	@classmethod
 	def resolve_pre_tool_turn_binding(cls, payload: dict[str, Any] | None, *, backend_override: Path | None=None, settings_fn=None) -> tuple[Path, str, str] | None:
 		r: tuple[Path, str, str] | None = None
 		ctx = cls.__resolve_tracked_context(payload, backend_override=backend_override, settings_fn=settings_fn) if isinstance(payload, dict) else None
-		if None is not ctx:
-			log_file = cls.__resolve_log_file(ctx['brain_dir'], ctx['session_id'], ctx['t_path'])
-			r = cls.__resolve_routed_binding(ctx, payload, log_file) if None is not log_file else None
+		if None is not ctx and isinstance(payload, dict):
+			if 'opencode' == ctx.get('platform'):
+				from Df.Harness.lib.hook_opencode_pretool_ops import dfh_oc_resolve_pre_tool_turn_binding
+				r = dfh_oc_resolve_pre_tool_turn_binding(ctx, payload)
+			else:
+				log_file = cls.__resolve_log_file(ctx['brain_dir'], ctx['session_id'], ctx['t_path'])
+				r = cls.__resolve_routed_binding(ctx, payload, log_file) if None is not log_file else None
 		return r

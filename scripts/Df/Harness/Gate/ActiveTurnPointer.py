@@ -33,6 +33,25 @@ class ActiveTurnPointer:
 				with suppress(OSError):
 					tmp.unlink(missing_ok=True)
 		return r
+	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
+	# @used-by :meth:`ActiveTurnPointer.__resolve_fast()`
+	@classmethod
+	def __bootstrap_opencode_binding(cls, cid: str, found: tuple[Path, Path], backend_override: Path | None, payload: Mapping[str, Any] | None) -> tuple[bool, dict[str, Any] | None]:
+		data_dir, db_p = HookWorkspaceLocator.active_opencode_backend(payload, backend_override)
+		r: tuple[bool, dict[str, Any] | None] = (False, None)
+		if None is not data_dir and None is not db_p:
+			status, real_id, live = HookWorkspaceLocator.oc_session_step(db_p, cid)
+			if 'child' == status:
+				r = (True, None)
+			elif 'primary' == status and None is not live:
+				hit = HookWorkspaceLocator.expected_open_state(found[1], data_dir, real_id, live, platform='opencode')
+				if None is not hit:
+					tid = str(hit[1].get('native_turn_id') or '').strip() or f'oc-{real_id}-{live}'
+					binding = cls.__build_binding(found[0], found[1], hit[0], real_id, backend=data_dir, t_path=None, native_start_step=live, handoff_target_root=None, launcher_turns_dir=None, turn_id=tid, rows=[])
+					binding['db_path'], binding['log_file'], binding['platform'] = (db_p, None, 'opencode')
+					cls.__cache_fallback_pointers(found[1], binding)
+					r = (True, binding)
+		return r
 	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 	# @used-by :meth:`ActiveTurnPointer.__resolve_fast()`
 	@classmethod
@@ -51,18 +70,23 @@ class ActiveTurnPointer:
 					cls.__cache_fallback_pointers(found[1], binding)
 					r = (True, binding)
 		return r
+	# @used-by :meth:`ActiveTurnPointer.__assemble_primary_binding()`
 	# @used-by :meth:`ActiveTurnPointer.__bootstrap_open_binding()`
+	# @used-by :meth:`ActiveTurnPointer.__bootstrap_opencode_binding()`
 	# @used-by :meth:`ActiveTurnPointer.__fallback_binding()`
-	# @used-by :meth:`ActiveTurnPointer.__primary_binding()`
+	# @used-by :meth:`ActiveTurnPointer.__resolve_fallback()`
 	@staticmethod
 	def __build_binding(canon_root: Path, turns_dir: Path, turn_key: str, session_id: str, *, backend: Path | None, t_path: Path | None, native_start_step: int | None, handoff_target_root: Path | None, launcher_turns_dir: Path | None, turn_id: str | None, rows: list[Mapping[str, Any]]) -> dict[str, Any]:
 		return {'backend': backend, 'canon_root': canon_root, 'handoff_target_root': handoff_target_root, 'launcher_turns_dir': launcher_turns_dir, 'log_file': t_path, 'native_start_step': native_start_step, 'rows': rows, 'session_id': session_id, 't_path': t_path, 'turn_id': turn_id, 'turn_key': turn_key, 'turns_dir': turns_dir}
 	# @used-by :meth:`ActiveTurnPointer.__bootstrap_open_binding()`
+	# @used-by :meth:`ActiveTurnPointer.__bootstrap_opencode_binding()`
 	# @used-by :meth:`ActiveTurnPointer.__fallback_binding()`
+	# @used-by :meth:`ActiveTurnPointer.__resolve_fallback()`
 	@classmethod
 	def __cache_fallback_pointers(cls, orig_turns: Path, binding: dict[str, Any]) -> None:
 		turns_dir, cid, tk, ps = (binding['turns_dir'], binding['session_id'], binding['turn_key'], lambda p: str(p.resolve()) if None is not p else None)
-		doc = {'backend': ps(binding['backend']), 'canon_root': str(binding['canon_root'].resolve()), 'conversation_id': cid, 'handoff_target_root': ps(binding['handoff_target_root']), 'launcher_turns_dir': ps(binding['launcher_turns_dir']), 'native_start_step': binding['native_start_step'], 'role': 'primary', 'schema_version': 1, 'state_sig': cls.__state_sig(turns_dir / f'{tk}.json'), 't_path': ps(binding['t_path']), 'turn_id': binding['turn_id'], 'turn_key': tk, 'turns_dir': str(turns_dir.resolve())}
+		extra = {'db_path': ps(binding.get('db_path')), 'platform': 'opencode', 'session_id': cid} if 'opencode' == binding.get('platform') else {}
+		doc = {**extra, 'backend': ps(binding['backend']), 'canon_root': str(binding['canon_root'].resolve()), 'conversation_id': cid, 'handoff_target_root': ps(binding['handoff_target_root']), 'launcher_turns_dir': ps(binding['launcher_turns_dir']), 'native_start_step': binding['native_start_step'], 'role': 'primary', 'schema_version': 1, 'state_sig': cls.__state_sig(turns_dir / f'{tk}.json'), 't_path': ps(binding['t_path']), 'turn_id': binding['turn_id'], 'turn_key': tk, 'turns_dir': str(turns_dir.resolve())}
 		for target_dir in (turns_dir, orig_turns):
 			if target_dir.is_dir() and (target_dir is turns_dir or target_dir.resolve() != turns_dir.resolve()):
 				cls.write(target_dir, cid, doc)
@@ -110,12 +134,18 @@ class ActiveTurnPointer:
 		return r
 	# @used-by :meth:`ActiveTurnPointer.__primary_binding()`
 	@classmethod
-	def __is_fresh_primary(cls, ptr: Mapping[str, Any], cid: str, backend: Path | None, active_backend: Path | None) -> tuple[bool, int | None]:
+	def __is_fresh_primary(cls, ptr: Mapping[str, Any], cid: str, backend: Path | None, active_backend: Path | None, *, oc_db: Path | None=None) -> tuple[bool, int | None]:
 		step = ptr.get('native_start_step') if isinstance(ptr.get('native_start_step'), int) and (not isinstance(ptr.get('native_start_step'), bool)) else None
 		ptr_be = Path(str(ptr['backend']).strip()).resolve() if str(ptr.get('backend') or '').strip() else None
 		be_ok = None is not backend and (None is active_backend or None is ptr_be or active_backend == ptr_be)
-		live = cls.__latest_user_step(backend / 'conversations' / f'{cid}.db') if be_ok and None is not step else None
-		return (None is not live and live == step, step)
+		if 'opencode' == ptr.get('platform') or cid.startswith('ses_'):
+			db_p = oc_db or (Path(str(ptr['db_path']).strip()).resolve() if str(ptr.get('db_path') or '').strip() else None)
+			st, _, live = HookWorkspaceLocator.oc_session_step(db_p, cid) if be_ok and None is not step else ('unavailable', '', None)
+			r = ('primary' == st and None is not live and live == step, step)
+		else:
+			live = cls.__latest_user_step(backend / 'conversations' / f'{cid}.db') if be_ok and None is not step else None
+			r = (None is not live and live == step, step)
+		return r
 	# @used-by :meth:`ActiveTurnPointer.__fallback_binding()`
 	@staticmethod
 	def __last_user_step(rows: list[Mapping[str, Any]]) -> int | None:
@@ -132,22 +162,30 @@ class ActiveTurnPointer:
 				row = conn.execute('SELECT MAX(idx) FROM steps WHERE step_type=14 AND status IN (3,5)').fetchone()
 				r = int(row[0]) if row and None is not row[0] else None
 		return r
+	# @used-by :meth:`ActiveTurnPointer.__primary_binding()`
+	@classmethod
+	def __assemble_primary_binding(cls, ptr: Mapping[str, Any], cid: str, resolved: tuple[Path, Path, str, Path | None, Path | None], step: int | None, backend: Path | None, t_path: Path | None, is_oc: bool, oc_db: Path | None) -> dict[str, Any]:
+		eff_canon, eff_turns, eff_tk, eff_handoff, eff_launcher = resolved
+		ptr_tp = str(ptr.get('t_path') or '').strip()
+		eff_cid = str(ptr.get('session_id') or ptr.get('conversation_id') or cid).strip() or cid
+		pref = 'oc' if is_oc else 'ag'
+		turn_id = str(ptr.get('turn_id') or '').strip() or (None if None is step else f'{pref}-{eff_cid}-{step}')
+		binding = cls.__build_binding(eff_canon, eff_turns, eff_tk, eff_cid, backend=backend, t_path=t_path or (Path(ptr_tp).resolve() if ptr_tp else None), native_start_step=step, handoff_target_root=eff_handoff, launcher_turns_dir=eff_launcher, turn_id=turn_id, rows=[])
+		if is_oc:
+			eff_db = oc_db or (Path(str(ptr['db_path']).strip()).resolve() if str(ptr.get('db_path') or '').strip() else None)
+			binding['db_path'], binding['log_file'], binding['platform'] = (eff_db, None, 'opencode')
+		return binding
 	# @used-by :meth:`ActiveTurnPointer.__resolve_fast()`
 	@classmethod
-	def __primary_binding(cls, ptr: Mapping[str, Any], cid: str, found: tuple[Path, Path], t_path: Path | None, backend_override: Path | None) -> tuple[bool, dict[str, Any] | None]:
-		active_be = HookWorkspaceLocator.active_backend(t_path, backend_override)
+	def __primary_binding(cls, ptr: Mapping[str, Any], cid: str, found: tuple[Path, Path], t_path: Path | None, backend_override: Path | None, *, payload: Mapping[str, Any] | None=None) -> tuple[bool, dict[str, Any] | None]:
+		is_oc = 'opencode' == ptr.get('platform') or cid.startswith('ses_')
+		oc_be, oc_db = HookWorkspaceLocator.active_opencode_backend(payload, backend_override) if is_oc else (None, None)
+		active_be = oc_be if is_oc else HookWorkspaceLocator.active_backend(t_path, backend_override)
 		ptr_be = str(ptr.get('backend') or '').strip()
 		backend = active_be or (Path(ptr_be).resolve() if ptr_be else None)
-		fresh, step = cls.__is_fresh_primary(ptr, cid, backend, active_be)
+		fresh, step = cls.__is_fresh_primary(ptr, cid, backend, active_be, oc_db=oc_db)
 		resolved = cls.__resolve_fast_handoff(ptr, cid, found[0], found[1], step) if fresh else None
-		if None is resolved:
-			r: tuple[bool, dict[str, Any] | None] = (False, None)
-		else:
-			eff_canon, eff_turns, eff_tk, eff_handoff, eff_launcher = resolved
-			ptr_tp = str(ptr.get('t_path') or '').strip()
-			turn_id = str(ptr.get('turn_id') or '').strip() or (None if None is step else f'ag-{cid}-{step}')
-			r = (True, cls.__build_binding(eff_canon, eff_turns, eff_tk, cid, backend=backend, t_path=t_path or (Path(ptr_tp).resolve() if ptr_tp else None), native_start_step=step, handoff_target_root=eff_handoff, launcher_turns_dir=eff_launcher, turn_id=turn_id, rows=[]))
-		return r
+		return (False, None) if None is resolved else (True, cls.__assemble_primary_binding(ptr, cid, resolved, step, backend, t_path, is_oc, oc_db))
 	# @used-by :meth:`ActiveTurnPointer.resolve_turn_context()`
 	@classmethod
 	def __resolve_fallback(cls, payload: Mapping[str, Any], raw_root: Path | None, *, backend_override: Path | None, settings_fn: Any) -> dict[str, Any] | None:
@@ -155,26 +193,30 @@ class ActiveTurnPointer:
 		from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
 		unwrapped = HookWorkspaceLocator.unwrap_project_root(raw_root) if None is not raw_root else None
 		eff_pay = {**payload, 'cwd': str(unwrapped)} if None is not unwrapped and unwrapped != raw_root else dict(payload)
-		ctx = WorkspaceContextFacade.resolve_hook_context(eff_pay, backend_override=backend_override, settings_fn=settings_fn, allow_transcript_fast_paths=True)
+		ctx = WorkspaceContextFacade.resolve_hook_context(eff_pay, backend_override=backend_override, settings_fn=settings_fn, allow_transcript_fast_paths=True, allow_opencode=True)
 		r: dict[str, Any] | None = None
 		if None is not ctx:
-			logs = ctx['brain_dir'] / ctx['session_id'] / '.system_generated/logs'
-			log_f = ctx['t_path'] if None is not ctx['t_path'] and ctx['t_path'].is_file() else next(filter(Path.is_file, (logs / 'transcript_full.jsonl', logs / 'transcript.jsonl')), None)
-			r = cls.__fallback_binding(ctx, payload, log_f, TraceEventCache(log_f, cwd=ctx['canon_root']).run() if None is not log_f else [])
+			if 'opencode' == ctx.get('platform'):
+				from Df.Harness.lib.hook_opencode_pretool_ops import dfh_oc_fallback_turn_binding
+				r = dfh_oc_fallback_turn_binding(ctx, payload, cls.__cache_fallback_pointers, cls.__build_binding)
+			else:
+				logs = ctx['brain_dir'] / ctx['session_id'] / '.system_generated/logs'
+				log_f = ctx['t_path'] if None is not ctx['t_path'] and ctx['t_path'].is_file() else next(filter(Path.is_file, (logs / 'transcript_full.jsonl', logs / 'transcript.jsonl')), None)
+				r = cls.__fallback_binding(ctx, payload, log_f, TraceEventCache(log_f, cwd=ctx['canon_root']).run() if None is not log_f else [])
 		return r
 	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 	# @used-by :meth:`ActiveTurnPointer.resolve_turn_context()`
 	@classmethod
-	def __resolve_fast(cls, cid: str, raw_root: Path, t_path: Path | None, *, backend_override: Path | None) -> tuple[bool, dict[str, Any] | None]:
+	def __resolve_fast(cls, cid: str, raw_root: Path, t_path: Path | None, *, backend_override: Path | None, payload: Mapping[str, Any] | None=None) -> tuple[bool, dict[str, Any] | None]:
 		found = HookWorkspaceLocator.fast_turns_dir(raw_root)
 		ptr = cls.read(found[1], cid) if None is not found else None
 		role = str(ptr.get('role') or '').strip().lower() if None is not ptr else ''
 		if 'child' == role:
 			r: tuple[bool, dict[str, Any] | None] = (True, None)
 		elif 'primary' == role and None is not found and None is not ptr:
-			r = cls.__primary_binding(ptr, cid, found, t_path, backend_override)
+			r = cls.__primary_binding(ptr, cid, found, t_path, backend_override, payload=payload)
 		elif None is ptr and None is not found:
-			r = cls.__bootstrap_open_binding(cid, found, t_path, backend_override)
+			r = cls.__bootstrap_opencode_binding(cid, found, backend_override, payload) if cid.startswith('ses_') else cls.__bootstrap_open_binding(cid, found, t_path, backend_override)
 		else:
 			r = (False, None)
 		return r
@@ -283,6 +325,8 @@ class ActiveTurnPointer:
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_12_r3_handed_off_delivered_no_resurrect_and_missing_target_pointer_backfill()`
 	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_02_pre_invocation_gate_opencode_turn_begin_pointer_and_dedup()`
 	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_05_opencode_handoff_routing_and_pre_tool_use_no_typeerror()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_01_locator_and_active_turn_pointer_opencode_fast_bootstrap_and_case()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_07_r2_custom_db_worktree_cycle_handoff_o1_and_readonly_fastpath()`
 	# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_01_telemetry_repo_consolidates_launcher_and_fallback_budgets_idempotently_and_syncs_pointers()`
 	# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_02_handoff_launcher_turn_and_begin_live_wire_telemetry_consolidation_and_pointers()`
 	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_09_grandchild_multihop_and_pointerless_child_forwards_backend_to_cache_pointer()`
@@ -304,6 +348,8 @@ class ActiveTurnPointer:
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_11_r2_same_step_handoff_invalidates_stale_launcher_pointer_and_cleans_on_delivery()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_12_r3_handed_off_delivered_no_resurrect_and_missing_target_pointer_backfill()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_13_r3_dual_repo_nested_agents_opt_out_never_unwraps_to_parent()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_01_locator_and_active_turn_pointer_opencode_fast_bootstrap_and_case()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_07_r2_custom_db_worktree_cycle_handoff_o1_and_readonly_fastpath()`
 	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_07_cold_bootstrap_o1_sha256_and_fail_closed_parity()`
 	@classmethod
 	def resolve_turn_context(cls, payload: Mapping[str, Any] | dict[str, Any], *, backend_override: Path | None=None, settings_fn: Any=None) -> dict[str, Any] | None:
@@ -311,11 +357,11 @@ class ActiveTurnPointer:
 		if isinstance(payload, Mapping):
 			cid, raw_root, t_path = HookWorkspaceLocator.extract_payload_context(payload)
 			cache = cls.__SCOPED_CONTEXT.get()
-			ckey = (cid, str(raw_root or ''), str(t_path or ''), str(payload.get('turnKey') or payload.get('turn_key') or '').strip(), str(Path(backend_override).resolve()) if None is not backend_override else '', id(settings_fn) if None is not settings_fn else 0)
+			ckey = (cid, str(raw_root or ''), f"{t_path or payload.get('dbPath') or ''}|{str(payload.get('platform') or '').strip().lower()}|{str(payload.get('instance') or '').strip()}", str(payload.get('turnKey') or payload.get('turn_key') or '').strip(), str(Path(backend_override).resolve()) if None is not backend_override else '', id(settings_fn) if None is not settings_fn else 0)
 			if None is not cache and ckey in cache:
 				r = cache[ckey]
 			else:
-				hit, fast_val = cls.__resolve_fast(cid, raw_root, t_path, backend_override=backend_override) if cid and None is not raw_root and None is settings_fn else (False, None)
+				hit, fast_val = cls.__resolve_fast(cid, raw_root, t_path, backend_override=backend_override, payload=payload) if cid and None is not raw_root and None is settings_fn else (False, None)
 				r = fast_val if hit else cls.__resolve_fallback(payload, raw_root, backend_override=backend_override, settings_fn=settings_fn)
 				if None is not cache:
 					cache[ckey] = r
@@ -349,6 +395,8 @@ class ActiveTurnPointer:
 	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_04_stall_circuit_gate_uses_active_turn_pointer_with_zero_heavy_or_budget_imports()`
 	@classmethod
 	def write(cls, turns_dir: Path | str, conversation_id: str, payload: Mapping[str, Any]) -> Path | None:
-		norm_cid = str(conversation_id or '').strip().lower()
-		doc = {**payload, 'conversation_id': norm_cid, 'schema_version': payload.get('schema_version', 1), 'updated_at': datetime.now(timezone.utc).isoformat()}
+		raw_cid = str(conversation_id or '').strip()
+		norm_cid = raw_cid.lower()
+		stored_cid = raw_cid if raw_cid.startswith('ses_') else norm_cid
+		doc = {**payload, 'conversation_id': stored_cid, 'schema_version': payload.get('schema_version', 1), 'updated_at': datetime.now(timezone.utc).isoformat()}
 		return cls.__atomic_write_json(cls.pointer_path(turns_dir, norm_cid), doc)

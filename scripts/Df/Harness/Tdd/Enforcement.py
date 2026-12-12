@@ -24,6 +24,7 @@ class Enforcement:
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_enforcement_evaluator_events_and_worktree()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_enforcement_evaluator_events_and_guards()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_enforcement_pretool_and_staged_diff()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_05_tdd_enforcement_pre_tool_opencode_red_first_gate()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
 	def __init__(self, *, event_extractor: Callable | None=None, diff_non_exec_fn: Callable | None=None) -> None:
@@ -34,6 +35,7 @@ class Enforcement:
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_enforcement_evaluator_events_and_worktree()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_enforcement_evaluator_events_and_guards()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_enforcement_pretool_and_staged_diff()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_05_tdd_enforcement_pre_tool_opencode_red_first_gate()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
 	def evaluate_pre_tool_use(self, name: str, args: dict, payload: dict) -> str | None:
@@ -84,20 +86,19 @@ class Enforcement:
 				r = self.__eval_pre_code_write(name, args, target_path, cls, cwd, payload)
 		return r
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
 	# @used-by :meth:`Enforcement.__eval_pre_code_write()`
 	# @used-by :meth:`Enforcement.__eval_pre_run_command()`
 	def __load_pre_tool_tdd_state(self, payload: dict, cwd: Path | None) -> dict:
 		t_raw = str(payload.get('transcriptPath') or '').strip()
 		if not t_raw:
-			events = []
+			from Df.Harness.lib.hook_opencode_pretool_ops import dfh_oc_extract_tdd_events
+			events = dfh_oc_extract_tdd_events(payload, cwd)
 		elif None is self.__event_extractor:
 			events = EventsExtractor(Path(t_raw), cwd=cwd, payload=payload).extract()
 		else:
 			from agent_tools.tdd.events import extract_antigravity_tdd_events
-			if self.__event_extractor is extract_antigravity_tdd_events:
-				events = self.__event_extractor(Path(t_raw), cwd=cwd, payload=payload)
-			else:
-				events = self.__event_extractor(Path(t_raw), cwd=cwd)
+			events = self.__event_extractor(Path(t_raw), cwd=cwd, payload=payload) if self.__event_extractor is extract_antigravity_tdd_events else self.__event_extractor(Path(t_raw), cwd=cwd)
 		return Evaluator(events, require_final_full_green=False, project_root=cwd).evaluate()
 	# @used-by :meth:`Enforcement.__verify_staged_test_file()`
 	# @used-by :meth:`Enforcement.compute_edited_content()`

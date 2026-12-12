@@ -96,6 +96,7 @@ def dfh_read_optional_transcript_rows(brain_dir: Path, conversation_id: str, t_p
 	compact_t = logs_dir / 'transcript.jsonl'
 	eff = full_t if full_t.is_file() else (t_path if None is not t_path and t_path.is_file() else compact_t)
 	return dfh_read_jsonl_dicts(eff) if eff.is_file() else []
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._route_oc_turn_state()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_resolve_opencode_pre_invocation_target()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_resolve_pre_invocation_target()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_turn_step_already_covered()`
@@ -110,6 +111,7 @@ def dfh_resolve_active_turn_state(t_dir: Path, session_id: str, last_user_step: 
 	sid = str(session_id or '').strip().lower()
 	best_exact, best_secondary, best_handoff = _collect_turn_candidates(t_dir, sid, last_user_step, rows, user_text)
 	return _select_best_turn_candidate(best_exact, best_secondary, best_handoff)
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._route_oc_turn_state()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_resolve_opencode_pre_invocation_target()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_routed_pre_invocation_root()`
 # @used-by :meth:`Df.Harness.Completion.TurnRouter.TurnRouter.run()`

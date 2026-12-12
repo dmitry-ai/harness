@@ -69,6 +69,8 @@ def dfh_binding_violation_message(exc: ValueError, canon_root: Path, conversatio
 	else:
 		r = None
 	return r
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_fallback_turn_binding()`
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_resolve_pre_tool_turn_binding()`
 # @used-by :func:`check_pre_invocation._expected_turn_key()`
 # @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__derive_turn_key()`
 # @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`
@@ -76,6 +78,11 @@ def dfh_binding_violation_message(exc: ValueError, canon_root: Path, conversatio
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_02_pre_invocation_gate_opencode_turn_begin_pointer_and_dedup()`
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_03_stop_gate_opencode_unprepared_prepared_silent_wait_and_opt_out()`
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_05_opencode_handoff_routing_and_pre_tool_use_no_typeerror()`
+# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_01_locator_and_active_turn_pointer_opencode_fast_bootstrap_and_case()`
+# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_02_gate_enforcement_policy_opencode_turn_binding_and_lite_lease()`
+# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_03_turn_telemetry_recorder_opencode_primary_and_child_attribution()`
+# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_04_issue_first_pre_tool_opencode_blocks_allows_and_inherits_parent()`
+# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_07_r2_custom_db_worktree_cycle_handoff_o1_and_readonly_fastpath()`
 def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int, *, platform: str='antigravity') -> str:
 	eff_plat = 'opencode' if 'opencode' == platform else 'antigravity'
 	prefix = 'oc' if 'opencode' == eff_plat else 'ag'

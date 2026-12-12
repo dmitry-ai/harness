@@ -13,6 +13,7 @@ _AF_AGENT_RE = re.compile(r'\baf\b', re.I)
 _FINAL_FINISH_VALUES = frozenset({'end_turn', 'length', 'stop'})
 class TurnScanner:
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._scan_oc_current_turn()`
 	# @used-by :func:`agent_tools.platforms.opencode.native_answers()`
 	def __init__(self, root, conversation_id: str, *, backend=None, instance=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops = _ops or {}
@@ -292,6 +293,7 @@ class TurnScanner:
 					sub_pos += 1
 		return grand_ids
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._scan_oc_current_turn()`
 	# @used-by :func:`agent_tools.platforms.opencode.native_answers()`
 	def scan(self) -> dict[str, Any]:
 		self.__load_context()

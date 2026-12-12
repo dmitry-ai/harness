@@ -26,6 +26,8 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_04_pretool_and_post_turn_evaluator_roundtrip_parity()`
 	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_06_scoped_source_and_non_github_remote_do_not_false_positive()`
 	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_07_compound_init_scaffold_multiple_creates_and_source_dot()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_04_issue_first_pre_tool_opencode_blocks_allows_and_inherits_parent()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_07_r2_custom_db_worktree_cycle_handoff_o1_and_readonly_fastpath()`
 	def __init__(self, name: str, args: dict, payload: dict) -> None:
 		self.__name = name
 		self.__args = args
@@ -33,7 +35,7 @@ class IssueFirstPreToolEvaluator:
 		cwd_raw = str(payload.get('cwd') or '').strip()
 		self.__cwd = Path(cwd_raw).resolve() if cwd_raw else None
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__evaluate_with_transcript()`
-	def __check_pending_target(self, target_path: Path, info: dict, events: list[dict], requests: list[dict], base_eval: dict, next_step: int, t_path: Path, cmd_inits: Sequence[Mapping[str, Any]]=()) -> str | None:
+	def __check_pending_target(self, target_path: Path, info: dict, events: list[dict], requests: list[dict], base_eval: dict, next_step: int, t_path: Path | None, cmd_inits: Sequence[Mapping[str, Any]]=(), *, inherit_payload: dict | None=None) -> str | None:
 		slug_key = info['repo_slug'].lower()
 		repo_st = base_eval['repos'].get(slug_key)
 		r: str | None = None
@@ -41,10 +43,12 @@ class IssueFirstPreToolEvaluator:
 			pending_ev = {'kind': 'code_write', 'step': next_step, 'path': str(target_path), 'rel_path': info['rel_path'], 'repo_root': str(info['repo_root']), 'repo_slug': info['repo_slug'], 'classification': info['classification']}
 			probe = IssueFirstEvaluator([*events, *cmd_inits, pending_ev], requests=requests, project_root=self.__cwd or info['repo_root']).evaluate()
 			# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
-			if not (probe['verified'] or IssueFirstInheritor(self.__payload, info, self.__cwd, t_path).has_inherited_open_parent()):
+			eff_pay = self.__payload if None is inherit_payload else inherit_payload
+			if not (probe['verified'] or IssueFirstInheritor(eff_pay, info, self.__cwd, t_path).has_inherited_open_parent()):
 				rel, slug = (info['rel_path'], info['repo_slug'])
 				r = probe['violations'][-1] if probe['violations'] else f'EXEC-5 ISSUE-FIRST-GATE: Cannot edit "{rel}" in {slug} before establishing an open parent GitHub issue via df_github_issue.py create --repo {slug} (or df_github_issue.py fetch --repo {slug} --issue <N>).'
 		return r
+	# @used-by :meth:`IssueFirstPreToolEvaluator.__evaluate_opencode()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.evaluate()`
 	def __collect_pending_targets(self, repo_inits: Sequence[Mapping[str, Any]]=()) -> list[tuple[Path, dict]]:
 		r: list[tuple[Path, dict]] = []
@@ -71,8 +75,9 @@ class IssueFirstPreToolEvaluator:
 				r = (target_path, info)
 		return r
 	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
+	# @used-by :meth:`IssueFirstPreToolEvaluator.__evaluate_opencode()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.evaluate()`
-	def __evaluate_with_transcript(self, t_path: Path, events: list[dict], requests: list[dict], pending: list[tuple[Path, dict]], cmd_inits: list[dict]) -> str | None:
+	def __evaluate_with_transcript(self, t_path: Path | None, events: list[dict], requests: list[dict], pending: list[tuple[Path, dict]], cmd_inits: list[dict], *, inherit_payload: dict | None=None) -> str | None:
 		base_eval = IssueFirstEvaluator([*events, *cmd_inits], requests=requests, project_root=self.__cwd).evaluate()
 		r: str | None = None
 		if cmd_inits and (not base_eval['verified']):
@@ -80,7 +85,7 @@ class IssueFirstPreToolEvaluator:
 		if None is r and pending:
 			next_step = max((int(e.get('step', 0)) for e in events), default=0) + 1
 			for target_path, info in pending:
-				err = self.__check_pending_target(target_path, info, events, requests, base_eval, next_step, t_path, cmd_inits)
+				err = self.__check_pending_target(target_path, info, events, requests, base_eval, next_step, t_path, cmd_inits, inherit_payload=inherit_payload)
 				if None is not err:
 					r = err
 					break
@@ -201,6 +206,19 @@ class IssueFirstPreToolEvaluator:
 				r.append(ev)
 		return r
 	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
+	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
+	# @used-by :meth:`IssueFirstPreToolEvaluator.evaluate()`
+	def __evaluate_opencode(self, cmd_inits: list[dict]) -> str | None:
+		r: str | None = None
+		skip = self.__name not in ('edit_file', 'run_command', 'write_file') or ('run_command' == self.__name and (not cmd_inits) and (not shell_write_targets(str(self.__args.get('CommandLine') or ''), cwd=self.__cwd)))
+		if not skip:
+			from Df.Harness.lib.hook_opencode_pretool_ops import dfh_oc_extract_issue_first_events
+			events, requests, parent_cid = dfh_oc_extract_issue_first_events(self.__payload, cwd=self.__cwd)
+			active_inits = [ev for ev in events if 'repo_init' == ev.get('kind')] + cmd_inits
+			pending = self.__collect_pending_targets(active_inits)
+			eff_pay = {**self.__payload, 'parentConversationId': parent_cid} if parent_cid else self.__payload
+			r = self.__evaluate_with_transcript(None, events, requests, pending, cmd_inits, inherit_payload=eff_pay) if cmd_inits or pending else None
+		return r
 	# @used-by :func:`agent_tools.issue_first_gate.evaluate_pre_tool_use_issue_first()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_issue_first_pretool_evaluator_bg_scanner_and_var_match()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_first_evaluator_inheritor_and_pretool()`
@@ -211,11 +229,16 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_04_pretool_and_post_turn_evaluator_roundtrip_parity()`
 	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_06_scoped_source_and_non_github_remote_do_not_false_positive()`
 	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_07_compound_init_scaffold_multiple_creates_and_source_dot()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_04_issue_first_pre_tool_opencode_blocks_allows_and_inherits_parent()`
+	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_07_r2_custom_db_worktree_cycle_handoff_o1_and_readonly_fastpath()`
 	def evaluate(self) -> str | None:
+		from Df.Harness.lib.hook_opencode_ops import dfh_is_opencode_payload
 		cmd_inits = RepoInitExtractor(1, str(self.__args.get('CommandLine') or ''), (), cwd=self.__cwd, require_success=False).extract() if 'run_command' == self.__name else []
 		t_raw = str(self.__payload.get('transcriptPath') or '').strip()
 		r: str | None = None
-		if not t_raw:
+		if not t_raw and dfh_is_opencode_payload(self.__payload):
+			r = self.__evaluate_opencode(cmd_inits)
+		elif not t_raw:
 			pending = self.__collect_pending_targets(cmd_inits)
 			if pending:
 				r = IssueFirstInheritor.missing_transcript_error(pending, self.__payload, self.__cwd)
