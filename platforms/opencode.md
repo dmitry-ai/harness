@@ -1,0 +1,19 @@
+<!-- 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693 -->  
+# OpenCode Adapter
+
+These instructions apply in OpenCode Desktop (`A0.O` and `A6.O`) within Harness-managed workspaces.  
+The unified configuration for environments, roles, and subagent selection is `AI/harness/Ⰿ/≻/♕/⛯/runtime.json`, and platform path layouts live in `AI/harness/Ⰿ/≻/♕/⛯/paths.json`.  
+The shared tool is `AI/harness/Ⰿ/≻/♕/⛯/scripts/harness.py`.  
+Pass `--platform opencode` to every internal command; declared OpenCode instances (`A0.O`, `A6.O`) and their `enabled` flags and `system_paths` are derived from `platforms.opencode` in `runtime.json` and `opencode-addons/Multi-Account/profiles.json`.  
+Active session identity is provided by `OPENCODE_SESSION_ID` (`ses_*`, preserving exact case), and the active profile is determined from `OPENCODE_INSTANCE`, `OPENCODE_ACCOUNT`, `OPENCODE_DESKTOP_TEST_ROOT`, or `--instance`.  
+`doctor --platform opencode` reports role configuration, subagent selection policy, configured environments/instances, and validates read-only V2 permissions in `platforms/opencode/agents/arch-auditor.md`; do not substitute its output for actual session metadata.  
+
+`build-native` generates shared OpenCode V2 Markdown subagent definitions (`platforms/opencode/agents/{arch-auditor,af-worker,upwork-aa}.md`) from `runtime.json` without deprecated V1 frontmatter fields (`tools`, `permission`, `maxSteps`) and without hardcoding model IDs.  
+`install-global` deploys `harness_hook_runner.py` and the owned `agents/*.md` definitions into each enabled OpenCode instance's `config_dir` (`~/.config/opencode` for `A0.O` and `%APPDATA%/OpenCode-A6/config/opencode` for `A6.O`), preserving user-owned `opencode.jsonc`, `service.json`, `plugins/`, and `skills/`.  
+The `harness-lifecycle` and `harness-shell-env` OpenCode plugins live in `dmitry-ai/opencode-addons` and are installed strictly from canonical `C:/work/research/provision/code/AI/products/OpenCode/Addons/Ⰿ/≻/♕/⛯/Multi-Account/install.ps1` (never from a temporary worktree).  
+Once `harness_hook_runner.py` is installed, `harness-lifecycle` automatically invokes `check_pre_invocation.py`, `check_rules_and_server_gate.py`, and `check_stop_gate.py` with `platform="opencode"`, `sessionId`, and `dbPath`.  
+
+For `A.A`, `A.F`, and `ARCH` subagents, use the native `subagent` tool with the configured agent name (`upwork-aa`, `af-worker`, `arch-auditor`); inherit the parent session's model and variant unless an explicit task-appropriate override is justified.  
+In `arch-auditor`, load the frozen package via `harness.py arch-review-input <project> --package <package> --reviewer "$env:OPENCODE_SESSION_ID"`, inspect files strictly read-only, and return one compact bare JSON verdict directly in the final response.  
+The OpenCode adapter reads `opencode.db` strictly in SQLite read-only URI mode (`?mode=ro`) and synchronizes conversation titles exclusively through the loopback OpenCode service HTTP API (`PATCH /session/{id}`).  
+Before publishing the final response, write exact UTF-8-no-BOM text to `<root>/ꘖ/data/scratch/answer-<turn_key>.md` and run `harness.py answer-prepare <root> --response-file "<root>/ꘖ/data/scratch/answer-<turn_key>.md" --consume-input --conversation "$env:OPENCODE_SESSION_ID" --platform opencode` per the [unified contract](../references/turn-completion.md#answer-preparation).  

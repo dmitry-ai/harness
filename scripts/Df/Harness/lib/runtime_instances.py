@@ -149,7 +149,7 @@ def dfh_enabled_platforms(*, config: dict | None=None, settings_fn: Any=None) ->
 def dfh_extract_platform_homes(plat_cfg: Any, *, platform: str='', include_disabled: bool=False) -> dict[str, str]:
 	return {name: item['home'] for name, item in dfh_extract_platform_instances(plat_cfg, platform=platform, include_disabled=include_disabled).items() if item.get('home')}
 # @used-by :func:`Df.Harness.lib.config_codex.dfh_global_codex_instructions()`
-# @used-by :func:`Df.Harness.lib.native_codex_plan._resolve_install_pools()`
+# @used-by :func:`Df.Harness.lib.native_codex_plan._resolve_one_pool()`
 # @used-by :func:`Df.Harness.lib.oc_db._oc_configured_instances()`
 # @used-by :func:`Df.Harness.lib.runtime_context._resolve_registration_default()`
 # @used-by :func:`Df.Harness.lib.runtime_context.dfh_profile_name()`
@@ -250,6 +250,7 @@ def dfh_platform_active(platform: str, *, config: dict | None=None, settings_fn:
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.is_conversation_running_live()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.route_sync_outcome()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__is_antigravity_active()`
+# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__check_arch_auditor_role()`
 def dfh_platform_adapter_name(platform: str, plat_cfg: dict | None=None, *, config: dict | None=None, settings_fn: Any=None) -> str:
 	pc = plat_cfg if None is not plat_cfg else (_load_cfg(config, settings_fn).get('platforms', {}).get(platform) or {})
 	return pc.get('adapter') or platform

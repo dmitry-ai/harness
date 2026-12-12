@@ -100,8 +100,12 @@ def _shared_plan(plan, primary, state):
 # @used-by :meth:`test_native_profiles.NativeProfileTests.test_build_native_publishes_shared_hooks_and_upgrades_stop_only_final_turn_gate()`
 # @used-by :meth:`test_native_profiles.NativeProfileTests.test_concurrent_personal_edit_does_not_stop_other_guarded_rollback()`
 # @used-by :meth:`test_native_profiles.NativeProfileTests.test_shared_manual_edit_is_preserved()`
+# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_02_build_native_and_install_global_deploy_opencode_runner_and_agents()`
+# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_03_doctor_auditor_opencode_validates_v2_read_only_permissions()`
+# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_04_doctor_auditor_opencode_alias_scoped_bypasses_globs_and_unclosed_fm()`
 def build_shared_native(primary=PRIMARY, *, check=False):
 	return dfh_build_shared_native(primary, check=check, settings_fn=_active_settings, ops=_facade_ops())
+# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_install_global()`
 # @used-by :meth:`Df.Harness.Upwork.GlobalCustomizationManager.GlobalCustomizationManager.check_global()`
 # @used-by :meth:`Df.Harness.Upwork.GlobalCustomizationManager.GlobalCustomizationManager.install_global()`
@@ -118,10 +122,12 @@ def build_shared_native(primary=PRIMARY, *, check=False):
 # @used-by :meth:`test_native_profiles.NativeProfileTests.test_install_global_recovers_dangling_relocated_codex_links_when_receipt_already_points_to_primary()`
 # @used-by :meth:`test_native_profiles.NativeProfileTests.test_install_global_rewrites_manifests_and_codex_links_even_when_compatibility_junction_exists()`
 # @used-by :meth:`test_native_profiles.NativeProfileTests.test_v2_unicode_primary_generates_ascii_hook_runner_upgrades_legacy_hooks_and_runs_via_cmd_exe()`
+# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_02_build_native_and_install_global_deploy_opencode_runner_and_agents()`
+# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_05_opencode_override_isolation_case_rename_and_shared_retirement()`
 # @used-by :meth:`test_portability.ProjectionTests.test_shared_generation_uses_one_owner_across_projects_and_profile_install()`
 # @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_install_native_profiles_upgrades_pre_lazy_current_matcher_hooks_without_conflict()`
-def install_native_profiles(target_profiles=None, *, check=False, primary=PRIMARY, config_dirs=None, codex_homes=None, git_ignore_path=None):
-	return dfh_install_native_profiles(target_profiles, check=check, primary=primary, config_dirs=config_dirs, codex_homes=codex_homes, git_ignore_path=git_ignore_path, settings_fn=_active_settings, ops=_facade_ops())
+def install_native_profiles(target_profiles=None, *, check=False, primary=PRIMARY, config_dirs=None, codex_homes=None, opencode_dirs=None, git_ignore_path=None):
+	return dfh_install_native_profiles(target_profiles, check=check, primary=primary, config_dirs=config_dirs, codex_homes=codex_homes, opencode_dirs=opencode_dirs, git_ignore_path=git_ignore_path, settings_fn=_active_settings, ops=_facade_ops())
 # @used-by :meth:`test_native_profiles.NativeProfileTests.test_edited_project_projection_blocks_all_retirements()`
 # @used-by :meth:`test_native_profiles.NativeProfileTests.test_project_retirement_requires_exact_ownership_and_keeps_unrelated_files()`
 def legacy_project_projection_paths(root, primary=PRIMARY):

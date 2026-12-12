@@ -1,14 +1,41 @@
 # 2026-11-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
+import re
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class NativeRole:
+	__SAFE_NAME_RE = re.compile(r'^[A-Za-z0-9_-]+$')
 	# @used-by :meth:`NativeRole.populate_antigravity()`
 	@staticmethod
 	def __antigravity_model_line(ag_cfg: dict, role_cfg: dict) -> str:
 		ag_parent = 'parent' == (ag_cfg.get('subagents') or {}).get('selection') or role_cfg.get('selection') in ('parent', 'inherit')
 		tier = role_cfg.get('tier')
 		return '' if ag_parent or not tier else f'model: {tier}\n'
+	# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
+	# @used-by :meth:`NativeRole.populate_opencode()`
+	@staticmethod
+	def __opencode_model_line(oc_cfg: dict, role_cfg: dict) -> str:
+		inherit = 'parent' == (oc_cfg.get('subagents') or {}).get('selection') or role_cfg.get('selection') in ('parent', 'inherit')
+		model = str(role_cfg.get('model') or '').strip()
+		effort = str(role_cfg.get('effort') or '').strip()
+		spec = f'{model}#{effort}' if model and effort and '#' not in model else model
+		return '' if inherit or not spec else f'model: {spec}\n'
+	# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
+	# @used-by :meth:`NativeRole.populate_opencode()`
+	@staticmethod
+	def __opencode_role_body(role: str, agent: str, model_line: str, canon: Path) -> str:
+		plat_doc = (canon / 'platforms/opencode.md').as_posix()
+		if 'ARCH' == role:
+			proto = (canon / 'agents/arch-protocol.md').as_posix()
+			r = f'---\nname: {agent}\ndescription: "Audits software design patterns and architecture specifications as an independent read-only falsifier."\nmode: subagent\n{model_line}permissions:\n  - action: edit\n    resource: "*"\n    effect: deny\n  - action: subagent\n    resource: "*"\n    effect: deny\n  - action: shell\n    resource: "*"\n    effect: allow\n  - action: read\n    resource: "*"\n    effect: allow\n---\nRead the shared architecture auditor protocol: {proto}  \nEnvironment: OpenCode.  \nFollow the platform protocol ({plat_doc}) and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nLoad the frozen package exclusively via `harness.py arch-review-input <project> --package <package> --reviewer "$env:OPENCODE_SESSION_ID"`, inspect files strictly read-only without modifying files, and return one compact bare JSON verdict directly in your final response (no Markdown code fence, no surrounding prose).  \n<!-- https://github.com/dmitry-ai/harness/issues/693 -->  \n'
+		elif 'AF' == role:
+			worker = (canon / 'agents/worker.md').as_posix()
+			r = f'---\nname: {agent}\ndescription: "Extracts and verifies Upwork evidence for an assigned question."\nmode: subagent\n{model_line}permissions:\n  - action: subagent\n    resource: "*"\n    effect: deny\n---\nRead the shared worker protocol: {worker}  \nEnvironment: OpenCode.  \nFollow the platform protocol ({plat_doc}) and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nUse `harness.py extract` and `harness.py evidence-query` on saved captures instead of reading raw HTML/JSON bodies into context, write structured findings to the assigned output path (default `\ua616/KB/Evidence/<question>-extract.json`), and return only that file path plus a compact summary of verified facts, quotes, and gaps.  \n<!-- https://github.com/dmitry-ai/harness/issues/693 -->  \n'
+		else:
+			worker = (canon / 'agents/worker.md').as_posix()
+			r = f'---\nname: {agent}\ndescription: "Independent falsifier reviewer for Upwork analyses, articles, and proposals."\nmode: subagent\n{model_line}permissions:\n  - action: edit\n    resource: "*"\n    effect: deny\n  - action: subagent\n    resource: "*"\n    effect: deny\n  - action: shell\n    resource: "*"\n    effect: allow\n  - action: read\n    resource: "*"\n    effect: allow\n---\nRead the shared worker protocol: {worker}  \nEnvironment: OpenCode.  \nFollow the platform protocol ({plat_doc}) and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nLoad the assigned package via `harness.py review-input <project> --package <package> --platform opencode`, verify every claim against primary saved evidence strictly read-only without modifying files, and return the `schema_version: 2` JSON verdict directly in your final response without duplicating it via intermediate messages.  \n<!-- https://github.com/dmitry-ai/harness/issues/693 -->  \n'
+		return r
 	# @used-by :func:`agent_tools.arch.native_role.codex_role_protocol_path()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_native_role_generates_antigravity_and_codex_paths()`
 	@staticmethod
@@ -29,3 +56,20 @@ class NativeRole:
 			proto_p = (canon / 'agents/arch-protocol.md').as_posix()
 			# 2026-12-05 "Declare Antigravity arch-auditor tools frontmatter and validate in DoctorAuditor": https://github.com/dmitry-ai/harness/issues/541
 			outputs[primary / 'agents/arch-auditor.md'] = f'---\nname: arch-auditor\ndescription: "Audits software design patterns and architecture specifications as an independent read-only falsifier."\n{model_line}tools: [read_file, run_command, manage_task]\nsubagent: true\nmainAgent: false\n---\nRead the shared architecture auditor protocol: {proto_p}  \nEnvironment: Antigravity.  \nFollow the platform protocol and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nLoad the frozen package exclusively via `harness.py arch-review-input`, check for missing patterns, pattern-washing, and overengineering without modifying files, and return one compact bare JSON verdict directly in your final response (no Markdown code fence, no surrounding prose) without calling `send_message`.  \n<!-- https://github.com/dmitry-ai/harness/issues/361 -->  \n'
+	# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
+	# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_populate_opencode_shared_outputs()`
+	# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_01_native_role_populate_opencode_emits_v2_frontmatter()`
+	@classmethod
+	def populate_opencode(cls, outputs: dict, primary: Path, canon: Path, oc_cfg: dict) -> None:
+		oc_roles = oc_cfg.get('roles') or {}
+		seen: set[str] = set()
+		for role in ('AA', 'AF', 'ARCH'):
+			if role not in oc_roles:
+				continue
+			rcfg = oc_roles[role]
+			agent = str(rcfg.get('agent') or '').strip()
+			if not agent or (not cls.__SAFE_NAME_RE.fullmatch(agent)) or agent.lower() in seen:
+				raise ValueError(f'OpenCode role {role} requires a distinct safe agent filename: {agent!r}')
+			seen.add(agent.lower())
+			model_line = cls.__opencode_model_line(oc_cfg, rcfg)
+			outputs[primary / f'platforms/opencode/agents/{agent}.md'] = cls.__opencode_role_body(role, agent, model_line, canon)

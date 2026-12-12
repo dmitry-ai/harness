@@ -9,6 +9,7 @@ import json
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class LauncherRenderer:
 	# @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_runner()`
+	# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_opencode_plan()`
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_deploy_git_hooks()`
 	# @used-by :func:`agent_tools.runtime_launchers.git_hook_launcher_source()`
 	# @used-by :func:`agent_tools.runtime_launchers.harness_hook_runner_source()`
@@ -26,6 +27,7 @@ class LauncherRenderer:
 	def __resolve_store(self) -> Path:
 		return Path(self.__store_dir).resolve() if None is not self.__store_dir else dfh_data_dir_for(self.__primary) / 'runtime-snapshots'
 	# @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_runner()`
+	# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_opencode_plan()`
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_deploy_git_hooks()`
 	# @used-by :func:`agent_tools.runtime_launchers.git_hook_launcher_source()`
 	# @used-by :func:`agent_tools.runtime_launchers.harness_hook_runner_source()`

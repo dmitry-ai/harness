@@ -131,6 +131,8 @@ def dfh_frontmatter(path: Path) -> dict[str, Any]:
 # @used-by :func:`Df.Harness.lib.native_links.dfh_prepare_link_parent()`
 # @used-by :func:`Df.Harness.lib.native_links.dfh_remove_link()`
 # @used-by :func:`Df.Harness.lib.native_links.dfh_verify_retired_directory_link()`
+# @used-by :func:`Df.Harness.lib.native_opencode_plan._plan_owned_file()`
+# @used-by :func:`Df.Harness.lib.native_opencode_plan._retire_owned_oc_file()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__apply_files()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__rollback_files()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__verify()`

@@ -30,10 +30,8 @@ class RuntimeInstancesTests(TemporaryCase):
 	def setUp(self):
 		super().setUp()
 		self.primary = self.root / 'harness/code'
-		(self.primary / 'rules').mkdir(parents=True)
-		(self.primary / 'skills/upwork-init').mkdir(parents=True)
-		(self.primary / 'agents').mkdir(parents=True)
-		(self.primary / 'platforms').mkdir(parents=True)
+		for sub in ('rules', 'skills/upwork-init', 'agents', 'platforms'):
+			(self.primary / sub).mkdir(parents=True)
 		self.write_file(self.primary / 'rules/00-scope.md', '---\ntrigger: always_on\n---\n# Scope\nUse canonical sources.  \n')
 		self.write_file(self.primary / 'platforms/codex.md', '# Codex\nUse runtime.json.  \n')
 		self.write_file(self.primary / 'platforms/antigravity.md', '# Antigravity\nUse runtime.json.  \n')
@@ -41,28 +39,26 @@ class RuntimeInstancesTests(TemporaryCase):
 		self.write_file(self.primary / 'skills/upwork-init/SKILL.md', '---\nname: upwork-init\ndescription: Init workflow.\n---\nBody.\n')
 		self.daily = self.root / 'workspace/proposals/daily'
 		self.daily.mkdir(parents=True)
-		self.folders = self.root / 'folders.json'
-		self.folders.write_text('{"folders":[],"projectFolderMap":{},"collapsedFolders":[]}', encoding='utf-8')
+		self.folders = self.write_file(self.root / 'folders.json', '{"folders":[],"projectFolderMap":{},"collapsedFolders":[]}')
 		self.ag_homes = {name: self.root / f'ag/{name}' for name in ('A0', 'A6', 'A7')}
 		self.cx_homes = {name: self.root / f'cx/{name}' for name in ('C1', 'C2')}
+		# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
+		self.oc_configs = {name: self.root / f'oc/{name}/config/opencode' for name in ('A0.O', 'A6.O')}
 		for home in self.ag_homes.values():
 			(home / '.gemini/config/projects').mkdir(parents=True)
 			(home / '.gemini/antigravity').mkdir(parents=True)
-		for home in self.cx_homes.values():
-			home.mkdir(parents=True)
+		for p in (*self.cx_homes.values(), *self.oc_configs.values()):
+			p.mkdir(parents=True)
 		self.config = deepcopy(runtime.settings())
-		self.config['workspace_root'] = str(self.root / 'workspace')
-		self.config['daily_root'] = 'proposals/daily'
+		self.config.update({'workspace_root': str(self.root / 'workspace'), 'daily_root': 'proposals/daily'})
 		self.config['platforms']['antigravity']['folders_json'] = str(self.folders)
-		self.config['platforms']['antigravity']['instances'] = {
-			'A0': {'enabled': True, 'primary': True, 'label': 'A0', 'home': str(self.ag_homes['A0']), 'user_data_dir': str(self.root / 'udd/A0')},
-			'A6': {'enabled': True, 'primary': False, 'label': 'A6', 'home': str(self.ag_homes['A6']), 'user_data_dir': str(self.root / 'udd/A6')},
-			'A7': {'enabled': False, 'primary': False, 'label': 'A7', 'home': str(self.ag_homes['A7'])},
-		}
-		self.config['platforms']['codex']['instances'] = {
-			'C1': {'enabled': False, 'label': 'C1', 'disabled_reason': 'Subscription lapsed', 'home': str(self.cx_homes['C1'])},
-			'C2': {'enabled': False, 'default_registration': True, 'label': 'C2', 'disabled_reason': 'Subscription lapsed', 'home': str(self.cx_homes['C2'])},
-		}
+		self.config['platforms']['antigravity']['instances'] = {'A0': {'enabled': True, 'primary': True, 'label': 'A0', 'home': str(self.ag_homes['A0']), 'user_data_dir': str(self.root / 'udd/A0')}, 'A6': {'enabled': True, 'primary': False, 'label': 'A6', 'home': str(self.ag_homes['A6']), 'user_data_dir': str(self.root / 'udd/A6')}, 'A7': {'enabled': False, 'primary': False, 'label': 'A7', 'home': str(self.ag_homes['A7'])}}
+		self.config['platforms']['codex']['instances'] = {'C1': {'enabled': False, 'label': 'C1', 'disabled_reason': 'Subscription lapsed', 'home': str(self.cx_homes['C1'])}, 'C2': {'enabled': False, 'default_registration': True, 'label': 'C2', 'disabled_reason': 'Subscription lapsed', 'home': str(self.cx_homes['C2'])}}
+		if 'opencode' in self.config['platforms']:
+			oc_p = self.config['platforms']['opencode']
+			oc_p.pop('instances_source', None)
+			oc_p.pop('addons_profiles_json', None)
+			oc_p['instances'] = {n: {'enabled': True, 'primary': 'A0.O' == n, 'label': n, 'system_paths': {'config_dir': str(self.oc_configs[n]), 'data_dir': str(self.root / f'oc/{n}/data/opencode')}} for n in ('A0.O', 'A6.O')}
 		self.write_file(self.primary / 'runtime.json', json.dumps(self.config))
 	# @used-by :meth:`RuntimeInstancesTests.setUp()`
 	# @used-by :meth:`RuntimeInstancesTests.test_all_disabled_and_claude_code_only_environment_without_antigravity_or_codex()`
@@ -159,7 +155,8 @@ class RuntimeInstancesTests(TemporaryCase):
 			self.assertTrue(status['all_registered'])
 		installed = native.install_native_profiles(primary=self.primary)
 		self.assertTrue(installed['valid'], installed)
-		self.assertEqual(set(installed['profiles']), {'A0', 'A6'})
+		# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
+		self.assertEqual(set(installed['profiles']), {'A0', 'A6', 'A0.O', 'A6.O'})
 		self.assertEqual(installed['skipped_disabled'], ['A7', 'C1', 'C2'])
 		self.assertFalse((self.ag_homes['A7'] / '.gemini/config/rules.json').exists())
 		self.assertFalse((self.cx_homes['C1'] / 'AGENTS.md').exists())
@@ -346,7 +343,8 @@ class RuntimeInstancesTests(TemporaryCase):
 			installed = native.install_native_profiles(primary=self.primary)
 			self.assertTrue(installed['valid'], installed)
 			self.assertEqual(installed['profiles'], {})
-			self.assertEqual(installed['skipped_disabled'], ['A0', 'A6', 'A7', 'C1', 'C2'])
+			# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
+			self.assertEqual(installed['skipped_disabled'], ['A0', 'A6', 'A7', 'C1', 'C2', 'A0.O', 'A6.O'])
 			doc = up.doctor(primary=self.primary)
 			self.assertTrue(doc['valid'], doc)
 			self.assertEqual(doc['enabled_environments'], [])

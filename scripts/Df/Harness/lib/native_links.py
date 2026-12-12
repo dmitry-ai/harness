@@ -30,6 +30,10 @@ START = '<!-- harness:native-loader:start -->'
 # @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_retire_profile_skills()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_retire_shared_roles()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_role_identity()`
+# @used-by :func:`Df.Harness.lib.native_opencode_plan._find_owned_file_hash()`
+# @used-by :func:`Df.Harness.lib.native_opencode_plan._retire_obsolete_oc_agents()`
+# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_opencode_plan()`
+# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_retire_shared_opencode_roles()`
 # @used-by :func:`dfh_direct_link_matches_target()`
 # @used-by :func:`dfh_is_relocated_owned_link()`
 # @used-by :func:`dfh_link_matches_target()`
@@ -58,6 +62,7 @@ def dfh_backup(primary: str | Path, state: dict, path: str | Path, payload: byte
 # @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_role_values()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_shared_native_outputs()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_install_native_profiles()`
+# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_opencode_plan()`
 # @used-by :func:`agent_tools.native_profiles._configuration()`
 # @used-by :func:`dfh_directory_link()`
 def dfh_configuration(primary: str | Path, *, settings_fn: Any=None) -> dict:
@@ -131,6 +136,8 @@ def dfh_file_link(target: str | Path, path: str | Path, primary: str | Path) -> 
 # @used-by :func:`Df.Harness.lib.native_codex_roles._match_owned_role_block()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_one_profile_role()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_one_shared_role()`
+# @used-by :func:`Df.Harness.lib.native_opencode_plan._plan_owned_file()`
+# @used-by :func:`Df.Harness.lib.native_opencode_plan._retire_owned_oc_file()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`
 # @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_codex_roles_and_proof_metadata_tail()`
@@ -232,6 +239,7 @@ def dfh_prepare_link_parent(path: Path, label: str, action: str='creation') -> N
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_obsolete_skill_entry()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_retire_shared_roles()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_role_identity()`
+# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_retire_shared_opencode_roles()`
 # @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
 def dfh_relocated_primaries(primary: str | Path) -> tuple[Path, ...]:
 	return tuple((dfh_absolute(p) for p in dfh_relocated_harness_code_dirs(primary=primary)))

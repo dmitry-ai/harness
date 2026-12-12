@@ -5,6 +5,7 @@ import json
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class CacheStore:
 	# @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_shared_native_outputs()`
+	# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_opencode_plan()`
 	# @used-by :func:`agent_tools.path_cache.resolve_code_anchor()`
 	# @used-by :meth:`Df.Harness.Path.Registry.Registry.__init_variables()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_path_subsystem_classes()`
@@ -39,6 +40,7 @@ class CacheStore:
 			r = None
 		return r
 	# @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_shared_native_outputs()`
+	# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_opencode_plan()`
 	# @used-by :func:`agent_tools.path_cache.resolve_code_anchor()`
 	# @used-by :meth:`Df.Harness.Path.Registry.Registry.__init_variables()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_path_subsystem_classes()`

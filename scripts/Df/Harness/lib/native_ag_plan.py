@@ -156,6 +156,12 @@ def _populate_codex_shared_outputs(out: dict, primary: Path, canon: Path, settin
 # @used-by :func:`dfh_shared_plan()`
 def _resolve_shared_owned_hash(plan: Any, shared_state: dict, path: Path, prim_abs: Path, relocated: tuple[Path, ...]) -> Any:
 	owned_hash = shared_state.get(str(path))
+	if None is owned_hash:
+		for k, val in shared_state.items():
+			if dfh_absolute(k) == path:
+				owned_hash = val
+				plan.removed_shared.add(k)
+				break
 	rel = path.relative_to(prim_abs)
 	for rc in relocated:
 		old_key = str(dfh_absolute(rc / rel))
@@ -185,7 +191,7 @@ def _rewrite_mcp_chrome_servers(servers: dict, primary: Path, settings_fn: Any) 
 				scfg['args'] = kept + headless_mcp_args(dfh_configuration(primary, settings_fn=settings_fn))
 				changed = True
 	return changed
-# @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_install_native_profiles()`
+# @used-by :func:`Df.Harness.lib.native_codex_plan._plan_named_profile()`
 # @used-by :func:`agent_tools.native_profiles._antigravity_plan()`
 def dfh_antigravity_plan(plan: Any, name: str, config: str | Path, primary: Path, state: dict, *, settings_fn: Any=None) -> None:
 	cfg_abs = dfh_absolute(config)
@@ -230,6 +236,7 @@ def dfh_model_fields(primary: str | Path, role: str, *, settings_fn: Any=None) -
 	value = (config.get('roles') or {})[role]
 	return '' if 'parent' == config.get('subagents', {}).get('selection') or value.get('selection') in ('parent', 'inherit') else f"model = {json.dumps(value['model'])}\nmodel_reasoning_effort = {json.dumps(value['effort'])}\n"
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_codex_plan()`
+# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_opencode_plan()`
 # @used-by :func:`dfh_antigravity_plan()`
 def dfh_profile_state(state: dict, name: str, path: str | Path) -> dict:
 	previous = state.get('profiles', {}).get(name, {})
@@ -260,6 +267,10 @@ def dfh_shared_native_outputs(primary: str | Path | None=None, *, settings_fn: A
 		_populate_ag_shared_outputs(out, prim_p, canon, plats)
 	if 'codex' in plats:
 		_populate_codex_shared_outputs(out, prim_p, canon, settings_fn)
+	# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
+	if 'opencode' in plats:
+		from Df.Harness.lib.native_opencode_plan import dfh_populate_opencode_shared_outputs
+		dfh_populate_opencode_shared_outputs(out, prim_p, canon, plats)
 	return out
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_build_shared_native()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_install_native_profiles()`
