@@ -39,6 +39,7 @@ def extract_bg_task_ids(text: str) -> list[str]:
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__visit_subagent_row()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_output_row()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_subagent_output()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__handle_bg_shell_synthetic()`
 # @used-by :meth:`test_df_harness_dedup_s8.DfHarnessDedupS8Tests.test_first_last_starts_with_and_is_windows_delegation_to_df()`
 # @used-by :meth:`test_pytest_xdist_runner.PytestXdistRunnerTests.test_parse_command_outcome_handles_pytest_xdist_pass_fail_and_exit_code_5()`
 # @used-by :meth:`test_tdd_decomposition.TddDecompositionTests.test_outcomes_module_behavior_and_parity()`

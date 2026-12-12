@@ -171,6 +171,7 @@ class MetricsSummarizer:
 		return MetricsSummarizer.__save_executor_metadata(root, result) if write else result
 	# @used-by :func:`agent_tools.metrics.native_requests()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
+	# @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests.test_01_adapter_native_requests_and_require_current_binding()`
 	@staticmethod
 	def native_requests(root, conversation_id, *, backend=None, platform=None, instance=None):
 		from agent_tools.platforms import adapter

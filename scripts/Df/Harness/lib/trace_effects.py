@@ -87,11 +87,26 @@ def _enqueue_bfs_seeds(seeds, visited: set, queued_pairs: set) -> list:
 			queued_pairs.add((seed_cid, seed_parent))
 			queue.append((seed_cid, 1, seed_hint, seed_parent))
 	return queue
+# 2026-12-12 "Implement OpenCode SQLite TurnScanner and platform adapter core": https://github.com/dmitry-ai/harness/issues/688
+# @used-by :func:`dfh_record_normalized_tool_effects()`
+def _extract_patch_paths(name: str, args: dict, scan_text: str) -> list[str]:
+	if 'patch' != name and 'apply_patch' not in name:
+		r: list[str] = []
+	else:
+		patch_src = str(args.get('patchText') or scan_text)
+		r = re.findall('^\\*\\*\\* (?:(?:Add|Update|Delete) File|Move to):\\s*(.+)$', patch_src, flags=re.M)
+	return r
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :func:`_track_turn_steps()`
+# @used-by :func:`dfh_record_normalized_tool_effects()`
 def _extract_shell_cmd(name: str, raw_args, scan_text: str) -> str:
 	args = raw_args if isinstance(raw_args, dict) else dfh_parse_tool_args(raw_args)
 	return str(args.get('CommandLine') or '') if name.endswith('run_command') else str(args.get('cmd') or args.get('command') or scan_text)
+# 2026-12-12 "Implement OpenCode SQLite TurnScanner and platform adapter core": https://github.com/dmitry-ai/harness/issues/688
+# @used-by :func:`_record_file_tool_effects()`
+def _extract_write_content(name: str, args: dict) -> str | None:
+	raw = args.get('Content') if name.endswith(('write_file', 'write_to_file')) else (args.get('content') if 'write' == name else None)
+	return raw if isinstance(raw, str) else None
 # @used-by :func:`dfh_summarize_token_records()`
 def _format_token_counts(known, unavailable) -> dict:
 	return {field: {'known_sum': known[field], 'unreported_records': unavailable[field], 'complete_total': None if unavailable[field] else known[field]} for field in _TOKEN_FIELDS}
@@ -104,7 +119,8 @@ def _has_kb_target(text) -> bool:
 def _record_file_tool_effects(root_p, step_idx, name: str, args: dict, is_read_tool: bool, is_write_tool: bool, target_path: str, acc: dict, *, extra_violation, cmd_outputs, sub_step) -> None:
 	dfh_record_canonical_path(root_p, step_idx, target_path, is_read_tool, acc['file_reads'], acc['file_writes'], acc['touched_files'])
 	if is_write_tool:
-		content_hint = args.get('Content') if name.endswith(('write_file', 'write_to_file')) and isinstance(args.get('Content'), str) else None
+		# 2026-12-12 "Implement OpenCode SQLite TurnScanner and platform adapter core": https://github.com/dmitry-ai/harness/issues/688
+		content_hint = _extract_write_content(name, args)
 		sub_cid = extra_violation.get('subagent_id') if isinstance(extra_violation, dict) else None
 		if 'tdd_events' in acc:
 			from agent_tools.tdd.events import record_tdd_tool_write_event
@@ -114,18 +130,17 @@ def _record_file_tool_effects(root_p, step_idx, name: str, args: dict, is_read_t
 			from agent_tools.issue_first_gate import record_code_write_issue_first_event
 			record_code_write_issue_first_event(acc, step_idx, target_path, cwd=root_p, content=content_hint, sub_step=sub_step, cmd_outputs=cmd_outputs, subagent_id=sub_cid)
 # @used-by :func:`dfh_record_normalized_tool_effects()`
-def _record_patch_effects(root_p, step_idx, patch_list: list[str], acc: dict, *, sub_step) -> None:
+def _record_patch_effects(root_p, step_idx, patch_list: list[str], acc: dict, *, extra_violation=None, cmd_outputs=None, sub_step) -> None:
+	sub_cid = extra_violation.get('subagent_id') if isinstance(extra_violation, dict) else None
 	for pt in patch_list:
 		dfh_record_canonical_path(root_p, step_idx, pt, False, acc['file_reads'], acc['file_writes'], acc['touched_files'])
 		if 'tdd_events' in acc:
-			from agent_tools.tdd_gate import build_file_write_tdd_event
-			pev = build_file_write_tdd_event(step_idx, pt, cwd=root_p)
-			if 'non_code' != pev['classification']:
-				acc['tdd_events'].append(pev)
+			from agent_tools.tdd.events import record_tdd_tool_write_event
+			record_tdd_tool_write_event(acc, step_idx, pt, cwd=root_p, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=sub_cid)
 		if 'issue_first_events' in acc:
 			# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 			from agent_tools.issue_first_gate import record_code_write_issue_first_event
-			record_code_write_issue_first_event(acc, step_idx, pt, cwd=root_p, sub_step=sub_step)
+			record_code_write_issue_first_event(acc, step_idx, pt, cwd=root_p, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=sub_cid)
 # @used-by :func:`dfh_record_normalized_tool_effects()`
 def _record_shell_effects(root_p, step_idx, name: str, args: dict, scan_text: str, shell_cmd: str, acc: dict, *, extra_violation, cmd_outputs, sub_step, shell_violations_fn) -> dict | None:
 	viol_fn = shell_violations_fn if None is not shell_violations_fn else dfh_collect_shell_violations
@@ -188,12 +203,13 @@ def _track_kb_and_service_steps(step_idx, shell_kb: bool, shell_svc: bool, targe
 		acc['completion_service_steps'].append(step_idx)
 # @used-by :func:`_track_turn_steps()`
 def _track_other_subagent(step_idx, name: str, scan_text: str, is_shell: bool, is_file_tool: bool, acc: dict) -> None:
-	is_spawn = name.endswith(('spawn_agent', 'invoke_subagent')) or ((not is_file_tool) and (not is_shell) and ('spawn_agent' in scan_text))
+	# 2026-12-12 "Implement OpenCode SQLite TurnScanner and platform adapter core": https://github.com/dmitry-ai/harness/issues/688
+	is_spawn = 'subagent' == name or name.endswith(('spawn_agent', 'invoke_subagent')) or ((not is_file_tool) and (not is_shell) and ('spawn_agent' in scan_text))
 	if is_spawn or name.endswith(('send_input', 'send_message', 'wait', 'wait_agent')):
 		if step_idx not in acc['subagent_steps']:
 			acc['subagent_steps'].append(step_idx)
 		if is_spawn:
-			sub_bucket = acc['af_subagent_steps'] if re.search('(?i)"(?:task_name|agent_type|role)"\\s*:\\s*"[^"]*\\baf\\b', scan_text) else acc['aa_subagent_steps']
+			sub_bucket = acc['af_subagent_steps'] if re.search('(?i)"(?:task_name|agent_type|role|agent)"\\s*:\\s*"[^"]*\\baf\\b', scan_text) else acc['aa_subagent_steps']
 			if step_idx not in sub_bucket:
 				sub_bucket.append(step_idx)
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
@@ -214,6 +230,7 @@ def _track_turn_steps(step_idx, name: str, raw_args, scan_text: str, shell_cmd: 
 # @used-by :func:`_record_shell_effects()`
 # @used-by :func:`agent_tools.platforms.antigravity._ag_ops()`
 # @used-by :func:`agent_tools.platforms.codex._cx_ops()`
+# @used-by :func:`agent_tools.platforms.opencode._oc_ops()`
 # @used-by :func:`agent_tools.platforms.trace_common.record_normalized_tool_effects()`
 # @used-by :meth:`test_runtime_cache_and_evidence_fastpath_m9.RuntimeCacheAndEvidenceFastpathM9Tests.test_tdd_and_issue_first_check_skip_shell_violation_scanning()`
 def dfh_collect_shell_violations(cmd: str, step_idx, exec5_violations: list, http_violations: list, *, extra=None) -> None:
@@ -226,6 +243,7 @@ def dfh_collect_shell_violations(cmd: str, step_idx, exec5_violations: list, htt
 		http_violations.append({'step': step_idx, **meta, 'commands': bad_http})
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__collect_subagent_bfs()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__collect_subagent_bfs()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__collect_subagent_bfs()`
 def dfh_collect_subagent_bfs(root_id: str, root_p: Path, seeds, resolve_child, aa_violations: list, *, max_depth: int=4) -> set[str]:
 	from Df.Harness.lib.trace_review import dfh_partial_candidate_read_issues
 	r = {root_id}
@@ -249,6 +267,7 @@ def dfh_collect_subagent_bfs(root_id: str, root_p: Path, seeds, resolve_child, a
 # @used-by :func:`Df.Harness.lib.completion_child_trace.dfh_scan_child_trace_turn()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__scan_segment()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__start_turn()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__start_turn()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 # @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_05_turn_scanner_trace_effects_and_codex_propagate_pending_repo_inits()`
 # @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
@@ -300,19 +319,22 @@ def dfh_record_canonical_path(root_p, step_idx, raw_path, is_read: bool, file_re
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__record_subagent_tool_calls()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_subagent_call()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_tool_call_row()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__record_tool_part()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__visit_one_subagent_part()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 # @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_05_turn_scanner_trace_effects_and_codex_propagate_pending_repo_inits()`
 # @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
 def dfh_record_normalized_tool_effects(root_p, step_idx, name: str, raw_args, raw_cmd, acc: dict, *, extra_violation=None, track_turn_steps: bool=False, transcript_tokens=(), cmd_outputs=None, sub_step=None, shell_violations_fn=None) -> dict | None:
 	args = raw_args if isinstance(raw_args, dict) else dfh_parse_tool_args(raw_args)
 	scan_text = str(raw_cmd or '')
-	is_shell = 'exec' == name or name.endswith(('exec_command', 'run_command'))
-	shell_cmd = str(args.get('CommandLine') or '') if name.endswith('run_command') else scan_text
+	# 2026-12-12 "Implement OpenCode SQLite TurnScanner and platform adapter core": https://github.com/dmitry-ai/harness/issues/688
+	is_shell = name in ('exec', 'shell') or name.endswith(('exec_command', 'run_command'))
+	shell_cmd = _extract_shell_cmd(name, args, scan_text) if is_shell else scan_text
 	tdd_cmd_event = _record_shell_effects(root_p, step_idx, name, args, scan_text, shell_cmd, acc, extra_violation=extra_violation, cmd_outputs=cmd_outputs, sub_step=sub_step, shell_violations_fn=shell_violations_fn) if is_shell else None
-	patch_list = re.findall('^\\*\\*\\* (?:Add|Update|Delete) File:\\s*(.+)$', scan_text, flags=re.M) if 'apply_patch' in name else []
-	_record_patch_effects(root_p, step_idx, patch_list, acc, sub_step=sub_step)
-	is_read_tool = name.endswith(('read_file', 'view_file'))
-	is_write_tool = name.endswith(('write_file', 'edit_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content'))
+	patch_list = _extract_patch_paths(name, args, scan_text)
+	_record_patch_effects(root_p, step_idx, patch_list, acc, extra_violation=extra_violation, cmd_outputs=cmd_outputs, sub_step=sub_step)
+	is_read_tool = 'read' == name or name.endswith(('read_file', 'view_file'))
+	is_write_tool = name in ('write', 'edit') or name.endswith(('write_file', 'edit_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content'))
 	is_file_tool = is_read_tool or is_write_tool
 	target_path = str(args.get('Path') or args.get('TargetFile') or args.get('AbsolutePath') or args.get('path') or '').strip() if is_file_tool else ''
 	if target_path:
@@ -340,6 +362,7 @@ def dfh_summarize_token_records(events, bindings=None, *, extra=None, field_map=
 	return {**(prefix or {}), 'generations': generations, 'duplicate_records_ignored': duplicates, 'tokens': _format_token_counts(totals, missing), 'tools': dict(tools or {}), 'phases': {stage: {'generations': g['generations'], 'tokens': _format_token_counts(g['known'], g['missing'])} for stage, g in phases.items()}, **(extra or {})}
 # @used-by :func:`dfh_merge_turn_accumulators()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__finalize_turn()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__finalize_turn()`
 def dfh_summarize_turn_activity(cp_steps, t_steps, sub_steps, aa_steps, af_steps, kb_steps, tr_steps, records, f_reads, f_writes, *, svc_steps=(), aa_part_errs=None, allow_step_output_recovery: bool=False) -> tuple[dict, dict]:
 	last_cp = max(cp_steps) if cp_steps else None
 	pre_cp_steps = [s for s in t_steps if None is not last_cp and s < last_cp]

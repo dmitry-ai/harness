@@ -30,6 +30,7 @@ def build_repo_init_events(step: int, cmd: str, outputs: list[str] | tuple[str, 
 # @used-by :func:`Df.Harness.lib.completion_child_trace._handle_child_output_item()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_output_row()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_subagent_output()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__handle_bg_shell_synthetic()`
 # @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_04_issue_first_gate_shell_and_turn_helpers()`
 # @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_05_turn_scanner_trace_effects_and_codex_propagate_pending_repo_inits()`
 def build_turn_shell_issue_events(step: int, cmd: str, outputs: list[str] | tuple[str, ...] | str, *, cwd: Path | None=None, sub_step: int | None=None, subagent_id: str | None=None) -> list[dict]:
@@ -100,6 +101,7 @@ def resolve_issue_first_target(path: str | Path, *, content: str | None=None) ->
 # 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 # @used-by :func:`Df.Harness.lib.trace_effects.dfh_merge_turn_accumulators()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__finalize_turn()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__finalize_turn()`
 def resolve_unmapped_code_writes(acc: dict, extra_unmapped=None) -> None:
 	events = acc.get('issue_first_events')
 	pending = list(acc.pop('unmapped_code_writes', ()) or ()) + list(extra_unmapped or ())

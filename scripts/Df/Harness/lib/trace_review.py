@@ -239,6 +239,7 @@ def dfh_collect_prompt_bias_issues(prompts, *, review_kind: str='upwork') -> lis
 	return PromptBiasSpecification(review_kind=review_kind).collect_issues(prompts)
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_native_requests()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_native_requests()`
+# @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_native_requests()`
 def dfh_current_turn_requests(selected, conversation_id: str, surface: str, error_msg: str, *, id_fmt: str='{cid}-{idx}', extra=None) -> list[dict]:
 	if not selected:
 		raise ValueError(error_msg)
@@ -299,6 +300,7 @@ def dfh_prompt_bias_issues(prompt_text, *, review_kind: str='upwork') -> list[st
 	return PromptBiasSpecification(review_kind=review_kind).issues(prompt_text)
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_require_current_binding()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_require_current_binding()`
+# @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_require_current_binding()`
 def dfh_require_turn_binding(selected, active, r, error_msg: str):
 	if not selected or (not active):
 		raise ValueError(error_msg)

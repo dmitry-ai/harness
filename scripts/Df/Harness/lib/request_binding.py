@@ -147,6 +147,7 @@ def dfh_canonical_path(value) -> Path:
 # @used-by :func:`dfh_review_project_id()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_context()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__load_context()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__load_context()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_review_project_id_and_fields_support_bare_code_workspace_for_arch_only()`
 # @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_quoted_and_non_leading_upwork_init_never_override_or_poison_and_support_cross_platform_commands()`
 def dfh_completion_project_id(root) -> str:
@@ -185,6 +186,7 @@ def dfh_extract_leading_upwork_init_ids(text, *, meta=None) -> list[str]:
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_require_current_binding()`
 # @used-by :func:`Df.Harness.lib.completion_core.dfh_active_turn()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._diagnose_no_active_turn()`
+# @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_require_current_binding()`
 def dfh_format_binding_diagnostic(expected_root, binding, *, expected_job_id=None) -> str:
 	b = binding if isinstance(binding, dict) else None
 	parts = _binding_parts(b)
@@ -210,6 +212,7 @@ def dfh_native_project_fields(root, *, role: str='AA') -> dict:
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_request_scope()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_request_scope()`
 # @used-by :func:`Df.Harness.lib.completion_commands._try_launcher_handoff()`
+# @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_request_scope()`
 # @used-by :func:`dfh_completion_project_id()`
 # @used-by :func:`dfh_review_project_id()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
@@ -233,6 +236,7 @@ def dfh_raw_text_project_id(path_val) -> str:
 	return 'text-' + hashlib.sha256(str(Path(path_val).resolve()).encode('utf-8')).hexdigest()
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_require_current_binding()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_require_current_binding()`
+# @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_require_current_binding()`
 # @used-by :func:`dfh_native_project_fields()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_review_project_id_and_fields_support_bare_code_workspace_for_arch_only()`
 def dfh_review_project_id(root, *, role: str='AA') -> str:
@@ -249,6 +253,7 @@ def dfh_same_root(value, root) -> bool:
 	return r
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_request_scope()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_request_scope()`
+# @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_request_scope()`
 # @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_quoted_and_non_leading_upwork_init_never_override_or_poison_and_support_cross_platform_commands()`
 # @used-by :meth:`test_native_review_binding_m4.NativeReviewBindingM4Tests.test_extract_leading_upwork_init_strips_outer_user_request_wrapper()`
 # @used-by :meth:`test_text_native_binding.TextNativeBindingTests.test_internal_id_or_text_root_never_substitutes_for_actual_cwd()`
@@ -270,6 +275,7 @@ def dfh_scoped_inputs(root, job_id: str, inputs, contexts=(), *, until=None):
 # @used-by :func:`dfh_completion_project_id()`
 # @used-by :func:`test_arch_review_cli._init_text_workspace()`
 # @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__ensure_workspace_identity()`
+# @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests._init_workspace()`
 # @used-by :meth:`test_text_native_binding.TextNativeBindingTests.setUp()`
 def dfh_text_project_id(root) -> str:
 	return dfh_raw_text_project_id(dfh_canonical_path(root))

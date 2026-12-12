@@ -10,6 +10,7 @@ from ..runtime import platform_adapter_name, platform_name, settings
 # 2026-10-31
 # "Reorganize AI into universal harness repository, translate rules and documentation to English, format per P.md, and enforce issue-driven Git workflow":
 # https://github.com/dmitry-ai/harness/issues/26
+# 2026-12-12 "Implement OpenCode SQLite TurnScanner and platform adapter core": https://github.com/dmitry-ai/harness/issues/688
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__load_saved_turn_entry()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.native_executor_metadata()`
@@ -21,8 +22,19 @@ from ..runtime import platform_adapter_name, platform_name, settings
 # @used-by :meth:`Df.Harness.Review.DispositionRecorder.DispositionRecorder.record()`
 # @used-by :meth:`Df.Harness.Review.ReportAuthenticator.ReportAuthenticator.__auth_self()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_future_environment_claude_code_is_supported_without_roles_or_adapters()`
+# @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests.test_01_adapter_native_requests_and_require_current_binding()`
+# @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests.test_02_turn_scanner_multi_turn_completion_abort_and_compaction()`
+# @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests.test_03_turn_scanner_tool_effects_tdd_issue_first_and_subagent_bfs()`
+# @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests.test_04_synthetic_background_result_not_treated_as_user_turn()`
+# @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests.test_05_mid_turn_steered_user_message_merges_into_active_turn()`
+# @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests.test_06_metadata_exit_and_denied_shell_or_patch_isolation()`
+# @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests.test_07_post_idle_resumption_bg_shell_and_top_level_session_isolation()`
 # @uses :mod:`agent_tools.platforms.antigravity`
 # @uses :mod:`agent_tools.platforms.codex`
+# @uses :mod:`agent_tools.platforms.opencode`
+# @uses :func:`agent_tools.platforms.opencode.native_answers()`
+# @uses :func:`agent_tools.platforms.opencode.native_requests()`
+# @uses :func:`agent_tools.platforms.opencode.require_current_binding()`
 # @uses :func:`agent_tools.platforms.codex.verify_native_proof()`
 def adapter(platform=None, surface=None):
 	# 2026-11-18

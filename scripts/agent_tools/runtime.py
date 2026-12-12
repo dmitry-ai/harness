@@ -246,6 +246,9 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :func:`agent_tools.platforms.antigravity.native_requests()`
 # @used-by :func:`agent_tools.platforms.antigravity.require_current_binding()`
 # @used-by :func:`agent_tools.platforms.codex._cx_ops()`
+# @used-by :func:`agent_tools.platforms.opencode._oc_ops()`
+# @used-by :func:`agent_tools.platforms.opencode.native_requests()`
+# @used-by :func:`agent_tools.platforms.opencode.require_current_binding()`
 # @used-by :func:`agent_tools.registration.register_project()`
 # @used-by :func:`agent_tools.registration.register_projects()`
 # @used-by :func:`agent_tools.repo_tags.commit_date_day()`

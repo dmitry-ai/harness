@@ -78,6 +78,7 @@ def dfh_iter_antigravity_subagents(call) -> list[dict]:
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_trace()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_state_db_files()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_resolve_hook_root()`
+# @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_request_scope()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__index_db_threads()`
 # @used-by :meth:`Df.Harness.Project.RegistrationValidator.RegistrationValidator.__check_antigravity()`
 # @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_outcome_parser_and_trace_common_file_uri_delegation()`
@@ -102,6 +103,8 @@ def dfh_local_uri_to_path(value, *, require_absolute: bool=False) -> Path:
 # @used-by :func:`Df.Harness.lib.cleanup_lifecycle_ops.dfh_load_codex_history_rows()`
 # @used-by :func:`Df.Harness.lib.cleanup_store_ops._read_ag_rows()`
 # @used-by :func:`Df.Harness.lib.codex_trace._find_codex_thread_row()`
+# @used-by :func:`Df.Harness.lib.oc_db._query_session_bundle()`
+# @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_child_sessions()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__read_codex_rollout_map()`
 # @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.read_ag_summary_row()`

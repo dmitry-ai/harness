@@ -24,6 +24,7 @@ class SettingsLoader:
 	# @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_touches_antigravity_addons()`
 	# @used-by :func:`Df.Harness.lib.hook_stop_ops._resolve_ag_from_settings()`
 	# @used-by :func:`Df.Harness.lib.native_links.dfh_configuration()`
+	# @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_paths()`
 	# @used-by :func:`Df.Harness.lib.path_discovery._runtime_ag_projects_dirs()`
 	# @used-by :func:`Df.Harness.lib.runtime_context._default_settings()`
 	# @used-by :func:`Df.Harness.lib.runtime_conversations.dfh_safe_load_cfg()`
@@ -68,6 +69,7 @@ class SettingsLoader:
 	# @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_touches_antigravity_addons()`
 	# @used-by :func:`Df.Harness.lib.hook_stop_ops._resolve_ag_from_settings()`
 	# @used-by :func:`Df.Harness.lib.native_links.dfh_configuration()`
+	# @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_paths()`
 	# @used-by :func:`Df.Harness.lib.path_discovery._runtime_ag_projects_dirs()`
 	# @used-by :func:`Df.Harness.lib.runtime_context._default_settings()`
 	# @used-by :func:`Df.Harness.lib.runtime_conversations.dfh_safe_load_cfg()`
