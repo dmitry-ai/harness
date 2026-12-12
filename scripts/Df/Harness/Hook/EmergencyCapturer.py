@@ -24,7 +24,9 @@ class EmergencyCapturer:
 		if None is not self.__emergency_ctx and raw_text.strip() and self.__session_id:
 			try:
 				root = Path(self.__emergency_ctx['root']).resolve()
-				native = dfh_native_scan(root, self.__session_id, platform='antigravity', backend=self.__emergency_ctx.get('backend'))
+				# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
+				plat = str(self.__emergency_ctx.get('platform') or 'antigravity')
+				native = dfh_native_scan(root, self.__session_id, platform=plat, backend=self.__emergency_ctx.get('backend'))
 				turn = dfh_find_target_turn(native, self.__last_user_step)
 				if None is not turn and turn.get('requests'):
 					key = dfh_turn_key(native, turn)

@@ -27,8 +27,9 @@ class TurnBeginCommandSpecification:
 		resp_val = cls.__flag_value(tokens, '--response-file')
 		if not resp_val or (fields.get('scratch_answer') and resp_val != fields['scratch_answer']):
 			r.append('TurnBeginCommandSpecification: answer_prepare_cmd omits or mismatches "--response-file"')
-		if 'antigravity' != cls.__flag_value(tokens, '--platform'):
-			r.append('TurnBeginCommandSpecification: answer_prepare_cmd omits "--platform antigravity"')
+		# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
+		if cls.__flag_value(tokens, '--platform') not in ('antigravity', 'opencode'):
+			r.append('TurnBeginCommandSpecification: answer_prepare_cmd omits "--platform antigravity" or "--platform opencode"')
 		r.extend(cls.__check_target_flags(tokens, expected_tk, expected_cid))
 		return r
 	# @used-by :meth:`TurnBeginCommandSpecification.evaluate_message()`
@@ -151,6 +152,8 @@ class TurnBeginCommandSpecification:
 	# @used-by :meth:`TurnBeginCommandSpecification.is_message_satisfied()`
 	# @used-by :meth:`test_command_regex_ban.TestCommandRegexBanAndCliLazyImports.test_turn_begin_command_specification_rejects_x_flags_and_accepts_plain_python()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_04_turn_begin_command_spec_validates_source_and_runtime_message()`
+	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_02_pre_invocation_gate_opencode_turn_begin_pointer_and_dedup()`
+	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_04_turn_begin_command_spec_and_startup_budget()`
 	@classmethod
 	def evaluate_message(cls, payload: Mapping[str, Any], *, expected_turn_key: str | None=None, expected_conversation_id: str | None=None) -> list[str]:
 		msg = cls.__extract_system_message(payload)

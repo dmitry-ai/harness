@@ -56,40 +56,70 @@ class WorkspaceContextFacade:
 			from Df.Harness.lib.hook_stop_ops import dfh_resolve_ag_hook_paths
 			r = dfh_resolve_ag_hook_paths(session_id, t_path=t_path, backend_override=backend_override, swallow_errors=True, settings_fn=settings_fn)
 		return r
+	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
+	# @used-by :meth:`WorkspaceContextFacade.resolve_hook_context()`
+	# @used-by :meth:`WorkspaceContextFacade.resolve_pre_invocation()`
+	@staticmethod
+	def __resolve_opencode_context(payload: dict[str, Any], root: Path, *, backend_override: Path | None, settings_fn: Any) -> dict[str, Any] | None:
+		from Df.Harness.lib.hook_opencode_ops import dfh_extract_opencode_session_id, dfh_oc_session_primary_status, dfh_resolve_opencode_hook_db
+		from Df.Harness.lib.hook_stop_ops import dfh_tracked_workspace
+		cid = dfh_extract_opencode_session_id(payload)
+		tracked, canon_root = dfh_tracked_workspace(root, projects_dirs=()) if cid else (False, root)
+		r: dict[str, Any] | None = None
+		if tracked:
+			data_dir, db_p = dfh_resolve_opencode_hook_db(payload, backend_override=backend_override, settings_fn=settings_fn)
+			if None is not data_dir and None is not db_p:
+				status, canonical_cid = dfh_oc_session_primary_status(db_p, cid)
+				if 'primary' == status and canonical_cid:
+					r = {'backend': data_dir, 'brain_dir': None, 'canon_root': canon_root, 'conversation_id': canonical_cid, 'conversations_db': db_p, 'conversations_dir': None, 'db_path': db_p, 'fast_tracked': True, 'platform': 'opencode', 'projects_dir': None, 'session_id': canonical_cid, 't_path': None}
+		return r
 	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fallback()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_tracked_context()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_tracked_context()`
+	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_01_workspace_context_facade_opencode_primary_child_and_untracked()`
 	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_01_resolve_pre_invocation_and_hook_context_agree_on_nested_and_file_uri()`
 	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_02_multi_instance_terminate_fast_path_and_startup_budget()`
 	@classmethod
-	def resolve_hook_context(cls, payload: dict[str, Any], *, backend_override: Path | None=None, settings_fn: Any=None, allow_transcript_fast_paths: bool=False) -> dict[str, Any] | None:
+	def resolve_hook_context(cls, payload: dict[str, Any], *, backend_override: Path | None=None, settings_fn: Any=None, allow_transcript_fast_paths: bool=False, allow_opencode: bool=False) -> dict[str, Any] | None:
+		from Df.Harness.lib.hook_opencode_ops import dfh_is_opencode_payload
 		from Df.Harness.lib.hook_pre_invocation_ops import dfh_resolve_hook_root
 		from Df.Harness.lib.hook_stop_ops import dfh_extract_stop_context
 		r: dict[str, Any] | None = None
 		if isinstance(payload, dict):
-			_, session_id, t_path_raw = dfh_extract_stop_context(payload)
-			root = dfh_resolve_hook_root(payload) if session_id else None
-			if None is not root:
-				t_path = Path(t_path_raw).resolve() if t_path_raw else None
-				r = cls.__finalize_hook_context(root, session_id, t_path, allow_transcript_fast_paths=allow_transcript_fast_paths, backend_override=backend_override, settings_fn=settings_fn)
+			if dfh_is_opencode_payload(payload):
+				root = dfh_resolve_hook_root(payload) if allow_opencode else None
+				if None is not root:
+					r = cls.__resolve_opencode_context(payload, root, backend_override=backend_override, settings_fn=settings_fn)
+			else:
+				_, session_id, t_path_raw = dfh_extract_stop_context(payload)
+				root = dfh_resolve_hook_root(payload) if session_id else None
+				if None is not root:
+					t_path = Path(t_path_raw).resolve() if t_path_raw else None
+					r = cls.__finalize_hook_context(root, session_id, t_path, allow_transcript_fast_paths=allow_transcript_fast_paths, backend_override=backend_override, settings_fn=settings_fn)
 		return r
 	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_invocation()`
+	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_01_workspace_context_facade_opencode_primary_child_and_untracked()`
 	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_01_resolve_pre_invocation_and_hook_context_agree_on_nested_and_file_uri()`
 	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_02_multi_instance_terminate_fast_path_and_startup_budget()`
 	@classmethod
 	def resolve_pre_invocation(cls, payload: dict[str, Any], *, backend_override: Path | None=None, settings_fn: Any=None) -> tuple[dict | None, dict | None]:
+		from Df.Harness.lib.hook_opencode_ops import dfh_is_opencode_payload
 		from Df.Harness.lib.hook_pre_invocation_ops import dfh_resolve_hook_root
 		err_out, ctx = (None, None)
-		cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip().lower() if isinstance(payload, dict) else ''
-		root = dfh_resolve_hook_root(payload) if cid and _UUID_RE.fullmatch(cid) else None
-		if None is root:
-			err_out = {}
+		if isinstance(payload, dict) and dfh_is_opencode_payload(payload):
+			root = dfh_resolve_hook_root(payload)
+			ctx = cls.__resolve_opencode_context(payload, root, backend_override=backend_override, settings_fn=settings_fn) if None is not root else None
 		else:
-			t_path_raw = str(payload.get('transcriptPath') or '').strip()
-			t_path = Path(t_path_raw).resolve() if t_path_raw else None
-			err_out, ag_ctx = cls.__resolve_ag_context(root, cid, t_path, backend_override=backend_override, settings_fn=settings_fn)
-			if None is err_out and None is not ag_ctx:
-				ctx = cls.__resolve_pre_invocation_tracked(root, cid, ag_ctx)
+			cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip().lower() if isinstance(payload, dict) else ''
+			root = dfh_resolve_hook_root(payload) if cid and _UUID_RE.fullmatch(cid) else None
+			if None is root:
+				err_out = {}
+			else:
+				t_path_raw = str(payload.get('transcriptPath') or '').strip()
+				t_path = Path(t_path_raw).resolve() if t_path_raw else None
+				err_out, ag_ctx = cls.__resolve_ag_context(root, cid, t_path, backend_override=backend_override, settings_fn=settings_fn)
+				if None is err_out and None is not ag_ctx:
+					ctx = cls.__resolve_pre_invocation_tracked(root, cid, ag_ctx)
 		return (err_out, ctx)

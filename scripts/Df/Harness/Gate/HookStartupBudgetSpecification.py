@@ -29,6 +29,7 @@ class HookStartupBudgetSpecification:
 	# @used-by :meth:`HookStartupBudgetSpecification.is_satisfied_by()`
 	# @used-by :meth:`HookStartupBudgetSpecification.verify_staged()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_01_startup_budget_spec_static_ast_guards_hooks_init_and_cli_runner()`
+	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_04_turn_begin_command_spec_and_startup_budget()`
 	# @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_01_stdlib_layers_code_size_ops_and_hook_budget_ops_parity()`
 	@classmethod
 	def evaluate_source(cls, rel_path: str, source: str) -> list[str]:

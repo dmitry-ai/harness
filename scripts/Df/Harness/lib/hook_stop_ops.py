@@ -193,7 +193,8 @@ def dfh_find_target_turn(native: dict[str, Any], last_user_step: int) -> dict[st
 	return r
 # @used-by :func:`check_stop_gate._find_turn_state()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_handoff()`
-# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_state_context()`
+# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
+# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_opencode_state_context()`
 def dfh_find_turn_state(t_dir: Path, session_id: str, last_user_step: int, *, rows: list | None=None) -> dict | None:
 	from Df.Harness.lib.turn_routing_ops import dfh_resolve_active_turn_state
 	return dfh_resolve_active_turn_state(t_dir, session_id, last_user_step, rows=rows)
@@ -239,7 +240,8 @@ def dfh_is_continuation_reentry(payload: dict, prev: dict[str, Any], last_user_s
 	same_turn = bool(prev) and (prev.get('last_user_step') in (None, last_user_step))
 	step_advanced = same_turn and isinstance(last_step, int) and isinstance(prev.get('last_step'), int) and (last_step > prev['last_step'])
 	return bool(payload.get('continuationActive')) or step_advanced
-# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_state_context()`
+# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
+# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_opencode_state_context()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
 # @used-by :mod:`agent_tools.stop_hook_guard`
 def dfh_is_journal_opt_out(payload: dict, rows: list[dict], last_user_step: int, matched_state: dict | None) -> bool:
@@ -319,6 +321,7 @@ def dfh_save_guard(path: Path, data: dict[str, Any]) -> None:
 # @used-by :func:`check_stop_gate._tracked_workspace()`
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.__finalize_hook_context()`
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.__resolve_ag_context()`
+# @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.__resolve_opencode_context()`
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.__resolve_pre_invocation_tracked()`
 def dfh_tracked_workspace(root: Path, *, projects_dirs=None) -> tuple[bool, Path]:
 	try:

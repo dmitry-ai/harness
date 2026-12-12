@@ -1,9 +1,11 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
+from contextlib import nullcontext
 from pathlib import Path
 # 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
 from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
-from Df.Harness.lib.hook_pre_invocation_ops import dfh_binding_violation_message, dfh_format_turn_begin_message, dfh_latest_completed_user_step, dfh_pre_flush_begin_context, dfh_resolve_pre_invocation_target, dfh_terminate_error
+from Df.Harness.lib.hook_pre_invocation_ops import dfh_binding_violation_message, dfh_format_turn_begin_message, dfh_latest_completed_user_step, dfh_pre_flush_begin_context, dfh_resolve_opencode_pre_invocation_target, dfh_resolve_pre_invocation_target, dfh_terminate_error
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class PreInvocationGate:
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
@@ -11,6 +13,7 @@ class PreInvocationGate:
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_11_r2_same_step_handoff_invalidates_stale_launcher_pointer_and_cleans_on_delivery()`
 	# @used-by :meth:`test_hook_payload_contracts.HookPayloadContractsTests.test_02_pre_invocation_input_and_output_contract()`
+	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_02_pre_invocation_gate_opencode_turn_begin_pointer_and_dedup()`
 	def __init__(self, payload: dict, *, backend_override: Path | None=None, settings_fn=None, begin_fn=None) -> None:
 		self.__payload = payload
 		self.__backend_override = backend_override
@@ -22,26 +25,39 @@ class PreInvocationGate:
 	@staticmethod
 	def __pointer_doc(ctx: dict, canon_root: Path, turns_dir: Path, turn_key: str, step: int | None, *, handoff_target: Path | None, launcher_turns: Path | None, turn_id: str | None) -> dict:
 		cid = ctx['conversation_id']
+		plat = str(ctx.get('platform') or 'antigravity')
 		st_p = turns_dir / f'{turn_key}.json'
 		try:
 			st = st_p.stat()
 			s_sig: list[int] | None = [st.st_mtime_ns, st.st_size]
 		except OSError:
 			s_sig = None
-		eff_tid = turn_id or (f'ag-{cid}-{step}' if None is not step else None)
-		return {'backend': str(ctx['backend'].resolve()), 'canon_root': str(canon_root.resolve()), 'conversation_id': cid, 'handoff_target_root': str(handoff_target.resolve()) if None is not handoff_target else None, 'launcher_turns_dir': str(launcher_turns.resolve()) if None is not launcher_turns else None, 'native_start_step': step, 'role': 'primary', 'schema_version': 1, 'state_sig': s_sig, 't_path': str(ctx['t_path'].resolve()) if None is not ctx.get('t_path') else None, 'turn_id': eff_tid, 'turn_key': turn_key, 'turns_dir': str(turns_dir.resolve())}
+		prefix = 'oc' if 'opencode' == plat else 'ag'
+		eff_tid = turn_id or (f'{prefix}-{cid}-{step}' if None is not step else None)
+		extra = {'db_path': str(ctx['db_path'].resolve()), 'platform': 'opencode', 'session_id': cid} if 'opencode' == plat and None is not ctx.get('db_path') else {}
+		return {**extra, 'backend': str(ctx['backend'].resolve()), 'canon_root': str(canon_root.resolve()), 'conversation_id': cid, 'handoff_target_root': str(handoff_target.resolve()) if None is not handoff_target else None, 'launcher_turns_dir': str(launcher_turns.resolve()) if None is not launcher_turns else None, 'native_start_step': step, 'role': 'primary', 'schema_version': 1, 'state_sig': s_sig, 't_path': str(ctx['t_path'].resolve()) if None is not ctx.get('t_path') else None, 'turn_id': eff_tid, 'turn_key': turn_key, 'turns_dir': str(turns_dir.resolve())}
 	# 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
 	# @used-by :meth:`PreInvocationGate.run()`
 	def __resolve_invocation(self) -> tuple[dict | None, dict | None]:
 		err_out, ag_ctx = WorkspaceContextFacade.resolve_pre_invocation(self.__payload, backend_override=self.__backend_override, settings_fn=self.__settings_fn)
 		ctx = self.__resolve_target(ag_ctx) if None is err_out and None is not ag_ctx else None
 		return (err_out, ctx)
+	# @used-by :meth:`PreInvocationGate.__resolve_target()`
+	@staticmethod
+	def __resolve_step_and_target(ag_ctx: dict) -> tuple[int | None, Path | None]:
+		if 'opencode' == ag_ctx.get('platform'):
+			from Df.Harness.lib.hook_opencode_ops import dfh_oc_latest_user_turn
+			max_user_step, user_text = dfh_oc_latest_user_turn(ag_ctx.get('db_path'), ag_ctx['conversation_id'])
+			target_root = dfh_resolve_opencode_pre_invocation_target(ag_ctx['canon_root'], ag_ctx['backend'], ag_ctx['conversation_id'], max_user_step, user_text) if None is not max_user_step else None
+		else:
+			max_user_step = dfh_latest_completed_user_step(ag_ctx['conversations_dir'], ag_ctx['conversation_id'])
+			target_root = dfh_resolve_pre_invocation_target(ag_ctx['canon_root'], ag_ctx['backend'], ag_ctx['conversation_id'], max_user_step, ag_ctx['brain_dir'], ag_ctx['conversations_dir'], ag_ctx['t_path']) if None is not max_user_step else None
+		return (max_user_step, target_root)
 	# @used-by :meth:`PreInvocationGate.__resolve_invocation()`
 	def __resolve_target(self, ag_ctx: dict) -> dict | None:
 		r: dict | None = None
-		max_user_step = dfh_latest_completed_user_step(ag_ctx['conversations_dir'], ag_ctx['conversation_id'])
+		max_user_step, target_root = self.__resolve_step_and_target(ag_ctx)
 		if None is not max_user_step:
-			target_root = dfh_resolve_pre_invocation_target(ag_ctx['canon_root'], ag_ctx['backend'], ag_ctx['conversation_id'], max_user_step, ag_ctx['brain_dir'], ag_ctx['conversations_dir'], ag_ctx['t_path'])
 			if None is target_root:
 				# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 				PreInvocationGate.__sync_handed_off_pointer(ag_ctx, max_user_step)
@@ -54,13 +70,15 @@ class PreInvocationGate:
 	def __run_begin(self, ctx: dict) -> dict:
 		from Df.Harness.lib.completion_commands import dfh_begin
 		r: dict = {}
+		plat = str(ctx.get('platform') or 'antigravity')
 		canon_root, backend, conversation_id = (ctx['canon_root'], ctx['backend'], ctx['conversation_id'])
 		begin_cb = self.__begin_fn if None is not self.__begin_fn else dfh_begin
-		with dfh_pre_flush_begin_context(ctx['brain_dir'], ctx['conversations_dir'], conversation_id):
+		cm = nullcontext() if 'opencode' == plat else dfh_pre_flush_begin_context(ctx['brain_dir'], ctx['conversations_dir'], conversation_id)
+		with cm:
 			try:
-				res = begin_cb(canon_root, conversation_id, platform='antigravity', backend=backend)
+				res = begin_cb(canon_root, conversation_id, platform=plat, backend=backend)
 			except ValueError as exc:
-				violation_msg = dfh_binding_violation_message(exc, canon_root, conversation_id, backend)
+				violation_msg = dfh_binding_violation_message(exc, canon_root, conversation_id, backend, platform=plat)
 				r = dfh_terminate_error(violation_msg) if None is not violation_msg else {}
 			except Exception:
 				r = {}
@@ -69,7 +87,7 @@ class PreInvocationGate:
 					# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 					PreInvocationGate.__write_active_pointer(ctx, res)
 					# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
-					r = dfh_format_turn_begin_message(canon_root, res, conversation_id=conversation_id)
+					r = dfh_format_turn_begin_message(canon_root, res, conversation_id=conversation_id, platform=plat)
 		return r
 	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 	# @used-by :meth:`PreInvocationGate.__resolve_target()`
@@ -112,6 +130,7 @@ class PreInvocationGate:
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_11_r2_same_step_handoff_invalidates_stale_launcher_pointer_and_cleans_on_delivery()`
 	# @used-by :meth:`test_hook_payload_contracts.HookPayloadContractsTests.test_02_pre_invocation_input_and_output_contract()`
+	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_02_pre_invocation_gate_opencode_turn_begin_pointer_and_dedup()`
 	def run(self) -> dict:
 		err_out, ctx = self.__resolve_invocation()
 		if None is not err_out:

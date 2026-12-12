@@ -1,4 +1,5 @@
 # 2026-11-21 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from contextlib import closing
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 import hashlib
@@ -47,7 +48,7 @@ def _expected_turn_key(backend: Path, conversation_id: str, start_step: int) -> 
 	from Df.Harness.lib.hook_pre_invocation_ops import dfh_expected_turn_key
 	return dfh_expected_turn_key(backend, conversation_id, start_step)
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
-# @used-by :func:`_try_fast_exit()`
+# @used-by :func:`_fast_ag_exit()`
 def _fast_backend(t_path_raw: str, backend_override: Path | None) -> Path | None:
 	cand: Path | None = None
 	if None is not backend_override:
@@ -122,16 +123,12 @@ def _fast_latest_user_step(backend: Path, cid: str) -> int | None:
 	conv_db = backend / 'conversations' / f'{cid}.db'
 	r: int | None = None
 	if conv_db.is_file():
-		conn = None
 		try:
-			conn = sqlite3.connect(conv_db.resolve().as_uri() + '?mode=ro', uri=True)
-			row = conn.execute('SELECT MAX(idx) FROM steps WHERE step_type=14 AND status IN (3,5)').fetchone()
-			r = int(row[0]) if row and None is not row[0] else None
+			with closing(sqlite3.connect(conv_db.resolve().as_uri() + '?mode=ro', uri=True)) as conn:
+				row = conn.execute('SELECT MAX(idx) FROM steps WHERE step_type=14 AND status IN (3,5)').fetchone()
+				r = int(row[0]) if row and None is not row[0] else None
 		except Exception:
 			r = None
-		finally:
-			if None is not conn:
-				conn.close()
 	return r
 # @used-by :func:`_fast_default_turns_dir()`
 def _fast_overlay_allows_default(ov_p: Path) -> bool:
@@ -166,7 +163,7 @@ def _fast_path_from_raw(raw: str) -> Path:
 		r = Path(raw).resolve()
 	return r
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
-# @used-by :func:`_try_fast_exit()`
+# @used-by :func:`_fast_ag_exit()`
 def _fast_primary_covered(root: Path, backend: Path, cid: str, t_path_raw: str='') -> bool:
 	t_dir = _fast_default_turns_dir(root)
 	step = _fast_latest_user_step(backend, cid) if None is not t_dir else None
@@ -174,31 +171,23 @@ def _fast_primary_covered(root: Path, backend: Path, cid: str, t_path_raw: str='
 	if None is not st and None is not t_dir and None is not step and 'delivered' != st.get('status'):
 		_fast_sync_primary_pointer(root, t_dir, backend, cid, step, st, t_path_raw)
 	return None is not st
+# @used-by :func:`_fast_ag_exit()`
 # @used-by :func:`_try_fast_exit()`
 def _fast_resolve_root(payload: dict) -> Path | None:
 	cwd_raw = str(payload.get('cwd') or '').strip()
-	r: Path | None = None
-	if cwd_raw:
-		r = _fast_path_from_raw(cwd_raw)
-	else:
-		ws = payload.get('workspacePaths')
-		if isinstance(ws, list) and 1 == len(ws) and isinstance(ws[0], str) and ws[0].strip():
-			r = _fast_path_from_raw(ws[0].strip())
-	return r
-# @used-by :func:`_try_fast_exit()`
+	ws = payload.get('workspacePaths')
+	raw = cwd_raw or (ws[0].strip() if isinstance(ws, list) and 1 == len(ws) and isinstance(ws[0], str) else '')
+	return _fast_path_from_raw(raw) if raw else None
+# @used-by :func:`_fast_ag_exit()`
 def _fast_summary_primary(backend: Path, cid: str) -> str:
-	conn = None
 	r = 'unavailable'
 	try:
-		conn = sqlite3.connect((backend / 'conversation_summaries.db').resolve().as_uri() + '?mode=ro', uri=True)
-		row = conn.execute('SELECT parent_conversation_id FROM conversation_summaries WHERE conversation_id=?', (cid,)).fetchone()
-		if None is not row:
-			r = 'child' if bool(row[0]) else 'primary'
+		with closing(sqlite3.connect((backend / 'conversation_summaries.db').resolve().as_uri() + '?mode=ro', uri=True)) as conn:
+			row = conn.execute('SELECT parent_conversation_id FROM conversation_summaries WHERE conversation_id=?', (cid,)).fetchone()
+			if None is not row:
+				r = 'child' if bool(row[0]) else 'primary'
 	except Exception:
 		r = 'unavailable'
-	finally:
-		if None is not conn:
-			conn.close()
 	return r
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_primary_covered()`
@@ -248,7 +237,7 @@ def _fast_write_active_context(t_dir: Path, cid: str, data: dict) -> None:
 			except OSError:
 				pass
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
-# @used-by :func:`_try_fast_exit()`
+# @used-by :func:`_fast_ag_exit()`
 def _fast_write_child_context(root: Path, backend: Path, cid: str) -> None:
 	t_dir = _fast_default_turns_dir(root)
 	if None is not t_dir:
@@ -321,18 +310,18 @@ def _terminate_error(message: str) -> dict:
 	_ensure_scripts_on_path()
 	from Df.Harness.lib.hook_pre_invocation_ops import dfh_terminate_error
 	return dfh_terminate_error(message)
+# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
+# @used-by :func:`_try_fast_exit()`
+def _fast_is_opencode(payload: dict) -> bool:
+	plat = str(payload.get('platform') or '').strip().lower()
+	raw_cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip()
+	return 'opencode' == plat or (raw_cid.startswith('ses_') and bool(str(payload.get('dbPath') or '').strip()) and (not str(payload.get('transcriptPath') or '').strip()))
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
-# @used-by :func:`evaluate_pre_invocation_payload()`
-# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_06_pre_invocation_fast_exit_and_gate_write_primary_and_child_pointers()`
-# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_07_handoff_fast_exit_and_replay_pipeline_zero_launcher_orphans()`
-# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_10_r2_fail_closed_backend_missing_step_and_delivered_fast_exit_no_resurrect()`
-# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_12_r3_handed_off_delivered_no_resurrect_and_missing_target_pointer_backfill()`
-# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_pre_invocation_fast_exit_fails_closed_on_missing_corrupt_or_empty_conv_db()`
-# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_pre_invocation_fast_exit_respects_canonical_overlays_and_dual_repo_layouts()`
-# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_pre_invocation_fast_exit_skips_heavy_imports_and_preserves_handoff()`
-def _try_fast_exit(payload: dict, *, backend_override: Path | None=None) -> dict | None:
+# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
+# @used-by :func:`_try_fast_exit()`
+def _fast_ag_exit(payload: dict, backend_override: Path | None) -> dict | None:
 	r: dict | None = None
-	cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip().lower() if isinstance(payload, dict) else ''
+	cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip().lower()
 	root = _fast_resolve_root(payload) if cid and _UUID_RE.fullmatch(cid) else None
 	if None is root:
 		r = {}
@@ -347,6 +336,26 @@ def _try_fast_exit(payload: dict, *, backend_override: Path | None=None) -> dict
 			elif 'child' == p_status:
 				_fast_write_child_context(root, backend, cid)
 				r = {}
+	return r
+# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+# @used-by :func:`evaluate_pre_invocation_payload()`
+# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_06_pre_invocation_fast_exit_and_gate_write_primary_and_child_pointers()`
+# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_07_handoff_fast_exit_and_replay_pipeline_zero_launcher_orphans()`
+# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_10_r2_fail_closed_backend_missing_step_and_delivered_fast_exit_no_resurrect()`
+# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_12_r3_handed_off_delivered_no_resurrect_and_missing_target_pointer_backfill()`
+# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_pre_invocation_fast_exit_fails_closed_on_missing_corrupt_or_empty_conv_db()`
+# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_pre_invocation_fast_exit_respects_canonical_overlays_and_dual_repo_layouts()`
+# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_pre_invocation_fast_exit_skips_heavy_imports_and_preserves_handoff()`
+# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_02_pre_invocation_gate_opencode_turn_begin_pointer_and_dedup()`
+# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_05_opencode_handoff_routing_and_pre_tool_use_no_typeerror()`
+def _try_fast_exit(payload: dict, *, backend_override: Path | None=None) -> dict | None:
+	if not isinstance(payload, dict):
+		r: dict | None = {}
+	elif _fast_is_opencode(payload):
+		raw_cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip()
+		r = None if raw_cid.startswith('ses_') and None is not _fast_resolve_root(payload) else {}
+	else:
+		r = _fast_ag_exit(payload, backend_override)
 	return r
 # @used-by unused
 def _turn_step_already_covered(t_dir: Path, backend: Path, conversation_id: str, max_user_step: int) -> bool:
@@ -370,6 +379,8 @@ def _turns_dir(canon_root: Path) -> Path:
 # @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_pre_invocation_fast_exit_respects_canonical_overlays_and_dual_repo_layouts()`
 # @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_pre_invocation_fast_exit_skips_heavy_imports_and_preserves_handoff()`
 # @used-by :meth:`test_nested_workspace_tracking.NestedWorkspaceTrackingTests.test_02_pre_invocation_e2e_initializes_empty_nested_project_without_ancestor_writes()`
+# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_02_pre_invocation_gate_opencode_turn_begin_pointer_and_dedup()`
+# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_05_opencode_handoff_routing_and_pre_tool_use_no_typeerror()`
 # @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.test_cli_ratchet_ok_and_tdd_check_commands()`
 # @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_begin_result_and_pre_invocation_emit_conversation_id_and_runnable_command()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_antigravity_journal_conversation_auto_titling_and_comma_append()`

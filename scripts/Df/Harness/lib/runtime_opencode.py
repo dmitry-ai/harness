@@ -114,6 +114,7 @@ def _resolve_oc_explicit_backend(backend: Any, oc_insts: dict, explicit_inst: st
 	else:
 		data_dir, db_path = (cand, cand / 'opencode.db')
 	return (_match_oc_by_backend(db_path, data_dir, oc_insts, explicit_inst), data_dir, db_path)
+# @used-by :func:`Df.Harness.lib.hook_opencode_ops.dfh_resolve_opencode_hook_db()`
 # @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_paths()`
 # @used-by :func:`agent_tools.runtime.resolve_opencode_paths()`
 # @used-by :meth:`Df.Harness.Journal.OpenCodeLiveness.OpenCodeLiveness.resolve_db()`
