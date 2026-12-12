@@ -1,11 +1,13 @@
 # 2026-12-12 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from Df.Harness.Runtime.SettingsLoader import SettingsLoader
 from Df.Harness.lib.request_binding import dfh_format_binding_diagnostic, dfh_native_project_id, dfh_review_project_id, dfh_scoped_inputs
 from Df.Harness.lib.runtime_conversations import OPENCODE_SESSION_RE
+from Df.Harness.lib.runtime_instances import dfh_extract_platform_instances, dfh_platform_key_for_adapter
 from Df.Harness.lib.runtime_opencode import dfh_resolve_opencode_paths
 from Df.Harness.lib.trace_common import dfh_local_uri_to_path, dfh_open_readonly_sqlite
 from Df.Harness.lib.trace_review import dfh_current_turn_requests, dfh_require_turn_binding
@@ -76,6 +78,7 @@ def _user_message_text(msg: dict[str, Any]) -> str:
 		meta = data.get('metadata') if isinstance(data.get('metadata'), dict) else {}
 		raw = meta.get('displayText')
 	return raw if isinstance(raw, str) else ''
+# @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.__apply_slice_msg()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__build_event()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__scan_assistant_msg()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__scan_messages()`
@@ -120,6 +123,8 @@ def dfh_oc_extract_subagent_session_ids(text: str, *, exclude: str | None=None) 
 	else:
 		r = list(dict.fromkeys((sid for sid in _OC_SESSION_ID_FIND_RE.findall(text) if sid != exclude)))
 	return r
+# @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.__apply_slice_msg()`
+# @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.__extract_slice_fields()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__extract_history_and_sources()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__parent_model_before()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_primary_requested()`
@@ -210,3 +215,112 @@ def dfh_oc_session_messages_and_parts(db_path: Path, session_id: str) -> tuple[d
 	for row in p_rows:
 		parts_by_msg.setdefault(str(row['message_id']), []).append({**dict(row), 'data': _parse_json_obj(row['data'])})
 	return (session, messages, parts_by_msg)
+# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
+# @used-by :func:`_oc_env_backend_path()`
+# @used-by :func:`dfh_oc_resolve_session_db()`
+def _oc_candidate_db_from_backend(raw_be: Any) -> Path | None:
+	r: Path | None = None
+	if raw_be:
+		p = Path(raw_be).resolve()
+		if p.is_file() or 'opencode.db' == p.name.lower() or p.suffix.lower() in ('.db', '.sqlite', '.sqlite3'):
+			r = p
+		elif (p / 'opencode.db').is_file():
+			r = p / 'opencode.db'
+		elif (p / 'data/opencode/opencode.db').is_file():
+			r = p / 'data/opencode/opencode.db'
+		elif (p / '.local/share/opencode/opencode.db').is_file():
+			r = p / '.local/share/opencode/opencode.db'
+		else:
+			r = p / 'opencode.db'
+	return r
+# @used-by :func:`dfh_oc_resolve_session_db()`
+def _oc_configured_instances(settings_fn: Any=None) -> list[tuple[str, Path]]:
+	r: list[tuple[str, Path]] = []
+	try:
+		cfg = settings_fn() if None is not settings_fn else SettingsLoader().run()
+		plat = dfh_platform_key_for_adapter('opencode', cfg) if isinstance(cfg, dict) else 'opencode'
+		insts = dfh_extract_platform_instances((cfg.get('platforms') or {}).get(plat) or {}, platform=plat, include_disabled=True) if isinstance(cfg, dict) else {}
+		for iid, entry in insts.items():
+			sp = entry.get('system_paths') or {}
+			raw = sp.get('db_path') or (str(Path(sp['data_dir']) / 'opencode.db') if sp.get('data_dir') else '')
+			if raw:
+				r.append((str(iid), Path(raw).resolve()))
+	except (OSError, ValueError):
+		r = []
+	return r
+# @used-by :func:`dfh_oc_resolve_session_db()`
+def _oc_env_backend_path(env: Mapping[str, str] | None) -> Path | None:
+	r: Path | None = None
+	if isinstance(env, Mapping):
+		for key in ('OPENCODE_DB_PATH', 'OPENCODE_DATA_DIR', 'OPENCODE_DESKTOP_TEST_ROOT'):
+			raw = str(env.get(key) or '').strip()
+			if raw:
+				r = _oc_candidate_db_from_backend(raw)
+				break
+		if None is r and (xdg := str(env.get('XDG_DATA_HOME') or '').strip()):
+			cand = (Path(xdg) / 'opencode/opencode.db').resolve()
+			if cand.is_file() or cand.parent.is_dir():
+				r = cand
+	return r
+# @used-by :func:`dfh_oc_resolve_session_db()`
+def _oc_match_instance_for_db(db_p: Path, inst_hint: str | None, configured: list[tuple[str, Path]]) -> str | None:
+	db_res = db_p.resolve()
+	hit = next((iid for iid, p in configured if p == db_res), None)
+	return hit or (str(inst_hint or '').strip() or None)
+# @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__walk_opencode_parent()`
+# @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__resolve_opencode_ci_match()`
+# @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.collect_issue_ctx()`
+# @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.enrich_journal_state()`
+# @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.resolve_journal_platform()`
+# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_08_r3_explicit_instance_scoping_and_none_hint()`
+def dfh_oc_resolve_session_db(cid: str | None=None, *, backend: Any=None, instance: str | None=None, env: Mapping[str, str] | None=None, settings_fn: Any=None) -> tuple[Path | None, str | None, str | None]:
+	sid = str(cid or '').strip()
+	configured = _oc_configured_instances(settings_fn)
+	inst_hint = instance or (str(env.get('OPENCODE_INSTANCE') or env.get('OPENCODE_ACCOUNT') or '').strip() if isinstance(env, Mapping) else None)
+	exp_db = _oc_candidate_db_from_backend(backend) if None is not backend else _oc_env_backend_path(env)
+	r: tuple[Path | None, str | None, str | None] = (None, None, None)
+	if None is not exp_db and exp_db.is_file():
+		canon = dfh_oc_session_exists_ci(exp_db, sid) if sid else None
+		if (not sid) or None is not canon or None is not backend:
+			r = (exp_db, _oc_match_instance_for_db(exp_db, inst_hint, configured), canon)
+	if None is r[0] and sid:
+		r = _oc_scan_instances_for_cid(sid, inst_hint, configured)
+	return r
+# @used-by :func:`dfh_oc_resolve_session_db()`
+def _oc_scan_instances_for_cid(sid: str, inst_hint: str | None, configured: list[tuple[str, Path]]) -> tuple[Path | None, str | None, str | None]:
+	hits = [(p, iid, canon) for iid, p in configured if p.is_file() and None is not (canon := dfh_oc_session_exists_ci(p, sid))]
+	hint_low = str(inst_hint or '').strip().lower()
+	preferred = next((h for h in hits if hint_low and (h[1].lower() == hint_low or h[1].lower().startswith(hint_low + '.'))), None)
+	return preferred if None is not preferred else (hits[0] if 1 == len(hits) else (None, None, None))
+# @used-by :func:`_oc_scan_instances_for_cid()`
+# @used-by :func:`dfh_oc_resolve_session_db()`
+# @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__resolve_opencode_ci_match()`
+# @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.summarize_instance()`
+def dfh_oc_session_exists_ci(db_path: Path, session_id: str) -> str | None:
+	sid = str(session_id or '').strip()
+	r: str | None = None
+	if sid and db_path.is_file():
+		try:
+			with dfh_open_readonly_sqlite(db_path) as conn:
+				row = conn.execute('SELECT id FROM session_v2 WHERE id=?', (sid,)).fetchone() or conn.execute('SELECT id FROM session_v2 WHERE LOWER(id)=LOWER(?) LIMIT 1', (sid,)).fetchone()
+				if None is not row and row[0]:
+					r = str(row[0])
+		except (OSError, sqlite3.Error):
+			r = None
+	return r
+# @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__walk_opencode_parent()`
+# @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.collect_issue_ctx()`
+def dfh_oc_walk_parent_on_conn(conn: sqlite3.Connection, cid: str) -> str:
+	cur, visited = (str(cid or '').strip(), {str(cid or '').strip().lower()})
+	for _ in range(8):
+		row = conn.execute('SELECT id, parent_id FROM session_v2 WHERE id=?', (cur,)).fetchone() or conn.execute('SELECT id, parent_id FROM session_v2 WHERE LOWER(id)=LOWER(?) LIMIT 1', (cur,)).fetchone()
+		if None is row:
+			break
+		cur = str(row[0] or cur).strip() or cur
+		visited.add(cur.lower())
+		nxt = str(row[1] or '').strip()
+		if not nxt or nxt.lower() in visited:
+			break
+		visited.add(nxt.lower())
+		cur = nxt
+	return cur

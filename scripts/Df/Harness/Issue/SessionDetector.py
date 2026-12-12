@@ -7,6 +7,7 @@ class SessionDetector:
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.record_issue_in_open_turns()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__resolve_session_identity()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_02_builders_detect_env_github_issue_and_blocks_env_with_conversation()`
 	def __init__(self, conversation_id: str | None=None, env: dict[str, str] | None=None) -> None:
 		self.__conversation_id = conversation_id
 		self.__environ = dict(os.environ) if None is env else dict(env)
@@ -28,6 +29,7 @@ class SessionDetector:
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.record_issue_in_open_turns()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__resolve_session_identity()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_02_builders_detect_env_github_issue_and_blocks_env_with_conversation()`
 	def detect(self) -> tuple[str, str]:
 		from agent_tools.meta.builders import _detect_env_platform
 		plat, env_cid, _ = _detect_env_platform(self.__environ)

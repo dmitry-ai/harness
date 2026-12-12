@@ -276,6 +276,7 @@ class Workspace:
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__is_journal_path()`
 	# @used-by :meth:`Df.Harness.Git.CommitArgsParser.CommitArgsParser.__parse_flag_bundle()`
 	# @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__merge_block()`
+	# @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.__resolve_turn_bounds()`
 	# @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.__finalize_ag_info()`
 	# @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.extract_codex_info()`
 	# @used-by :meth:`Df.Harness.Project.CardSyncer.CardSyncer.__replace_existing()`

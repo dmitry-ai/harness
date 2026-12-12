@@ -150,6 +150,7 @@ def dfh_extract_platform_homes(plat_cfg: Any, *, platform: str='', include_disab
 	return {name: item['home'] for name, item in dfh_extract_platform_instances(plat_cfg, platform=platform, include_disabled=include_disabled).items() if item.get('home')}
 # @used-by :func:`Df.Harness.lib.config_codex.dfh_global_codex_instructions()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan._resolve_install_pools()`
+# @used-by :func:`Df.Harness.lib.oc_db._oc_configured_instances()`
 # @used-by :func:`Df.Harness.lib.runtime_context._resolve_registration_default()`
 # @used-by :func:`Df.Harness.lib.runtime_context.dfh_profile_name()`
 # @used-by :func:`Df.Harness.lib.runtime_conversations.dfh_find_conversation_instance()`
@@ -288,6 +289,7 @@ def dfh_platform_instances(platform: str, *, config: dict | None=None, include_d
 		raise ValueError(f'Unknown Upwork platform: {platform}')
 	return dfh_extract_platform_instances(cfg, platform=resolved_id, include_disabled=include_disabled)
 # @used-by :func:`Df.Harness.lib.ag_daemon.dfh_default_folders_json()`
+# @used-by :func:`Df.Harness.lib.oc_db._oc_configured_instances()`
 # @used-by :func:`Df.Harness.lib.runtime_context._pick_default_platform()`
 # @used-by :func:`Df.Harness.lib.runtime_context.dfh_platform_name()`
 # @used-by :func:`Df.Harness.lib.runtime_context.dfh_profile_name()`

@@ -64,6 +64,7 @@ def extract_platform_instances(plat_cfg, *, platform='', include_disabled=False)
 def find_conversation_instance(conversation_id, *, platform=None, config=None, include_disabled=True):
 	return dfh_find_conversation_instance(conversation_id, platform=platform, config=config, include_disabled=include_disabled, settings_fn=settings)
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__resolve_instance_match()`
+# @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__resolve_opencode_ci_match()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.resolve_target()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.main()`
 # @used-by :meth:`Df.Harness.Upwork.InstancesReporter.InstancesReporter.report()`
@@ -90,6 +91,7 @@ def platform_active(platform, *, config=None):
 	return dfh_platform_active(platform, config=config, settings_fn=settings)
 # @used-by :func:`agent_tools.platforms.adapter()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__resolve_fallback_adapter()`
+# @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.summarize_instance()`
 def platform_adapter_name(platform, plat_cfg=None, *, config=None):
 	return dfh_platform_adapter_name(platform, plat_cfg, config=config, settings_fn=settings)
 # @used-by unused

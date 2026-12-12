@@ -4,9 +4,11 @@ from datetime import datetime
 from pathlib import Path
 import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
+# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 class TimestampFormatter:
 	FRAC_SECONDS_RE = re.compile(r'(\.\d{6})\d+')
-	SYSTEM_DISPLAY = {'antigravity': 'Antigravity', 'codex': 'Codex'}
+	OPENCODE_SESSION_RE = re.compile(r'^ses_[A-Za-z0-9_-]+$')
+	SYSTEM_DISPLAY = {'antigravity': 'Antigravity', 'codex': 'Codex', 'opencode': 'OpenCode'}
 	UUID_RE = re.compile(r'^[a-f0-9-]{36}$', re.IGNORECASE)
 	# @used-by :func:`agent_tools.meta.formatting.format_local_timestamp()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__format_clarification_ts()`
@@ -68,6 +70,11 @@ class TimestampFormatter:
 	def format_step_value(steps: list[int] | tuple[int, ...]) -> int | list[int] | None:
 		clean = sorted({int(s) for s in (steps or ()) if int is type(s) and 1 <= s})
 		return None if not clean else (clean[0] if 1 == len(clean) else clean)
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_01_timestamp_formatter_system_display_and_conversation_id()`
+	@staticmethod
+	def is_conversation_id(value: str | None) -> bool:
+		raw = str(value or '').strip()
+		return bool(raw) and bool(TimestampFormatter.UUID_RE.fullmatch(raw) or TimestampFormatter.OPENCODE_SESSION_RE.fullmatch(raw))
 	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_issue_created_at()`
 	# @used-by :func:`agent_tools.meta.formatting.parse_timestamp()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__event_epoch()`
@@ -117,6 +124,7 @@ class TimestampFormatter:
 		return (model, effort)
 	# @used-by :func:`agent_tools.meta.formatting._system_display_name()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_agent()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_01_timestamp_formatter_system_display_and_conversation_id()`
 	@staticmethod
 	def system_display_name(platform: str | None) -> str | None:
 		raw = str(platform or '').strip().lower()

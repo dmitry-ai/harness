@@ -14,18 +14,28 @@ class MetricsSummarizer:
 	# @used-by :meth:`MetricsSummarizer.summarize_instance()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	def __init__(self, paths, bindings=None) -> None:
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_04_metrics_summarizer_opencode_sqlite_mixed_rejection_and_instance_scoping()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_07_r2_slice_timestamps_effort_single_conn_and_sqlite_guard()`
+	def __init__(self, paths, bindings=None, *, session_ids=None) -> None:
 		self.__paths = list(paths)
 		self.__bindings = bindings
+		self.__session_ids = session_ids
+	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 	# @used-by :func:`agent_tools.metrics.summarize()`
 	# @used-by :meth:`MetricsSummarizer.summarize_instance()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_04_metrics_summarizer_opencode_sqlite_mixed_rejection_and_instance_scoping()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_07_r2_slice_timestamps_effort_single_conn_and_sqlite_guard()`
 	def summarize(self) -> dict:
-		formats = MetricsSummarizer.__detect_codex_formats(self.__paths)
-		if any(formats):
-			if not all(formats):
-				raise ValueError('Summarize native Codex and Antigravity traces separately; their accounting formats differ')
+		formats = MetricsSummarizer.__detect_trace_formats(self.__paths)
+		kinds = set(formats)
+		if 1 < len(kinds):
+			raise ValueError('Summarize native Codex, Antigravity, and OpenCode traces separately; their accounting formats differ')
+		if {'opencode'} == kinds:
+			from agent_tools.platforms.opencode import summarize as summarize_opencode
+			r = summarize_opencode(self.__paths, self.__bindings, session_ids=self.__session_ids)
+		elif {'codex'} == kinds:
 			from agent_tools.platforms.codex import summarize as summarize_codex
 			r = summarize_codex(self.__paths, self.__bindings)
 		else:
@@ -69,15 +79,36 @@ class MetricsSummarizer:
 			report = json.loads(inside(root, review['report']).read_text(encoding='utf-8'))
 			reviews.append({'reviewer_id': review['reviewer_id'], 'independent': review.get('independent', True), 'risk': review['risk'], 'result': report.get('result'), 'findings': dict(Counter((f.get('status', 'unknown') for f in report.get('findings', []))))})
 		return reviews
+	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 	# @used-by :meth:`MetricsSummarizer.summarize()`
 	@staticmethod
-	def __detect_codex_formats(paths: list) -> list[bool]:
-		formats: list[bool] = []
+	def __detect_trace_formats(paths: list) -> list[str]:
+		formats: list[str] = []
 		for path in paths:
-			with Path(path).open(encoding='utf-8') as stream:
-				first = next((json.loads(line) for line in stream if line.strip()), {})
-			formats.append('session_meta' == first.get('type'))
+			p = Path(path)
+			with p.open('rb') as bstream:
+				head = bstream.read(16)
+			if head.startswith(b'SQLite format 3\x00'):
+				MetricsSummarizer.__verify_opencode_sqlite(p)
+				formats.append('opencode')
+			else:
+				with p.open(encoding='utf-8') as stream:
+					first = next((json.loads(line) for line in stream if line.strip()), {})
+				formats.append('codex' if 'session_meta' == first.get('type') else 'antigravity')
 		return formats
+	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
+	# @used-by :meth:`MetricsSummarizer.__detect_trace_formats()`
+	@staticmethod
+	def __verify_opencode_sqlite(db_path: Path) -> None:
+		from Df.Harness.lib.trace_common import dfh_open_readonly_sqlite
+		import sqlite3
+		try:
+			with dfh_open_readonly_sqlite(db_path) as conn:
+				tables = {str(r[0]) for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('session_v2', 'session_message')").fetchall()}
+		except (OSError, sqlite3.Error) as exc:
+			raise ValueError(f'Failed to inspect SQLite trace {db_path}: {exc}') from exc
+		if {'session_v2', 'session_message'} != tables:
+			raise ValueError(f'SQLite database {db_path} is not an OpenCode session trace (missing session_v2/session_message tables)')
 	# @used-by :meth:`MetricsSummarizer.__scan_ag_file()`
 	@staticmethod
 	def __record_ag_tool_calls(record: dict, tools: Counter, urls: Counter, queries: Counter) -> None:
@@ -244,6 +275,7 @@ class MetricsSummarizer:
 	# @used-by :meth:`MetricsSummarizer.native_requests()`
 	# @used-by :meth:`MetricsSummarizer.native_review_proof()`
 	# @used-by :meth:`MetricsSummarizer.resolve_platform_and_backend()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_07_r2_slice_timestamps_effort_single_conn_and_sqlite_guard()`
 	@staticmethod
 	def resolve_target(platform, backend, instance, conversation_id=None):
 		from agent_tools.runtime import _platform, find_conversation_instance, instance_entry
@@ -253,7 +285,7 @@ class MetricsSummarizer:
 			platform = platform or entry['platform']
 			if None is backend:
 				sp = entry['system_paths']
-				backend = sp.get('backend_dir') or sp.get('home')
+				backend = sp.get('backend_dir') or sp.get('data_dir') or sp.get('home')
 		elif None is platform and None is backend and None is instance and conversation_id and not _platform.get() and not os.environ.get('UPWORK_PLATFORM'):
 			matches = find_conversation_instance(conversation_id, include_disabled=True)
 			if 1 == len(matches):
@@ -262,15 +294,54 @@ class MetricsSummarizer:
 				ids = ', '.join((f"{m['platform']}:{m['id']}" for m in matches))
 				raise ValueError(f'Conversation UUID {conversation_id} exists in multiple instances ({ids}); pass --instance')
 		return (platform, backend, resolved_instance)
+	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
+	# @used-by :meth:`MetricsSummarizer.__resolve_opencode_ci_match()`
+	@staticmethod
+	def __opencode_entry_db(entry: dict) -> Path | None:
+		sp = entry.get('system_paths') or {}
+		raw = sp.get('db_path') or (str(Path(sp['data_dir']) / 'opencode.db') if sp.get('data_dir') else '')
+		return Path(raw).resolve() if raw else None
+	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
+	# @used-by :meth:`MetricsSummarizer.summarize_instance()`
+	@staticmethod
+	def __resolve_opencode_ci_match(conversation_id: str, instance: Any, platform: Any) -> dict | None:
+		from Df.Harness.lib.oc_db import dfh_oc_resolve_session_db, dfh_oc_session_exists_ci
+		from Df.Harness.lib.runtime_conversations import OPENCODE_SESSION_RE
+		from agent_tools.runtime import instance_entry
+		r: dict | None = None
+		if OPENCODE_SESSION_RE.fullmatch(str(conversation_id or '').strip()):
+			if instance:
+				entry = instance_entry(instance, platform=platform, include_disabled=True)
+				db_p = MetricsSummarizer.__opencode_entry_db(entry)
+				if None is not db_p and None is not dfh_oc_session_exists_ci(db_p, conversation_id):
+					r = {'backend_dir': str(db_p.parent), 'enabled': entry['enabled'], 'id': entry['id'], 'platform': entry['platform'], 'system_paths': entry['system_paths'], 'trace_file': str(db_p)}
+			else:
+				db_p, inst_id, _ = dfh_oc_resolve_session_db(conversation_id)
+				if None is not db_p and inst_id:
+					entry = instance_entry(inst_id, platform=platform, include_disabled=True)
+					r = {'backend_dir': str(db_p.parent), 'enabled': entry['enabled'], 'id': entry['id'], 'platform': entry['platform'], 'system_paths': entry['system_paths'], 'trace_file': str(db_p)}
+		return r
 	# @used-by :func:`agent_tools.metrics.summarize_instance()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_04_metrics_summarizer_opencode_sqlite_mixed_rejection_and_instance_scoping()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_06_r2_cross_instance_and_empty_platform_resolution()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_08_r3_explicit_instance_scoping_and_none_hint()`
 	@staticmethod
 	def summarize_instance(conversation_id, *, instance=None, platform=None, bindings=None) -> dict:
-		found = MetricsSummarizer.__resolve_instance_match(conversation_id, instance, platform)
+		from Df.Harness.lib.oc_db import dfh_oc_session_exists_ci
+		from agent_tools.runtime import platform_adapter_name
+		try:
+			found = MetricsSummarizer.__resolve_instance_match(conversation_id, instance, platform)
+		except ValueError:
+			found = MetricsSummarizer.__resolve_opencode_ci_match(conversation_id, instance, platform)
+			if None is found:
+				raise
 		trace_file = found.get('trace_file')
 		if not trace_file or (not Path(trace_file).is_file()):
 			raise ValueError(f"Native trace file unavailable for {found['id']} / {conversation_id}: {found['system_paths']}")
-		r = MetricsSummarizer([Path(trace_file)], bindings).summarize()
+		is_oc = 'opencode' == platform_adapter_name(found['platform'])
+		canon_cid = (dfh_oc_session_exists_ci(Path(trace_file), conversation_id) or conversation_id) if is_oc else conversation_id
+		r = MetricsSummarizer([Path(trace_file)], bindings, session_ids=(canon_cid,) if is_oc else None).summarize()
 		r['instance'] = {'id': found['id'], 'platform': found['platform'], 'enabled': found['enabled'], 'backend_dir': found['backend_dir'], 'trace_file': trace_file, 'system_paths': found['system_paths']}
 		return r
 	# @used-by :func:`agent_tools.metrics.verify_native_proof()`

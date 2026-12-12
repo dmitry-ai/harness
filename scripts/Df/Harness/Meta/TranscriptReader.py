@@ -196,7 +196,7 @@ class TranscriptReader:
 				r = (candidates[0][2], candidates[0][3])
 		return r
 	# @used-by :func:`agent_tools.meta.transcripts._parse_antigravity_source_metadata()`
-	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.env_with_conversation()`
+	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__apply_env_platform_cid()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.detect_env_platform()`
 	@staticmethod
 	def parse_antigravity_source_metadata(env: dict[str, str]) -> tuple[str | None, int | None]:

@@ -4,6 +4,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 from Df.Harness.Meta.Blocks import Blocks
+# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
+from Df.Harness.Meta.OpenCodeContextReader import OpenCodeContextReader
 from Df.Harness.Meta.ProjectIdentity import ProjectIdentity
 from Df.Harness.Meta.TimestampFormatter import TimestampFormatter
 from Df.Harness.Meta.TranscriptReader import TranscriptReader
@@ -28,6 +30,7 @@ class Builders:
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_codex_and_antigravity_multihop_parent_resolution_and_builders()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_02_builders_detect_env_github_issue_and_blocks_env_with_conversation()`
 	def __init__(self, project_root: str | Path | None=None, *, env: dict[str, str] | None=None, now: datetime | str | None=None, tz=None) -> None:
 		self.__project_root = project_root
 		self.__env = env
@@ -38,6 +41,7 @@ class Builders:
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_codex_and_antigravity_multihop_parent_resolution_and_builders()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_02_builders_detect_env_github_issue_and_blocks_env_with_conversation()`
 	def build_github_issue(self, *, issue_url: str) -> dict[str, Any]:
 		from agent_tools.path_registry import canonicalize_root_dir
 		environ = dict(os.environ) if None is self.__env else dict(self.__env)
@@ -75,10 +79,7 @@ class Builders:
 	# @used-by :meth:`Builders.build_journal()`
 	@staticmethod
 	def __assemble_optional_blocks(base: dict[str, Any], extras: tuple[tuple[str, Any], ...]) -> dict[str, Any]:
-		for key, val in extras:
-			if val:
-				base[key] = val
-		return base
+		return {**base, **{k: v for k, v in extras if v}}
 	# @used-by :meth:`Builders.__collect_issue_env_ctx()`
 	@staticmethod
 	def __collect_codex_issue_ctx(environ: dict[str, str], active_cid: str) -> dict[str, Any]:
@@ -104,6 +105,8 @@ class Builders:
 			r = Builders.collect_ag_issue_ctx(environ, active_cid)
 		elif 'codex' == platform and active_cid:
 			r = Builders.__collect_codex_issue_ctx(environ, active_cid)
+		elif 'opencode' == platform and active_cid:
+			r = OpenCodeContextReader.collect_issue_ctx(environ, active_cid)
 		else:
 			r = {'ag_paths': None, 'effort': None, 'instance_id': None, 'model': None, 'primary_cid': active_cid, 'subagent_cid': None, 'summary_row': None, 'transcript_path': None, 'turn_index': None}
 		return r
@@ -116,6 +119,8 @@ class Builders:
 			Builders.__enrich_journal_ag(cid, ag_paths, summary_row, native.get('source_file'), state)
 		elif 'codex' == platform:
 			Builders.__enrich_journal_codex(native.get('source_file'), turn.get('turn_id'), state)
+		elif 'opencode' == platform:
+			OpenCodeContextReader.enrich_journal_state(cid, native, state)
 		return state
 	# @used-by :meth:`Builders.__collect_journal_turn_state()`
 	@staticmethod
@@ -166,13 +171,7 @@ class Builders:
 		sub_fn = getattr(submod, name, None) if None is not submod else None
 		meta_fn = getattr(meta_pkg, name, None) if None is not meta_pkg else sub_fn
 		fac_fn = getattr(facade, name, None) if None is not facade else None
-		if None is not fac_fn and fac_fn is not meta_fn:
-			r = fac_fn
-		elif None is not sub_fn:
-			r = sub_fn
-		else:
-			r = default
-		return r
+		return fac_fn if None is not fac_fn and fac_fn is not meta_fn else (sub_fn if None is not sub_fn else default)
 	# 2026-11-28 "Reject invalid or foreign GitHub issues in problem-metadata builder and CLI": https://github.com/dmitry-ai/harness/issues/429
 	# @used-by :meth:`Builders.build_problem()`
 	@staticmethod
@@ -184,14 +183,8 @@ class Builders:
 			proj_canon = canonicalize_root_dir(project_root) if None is not project_root and str(project_root).strip() else None
 			if src_canon != proj_canon:
 				src_info = Builders.__fn('resolve_project_identity')(src_canon)
-				ordered: dict[str, Any] = {}
-				for key, val in meta.items():
-					ordered[key] = val
-					if 'Project' == key:
-						ordered['Source Project'] = src_info
-				if 'Source Project' not in ordered:
-					ordered['Source Project'] = src_info
-				r = ordered
+				ordered = {k: v for key, val in meta.items() for k, v in (((key, val), ('Source Project', src_info)) if 'Project' == key else ((key, val),))}
+				r = ordered if 'Source Project' in ordered else {**ordered, 'Source Project': src_info}
 		return r
 	# @used-by :meth:`Builders.__enrich_journal_ag()`
 	# @used-by :meth:`Builders.__enrich_journal_codex()`
@@ -233,28 +226,28 @@ class Builders:
 				ctx['turn_index'] = c_info['turn_index']
 			ctx['model'] = ctx['model'] or c_info.get('model')
 			ctx['effort'] = ctx['effort'] or c_info.get('effort')
+		elif 'opencode' == platform and ctx['primary_cid']:
+			OpenCodeContextReader.refine_issue_ctx(ctx, start_step)
 	# @used-by :meth:`Builders.__apply_issue_state_details()`
 	@staticmethod
 	def __resolve_issue_group_file(state_obj: dict[str, Any], jdir: Path | None, turn_key: str | None) -> Path | None:
 		from agent_tools import journal
-		r: Path | None = None
-		for slot in ('prepared', 'journal_record', 'delivery'):
-			rec = state_obj.get(slot)
-			if isinstance(rec, dict) and rec.get('group_file'):
-				r = Path(rec['group_file'])
-				break
-		if None is r and None is not jdir and turn_key:
-			r = journal.state_dir(jdir) / 'answer-groups' / f'native-{turn_key}.json'
-		return r
+		hit = next((Path(rec['group_file']) for slot in ('prepared', 'journal_record', 'delivery') if isinstance(rec := state_obj.get(slot), dict) and rec.get('group_file')), None)
+		return hit if None is not hit else (journal.state_dir(jdir) / 'answer-groups' / f'native-{turn_key}.json' if None is not jdir and turn_key else None)
 	# @used-by :meth:`Builders.build_journal()`
 	@staticmethod
 	def __resolve_journal_platform(platform: str, native: dict[str, Any], cid: str) -> tuple[dict[str, Any] | None, Any, dict[str, Any] | None]:
-		backend_raw, inst = (native.get('native_backend'), native.get('instance'))
-		ag_paths = Builders.__fn('_resolve_ag_paths_safe')(backend=backend_raw, instance=inst, conversation_id=cid) if 'antigravity' == platform else None
-		cx_paths = Builders.__fn('_resolve_codex_paths_safe')(backend=backend_raw, instance=inst, conversation_id=cid) if 'codex' == platform else None
-		instance_id = inst or (ag_paths.get('instance') if isinstance(ag_paths, dict) else None) or (cx_paths.get('instance') if isinstance(cx_paths, dict) else None)
-		summary_row = Builders.__fn('_read_ag_summary_row')(ag_paths, cid) if 'antigravity' == platform and cid else None
-		return (ag_paths, instance_id, summary_row)
+		if 'opencode' == platform:
+			instance_id, summary_row = OpenCodeContextReader.resolve_journal_platform(native, cid)
+			r: tuple[dict[str, Any] | None, Any, dict[str, Any] | None] = (None, instance_id, summary_row)
+		else:
+			backend_raw, inst = (native.get('native_backend'), native.get('instance'))
+			ag_paths = Builders.__fn('_resolve_ag_paths_safe')(backend=backend_raw, instance=inst, conversation_id=cid) if 'antigravity' == platform else None
+			cx_paths = Builders.__fn('_resolve_codex_paths_safe')(backend=backend_raw, instance=inst, conversation_id=cid) if 'codex' == platform else None
+			instance_id = inst or (ag_paths.get('instance') if isinstance(ag_paths, dict) else None) or (cx_paths.get('instance') if isinstance(cx_paths, dict) else None)
+			summary_row = Builders.__fn('_read_ag_summary_row')(ag_paths, cid) if 'antigravity' == platform and cid else None
+			r = (ag_paths, instance_id, summary_row)
+		return r
 	# @used-by :meth:`Builders.__collect_journal_turn_state()`
 	@staticmethod
 	def __resolve_turn_index(turn: dict[str, Any], native: dict[str, Any]) -> Any:
@@ -293,6 +286,7 @@ class Builders:
 	# @used-by :func:`agent_tools.meta.builders.build_journal_metadata()`
 	# @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_builders_build_journal_emits_optional_issues_block_and_preserves_body_sha256()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_09_journal_header_blocks_builders_renderer_telemetry_and_clean_body_sha()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_03_builders_build_journal_enriches_opencode_metadata()`
 	@staticmethod
 	def build_journal(root: str | Path, native: dict[str, Any], turn: dict[str, Any], *, journal_dir: str | Path, steps: list[int], turn_key: str, turn_state_path: str | Path | None=None, group_file: str | Path | None=None, conversation_steps: list[int] | None=None, request_at: datetime | str | None=None, response_at: datetime | str | None=None, tz=None) -> dict[str, Any]:
 		from agent_tools.path_registry import canonicalize_root_dir, project_paths
@@ -354,15 +348,19 @@ class Builders:
 	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.is_zero_code_writes_for_workspace()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_fatigued_for_workspace()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__detect_conversation_platform()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_02_builders_detect_env_github_issue_and_blocks_env_with_conversation()`
 	@staticmethod
 	def detect_env_platform(environ: dict[str, str]) -> tuple[str | None, str | None, int | None]:
 		meta_cid, tool_step = TranscriptReader.parse_antigravity_source_metadata(environ)
 		ag_cid = str(environ.get('ANTIGRAVITY_CONVERSATION_ID') or '').strip().lower() or meta_cid or ''
 		cx_cid = str(environ.get('CODEX_THREAD_ID') or '').strip().lower()
+		oc_cid = str(environ.get('OPENCODE_SESSION_ID') or '').strip()
 		if ag_cid and TimestampFormatter.UUID_RE.fullmatch(ag_cid):
 			r: tuple[str | None, str | None, int | None] = ('antigravity', ag_cid, tool_step)
 		elif cx_cid and TimestampFormatter.UUID_RE.fullmatch(cx_cid):
 			r = ('codex', cx_cid, tool_step)
+		elif oc_cid and TimestampFormatter.OPENCODE_SESSION_RE.fullmatch(oc_cid):
+			r = ('opencode', oc_cid, tool_step)
 		else:
 			r = (None, None, tool_step)
 		return r

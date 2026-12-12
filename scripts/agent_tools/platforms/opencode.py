@@ -46,6 +46,7 @@ def require_current_binding(root, conversation_id, *, backend=None, instance=Non
 	return dfh_oc_require_current_binding(root, conversation_id, backend=backend, instance=instance, session=session, messages=messages, until=until, role=role, settings_fn=settings)
 # 2026-12-12 "Implement OpenCode review provenance and platform adapter modules": https://github.com/dmitry-ai/harness/issues/689
 # @used-by :func:`agent_tools.platforms.adapter()`
+# @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.summarize()`
 def summarize(paths, bindings=None, *, session_ids=None):
 	return TokenSummarizer(paths, bindings=bindings, session_ids=session_ids).run()
 # @used-by :func:`agent_tools.platforms.adapter()`

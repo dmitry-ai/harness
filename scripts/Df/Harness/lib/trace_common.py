@@ -105,10 +105,16 @@ def dfh_local_uri_to_path(value, *, require_absolute: bool=False) -> Path:
 # @used-by :func:`Df.Harness.lib.codex_trace._find_codex_thread_row()`
 # @used-by :func:`Df.Harness.lib.oc_db._query_session_bundle()`
 # @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_child_sessions()`
+# @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_session_exists_ci()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.__resolve_canonical_sid()`
 # @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.extract_response_texts()`
 # @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__read_codex_rollout_map()`
+# @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__walk_opencode_parent()`
+# @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__verify_opencode_sqlite()`
+# @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.collect_issue_ctx()`
+# @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.extract_info()`
+# @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.resolve_journal_platform()`
 # @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.read_ag_summary_row()`
 # @used-by :meth:`Df.Harness.Perf.AntigravitySqliteTimelineAdapter.AntigravitySqliteTimelineAdapter.read_steps()`
 # @used-by :meth:`Df.Harness.Perf.TimesheetCommon.TimesheetCommon.read_summary_timestamps()`
@@ -122,6 +128,7 @@ def dfh_local_uri_to_path(value, *, require_absolute: bool=False) -> Path:
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__index_db_threads()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TitleSyncer.TitleSyncer.__read_db_title()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TokenSummarizer.TokenSummarizer.__scan_db()`
+# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_07_r2_slice_timestamps_effort_single_conn_and_sqlite_guard()`
 @contextmanager
 def dfh_open_readonly_sqlite(db_path, *, guard=None, query_only: bool=False, row_factory=None, timeout=None):
 	path = Path(db_path)

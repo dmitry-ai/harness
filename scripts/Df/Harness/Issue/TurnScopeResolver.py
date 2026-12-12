@@ -15,13 +15,16 @@ class TurnScopeResolver:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_turn_auditor_scope_completeness_and_turn_scope_resolver()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_codex_and_antigravity_multihop_parent_resolution_and_builders()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_05_turn_scope_resolver_opencode_multihop_case_insensitive_and_cycle_safe()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_06_r2_cross_instance_and_empty_platform_resolution()`
 	def __init__(self, open_files: list[tuple[Path, str, str]], active_plat: str, active_cid: str, *, env: dict[str, str] | None=None) -> None:
 		self.__open_files = open_files
 		self.__active_plat = active_plat
 		self.__active_cid = active_cid
 		self.__environ = dict(os.environ) if None is env else dict(env)
 	# @used-by :meth:`TurnScopeResolver.select()`
-	def __match_open_by_cid(self, cid_low: str) -> list[Path]:
+	def __match_open_by_cid(self, cid: str) -> list[Path]:
+		cid_low = cid.lower()
 		return [tfile for tfile, _, t_cid in self.__open_files if t_cid and cid_low == t_cid.lower()]
 	# @used-by :meth:`TurnScopeResolver.__walk_codex_parent()`
 	@staticmethod
@@ -95,6 +98,21 @@ class TurnScopeResolver:
 			visited.add(nxt)
 			cur = nxt
 		return cur
+	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
+	# @used-by :meth:`TurnScopeResolver.resolve_primary_cid()`
+	@staticmethod
+	def __walk_opencode_parent(cid: str, env: Mapping[str, str]) -> str:
+		from Df.Harness.lib.oc_db import dfh_oc_resolve_session_db, dfh_oc_walk_parent_on_conn
+		from Df.Harness.lib.trace_common import dfh_open_readonly_sqlite
+		db_p, _, canon = dfh_oc_resolve_session_db(cid, env=env)
+		r = canon or cid
+		if None is not db_p and db_p.is_file():
+			try:
+				with dfh_open_readonly_sqlite(db_p) as conn:
+					r = dfh_oc_walk_parent_on_conn(conn, r)
+			except (OSError, sqlite3.Error):
+				pass
+		return r
 	# @used-by :meth:`Df.Harness.Arch.DesignIssueScopeResolver.DesignIssueScopeResolver.__extend_parent_cids()`
 	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.is_zero_code_writes_for_workspace()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__resolve_child_parent_cid()`
@@ -102,16 +120,24 @@ class TurnScopeResolver:
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__resolve_session_identity()`
 	# @used-by :meth:`TurnScopeResolver.select()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_codex_and_antigravity_multihop_parent_resolution_and_builders()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_05_turn_scope_resolver_opencode_multihop_case_insensitive_and_cycle_safe()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_06_r2_cross_instance_and_empty_platform_resolution()`
 	@staticmethod
 	def resolve_primary_cid(platform: str, active_cid: str, *, env: Mapping[str, str] | None=None) -> str:
+		from Df.Harness.lib.runtime_conversations import OPENCODE_SESSION_RE
 		eff_env = os.environ if None is env else env
-		plat, cid = (str(platform or '').strip().lower(), str(active_cid or '').strip().lower())
-		if not cid:
+		plat, raw_cid = (str(platform or '').strip().lower(), str(active_cid or '').strip())
+		if (not plat) and OPENCODE_SESSION_RE.fullmatch(raw_cid):
+			plat = 'opencode'
+		cid = raw_cid.lower()
+		if not raw_cid:
 			r = ''
 		elif 'antigravity' == plat:
 			r = TurnScopeResolver.__walk_antigravity_parent(cid, eff_env)
 		elif 'codex' == plat:
 			r = TurnScopeResolver.__walk_codex_parent(cid, eff_env)
+		elif 'opencode' == plat:
+			r = TurnScopeResolver.__walk_opencode_parent(raw_cid, eff_env)
 		else:
 			r = cid
 		return r
@@ -122,19 +148,23 @@ class TurnScopeResolver:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_turn_auditor_scope_completeness_and_turn_scope_resolver()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_codex_and_antigravity_multihop_parent_resolution_and_builders()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_05_turn_scope_resolver_opencode_multihop_case_insensitive_and_cycle_safe()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_06_r2_cross_instance_and_empty_platform_resolution()`
 	def select(self) -> tuple[list[Path], str, str]:
+		from Df.Harness.lib.runtime_conversations import OPENCODE_SESSION_RE
 		if not self.__active_cid:
 			r = ([self.__open_files[0][0]], '', self.__active_plat or self.__open_files[0][1]) if 1 == len(self.__open_files) else ([], '', self.__active_plat)
 		else:
+			eff_plat = self.__active_plat or ('opencode' if OPENCODE_SESSION_RE.fullmatch(self.__active_cid) else '')
 			targets = self.__match_open_by_cid(self.__active_cid)
 			rec_cid = self.__active_cid
-			if (not targets) and self.__active_plat in ('antigravity', 'codex'):
-				parent_cid = TurnScopeResolver.resolve_primary_cid(self.__active_plat, self.__active_cid, env=self.__environ)
-				if parent_cid and parent_cid != self.__active_cid.lower():
+			if (not targets) and eff_plat in ('antigravity', 'codex', 'opencode'):
+				parent_cid = TurnScopeResolver.resolve_primary_cid(eff_plat, self.__active_cid, env=self.__environ)
+				if parent_cid and parent_cid.lower() != self.__active_cid.lower():
 					targets = self.__match_open_by_cid(parent_cid)
 					if targets:
 						rec_cid = parent_cid
 			if not targets:
 				targets = self.__sole_untagged_open_turn()
-			r = (targets, rec_cid, self.__active_plat)
+			r = (targets, rec_cid, eff_plat)
 		return r

@@ -41,9 +41,7 @@ class Blocks:
 	def __collect_issue_actions(info: dict[str, Any]) -> set[str]:
 		acts = {str(a).strip().lower() for a in (info.get('actions') or ()) if a}
 		last = str(info.get('last_action') or '').strip().lower()
-		if last:
-			acts.add(last)
-		return acts
+		return acts | ({last} if last else set())
 	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
 	# @used-by :meth:`Blocks.env_with_conversation()`
 	@staticmethod
@@ -179,15 +177,10 @@ class Blocks:
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
 	@staticmethod
 	def build_agent(platform: str | None, instance_id: str | None, model: str | None, effort: str | None) -> dict[str, Any]:
-		r: dict[str, Any] = {}
 		sys_name = TimestampFormatter.system_display_name(platform)
-		if sys_name:
-			r['System'] = sys_name
-		if instance_id:
-			r['Instance'] = str(instance_id)
+		r: dict[str, Any] = {k: v for k, v in (('System', sys_name), ('Instance', str(instance_id) if instance_id else None)) if v}
 		if model:
-			r['Model'] = model
-			r['Effort'] = effort
+			r.update({'Effort': effort, 'Model': model})
 		elif effort:
 			r['Effort'] = effort
 		return r
@@ -216,13 +209,8 @@ class Blocks:
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
 	@staticmethod
 	def build_journal(steps: list[int] | tuple[int, ...], conv_label: str | None) -> dict[str, Any]:
-		r: dict[str, Any] = {}
 		step_val = TimestampFormatter.format_step_value(steps)
-		if None is not step_val:
-			r['Step'] = step_val
-		if conv_label:
-			r['Conversation'] = conv_label
-		return r
+		return {k: v for k, v in (('Step', step_val), ('Conversation', conv_label or None)) if None is not v}
 	# @used-by :func:`agent_tools.meta.blocks._build_journal_trace()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_github_issue()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
@@ -313,29 +301,41 @@ class Blocks:
 			formatted = format_conversation_journal_title(all_steps)
 			r = title if title == formatted or (not re.fullmatch(r'\d+(?:,\s*\d+)*', title)) else formatted
 		return r
+	# @used-by :meth:`Blocks.env_with_conversation()`
+	@staticmethod
+	def __apply_env_platform_cid(out: dict[str, str], plat: str, cid: str) -> dict[str, str]:
+		drop = {'antigravity': ('CODEX_THREAD_ID', 'OPENCODE_SESSION_ID'), 'codex': ('ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_SOURCE_METADATA', 'OPENCODE_SESSION_ID'), 'opencode': ('ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_SOURCE_METADATA', 'CODEX_THREAD_ID')}[plat]
+		prev_oc = str(out.get('OPENCODE_SESSION_ID') or '').strip().lower()
+		out[{'antigravity': 'ANTIGRAVITY_CONVERSATION_ID', 'codex': 'CODEX_THREAD_ID', 'opencode': 'OPENCODE_SESSION_ID'}[plat]] = cid
+		for key in drop:
+			out.pop(key, None)
+		if 'opencode' == plat and prev_oc != cid.lower():
+			for key in ('OPENCODE_ACCOUNT', 'OPENCODE_DATA_DIR', 'OPENCODE_DB_PATH', 'OPENCODE_DESKTOP_TEST_ROOT', 'OPENCODE_INSTANCE', 'XDG_DATA_HOME'):
+				out.pop(key, None)
+		elif 'antigravity' == plat:
+			from Df.Harness.Meta.TranscriptReader import TranscriptReader
+			if TranscriptReader.parse_antigravity_source_metadata(out)[0] != cid:
+				out.pop('ANTIGRAVITY_SOURCE_METADATA', None)
+		return out
 	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
+	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_problem()`
 	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_02_builders_detect_env_github_issue_and_blocks_env_with_conversation()`
+	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_06_r2_cross_instance_and_empty_platform_resolution()`
 	@staticmethod
 	def env_with_conversation(env: dict[str, str] | None, conversation_id: str | None, project_root: str | Path | None=None) -> dict[str, str] | None:
-		cid = str(conversation_id or '').strip().lower()
-		if not cid:
+		raw_cid = str(conversation_id or '').strip()
+		if not raw_cid:
 			r = env
 		else:
-			if not TimestampFormatter.UUID_RE.fullmatch(cid):
-				raise ValueError(f'Invalid --conversation UUID: {conversation_id}')
+			is_oc = bool(TimestampFormatter.OPENCODE_SESSION_RE.fullmatch(raw_cid))
+			cid = raw_cid if is_oc else raw_cid.lower()
+			if not is_oc and (not TimestampFormatter.UUID_RE.fullmatch(cid)):
+				raise ValueError(f'Invalid --conversation ID: {conversation_id}')
 			out = dict(os.environ) if None is env else dict(env)
-			if 'codex' == Blocks.__detect_conversation_platform(cid, project_root, out):
-				out['CODEX_THREAD_ID'] = cid
-				out.pop('ANTIGRAVITY_CONVERSATION_ID', None)
-				out.pop('ANTIGRAVITY_SOURCE_METADATA', None)
-			else:
-				out['ANTIGRAVITY_CONVERSATION_ID'] = cid
-				out.pop('CODEX_THREAD_ID', None)
-				from Df.Harness.Meta.TranscriptReader import TranscriptReader
-				if TranscriptReader.parse_antigravity_source_metadata(out)[0] != cid:
-					out.pop('ANTIGRAVITY_SOURCE_METADATA', None)
-			r = out
+			plat = 'opencode' if is_oc else Blocks.__detect_conversation_platform(cid, project_root, out)
+			r = Blocks.__apply_env_platform_cid(out, plat, cid)
 		return r
 	# @used-by :func:`agent_tools.meta.blocks._resolve_conversation_steps()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_github_issue()`
