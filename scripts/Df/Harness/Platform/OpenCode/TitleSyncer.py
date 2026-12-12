@@ -15,6 +15,7 @@ import urllib.request
 # 2026-12-12 "Implement OpenCode review provenance and platform adapter modules": https://github.com/dmitry-ai/harness/issues/689
 _LOOPBACK_HOSTS = frozenset({'127.0.0.1', '::1', 'localhost'})
 class TitleSyncer:
+	# @used-by :func:`Df.Harness.lib.completion_core._run_ag_title_sync()`
 	# @used-by :func:`agent_tools.platforms.opencode.update_conversation_title()`
 	def __init__(self, conversation_id: str, title: str, *, backend=None, instance=None, paths=None, timeout: float=2.0, _ops: dict[str, Any] | None=None) -> None:
 		self.__conversation_id = conversation_id
@@ -89,6 +90,7 @@ class TitleSyncer:
 			svc = self.__read_service_json(svc_p)
 			r = {'changed': False, 'conversation_id': cid, 'reason': 'service_unavailable', 'synced': False, 'title': clean_title} if None is svc else self.__patch_service(svc, cid, clean_title, db_title)
 		return r
+	# @used-by :func:`Df.Harness.lib.completion_core._run_ag_title_sync()`
 	# @used-by :func:`agent_tools.platforms.opencode.update_conversation_title()`
 	def run(self) -> dict[str, Any]:
 		hook = SHADOW_TITLE_HOOK[0]

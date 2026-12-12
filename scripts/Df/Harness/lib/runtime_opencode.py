@@ -116,6 +116,7 @@ def _resolve_oc_explicit_backend(backend: Any, oc_insts: dict, explicit_inst: st
 	return (_match_oc_by_backend(db_path, data_dir, oc_insts, explicit_inst), data_dir, db_path)
 # @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_paths()`
 # @used-by :func:`agent_tools.runtime.resolve_opencode_paths()`
+# @used-by :meth:`Df.Harness.Journal.OpenCodeLiveness.OpenCodeLiveness.resolve_db()`
 def dfh_resolve_opencode_paths(backend: Any=None, *, instance: str | None=None, conversation_id: str | None=None, config: dict | None=None, settings_fn: Any=None, find_conv_fn: Any=None, instances_fn: Any=None) -> dict[str, Any]:
 	cfg_all = dfh_safe_load_cfg(config, settings_fn, reraise=None is backend)
 	oc_plat = dfh_platform_key_for_adapter('opencode', cfg_all, settings_fn=settings_fn) if cfg_all else 'opencode'

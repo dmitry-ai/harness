@@ -8,7 +8,7 @@ from Df.Harness.Completion.TurnTelemetryRepository import TurnTelemetryRepositor
 from Df.Harness.lib.completion_checks import dfh_call_turn_status, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_tdd_status
 from Df.Harness.lib.completion_child_trace import dfh_scan_child_trace_turn
 from Df.Harness.lib.completion_compaction import dfh_build_compaction_file_index, dfh_compact_compaction_check, dfh_compaction_status, dfh_write_compaction_index_file
-from Df.Harness.lib.completion_core import NON_TURN_STATE_SUFFIXES, dfh_active_turn, dfh_conversation_journal_steps, dfh_format_conversation_journal_title, dfh_hash, dfh_journal_dir, dfh_json, dfh_native_scan, dfh_now, dfh_persist, dfh_read_meta, dfh_recorded, dfh_sync_antigravity_conversation_title, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
+from Df.Harness.lib.completion_core import NON_TURN_STATE_SUFFIXES, dfh_active_turn, dfh_conversation_journal_steps, dfh_env_conversation_id, dfh_format_conversation_journal_title, dfh_hash, dfh_journal_dir, dfh_json, dfh_native_scan, dfh_now, dfh_persist, dfh_read_meta, dfh_recorded, dfh_sync_antigravity_conversation_title, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
 from Df.Harness.lib.completion_state import dfh_load_turn_state, dfh_persist_turn_recovery
 from Df.Harness.lib.hook_crash_ops import dfh_build_violation_recovery_receipt
 from Df.Harness.lib.journal_integrity_ops import dfh_collect_handed_off_conversations, dfh_turn_matches_handoff
@@ -18,6 +18,8 @@ from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
 from Df.Harness.lib.request_binding import dfh_explicit
 from Df.Harness.lib.runtime_cache import dfh_skip_shell_violations
 from Df.Harness.lib.runtime_context import dfh_platform_name
+# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
 from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
 import os
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
@@ -195,7 +197,8 @@ def _scan_readonly_turn(root: Any, conversation: Any, platform: Any, backend: An
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
 	plat_fn = ops.get('platform_name') or (lambda p: dfh_platform_name(p, settings_fn=ops.get('settings')))
 	eff_plat = plat_fn(platform)
-	eff_conv = conversation or (os.environ.get('CODEX_THREAD_ID') if 'codex' == eff_plat else None)
+	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+	eff_conv = conversation or dfh_env_conversation_id(dfh_platform_adapter_name(eff_plat, settings_fn=ops.get('settings'))) or None
 	native_fn = ops.get('native') or (lambda r, c, **kw: dfh_native_scan(r, c, ops=ops, **kw))
 	with read_only_grounding(), dfh_skip_shell_violations():
 		native = native_fn(root_p, eff_conv, platform=eff_plat, backend=backend)
@@ -244,6 +247,7 @@ def dfh_handoff_launcher_turn(launcher_root: Any, target_root: Any, job_id: Any,
 # @used-by :func:`agent_tools.completion.issue_first_check_turn()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_recovery_validation_and_empty_handoff()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_env_isolation_auditor_and_recovery_ops()`
+# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_06_env_session_check_answer_readonly_turn_and_journal_sync()`
 def dfh_issue_first_check_turn(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	root_p, role, turn_key, turn_obj = _scan_readonly_turn(root, conversation, platform, backend, eff_ops)

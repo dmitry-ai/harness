@@ -16,7 +16,7 @@ from Df.Harness.lib.completion_child_trace import dfh_scan_child_trace_turn
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 from Df.Harness.lib.completion_cli_defs import COMMAND_ARG_SPECS as _COMMAND_ARG_SPECS, NO_JOURNAL_COMMANDS as _NO_JOURNAL_COMMANDS, dfh_add_completion_parser_arguments
 from Df.Harness.lib.completion_compaction import dfh_compact_compaction_check, dfh_compaction_status, dfh_find_evicted_cited_files, dfh_write_compaction_index_file
-from Df.Harness.lib.completion_core import dfh_active_native_capture, dfh_active_turn, dfh_hash, dfh_is_default_native_ops, dfh_journal_dir, dfh_json, dfh_native_scan, dfh_native_stat_fingerprint, dfh_now, dfh_persist, dfh_prepare_native_scope, dfh_read_meta, dfh_recorded, dfh_sync_antigravity_conversation_title, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
+from Df.Harness.lib.completion_core import dfh_active_native_capture, dfh_active_turn, dfh_env_conversation_id, dfh_hash, dfh_is_default_native_ops, dfh_journal_dir, dfh_json, dfh_native_scan, dfh_native_stat_fingerprint, dfh_now, dfh_persist, dfh_prepare_native_scope, dfh_read_meta, dfh_recorded, dfh_sync_antigravity_conversation_title, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
 from Df.Harness.lib.completion_links import dfh_response_link_issues
 from Df.Harness.lib.completion_recovery import dfh_handoff_launcher_turn, dfh_issue_first_check_turn, dfh_ratchet_ok, dfh_recover_checkpoint, dfh_recover_turn_violation, dfh_similar_project_exempt, dfh_sync_conversation_title, dfh_tdd_check_turn
 from Df.Harness.lib.completion_state import dfh_load_turn_state
@@ -211,6 +211,7 @@ def _load_check_context(root_p: Path, eff_conv: str | None, eff_plat: str, backe
 	return r
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`_execute_prepare_or_check()`
+# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_01_cli_completion_ops_turn_begin_prepare_and_title_sync()`
 # @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_cli_turn_resolution_codex_context_and_multiturn_binding()`
 # @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_cli_turn_resolution_stdin_standalone_and_conflicts()`
 def _resolve_cli_turn_context(args: Any, ops: dict[str, Any]) -> tuple[str | None, str | None]:
@@ -219,8 +220,8 @@ def _resolve_cli_turn_context(args: Any, ops: dict[str, Any]) -> tuple[str | Non
 	eff_plat = plat_fn(getattr(args, 'platform', None))
 	eff_adapter = dfh_platform_adapter_name(eff_plat, settings_fn=settings_fn)
 	raw_conv = str(getattr(args, 'conversation', None) or '').strip()
-	env_conv = str(os.environ.get('CODEX_THREAD_ID') or '').strip() if 'codex' == eff_adapter else ''
-	eff_conv = raw_conv or env_conv or None
+	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+	eff_conv = raw_conv or dfh_env_conversation_id(eff_adapter) or None
 	explicit_tk = str(getattr(args, 'turn_key', None) or '').strip().lower() or None
 	scratch_tk = _extract_scratch_turn_key(args.response_file)
 	if None is not explicit_tk and None is not scratch_tk and explicit_tk != scratch_tk:
@@ -293,6 +294,7 @@ def dfh_begin(root: Any, conversation: Any=None, *, platform: Any=None, backend:
 # @used-by :func:`agent_tools.completion.check_answer()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_answer_check()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
+# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_06_env_session_check_answer_readonly_turn_and_journal_sync()`
 def dfh_check_answer(root: Any, response: Any, conversation: Any=None, *, response_path: Any=None, platform: Any=None, backend: Any=None, journal_directory: Any=None, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	if not isinstance(response, str) or (not response.strip()):
 		raise ValueError('An exact nonempty UTF-8 candidate response is required')
@@ -302,7 +304,8 @@ def dfh_check_answer(root: Any, response: Any, conversation: Any=None, *, respon
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
 	pp, sha = (dfh_project_paths(root_p, exact_root=True), (eff_ops.get('hash') or dfh_hash)(response.encode('utf-8')))
 	eff_plat = (eff_ops.get('platform_name') or (lambda p: dfh_platform_name(p, settings_fn=eff_ops.get('settings'))))(platform)
-	eff_conv = conversation or (os.environ.get('CODEX_THREAD_ID') if 'codex' == eff_plat else None)
+	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+	eff_conv = conversation or dfh_env_conversation_id(dfh_platform_adapter_name(eff_plat, settings_fn=eff_ops.get('settings'))) or None
 	with read_only_grounding():
 		role, turn_key, native, turn_obj, value_obj = _load_check_context(root_p, eff_conv, eff_plat, backend, journal_directory, eff_ops)
 		_assert_expected_turn_key(expected_turn_key, turn_key)

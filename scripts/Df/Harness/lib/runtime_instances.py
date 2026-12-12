@@ -226,8 +226,11 @@ def dfh_platform_active(platform: str, *, config: dict | None=None, settings_fn:
 # @used-by :func:`Df.Harness.lib.cleanup_lifecycle_ops._disabled_codex_history()`
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_instruction_snapshot()`
 # @used-by :func:`Df.Harness.lib.completion_commands._resolve_cli_turn_context()`
+# @used-by :func:`Df.Harness.lib.completion_commands.dfh_check_answer()`
 # @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
+# @used-by :func:`Df.Harness.lib.completion_core.dfh_native_scan()`
 # @used-by :func:`Df.Harness.lib.completion_core.dfh_sync_antigravity_conversation_title()`
+# @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`
 # @used-by :func:`Df.Harness.lib.journal_sync_ops._is_native_idle_for_sync()`
 # @used-by :func:`Df.Harness.lib.journal_sync_ops._native_sync_skip_reason()`
 # @used-by :func:`Df.Harness.lib.runtime_conversations.dfh_find_conversation_instance()`
@@ -242,6 +245,7 @@ def dfh_platform_active(platform: str, *, config: dict | None=None, settings_fn:
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__classify_le_step_entry()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__collect_unreserved_abandon_skips()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__mark_one_turn_abandoned()`
+# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_platform_liveness()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.is_conversation_running_live()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.route_sync_outcome()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__is_antigravity_active()`

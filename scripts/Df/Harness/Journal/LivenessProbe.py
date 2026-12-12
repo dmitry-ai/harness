@@ -5,6 +5,8 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+from Df.Harness.Journal.OpenCodeLiveness import OpenCodeLiveness
 from Df.Harness.lib.journal_records import dfh_completed_request_group_index
 from Df.Harness.lib.journal_reservations import dfh_iter_turn_reservations, dfh_prune_stale_reservations_batch
 from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
@@ -24,6 +26,8 @@ class LivenessProbe:
 	STATE_RUNNING_LIVE = 'running_live'
 	STATE_SUMMARY_DB_UNAVAILABLE = 'summary_db_unavailable'
 	__ABANDONED_STATES = frozenset({STATE_IDLE_NO_COMPLETED, STATE_MISSING_OR_KILLED})
+	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+	__LIVENESS_PLATFORMS = frozenset({'antigravity', 'opencode'})
 	# 2026-12-12 "Retire superseded and unowned committed prepared turns from pending-sync": https://github.com/dmitry-ai/harness/issues/685
 	__PREPARED_ABANDON_REASONS = frozenset({'superseded_prepared_committed', 'unowned_historical_committed'})
 	__ABANDONED_SKIP_REASONS = frozenset({STATE_IDLE_NO_COMPLETED, STATE_MISSING_OR_KILLED, 'idle_pending_uncompleted', 'idle_superseded_uncompleted', 'superseded_prepared_committed', 'unowned_historical_committed'})
@@ -32,6 +36,7 @@ class LivenessProbe:
 	# @used-by :func:`agent_tools.journal_liveness.classify_reservation_entry()`
 	# @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
+	# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_04_prune_stale_open_reservations_and_mixed_case_run_probe()`
 	# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
 	def __init__(self, r_key: str, entry: dict[str, Any], max_existing: int, committed_rids: set[str], by_key: dict[str, dict[str, Any]], max_start_by_cid: dict[str, int], *, require_empty: bool, turn_reason_fn: Any) -> None:
 		self.__r_key = r_key
@@ -46,24 +51,23 @@ class LivenessProbe:
 	@classmethod
 	def __abandoned_open_reason(cls, st: dict[str, Any] | None, cid: str, skip_reason: str | None) -> str | None:
 		r: str | None = None
-		if isinstance(st, dict) and 'open' == st.get('status') and 'antigravity' == dfh_platform_adapter_name(st.get('platform')):
+		# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+		if isinstance(st, dict) and 'open' == st.get('status') and dfh_platform_adapter_name(st.get('platform')) in cls.__LIVENESS_PLATFORMS:
 			if skip_reason in ('idle_pending_uncompleted', 'idle_superseded_uncompleted'):
 				r = skip_reason
 			elif cid:
-				lv = cls.classify_antigravity_liveness(st, cid)
+				lv = cls.classify_platform_liveness(st, cid)
 				r = lv if lv in cls.__ABANDONED_STATES else None
 		return r
 	# @used-by :meth:`LivenessProbe.prune_stale_open_reservations()`
 	@staticmethod
 	def __candidate_skip_map(candidate_skips: Sequence[Mapping[str, Any]] | Mapping[str, str] | None) -> dict[str, str] | None:
-		r: dict[str, str] | None = None
 		if isinstance(candidate_skips, Mapping):
-			r = {str(k): str(v or '') for k, v in candidate_skips.items() if str(k)}
+			r: dict[str, str] | None = {str(k): str(v or '') for k, v in candidate_skips.items() if str(k)}
 		elif None is not candidate_skips:
-			r = {}
-			for item in candidate_skips:
-				if isinstance(item, Mapping) and str(item.get('turn_key') or ''):
-					r[str(item['turn_key'])] = str(item.get('reason') or '')
+			r = {str(it['turn_key']): str(it.get('reason') or '') for it in candidate_skips if isinstance(it, Mapping) and str(it.get('turn_key') or '')}
+		else:
+			r = None
 		return r
 	# @used-by :meth:`LivenessProbe.classify_antigravity_liveness()`
 	@classmethod
@@ -82,18 +86,14 @@ class LivenessProbe:
 		return r
 	# @used-by :meth:`LivenessProbe.run()`
 	def __classify_le_step_entry(self, cid: str, e_steps: list[int], st: dict[str, Any] | None) -> tuple[str | None, dict[str, Any] | None]:
-		err, live = (None, None)
-		if isinstance(st, dict) and cid and 'open' == st.get('status') and 'antigravity' == dfh_platform_adapter_name(st.get('platform')):
+		err, live = (f'orphaned reservation {self.__r_key} holds steps {e_steps} <= committed max step {self.__max_existing}', None)
+		# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+		if isinstance(st, dict) and cid and 'open' == st.get('status') and dfh_platform_adapter_name(st.get('platform')) in self.__LIVENESS_PLATFORMS:
 			rec = st.get('native_reconciliation')
-			state = self.classify_antigravity_liveness(st, cid) if not (isinstance(rec, dict) and False is rec.get('valid')) else self.STATE_NOT_IDLE
-			if self.STATE_RUNNING_LIVE == state:
-				live = {'classification': 'active_parallel_reservation', 'conversation_id': cid, 'steps': e_steps, 'turn_key': self.__r_key}
-			elif self.STATE_SUMMARY_DB_UNAVAILABLE == state:
-				live = {'classification': self.STATE_SUMMARY_DB_UNAVAILABLE, 'conversation_id': cid, 'steps': e_steps, 'turn_key': self.__r_key}
-			else:
-				err = f'orphaned reservation {self.__r_key} holds steps {e_steps} <= committed max step {self.__max_existing}'
-		else:
-			err = f'orphaned reservation {self.__r_key} holds steps {e_steps} <= committed max step {self.__max_existing}'
+			state = self.classify_platform_liveness(st, cid) if not (isinstance(rec, dict) and False is rec.get('valid')) else self.STATE_NOT_IDLE
+			if state in (self.STATE_RUNNING_LIVE, self.STATE_SUMMARY_DB_UNAVAILABLE):
+				cls_name = 'active_parallel_reservation' if self.STATE_RUNNING_LIVE == state else self.STATE_SUMMARY_DB_UNAVAILABLE
+				err, live = (None, {'classification': cls_name, 'conversation_id': cid, 'steps': e_steps, 'turn_key': self.__r_key})
 		return (err, live)
 	# @used-by :meth:`LivenessProbe.prune_stale_open_reservations()`
 	@classmethod
@@ -119,11 +119,13 @@ class LivenessProbe:
 				continue
 			st = cls.__safe_load_turn(turns_dir, tk, read_fn)
 			allowed_st = ('open', 'prepared') if skip_reason in cls.__PREPARED_ABANDON_REASONS else ('open',)
-			if isinstance(st, dict) and st.get('status') in allowed_st and 'antigravity' == dfh_platform_adapter_name(st.get('platform')):
+			# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+			if isinstance(st, dict) and st.get('status') in allowed_st and dfh_platform_adapter_name(st.get('platform')) in cls.__LIVENESS_PLATFORMS:
 				cid_low = str(st.get('conversation_id') or '').strip().lower()
 				if cid_low not in excl:
 					abandon_reasons[tk] = skip_reason
 	# @used-by :meth:`LivenessProbe.__classify_idle_completion()`
+	# @used-by :meth:`LivenessProbe.classify_opencode_liveness()`
 	@staticmethod
 	def __effective_start_step(st: Mapping[str, Any]) -> int:
 		raw_start = st.get('native_start_step')
@@ -140,7 +142,8 @@ class LivenessProbe:
 			with dfh_locked(turns_dir / f'turn-{tk}.lock'):
 				cur = cls.__safe_load_turn(turns_dir, tk, read_fn)
 				allowed_st = ('open', 'prepared') if reason in cls.__PREPARED_ABANDON_REASONS else ('open',)
-				if isinstance(cur, dict) and cur.get('status') in allowed_st and 'antigravity' == dfh_platform_adapter_name(cur.get('platform')):
+				# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+				if isinstance(cur, dict) and cur.get('status') in allowed_st and dfh_platform_adapter_name(cur.get('platform')) in cls.__LIVENESS_PLATFORMS:
 					cur['status'] = 'abandoned'
 					cur['abandoned_at'] = datetime.now(timezone.utc).isoformat()
 					cur['abandoned_reason'] = reason
@@ -239,12 +242,8 @@ class LivenessProbe:
 		return r
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_classify_ag_liveness()`
 	# @used-by :func:`Df.Harness.lib.journal_sync_ops._antigravity_summary_is_idle()`
-	# @used-by :func:`Df.Harness.lib.journal_sync_ops._native_sync_skip_reason()`
-	# @used-by :meth:`LivenessProbe.__abandoned_open_reason()`
-	# @used-by :meth:`LivenessProbe.__classify_le_step_entry()`
+	# @used-by :meth:`LivenessProbe.classify_platform_liveness()`
 	# @used-by :meth:`LivenessProbe.is_ag_turn_abandoned()`
-	# @used-by :meth:`LivenessProbe.is_conversation_running_live()`
-	# @used-by :meth:`LivenessProbe.route_sync_outcome()`
 	# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_01_liveness_probe_rejects_intermediate_step15_with_trailing_error_and_tool_call_tail()`
 	@classmethod
 	def classify_antigravity_liveness(cls, st: Mapping[str, Any], cid: str) -> str:
@@ -264,23 +263,42 @@ class LivenessProbe:
 			else:
 				r = cls.STATE_NOT_IDLE
 		return r
+	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+	# @used-by :meth:`LivenessProbe.classify_platform_liveness()`
+	# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_03_liveness_probe_and_journal_sync_classify_opencode_four_states()`
+	# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_05_active_child_multiturn_system_notice_and_tool_tail_edge_cases()`
+	# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_07_running_shell_job_mixed_case_steps_unknown_platform_and_scanner_settings()`
+	@classmethod
+	def classify_opencode_liveness(cls, st: Mapping[str, Any], cid: str) -> str:
+		return OpenCodeLiveness.classify(st, cid, cls.__effective_start_step(st))
+	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+	# @used-by :func:`Df.Harness.lib.journal_sync_ops._is_native_idle_for_sync()`
+	# @used-by :func:`Df.Harness.lib.journal_sync_ops._native_sync_skip_reason()`
+	# @used-by :meth:`LivenessProbe.__abandoned_open_reason()`
+	# @used-by :meth:`LivenessProbe.__classify_le_step_entry()`
+	# @used-by :meth:`LivenessProbe.is_conversation_running_live()`
+	# @used-by :meth:`LivenessProbe.route_sync_outcome()`
+	# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_07_running_shell_job_mixed_case_steps_unknown_platform_and_scanner_settings()`
+	@classmethod
+	def classify_platform_liveness(cls, st: Mapping[str, Any], cid: str) -> str:
+		fn = {'antigravity': cls.classify_antigravity_liveness, 'opencode': cls.classify_opencode_liveness}.get(dfh_platform_adapter_name(st.get('platform')))
+		return fn(st, cid) if None is not fn else cls.STATE_NOT_IDLE
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_is_ag_turn_abandoned()`
 	# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_01_liveness_probe_rejects_intermediate_step15_with_trailing_error_and_tool_call_tail()`
 	@classmethod
 	def is_ag_turn_abandoned(cls, st: Mapping[str, Any], cid: str) -> bool:
 		return cls.classify_antigravity_liveness(st, cid) in cls.__ABANDONED_STATES
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_is_conversation_running_live()`
+	# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_04_prune_stale_open_reservations_and_mixed_case_run_probe()`
 	@classmethod
 	def is_conversation_running_live(cls, r_key: str, entry: Mapping[str, Any], by_key: Mapping[str, Mapping[str, Any]]) -> bool:
 		st = by_key.get(r_key)
 		cid = str(entry.get('conversation_id') or (st.get('conversation_id') if isinstance(st, Mapping) else '') or '').strip()
-		r = False
-		if isinstance(st, Mapping) and cid and 'open' == st.get('status'):
-			rec = st.get('native_reconciliation')
-			if not (isinstance(rec, Mapping) and False is rec.get('valid')) and 'antigravity' == dfh_platform_adapter_name(st.get('platform')):
-				r = cls.STATE_RUNNING_LIVE == cls.classify_antigravity_liveness(st, cid)
-		return r
+		rec = st.get('native_reconciliation') if isinstance(st, Mapping) else None
+		ok = isinstance(st, Mapping) and bool(cid) and 'open' == st.get('status') and (not (isinstance(rec, Mapping) and False is rec.get('valid'))) and dfh_platform_adapter_name(st.get('platform')) in cls.__LIVENESS_PLATFORMS
+		return ok and cls.STATE_RUNNING_LIVE == cls.classify_platform_liveness(st, cid)
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_stale_open_reservations()`
+	# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_04_prune_stale_open_reservations_and_mixed_case_run_probe()`
 	@classmethod
 	def prune_stale_open_reservations(cls, root: Path, jdir: Path, *, folder_fn: Any, read_fn: Any, candidate_skips: Sequence[Mapping[str, Any]] | Mapping[str, str] | None=None, exclude_cids: Iterable[str] | None=None) -> list[str]:
 		turns_dir = Path(folder_fn(root))
@@ -319,8 +337,8 @@ class LivenessProbe:
 	@classmethod
 	def route_sync_outcome(cls, turn_key: str, cid: str, st: Mapping[str, Any], res: Any, *, adopt_conflict: bool=False) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
 		r: tuple[dict[str, Any] | None, dict[str, Any] | None] = ({'conversation_id': cid, 'result': res, 'turn_key': turn_key}, None)
-		if isinstance(res, Mapping) and (not res.get('turns')) and res.get('pending_native_turn') and (not adopt_conflict) and 'open' == st.get('status') and 'antigravity' == dfh_platform_adapter_name(st.get('platform')):
-			lv = cls.classify_antigravity_liveness(st, cid)
+		if isinstance(res, Mapping) and (not res.get('turns')) and res.get('pending_native_turn') and (not adopt_conflict) and 'open' == st.get('status') and dfh_platform_adapter_name(st.get('platform')) in cls.__LIVENESS_PLATFORMS:
+			lv = cls.classify_platform_liveness(st, cid)
 			if lv in (cls.STATE_IDLE_HAS_COMPLETED, cls.STATE_IDLE_NO_COMPLETED, cls.STATE_MISSING_OR_KILLED):
 				same_turn = (not st.get('native_turn_id')) or res.get('pending_native_turn') == st.get('native_turn_id')
 				why = 'idle_pending_uncompleted' if same_turn else 'idle_superseded_uncompleted'
@@ -330,9 +348,12 @@ class LivenessProbe:
 	# @used-by :func:`agent_tools.journal_liveness.classify_reservation_entry()`
 	# @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
+	# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_04_prune_stale_open_reservations_and_mixed_case_run_probe()`
 	# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
 	def run(self) -> tuple[str | None, dict[str, Any] | None]:
-		cid = str(self.__entry.get('conversation_id') or '').strip().lower()
+		# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+		cid_raw = str(self.__entry.get('conversation_id') or '').strip()
+		cid = cid_raw.lower()
 		e_steps = [s for s in (self.__entry.get('steps') or ()) if int is type(s) and 1 <= s]
 		e_reqs = [rid for rid in (self.__entry.get('request_ids') or ()) if isinstance(rid, str) and rid]
 		st = self.__by_key.get(self.__r_key)
@@ -344,5 +365,5 @@ class LivenessProbe:
 		elif isinstance(st, dict) and None is not self.__turn_reason_fn(self.__r_key, st, cid, self.__max_start_by_cid):
 			err = self.__turn_reason_fn(self.__r_key, st, cid, self.__max_start_by_cid)
 		elif any((s <= self.__max_existing for s in e_steps)):
-			err, live = self.__classify_le_step_entry(cid, e_steps, st)
+			err, live = self.__classify_le_step_entry(cid_raw, e_steps, st)
 		return (err, live)

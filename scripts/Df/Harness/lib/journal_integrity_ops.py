@@ -51,13 +51,17 @@ def _eligible_active_turn_keys(cid_turns: list[tuple[str, dict]]) -> tuple[set[s
 				steps.update((s for s in st['reserved_journal_steps'] if int is type(s) and 1 <= s))
 	return (keys, steps)
 # @used-by :func:`dfh_collect_conversation_journal_steps()`
+# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_02_turn_receipt_repository_and_group_steps_for_cid()`
+# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_07_running_shell_job_mixed_case_steps_unknown_platform_and_scanner_settings()`
 def _group_steps_for_cid(jdir: Path, cid: str, iter_groups_fn: Any) -> set[int]:
 	steps: set[int] = set()
-	req_prefix, turn_prefix = (cid + '-', f'ag-{cid}-')
+	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+	cid_low = str(cid or '').strip().lower()
+	req_prefixes, turn_prefixes = ((cid_low + '-', f'opencode:{cid_low}:'), (f'ag-{cid_low}-', f'oc-{cid_low}-'))
 	for _, group in iter_groups_fn(jdir, ignore_errors=True):
 		rids = group.get('request_ids') or ()
 		t_name = str(group.get('turn') or '').lower()
-		if any((isinstance(rid, str) and rid.lower().startswith(req_prefix) for rid in rids)) or t_name.startswith(turn_prefix):
+		if any((isinstance(rid, str) and rid.lower().startswith(req_prefixes) for rid in rids)) or t_name.startswith(turn_prefixes):
 			steps.update((st for st in (group.get('steps') or ()) if int is type(st) and 1 <= st))
 	return steps
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
@@ -157,17 +161,20 @@ def dfh_check_project_journal_problems(pp: Any) -> list[dict]:
 def dfh_classify_ag_liveness(st: dict[str, Any], cid: str) -> str:
 	return LivenessProbe.classify_antigravity_liveness(st, cid)
 # @used-by :func:`Df.Harness.lib.completion_core.dfh_conversation_journal_steps()`
+# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_07_running_shell_job_mixed_case_steps_unknown_platform_and_scanner_settings()`
 def dfh_collect_conversation_journal_steps(t_dir: Path, jdir: Path, cid: str, *, iter_groups_fn: Any, iter_res_fn: Any, read_fn: Any, same_j_fn: Any) -> list[int]:
-	steps = _group_steps_for_cid(jdir, cid, iter_groups_fn)
+	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+	cid_low = str(cid or '').strip().lower()
+	steps = _group_steps_for_cid(jdir, cid_low, iter_groups_fn)
 	cid_turns: list[tuple[str, dict]] = []
 	for sf, st_obj in _iter_turn_states(t_dir, read_fn):
-		if str(st_obj.get('conversation_id') or '').strip().lower() == cid and (not st_obj.get('journal') or same_j_fn(st_obj.get('journal'), jdir)):
+		if str(st_obj.get('conversation_id') or '').strip().lower() == cid_low and (not st_obj.get('journal') or same_j_fn(st_obj.get('journal'), jdir)):
 			cid_turns.append((str(st_obj.get('key') or sf.stem), st_obj))
 			steps.update(_committed_turn_steps(st_obj))
 	eligible_keys, active_res = _eligible_active_turn_keys(cid_turns)
 	steps.update(active_res)
 	for r_key, entry in iter_res_fn(jdir).items():
-		if str(entry.get('conversation_id') or '').strip().lower() == cid and (r_key in eligible_keys or not cid_turns):
+		if str(entry.get('conversation_id') or '').strip().lower() == cid_low and (r_key in eligible_keys or not cid_turns):
 			steps.update((s for s in (entry.get('steps') or ()) if int is type(s) and 1 <= s))
 	return sorted(steps)
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_handoff_launcher_turn()`

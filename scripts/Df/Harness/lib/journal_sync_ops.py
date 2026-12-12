@@ -18,7 +18,6 @@ DEFAULT_FOREIGN_MAX_ENTRIES = 5
 DEFAULT_FOREIGN_TIME_BUDGET_S = 2.5
 PENDING_INDEX_FILE = 'pending-sync.json'
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
-# @used-by :func:`_is_native_idle_for_sync()`
 # @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
 def _antigravity_summary_is_idle(st: dict[str, Any], cid: str) -> bool:
 	return LivenessProbe.classify_antigravity_liveness(st, cid) in (LivenessProbe.STATE_IDLE_HAS_COMPLETED, LivenessProbe.STATE_IDLE_NO_COMPLETED)
@@ -61,10 +60,12 @@ def _is_foreign_open_eligible(st: dict[str, Any], *, adopt_conflict: bool=False)
 	else:
 		r = (True, '')
 	return r
+# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_03_liveness_probe_and_journal_sync_classify_opencode_four_states()`
 # @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
 def _is_native_idle_for_sync(st: dict[str, Any], cid: str) -> bool:
 	kind = dfh_platform_adapter_name(st.get('platform'))
-	return _antigravity_summary_is_idle(st, cid) if 'antigravity' == kind else ('codex' == kind)
+	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+	return LivenessProbe.classify_platform_liveness(st, cid) in (LivenessProbe.STATE_IDLE_HAS_COMPLETED, LivenessProbe.STATE_IDLE_NO_COMPLETED) if kind in ('antigravity', 'opencode') else ('codex' == kind)
 # @used-by :func:`_collect_all_open_candidates()`
 def _iter_idle_prepared_candidates(root: Path, *, folder_fn: Any, read_fn: Any) -> dict[str, dict[str, Any]]:
 	out: dict[str, dict[str, Any]] = {}
@@ -97,10 +98,12 @@ def _load_turn_state_safe(path: Path, read_fn: Any) -> dict[str, Any] | None:
 	return r
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
 # @used-by :func:`_try_sync_foreign_entry()`
+# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_03_liveness_probe_and_journal_sync_classify_opencode_four_states()`
 def _native_sync_skip_reason(st: dict[str, Any], cid: str) -> str | None:
 	kind = dfh_platform_adapter_name(st.get('platform'))
-	if 'antigravity' == kind:
-		state = LivenessProbe.classify_antigravity_liveness(st, cid)
+	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+	if kind in ('antigravity', 'opencode'):
+		state = LivenessProbe.classify_platform_liveness(st, cid)
 		if LivenessProbe.STATE_IDLE_HAS_COMPLETED == state or (LivenessProbe.STATE_IDLE_NO_COMPLETED == state and 'prepared' == st.get('status')):
 			r: str | None = None
 		elif state in (LivenessProbe.STATE_MISSING_OR_KILLED, LivenessProbe.STATE_SUMMARY_DB_UNAVAILABLE, LivenessProbe.STATE_IDLE_NO_COMPLETED):

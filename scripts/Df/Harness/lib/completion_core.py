@@ -43,10 +43,7 @@ _PREPARE_NATIVE_CAPTURE: ContextVar[dict[str, Any] | None] = ContextVar('dfh_pre
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`dfh_native_stat_fingerprint()`
 def _native_companion_dbs(native: dict[str, Any], *, settings_fn: Any=None) -> list[Path] | None:
-	backend_raw = str(native.get('native_backend') or '').strip()
-	cid = str(native.get('conversation_id') or '').strip()
-	plat = str(native.get('platform') or '').strip().lower()
-	inst = native.get('instance')
+	backend_raw, cid, plat, inst = (str(native.get('native_backend') or '').strip(), str(native.get('conversation_id') or '').strip(), str(native.get('platform') or '').strip().lower(), native.get('instance'))
 	r: list[Path] | None = None
 	try:
 		if 'antigravity' == plat and backend_raw and cid:
@@ -55,9 +52,12 @@ def _native_companion_dbs(native: dict[str, Any], *, settings_fn: Any=None) -> l
 			r = [Path(paths['conversations_db']), Path(paths['conversations_dir']) / f'{cid}.db']
 		elif 'codex' == plat and backend_raw and False is native.get('has_subagent_threads'):
 			from Df.Harness.lib.codex_trace import dfh_codex_paths, dfh_state_db_files
-			paths = dfh_codex_paths(backend_raw, profile=inst, conversation_id=cid or None, settings_fn=settings_fn)
-			dbs = list(dfh_state_db_files(paths))
-			r = dbs if dbs else None
+			dbs = list(dfh_state_db_files(dfh_codex_paths(backend_raw, profile=inst, conversation_id=cid or None, settings_fn=settings_fn)))
+			r = dbs or None
+		# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+		elif 'opencode' == plat and backend_raw:
+			from Df.Harness.lib.oc_db import dfh_oc_paths
+			r = [Path(dfh_oc_paths(backend=backend_raw, instance=inst, conversation_id=cid or None, settings_fn=settings_fn)['db_path'])]
 	except (OSError, ValueError):
 		r = None
 	return r
@@ -75,11 +75,15 @@ def _native_source_sig(native: dict[str, Any], src_raw: str) -> tuple[tuple[str,
 		r = ((src_p.as_posix(), src_st.st_mtime_ns, src_st.st_size), *extra)
 	return r
 # @used-by :func:`dfh_sync_antigravity_conversation_title()`
-def _run_ag_title_sync(cid: str, title: str, steps: list[int], backend: Any, ops: dict[str, Any]) -> dict[str, Any]:
+def _run_ag_title_sync(cid: str, title: str, steps: list[int], backend: Any, ops: dict[str, Any], *, adapter_kind: str='antigravity', instance: Any=None) -> dict[str, Any]:
 	try:
-		sync_fn = ops.get('title_sync_fn')
-		if None is not sync_fn:
-			res = sync_fn(cid, title, backend=backend)
+		# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+		if 'opencode' == adapter_kind:
+			from Df.Harness.Platform.OpenCode.TitleSyncer import TitleSyncer as OcTitleSyncer
+			oc_ops = {'settings': ops['settings']} if ops.get('settings') else None
+			res = OcTitleSyncer(cid, title, backend=backend, instance=instance, _ops=oc_ops).run()
+		elif None is not ops.get('title_sync_fn'):
+			res = ops['title_sync_fn'](cid, title, backend=backend)
 		else:
 			from Df.Harness.Platform.Antigravity.TitleSyncer import TitleSyncer
 			res = TitleSyncer(cid, title, backend=backend).run()
@@ -99,6 +103,11 @@ def _scan_native_for_platform(root_p: Path, platform: str, conversation: str, ba
 		if 'codex' == kind:
 			from Df.Harness.Platform.Codex.TurnScanner import TurnScanner as CxScanner
 			r = CxScanner(root_p, conversation, backend=backend).scan()
+		# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+		elif 'opencode' == kind:
+			from Df.Harness.Platform.OpenCode.TurnScanner import TurnScanner as OcScanner
+			oc_ops = {'settings': ops['settings']} if ops.get('settings') else None
+			r = OcScanner(root_p, conversation, backend=backend, _ops=oc_ops).scan()
 		else:
 			from Df.Harness.Platform.Antigravity.TurnScanner import TurnScanner as AgScanner
 			r = AgScanner(root_p, conversation, backend=backend).scan()
@@ -174,6 +183,14 @@ def dfh_conversation_journal_steps(root: str | Path, journal_directory: Any, con
 		read_fn = eff_ops.get('read') or dfh_read_meta
 		r = dfh_collect_conversation_journal_steps(folder_fn(root_p), dir_fn(root_p, journal_directory), cid, iter_groups_fn=dfh_iter_answer_group_records, iter_res_fn=dfh_iter_turn_reservations, read_fn=read_fn, same_j_fn=dfh_same_journal_identity)
 	return r
+# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+# @used-by :func:`Df.Harness.lib.completion_commands._resolve_cli_turn_context()`
+# @used-by :func:`Df.Harness.lib.completion_commands.dfh_check_answer()`
+# @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`
+# @used-by :func:`dfh_native_scan()`
+def dfh_env_conversation_id(eff_adapter: str) -> str:
+	env_key = {'codex': 'CODEX_THREAD_ID', 'opencode': 'OPENCODE_SESSION_ID'}.get(eff_adapter)
+	return str(os.environ.get(env_key) or '').strip() if env_key else ''
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_sync_conversation_title()`
 # @used-by :func:`dfh_sync_antigravity_conversation_title()`
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.conversation_label()`
@@ -272,13 +289,16 @@ def dfh_json(value: Any) -> bytes:
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
+# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_01_cli_completion_ops_turn_begin_prepare_and_title_sync()`
+# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_07_running_shell_job_mixed_case_steps_unknown_platform_and_scanner_settings()`
 # @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_native_scan_missing_conversation_preserves_refusal_and_adds_hint()`
 def dfh_native_scan(root: str | Path, conversation: str | None=None, *, platform: str | None=None, backend: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	settings_fn = eff_ops.get('settings')
 	plat_fn = eff_ops.get('platform_name') or (lambda p: dfh_platform_name(p, settings_fn=settings_fn))
 	eff_plat = plat_fn(platform)
-	eff_conv = conversation or (os.environ.get('CODEX_THREAD_ID') if 'codex' == eff_plat else None)
+	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+	eff_conv = conversation or dfh_env_conversation_id(dfh_platform_adapter_name(eff_plat, settings_fn=settings_fn)) or None
 	if not eff_conv:
 		# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 		raise ValueError('Select the actual current native conversation; no summary or neighbouring chat fallback. Pass --conversation <native-uuid> (for answer-prepare and answer-check, --turn-key <40-hex> or a scratch answer-<turn_key>.md file is also accepted)')
@@ -290,6 +310,7 @@ def dfh_native_scan(root: str | Path, conversation: str | None=None, *, platform
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
 # @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_native_stat_fingerprint_hardens_missing_dbs_transcript_promotion_and_codex_subagents()`
 # @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_native_stat_fingerprint_honors_ops_settings_for_antigravity_and_codex()`
+# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_01_cli_completion_ops_turn_begin_prepare_and_title_sync()`
 def dfh_native_stat_fingerprint(native: dict[str, Any] | None, *, ops: dict[str, Any] | None=None) -> tuple[tuple[str, int, int], ...] | None:
 	r: tuple[tuple[str, int, int], ...] | None = None
 	if isinstance(native, dict) and native.get('primary'):
@@ -419,8 +440,11 @@ def dfh_recorded(value: dict[str, Any]) -> dict[str, Any] | None:
 def dfh_sync_antigravity_conversation_title(root: str | Path, native: dict[str, Any], journal_directory: Any=None, *, dry_run: bool=False, ops: dict[str, Any] | None=None) -> dict[str, Any] | None:
 	eff_ops = ops or {}
 	settings_fn = eff_ops.get('settings')
-	cid = str(native.get('conversation_id') or '').strip().lower() if isinstance(native, dict) else ''
-	if not isinstance(native, dict) or (not native.get('primary')) or 'antigravity' != dfh_platform_adapter_name(native.get('platform'), settings_fn=settings_fn) or (not cid):
+	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+	adapter_kind = dfh_platform_adapter_name(native.get('platform'), settings_fn=settings_fn) if isinstance(native, dict) else ''
+	cid_raw = str(native.get('conversation_id') or '').strip() if isinstance(native, dict) else ''
+	cid = cid_raw if 'opencode' == adapter_kind else cid_raw.lower()
+	if not isinstance(native, dict) or (not native.get('primary')) or adapter_kind not in ('antigravity', 'opencode') or (not cid):
 		r: dict[str, Any] | None = None
 	else:
 		steps = dfh_conversation_journal_steps(root, journal_directory, cid, ops=eff_ops)
@@ -430,7 +454,7 @@ def dfh_sync_antigravity_conversation_title(root: str | Path, native: dict[str, 
 		elif dry_run:
 			r = {'synced': False, 'changed': False, 'dry_run': True, 'title': title, 'steps': steps, 'conversation_id': cid}
 		else:
-			r = _run_ag_title_sync(cid, title, steps, native.get('native_backend'), eff_ops)
+			r = _run_ag_title_sync(cid, title, steps, native.get('native_backend'), eff_ops, adapter_kind=adapter_kind, instance=native.get('instance'))
 	return r
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
 # @used-by :func:`Df.Harness.lib.completion_commands._load_check_context()`

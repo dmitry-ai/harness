@@ -154,6 +154,7 @@ def dfh_oc_part_output_text(part_data: dict[str, Any]) -> str:
 	if err_s or 'error' == state.get('status'):
 		chunks.append(f'Encountered error in tool execution: {err_s}' if err_s else 'Encountered error in tool execution:')
 	return dfh_oc_append_exit_code('\n'.join(chunks), state.get('metadata'))
+# @used-by :func:`Df.Harness.lib.completion_core._native_companion_dbs()`
 # @used-by :func:`dfh_oc_native_requests()`
 # @used-by :func:`dfh_oc_require_current_binding()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.run()`
