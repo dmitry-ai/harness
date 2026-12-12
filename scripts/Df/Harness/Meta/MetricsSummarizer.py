@@ -187,6 +187,9 @@ class MetricsSummarizer:
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_02_review_prover_and_proof_verifier_roundtrip_and_isolation()`
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_05_review_prover_digest_invariance_and_completion_hardening()`
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_05b_review_prover_errored_write_and_nonzero_review_input_fail_closed()`
+	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_07_review_prover_recovers_truncated_shell_receipt_file_and_header_fallback()`
+	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_08_review_prover_truncated_midline_prefixed_and_correspondence_guards()`
+	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_09_review_prover_rejects_junction_ancestors_and_dotdot_in_saved_shell_out()`
 	@staticmethod
 	def native_review_proof(root, parent_id, reviewer_id, *, backend=None, write=True, platform=None, instance=None, wait_timeout=0.0, role='AA'):
 		from agent_tools.platforms import adapter

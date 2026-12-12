@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import subprocess
 import threading
 import unittest
 from test_agent_tools import TemporaryCase
@@ -35,6 +36,9 @@ class OpenCodeReviewAndTitleTests(TemporaryCase):
 	# @used-by :meth:`OpenCodeReviewAndTitleTests.test_05_review_prover_digest_invariance_and_completion_hardening()`
 	# @used-by :meth:`OpenCodeReviewAndTitleTests.test_05b_review_prover_errored_write_and_nonzero_review_input_fail_closed()`
 	# @used-by :meth:`OpenCodeReviewAndTitleTests.test_06_tool_trace_tokens_and_title_fail_closed()`
+	# @used-by :meth:`OpenCodeReviewAndTitleTests.test_07_review_prover_recovers_truncated_shell_receipt_file_and_header_fallback()`
+	# @used-by :meth:`OpenCodeReviewAndTitleTests.test_08_review_prover_truncated_midline_prefixed_and_correspondence_guards()`
+	# @used-by :meth:`OpenCodeReviewAndTitleTests.test_09_review_prover_rejects_junction_ancestors_and_dotdot_in_saved_shell_out()`
 	@staticmethod
 	def _init_workspace(proj: Path) -> None:
 		tp = proj / '\ua616/data/text-project.json'
@@ -67,6 +71,9 @@ class OpenCodeReviewAndTitleTests(TemporaryCase):
 	# @used-by :meth:`OpenCodeReviewAndTitleTests.test_02_review_prover_and_proof_verifier_roundtrip_and_isolation()`
 	# @used-by :meth:`OpenCodeReviewAndTitleTests.test_05_review_prover_digest_invariance_and_completion_hardening()`
 	# @used-by :meth:`OpenCodeReviewAndTitleTests.test_05b_review_prover_errored_write_and_nonzero_review_input_fail_closed()`
+	# @used-by :meth:`OpenCodeReviewAndTitleTests.test_07_review_prover_recovers_truncated_shell_receipt_file_and_header_fallback()`
+	# @used-by :meth:`OpenCodeReviewAndTitleTests.test_08_review_prover_truncated_midline_prefixed_and_correspondence_guards()`
+	# @used-by :meth:`OpenCodeReviewAndTitleTests.test_09_review_prover_rejects_junction_ancestors_and_dotdot_in_saved_shell_out()`
 	def _seed_review_db(self, db: Path, proj: Path, pkg_rel: str, pkg_sha: str, *, bad_tool: dict | None=None) -> None:
 		mod = {'id': 'gemini-4-neon', 'providerID': 'google-ai-plan', 'variant': 'xhigh'}
 		conn = self._init_db(db)
@@ -327,5 +334,92 @@ class OpenCodeReviewAndTitleTests(TemporaryCase):
 			oc.update_conversation_title('bad-id', 'Title', paths={'db_path': db})
 		with self.assertRaisesRegex(ValueError, 'Unknown executor role'):
 			oc.native_executor_metadata(proj, 'ses_f1', role='BAD', backend=db)
+	# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
+	# @used-by :mod:`unittest`
+	def test_07_review_prover_recovers_truncated_shell_receipt_file_and_header_fallback(self):
+		proj = (self.root / 'proj').resolve()
+		self._init_workspace(proj)
+		pkg_bytes = b'{"package":"truncated"}\n'
+		pkg_sha = hashlib.sha256(pkg_bytes).hexdigest()
+		pkg_rel = f'\ua616/data/arch-reviews/packages/pkg-{pkg_sha[:16]}.json'
+		pkg_p = proj / pkg_rel
+		pkg_p.parent.mkdir(parents=True, exist_ok=True)
+		pkg_p.write_bytes(pkg_bytes)
+		db = self.root / 'oc_trunc/opencode.db'
+		self._seed_review_db(db, proj, pkg_rel, pkg_sha)
+		out_f = db.parent / 'shell/abc/sh_1.out'
+		out_f.parent.mkdir(parents=True, exist_ok=True)
+		full_txt = json.dumps({'arch_review_input': 1, 'verified': True, 'project_root': proj.as_posix(), 'package': pkg_rel, 'package_sha256': pkg_sha, 'parent_id': 'ses_par1', 'reviewer_id': 'ses_rev1', 'content': {'big': 'x' * 50}}, ensure_ascii=False, indent=2)
+		out_f.write_text(full_txt, encoding='utf-8')
+		trunc_txt = full_txt[:full_txt.index('"content"')] + f'"content": {{\n[lines 10-90 of 100 cut (60 KB); full output saved to {out_f}]\n}}\n'
+		cmd = f'python harness.py arch-review-input "{proj.as_posix()}" --package "{pkg_rel}" --parent "ses_par1" --reviewer "ses_rev1"'
+		set_part = lambda txt: (c := sqlite3.connect(db), c.execute("UPDATE session_part SET data=? WHERE call_id='rc1'", (json.dumps({'id': 'rc1', 'name': 'shell', 'state': {'content': [{'text': txt, 'type': 'text'}], 'input': {'command': cmd}, 'metadata': {'exit': 0, 'truncated': True}, 'status': 'completed'}, 'type': 'tool'}, ensure_ascii=False),)), c.commit(), c.close())
+		set_part(trunc_txt)
+		oc = platforms.adapter('opencode')
+		self.assertEqual(pkg_sha, oc.native_review_proof(proj, 'ses_par1', 'ses_rev1', backend=db, role='ARCH', write=False)['review_inputs'][0]['package_sha256'])
+		out_f.unlink()
+		self.assertEqual(pkg_sha, oc.native_review_proof(proj, 'ses_par1', 'ses_rev1', backend=db, role='ARCH', write=False)['review_inputs'][0]['package_sha256'])
+		esc_f = self.root / 'outside.out'
+		esc_f.write_text(full_txt, encoding='utf-8')
+		set_part(f'[lines 1-9 of 10 cut (5 KB); full output saved to {esc_f}]')
+		with self.assertRaisesRegex(ValueError, 'review-input'):
+			oc.native_review_proof(proj, 'ses_par1', 'ses_rev1', backend=db, role='ARCH', write=False)
+	# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
+	# @used-by :mod:`unittest`
+	def test_08_review_prover_truncated_midline_prefixed_and_correspondence_guards(self):
+		proj = (self.root / 'proj').resolve()
+		self._init_workspace(proj)
+		pkg_bytes = b'{"package":"midline"}\n'
+		pkg_sha = hashlib.sha256(pkg_bytes).hexdigest()
+		pkg_rel = f'\ua616/data/arch-reviews/packages/pkg-{pkg_sha[:16]}.json'
+		(proj / pkg_rel).parent.mkdir(parents=True, exist_ok=True)
+		(proj / pkg_rel).write_bytes(pkg_bytes)
+		db = self.root / 'oc_mid/opencode.db'
+		self._seed_review_db(db, proj, pkg_rel, pkg_sha)
+		full_txt = json.dumps({'arch_review_input': 1, 'verified': True, 'project_root': proj.as_posix(), 'package': pkg_rel, 'package_sha256': pkg_sha, 'parent_id': 'ses_par1', 'reviewer_id': 'ses_rev1', 'content': {'big': 'y' * 50}}, ensure_ascii=False, indent=2)
+		cmd = f'python harness.py arch-review-input "{proj.as_posix()}" --package "{pkg_rel}" --parent "ses_par1" --reviewer "ses_rev1"'
+		set_part = lambda txt: (c := sqlite3.connect(db), c.execute("UPDATE session_part SET data=? WHERE call_id='rc1'", (json.dumps({'id': 'rc1', 'name': 'shell', 'state': {'content': [{'text': txt, 'type': 'text'}], 'input': {'command': cmd}, 'metadata': {'exit': 0, 'truncated': True}, 'status': 'completed'}, 'type': 'tool'}, ensure_ascii=False),)), c.commit(), c.close())
+		prefixed = '{"other": 1, "content": {"x": 1}}\n' + full_txt[:full_txt.index('"content"')] + '"content": {\n[part of lines 36-8087 of 8612 cut (1.1 MB); full output saved to C:\\missing\\sh_1.out]\n}\n'
+		set_part(prefixed)
+		oc = platforms.adapter('opencode')
+		self.assertEqual(pkg_sha, oc.native_review_proof(proj, 'ses_par1', 'ses_rev1', backend=db, role='ARCH', write=False)['review_inputs'][0]['package_sha256'])
+		out_f = db.parent / 'shell/sub/sh_2.out'
+		out_f.parent.mkdir(parents=True, exist_ok=True)
+		out_f.write_text(full_txt, encoding='utf-8')
+		set_part(full_txt[:40] + f'\n[part of line 2 of 10 cut (9 KB); full output saved to {out_f}]\n' + full_txt[-12:])
+		self.assertEqual(pkg_sha, oc.native_review_proof(proj, 'ses_par1', 'ses_rev1', backend=db, role='ARCH', write=False)['review_inputs'][0]['package_sha256'])
+		out_f.write_text('{"unrelated": true}\n' + full_txt, encoding='utf-8')
+		with self.assertRaisesRegex(ValueError, 'review-input'):
+			oc.native_review_proof(proj, 'ses_par1', 'ses_rev1', backend=db, role='ARCH', write=False)
+		set_part(f'prefix\n[part of line 2 of 10 cut (9 KB); full output saved to shell/sub/sh_2.out]\nsuffix')
+		with self.assertRaisesRegex(ValueError, 'review-input'):
+			oc.native_review_proof(proj, 'ses_par1', 'ses_rev1', backend=db, role='ARCH', write=False)
+	# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
+	# @used-by :mod:`unittest`
+	def test_09_review_prover_rejects_junction_ancestors_and_dotdot_in_saved_shell_out(self):
+		proj = (self.root / 'proj').resolve()
+		self._init_workspace(proj)
+		pkg_bytes = b'{"package":"junc"}\n'
+		pkg_sha = hashlib.sha256(pkg_bytes).hexdigest()
+		pkg_rel = f'\ua616/data/arch-reviews/packages/pkg-{pkg_sha[:16]}.json'
+		(proj / pkg_rel).parent.mkdir(parents=True, exist_ok=True)
+		(proj / pkg_rel).write_bytes(pkg_bytes)
+		db = self.root / 'oc_junc/opencode.db'
+		self._seed_review_db(db, proj, pkg_rel, pkg_sha)
+		full_txt = json.dumps({'arch_review_input': 1, 'verified': True, 'project_root': proj.as_posix(), 'package': pkg_rel, 'package_sha256': pkg_sha, 'parent_id': 'ses_par1', 'reviewer_id': 'ses_rev1', 'content': {'big': 'z' * 50}}, ensure_ascii=False, indent=2)
+		real_sub = db.parent / 'shell/real_sub'
+		real_sub.mkdir(parents=True, exist_ok=True)
+		(real_sub / 'sh_j.out').write_text(full_txt, encoding='utf-8')
+		junc_sub = db.parent / 'shell/junc_sub'
+		subprocess.run(['cmd', '/c', 'mklink', '/J', str(junc_sub), str(real_sub)], check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
+		cmd = f'python harness.py arch-review-input "{proj.as_posix()}" --package "{pkg_rel}" --parent "ses_par1" --reviewer "ses_rev1"'
+		set_part = lambda p_str: (c := sqlite3.connect(db), c.execute("UPDATE session_part SET data=? WHERE call_id='rc1'", (json.dumps({'id': 'rc1', 'name': 'shell', 'state': {'content': [{'text': full_txt[:40] + f'\n[part of line 2 of 10 cut (9 KB); full output saved to {p_str}]\n' + full_txt[-12:], 'type': 'text'}], 'input': {'command': cmd}, 'metadata': {'exit': 0, 'truncated': True}, 'status': 'completed'}, 'type': 'tool'}, ensure_ascii=False),)), c.commit(), c.close())
+		oc = platforms.adapter('opencode')
+		set_part(str(junc_sub / 'sh_j.out'))
+		with self.assertRaisesRegex(ValueError, 'review-input'):
+			oc.native_review_proof(proj, 'ses_par1', 'ses_rev1', backend=db, role='ARCH', write=False)
+		set_part(str(real_sub / '..' / 'real_sub' / 'sh_j.out'))
+		with self.assertRaisesRegex(ValueError, 'review-input'):
+			oc.native_review_proof(proj, 'ses_par1', 'ses_rev1', backend=db, role='ARCH', write=False)
 if '__main__' == __name__:
 	unittest.main()

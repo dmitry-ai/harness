@@ -196,6 +196,7 @@ def dfh_infer_harness_anchor(anchor_code: Path) -> tuple[Path, Path, int]:
 # @used-by :func:`Df.Harness.lib.trace_review._read_verified_package_repo()`
 # @used-by :func:`Df.Harness.lib.trace_review._validated_target_roots()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__normalize_repo()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__is_unlinked_within()`
 # @used-by :meth:`Df.Harness.Runtime.AddonsProfileAdapter.AddonsProfileAdapter.__read_profiles_file()`
 def dfh_is_linked(path: Path, stop_at: Path | None=None) -> bool:
 	stop_norm = os.path.normcase(os.path.abspath(stop_at)) if None is not stop_at else None

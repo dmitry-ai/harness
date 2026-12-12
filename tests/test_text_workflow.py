@@ -116,6 +116,9 @@ class TextWorkspaceCase(TemporaryCase):
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__has_unnegated_match()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__proposal_slice()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.has_enumerated_slop_title()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__anchored_header_slices()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__match_truncated_receipts()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__matches_sqlite_bounds()`
 	# @used-by :meth:`Df.Harness.Project.AttachmentKbSyncer.AttachmentKbSyncer.replace_section2()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceGrepper.EvidenceGrepper.__clip_snippet()`
 	# @used-by :meth:`Df.Harness.Research.MarkdownExtractor.MarkdownExtractor.__collect_html_anchors()`

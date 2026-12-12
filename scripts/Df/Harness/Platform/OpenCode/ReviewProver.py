@@ -6,14 +6,22 @@ from Df.Harness.Platform.OpenCode.ExecutorMetadataReader import ExecutorMetadata
 from Df.Harness.lib.oc_db import dfh_oc_extract_subagent_session_ids, dfh_oc_part_output_text, dfh_oc_paths, dfh_oc_require_current_binding, dfh_oc_session_messages_and_parts
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_same_project_root
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
+# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
+from Df.Harness.lib.path_template import dfh_is_linked
 from Df.Harness.lib.storage import dfh_iter_embedded_json_objects
 from Df.Harness.lib.trace_review import dfh_build_native_review_proof
 from agent_tools.research import inside
 import hashlib
 import json
+import re
 # 2026-12-12 "Implement OpenCode review provenance and platform adapter modules": https://github.com/dmitry-ai/harness/issues/689
+# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
+_CONTENT_KEY_RE = re.compile(r',\s*"(?:content|kb_inputs)"\s*:')
+_EXIT_TAIL_RE = re.compile(r'\nExit code:\s*-?\d+\s*$')
 _FINAL_FINISH = frozenset({'end_turn', 'length', 'stop'})
 _IMMUTABLE_SESSION_KEYS = ('agent', 'directory', 'id', 'model', 'parent_id', 'project_id', 'time_created', 'version')
+_RECEIPT_START_RE = re.compile(r'\{\s*"(?:arch_review_input|upwork_review_input)"\s*:')
+_TRUNCATED_OUT_RE = re.compile(r'(?m)^\[(?:part of )?lines?\s+\d+(?:-\d+)?\s+of\s+\d+\s+cut\b[^\r\n\]]*?full output saved to\s+([^\r\n\]]+)\]\r?$')
 class ReviewProver:
 	# @used-by :func:`agent_tools.platforms.opencode.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
@@ -27,6 +35,16 @@ class ReviewProver:
 		self.__wait_timeout = wait_timeout
 		self.__role = role
 		self.__ops = _ops or {}
+	# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
+	# @used-by :meth:`ReviewProver.__match_truncated_receipts()`
+	@staticmethod
+	def __anchored_header_slices(prefix: str) -> list[str]:
+		r: list[str] = []
+		for start_m in _RECEIPT_START_RE.finditer(prefix):
+			cm = _CONTENT_KEY_RE.search(prefix, start_m.end())
+			if None is not cm:
+				r.append(prefix[start_m.start():cm.start()].rstrip() + '\n}')
+		return r
 	# @used-by :meth:`ReviewProver.run()`
 	def __build_extra_fields(self, db_path: Path, assignment: str, rev_inputs: list[dict[str, Any]], exec_meta: dict[str, Any], resolved_inst: Any) -> dict[str, Any]:
 		r: dict[str, Any] = {'assignment_sha256': hashlib.sha256(assignment.encode('utf-8')).hexdigest(), 'assignment_source': 'native-parent-subagent.prompt', 'executor_metadata': exec_meta, 'model_selection': exec_meta['requested'], 'model_verification': 'native child model/effort checked against actual parent subagent spawn parameters', 'native_db_path': str(db_path), 'observed_model': exec_meta['observed'], 'review_inputs': rev_inputs}
@@ -50,9 +68,9 @@ class ReviewProver:
 			raise ValueError('Native OpenCode parent reviewer assignment is unavailable')
 		return (hits[0][0], prompts[0], prompts)
 	# @used-by :meth:`ReviewProver.run()`
-	def __collect_review_inputs(self, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+	def __collect_review_inputs(self, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]], db_path: Path) -> list[dict[str, Any]]:
 		root_p = dfh_canonicalize_root_dir(self.__root, dfh_load_registry())
-		r = [item for msg in c_msgs for part in c_parts.get(str(msg['id']), ()) for item in self.__extract_part_receipts(part, root_p, int(msg.get('seq') or 0))]
+		r = [item for msg in c_msgs for part in c_parts.get(str(msg['id']), ()) for item in self.__extract_part_receipts(part, root_p, int(msg.get('seq') or 0), db_path)]
 		if not r:
 			raise ValueError('Native OpenCode reviewer has no successful review-input execution for this immutable package')
 		return r
@@ -73,7 +91,7 @@ class ReviewProver:
 					r = (int(last_msg.get('seq') or 0), joined)
 		return r
 	# @used-by :meth:`ReviewProver.__collect_review_inputs()`
-	def __extract_part_receipts(self, part: dict[str, Any], root_p: Path, seq: int) -> list[dict[str, Any]]:
+	def __extract_part_receipts(self, part: dict[str, Any], root_p: Path, seq: int, db_path: Path) -> list[dict[str, Any]]:
 		pdata = part.get('data') if 'tool' == part.get('type') else None
 		state = pdata.get('state') if isinstance(pdata, dict) and 'shell' == pdata.get('name') else None
 		r: list[dict[str, Any]] = []
@@ -81,9 +99,23 @@ class ReviewProver:
 			meta = state.get('metadata') if isinstance(state.get('metadata'), dict) else {}
 			cmd = str((state.get('input') or {}).get('command') or '') if isinstance(state.get('input'), dict) else ''
 			if 'review-input' in cmd and meta.get('exit') in (None, 0):
-				r = self.__match_part_receipts(dfh_oc_part_output_text(pdata), cmd, root_p, str(part.get('call_id') or ''), seq)
+				# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
+				out_text, cid = (dfh_oc_part_output_text(pdata), str(part.get('call_id') or ''))
+				r = self.__match_part_receipts(out_text, cmd, root_p, cid, seq)
+				if (not r) and True is meta.get('truncated'):
+					r = self.__match_truncated_receipts(out_text, cmd, root_p, cid, seq, db_path)
+		return r
+	# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
+	# @used-by :meth:`ReviewProver.__read_saved_shell_out()`
+	@staticmethod
+	def __is_unlinked_within(cand: Path, shell_root: Path) -> bool:
+		try:
+			r = cand.is_absolute() and ('..' not in cand.parts) and shell_root.is_dir() and cand.is_file() and (not dfh_is_linked(shell_root)) and (not dfh_is_linked(cand)) and cand.resolve().is_relative_to(shell_root.resolve())
+		except OSError:
+			r = False
 		return r
 	# @used-by :meth:`ReviewProver.__extract_part_receipts()`
+	# @used-by :meth:`ReviewProver.__match_truncated_receipts()`
 	def __match_part_receipts(self, out_text: str, cmd: str, root_p: Path, call_id: str, seq: int) -> list[dict[str, Any]]:
 		key = {'ARCH': 'arch_review_input'}.get(self.__role, 'upwork_review_input')
 		r: list[dict[str, Any]] = []
@@ -109,6 +141,29 @@ class ReviewProver:
 			if self.__reviewer_id in dfh_oc_extract_subagent_session_ids(blob):
 				r = str(inp.get('prompt') or '').strip()
 		return r
+	# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
+	# @used-by :meth:`ReviewProver.__extract_part_receipts()`
+	def __match_truncated_receipts(self, out_text: str, cmd: str, root_p: Path, call_id: str, seq: int, db_path: Path) -> list[dict[str, Any]]:
+		cuts = list(_TRUNCATED_OUT_RE.finditer(out_text))
+		r: list[dict[str, Any]] = []
+		for cut in cuts:
+			for cand in self.__anchored_header_slices(out_text[:cut.start()]):
+				r.extend(self.__match_part_receipts(cand, cmd, root_p, call_id, seq))
+		if not r:
+			for cut in cuts:
+				saved = self.__read_saved_shell_out(cut.group(1), db_path, out_text, cut)
+				if None is not saved:
+					r.extend(self.__match_part_receipts(saved, cmd, root_p, call_id, seq))
+		return r
+	# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
+	# @used-by :meth:`ReviewProver.__read_saved_shell_out()`
+	@staticmethod
+	def __matches_sqlite_bounds(saved: str, out_text: str, cut: re.Match[str]) -> bool:
+		norm = lambda s: s.replace('\r\n', '\n')
+		saved_n = norm(saved)
+		head = norm(out_text[:cut.start()]).rstrip('\n')
+		tail = _EXIT_TAIL_RE.sub('', norm(out_text[cut.end():])).lstrip('\n').rstrip('\n')
+		return (bool(head) or bool(tail)) and ((not head) or saved_n.startswith(head)) and ((not tail) or saved_n.rstrip('\n').endswith(tail))
 	# @used-by :meth:`ReviewProver.__build_normalized_rows()`
 	@staticmethod
 	def __normalize_tool_part(part: dict[str, Any]) -> dict[str, Any] | None:
@@ -119,6 +174,20 @@ class ReviewProver:
 			name = str(pdata.get('name') or '')
 			if 'read' != name or 'error' != state.get('status'):
 				r = {'args': state.get('input') if isinstance(state.get('input'), dict) else {}, 'name': name}
+		return r
+	# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
+	# @used-by :meth:`ReviewProver.__match_truncated_receipts()`
+	@classmethod
+	def __read_saved_shell_out(cls, raw_path: str, db_path: Path, out_text: str, cut: re.Match[str]) -> str | None:
+		r: str | None = None
+		cand, shell_root = (Path(raw_path.strip()), db_path.parent / 'shell')
+		if cls.__is_unlinked_within(cand, shell_root):
+			try:
+				text = cand.read_text(encoding='utf-8', errors='replace')
+				if cls.__matches_sqlite_bounds(text, out_text, cut):
+					r = text
+			except OSError:
+				r = None
 		return r
 	# @used-by :meth:`ReviewProver.run()`
 	def __validate_child_completion(self, c_sess: dict[str, Any], c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> tuple[int, str]:
@@ -153,7 +222,7 @@ class ReviewProver:
 		exec_meta = ExecutorMetadataReader(self.__root, self.__reviewer_id, role=self.__role, parent_id=self.__parent_id, backend=db_path, instance=resolved_inst, _ops=self.__ops).run()
 		if 'mismatch' == exec_meta['verification']['status']:
 			raise ValueError('Observed OpenCode reviewer model/effort differs from the native parent spawn selection')
-		rev_inputs = self.__collect_review_inputs(c_msgs, c_parts)
+		rev_inputs = self.__collect_review_inputs(c_msgs, c_parts, db_path)
 		if 'ARCH' == self.__role:
 			matched.extend((str(it['package']) for it in rev_inputs if it.get('package')))
 		rows = self.__build_normalized_rows(c_msgs, c_parts)

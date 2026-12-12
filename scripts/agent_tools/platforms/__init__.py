@@ -30,6 +30,9 @@ from ..runtime import platform_adapter_name, platform_name, settings
 # @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_05_review_prover_digest_invariance_and_completion_hardening()`
 # @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_05b_review_prover_errored_write_and_nonzero_review_input_fail_closed()`
 # @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_06_tool_trace_tokens_and_title_fail_closed()`
+# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_07_review_prover_recovers_truncated_shell_receipt_file_and_header_fallback()`
+# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_08_review_prover_truncated_midline_prefixed_and_correspondence_guards()`
+# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_09_review_prover_rejects_junction_ancestors_and_dotdot_in_saved_shell_out()`
 # @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests.test_01_adapter_native_requests_and_require_current_binding()`
 # @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests.test_02_turn_scanner_multi_turn_completion_abort_and_compaction()`
 # @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests.test_03_turn_scanner_tool_effects_tdd_issue_first_and_subagent_bfs()`
