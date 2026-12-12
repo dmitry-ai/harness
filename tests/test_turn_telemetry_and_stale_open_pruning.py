@@ -46,6 +46,8 @@ def _seed_summary_and_steps(backend: Path, proj: Path, cid: str, *, insert_summa
 			conn.commit()
 # @used-by :meth:`TurnTelemetryAndStaleOpenPruningTests.test_04_prune_stale_open_reservations_handles_gt_max_existing_custom_folder_fn_and_codex_protection()`
 # @used-by :meth:`TurnTelemetryAndStaleOpenPruningTests.test_05_foreign_sync_batch_skip_exclusions_and_open_turn_syncer_post_sync_pruning()`
+# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_02_foreign_batch_routes_idle_pending_uncompleted_to_pruning_without_starving_later_completed()`
+# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_03_open_turn_syncer_transitions_unreserved_and_reserved_abandoned_open_files_preserving_codex_and_prepared()`
 def _write_state_and_res(tdir: Path, jdir: Path, tk: str, cid: str, step: int, *, platform: str='antigravity', backend: Path | None=None, status: str='open', extra: dict | None=None) -> None:
 	from Df.Harness.lib.journal_reservations import dfh_read_turn_reservations, dfh_write_turn_reservations
 	tdir.mkdir(parents=True, exist_ok=True)

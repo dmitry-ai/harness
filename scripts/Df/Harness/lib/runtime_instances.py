@@ -234,9 +234,12 @@ def dfh_platform_active(platform: str, *, config: dict | None=None, settings_fn:
 # @used-by :func:`dfh_platform_key_for_adapter()`
 # @used-by :meth:`Df.Harness.Cleanup.StoreResolver.StoreResolver.__platform_ids()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__validate_platform_and_cid()`
+# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__abandoned_open_reason()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__classify_le_step_entry()`
-# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__is_stale_open_candidate()`
+# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__collect_unreserved_abandon_skips()`
+# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__mark_one_turn_abandoned()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.is_conversation_running_live()`
+# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.route_sync_outcome()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__is_antigravity_active()`
 def dfh_platform_adapter_name(platform: str, plat_cfg: dict | None=None, *, config: dict | None=None, settings_fn: Any=None) -> str:
 	pc = plat_cfg if None is not plat_cfg else (_load_cfg(config, settings_fn).get('platforms', {}).get(platform) or {})

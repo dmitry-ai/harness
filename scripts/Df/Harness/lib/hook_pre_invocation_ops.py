@@ -204,6 +204,7 @@ def dfh_terminate_error(message: str) -> dict:
 	return {'injectSteps': [{'errorMessage': {'userMessage': f'Harness PreInvocation turn-begin blocked: {message}'}}], 'terminationBehavior': 'terminate'}
 # @used-by :func:`check_pre_invocation._turn_step_already_covered()`
 # @used-by :func:`dfh_resolve_pre_invocation_target()`
+# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_04_abandoned_turn_terminal_in_budget_and_reopenable_on_live_begin()`
 def dfh_turn_step_already_covered(t_dir: Path, backend: Path, conversation_id: str, max_user_step: int) -> bool:
 	from Df.Harness.lib.turn_routing_ops import dfh_resolve_active_turn_state
 	st = dfh_resolve_active_turn_state(t_dir, conversation_id, max_user_step)

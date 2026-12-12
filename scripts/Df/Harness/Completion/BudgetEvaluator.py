@@ -6,7 +6,8 @@ from typing import Any
 from Df.Harness.lib.path_resolve import dfh_project_paths
 import json
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-_TERMINAL_STATUSES = frozenset({'conflict', 'delivered', 'handed_off'})
+# 2026-12-12 "Align LivenessProbe tail completion with TurnScanner and transition abandoned turns": https://github.com/dmitry-ai/harness/issues/684
+_TERMINAL_STATUSES = frozenset({'abandoned', 'conflict', 'delivered', 'handed_off'})
 _WINDOW_5H_SECONDS = 18000
 class BudgetEvaluator:
 	# 2026-12-02 "Implement TurnBudgetPreToolGate with TurnBudgetCounter and code-workspace ceilings": https://github.com/dmitry-ai/harness/issues/521
@@ -15,6 +16,7 @@ class BudgetEvaluator:
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_budget_status()`
 	# @used-by :func:`agent_tools.budget.compute_budget_status()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_completion_subsystem_classes()`
+	# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_04_abandoned_turn_terminal_in_budget_and_reopenable_on_live_begin()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_budget_evaluator_disables_code_workspace_ceilings_while_preserving_client_scoping()`
 	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_03_upwork_150_plus_calls_rework_round_and_probe_error_hydration_e2e()`
 	def __init__(self, root: str | Path, turn: dict[str, Any], *, turns_dir: Path | None=None, read_fn=None, max_checkpoints: int | None=None, max_tool_steps: int | None=None, max_window_5h_steps: int | None=None) -> None:
@@ -42,6 +44,7 @@ class BudgetEvaluator:
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_budget_status()`
 	# @used-by :func:`agent_tools.budget.compute_budget_status()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_completion_subsystem_classes()`
+	# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_04_abandoned_turn_terminal_in_budget_and_reopenable_on_live_begin()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_budget_evaluator_disables_code_workspace_ceilings_while_preserving_client_scoping()`
 	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_03_upwork_150_plus_calls_rework_round_and_probe_error_hydration_e2e()`
 	def run(self) -> dict[str, Any]:

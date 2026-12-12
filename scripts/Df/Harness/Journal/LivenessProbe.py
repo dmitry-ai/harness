@@ -2,15 +2,20 @@
 from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from Df.Harness.lib.journal_records import dfh_completed_request_group_index
 from Df.Harness.lib.journal_reservations import dfh_iter_turn_reservations, dfh_prune_stale_reservations_batch
 from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
 from Df.Harness.lib.runtime_resolve import dfh_resolve_antigravity_paths
+from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
+import json
+import os
 import sqlite3
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
+# 2026-12-12 "Align LivenessProbe tail completion with TurnScanner and transition abandoned turns": https://github.com/dmitry-ai/harness/issues/684
 class LivenessProbe:
 	STATE_IDLE_HAS_COMPLETED = 'idle_has_completed_turns'
 	STATE_IDLE_NO_COMPLETED = 'idle_no_completed_turns'
@@ -19,6 +24,7 @@ class LivenessProbe:
 	STATE_RUNNING_LIVE = 'running_live'
 	STATE_SUMMARY_DB_UNAVAILABLE = 'summary_db_unavailable'
 	__ABANDONED_STATES = frozenset({STATE_IDLE_NO_COMPLETED, STATE_MISSING_OR_KILLED})
+	__ABANDONED_SKIP_REASONS = frozenset({STATE_IDLE_NO_COMPLETED, STATE_MISSING_OR_KILLED, 'idle_pending_uncompleted', 'idle_superseded_uncompleted'})
 	__PROTECTED_SKIP_REASONS = frozenset({'capped', 'conversation_not_idle', 'current_conversation', STATE_SUMMARY_DB_UNAVAILABLE, 'sync_error'})
 	# @used-by :func:`agent_tools.journal_integrity._reservation_orphan_reason()`
 	# @used-by :func:`agent_tools.journal_liveness.classify_reservation_entry()`
@@ -34,6 +40,17 @@ class LivenessProbe:
 		self.__max_start_by_cid = max_start_by_cid
 		self.__require_empty = require_empty
 		self.__turn_reason_fn = turn_reason_fn
+	# @used-by :meth:`LivenessProbe.__stale_open_kind()`
+	@classmethod
+	def __abandoned_open_reason(cls, st: dict[str, Any] | None, cid: str, skip_reason: str | None) -> str | None:
+		r: str | None = None
+		if isinstance(st, dict) and 'open' == st.get('status') and 'antigravity' == dfh_platform_adapter_name(st.get('platform')):
+			if skip_reason in ('idle_pending_uncompleted', 'idle_superseded_uncompleted'):
+				r = skip_reason
+			elif cid:
+				lv = cls.classify_antigravity_liveness(st, cid)
+				r = lv if lv in cls.__ABANDONED_STATES else None
+		return r
 	# @used-by :meth:`LivenessProbe.prune_stale_open_reservations()`
 	@staticmethod
 	def __candidate_skip_map(candidate_skips: Sequence[Mapping[str, Any]] | Mapping[str, str] | None) -> dict[str, str] | None:
@@ -45,6 +62,21 @@ class LivenessProbe:
 			for item in candidate_skips:
 				if isinstance(item, Mapping) and str(item.get('turn_key') or ''):
 					r[str(item['turn_key'])] = str(item.get('reason') or '')
+		return r
+	# @used-by :meth:`LivenessProbe.classify_antigravity_liveness()`
+	@classmethod
+	def __classify_idle_completion(cls, db_path: Path, st: Mapping[str, Any], cid: str) -> str:
+		conv_db = db_path.parent / 'conversations' / f'{cid}.db'
+		if not conv_db.is_file():
+			r = cls.STATE_IDLE_NO_COMPLETED
+		else:
+			ok, row = cls.__query_tail_step(conv_db)
+			if not ok:
+				r = cls.STATE_SUMMARY_DB_UNAVAILABLE
+			elif None is row or row[0] <= cls.__effective_start_step(st) or 15 != row[1] or row[2] not in (3, 5):
+				r = cls.STATE_IDLE_NO_COMPLETED
+			else:
+				r = cls.__verify_tail_transcript(db_path.parent, cid, int(row[0]))
 		return r
 	# @used-by :meth:`LivenessProbe.run()`
 	def __classify_le_step_entry(self, cid: str, e_steps: list[int], st: dict[str, Any] | None) -> tuple[str | None, dict[str, Any] | None]:
@@ -61,36 +93,63 @@ class LivenessProbe:
 		else:
 			err = f'orphaned reservation {self.__r_key} holds steps {e_steps} <= committed max step {self.__max_existing}'
 		return (err, live)
-	# @used-by :meth:`LivenessProbe.classify_antigravity_liveness()`
-	@classmethod
-	def __classify_idle_completion(cls, db_path: Path, st: Mapping[str, Any], cid: str) -> str:
-		conv_db = db_path.parent / 'conversations' / f'{cid}.db'
-		if not conv_db.is_file():
-			r = cls.STATE_IDLE_NO_COMPLETED
-		else:
-			raw_start = st.get('native_start_step')
-			start = raw_start if isinstance(raw_start, int) and (not isinstance(raw_start, bool)) else -1
-			try:
-				with closing(sqlite3.connect(conv_db.resolve().as_uri() + '?mode=ro', uri=True, timeout=5)) as conn:
-					hit = conn.execute('SELECT 1 FROM steps WHERE step_type=15 AND status IN (3,5) AND idx>? LIMIT 1', (start,)).fetchone()
-				r = cls.STATE_IDLE_HAS_COMPLETED if None is not hit else cls.STATE_IDLE_NO_COMPLETED
-			except (OSError, sqlite3.Error):
-				r = cls.STATE_SUMMARY_DB_UNAVAILABLE
-		return r
 	# @used-by :meth:`LivenessProbe.prune_stale_open_reservations()`
 	@classmethod
-	def __is_stale_open_candidate(cls, entry: Mapping[str, Any], st: dict[str, Any] | None, committed_rids: set[str]) -> bool:
-		e_reqs = [rid for rid in (entry.get('request_ids') or ()) if isinstance(rid, str) and rid]
-		if any((rid in committed_rids for rid in e_reqs)):
-			r = True
-		elif isinstance(st, dict) and st.get('status') in ('delivered', 'handed_off'):
-			r = True
-		elif isinstance(st, dict) and 'open' == st.get('status') and 'antigravity' == dfh_platform_adapter_name(st.get('platform')):
-			cid = str(entry.get('conversation_id') or st.get('conversation_id') or '').strip()
-			r = bool(cid) and cls.is_ag_turn_abandoned(st, cid)
-		else:
-			r = False
-		return r
+	def __collect_stale_open_candidates(cls, active: Mapping[str, dict[str, Any]], turns_dir: Path, committed_rids: set[str], skip_map: dict[str, str] | None, excl: set[str], read_fn: Any) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+		to_prune: dict[str, dict[str, Any]] = {}
+		abandon_reasons: dict[str, str] = {}
+		for tk, entry in sorted(active.items()):
+			cid_low = str(entry.get('conversation_id') or '').strip().lower()
+			if cid_low in excl or (None is not skip_map and (tk not in skip_map or skip_map[tk] in cls.__PROTECTED_SKIP_REASONS)):
+				continue
+			st = cls.__safe_load_turn(turns_dir, tk, read_fn)
+			kind, reason = cls.__stale_open_kind(entry, st, committed_rids, skip_map.get(tk) if None is not skip_map else None)
+			if None is not kind:
+				to_prune[tk] = entry
+				if 'abandoned' == kind and None is not reason:
+					abandon_reasons[tk] = reason
+		return (to_prune, abandon_reasons)
+	# @used-by :meth:`LivenessProbe.prune_stale_open_reservations()`
+	@classmethod
+	def __collect_unreserved_abandon_skips(cls, turns_dir: Path, skip_map: dict[str, str] | None, excl: set[str], read_fn: Any, abandon_reasons: dict[str, str]) -> None:
+		for tk, skip_reason in sorted((skip_map or {}).items()):
+			if tk in abandon_reasons or skip_reason not in cls.__ABANDONED_SKIP_REASONS:
+				continue
+			st = cls.__safe_load_turn(turns_dir, tk, read_fn)
+			if isinstance(st, dict) and 'open' == st.get('status') and 'antigravity' == dfh_platform_adapter_name(st.get('platform')):
+				cid_low = str(st.get('conversation_id') or '').strip().lower()
+				if cid_low not in excl:
+					abandon_reasons[tk] = skip_reason
+	# @used-by :meth:`LivenessProbe.__classify_idle_completion()`
+	@staticmethod
+	def __effective_start_step(st: Mapping[str, Any]) -> int:
+		raw_start = st.get('native_start_step')
+		starts = [raw_start if int is type(raw_start) else -1]
+		for req in st.get('requests') or ():
+			if isinstance(req, Mapping) and int is type(req.get('native_step')):
+				starts.append(req['native_step'])
+		return max(starts)
+	# @used-by :meth:`LivenessProbe.__mark_turns_abandoned()`
+	@classmethod
+	def __mark_one_turn_abandoned(cls, turns_dir: Path, tk: str, reason: str, read_fn: Any) -> None:
+		fp = turns_dir / f'{tk}.json'
+		if fp.is_file():
+			with dfh_locked(turns_dir / f'turn-{tk}.lock'):
+				cur = cls.__safe_load_turn(turns_dir, tk, read_fn)
+				if isinstance(cur, dict) and 'open' == cur.get('status') and 'antigravity' == dfh_platform_adapter_name(cur.get('platform')):
+					cur['status'] = 'abandoned'
+					cur['abandoned_at'] = datetime.now(timezone.utc).isoformat()
+					cur['abandoned_reason'] = reason
+					cur.pop('reserved_journal_steps', None)
+					dfh_replace_bytes(fp, (json.dumps(cur, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
+	# @used-by :meth:`LivenessProbe.prune_stale_open_reservations()`
+	@classmethod
+	def __mark_turns_abandoned(cls, turns_dir: Path, abandon_reasons: Mapping[str, str], read_fn: Any) -> None:
+		for tk, reason in sorted(abandon_reasons.items()):
+			try:
+				cls.__mark_one_turn_abandoned(turns_dir, tk, reason, read_fn)
+			except OSError:
+				pass
 	# @used-by :meth:`LivenessProbe.classify_antigravity_liveness()`
 	@staticmethod
 	def __query_summary_row(db_path: Path, cid: str) -> tuple[bool, tuple[Any, ...] | None]:
@@ -101,7 +160,39 @@ class LivenessProbe:
 		except (OSError, sqlite3.Error):
 			r = (False, None)
 		return r
-	# @used-by :meth:`LivenessProbe.prune_stale_open_reservations()`
+	# @used-by :meth:`LivenessProbe.__classify_idle_completion()`
+	@staticmethod
+	def __query_tail_step(conv_db: Path) -> tuple[bool, tuple[Any, ...] | None]:
+		try:
+			with closing(sqlite3.connect(conv_db.resolve().as_uri() + '?mode=ro', uri=True, timeout=5)) as conn:
+				row = conn.execute('SELECT idx, step_type, status FROM steps ORDER BY idx DESC LIMIT 1').fetchone()
+			r: tuple[bool, tuple[Any, ...] | None] = (True, row)
+		except (OSError, sqlite3.Error):
+			r = (False, None)
+		return r
+	# @used-by :meth:`LivenessProbe.__verify_tail_transcript()`
+	@staticmethod
+	def __read_last_jsonl_obj(tx_path: Path) -> tuple[bool, dict[str, Any] | None]:
+		try:
+			with open(tx_path, 'rb') as fh:
+				pos, buf = (fh.seek(0, os.SEEK_END), bytearray())
+				while 0 < pos:
+					take = min(8192, pos)
+					pos -= take
+					fh.seek(pos)
+					buf[:0] = fh.read(take)
+					trimmed = bytes(buf).rstrip(b' \t\r\n')
+					if trimmed and b'\n' in trimmed:
+						break
+			last_bytes = bytes(buf).rstrip(b' \t\r\n').rsplit(b'\n', 1)[-1]
+			obj = json.loads(last_bytes.decode('utf-8')) if last_bytes else None
+			r: tuple[bool, dict[str, Any] | None] = (True, obj if isinstance(obj, dict) else None)
+		except (OSError, UnicodeDecodeError, ValueError):
+			r = (False, None)
+		return r
+	# @used-by :meth:`LivenessProbe.__collect_stale_open_candidates()`
+	# @used-by :meth:`LivenessProbe.__collect_unreserved_abandon_skips()`
+	# @used-by :meth:`LivenessProbe.__mark_one_turn_abandoned()`
 	@staticmethod
 	def __safe_load_turn(turns_dir: Path, turn_key: str, read_fn: Any) -> dict[str, Any] | None:
 		fp = turns_dir / f'{turn_key}.json'
@@ -114,12 +205,43 @@ class LivenessProbe:
 			except (OSError, ValueError):
 				r = None
 		return r
+	# @used-by :meth:`LivenessProbe.__collect_stale_open_candidates()`
+	@classmethod
+	def __stale_open_kind(cls, entry: Mapping[str, Any], st: dict[str, Any] | None, committed_rids: set[str], skip_reason: str | None) -> tuple[str | None, str | None]:
+		e_reqs = [rid for rid in (entry.get('request_ids') or ()) if isinstance(rid, str) and rid]
+		if any((rid in committed_rids for rid in e_reqs)) or (isinstance(st, dict) and st.get('status') in ('delivered', 'handed_off')):
+			r: tuple[str | None, str | None] = ('stale', None)
+		else:
+			cid = str(entry.get('conversation_id') or (st.get('conversation_id') if isinstance(st, Mapping) else '') or '').strip()
+			reason = cls.__abandoned_open_reason(st, cid, skip_reason)
+			r = ('abandoned', reason) if None is not reason else (None, None)
+		return r
+	# @used-by :meth:`LivenessProbe.__classify_idle_completion()`
+	@classmethod
+	def __verify_tail_transcript(cls, backend_dir: Path, cid: str, tail_idx: int) -> str:
+		logs = backend_dir / 'brain' / cid / '.system_generated/logs'
+		full_t, comp_t = (logs / 'transcript_full.jsonl', logs / 'transcript.jsonl')
+		tx = full_t if full_t.is_file() else (comp_t if comp_t.is_file() else None)
+		if None is tx:
+			r = cls.STATE_IDLE_HAS_COMPLETED
+		else:
+			ok, obj = cls.__read_last_jsonl_obj(tx)
+			if not ok:
+				r = cls.STATE_SUMMARY_DB_UNAVAILABLE
+			elif isinstance(obj, dict) and tail_idx == obj.get('step_index') and 'PLANNER_RESPONSE' == obj.get('type') and (not obj.get('tool_calls')) and bool(str(obj.get('content') or '').strip()):
+				r = cls.STATE_IDLE_HAS_COMPLETED
+			else:
+				r = cls.STATE_IDLE_NO_COMPLETED
+		return r
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_classify_ag_liveness()`
 	# @used-by :func:`Df.Harness.lib.journal_sync_ops._antigravity_summary_is_idle()`
 	# @used-by :func:`Df.Harness.lib.journal_sync_ops._native_sync_skip_reason()`
+	# @used-by :meth:`LivenessProbe.__abandoned_open_reason()`
 	# @used-by :meth:`LivenessProbe.__classify_le_step_entry()`
 	# @used-by :meth:`LivenessProbe.is_ag_turn_abandoned()`
 	# @used-by :meth:`LivenessProbe.is_conversation_running_live()`
+	# @used-by :meth:`LivenessProbe.route_sync_outcome()`
+	# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_01_liveness_probe_rejects_intermediate_step15_with_trailing_error_and_tool_call_tail()`
 	@classmethod
 	def classify_antigravity_liveness(cls, st: Mapping[str, Any], cid: str) -> str:
 		db_path = cls.resolve_ag_summary_db(st, cid)
@@ -139,7 +261,7 @@ class LivenessProbe:
 				r = cls.STATE_NOT_IDLE
 		return r
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_is_ag_turn_abandoned()`
-	# @used-by :meth:`LivenessProbe.__is_stale_open_candidate()`
+	# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_01_liveness_probe_rejects_intermediate_step15_with_trailing_error_and_tool_call_tail()`
 	@classmethod
 	def is_ag_turn_abandoned(cls, st: Mapping[str, Any], cid: str) -> bool:
 		return cls.classify_antigravity_liveness(st, cid) in cls.__ABANDONED_STATES
@@ -157,22 +279,20 @@ class LivenessProbe:
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_stale_open_reservations()`
 	@classmethod
 	def prune_stale_open_reservations(cls, root: Path, jdir: Path, *, folder_fn: Any, read_fn: Any, candidate_skips: Sequence[Mapping[str, Any]] | Mapping[str, str] | None=None, exclude_cids: Iterable[str] | None=None) -> list[str]:
+		turns_dir = Path(folder_fn(root))
+		skip_map = cls.__candidate_skip_map(candidate_skips)
+		excl = {str(c or '').strip().lower() for c in (exclude_cids or ()) if str(c or '').strip()}
 		active = dfh_iter_turn_reservations(jdir)
 		r: list[str] = []
+		abandon_reasons: dict[str, str] = {}
 		if active:
-			turns_dir = Path(folder_fn(root))
-			committed_rids = set(dfh_completed_request_group_index(jdir))
-			skip_map = cls.__candidate_skip_map(candidate_skips)
-			excl = {str(c or '').strip().lower() for c in (exclude_cids or ()) if str(c or '').strip()}
-			to_prune: dict[str, dict[str, Any]] = {}
-			for tk, entry in sorted(active.items()):
-				cid_low = str(entry.get('conversation_id') or '').strip().lower()
-				if cid_low in excl or (None is not skip_map and (tk not in skip_map or skip_map[tk] in cls.__PROTECTED_SKIP_REASONS)):
-					continue
-				if cls.__is_stale_open_candidate(entry, cls.__safe_load_turn(turns_dir, tk, read_fn), committed_rids):
-					to_prune[tk] = entry
+			to_prune, abandon_reasons = cls.__collect_stale_open_candidates(active, turns_dir, set(dfh_completed_request_group_index(jdir)), skip_map, excl, read_fn)
 			if to_prune:
 				r = dfh_prune_stale_reservations_batch(jdir, to_prune)
+				abandon_reasons = {tk: reason for tk, reason in abandon_reasons.items() if tk in r}
+		cls.__collect_unreserved_abandon_skips(turns_dir, skip_map, excl, read_fn, abandon_reasons)
+		if abandon_reasons:
+			cls.__mark_turns_abandoned(turns_dir, abandon_reasons, read_fn)
 		return r
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_resolve_ag_summary_db()`
 	# @used-by :meth:`LivenessProbe.classify_antigravity_liveness()`
@@ -189,6 +309,18 @@ class LivenessProbe:
 				r = cand2 if cand2.is_file() else None
 			except (OSError, ValueError, KeyError):
 				r = None
+		return r
+	# 2026-12-12 "Align LivenessProbe tail completion with TurnScanner and transition abandoned turns": https://github.com/dmitry-ai/harness/issues/684
+	# @used-by :func:`Df.Harness.lib.journal_sync_ops._try_sync_foreign_entry()`
+	@classmethod
+	def route_sync_outcome(cls, turn_key: str, cid: str, st: Mapping[str, Any], res: Any, *, adopt_conflict: bool=False) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+		r: tuple[dict[str, Any] | None, dict[str, Any] | None] = ({'conversation_id': cid, 'result': res, 'turn_key': turn_key}, None)
+		if isinstance(res, Mapping) and (not res.get('turns')) and res.get('pending_native_turn') and (not adopt_conflict) and 'open' == st.get('status') and 'antigravity' == dfh_platform_adapter_name(st.get('platform')):
+			lv = cls.classify_antigravity_liveness(st, cid)
+			if lv in (cls.STATE_IDLE_HAS_COMPLETED, cls.STATE_IDLE_NO_COMPLETED, cls.STATE_MISSING_OR_KILLED):
+				same_turn = (not st.get('native_turn_id')) or res.get('pending_native_turn') == st.get('native_turn_id')
+				why = 'idle_pending_uncompleted' if same_turn else 'idle_superseded_uncompleted'
+				r = (None, {'conversation_id': cid, 'pending_native_turn': res.get('pending_native_turn'), 'reason': why, 'turn_key': turn_key})
 		return r
 	# @used-by :func:`agent_tools.journal_integrity._reservation_orphan_reason()`
 	# @used-by :func:`agent_tools.journal_liveness.classify_reservation_entry()`

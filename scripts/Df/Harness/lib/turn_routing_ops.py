@@ -7,7 +7,8 @@ from Df.Harness.lib.hook_runtime_ops import dfh_iter_turn_state_files, dfh_read_
 from Df.Harness.lib.hook_stop_ops import dfh_handoff_matches_user_step
 import sqlite3
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-_STATUS_RANK = {'conflict': 1, 'delivered': 4, 'handed_off': 2, 'open': 1, 'preparation_unverified': 0, 'prepared': 3}
+# 2026-12-12 "Align LivenessProbe tail completion with TurnScanner and transition abandoned turns": https://github.com/dmitry-ai/harness/issues/684
+_STATUS_RANK = {'abandoned': 0, 'conflict': 1, 'delivered': 4, 'handed_off': 2, 'open': 1, 'preparation_unverified': 0, 'prepared': 3}
 # @used-by :func:`dfh_resolve_active_turn_state()`
 def _collect_turn_candidates(t_dir: Path, sid: str, last_user_step: int, rows: list[dict] | None, user_text: str | None) -> tuple[tuple | None, tuple | None, tuple | None]:
 	best_exact, best_secondary, best_handoff = (None, None, None)

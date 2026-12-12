@@ -157,12 +157,18 @@ def dfh_conflict(root: str | Path, path: Path, value: dict, native: dict, turn: 
 # @used-by :func:`dfh_persist_turn_recovery()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__init__()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_turn()`
+# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_04_abandoned_turn_terminal_in_budget_and_reopenable_on_live_begin()`
 def dfh_load_turn_state(root: str | Path, native: dict, turn: dict, *, recovered: bool=False, allow_extended: bool=False, journal_directory: Any=None, strict_journal: bool=False, ops: dict[str, Any] | None=None) -> tuple[Path, dict[str, Any]]:
 	eff_ops = ops or {}
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
 	key = (eff_ops.get('key') or dfh_turn_key)(native, turn)
 	path = (eff_ops.get('folder') or dfh_turns_folder)(root_p) / (key + '.json')
 	value = (eff_ops.get('read') or dfh_read_meta)(path) if path.exists() else (eff_ops.get('new') or (lambda r, n, t, **kw: dfh_new_turn_state(r, n, t, ops=eff_ops, **kw)))(root_p, native, turn, recovered=recovered, journal_directory=journal_directory)
+	# 2026-12-12 "Align LivenessProbe tail completion with TurnScanner and transition abandoned turns": https://github.com/dmitry-ai/harness/issues/684
+	if (not recovered) and (not turn.get('completed')) and 'abandoned' == value.get('status'):
+		value['status'] = 'open'
+		value.pop('abandoned_at', None)
+		value.pop('abandoned_reason', None)
 	historical_done = bool('handed_off' == value.get('status') or (turn.get('completed') and value.get('status') in ('delivered', 'conflict')))
 	active_validation = not recovered and not historical_done
 	_upgrade_turn_defaults(root_p, native, value, active_validation, eff_ops)

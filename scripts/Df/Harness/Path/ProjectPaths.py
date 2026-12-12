@@ -757,6 +757,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_lazy_startup_and_native_reuse`
 	# @used-by :mod:`test_lite_gate_enforcement_policy`
 	# @used-by :mod:`test_lite_override_store_and_cli`
+	# @used-by :mod:`test_liveness_tail_and_abandoned_turns`
 	# @used-by :mod:`test_markdown_ratchet`
 	# @used-by :mod:`test_metadata_decomposition`
 	# @used-by :mod:`test_metadata_rules_contract`

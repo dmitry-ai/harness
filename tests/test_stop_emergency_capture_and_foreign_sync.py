@@ -89,6 +89,7 @@ def _stop_payload(proj: Path, cid: str, tx: Path, req_text: str, *, continuation
 	}
 # @used-by :func:`_seed_ag_conversation()`
 # @used-by :func:`test_conflict_reservation_adopt._seed_multi_req_conversation()`
+# @used-by :func:`test_liveness_tail_and_abandoned_turns._seed_ag_trace()`
 def _wire(field: int, payload: bytes) -> bytes:
 	out = bytearray()
 	val = field << 3 | 2
