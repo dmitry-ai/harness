@@ -34,11 +34,12 @@ def _handle_child_call_item(root_p: Path, step_idx: int, pay: dict, seg: dict, p
 	if cev and pay.get('call_id'):
 		pending_tdd[pay['call_id']] = cev
 	if pay.get('call_id') and ('exec' == p_name or p_name.endswith(('exec_command', 'run_command'))):
-		from agent_tools.issue_first_gate import is_df_github_issue_command
+		# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+		from agent_tools.issue_first_gate import is_turn_issue_shell_command
 		cp_args = dfh_parse_tool_args(raw_in)
 		ceff_cmd = str(cp_args.get('CommandLine') or cp_args.get('cmd') or cp_args.get('command') or raw_cmd)
-		if is_df_github_issue_command(ceff_cmd):
-			pending_issue[pay['call_id']] = (step_idx, ceff_cmd)
+		if is_turn_issue_shell_command(ceff_cmd):
+			pending_issue[pay['call_id']] = (step_idx, ceff_cmd, Path(str(cp_args.get('workdir') or cp_args.get('Cwd') or root_p)))
 # @used-by :func:`_process_response_item_row()`
 def _handle_child_output_item(pay: dict, seg: dict, pending_tdd: dict, pending_issue: dict, parse_outcome_fn) -> None:
 	c_id = pay.get('call_id')
@@ -47,9 +48,10 @@ def _handle_child_output_item(pay: dict, seg: dict, pending_tdd: dict, pending_i
 	if c_id in pending_tdd:
 		pending_tdd[c_id]['outcome'] = parse_outcome_fn(out_str)
 	if c_id in pending_issue:
-		from agent_tools.issue_first_gate import build_issue_action_events
-		ci_step, ci_cmd = pending_issue.pop(c_id)
-		seg['issue_first_events'].extend(build_issue_action_events(ci_step, ci_cmd, [out_str]))
+		# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+		from agent_tools.issue_first_gate import build_turn_shell_issue_events
+		ci_step, ci_cmd, ci_cwd = pending_issue.pop(c_id)
+		seg['issue_first_events'].extend(build_turn_shell_issue_events(ci_step, ci_cmd, [out_str], cwd=ci_cwd))
 # @used-by :func:`dfh_scan_child_trace_turn()`
 def _process_child_row(root_p: Path, rows: list, pos: int, row: dict, seg: dict, child_bg: dict, pending_tdd: dict, pending_issue: dict, bg_re, parse_outcome_fn) -> None:
 	step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos

@@ -128,6 +128,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__resolve_git_dir()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.find_commit_for_issue()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.parse_porcelain_z_entries()`
+	# @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.__parse_gh_create_args()`
 	# @used-by :meth:`Df.Harness.Issue.RepoTransferRunner.RepoTransferRunner.transfer()`
 	# @used-by :meth:`Df.Harness.Path.CacheStore.CacheStore.__linked_worktree_main_repo()`
 	# @used-by :meth:`Df.Harness.Project.DriftAuditor.DriftAuditor.audit()`

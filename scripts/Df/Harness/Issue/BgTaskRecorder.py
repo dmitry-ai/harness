@@ -28,15 +28,19 @@ class BgTaskRecorder:
 	# @used-by :meth:`BgTaskRecorder.record()`
 	def __record_seg_issues(self, cev: dict, fin_body: str, prev_log: str | None) -> None:
 		from Df.Harness.Issue.IssueFirstPreToolEvaluator import IssueFirstPreToolEvaluator
+		from agent_tools.issue_first_gate import build_repo_init_events
 		cmd = str(cev.get('cmd') or '')
+		eff_step = self.__step_idx if isinstance(self.__step_idx, int) else int(cev.get('step', 0))
+		outs = self.__bg_fin_outputs(fin_body, prev_log)
 		if dfh_is_df_issue_command_text(cmd):
-			eff_step = self.__step_idx if isinstance(self.__step_idx, int) else int(cev.get('step', 0))
-			outs = self.__bg_fin_outputs(fin_body, prev_log)
 			if 'issue_first_events' in self.__seg:
 				self.__seg['issue_first_events'].extend(IssueFirstPreToolEvaluator.build_issue_action_events(eff_step, cmd, outs))
 			if 'issue_actions' in self.__seg:
 				for act in IssueActionExtractor(outs).extract():
 					self.__seg['issue_actions'].append({**act, 'step': eff_step})
+		# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+		if 'issue_first_events' in self.__seg and cmd:
+			self.__seg['issue_first_events'].extend(build_repo_init_events(eff_step, cmd, outs))
 	# @used-by :func:`agent_tools.issue_first_bg.handle_antigravity_bg_task_message()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 	def record(self) -> None:

@@ -141,15 +141,10 @@ def _record_shell_effects(root_p, step_idx, name: str, args: dict, scan_text: st
 # @used-by :func:`_record_shell_effects()`
 def _record_shell_issue_first(step_idx, eff_cmd: str, eff_cwd: Path, acc: dict, *, extra_violation=None, cmd_outputs, sub_step) -> None:
 	if 'issue_first_events' in acc:
-		from agent_tools.issue_first_gate import build_code_write_issue_first_event, build_issue_action_events
-		from agent_tools.tdd_gate import shell_write_targets
+		# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+		from agent_tools.issue_first_gate import record_shell_issue_first_events
 		sub_cid = extra_violation.get('subagent_id') if isinstance(extra_violation, dict) else None
-		for wt in shell_write_targets(eff_cmd, cwd=eff_cwd):
-			ifev = build_code_write_issue_first_event(step_idx, wt, cwd=eff_cwd, sub_step=sub_step, cmd_outputs=cmd_outputs, subagent_id=sub_cid)
-			if None is not ifev:
-				acc['issue_first_events'].append(ifev)
-		if cmd_outputs:
-			acc['issue_first_events'].extend(build_issue_action_events(step_idx, eff_cmd, cmd_outputs, sub_step=sub_step, subagent_id=sub_cid))
+		record_shell_issue_first_events(acc['issue_first_events'], step_idx, eff_cmd, eff_cwd, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=sub_cid)
 # @used-by :func:`_record_shell_effects()`
 def _record_shell_tdd(step_idx, eff_cmd: str, eff_cwd: Path, acc: dict, *, extra_violation, cmd_outputs, sub_step) -> dict | None:
 	r = None

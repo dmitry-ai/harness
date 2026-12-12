@@ -17,6 +17,7 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :func:`agent_tools.issue_first_gate.evaluate_pre_tool_use_issue_first()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_issue_first_pretool_evaluator_bg_scanner_and_var_match()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_first_evaluator_inheritor_and_pretool()`
+	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_03_unborn_head_pretool_and_dirty_scanner_allow_only_root_scaffold()`
 	def __init__(self, name: str, args: dict, payload: dict) -> None:
 		self.__name = name
 		self.__args = args
@@ -31,8 +32,8 @@ class IssueFirstPreToolEvaluator:
 		if not (repo_st and repo_st.get('active_parents')):
 			pending_ev = {'kind': 'code_write', 'step': next_step, 'path': str(target_path), 'rel_path': info['rel_path'], 'repo_root': str(info['repo_root']), 'repo_slug': info['repo_slug'], 'classification': info['classification']}
 			probe = IssueFirstEvaluator([*events, pending_ev], requests=requests, project_root=self.__cwd or info['repo_root']).evaluate()
-			probe_st = probe['repos'].get(slug_key)
-			if not ((probe_st and probe_st.get('active_parents')) or IssueFirstInheritor(self.__payload, info, self.__cwd, t_path).has_inherited_open_parent()):
+			# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+			if not (probe['verified'] or IssueFirstInheritor(self.__payload, info, self.__cwd, t_path).has_inherited_open_parent()):
 				rel, slug = (info['rel_path'], info['repo_slug'])
 				r = probe['violations'][-1] if probe['violations'] else f'EXEC-5 ISSUE-FIRST-GATE: Cannot edit "{rel}" in {slug} before establishing an open parent GitHub issue via df_github_issue.py create --repo {slug} (or df_github_issue.py fetch --repo {slug} --issue <N>).'
 		return r
@@ -179,6 +180,7 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :func:`agent_tools.issue_first_gate.evaluate_pre_tool_use_issue_first()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_issue_first_pretool_evaluator_bg_scanner_and_var_match()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_first_evaluator_inheritor_and_pretool()`
+	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_03_unborn_head_pretool_and_dirty_scanner_allow_only_root_scaffold()`
 	def evaluate(self) -> str | None:
 		pending = self.__collect_pending_targets()
 		r: str | None = None

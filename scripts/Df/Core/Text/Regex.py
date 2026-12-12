@@ -223,6 +223,7 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__collect_m_subtask_groups()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.validate_repo()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.validate_slug_part()`
+	# @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.__parse_gh_create_args()`
 	# @used-by :meth:`Df.Harness.Meta.HeaderRenderer.HeaderRenderer.extract_leading()`
 	# @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__resolve_rel_to_root()`
 	# @used-by :meth:`Df.Harness.Path.SlotResolver.SlotResolver.__prepare_maps()`

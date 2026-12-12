@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from Df.Harness.Issue.RepoInitExtractor import RepoInitExtractor
 from agent_tools.tdd.events import _normalize_args_dict
 from agent_tools.tdd.outcomes import _BG_TASK_FINISHED_RE, _BG_TASK_LOG_RE, _uri_to_local_path, extract_bg_task_ids
 from agent_tools.tdd_gate import shell_write_targets
@@ -66,6 +67,9 @@ class IssueFirstBgScanner:
 			if None is not ev:
 				events.append(ev)
 		events.extend(self.__build_action(step_idx, cmd, matched, sub_step=c_pos))
+		# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+		if matched and (not extract_bg_task_ids('\n'.join(matched))):
+			events.extend(RepoInitExtractor(step_idx, cmd, matched, cwd=self.__cwd, sub_step=c_pos).extract())
 		self.__register_bg_tasks(cmd, matched, bg_cmds)
 	# @used-by :meth:`IssueFirstBgScanner.__dispatch_single_call()`
 	def __handle_write(self, step_idx: int, c_pos: int, cname: str, cargs: dict, matched: list[str], events: list[dict]) -> None:
@@ -95,7 +99,10 @@ class IssueFirstBgScanner:
 			entry = bg_cmds.get(m_fin.group(1).strip())
 			if None is not entry:
 				cmd, log_path = entry
-				events.extend(self.__build_action(step_idx, cmd, self.__bg_fin_outputs(m_fin.group(2), log_path)))
+				outs = self.__bg_fin_outputs(m_fin.group(2), log_path)
+				events.extend(self.__build_action(step_idx, cmd, outs))
+				# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+				events.extend(RepoInitExtractor(step_idx, cmd, outs, cwd=self.__cwd).extract())
 	# @used-by :meth:`IssueFirstBgScanner.__handle_run_command()`
 	@staticmethod
 	def __register_bg_tasks(cmd: str, matched: list[str], bg_cmds: dict[str, tuple[str, str | None]]) -> None:

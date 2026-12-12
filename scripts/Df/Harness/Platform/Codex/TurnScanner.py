@@ -91,9 +91,10 @@ class TurnScanner:
 				from agent_tools.tdd_gate import parse_command_outcome
 				acc['pending_tdd_cmds'][call_id]['outcome'] = parse_command_outcome(out_full)
 			if call_id in acc['pending_issue_cmds']:
-				from agent_tools.issue_first_gate import build_issue_action_events
-				c_step, c_cmd = acc['pending_issue_cmds'].pop(call_id)
-				acc['issue_first_events'].extend(build_issue_action_events(c_step, c_cmd, [out_full]))
+				# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+				from agent_tools.issue_first_gate import build_turn_shell_issue_events
+				c_step, c_cmd, c_cwd = acc['pending_issue_cmds'].pop(call_id)
+				acc['issue_first_events'].extend(build_turn_shell_issue_events(c_step, c_cmd, [out_full], cwd=c_cwd))
 	# @used-by :meth:`TurnScanner.__visit_subagent_rows()`
 	def __handle_subagent_call(self, sub_id: str, anchor, s_pos: int, s_pay: dict, acc: dict, sub_spawn_ids: set, sub_pending_tdd: dict, sub_pending_issue: dict, r: list) -> None:
 		s_name = s_pay.get('name', '')
@@ -108,11 +109,12 @@ class TurnScanner:
 		if cev and s_pay.get('call_id'):
 			sub_pending_tdd[s_pay['call_id']] = cev
 		if s_pay.get('call_id') and ('exec' == s_name or s_name.endswith(('exec_command', 'run_command'))):
-			from agent_tools.issue_first_gate import is_df_github_issue_command
+			# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+			from agent_tools.issue_first_gate import is_turn_issue_shell_command
 			sp_args = dfh_parse_tool_args(s_args_in)
 			seff_cmd = str(sp_args.get('CommandLine') or sp_args.get('cmd') or sp_args.get('command') or s_raw)
-			if is_df_github_issue_command(seff_cmd):
-				sub_pending_issue[s_pay['call_id']] = (s_pos, seff_cmd, sub_id)
+			if is_turn_issue_shell_command(seff_cmd):
+				sub_pending_issue[s_pay['call_id']] = (s_pos, seff_cmd, sub_id, Path(str(sp_args.get('workdir') or sp_args.get('Cwd') or self.__root_p)))
 	# @used-by :meth:`TurnScanner.__visit_subagent_rows()`
 	def __handle_subagent_output(self, anchor, s_pay: dict, acc: dict, sub_outputs: list, sub_spawn_ids: set, sub_pending_tdd: dict, sub_pending_issue: dict, r: list) -> None:
 		out = s_pay.get('output')
@@ -126,9 +128,10 @@ class TurnScanner:
 			from agent_tools.tdd_gate import parse_command_outcome
 			sub_pending_tdd[s_cid]['outcome'] = parse_command_outcome(out_full)
 		if s_cid in sub_pending_issue:
-			from agent_tools.issue_first_gate import build_issue_action_events
-			c_sub, c_cmd, c_sub_id = sub_pending_issue.pop(s_cid)
-			acc['issue_first_events'].extend(build_issue_action_events(anchor, c_cmd, [out_full], sub_step=c_sub, subagent_id=c_sub_id))
+			# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+			from agent_tools.issue_first_gate import build_turn_shell_issue_events
+			c_sub, c_cmd, c_sub_id, c_cwd = sub_pending_issue.pop(s_cid)
+			acc['issue_first_events'].extend(build_turn_shell_issue_events(anchor, c_cmd, [out_full], cwd=c_cwd, sub_step=c_sub, subagent_id=c_sub_id))
 	# @used-by :meth:`TurnScanner.__scan_active_row()`
 	def __handle_tool_call_row(self, index: int, payload: dict, acc: dict) -> None:
 		name = payload.get('name', '')
@@ -144,11 +147,12 @@ class TurnScanner:
 		if cev and payload.get('call_id'):
 			acc['pending_tdd_cmds'][payload['call_id']] = cev
 		if payload.get('call_id') and ('exec' == name or name.endswith(('exec_command', 'run_command'))):
-			from agent_tools.issue_first_gate import is_df_github_issue_command
+			# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+			from agent_tools.issue_first_gate import is_turn_issue_shell_command
 			p_args = dfh_parse_tool_args(raw_args)
 			eff_cmd = str(p_args.get('CommandLine') or p_args.get('cmd') or p_args.get('command') or raw_cmd)
-			if is_df_github_issue_command(eff_cmd):
-				acc['pending_issue_cmds'][payload['call_id']] = (index, eff_cmd)
+			if is_turn_issue_shell_command(eff_cmd):
+				acc['pending_issue_cmds'][payload['call_id']] = (index, eff_cmd, Path(str(p_args.get('workdir') or p_args.get('Cwd') or self.__root_p)))
 	# @used-by :meth:`TurnScanner.__scan_primary_row()`
 	def __handle_turn_context(self, payload: dict, state: dict) -> None:
 		m_val = payload.get('model') if isinstance(payload.get('model'), str) and payload['model'].strip() else None

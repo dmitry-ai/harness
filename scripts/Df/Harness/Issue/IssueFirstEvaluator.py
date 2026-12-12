@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
+from Df.Harness.Issue.InitialScaffoldSpecification import InitialScaffoldSpecification
 from Df.Harness.Issue.Linter import Linter
 from Df.Harness.lib.shell import _GITHUB_ISSUE_URL_RE, dfh_parse_issue_url
 import json
@@ -16,6 +17,9 @@ class IssueFirstEvaluator:
 	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_05_issue_first_evaluator_serializes_production_write_count_and_locks_design_draft()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_issue_first_pretool_evaluator_bg_scanner_and_var_match()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_first_evaluator_inheritor_and_pretool()`
+	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_01_same_turn_repo_init_allows_root_scaffold_and_subsequent_parent_issue()`
+	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_02_existing_repo_with_head_and_bypass_guards()`
+	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_03_unborn_head_pretool_and_dirty_scanner_allow_only_root_scaffold()`
 	# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_child_create_against_already_closed_parent_still_fails()`
 	# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_parent_closed_later_in_same_turn_does_not_fail_earlier_child_create()`
 	# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_retroactive_edit_parent_does_not_backfill_earlier_standalone_create()`
@@ -25,6 +29,7 @@ class IssueFirstEvaluator:
 		self.__requests = requests
 		self.__project_root = project_root
 		self.__known_repos: dict[str, tuple[str, list[Path]]] = {}
+		self.__repo_inits: list[dict] = []
 		self.__seeded_parents: dict[str, dict[int, tuple[int, int | None]]] = {}
 		self.__seeded_children: dict[str, dict[int, int]] = {}
 		self.__repos: dict[str, dict] = {}
@@ -77,7 +82,8 @@ class IssueFirstEvaluator:
 		if None is st:
 			canon_slug = self.__known_repos.get(key, (slug, []))[0]
 			# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
-			st = {'repo_slug': canon_slug, 'repo_root': repo_root or '', 'active_parents': dict(self.__seeded_parents.get(key) or {}), 'closed_parents': set(), 'established_parents': sorted(self.__seeded_parents.get(key) or ()), 'child_to_parent': dict(self.__seeded_children.get(key) or {}), 'unauthorized_write_steps': [], 'code_write_count': 0, 'production_write_count': 0, 'issue_action_count': 0}
+			# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+			st = {'repo_slug': canon_slug, 'repo_root': repo_root or '', 'active_parents': dict(self.__seeded_parents.get(key) or {}), 'closed_parents': set(), 'established_parents': sorted(self.__seeded_parents.get(key) or ()), 'child_to_parent': dict(self.__seeded_children.get(key) or {}), 'unauthorized_write_steps': [], 'non_scaffold_write_seen': False, 'code_write_count': 0, 'production_write_count': 0, 'issue_action_count': 0}
 			self.__repos[key] = st
 		elif repo_root and (not st['repo_root']):
 			st['repo_root'] = repo_root
@@ -140,9 +146,12 @@ class IssueFirstEvaluator:
 			# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 			if 'production' == cls_name:
 				st['production_write_count'] += 1
-			if not any((self.__is_established_before(est, step, sub_step) for est in st['active_parents'].values())):
+			# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+			if not any((self.__is_established_before(est, step, sub_step) for est in st['active_parents'].values())) and (not InitialScaffoldSpecification.is_exempt(ev, st, self.__repo_inits)):
 				st['unauthorized_write_steps'].append(step)
 				self.__violations.append(self.__format_write_violation(cls_name, rel_path, st['repo_slug'], step))
+			if not InitialScaffoldSpecification.is_scaffold_path(rel_path, cls_name):
+				st['non_scaffold_write_seen'] = True
 	# 2026-11-28 "Evaluate Issue-First parent state chronologically and recognize PowerShell foreach": https://github.com/dmitry-ai/harness/issues/437
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`IssueFirstEvaluator.__handle_issue_action()`
@@ -232,24 +241,35 @@ class IssueFirstEvaluator:
 				def_mode = TriageIssuePolicy.deferred_design_mode(iss_obj)
 				r = {'number': int(number), 'state': state or None, 'parent_number': pnum, 'is_triage_only': None is not def_mode, 'deferred_mode': def_mode, 'path': str(ev_path)}
 		return r
+	# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+	# @used-by :meth:`IssueFirstEvaluator.__register_known_repo()`
+	def __register_code_write_repo(self, ev: dict) -> None:
+		slug = str(ev.get('repo_slug') or '').strip()
+		rroot_raw = str(ev.get('repo_root') or '').strip()
+		if slug:
+			entry = self.__known_repos.setdefault(slug.lower(), (slug, []))
+			if rroot_raw:
+				rp = Path(rroot_raw).resolve()
+				if rp not in entry[1]:
+					entry[1].append(rp)
 	# 2026-11-28 "Evaluate Issue-First parent state chronologically and recognize PowerShell foreach": https://github.com/dmitry-ai/harness/issues/437
+	# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
 	# @used-by :meth:`IssueFirstEvaluator.__collect_known_repos()`
 	def __register_known_repo(self, ev: dict, idx: int) -> None:
 		kind = ev.get('kind')
 		if 'code_write' == kind:
-			slug = str(ev.get('repo_slug') or '').strip()
-			rroot_raw = str(ev.get('repo_root') or '').strip()
-			if slug:
-				entry = self.__known_repos.setdefault(slug.lower(), (slug, []))
-				if rroot_raw:
-					rp = Path(rroot_raw).resolve()
-					if rp not in entry[1]:
-						entry[1].append(rp)
+			self.__register_code_write_repo(ev)
 		elif 'issue_action' == kind:
 			slug = str(ev.get('repo') or '').strip()
 			if slug:
 				self.__known_repos.setdefault(slug.lower(), (slug, []))
 				self.__index_future_issue_action(slug.lower(), ev, idx)
+		elif 'repo_init' == kind:
+			if 'git_init' == ev.get('action'):
+				self.__repo_inits.append(ev)
+			slug = str(ev.get('repo_slug') or '').strip()
+			if slug:
+				self.__known_repos.setdefault(slug.lower(), (slug, []))
 	# 2026-11-28 "Evaluate Issue-First parent state chronologically and recognize PowerShell foreach": https://github.com/dmitry-ai/harness/issues/437
 	# @used-by :meth:`IssueFirstEvaluator.__handle_issue_action()`
 	def __resolve_action_parent(self, ev: dict, st: dict, num: int, ev_info: dict | None, action: str, ev_idx: int) -> int | None:
@@ -307,6 +327,9 @@ class IssueFirstEvaluator:
 	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_05_issue_first_evaluator_serializes_production_write_count_and_locks_design_draft()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_issue_first_pretool_evaluator_bg_scanner_and_var_match()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_first_evaluator_inheritor_and_pretool()`
+	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_01_same_turn_repo_init_allows_root_scaffold_and_subsequent_parent_issue()`
+	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_02_existing_repo_with_head_and_bypass_guards()`
+	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_03_unborn_head_pretool_and_dirty_scanner_allow_only_root_scaffold()`
 	# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_child_create_against_already_closed_parent_still_fails()`
 	# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_parent_closed_later_in_same_turn_does_not_fail_earlier_child_create()`
 	# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_retroactive_edit_parent_does_not_backfill_earlier_standalone_create()`
@@ -325,4 +348,6 @@ class IssueFirstEvaluator:
 				self.__handle_code_write(ev, step, sub_step)
 			elif 'issue_action' == kind:
 				self.__handle_issue_action(ev, step, sub_step, idx)
+			elif 'repo_init' == kind and 'gh_repo_create' == ev.get('action'):
+				self.__repo_inits.append(ev)
 		return {'verified': not self.__violations, 'repos': self.__serialize_repos(), 'violations': self.__violations}

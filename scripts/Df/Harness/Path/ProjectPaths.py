@@ -740,6 +740,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_issue_first_completion`
 	# @used-by :mod:`test_issue_first_gate`
 	# @used-by :mod:`test_issue_first_github_cli`
+	# @used-by :mod:`test_issue_first_initial_scaffold`
 	# @used-by :mod:`test_issue_first_post_close_replay`
 	# @used-by :mod:`test_issue_first_pre_tool_use`
 	# @used-by :mod:`test_issue_first_rules_contract`

@@ -21,6 +21,7 @@ def _infer_exit_code_from_log_text(text: str) -> int | None:
 # @used-by :mod:`agent_tools.tdd.outcomes`
 def _uri_to_local_path(uri: str) -> Path | None:
 	return OutcomeParser.uri_to_local_path(uri)
+# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__handle_run_command()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__register_bg_tasks()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__update_bg_tasks()`
 # @used-by :mod:`agent_tools.tdd.outcomes`
@@ -33,6 +34,7 @@ def extract_bg_task_ids(text: str) -> list[str]:
 # @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.is_passing_output()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__inspect_call_failure()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.is_failed_cli_output()`
+# @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.__output_failed()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__handle_system_message()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__visit_subagent_row()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_output_row()`

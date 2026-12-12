@@ -22,9 +22,12 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Git.RepoResolver.RepoResolver.resolve()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeExcludeManager.WorktreeExcludeManager.__detect_enclosing()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeExcludeManager.WorktreeExcludeManager.__init__()`
+	# @used-by :meth:`Df.Harness.Issue.InitialScaffoldSpecification.InitialScaffoldSpecification.__norm_root()`
+	# @used-by :meth:`Df.Harness.Issue.InitialScaffoldSpecification.InitialScaffoldSpecification.__resolve_rel_path()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__collect_write_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_code_write_event()`
+	# @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.__ensure_dir_path()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
 	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_host_path_normalizer_and_ntfs_whitespace()`
 	def __init__(self, value: str | Path) -> None:
@@ -45,9 +48,12 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Git.RepoResolver.RepoResolver.resolve()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeExcludeManager.WorktreeExcludeManager.__detect_enclosing()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeExcludeManager.WorktreeExcludeManager.__init__()`
+	# @used-by :meth:`Df.Harness.Issue.InitialScaffoldSpecification.InitialScaffoldSpecification.__norm_root()`
+	# @used-by :meth:`Df.Harness.Issue.InitialScaffoldSpecification.InitialScaffoldSpecification.__resolve_rel_path()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__collect_write_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_code_write_event()`
+	# @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.__ensure_dir_path()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
 	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_host_path_normalizer_and_ntfs_whitespace()`
 	def normalize(self) -> Path:

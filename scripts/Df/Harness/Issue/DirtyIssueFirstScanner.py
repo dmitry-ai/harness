@@ -10,6 +10,7 @@ class DirtyIssueFirstScanner:
 	# @used-by :func:`agent_tools.issues.service_helpers.dirty_issue_first_files()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_create()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
+	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_03_unborn_head_pretool_and_dirty_scanner_allow_only_root_scaffold()`
 	def __init__(self, workspace: EvidenceWorkspace, repo: str, *, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, repo_root: str | Path | None=None) -> None:
 		self.__workspace = workspace
 		self.__repo = repo
@@ -29,9 +30,12 @@ class DirtyIssueFirstScanner:
 	# @used-by :meth:`DirtyIssueFirstScanner.scan()`
 	@staticmethod
 	def __parse_dirty_porcelain(code_repo: Path, stdout: bytes) -> list[str]:
+		# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
+		from Df.Harness.Issue.InitialScaffoldSpecification import InitialScaffoldSpecification
 		from agent_tools.addon_observability import is_live_runtime_data_file
 		from agent_tools.tdd_gate import classify_code_path
 		tracked = RepoGate(code_repo).is_issue_tracked()
+		unborn = InitialScaffoldSpecification.repo_has_no_head_commit(code_repo)
 		entries = [e for e in stdout.decode('utf-8', errors='replace').split('\x00') if e]
 		dirty: list[str] = []
 		idx = 0
@@ -39,14 +43,16 @@ class DirtyIssueFirstScanner:
 			entry = entries[idx]
 			rel_path = entry[3:].replace('\\', '/')
 			idx += 2 if entry[:2].startswith(('R', 'C')) and idx + 1 < len(entries) else 1
-			if rel_path and (not dfh_is_excluded_meta_rel(rel_path)) and (not is_live_runtime_data_file(code_repo, rel_path)) and (tracked or 'non_code' != classify_code_path(code_repo / rel_path)):
-				if rel_path not in dirty:
+			if rel_path and (not dfh_is_excluded_meta_rel(rel_path)) and (not is_live_runtime_data_file(code_repo, rel_path)):
+				cls_name = classify_code_path(code_repo / rel_path)
+				if (tracked or 'non_code' != cls_name) and (not (unborn and InitialScaffoldSpecification.is_scaffold_path(rel_path, cls_name))) and (rel_path not in dirty):
 					dirty.append(rel_path)
 		return sorted(dirty)
 	# @used-by :func:`agent_tools.github_issue._dirty_issue_first_files()`
 	# @used-by :func:`agent_tools.issues.service_helpers.dirty_issue_first_files()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_create()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
+	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_03_unborn_head_pretool_and_dirty_scanner_allow_only_root_scaffold()`
 	def scan(self) -> list[str]:
 		code_repo = self.__workspace.find_local_code_repo(self.__repo, project_root=self.__project_root, source_files=self.__source_files, repo_root=self.__repo_root)
 		r: list[str] = []

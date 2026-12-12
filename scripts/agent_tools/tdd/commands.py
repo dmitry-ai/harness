@@ -45,7 +45,7 @@ def shell_code_write_targets(cmd: str, *, cwd: Path | None=None) -> list[Path]:
 # @used-by :mod:`agent_tools.tdd`
 def shell_test_delete_targets(cmd: str, *, cwd: Path | None=None) -> list[Path]:
 	return CommandInspector.shell_test_delete_targets(cmd, cwd=cwd)
-# @used-by :func:`Df.Harness.lib.trace_effects._record_shell_issue_first()`
+# @used-by :func:`agent_tools.issue_first_gate.record_shell_issue_first_events()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__handle_run_command()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__collect_pending_targets()`
 # @used-by :meth:`test_issue_first_gate.IssueFirstGateCoreTests.test_shell_write_targets_detects_test_production_and_doc_writes()`
