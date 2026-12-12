@@ -10,7 +10,7 @@ import re
 class AddonsProfileAdapter:
 	__ID_RE = re.compile('^[A-Za-z0-9_-]+$')
 	__PLATFORM_LABELS = {'antigravity': 'Antigravity', 'opencode': 'OpenCode'}
-	__SHORTCUT_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*$')
+	__SHORTCUT_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)+$')
 	__SUPPORTED_SOURCE = 'addons_profiles_json'
 	__USER_DATA_RE = re.compile('^[A-Za-z0-9-]+$')
 	# @used-by :func:`Df.Harness.lib.runtime_cache._load_uncached_settings()`
@@ -123,6 +123,16 @@ class AddonsProfileAdapter:
 		if not isinstance(payload, dict) or 1 != payload.get('schemaVersion') or (not isinstance(payload.get('profiles'), list)) or (not payload['profiles']):
 			raise ValueError(f'Invalid profiles.json schema for {plat_id}: expected schemaVersion 1 and non-empty profiles list')
 		return payload['profiles']
+	# @used-by :meth:`AddonsProfileAdapter.apply()`
+	@staticmethod
+	def __record_global_instances(plat_id: str, plat_cfg: dict[str, Any], seen_global: dict[str, str]) -> None:
+		inst_map = plat_cfg.get('instances')
+		if isinstance(inst_map, dict):
+			for iid in inst_map:
+				key = str(iid).strip().lower()
+				if key in seen_global and seen_global[key] != plat_id:
+					raise ValueError(f'Duplicate instance ID across platforms ({seen_global[key]}, {plat_id}): {iid!r}')
+				seen_global[key] = plat_id
 	# @used-by :meth:`AddonsProfileAdapter.__project_profiles()`
 	@staticmethod
 	def __record_unique_entry(plat_id: str, entry: dict[str, Any], inst_id: str, seen: dict[str, set[str]]) -> None:
@@ -187,9 +197,11 @@ class AddonsProfileAdapter:
 		tracked: list[Path] = []
 		plats = raw.get('platforms') if isinstance(raw, dict) else None
 		if isinstance(plats, dict):
+			seen_global: dict[str, str] = {}
 			for plat_id, plat_cfg in plats.items():
 				if isinstance(plat_cfg, dict):
 					src = self.__apply_platform(str(plat_id), plat_cfg)
 					if None is not src:
 						tracked.append(src)
+					AddonsProfileAdapter.__record_global_instances(str(plat_id), plat_cfg, seen_global)
 		return tuple(tracked)

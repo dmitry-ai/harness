@@ -40,6 +40,15 @@ def _oc_entry_owns_backend(cand: dict, db_res: Path, data_res: Path) -> bool:
 	c_db = Path(sp['db_path']).resolve() if sp.get('db_path') else None
 	c_dd = Path(sp['data_dir']).resolve() if sp.get('data_dir') else None
 	return c_db == db_res or c_dd == data_res
+# @used-by :func:`_oc_env_match()`
+def _oc_entry_profile_root(cand: dict) -> Path | None:
+	sp = cand.get('system_paths') or {}
+	raw_dd = sp.get('data_dir')
+	r: Path | None = None
+	if raw_dd:
+		dd = Path(raw_dd).resolve()
+		r = dd.parent.parent if 'data' == dd.parent.name else dd
+	return r
 # @used-by :func:`_resolve_oc_auto()`
 # @used-by :func:`_resolve_oc_by_conversation()`
 def _oc_env_match(oc_insts: dict) -> dict | None:
@@ -48,11 +57,11 @@ def _oc_env_match(oc_insts: dict) -> dict | None:
 		test_root = str(os.environ.get('OPENCODE_DESKTOP_TEST_ROOT') or '').strip()
 		if test_root:
 			tr_res = Path(test_root).resolve()
-			matches = [cand for cand in oc_insts.values() if cand.get('system_paths', {}).get('data_dir') and Path(cand['system_paths']['data_dir']).resolve().is_relative_to(tr_res)]
+			matches = [cand for cand in oc_insts.values() if _oc_entry_profile_root(cand) == tr_res]
 			if 1 == len(matches):
 				r = matches[0]
-	if None is r:
-		r = _match_oc_instance_key(oc_insts, os.environ.get('OPENCODE_ACCOUNT'))
+		else:
+			r = _match_oc_instance_key(oc_insts, os.environ.get('OPENCODE_ACCOUNT'))
 	return r
 # @used-by :func:`dfh_resolve_opencode_paths()`
 def _resolve_oc_auto(oc_insts: dict, oc_plat: str | None, cfg_all: dict | None, explicit_inst: str | None, conversation_id: str | None, settings_fn: Any, find_conv_fn: Any, instances_fn: Any) -> tuple[dict | None, Path, Path]:
@@ -64,7 +73,7 @@ def _resolve_oc_auto(oc_insts: dict, oc_plat: str | None, cfg_all: dict | None, 
 	if None is matched:
 		matched = _oc_env_match(oc_insts) or next((c for c in oc_insts.values() if c.get('primary')), next(iter(oc_insts.values()), None))
 	sp = (matched or {}).get('system_paths') or {}
-	raw_dd = sp.get('data_dir')
+	raw_dd = sp.get('data_dir') or (str(Path(sp['db_path']).parent) if sp.get('db_path') else None)
 	if not raw_dd:
 		defaults = dfh_default_platform_paths('opencode')
 		raw_dd = defaults.get('data_dir') or str(Path.home() / '.local/share/opencode')
@@ -89,12 +98,15 @@ def _resolve_oc_by_conversation(oc_insts: dict, oc_plat: str, cfg_all: dict, con
 # @used-by :func:`dfh_resolve_opencode_paths()`
 def _resolve_oc_explicit_backend(backend: Any, oc_insts: dict, explicit_inst: str | None) -> tuple[dict | None, Path, Path]:
 	cand = Path(backend).resolve()
-	if 'opencode.db' == cand.name.lower() or '.db' == cand.suffix.lower():
+	if cand.is_file() or 'opencode.db' == cand.name.lower() or cand.suffix.lower() in ('.db', '.sqlite', '.sqlite3'):
 		data_dir, db_path = (cand.parent, cand)
 	elif (cand / 'opencode.db').is_file() or ('opencode' == cand.name.lower() and cand.parent.name.lower() in ('data', 'share')):
 		data_dir, db_path = (cand, cand / 'opencode.db')
 	elif (cand / 'data/opencode/opencode.db').is_file() or (cand / 'data/opencode').is_dir():
 		data_dir = (cand / 'data/opencode').resolve()
+		db_path = data_dir / 'opencode.db'
+	elif 'home' == cand.name.lower() and ((cand.parent / 'data/opencode/opencode.db').is_file() or (cand.parent / 'data/opencode').is_dir()):
+		data_dir = (cand.parent / 'data/opencode').resolve()
 		db_path = data_dir / 'opencode.db'
 	elif (cand / '.local/share/opencode/opencode.db').is_file() or (cand / '.local/share/opencode').is_dir():
 		data_dir = (cand / '.local/share/opencode').resolve()

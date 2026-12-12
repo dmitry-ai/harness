@@ -59,6 +59,7 @@ def extract_platform_instances(plat_cfg, *, platform='', include_disabled=False)
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_antigravity_verify_native_proof_tool_trace_and_custom_system_paths()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_cross_instance_handoff_and_audit_resolve_antigravity_and_disabled_codex_traces()`
 # @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_03_find_conversation_and_env_precedence()`
+# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_05_opencode_db_missing_corrupt_schema_and_non_session_ids()`
 # @used-by :mod:`agent_tools.upwork_project`
 def find_conversation_instance(conversation_id, *, platform=None, config=None, include_disabled=True):
 	return dfh_find_conversation_instance(conversation_id, platform=platform, config=config, include_disabled=include_disabled, settings_fn=settings)
@@ -75,6 +76,7 @@ def instance_entry(instance_id, *, platform=None, config=None, include_disabled=
 # @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_01_live_runtime_and_paths_register_opencode_a0o_a6o_without_ag_collision()`
 # @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_03_find_conversation_and_env_precedence()`
 # @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_04_explicit_backend_isolation_and_multi_instance_collision()`
+# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_05_opencode_db_missing_corrupt_schema_and_non_session_ids()`
 def instance_paths(instance_id, *, platform=None, config=None, include_disabled=True):
 	return dfh_instance_paths(instance_id, platform=platform, config=config, include_disabled=include_disabled, settings_fn=settings, instances_fn=platform_instances)
 # @used-by :meth:`Df.Harness.Project.Registry.Registry.__resolve_targets()`
@@ -206,6 +208,7 @@ def resolve_codex_paths(backend=None, *, instance=None, conversation_id=None, co
 # 2026-12-12 "Register OpenCode platform layout and A0.O/A6.O profile resolution in runtime and paths": https://github.com/dmitry-ai/harness/issues/687
 # @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_03_find_conversation_and_env_precedence()`
 # @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_04_explicit_backend_isolation_and_multi_instance_collision()`
+# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_05_opencode_db_missing_corrupt_schema_and_non_session_ids()`
 def resolve_opencode_paths(backend=None, *, instance=None, conversation_id=None, config=None):
 	return dfh_resolve_opencode_paths(backend=backend, instance=instance, conversation_id=conversation_id, config=config, settings_fn=settings, find_conv_fn=find_conversation_instance, instances_fn=platform_instances)
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
@@ -332,6 +335,7 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_02_addons_adapter_projects_opencode_null_userdata_and_keeps_ag_strict()`
 # @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_03_find_conversation_and_env_precedence()`
 # @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_04_explicit_backend_isolation_and_multi_instance_collision()`
+# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_05_opencode_db_missing_corrupt_schema_and_non_session_ids()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_redirected_userprofile_separates_os_user_home_preserves_sandboxes_and_auto_detects_a6()`
 # @used-by :meth:`test_portability.ProjectionTests.test_global_instructions_are_read_safely_and_local_override_keeps_its_priority()`
 # @used-by :meth:`test_portability.ProjectionTests.test_native_toml_preserves_settings_and_resolves_models_from_one_config()`
