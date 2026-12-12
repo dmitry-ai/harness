@@ -28,6 +28,7 @@ def dfh_fail_land(main_repo: Path, wt_path: Path, branch: str, stage: str, error
 # @used-by :func:`agent_tools.worktree_flow.git_config_file()`
 # @used-by :func:`dfh_has_origin_remote()`
 # @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.repo_slug()`
+# @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.__has_configured_remote()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__config_may_have_origin()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.extract_config_slugs()`
 # @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`

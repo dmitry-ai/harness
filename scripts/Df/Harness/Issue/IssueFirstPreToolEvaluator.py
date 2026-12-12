@@ -10,6 +10,8 @@ from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.IssueFirstBgScanner import IssueFirstBgScanner
 from Df.Harness.Issue.IssueFirstEvaluator import IssueFirstEvaluator
 from Df.Harness.Issue.IssueFirstInheritor import IssueFirstInheritor
+from Df.Harness.Issue.PendingRepoResolver import PendingRepoResolver
+from Df.Harness.Issue.RepoInitExtractor import RepoInitExtractor
 from Df.Harness.lib.issue import dfh_is_df_issue_command_text, dfh_is_excluded_meta_rel
 from agent_tools.tdd_gate import classify_code_path, shell_write_targets
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
@@ -18,49 +20,70 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_issue_first_pretool_evaluator_bg_scanner_and_var_match()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_first_evaluator_inheritor_and_pretool()`
 	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_03_unborn_head_pretool_and_dirty_scanner_allow_only_root_scaffold()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_01_gh_repo_create_before_git_init_blocks_code_and_allows_scaffold()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_02_git_init_without_origin_resolves_pending_gh_repo_create()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_03_git_init_and_remote_add_blocked_after_earlier_unauthorized_code_write()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_04_pretool_and_post_turn_evaluator_roundtrip_parity()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_06_scoped_source_and_non_github_remote_do_not_false_positive()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_07_compound_init_scaffold_multiple_creates_and_source_dot()`
 	def __init__(self, name: str, args: dict, payload: dict) -> None:
 		self.__name = name
 		self.__args = args
 		self.__payload = payload
 		cwd_raw = str(payload.get('cwd') or '').strip()
 		self.__cwd = Path(cwd_raw).resolve() if cwd_raw else None
-	# @used-by :meth:`IssueFirstPreToolEvaluator.evaluate()`
-	def __check_pending_target(self, target_path: Path, info: dict, events: list[dict], requests: list[dict], base_eval: dict, next_step: int, t_path: Path) -> str | None:
+	# @used-by :meth:`IssueFirstPreToolEvaluator.__evaluate_with_transcript()`
+	def __check_pending_target(self, target_path: Path, info: dict, events: list[dict], requests: list[dict], base_eval: dict, next_step: int, t_path: Path, cmd_inits: Sequence[Mapping[str, Any]]=()) -> str | None:
 		slug_key = info['repo_slug'].lower()
 		repo_st = base_eval['repos'].get(slug_key)
 		r: str | None = None
 		if not (repo_st and repo_st.get('active_parents')):
 			pending_ev = {'kind': 'code_write', 'step': next_step, 'path': str(target_path), 'rel_path': info['rel_path'], 'repo_root': str(info['repo_root']), 'repo_slug': info['repo_slug'], 'classification': info['classification']}
-			probe = IssueFirstEvaluator([*events, pending_ev], requests=requests, project_root=self.__cwd or info['repo_root']).evaluate()
+			probe = IssueFirstEvaluator([*events, *cmd_inits, pending_ev], requests=requests, project_root=self.__cwd or info['repo_root']).evaluate()
 			# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
 			if not (probe['verified'] or IssueFirstInheritor(self.__payload, info, self.__cwd, t_path).has_inherited_open_parent()):
 				rel, slug = (info['rel_path'], info['repo_slug'])
 				r = probe['violations'][-1] if probe['violations'] else f'EXEC-5 ISSUE-FIRST-GATE: Cannot edit "{rel}" in {slug} before establishing an open parent GitHub issue via df_github_issue.py create --repo {slug} (or df_github_issue.py fetch --repo {slug} --issue <N>).'
 		return r
 	# @used-by :meth:`IssueFirstPreToolEvaluator.evaluate()`
-	def __collect_pending_targets(self) -> list[tuple[Path, dict]]:
+	def __collect_pending_targets(self, repo_inits: Sequence[Mapping[str, Any]]=()) -> list[tuple[Path, dict]]:
 		r: list[tuple[Path, dict]] = []
 		if self.__name in ('write_file', 'edit_file'):
-			pair = self.__collect_write_target()
+			pair = self.__collect_write_target(repo_inits)
 			if None is not pair:
 				r.append(pair)
 		elif 'run_command' == self.__name:
 			for wt in shell_write_targets(str(self.__args.get('CommandLine') or ''), cwd=self.__cwd):
-				info = self.resolve_target(wt)
+				info = self.resolve_target(wt, repo_inits=repo_inits)
 				if None is not info:
 					r.append((wt, info))
 		return r
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_pending_targets()`
-	def __collect_write_target(self) -> tuple[Path, dict] | None:
+	def __collect_write_target(self, repo_inits: Sequence[Mapping[str, Any]]=()) -> tuple[Path, dict] | None:
 		raw_p = str(self.__args.get('Path') or '').strip()
 		r: tuple[Path, dict] | None = None
 		if raw_p:
 			cand = HostPathNormalizer(raw_p).normalize()
 			target_path = cand.resolve() if cand.is_absolute() else (self.__cwd / cand).resolve() if self.__cwd else cand.resolve()
 			hint = self.__args.get('Content') if 'write_file' == self.__name and isinstance(self.__args.get('Content'), str) else None
-			info = self.resolve_target(target_path, content=hint)
+			info = self.resolve_target(target_path, content=hint, repo_inits=repo_inits)
 			if None is not info:
 				r = (target_path, info)
+		return r
+	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
+	# @used-by :meth:`IssueFirstPreToolEvaluator.evaluate()`
+	def __evaluate_with_transcript(self, t_path: Path, events: list[dict], requests: list[dict], pending: list[tuple[Path, dict]], cmd_inits: list[dict]) -> str | None:
+		base_eval = IssueFirstEvaluator([*events, *cmd_inits], requests=requests, project_root=self.__cwd).evaluate()
+		r: str | None = None
+		if cmd_inits and (not base_eval['verified']):
+			r = base_eval['violations'][-1]
+		if None is r and pending:
+			next_step = max((int(e.get('step', 0)) for e in events), default=0) + 1
+			for target_path, info in pending:
+				err = self.__check_pending_target(target_path, info, events, requests, base_eval, next_step, t_path, cmd_inits)
+				if None is not err:
+					r = err
+					break
 		return r
 	# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 	# @used-by :meth:`IssueFirstPreToolEvaluator.extract_antigravity_events()`
@@ -144,13 +167,13 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_issue_build_write_event_parent_linked_urls_and_dense_range()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 	@classmethod
-	def build_code_write_event(cls, step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, sub_step: int | None=None, cmd_outputs=None, subagent_id: str | None=None) -> dict | None:
+	def build_code_write_event(cls, step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, sub_step: int | None=None, cmd_outputs=None, subagent_id: str | None=None, repo_inits: Sequence[Mapping[str, Any]]=()) -> dict | None:
 		from agent_tools.tdd.events import is_denied_write_output
 		r: dict | None = None
 		if not is_denied_write_output(cmd_outputs):
 			cand = HostPathNormalizer(raw_path).normalize()
 			full = cand.resolve() if cand.is_absolute() else (Path(cwd).resolve() / cand).resolve() if None is not cwd else cand.resolve()
-			info = cls.resolve_target(full, content=content)
+			info = cls.resolve_target(full, content=content, repo_inits=repo_inits)
 			if None is not info:
 				r = {'kind': 'code_write', 'step': int(step), 'path': str(full), 'rel_path': info['rel_path'], 'repo_root': str(info['repo_root']), 'repo_slug': info['repo_slug'], 'classification': info['classification']}
 				if None is not sub_step:
@@ -177,41 +200,46 @@ class IssueFirstPreToolEvaluator:
 					ev['subagent_id'] = str(subagent_id)
 				r.append(ev)
 		return r
+	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 	# @used-by :func:`agent_tools.issue_first_gate.evaluate_pre_tool_use_issue_first()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_issue_first_pretool_evaluator_bg_scanner_and_var_match()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_first_evaluator_inheritor_and_pretool()`
 	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_03_unborn_head_pretool_and_dirty_scanner_allow_only_root_scaffold()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_01_gh_repo_create_before_git_init_blocks_code_and_allows_scaffold()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_02_git_init_without_origin_resolves_pending_gh_repo_create()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_03_git_init_and_remote_add_blocked_after_earlier_unauthorized_code_write()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_04_pretool_and_post_turn_evaluator_roundtrip_parity()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_06_scoped_source_and_non_github_remote_do_not_false_positive()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_07_compound_init_scaffold_multiple_creates_and_source_dot()`
 	def evaluate(self) -> str | None:
-		pending = self.__collect_pending_targets()
+		cmd_inits = RepoInitExtractor(1, str(self.__args.get('CommandLine') or ''), (), cwd=self.__cwd, require_success=False).extract() if 'run_command' == self.__name else []
+		t_raw = str(self.__payload.get('transcriptPath') or '').strip()
 		r: str | None = None
-		if pending:
-			t_raw = str(self.__payload.get('transcriptPath') or '').strip()
-			if not t_raw:
+		if not t_raw:
+			pending = self.__collect_pending_targets(cmd_inits)
+			if pending:
 				r = IssueFirstInheritor.missing_transcript_error(pending, self.__payload, self.__cwd)
-			else:
-				t_path = Path(t_raw)
-				events, requests = self.extract_antigravity_events(t_path, cwd=self.__cwd, payload=self.__payload)
-				base_eval = IssueFirstEvaluator(events, requests=requests, project_root=self.__cwd).evaluate()
-				next_step = max((int(e.get('step', 0)) for e in events), default=0) + 1
-				for target_path, info in pending:
-					err = self.__check_pending_target(target_path, info, events, requests, base_eval, next_step, t_path)
-					if None is not err:
-						r = err
-						break
+		else:
+			events, requests = self.extract_antigravity_events(Path(t_raw), cwd=self.__cwd, payload=self.__payload, pending_repo_inits=cmd_inits)
+			active_inits = [ev for ev in events if 'repo_init' == ev.get('kind')] + cmd_inits
+			pending = self.__collect_pending_targets(active_inits)
+			if cmd_inits or pending:
+				r = self.__evaluate_with_transcript(Path(t_raw), events, requests, pending, cmd_inits)
 		return r
 	# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 	# @used-by :func:`agent_tools.issue_first_gate.extract_antigravity_issue_first_events()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.evaluate()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_fetcher_and_service_emit_receipts_and_satisfy_issue_first()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_04_pretool_and_post_turn_evaluator_roundtrip_parity()`
 	@classmethod
-	def extract_antigravity_events(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None) -> tuple[list[dict], list[dict]]:
+	def extract_antigravity_events(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None, pending_repo_inits: Sequence[Mapping[str, Any]]=()) -> tuple[list[dict], list[dict]]:
 		from agent_tools.trace_event_cache import load_transcript_rows_cached
 		rows = load_transcript_rows_cached(transcript_path, cwd=cwd)
 		if not rows:
 			r: tuple[list[dict], list[dict]] = ([], [])
 		else:
 			segment, requests, start_ts = cls.__select_active_segment(rows)
-			events = IssueFirstBgScanner(segment, cwd, cls.build_code_write_event, cls.build_issue_action_events).extract()
+			events = IssueFirstBgScanner(segment, cwd, cls.build_code_write_event, cls.build_issue_action_events, pending_repo_inits=pending_repo_inits).extract()
 			step_ts, has_cmd = cls.__segment_receipt_meta(segment)
 			cid = cls.__extract_cid_from_transcript(transcript_path, payload)
 			eff_tk = turn_key or (str((payload or {}).get('turn_key') or (payload or {}).get('turnKey') or '').strip() or None)
@@ -222,20 +250,28 @@ class IssueFirstPreToolEvaluator:
 					events = ReceiptEventAdapter.merge_issue_first_events(events, receipts, step_timestamps=step_ts, has_run_command=has_cmd)
 			r = (events, requests)
 		return r
+	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 	# @used-by :func:`agent_tools.issue_first_gate.resolve_issue_first_target()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__classify_write_target()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_pending_targets()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_write_target()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.build_code_write_event()`
 	@classmethod
-	def resolve_target(cls, path: str | Path, *, content: str | None=None) -> dict | None:
+	def resolve_target(cls, path: str | Path, *, content: str | None=None, repo_inits: Sequence[Mapping[str, Any]]=()) -> dict | None:
 		resolved = cls.__resolve_repo_rel(path)
+		resolver = PendingRepoResolver(repo_inits) if repo_inits else None
 		r: dict | None = None
 		if None is not resolved:
 			full, repo_root, rel_posix = resolved
-			slug = EvidenceWorkspace.origin_repo_slug(repo_root)
-			if slug:
-				cls_name = classify_code_path(full, content=content)
-				if 'non_code' != cls_name or RepoGate(repo_root).is_issue_tracked():
-					r = {'repo_root': repo_root, 'repo_slug': slug, 'rel_path': rel_posix, 'classification': cls_name}
+			slug = EvidenceWorkspace.origin_repo_slug(repo_root) or (resolver.resolve_slug_for_existing_repo(repo_root) if None is not resolver else None)
+			tracked = RepoGate(repo_root).is_issue_tracked()
+		elif None is not resolver:
+			hit = resolver.resolve_pending_target(path)
+			full, repo_root, rel_posix, slug, tracked = hit if None is not hit else (Path(), Path(), '', None, False)
+		else:
+			full, repo_root, rel_posix, slug, tracked = (Path(), Path(), '', None, False)
+		if slug:
+			cls_name = classify_code_path(full, content=content)
+			if 'non_code' != cls_name or tracked:
+				r = {'repo_root': repo_root, 'repo_slug': slug, 'rel_path': rel_posix, 'classification': cls_name}
 		return r

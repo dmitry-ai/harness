@@ -59,6 +59,9 @@ class TurnScanner:
 		turn['owned'] = bool(turn['requests']) and len(turn['requests']) == len(acc['all_request_steps'])
 		turn['issue_actions'] = [{**act, 'step': rec['step']} for rec in acc['tool_records'] for act in extract_issue_actions_from_outputs(rec.get('outputs', []))]
 		self.__collect_subagent_bfs(t_idx, turn, acc)
+		# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
+		from agent_tools.issue_first_gate import resolve_unmapped_code_writes
+		resolve_unmapped_code_writes(acc)
 		for rec in acc['tool_records']:
 			rec.pop('target_subagents', None)
 		turn['compaction'], turn['delegation'] = dfh_summarize_turn_activity(acc['checkpoint_steps'], acc['tool_steps'], acc['subagent_steps'], acc['aa_subagent_steps'], acc['af_subagent_steps'], acc['kb_persistence_steps'], acc['transcript_read_steps'], acc['tool_records'], acc['file_reads'], acc['file_writes'], svc_steps=acc['completion_service_steps'], aa_part_errs=acc['aa_partial_read_violations'])

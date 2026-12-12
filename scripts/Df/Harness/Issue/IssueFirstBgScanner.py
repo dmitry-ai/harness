@@ -13,11 +13,12 @@ class IssueFirstBgScanner:
 	# @used-by :func:`agent_tools.issue_first_bg.extract_segment_issue_first_events()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
-	def __init__(self, segment: Sequence[Mapping[str, Any]], cwd: Path | None, build_write_fn, build_action_fn) -> None:
+	def __init__(self, segment: Sequence[Mapping[str, Any]], cwd: Path | None, build_write_fn, build_action_fn, *, pending_repo_inits: Sequence[Mapping[str, Any]]=()) -> None:
 		self.__segment = segment
 		self.__cwd = cwd
 		self.__build_write = build_write_fn
 		self.__build_action = build_action_fn
+		self.__repo_inits: list[dict[str, Any]] = [dict(ev) for ev in (pending_repo_inits or ()) if isinstance(ev, Mapping)]
 	# @used-by :meth:`IssueFirstBgScanner.__record_bg_completion()`
 	@staticmethod
 	def __bg_fin_outputs(fin_body: str, log_path: str | None) -> list[str]:
@@ -30,6 +31,13 @@ class IssueFirstBgScanner:
 			except OSError:
 				pass
 		return r
+	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
+	# @used-by :meth:`IssueFirstBgScanner.__handle_run_command()`
+	# @used-by :meth:`IssueFirstBgScanner.__handle_write()`
+	def __call_build_write(self, step_idx: int, raw_p: str | Path, **kw) -> dict | None:
+		if self.__repo_inits:
+			kw['repo_inits'] = self.__repo_inits
+		return self.__build_write(step_idx, raw_p, **kw)
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`IssueFirstBgScanner.__dispatch_row_calls()`
 	def __collect_row_outputs(self, pos: int) -> list[str]:
@@ -63,20 +71,22 @@ class IssueFirstBgScanner:
 	def __handle_run_command(self, step_idx: int, c_pos: int, cargs: dict, matched: list[str], events: list[dict], bg_cmds: dict[str, tuple[str, str | None]]) -> None:
 		cmd = str(cargs.get('CommandLine') or '')
 		for wt in shell_write_targets(cmd, cwd=self.__cwd):
-			ev = self.__build_write(step_idx, wt, cwd=self.__cwd, sub_step=c_pos, cmd_outputs=matched)
+			ev = self.__call_build_write(step_idx, wt, cwd=self.__cwd, sub_step=c_pos, cmd_outputs=matched)
 			if None is not ev:
 				events.append(ev)
 		events.extend(self.__build_action(step_idx, cmd, matched, sub_step=c_pos))
 		# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
 		if matched and (not extract_bg_task_ids('\n'.join(matched))):
-			events.extend(RepoInitExtractor(step_idx, cmd, matched, cwd=self.__cwd, sub_step=c_pos).extract())
+			inits = RepoInitExtractor(step_idx, cmd, matched, cwd=self.__cwd, sub_step=c_pos).extract()
+			self.__repo_inits.extend(inits)
+			events.extend(inits)
 		self.__register_bg_tasks(cmd, matched, bg_cmds)
 	# @used-by :meth:`IssueFirstBgScanner.__dispatch_single_call()`
 	def __handle_write(self, step_idx: int, c_pos: int, cname: str, cargs: dict, matched: list[str], events: list[dict]) -> None:
 		raw_p = str(next((cargs[k] for k in ('Path', 'TargetFile', 'AbsolutePath', 'path') if cargs.get(k)), '')).strip()
 		if raw_p:
 			raw_c = cargs.get('Content') if 'write_file' == cname else None
-			ev = self.__build_write(step_idx, raw_p, cwd=self.__cwd, content=raw_c if isinstance(raw_c, str) else None, sub_step=c_pos, cmd_outputs=matched)
+			ev = self.__call_build_write(step_idx, raw_p, cwd=self.__cwd, content=raw_c if isinstance(raw_c, str) else None, sub_step=c_pos, cmd_outputs=matched)
 			if None is not ev:
 				events.append(ev)
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
@@ -102,7 +112,9 @@ class IssueFirstBgScanner:
 				outs = self.__bg_fin_outputs(m_fin.group(2), log_path)
 				events.extend(self.__build_action(step_idx, cmd, outs))
 				# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
-				events.extend(RepoInitExtractor(step_idx, cmd, outs, cwd=self.__cwd).extract())
+				inits = RepoInitExtractor(step_idx, cmd, outs, cwd=self.__cwd).extract()
+				self.__repo_inits.extend(inits)
+				events.extend(inits)
 	# @used-by :meth:`IssueFirstBgScanner.__handle_run_command()`
 	@staticmethod
 	def __register_bg_tasks(cmd: str, matched: list[str], bg_cmds: dict[str, tuple[str, str | None]]) -> None:

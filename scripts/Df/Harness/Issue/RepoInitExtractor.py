@@ -16,8 +16,10 @@ class RepoInitExtractor:
 	# @used-by :func:`agent_tools.issue_first_gate.is_turn_issue_shell_command()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__handle_run_command()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__record_bg_completion()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.evaluate()`
 	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_01_same_turn_repo_init_allows_root_scaffold_and_subsequent_parent_issue()`
 	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_02_existing_repo_with_head_and_bypass_guards()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_07_compound_init_scaffold_multiple_creates_and_source_dot()`
 	def __init__(self, step: int, cmd: str, outputs: Sequence[str] | str=(), *, cwd: Path | None=None, sub_step: int | None=None, subagent_id: str | None=None, require_success: bool=True) -> None:
 		self.__step = int(step)
 		self.__cmd = str(cmd or '')
@@ -55,12 +57,11 @@ class RepoInitExtractor:
 	def __extract_gh_create(self, args: tuple[str, ...], joined_out: str) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
 		if 2 <= len(args) and ('repo', 'create') == (args[0].lower(), args[1].lower()):
-			slug, src_dir = self.__parse_gh_create_args(args[2:])
-			if None is slug and joined_out:
-				m = _GH_CREATE_URL_RE.search(joined_out)
-				slug = m.group(1) if None is not m else None
-			if slug:
-				r = self.__base_event('gh_repo_create', repo_slug=slug, repo_root=self.__ensure_dir_path(src_dir) if src_dir else None)
+			slug, src_dir, pos_name = self.__parse_gh_create_args(args[2:])
+			eff_root = self.__ensure_dir_path(src_dir) if src_dir else None
+			eff_slug = self.__resolve_gh_slug(slug, joined_out, eff_root, pos_name)
+			if eff_slug:
+				r = self.__base_event('gh_repo_create', repo_slug=eff_slug, repo_root=eff_root)
 		return r
 	# @used-by :meth:`RepoInitExtractor.__extract_invocation()`
 	def __extract_git_init(self, args: tuple[str, ...], joined_out: str) -> dict[str, Any] | None:
@@ -77,8 +78,9 @@ class RepoInitExtractor:
 	def __extract_git_remote(self, args: tuple[str, ...]) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
 		git_dir, sub_idx = self.__scan_git_subcommand(args)
-		if None is not sub_idx and 'remote' == args[sub_idx].lower() and sub_idx + 3 < len(args) and 'add' == args[sub_idx + 1].lower() and 'origin' == args[sub_idx + 2].lower():
-			m = _GH_CREATE_URL_RE.search(args[sub_idx + 3]) or re.search(r'github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$', args[sub_idx + 3], re.IGNORECASE)
+		raw_url = self.__git_remote_url_arg(args, sub_idx)
+		if raw_url:
+			m = _GH_CREATE_URL_RE.search(raw_url) or re.search(r'github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$', raw_url, re.IGNORECASE)
 			if None is not m:
 				r = self.__base_event('git_remote_add', repo_slug=m.group(1), repo_root=self.__ensure_dir_path(git_dir))
 		return r
@@ -105,6 +107,18 @@ class RepoInitExtractor:
 				r = tok
 				break
 		return r
+	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
+	# @used-by :meth:`RepoInitExtractor.__extract_git_remote()`
+	@staticmethod
+	def __git_remote_url_arg(args: tuple[str, ...], sub_idx: int | None) -> str:
+		r = ''
+		if None is not sub_idx:
+			sub = args[sub_idx].lower()
+			if 'remote' == sub and sub_idx + 3 < len(args) and args[sub_idx + 1].lower() in ('add', 'set-url') and 'origin' == args[sub_idx + 2].lower():
+				r = args[sub_idx + 3]
+			elif 'config' == sub and sub_idx + 2 < len(args) and 'remote.origin.url' == args[sub_idx + 1].lower():
+				r = args[sub_idx + 2]
+		return r
 	# @used-by :meth:`RepoInitExtractor.extract()`
 	def __output_failed(self, joined_out: str) -> bool:
 		r = self.__require_success and (not self.__outputs)
@@ -113,9 +127,10 @@ class RepoInitExtractor:
 		return r
 	# @used-by :meth:`RepoInitExtractor.__extract_gh_create()`
 	@classmethod
-	def __parse_gh_create_args(cls, tail: tuple[str, ...]) -> tuple[str | None, str | None]:
+	def __parse_gh_create_args(cls, tail: tuple[str, ...]) -> tuple[str | None, str | None, str | None]:
 		slug: str | None = None
 		src_dir: str | None = None
+		pos_name: str | None = None
 		idx = 0
 		while idx < len(tail):
 			tok = tail[idx]
@@ -125,10 +140,24 @@ class RepoInitExtractor:
 				if tok in ('-s', '--source'):
 					src_dir = tail[idx + 1]
 				idx += 1
-			elif None is slug and (not tok.startswith('-')) and _SLUG_RE.match(tok):
-				slug = tok
+			elif not tok.startswith('-'):
+				if None is slug and _SLUG_RE.match(tok):
+					slug = tok
+				elif None is pos_name:
+					pos_name = tok
 			idx += 1
-		return (slug, src_dir)
+		return (slug, src_dir, pos_name)
+	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
+	# @used-by :meth:`RepoInitExtractor.__extract_gh_create()`
+	def __resolve_gh_slug(self, slug: str | None, joined_out: str, eff_root: Path | None, pos_name: str | None) -> str | None:
+		r = slug
+		if None is r and joined_out:
+			m = _GH_CREATE_URL_RE.search(joined_out)
+			r = m.group(1) if None is not m else None
+		if None is r and (not self.__require_success):
+			p_name = eff_root.name if None is not eff_root else pos_name
+			r = f'_pending/{p_name}' if p_name else None
+		return r
 	# @used-by :meth:`RepoInitExtractor.__extract_git_init()`
 	# @used-by :meth:`RepoInitExtractor.__extract_git_remote()`
 	@staticmethod
@@ -153,8 +182,10 @@ class RepoInitExtractor:
 	# @used-by :func:`agent_tools.issue_first_gate.is_turn_issue_shell_command()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__handle_run_command()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__record_bg_completion()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.evaluate()`
 	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_01_same_turn_repo_init_allows_root_scaffold_and_subsequent_parent_issue()`
 	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_02_existing_repo_with_head_and_bypass_guards()`
+	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_07_compound_init_scaffold_multiple_creates_and_source_dot()`
 	def extract(self) -> list[dict[str, Any]]:
 		joined = '\n'.join(self.__outputs)
 		r: list[dict[str, Any]] = []

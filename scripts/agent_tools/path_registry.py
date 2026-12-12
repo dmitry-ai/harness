@@ -206,6 +206,7 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.__load_exemptions()`
 # @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.peer_code_repo_candidates()`
 # @used-by :meth:`Df.Harness.Issue.PendingPeerFinder.PendingPeerFinder.find()`
+# @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.__is_declared_code_repo()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__append_peer_repos()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__append_project_paths()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__index_discovery_roots()`

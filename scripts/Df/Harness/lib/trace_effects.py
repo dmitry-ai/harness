@@ -8,7 +8,7 @@ from Df.Harness.lib.trace_common import dfh_iter_antigravity_subagents, dfh_pars
 from agent_tools.shell_audit import run_shell_violation_scan, unflagged_git_read_commands, unpersisted_http_fetch_commands
 import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-_ACCUMULATOR_INTERNAL_KEYS = ('checkpoint_steps', 'tool_steps', 'subagent_steps', 'aa_subagent_steps', 'aa_partial_read_violations', 'af_subagent_steps', 'kb_persistence_steps', 'completion_service_steps', 'transcript_read_steps', 'tool_records', 'file_reads', 'file_writes')
+_ACCUMULATOR_INTERNAL_KEYS = ('checkpoint_steps', 'tool_steps', 'subagent_steps', 'aa_subagent_steps', 'aa_partial_read_violations', 'af_subagent_steps', 'kb_persistence_steps', 'completion_service_steps', 'transcript_read_steps', 'tool_records', 'file_reads', 'file_writes', 'unmapped_code_writes')
 _KB_PATH_TOKENS = ('\ua616/KB', '\ua616\\KB', '\\ua616/KB', '\\ua616\\\\KB')
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 _KB_PERSIST_SUBS = frozenset({'capture-dom', 'collect', 'collect-browser', 'collect-http', 'extract', 'extract-file', 'save-analysis'})
@@ -110,10 +110,9 @@ def _record_file_tool_effects(root_p, step_idx, name: str, args: dict, is_read_t
 			from agent_tools.tdd.events import record_tdd_tool_write_event
 			record_tdd_tool_write_event(acc, step_idx, target_path, cwd=root_p, content=content_hint, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=sub_cid)
 		if 'issue_first_events' in acc:
-			from agent_tools.issue_first_gate import build_code_write_issue_first_event
-			wifev = build_code_write_issue_first_event(step_idx, target_path, cwd=root_p, content=content_hint, sub_step=sub_step, cmd_outputs=cmd_outputs, subagent_id=sub_cid)
-			if None is not wifev:
-				acc['issue_first_events'].append(wifev)
+			# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
+			from agent_tools.issue_first_gate import record_code_write_issue_first_event
+			record_code_write_issue_first_event(acc, step_idx, target_path, cwd=root_p, content=content_hint, sub_step=sub_step, cmd_outputs=cmd_outputs, subagent_id=sub_cid)
 # @used-by :func:`dfh_record_normalized_tool_effects()`
 def _record_patch_effects(root_p, step_idx, patch_list: list[str], acc: dict, *, sub_step) -> None:
 	for pt in patch_list:
@@ -124,10 +123,9 @@ def _record_patch_effects(root_p, step_idx, patch_list: list[str], acc: dict, *,
 			if 'non_code' != pev['classification']:
 				acc['tdd_events'].append(pev)
 		if 'issue_first_events' in acc:
-			from agent_tools.issue_first_gate import build_code_write_issue_first_event
-			pifev = build_code_write_issue_first_event(step_idx, pt, cwd=root_p, sub_step=sub_step)
-			if None is not pifev:
-				acc['issue_first_events'].append(pifev)
+			# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
+			from agent_tools.issue_first_gate import record_code_write_issue_first_event
+			record_code_write_issue_first_event(acc, step_idx, pt, cwd=root_p, sub_step=sub_step)
 # @used-by :func:`dfh_record_normalized_tool_effects()`
 def _record_shell_effects(root_p, step_idx, name: str, args: dict, scan_text: str, shell_cmd: str, acc: dict, *, extra_violation, cmd_outputs, sub_step, shell_violations_fn) -> dict | None:
 	viol_fn = shell_violations_fn if None is not shell_violations_fn else dfh_collect_shell_violations
@@ -144,7 +142,7 @@ def _record_shell_issue_first(step_idx, eff_cmd: str, eff_cwd: Path, acc: dict, 
 		# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
 		from agent_tools.issue_first_gate import record_shell_issue_first_events
 		sub_cid = extra_violation.get('subagent_id') if isinstance(extra_violation, dict) else None
-		record_shell_issue_first_events(acc['issue_first_events'], step_idx, eff_cmd, eff_cwd, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=sub_cid)
+		record_shell_issue_first_events(acc, step_idx, eff_cmd, eff_cwd, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=sub_cid)
 # @used-by :func:`_record_shell_effects()`
 def _record_shell_tdd(step_idx, eff_cmd: str, eff_cwd: Path, acc: dict, *, extra_violation, cmd_outputs, sub_step) -> dict | None:
 	r = None
@@ -252,6 +250,7 @@ def dfh_collect_subagent_bfs(root_id: str, root_p: Path, seeds, resolve_child, a
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__scan_segment()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__start_turn()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
+# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_05_turn_scanner_trace_effects_and_codex_propagate_pending_repo_inits()`
 # @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
 # @used-by :meth:`test_tdd_worktree_and_subagent_trace.TddWorktreeAndSubagentTraceTests.test_denied_write_tool_call_is_excluded_from_tdd_events()`
 # @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_antigravity_scanners_forward_untruncated_output_to_tdd_while_capping_tool_records()`
@@ -261,6 +260,7 @@ def dfh_init_turn_accumulator(*, extra=None) -> dict:
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # @used-by :func:`Df.Harness.lib.completion_child_trace.dfh_scan_child_trace_turn()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__merge_pending()`
+# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_05_turn_scanner_trace_effects_and_codex_propagate_pending_repo_inits()`
 def dfh_merge_turn_accumulators(items: list[dict], *, allow_step_output_recovery: bool=False) -> dict:
 	first, last = (items[0], items[-1])
 	flat = lambda k: [x for it in items for x in it.get(k, [])]
@@ -271,6 +271,9 @@ def dfh_merge_turn_accumulators(items: list[dict], *, allow_step_output_recovery
 			merged_ts.update(it['step_timestamps'])
 	compaction, delegation = dfh_summarize_turn_activity(flat('checkpoint_steps'), flat('tool_steps'), flat('subagent_steps'), flat('aa_subagent_steps'), flat('af_subagent_steps'), flat('kb_persistence_steps'), flat('transcript_read_steps'), flat('tool_records'), flat('file_reads'), flat('file_writes'), svc_steps=set(flat('completion_service_steps')), aa_part_errs=uniq('aa_partial_read_violations'), allow_step_output_recovery=allow_step_output_recovery)
 	r = {**last, 'turn_id': first['turn_id'], 'start_step': first['start_step'], 'requests': flat('requests'), 'owned': all((it['owned'] for it in items)), 'exec5_violations': flat('exec5_violations'), 'http_fetch_violations': flat('http_fetch_violations'), 'touched_files': uniq('touched_files'), 'issue_actions': flat('issue_actions'), 'issue_first_events': flat('issue_first_events'), 'step_timestamps': merged_ts, 'tdd_events': flat('tdd_events'), 'compaction': compaction, 'delegation': delegation}
+	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
+	from agent_tools.issue_first_gate import resolve_unmapped_code_writes
+	resolve_unmapped_code_writes(r, flat('unmapped_code_writes'))
 	for k in _ACCUMULATOR_INTERNAL_KEYS:
 		r.pop(k, None)
 	return r
@@ -298,6 +301,7 @@ def dfh_record_canonical_path(root_p, step_idx, raw_path, is_read: bool, file_re
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_subagent_call()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_tool_call_row()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
+# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_05_turn_scanner_trace_effects_and_codex_propagate_pending_repo_inits()`
 # @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
 def dfh_record_normalized_tool_effects(root_p, step_idx, name: str, raw_args, raw_cmd, acc: dict, *, extra_violation=None, track_turn_steps: bool=False, transcript_tokens=(), cmd_outputs=None, sub_step=None, shell_violations_fn=None) -> dict | None:
 	args = raw_args if isinstance(raw_args, dict) else dfh_parse_tool_args(raw_args)

@@ -77,6 +77,7 @@ def build_file_write_tdd_event(step: int, raw_path: str | Path, *, cwd: Path | N
 # @used-by :mod:`agent_tools.tdd`
 def extract_antigravity_tdd_events(transcript_path: Path, *, cwd: Path | None=None, payload: dict | None=None, turn_key: str | None=None, turns_dir: Path | None=None) -> list[dict]:
 	return EventsExtractor(transcript_path, cwd=cwd, payload=payload, turn_key=turn_key, turns_dir=turns_dir).extract()
+# @used-by :func:`agent_tools.issue_first_gate.record_code_write_issue_first_event()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_code_write_event()`
 # @used-by :mod:`agent_tools.tdd.events`
 def is_denied_write_output(outputs) -> bool:
