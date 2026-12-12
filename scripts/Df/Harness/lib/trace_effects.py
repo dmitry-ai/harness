@@ -344,6 +344,7 @@ def dfh_record_normalized_tool_effects(root_p, step_idx, name: str, raw_args, ra
 	return tdd_cmd_event
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__summarize_ag_paths()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TokenSummarizer.TokenSummarizer.run()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TokenSummarizer.TokenSummarizer.run()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 def dfh_summarize_token_records(events, bindings=None, *, extra=None, field_map=None, prefix=None, tools=None) -> dict:
 	totals, missing = (Counter(), Counter())

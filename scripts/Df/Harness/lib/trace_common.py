@@ -118,6 +118,8 @@ def dfh_local_uri_to_path(value, *, require_absolute: bool=False) -> Path:
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_statuses_and_journal()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__query_child_summary()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__index_db_threads()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TitleSyncer.TitleSyncer.__read_db_title()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TokenSummarizer.TokenSummarizer.__scan_db()`
 @contextmanager
 def dfh_open_readonly_sqlite(db_path, *, guard=None, query_only: bool=False, row_factory=None, timeout=None):
 	path = Path(db_path)

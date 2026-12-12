@@ -275,6 +275,7 @@ def dfh_scoped_inputs(root, job_id: str, inputs, contexts=(), *, until=None):
 # @used-by :func:`dfh_completion_project_id()`
 # @used-by :func:`test_arch_review_cli._init_text_workspace()`
 # @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__ensure_workspace_identity()`
+# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests._init_workspace()`
 # @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests._init_workspace()`
 # @used-by :meth:`test_text_native_binding.TextNativeBindingTests.setUp()`
 def dfh_text_project_id(root) -> str:

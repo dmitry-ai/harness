@@ -37,6 +37,8 @@ class SettingsLoader:
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ToolTraceReader.ToolTraceReader.__resolve_paths()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ProofVerifier.ProofVerifier.run()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ToolTraceReader.ToolTraceReader.run()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.__allowed_db_paths()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__allowed_db_paths()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_runtime_and_shadow_subsystem_classes()`
 	def __init__(self, path: str | Path | None=None, *, default_file_fn: Any=None, primary: Path | None=None, code_anchor: Path | None=None, registry_file: Path | None=None) -> None:
 		self.__path = path
@@ -82,6 +84,8 @@ class SettingsLoader:
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ToolTraceReader.ToolTraceReader.__resolve_paths()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ProofVerifier.ProofVerifier.run()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ToolTraceReader.ToolTraceReader.run()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.__allowed_db_paths()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__allowed_db_paths()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_runtime_and_shadow_subsystem_classes()`
 	def run(self) -> dict:
 		return dfh_load_cached_settings(self.__resolve_file(), dfh_validate_runtime)

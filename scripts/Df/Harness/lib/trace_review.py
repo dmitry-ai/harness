@@ -122,9 +122,10 @@ def _check_candidate_read_coverage(info: dict) -> str | None:
 # @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 def _check_isolation_call(project_root: Path, daily_root: Path, name: str, args: dict, raw_cmd: str, extra_allowed_roots: tuple[Path, ...]=()) -> list[str]:
 	r: list[str] = []
-	if name in ('write_file', 'edit_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content') or name.endswith(('write_file', 'edit_file', 'write_to_file', 'apply_patch')) or 'apply_patch' in name:
+	# 2026-12-12 "Implement OpenCode review provenance and platform adapter modules": https://github.com/dmitry-ai/harness/issues/689
+	if name in ('edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file') or name.endswith(('write_file', 'edit_file', 'write_to_file', 'apply_patch')) or 'apply_patch' in name:
 		r.append(f'reviewer called mutating tool {name}')
-	if 'exec' == name or name.endswith(('run_command', 'exec_command')):
+	if name in ('exec', 'shell') or name.endswith(('run_command', 'exec_command')):
 		cmd_text = raw_cmd or str(args.get('CommandLine') or args.get('cmd') or args.get('command') or '')
 		if _is_file_writing_isolation_cmd(cmd_text):
 			r.append('reviewer executed a file-writing command or ad-hoc generator script')
@@ -199,6 +200,16 @@ def _merge_line_intervals(intervals: list) -> list[list[int]]:
 		else:
 			r[-1][1] = max(r[-1][1], e_val)
 	return r
+# 2026-12-12 "Implement OpenCode review provenance and platform adapter modules": https://github.com/dmitry-ai/harness/issues/689
+# @used-by :func:`_update_candidate_read_entry()`
+def _parse_int_or_none(value) -> int | None:
+	if isinstance(value, int) and (not isinstance(value, bool)):
+		r: int | None = value
+	elif isinstance(value, str) and value.isdigit():
+		r = int(value)
+	else:
+		r = None
+	return r
 # @used-by :func:`_collect_candidate_read()`
 def _update_candidate_read_entry(entry: dict, rp: Path, args: dict, nxt_texts: list[str]) -> None:
 	if rp.is_file():
@@ -214,11 +225,13 @@ def _update_candidate_read_entry(entry: dict, rp: Path, args: dict, nxt_texts: l
 	if None is start_ln and None is end_ln:
 		entry['full_read'] = True
 	else:
-		s_val = int(start_ln) if isinstance(start_ln, int) or (isinstance(start_ln, str) and start_ln.isdigit()) else 1
-		e_val = int(end_ln) if isinstance(end_ln, int) or (isinstance(end_ln, str) and end_ln.isdigit()) else max(entry['total_lines'], 800)
+		s_val = _parse_int_or_none(start_ln) or 1
+		raw_end = _parse_int_or_none(end_ln)
+		e_val = (s_val + raw_end - 1 if 'EndLine' not in args and 'limit' in args else raw_end) if None is not raw_end else max(entry['total_lines'], 800)
 		entry['intervals'].append((s_val, e_val))
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.run()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.run()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.run()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_build_native_review_proof_forwards_arch_role_on_bare_workspace()`
 # @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_arch_role_allows_downward_target_repo_only_and_blocks_ancestors_and_aa()`
 def dfh_build_native_review_proof(root, surface: str, parent_id: str, reviewer_id: str, agent_name: str, log_path, parent_log, raw_log_bytes: bytes, final_step, final_text: str, matched_prompts, rows, *, diff_error: str='Existing reviewer proof changed; preserve both and recheck native progress', extra_fields_fn=None, write: bool=True, role: str='AA') -> dict:
@@ -247,6 +260,7 @@ def dfh_current_turn_requests(selected, conversation_id: str, surface: str, erro
 	return [{'id': id_fmt.format(cid=conversation_id, idx=index), 'text': text, 'native_conversation_id': conversation_id, 'native_step': index, 'surface': surface, **meta, 'project_binding': binding} for index, text, binding in selected]
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.run()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ExecutorMetadataReader.ExecutorMetadataReader.run()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.run()`
 def dfh_finalize_executor_checks(surface: str, role: str, conversation_id: str, parent_id, requested: dict, observed: dict, history, sources, detail: str, *, force_model_mismatch: bool=False) -> dict:
 	checks = {key: 'unverified' if not requested.get(key) or (not observed.get(key)) else ('verified' if requested[key] == observed[key] else 'mismatch') for key in ('model', 'effort')}
 	if force_model_mismatch:
@@ -255,6 +269,7 @@ def dfh_finalize_executor_checks(surface: str, role: str, conversation_id: str, 
 	return {'schema_version': 1, 'surface': surface, 'role': role, 'conversation_id': conversation_id, 'parent_id': parent_id, 'requested': requested, 'observed': observed, 'observation_history': history, 'metadata_sources': sources, 'verification': {'status': status, **checks, 'detail': detail}}
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ToolTraceReader.ToolTraceReader.__extract_step_event()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ToolTraceReader.ToolTraceReader.__build_call_event()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__build_event()`
 def dfh_make_tool_trace_event(event_id: str, step, output_step, name: str, arguments, result, successful: bool, created_at, completed_at, sha_payload, *, namespace=None) -> dict:
 	r = {'id': event_id, 'step': step, 'output_step': output_step, 'name': name, 'arguments': arguments, 'result': result, 'successful': successful, 'created_at': created_at, 'completed_at': completed_at, 'native_event_sha256': hashlib.sha256(json_data(sha_payload)).hexdigest()}
 	if None is not namespace:
@@ -267,7 +282,8 @@ def dfh_partial_candidate_read_issues(project_root: Path, rows: list) -> list[st
 	candidate_reads: dict[str, dict] = {}
 	root_resolved = Path(project_root).resolve()
 	for name, args, _, nxt_texts in _iter_normalized_tool_calls(rows):
-		if name.endswith(('view_file', 'read_file')):
+		# 2026-12-12 "Implement OpenCode review provenance and platform adapter modules": https://github.com/dmitry-ai/harness/issues/689
+		if 'read' == name or name.endswith(('view_file', 'read_file')):
 			_collect_candidate_read(root_resolved, args, nxt_texts, candidate_reads)
 	r: list[str] = []
 	for info in candidate_reads.values():
@@ -332,6 +348,7 @@ def dfh_reviewer_isolation_issues(root, rows, *, extra_allowed_roots: tuple[Path
 	return r
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ProofVerifier.ProofVerifier.run()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 # @used-by :meth:`test_reused_reviewer_and_metadata_drift_m5.ReusedReviewerAndMetadataDriftM5Tests.test_tolerates_monotonic_same_model_metadata_append_and_rejects_model_change()`
 def dfh_verify_review_proof_core(root, native: dict, r: dict, fields, *, trace_error: str='Review proof differs from the current native trace', identity_error: str='Review proof has a different explicit project identity', allow_legacy_generation_model: bool=False) -> dict:

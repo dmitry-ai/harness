@@ -132,6 +132,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.__parse_gh_create_args()`
 	# @used-by :meth:`Df.Harness.Issue.RepoTransferRunner.RepoTransferRunner.transfer()`
 	# @used-by :meth:`Df.Harness.Path.CacheStore.CacheStore.__linked_worktree_main_repo()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__parse_model_spec()`
 	# @used-by :meth:`Df.Harness.Project.DriftAuditor.DriftAuditor.audit()`
 	# @used-by :meth:`Df.Harness.Project.LabelStateUpdater.LabelStateUpdater.update()`
 	# @used-by :meth:`Df.Harness.Project.LabelValidator.LabelValidator.is_valid_domain()`

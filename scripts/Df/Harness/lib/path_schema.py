@@ -211,6 +211,7 @@ def _validate_one_similar_group(grp: Any, idx: int, seen_ids: set[str], variable
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__eval_groups()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.run()`
 # @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.resolve()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__collect_review_inputs()`
 def dfh_canonicalize_root_dir(value: str | Path, reg: Any) -> Path:
 	rv = reg.resolved_variables
 	names = {'agent': rv.get('AGENT_DIR_NAME', '\ua616'), 'art': rv.get('ARTIFACTS_DIR_NAME', '\u2c0f'), 'art_out': rv.get('ARTIFACTS_OUT_DIR_NAME', '\u227b'), 'deliv': rv.get('DELIVERABLES_DIR_NAME', '\u2655'), 'meta': rv.get('META_DIR_NAME', '_'), 'srv': rv.get('SERVER_DIR_NAME', '\U0001d412'), 'sw': rv.get('SOFTWARE_DIR_NAME', '\u26ef'), 'web': rv.get('WEBSITE_DIR_NAME', '\U0001d416')}

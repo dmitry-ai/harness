@@ -158,6 +158,8 @@ class MetricsSummarizer:
 	# @used-by :func:`agent_tools.metrics.native_executor_metadata()`
 	# @used-by :meth:`MetricsSummarizer.record_executor_metadata()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
+	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_01_executor_metadata_primary_and_child_inherit_or_explicit()`
+	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_06_tool_trace_tokens_and_title_fail_closed()`
 	@staticmethod
 	def native_executor_metadata(root, conversation_id, *, role='primary', parent_id=None, platform=None, backend=None, instance=None, write=False):
 		from agent_tools.platforms import adapter
@@ -182,6 +184,9 @@ class MetricsSummarizer:
 		return adapter(platform).native_requests(root, conversation_id, **kw)
 	# @used-by :func:`agent_tools.metrics.native_review_proof()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
+	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_02_review_prover_and_proof_verifier_roundtrip_and_isolation()`
+	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_05_review_prover_digest_invariance_and_completion_hardening()`
+	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_05b_review_prover_errored_write_and_nonzero_review_input_fail_closed()`
 	@staticmethod
 	def native_review_proof(root, parent_id, reviewer_id, *, backend=None, write=True, platform=None, instance=None, wait_timeout=0.0, role='AA'):
 		from agent_tools.platforms import adapter
@@ -196,6 +201,8 @@ class MetricsSummarizer:
 		return adapter(platform).native_review_proof(root, parent_id, reviewer_id, **kw)
 	# @used-by :func:`agent_tools.metrics.native_tool_trace()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
+	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_03_tool_trace_reader_and_token_summarizer()`
+	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_06_tool_trace_tokens_and_title_fail_closed()`
 	@staticmethod
 	def native_tool_trace(root, request):
 		from agent_tools.platforms import adapter
@@ -265,6 +272,8 @@ class MetricsSummarizer:
 		return r
 	# @used-by :func:`agent_tools.metrics.verify_native_proof()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
+	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_02_review_prover_and_proof_verifier_roundtrip_and_isolation()`
+	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_05_review_prover_digest_invariance_and_completion_hardening()`
 	@staticmethod
 	def verify_native_proof(root, native, package=None):
 		from agent_tools.platforms import adapter

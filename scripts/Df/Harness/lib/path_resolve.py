@@ -139,6 +139,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init__()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__init__()`
 # @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.resolve()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__collect_review_inputs()`
 # @used-by :meth:`helpers.CygwinShellStrategy.CygwinShellStrategy.__resolve_bash()`
 # @used-by :meth:`helpers.PwshShellStrategy.PwshShellStrategy.__resolve_pwsh()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
@@ -295,6 +296,7 @@ def dfh_resolve_project_root(target: str | Path, *, registry: Any=None, env: dic
 # @used-by :func:`agent_tools.path_registry.same_project_root()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__validate_receipt()`
 # @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.sync_begin_telemetry()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__match_part_receipts()`
 def dfh_same_project_root(first: str | Path | None, second: str | Path | None, *, registry: Any=None) -> bool:
 	from agent_tools.project_rename_state import same_project_root_check
 	reg = registry or dfh_load_registry()

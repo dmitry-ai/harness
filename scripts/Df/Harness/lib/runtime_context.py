@@ -102,6 +102,7 @@ def dfh_platform_name(value: str | None=None, *, config: dict | None=None, setti
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_native_invocation()`
 # @used-by :func:`Df.Harness.lib.codex_control.dfh_shared_control()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_paths()`
+# @used-by :func:`agent_tools.platforms.opencode._oc_ops()`
 # @used-by :func:`agent_tools.runtime.platform_settings()`
 # @used-by :func:`dfh_role_settings()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__matches_arch_agent()`
@@ -111,6 +112,8 @@ def dfh_platform_name(value: str | None=None, *, config: dict | None=None, setti
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.run()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ProofVerifier.ProofVerifier.run()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ToolTraceReader.ToolTraceReader.run()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.__allowed_db_paths()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__allowed_db_paths()`
 def dfh_platform_settings(name: str | None=None, *, settings_fn: Any=None) -> dict:
 	cfg_all = _load_cfg(None, settings_fn)
 	return deepcopy(cfg_all['platforms'][dfh_platform_name(name, config=cfg_all, settings_fn=settings_fn)])

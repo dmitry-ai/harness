@@ -11,6 +11,7 @@ from ..runtime import platform_adapter_name, platform_name, settings
 # "Reorganize AI into universal harness repository, translate rules and documentation to English, format per P.md, and enforce issue-driven Git workflow":
 # https://github.com/dmitry-ai/harness/issues/26
 # 2026-12-12 "Implement OpenCode SQLite TurnScanner and platform adapter core": https://github.com/dmitry-ai/harness/issues/688
+# 2026-12-12 "Implement OpenCode review provenance and platform adapter modules": https://github.com/dmitry-ai/harness/issues/689
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__load_saved_turn_entry()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.native_executor_metadata()`
@@ -22,6 +23,13 @@ from ..runtime import platform_adapter_name, platform_name, settings
 # @used-by :meth:`Df.Harness.Review.DispositionRecorder.DispositionRecorder.record()`
 # @used-by :meth:`Df.Harness.Review.ReportAuthenticator.ReportAuthenticator.__auth_self()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_future_environment_claude_code_is_supported_without_roles_or_adapters()`
+# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_01_executor_metadata_primary_and_child_inherit_or_explicit()`
+# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_02_review_prover_and_proof_verifier_roundtrip_and_isolation()`
+# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_03_tool_trace_reader_and_token_summarizer()`
+# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_04_title_syncer_http_patch_basic_auth_idempotent_and_loopback_guard()`
+# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_05_review_prover_digest_invariance_and_completion_hardening()`
+# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_05b_review_prover_errored_write_and_nonzero_review_input_fail_closed()`
+# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_06_tool_trace_tokens_and_title_fail_closed()`
 # @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests.test_01_adapter_native_requests_and_require_current_binding()`
 # @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests.test_02_turn_scanner_multi_turn_completion_abort_and_compaction()`
 # @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests.test_03_turn_scanner_tool_effects_tdd_issue_first_and_subagent_bfs()`
@@ -33,8 +41,14 @@ from ..runtime import platform_adapter_name, platform_name, settings
 # @uses :mod:`agent_tools.platforms.codex`
 # @uses :mod:`agent_tools.platforms.opencode`
 # @uses :func:`agent_tools.platforms.opencode.native_answers()`
+# @uses :func:`agent_tools.platforms.opencode.native_executor_metadata()`
 # @uses :func:`agent_tools.platforms.opencode.native_requests()`
+# @uses :func:`agent_tools.platforms.opencode.native_review_proof()`
+# @uses :func:`agent_tools.platforms.opencode.native_tool_trace()`
 # @uses :func:`agent_tools.platforms.opencode.require_current_binding()`
+# @uses :func:`agent_tools.platforms.opencode.summarize()`
+# @uses :func:`agent_tools.platforms.opencode.update_conversation_title()`
+# @uses :func:`agent_tools.platforms.opencode.verify_native_proof()`
 # @uses :func:`agent_tools.platforms.codex.verify_native_proof()`
 def adapter(platform=None, surface=None):
 	# 2026-11-18

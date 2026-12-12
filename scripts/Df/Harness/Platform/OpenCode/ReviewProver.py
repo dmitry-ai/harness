@@ -1,0 +1,161 @@
+# 2026-12-12 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from typing import Any
+from Df.Harness.Platform.OpenCode.ExecutorMetadataReader import ExecutorMetadataReader
+from Df.Harness.lib.oc_db import dfh_oc_extract_subagent_session_ids, dfh_oc_part_output_text, dfh_oc_paths, dfh_oc_require_current_binding, dfh_oc_session_messages_and_parts
+from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_same_project_root
+from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
+from Df.Harness.lib.storage import dfh_iter_embedded_json_objects
+from Df.Harness.lib.trace_review import dfh_build_native_review_proof
+from agent_tools.research import inside
+import hashlib
+import json
+# 2026-12-12 "Implement OpenCode review provenance and platform adapter modules": https://github.com/dmitry-ai/harness/issues/689
+_FINAL_FINISH = frozenset({'end_turn', 'length', 'stop'})
+_IMMUTABLE_SESSION_KEYS = ('agent', 'directory', 'id', 'model', 'parent_id', 'project_id', 'time_created', 'version')
+class ReviewProver:
+	# @used-by :func:`agent_tools.platforms.opencode.native_review_proof()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
+	def __init__(self, root, parent_id: str, reviewer_id: str, *, backend=None, instance=None, write: bool=True, wait_timeout: float=0.0, role: str='AA', _ops: dict[str, Any] | None=None) -> None:
+		self.__root = root
+		self.__parent_id = parent_id
+		self.__reviewer_id = reviewer_id
+		self.__backend = backend
+		self.__instance = instance
+		self.__write = write
+		self.__wait_timeout = wait_timeout
+		self.__role = role
+		self.__ops = _ops or {}
+	# @used-by :meth:`ReviewProver.run()`
+	def __build_extra_fields(self, db_path: Path, assignment: str, rev_inputs: list[dict[str, Any]], exec_meta: dict[str, Any], resolved_inst: Any) -> dict[str, Any]:
+		r: dict[str, Any] = {'assignment_sha256': hashlib.sha256(assignment.encode('utf-8')).hexdigest(), 'assignment_source': 'native-parent-subagent.prompt', 'executor_metadata': exec_meta, 'model_selection': exec_meta['requested'], 'model_verification': 'native child model/effort checked against actual parent subagent spawn parameters', 'native_db_path': str(db_path), 'observed_model': exec_meta['observed'], 'review_inputs': rev_inputs}
+		if resolved_inst:
+			r['instance'] = resolved_inst
+		return r
+	# @used-by :meth:`ReviewProver.run()`
+	@classmethod
+	def __build_normalized_rows(cls, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+		rows: list[dict[str, Any]] = []
+		for msg in c_msgs:
+			calls = [c for p in c_parts.get(str(msg['id']), ()) for c in (cls.__normalize_tool_part(p),) if None is not c]
+			if calls:
+				rows.append({'tool_calls': calls})
+		return rows
+	# @used-by :meth:`ReviewProver.run()`
+	def __collect_parent_spawns(self, p_msgs: list[dict[str, Any]], p_parts: dict[str, list[dict[str, Any]]]) -> tuple[int, str, list[str]]:
+		hits = [(int(m.get('seq') or 0), txt) for m in p_msgs for p in p_parts.get(str(m['id']), ()) for txt in (self.__match_spawn_prompt(p),) if None is not txt]
+		prompts = [txt for _, txt in hits if txt]
+		if not hits or not prompts:
+			raise ValueError('Native OpenCode parent reviewer assignment is unavailable')
+		return (hits[0][0], prompts[0], prompts)
+	# @used-by :meth:`ReviewProver.run()`
+	def __collect_review_inputs(self, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+		root_p = dfh_canonicalize_root_dir(self.__root, dfh_load_registry())
+		r = [item for msg in c_msgs for part in c_parts.get(str(msg['id']), ()) for item in self.__extract_part_receipts(part, root_p, int(msg.get('seq') or 0))]
+		if not r:
+			raise ValueError('Native OpenCode reviewer has no successful review-input execution for this immutable package')
+		return r
+	# @used-by :meth:`ReviewProver.__validate_child_completion()`
+	@staticmethod
+	def __extract_final_assistant(c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> tuple[int | None, str]:
+		body = c_msgs[:-1]
+		last_msg = body[-1] if body else None
+		r: tuple[int | None, str] = (None, '')
+		if isinstance(last_msg, dict) and 'assistant' == last_msg.get('type'):
+			data = last_msg.get('data') if isinstance(last_msg.get('data'), dict) else {}
+			finish = str(data.get('finish') or '').strip().lower()
+			parts = c_parts.get(str(last_msg['id']), ())
+			has_tool = any(('tool' == p.get('type') for p in parts))
+			if finish in _FINAL_FINISH and (not data.get('error')) and (not has_tool or 'stop' == finish):
+				joined = ''.join((str((p.get('data') or {}).get('text') or '') for p in parts if 'text' == p.get('type') and isinstance(p.get('data'), dict)))
+				if joined.strip():
+					r = (int(last_msg.get('seq') or 0), joined)
+		return r
+	# @used-by :meth:`ReviewProver.__collect_review_inputs()`
+	def __extract_part_receipts(self, part: dict[str, Any], root_p: Path, seq: int) -> list[dict[str, Any]]:
+		pdata = part.get('data') if 'tool' == part.get('type') else None
+		state = pdata.get('state') if isinstance(pdata, dict) and 'shell' == pdata.get('name') else None
+		r: list[dict[str, Any]] = []
+		if isinstance(state, dict) and 'completed' == state.get('status') and None is state.get('error'):
+			meta = state.get('metadata') if isinstance(state.get('metadata'), dict) else {}
+			cmd = str((state.get('input') or {}).get('command') or '') if isinstance(state.get('input'), dict) else ''
+			if 'review-input' in cmd and meta.get('exit') in (None, 0):
+				r = self.__match_part_receipts(dfh_oc_part_output_text(pdata), cmd, root_p, str(part.get('call_id') or ''), seq)
+		return r
+	# @used-by :meth:`ReviewProver.__extract_part_receipts()`
+	def __match_part_receipts(self, out_text: str, cmd: str, root_p: Path, call_id: str, seq: int) -> list[dict[str, Any]]:
+		key = {'ARCH': 'arch_review_input'}.get(self.__role, 'upwork_review_input')
+		r: list[dict[str, Any]] = []
+		for obj in dfh_iter_embedded_json_objects(out_text, parse_root=False):
+			if 1 != obj.get(key) or True is not obj.get('verified') or obj.get('reviewer_id') != self.__reviewer_id or obj.get('parent_id') != self.__parent_id or (not dfh_same_project_root(obj.get('project_root'), root_p)):
+				continue
+			try:
+				pkg = inside(root_p, obj.get('package', ''))
+			except ValueError:
+				pkg = None
+			if None is not pkg and pkg.is_file() and pkg.name in cmd and hashlib.sha256(pkg.read_bytes()).hexdigest() == obj.get('package_sha256'):
+				r.append({'call_id': call_id, 'output_step': seq, 'package': obj['package'], 'package_sha256': obj['package_sha256']})
+		return r
+	# @used-by :meth:`ReviewProver.__collect_parent_spawns()`
+	def __match_spawn_prompt(self, part: dict[str, Any]) -> str | None:
+		pdata = part.get('data') if 'tool' == part.get('type') else None
+		state = pdata.get('state') if isinstance(pdata, dict) and 'subagent' == pdata.get('name') else None
+		r: str | None = None
+		if isinstance(state, dict) and 'error' != state.get('status'):
+			inp = state.get('input') if isinstance(state.get('input'), dict) else {}
+			meta = state.get('metadata') if isinstance(state.get('metadata'), dict) else {}
+			blob = '\n'.join((str(meta.get('sessionID') or ''), str(inp.get('sessionID') or ''), dfh_oc_part_output_text(pdata)))
+			if self.__reviewer_id in dfh_oc_extract_subagent_session_ids(blob):
+				r = str(inp.get('prompt') or '').strip()
+		return r
+	# @used-by :meth:`ReviewProver.__build_normalized_rows()`
+	@staticmethod
+	def __normalize_tool_part(part: dict[str, Any]) -> dict[str, Any] | None:
+		pdata = part.get('data') if 'tool' == part.get('type') else None
+		state = pdata.get('state') if isinstance(pdata, dict) else None
+		r: dict[str, Any] | None = None
+		if isinstance(pdata, dict) and isinstance(state, dict):
+			name = str(pdata.get('name') or '')
+			if 'read' != name or 'error' != state.get('status'):
+				r = {'args': state.get('input') if isinstance(state.get('input'), dict) else {}, 'name': name}
+		return r
+	# @used-by :meth:`ReviewProver.run()`
+	def __validate_child_completion(self, c_sess: dict[str, Any], c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> tuple[int, str]:
+		if self.__parent_id == self.__reviewer_id or c_sess.get('parent_id') != self.__parent_id:
+			raise ValueError('OpenCode session does not establish this parent/child relationship')
+		t_busy, t_idle = (c_sess.get('time_busy'), c_sess.get('time_idle'))
+		if c_sess.get('idle_outcome') not in (None, 'succeeded') or (None is not t_busy and (None is t_idle or t_idle < t_busy)):
+			raise ValueError('OpenCode reviewer session is still running or ended unsuccessfully')
+		if not c_msgs or 'idle' != c_msgs[-1].get('type') or 'succeeded' != str((c_msgs[-1].get('data') or {}).get('outcome') or '').strip().lower():
+			raise ValueError('OpenCode reviewer has no succeeded trailing idle completion record')
+		final_seq, final_text = self.__extract_final_assistant(c_msgs, c_parts)
+		if None is final_seq or not final_text.strip():
+			raise ValueError('OpenCode reviewer has no completed final native turn')
+		return (final_seq, final_text)
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.run()`
+	# @used-by :meth:`ReviewProver.run()`
+	@staticmethod
+	def canonical_trace_bytes(session: dict[str, Any], messages: list[dict[str, Any]], parts: dict[str, list[dict[str, Any]]]) -> bytes:
+		imm_sess = {k: session.get(k) for k in _IMMUTABLE_SESSION_KEYS}
+		return (json.dumps({'messages': messages, 'parts': parts, 'session': imm_sess}, ensure_ascii=False, sort_keys=True) + '\n').encode('utf-8')
+	# @used-by :func:`agent_tools.platforms.opencode.native_review_proof()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
+	def run(self) -> dict[str, Any]:
+		paths = dfh_oc_paths(self.__backend, instance=self.__instance, conversation_id=self.__reviewer_id or self.__parent_id, settings_fn=self.__ops.get('settings'))
+		db_path = Path(paths['db_path']).resolve()
+		p_sess, p_msgs, p_parts = dfh_oc_session_messages_and_parts(db_path, self.__parent_id)
+		c_sess, c_msgs, c_parts = dfh_oc_session_messages_and_parts(db_path, self.__reviewer_id)
+		final_seq, final_text = self.__validate_child_completion(c_sess, c_msgs, c_parts)
+		spawn_seq, assignment, matched = self.__collect_parent_spawns(p_msgs, p_parts)
+		dfh_oc_require_current_binding(self.__root, self.__parent_id, backend=db_path, session=p_sess, messages=p_msgs, until=spawn_seq, role=self.__role, settings_fn=self.__ops.get('settings'))
+		resolved_inst = paths['instance'] or self.__instance
+		exec_meta = ExecutorMetadataReader(self.__root, self.__reviewer_id, role=self.__role, parent_id=self.__parent_id, backend=db_path, instance=resolved_inst, _ops=self.__ops).run()
+		if 'mismatch' == exec_meta['verification']['status']:
+			raise ValueError('Observed OpenCode reviewer model/effort differs from the native parent spawn selection')
+		rev_inputs = self.__collect_review_inputs(c_msgs, c_parts)
+		if 'ARCH' == self.__role:
+			matched.extend((str(it['package']) for it in rev_inputs if it.get('package')))
+		rows = self.__build_normalized_rows(c_msgs, c_parts)
+		raw = self.canonical_trace_bytes(c_sess, c_msgs, c_parts)
+		return dfh_build_native_review_proof(self.__root, 'opencode-ui', self.__parent_id, self.__reviewer_id, str(c_sess.get('agent') or ''), db_path, db_path, raw, final_seq, final_text, matched, rows, diff_error='Existing OpenCode proof differs; preserve both versions', extra_fields_fn=lambda: self.__build_extra_fields(db_path, assignment, rev_inputs, exec_meta, resolved_inst), write=self.__write, role=self.__role)

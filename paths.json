@@ -316,7 +316,9 @@
         },
         {
           "project": "${OPENCODE_ADDONS_ROOT}",
-          "affiliated_paths": []
+          "affiliated_paths": [
+            "${HARNESS_CODE}/scripts/agent_tools/platforms/opencode.py"
+          ]
         }
       ]
     }

@@ -226,6 +226,7 @@ def fetch(url, headers, timeout):
 # @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.__load_raw()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__collect_project_executors()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__collect_project_reviews()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__match_part_receipts()`
 # @used-by :meth:`Df.Harness.Review.AddressedReviewResolver.AddressedReviewResolver.__resolve_one()`
 # @used-by :meth:`Df.Harness.Review.ApprovalChecker.ApprovalChecker.__init__()`
 # @used-by :meth:`Df.Harness.Review.ApprovedDigestCollector.ApprovedDigestCollector.__collect_groups()`
@@ -271,6 +272,7 @@ def inside(root, relative):
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__append_executor_receipt()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__save_executor_metadata()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ExecutorMetadataReader.ExecutorMetadataReader.run()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__extract_history_and_sources()`
 # @used-by :meth:`Df.Harness.Review.ClaimMerkleHasher.ClaimMerkleHasher.compute_hash()`
 # @used-by :meth:`Df.Harness.Review.Classifier.Classifier.__resolve_claim()`
 # @used-by :meth:`Df.Harness.Review.DispositionRecorder.DispositionRecorder.record()`

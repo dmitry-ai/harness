@@ -161,6 +161,8 @@ def dfh_extract_platform_homes(plat_cfg: Any, *, platform: str='', include_disab
 # @used-by :func:`dfh_extract_platform_homes()`
 # @used-by :func:`dfh_platform_active()`
 # @used-by :func:`dfh_platform_instances()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.__allowed_db_paths()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__allowed_db_paths()`
 def dfh_extract_platform_instances(plat_cfg: Any, *, platform: str='', include_disabled: bool=False) -> dict[str, dict]:
 	out: dict[str, dict] = {}
 	if isinstance(plat_cfg, dict):

@@ -76,6 +76,7 @@ def _user_message_text(msg: dict[str, Any]) -> str:
 		meta = data.get('metadata') if isinstance(data.get('metadata'), dict) else {}
 		raw = meta.get('displayText')
 	return raw if isinstance(raw, str) else ''
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__build_event()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__scan_assistant_msg()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__scan_messages()`
 def dfh_ms_to_iso(value: Any) -> str | None:
@@ -108,6 +109,8 @@ def dfh_oc_child_sessions(db_path: Path, parent_id: str) -> list[dict[str, Any]]
 		except sqlite3.Error:
 			r = []
 	return r
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__match_spawn_part()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__match_spawn_prompt()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__extract_child_grand_ids()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__record_subagent_spawns()`
 def dfh_oc_extract_subagent_session_ids(text: str, *, exclude: str | None=None) -> list[str]:
@@ -116,6 +119,9 @@ def dfh_oc_extract_subagent_session_ids(text: str, *, exclude: str | None=None) 
 	else:
 		r = list(dict.fromkeys((sid for sid in _OC_SESSION_ID_FIND_RE.findall(text) if sid != exclude)))
 	return r
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__extract_history_and_sources()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__parent_model_before()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_primary_requested()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__scan_assistant_msg()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__start_turn()`
 def dfh_oc_format_model(raw_model: Any) -> tuple[str | None, str | None]:
@@ -132,6 +138,10 @@ def dfh_oc_native_requests(root, conversation_id: str, *, backend=None, instance
 	session, messages, _ = dfh_oc_session_messages_and_parts(db_path, conversation_id)
 	selected, _, _ = dfh_oc_request_scope(root, session, messages)
 	return dfh_current_turn_requests(selected, conversation_id, 'opencode-ui', 'Native OpenCode requests do not identify this project; open the session in the exact project directory or pass its /upwork-init URL', id_fmt='opencode:{cid}:{idx}', extra={'native_db_path': str(db_path)})
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__match_spawn_part()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__extract_part_receipts()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__match_spawn_prompt()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__build_event()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__record_tool_part()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__visit_one_subagent_part()`
 def dfh_oc_part_output_text(part_data: dict[str, Any]) -> str:
@@ -146,6 +156,10 @@ def dfh_oc_part_output_text(part_data: dict[str, Any]) -> str:
 	return dfh_oc_append_exit_code('\n'.join(chunks), state.get('metadata'))
 # @used-by :func:`dfh_oc_native_requests()`
 # @used-by :func:`dfh_oc_require_current_binding()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.run()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.run()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TitleSyncer.TitleSyncer.__sync_live()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.run()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__init__()`
 def dfh_oc_paths(backend=None, *, instance=None, conversation_id=None, settings_fn=None) -> dict[str, Any]:
 	load_cfg = settings_fn if None is not settings_fn else (lambda: SettingsLoader().run())
@@ -160,6 +174,7 @@ def dfh_oc_request_scope(root, session: dict[str, Any], messages: list[dict[str,
 	inputs = [(int(m.get('seq') or 0), txt) for m in messages if 'user' == m.get('type') and (None is until or int(m.get('seq') or 0) <= until) for txt in (_user_message_text(m),) if txt.strip()]
 	return dfh_scoped_inputs(root, job_id, inputs, roots, until=until)
 # @used-by :func:`agent_tools.platforms.opencode.require_current_binding()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.run()`
 def dfh_oc_require_current_binding(root, conversation_id: str, *, backend=None, instance=None, session=None, messages=None, until=None, role: str='AA', settings_fn=None):
 	if None is not session and None is not messages:
 		sess_val, msgs_val = (session, messages)
@@ -172,6 +187,10 @@ def dfh_oc_require_current_binding(root, conversation_id: str, *, backend=None, 
 	return dfh_require_turn_binding(selected, active, binding, f'Native OpenCode session is currently bound to another project or no exact project root ({diag})')
 # @used-by :func:`dfh_oc_native_requests()`
 # @used-by :func:`dfh_oc_require_current_binding()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.run()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.run()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.run()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__load_context()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__resolve_subagent_child()`
 def dfh_oc_session_messages_and_parts(db_path: Path, session_id: str) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
