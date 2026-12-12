@@ -14,6 +14,7 @@ class VerificationSpecResolver:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_verification_spec_resolver_expand_and_node_auto()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
+	# @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_repo_verification_runs_the_multi_account_node_suite()`
 	def __init__(self, main_repo: Path, wt_path: Path | None=None, *, slug: str | None=None) -> None:
 		self.__main_repo = main_repo
 		self.__wt_path = wt_path
@@ -70,6 +71,7 @@ class VerificationSpecResolver:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_verification_spec_resolver_expand_and_node_auto()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
+	# @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_repo_verification_runs_the_multi_account_node_suite()`
 	def resolve(self) -> dict[str, Any] | None:
 		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 		reg = load_registry()

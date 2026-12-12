@@ -957,28 +957,28 @@ class PathRegistryTests(TemporaryCase):
 		ag_root = Path(pr.var_value('ANTIGRAVITY_ADDONS_ROOT')).resolve()
 		cg_root = Path(pr.var_value('CHATGPT_ADDONS_ROOT')).resolve()
 		h_code = Path(pr.var_value('HARNESS_CODE')).resolve()
+		# 2026-12-12 "Add OpenCode add-ons entries to paths.json with a registry test": https://github.com/dmitry-ai/harness/issues/680
+		oc_root = Path(pr.var_value('OPENCODE_ADDONS_ROOT')).resolve()
 		pp_ag = pr.project_paths(ag_root)
 		pp_cg = pr.project_paths(cg_root)
-		self.assertEqual(pp_ag.similar_projects, (cg_root,))
-		self.assertEqual(pp_cg.similar_projects, (ag_root,))
+		self.assertEqual(set(pp_ag.similar_projects), {cg_root, oc_root})
+		self.assertEqual(set(pp_cg.similar_projects), {ag_root, oc_root})
 		self.assertTrue(pp_ag.to_dict()['similar_projects_exist'][cg_root.as_posix()])
 		self.assertTrue(pp_cg.to_dict()['similar_projects_exist'][ag_root.as_posix()])
-		# Antigravity/Addons file triggers ChatGPT/Desktop/Addons peer parity
+		# Antigravity/Addons file triggers ChatGPT/Desktop/Addons and OpenCode/Addons peer parity
 		t1 = pr.evaluate_similar_project_touches([ag_root / '\u2c0f/\u227b/\u2655/\u26ef/Folders/folders-client.js'])
-		self.assertEqual(len(t1), 1)
-		self.assertEqual(t1[0]['peer_root'], cg_root)
-		self.assertFalse(t1[0]['peer_touched'])
-		self.assertEqual(t1[0]['group_id'], 'desktop-agent-addons')
-		# Affiliated Antigravity file inside AI/harness triggers ChatGPT/Desktop/Addons parity
+		self.assertEqual({item['peer_root'] for item in t1}, {cg_root, oc_root})
+		self.assertFalse(any((item['peer_touched'] for item in t1)))
+		self.assertEqual({item['group_id'] for item in t1}, {'desktop-agent-addons'})
+		# Affiliated Antigravity file inside AI/harness triggers ChatGPT/Desktop/Addons and OpenCode/Addons parity
 		t2 = pr.evaluate_similar_project_touches([h_code / 'scripts/agent_tools/platforms/antigravity.py'])
-		self.assertEqual(len(t2), 1)
-		self.assertEqual(t2[0]['peer_root'], cg_root)
-		self.assertFalse(t2[0]['peer_touched'])
-		# Symmetric touch: both antigravity.py and codex.py (or ChatGPT/Desktop/Addons file) -> peer_touched=True
+		self.assertEqual({item['peer_root'] for item in t2}, {cg_root, oc_root})
+		self.assertFalse(any((item['peer_touched'] for item in t2)))
+		# Symmetric touch: both antigravity.py and codex.py (or ChatGPT/Desktop/Addons file) -> peer_touched=True for the touched members only
 		t3 = pr.evaluate_similar_project_touches([h_code / 'scripts/agent_tools/platforms/antigravity.py', h_code / 'scripts/agent_tools/platforms/codex.py'])
-		self.assertTrue(all((item['peer_touched'] for item in t3)), t3)
+		self.assertEqual({item['peer_root']: item['peer_touched'] for item in t3}, {ag_root: True, cg_root: True, oc_root: False})
 		t4 = pr.evaluate_similar_project_touches([ag_root / '\u2c0f/\u227b/\u2655/\u26ef/Folders/folders-client.js', cg_root / 'code/Folders/renderer.js'])
-		self.assertTrue(all((item['peer_touched'] for item in t4)), t4)
+		self.assertEqual({item['peer_root']: item['peer_touched'] for item in t4}, {ag_root: True, cg_root: True, oc_root: False})
 		# Shared Harness files outside affiliated_paths do not trigger desktop-agent-addons parity
 		t_shared = pr.evaluate_similar_project_touches([h_code / 'scripts/agent_tools/research.py'])
 		self.assertEqual(t_shared, [])

@@ -769,6 +769,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_noncode_audit_false_positives`
 	# @used-by :mod:`test_observability_diagnostics`
 	# @used-by :mod:`test_open_child_deferral_gate`
+	# @used-by :mod:`test_opencode_addons_registry`
 	# @used-by :mod:`test_opener_tab_creation`
 	# @used-by :mod:`test_optimistic_worktree_land`
 	# @used-by :mod:`test_paradigm_invariants_and_contract_locks`
@@ -1002,6 +1003,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__discover_overlays()`
 	# @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__eval_overlay_peers()`
 	# @used-by :meth:`ProjectPaths.to_dict()`
+	# @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_project_is_a_symmetric_member_of_the_desktop_agent_addons_group()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_similar_projects_groups_symmetric_overlays_affiliated_paths_and_validation()`
 	@property
 	def similar_projects(self) -> tuple[Path, ...]:

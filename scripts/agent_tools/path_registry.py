@@ -48,6 +48,7 @@ def _refresh_known_overlay_links(reg: PathRegistry) -> dict[str, Path]:
 # @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__init__()`
 # @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.test_innomuebles_v2_root_discovery_relocations_and_repos()`
 # @used-by :meth:`test_ngp_paths.NgpPathsTests.test_ngp_v2_root_discovery_relocations_and_repos()`
+# @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_relocation_maps_the_former_anomaly_location_to_the_current_root()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_df_servers_relocation_and_nested_server_artifact_root()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
@@ -61,6 +62,7 @@ def canonicalize_root_dir(value: str | Path, *, registry: PathRegistry | None=No
 # @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_projects_addons_profiles_with_overrides_and_env_expansion()`
 # @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.tearDown()`
 # @used-by :meth:`test_ngp_paths.NgpPathsTests.tearDown()`
+# @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.setUp()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.tearDown()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_custom_overlay_end_to_end_context_workflow_text_diagnostics_and_completion_canonicalization()`
@@ -91,6 +93,7 @@ def discover_overlay_file(root: str | Path, *, registry: PathRegistry | None=Non
 def escape_template_literal(value: str) -> str:
 	return dfh_escape_template_literal(value)
 # @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.audit()`
+# @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_opencode_file_touch_requires_antigravity_and_chatgpt_parity()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_similar_projects_groups_symmetric_overlays_affiliated_paths_and_validation()`
 def evaluate_similar_project_touches(touched_repo_files: list[Path] | tuple[Path, ...] | set[Path], *, registry: PathRegistry | None=None) -> list[dict[str, Any]]:
 	return SimilarProjectAuditor(touched_repo_files, registry=registry).run()
@@ -132,6 +135,7 @@ def normalize_path_str(raw: str, *, preserve_trailing_slash: bool=False) -> str:
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
 # @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.test_innomuebles_v2_root_discovery_relocations_and_repos()`
 # @used-by :meth:`test_ngp_paths.NgpPathsTests.test_ngp_v2_root_discovery_relocations_and_repos()`
+# @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_project_overlay_is_discovered_from_the_registered_root()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_live_registry_and_runtime_contain_no_hardcoded_host_paths_outside_r_and_validate_five_overlays()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_similar_projects_groups_symmetric_overlays_affiliated_paths_and_validation()`
 def paths_report(project: str | Path | None=None, *, expand: str | None=None, check: bool=False, registry: PathRegistry | None=None) -> dict[str, Any]:
@@ -324,6 +328,8 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_03_response_auditor_auto_credits_verified_http_only_with_non_www_aliases()`
 # @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.test_innomuebles_v2_root_discovery_relocations_and_repos()`
 # @used-by :meth:`test_ngp_paths.NgpPathsTests.test_ngp_v2_root_discovery_relocations_and_repos()`
+# @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_project_is_a_symmetric_member_of_the_desktop_agent_addons_group()`
+# @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_project_overlay_is_discovered_from_the_registered_root()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_is_tracked_workspace_supports_registered_single_projects_and_declarative_opt_outs()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
@@ -408,6 +414,9 @@ def tool_path(name: str, *, project_root: str | Path | None=None, registry: Path
 # @used-by unused
 def tool_value(name: str, *, project_root: str | Path | None=None, registry: PathRegistry | None=None) -> Any:
 	return dfh_tool_value(name, project_root=project_root, registry=registry)
+# @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.setUp()`
+# @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_relocation_maps_the_former_anomaly_location_to_the_current_root()`
+# @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_variables_expand_to_the_opencode_project_roots()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_df_servers_relocation_and_nested_server_artifact_root()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_similar_projects_groups_symmetric_overlays_affiliated_paths_and_validation()`
 # @used-by :mod:`agent_tools.runtime`

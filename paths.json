@@ -54,6 +54,9 @@
     "CHATGPT_ADDONS_ROOT": "${AI_PRODUCTS_ROOT}/OpenAI/ChatGPT/Desktop/Addons",
     "CHATGPT_ADDONS_CODE": "${CHATGPT_ADDONS_ROOT}/code",
     "CHATGPT_ADDONS_META": "${CHATGPT_ADDONS_ROOT}/_",
+    "OPENCODE_ADDONS_ROOT": "${AI_PRODUCTS_ROOT}/OpenCode/Addons",
+    "OPENCODE_ADDONS_CODE": "${OPENCODE_ADDONS_ROOT}/${ARTIFACTS_DIR_NAME}/${ARTIFACTS_OUT_DIR_NAME}/${DELIVERABLES_DIR_NAME}/${SOFTWARE_DIR_NAME}",
+    "OPENCODE_ADDONS_META": "${OPENCODE_ADDONS_ROOT}",
     "SHELL_HOME": "${TOOLS_ROOT}/shell/home",
     "SSH_DIR": "${SHELL_HOME}/.ssh",
     "CYGWIN_ROOT": "${TOOLS_ROOT}/cygwin",
@@ -172,6 +175,8 @@
     "${AI_PRODUCTS_ROOT}/Google/Antigravity/Addons": "${ANTIGRAVITY_ADDONS_ROOT}",
     "${ANTIGRAVITY_ADDONS_ROOT}/${META_DIR_NAME}": "${ANTIGRAVITY_ADDONS_ROOT}",
     "${ANTIGRAVITY_ADDONS_ROOT}/code": "${ANTIGRAVITY_ADDONS_ROOT}",
+    "${AI_PRODUCTS_ROOT}/Anomaly/OpenCode/Addons": "${OPENCODE_ADDONS_ROOT}",
+    "${AI_PRODUCTS_ROOT}/OpenCode/Addons": "${OPENCODE_ADDONS_ROOT}",
     "${UPWORK_DAILY_ROOT}/2026/10/26/1 - smokeday.com": "${DF_CLIENTS}smokeday.com",
     "${DF_CLIENTS}smokeday.com/m/2026-10-26": "${DF_CLIENTS}smokeday.com",
     "${DF_CLIENTS}smokeday.com/m/2026-10-26/code": "${DF_CLIENTS}smokeday.com",
@@ -256,6 +261,7 @@
       "${HARNESS_ROOT}",
       "${ANTIGRAVITY_ADDONS_ROOT}",
       "${CHATGPT_ADDONS_ROOT}",
+      "${OPENCODE_ADDONS_ROOT}",
       "${DF_CLIENTS}smokeday.com",
       "${DF_CLIENTS}innomuebles.com",
       "${DF_CLIENTS}nationalglasspartitions.co.uk",
@@ -283,6 +289,10 @@
           "affiliated_paths": [
             "${HARNESS_CODE}/scripts/agent_tools/platforms/codex.py"
           ]
+        },
+        {
+          "project": "${OPENCODE_ADDONS_ROOT}",
+          "affiliated_paths": []
         }
       ]
     }
@@ -466,6 +476,18 @@
     }
   },
   "repo_verification": {
+    "dmitry-ai/opencode-addons": {
+      "test_cwd": "Multi-Account",
+      "test_command": [
+        "${NODE_EXE}",
+        "--test",
+        "--test-force-exit",
+        "--test-timeout=30000",
+        "*.test.js"
+      ],
+      "watch_host_files": [],
+      "timeout_seconds": 180
+    },
     "dmitry-ai/antigravity-addons": {
       "test_cwd": "Upgrade",
       "test_command": [
