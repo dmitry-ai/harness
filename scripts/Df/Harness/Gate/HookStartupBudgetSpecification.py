@@ -22,6 +22,7 @@ class HookStartupBudgetSpecification:
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops._evaluate_hook_spec_report()`
 	# @used-by :meth:`HookStartupBudgetSpecification.is_importtime_satisfied()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_02_startup_budget_spec_importtime_parser_and_hook_budgets()`
+	# @used-by :meth:`test_opencode_pre_invocation_fast_exit.OpenCodePreInvocationFastExitTests.test_04_subprocess_importtime_stays_within_stdlib_budget_for_opencode()`
 	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_02_multi_instance_terminate_fast_path_and_startup_budget()`
 	@classmethod
 	def evaluate_importtime(cls, hook_name: str, imported_modules: Collection[str]) -> list[str]:
@@ -49,6 +50,7 @@ class HookStartupBudgetSpecification:
 	def is_target(cls, rel_path: str) -> bool:
 		return dfh_is_hook_budget_target(rel_path)
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_02_startup_budget_spec_importtime_parser_and_hook_budgets()`
+	# @used-by :meth:`test_opencode_pre_invocation_fast_exit.OpenCodePreInvocationFastExitTests.test_04_subprocess_importtime_stays_within_stdlib_budget_for_opencode()`
 	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_02_multi_instance_terminate_fast_path_and_startup_budget()`
 	@staticmethod
 	def parse_importtime(stderr_text: str) -> tuple[str, ...]:

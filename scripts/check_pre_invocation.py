@@ -35,6 +35,7 @@ def _binding_violation_message(exc: ValueError, canon_root: Path, conversation_i
 # @used-by :func:`_scratch_answer_path()`
 # @used-by :func:`_summary_primary_status()`
 # @used-by :func:`_terminate_error()`
+# @used-by :func:`_try_fast_exit()`
 # @used-by :func:`_turn_step_already_covered()`
 # @used-by :func:`_turns_dir()`
 # @used-by :func:`evaluate_pre_invocation_payload()`
@@ -61,6 +62,7 @@ def _fast_backend(t_path_raw: str, backend_override: Path | None) -> Path | None
 # @used-by :func:`_fast_handoff_target()`
 # @used-by :func:`_fast_primary_covered()`
 # @used-by :func:`_fast_write_child_context()`
+# @used-by :func:`_try_fast_exit()`
 def _fast_default_turns_dir(root: Path) -> Path | None:
 	t_dir = root / '\ua616/data/turns'
 	r: Path | None = None
@@ -81,6 +83,7 @@ def _fast_file_sig(path: Path | None) -> list[int] | None:
 	return r
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_sync_primary_pointer()`
+# @used-by :func:`_try_fast_exit()`
 def _fast_handoff_target(t_dir: Path, h_path: Path | None, tk: str) -> tuple[bool, Path | None, dict | None, list[int] | None]:
 	skip, h_dir, t_st, sig_p = (False, None, None, None if None is not h_path else (t_dir / f'{tk}.json'))
 	cand_dir = _fast_default_turns_dir(h_path) if None is not h_path else None
@@ -97,6 +100,7 @@ def _fast_handoff_target(t_dir: Path, h_path: Path | None, tk: str) -> tuple[boo
 			h_dir, sig_p = (cand_dir, h_file)
 	return (skip, h_dir, t_st, _fast_file_sig(sig_p))
 # @used-by :func:`_fast_turn_covered()`
+# @used-by :func:`_try_fast_exit()`
 def _fast_has_handoff(t_dir: Path, cid: str) -> bool:
 	cid_b = cid.encode('ascii')
 	r = False
@@ -223,6 +227,7 @@ def _fast_turn_covered(t_dir: Path, backend: Path, cid: str, step: int) -> dict 
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_sync_primary_pointer()`
 # @used-by :func:`_fast_write_child_context()`
+# @used-by :func:`_try_fast_exit()`
 def _fast_write_active_context(t_dir: Path, cid: str, data: dict) -> None:
 	target = t_dir / f'{cid}-active-context.json'
 	if not _fast_is_link(target):
@@ -310,12 +315,6 @@ def _terminate_error(message: str) -> dict:
 	_ensure_scripts_on_path()
 	from Df.Harness.lib.hook_pre_invocation_ops import dfh_terminate_error
 	return dfh_terminate_error(message)
-# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
-# @used-by :func:`_try_fast_exit()`
-def _fast_is_opencode(payload: dict) -> bool:
-	plat = str(payload.get('platform') or '').strip().lower()
-	raw_cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip()
-	return 'opencode' == plat or (raw_cid.startswith('ses_') and bool(str(payload.get('dbPath') or '').strip()) and (not str(payload.get('transcriptPath') or '').strip()))
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
 # @used-by :func:`_try_fast_exit()`
@@ -348,12 +347,17 @@ def _fast_ag_exit(payload: dict, backend_override: Path | None) -> dict | None:
 # @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_pre_invocation_fast_exit_skips_heavy_imports_and_preserves_handoff()`
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_02_pre_invocation_gate_opencode_turn_begin_pointer_and_dedup()`
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_05_opencode_handoff_routing_and_pre_tool_use_no_typeerror()`
+# @used-by :meth:`test_opencode_pre_invocation_fast_exit.OpenCodePreInvocationFastExitTests.test_01_fast_exit_covers_primary_and_child_without_heavy_imports()`
+# @used-by :meth:`test_opencode_pre_invocation_fast_exit.OpenCodePreInvocationFastExitTests.test_02_fast_exit_covers_handoff_and_never_resurrects_delivered()`
+# @used-by :meth:`test_opencode_pre_invocation_fast_exit.OpenCodePreInvocationFastExitTests.test_03_fast_exit_fails_closed_on_abandoned_uncovered_corrupt_and_overlay()`
 def _try_fast_exit(payload: dict, *, backend_override: Path | None=None) -> dict | None:
 	if not isinstance(payload, dict):
 		r: dict | None = {}
-	elif _fast_is_opencode(payload):
-		raw_cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip()
-		r = None if raw_cid.startswith('ses_') and None is not _fast_resolve_root(payload) else {}
+	elif 'opencode' == str(payload.get('platform') or '').strip().lower() or (str(payload.get('conversationId') or payload.get('sessionId') or '').strip().startswith('ses_') and bool(str(payload.get('dbPath') or '').strip()) and (not str(payload.get('transcriptPath') or '').strip())):
+		# 2026-12-13 "Add stdlib OpenCode fast-exit to PreInvocation hook": https://github.com/dmitry-ai/harness/issues/697
+		_ensure_scripts_on_path()
+		import pre_invocation_oc_fast
+		r = pre_invocation_oc_fast.try_fast_exit(payload, backend_override, {'default_turns_dir': _fast_default_turns_dir, 'handoff_target': _fast_handoff_target, 'has_handoff': _fast_has_handoff, 'resolve_root': _fast_resolve_root, 'write_ctx': _fast_write_active_context})
 	else:
 		r = _fast_ag_exit(payload, backend_override)
 	return r
@@ -381,6 +385,7 @@ def _turns_dir(canon_root: Path) -> Path:
 # @used-by :meth:`test_nested_workspace_tracking.NestedWorkspaceTrackingTests.test_02_pre_invocation_e2e_initializes_empty_nested_project_without_ancestor_writes()`
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_02_pre_invocation_gate_opencode_turn_begin_pointer_and_dedup()`
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_05_opencode_handoff_routing_and_pre_tool_use_no_typeerror()`
+# @used-by :meth:`test_opencode_pre_invocation_fast_exit.OpenCodePreInvocationFastExitTests.test_01_fast_exit_covers_primary_and_child_without_heavy_imports()`
 # @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.test_cli_ratchet_ok_and_tdd_check_commands()`
 # @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_begin_result_and_pre_invocation_emit_conversation_id_and_runnable_command()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_antigravity_journal_conversation_auto_titling_and_comma_append()`
