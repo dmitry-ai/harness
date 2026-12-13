@@ -1,5 +1,9 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from Df.Core.lib.fs import df_path_posix
 from Df.Core.lib.git import df_git_root
@@ -50,6 +54,10 @@ class CodeClassifier:
 		'conftest.py', 'helpers.py', 'test_helpers.py', 'testutils.py', 'test_utils.py', 'fixtures.py',
 		'testworkspace.cs', 'windowlifecyclehost.cs', 'runhidden.vbs', 'assertions.java', 'assertions.hpp',
 	})
+	# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+	__SCOPED_PROJ_REPOS: ContextVar[dict[str, list[Path]] | None] = ContextVar('df_code_classifier_proj_repos', default=None)
+	__SCOPED_SCOPE_CACHE: ContextVar[dict[str, Path] | None] = ContextVar('df_code_classifier_scope_cache', default=None)
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._cached_shell_writes()`
 	# @used-by :func:`agent_tools.tdd.classifier.classify_code_path()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.shell_write_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_pre_write()`
@@ -59,6 +67,7 @@ class CodeClassifier:
 	def __init__(self, path: str | Path, *, content: str | None=None) -> None:
 		self.__path = path
 		self.__content = content
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._cached_shell_writes()`
 	# @used-by :func:`agent_tools.tdd.classifier.classify_code_path()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.shell_write_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_pre_write()`
@@ -81,7 +90,7 @@ class CodeClassifier:
 				if cap <= r:
 					break
 		return r
-	# @used-by :meth:`CodeClassifier.resolve_code_scope()`
+	# @used-by :meth:`CodeClassifier.__resolve_code_scope_uncached()`
 	@staticmethod
 	def __find_marker_ancestor(start_dir: Path) -> Path | None:
 		r = None
@@ -100,19 +109,48 @@ class CodeClassifier:
 			except OSError:
 				pass
 		return r
+	# @used-by :meth:`CodeClassifier.__resolve_deleted_worktree_scope()`
+	@classmethod
+	def __deleted_worktree_repos(cls, proj_root: Path) -> list[Path]:
+		# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+		cache = cls.__SCOPED_PROJ_REPOS.get()
+		key = str(proj_root)
+		if None is not cache and key in cache:
+			r = cache[key]
+		else:
+			from agent_tools.path_registry import project_paths
+			cands = [cr.resolve() for cr in (*project_paths(proj_root).code_repos, proj_root / '\u2c0f/\u227b/\u2655/\u26ef', proj_root / 'code') if (cr / '.git').exists()]
+			uniq = list(dict.fromkeys(cands))
+			r = uniq if uniq else ([proj_root] if (proj_root / '.git').exists() else [])
+			if None is not cache:
+				cache[key] = r
+		return r
 	# @used-by :meth:`CodeClassifier.resolve_code_scope()`
 	@staticmethod
+	def __resolve_code_scope_uncached(path: str | Path) -> Path:
+		raw = normalize_host_path(path)
+		try:
+			p = raw.resolve()
+		except OSError:
+			p = raw
+		start_dir = p if p.is_dir() else p.parent
+		git_anc = df_git_root(start_dir)
+		deleted_wt = '/data/worktrees/' in CodeClassifier.norm_posix(p).lower() and (not p.exists()) and (None is git_anc or '/data/worktrees/' not in CodeClassifier.norm_posix(git_anc).lower())
+		r = CodeClassifier.__resolve_deleted_worktree_scope(p) if deleted_wt else git_anc
+		if None is r:
+			r = CodeClassifier.__find_marker_ancestor(start_dir)
+		if None is r:
+			r = start_dir.parent if start_dir.name.lower() in CodeClassifier.SCOPE_SUBDIR_SEGMENTS and start_dir.parent != start_dir else start_dir
+		return r
+	# @used-by :meth:`CodeClassifier.__resolve_code_scope_uncached()`
+	@staticmethod
 	def __resolve_deleted_worktree_scope(p: Path) -> Path | None:
-		from agent_tools.path_registry import project_paths
 		parts, r = (p.parts, None)
 		for idx in range(len(parts) - 3):
 			if ('\ua616', 'data', 'worktrees') == parts[idx:idx + 3] and idx + 4 < len(parts):
 				proj_root = Path(*parts[:idx]).resolve()
 				rel = Path(*parts[idx + 4:]).as_posix()
-				cands = [cr.resolve() for cr in (*project_paths(proj_root).code_repos, proj_root / '\u2c0f/\u227b/\u2655/\u26ef', proj_root / 'code') if (cr / '.git').exists()]
-				uniq = list(dict.fromkeys(cands))
-				if not uniq and (proj_root / '.git').exists():
-					uniq = [proj_root]
+				uniq = CodeClassifier.__deleted_worktree_repos(proj_root)
 				r = next((cr for cr in uniq if (cr / rel).exists()), uniq[0] if 1 == len(uniq) else None)
 				break
 		return r
@@ -194,7 +232,7 @@ class CodeClassifier:
 			r = any((seg in CodeClassifier.TEST_DIR_SEGMENTS for seg in dir_parts_low)) or bool(CodeClassifier.TEST_FILENAME_RE.match(stem)) or bool(CodeClassifier.TEST_CAMEL_SUFFIX_RE.match(stem)) or p.name.lower() in CodeClassifier.TEST_HELPER_FILENAMES
 		return r
 	# @used-by :func:`agent_tools.tdd.classifier._norm_posix()`
-	# @used-by :meth:`CodeClassifier.resolve_code_scope()`
+	# @used-by :meth:`CodeClassifier.__resolve_code_scope_uncached()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.command_matches_scope()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.match_target()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_classifier_command_inspector_and_lexers()`
@@ -211,19 +249,31 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.canonical_scope_path()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.resolve_command_scope_key()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_diff_contract_executability_and_coverage_end_to_end()`
+	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_04_code_classifier_scoped_scope_cache_deduplicates_deleted_worktree_resolution()`
 	@staticmethod
 	def resolve_code_scope(path: str | Path) -> Path:
-		raw = normalize_host_path(path)
-		try:
-			p = raw.resolve()
-		except OSError:
-			p = raw
-		start_dir = p if p.is_dir() else p.parent
-		git_anc = df_git_root(start_dir)
-		deleted_wt = '/data/worktrees/' in CodeClassifier.norm_posix(p).lower() and (not p.exists()) and (None is git_anc or '/data/worktrees/' not in CodeClassifier.norm_posix(git_anc).lower())
-		r = CodeClassifier.__resolve_deleted_worktree_scope(p) if deleted_wt else git_anc
-		if None is r:
-			r = CodeClassifier.__find_marker_ancestor(start_dir)
-		if None is r:
-			r = start_dir.parent if start_dir.name.lower() in CodeClassifier.SCOPE_SUBDIR_SEGMENTS and start_dir.parent != start_dir else start_dir
+		# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+		cache = CodeClassifier.__SCOPED_SCOPE_CACHE.get()
+		ckey = str(path)
+		if None is not cache and ckey in cache:
+			r = cache[ckey]
+		else:
+			r = CodeClassifier.__resolve_code_scope_uncached(path)
+			if None is not cache:
+				cache[ckey] = r
 		return r
+	# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_extract_tdd_events()`
+	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_04_code_classifier_scoped_scope_cache_deduplicates_deleted_worktree_resolution()`
+	@classmethod
+	@contextmanager
+	def scoped_scope_cache(cls) -> Iterator[None]:
+		s_tok = cls.__SCOPED_SCOPE_CACHE.set({}) if None is cls.__SCOPED_SCOPE_CACHE.get() else None
+		p_tok = cls.__SCOPED_PROJ_REPOS.set({}) if None is cls.__SCOPED_PROJ_REPOS.get() else None
+		try:
+			yield
+		finally:
+			if None is not p_tok:
+				cls.__SCOPED_PROJ_REPOS.reset(p_tok)
+			if None is not s_tok:
+				cls.__SCOPED_SCOPE_CACHE.reset(s_tok)

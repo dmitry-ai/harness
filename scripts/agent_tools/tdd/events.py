@@ -18,7 +18,6 @@ def _normalize_args_dict(raw_args) -> dict:
 # @used-by :mod:`agent_tools.tdd.events`
 def _unwrap_arg_value(val):
 	return EventsExtractor.unwrap_arg_value(val)
-# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_tdd_shell()`
 # @used-by :func:`Df.Harness.lib.trace_effects._record_shell_tdd()`
 # @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_missing_transcript_inheritance_and_plain_repo_commit_scope_reset()`
 # @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_parallel_deleted_worktrees_isolate_tdd_scopes_and_accept_main_full_green()`

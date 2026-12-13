@@ -1,5 +1,7 @@
 # 2026-12-07 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+from functools import lru_cache
 from Df.Harness.Command.AnchorSpan import AnchorSpan
 from Df.Harness.Command.LocalBindingResolver import LocalBindingResolver
 from Df.Harness.Command.ParsedInvocation import ParsedInvocation
@@ -72,6 +74,12 @@ class CommandParser:
 				words.append(tok)
 				i += 1
 		return (words, redirs, has_hd)
+	# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+	# @used-by :meth:`CommandParser.parse_all()`
+	@classmethod
+	@lru_cache(maxsize=512)
+	def __parse_cached(cls, command: str) -> tuple[ParsedInvocation, ...]:
+		return tuple(cls.__parse_tokens(command, LocalBindingResolver(), is_loop=False))
 	# @used-by :meth:`CommandParser.__parse_tokens()`
 	@staticmethod
 	def __parse_segment(raw_cmd: str, seg: list[ShellToken], resolver: LocalBindingResolver, *, is_loop: bool) -> ParsedInvocation | None:
@@ -84,7 +92,7 @@ class CommandParser:
 				span = AnchorSpan(seg[0].span.start, seg[-1].span.end)
 				r = CommandParser.__build_invocation(raw_cmd[span.start:span.end].strip(), span, tail, wrappers=wrappers, env_map={**resolver.env_vars, **env_over}, redirects=redirs, has_heredoc=has_hd, is_loop=is_loop)
 		return r
-	# @used-by :meth:`CommandParser.parse_all()`
+	# @used-by :meth:`CommandParser.__parse_cached()`
 	@classmethod
 	def __parse_tokens(cls, raw_cmd: str, resolver: LocalBindingResolver, *, is_loop: bool) -> list[ParsedInvocation]:
 		out: list[ParsedInvocation] = []
@@ -238,7 +246,8 @@ class CommandParser:
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_powershell_foreach_and_herestring_heredoc_isolation()`
 	@classmethod
 	def parse_all(cls, command: str) -> list[ParsedInvocation]:
-		return cls.__parse_tokens(str(command or ''), LocalBindingResolver(), is_loop=False)
+		# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+		return list(cls.__parse_cached(str(command or '')))
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.missing_failfast_flag()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.missing_timeout_guard()`
 	# @used-by :meth:`Df.Harness.Gate.RecoveryExemptionPolicy.RecoveryExemptionPolicy.is_recovery_command()`

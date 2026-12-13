@@ -113,6 +113,8 @@ class ReceiptEventAdapter:
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_issue_first_status()`
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._merge_oc_receipts()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
+	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_02_scoped_receipt_cache_reads_jsonl_once_and_invalidates_on_append()`
+	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_06_f2_receipt_cache_invalidates_when_backup_file_changes()`
 	@staticmethod
 	def load_issue_receipts(*, target_path: Path | None=None, turns_dir: Path | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None) -> list[dict[str, Any]]:
 		if not (conversation_id or actor_conversation_id or turn_key):
@@ -123,14 +125,15 @@ class ReceiptEventAdapter:
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_tdd_status()`
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._merge_oc_receipts()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__merge_receipts()`
+	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_02_scoped_receipt_cache_reads_jsonl_once_and_invalidates_on_append()`
 	@classmethod
 	def load_tdd_receipts(cls, *, target_path: Path | None=None, turns_dir: Path | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None) -> list[dict[str, Any]]:
 		if not (conversation_id or actor_conversation_id or turn_key):
 			r: list[dict[str, Any]] = []
 		else:
-			tests = ExecutionReceiptRepository.query(turns_dir=turns_dir, target_path=target_path, kind='test_run', conversation_id=conversation_id, actor_conversation_id=actor_conversation_id, turn_key=turn_key, start_ts=start_ts, end_ts=end_ts)
-			lands = ExecutionReceiptRepository.query(turns_dir=turns_dir, target_path=target_path, kind='worktree_land', conversation_id=conversation_id, actor_conversation_id=actor_conversation_id, turn_key=turn_key, start_ts=start_ts, end_ts=end_ts)
-			r = cls.__dedup_tdd_receipts(tests + lands)
+			# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+			rows = ExecutionReceiptRepository.query(turns_dir=turns_dir, target_path=target_path, kinds=('test_run', 'worktree_land'), conversation_id=conversation_id, actor_conversation_id=actor_conversation_id, turn_key=turn_key, start_ts=start_ts, end_ts=end_ts)
+			r = cls.__dedup_tdd_receipts(rows)
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_issue_first_status()`
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._merge_oc_receipts()`

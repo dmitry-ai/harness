@@ -4,9 +4,9 @@ from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Command.ShellToken import ShellToken
 # 2026-12-07 "Implement Df.Harness.Command dialect shell lexer and CPython CLI parser": https://github.com/dmitry-ai/harness/issues/564
 class LocalBindingResolver:
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_cached()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.expand_local_vars()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.extract_local_bindings()`
-	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.parse_all()`
 	def __init__(self) -> None:
 		self.local_vars: dict[str, str] = {}
 		self.env_vars: dict[str, str] = {}

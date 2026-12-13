@@ -40,6 +40,7 @@ class OutcomeParser:
 	__REBASE_CONFLICT_RE = re.compile(r'(?im)^(?:CONFLICT\s*\(|error:\s*could not apply\b|Merge conflict in\b)|(?i:Resolve all conflicts manually|fix conflicts and then run "git rebase --continue")')
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 	__TRUNC_LAND_FAIL_RE = re.compile(r'(?i)(?:"valid"\s*:\s*false\b[\s\S]*"(?:landed|stage)"|"(?:landed|stage)"[\s\S]*"valid"\s*:\s*false\b)')
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :func:`agent_tools.tdd.outcomes.parse_command_outcome()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__record_bg_task_completion()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
@@ -51,6 +52,7 @@ class OutcomeParser:
 		self.__task_log_paths = task_log_paths
 		self.__first_fn = first_fn
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :func:`agent_tools.tdd.outcomes.parse_command_outcome()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__record_bg_task_completion()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`

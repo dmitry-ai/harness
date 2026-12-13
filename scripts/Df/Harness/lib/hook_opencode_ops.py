@@ -101,9 +101,10 @@ def _scan_stop_messages(conn: sqlite3.Connection, real_id: str, last_user: int) 
 			if _is_final_stop_assistant(mdata, has_tool, has_bg) and txt.strip():
 				last_text, post_sub_text = (txt, txt)
 	return (rows, segment, last_text, post_sub_text)
-# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._resolve_oc_session_and_db()`
 # @used-by :func:`dfh_resolve_opencode_hook_db()`
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.__resolve_opencode_context()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.PreToolSnapshotCache.PreToolSnapshotCache.load()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.PreToolSnapshotCache.PreToolSnapshotCache.load_session_meta()`
 def dfh_extract_opencode_session_id(payload: Mapping[str, Any]) -> str:
 	raw = str(payload.get('conversationId') or payload.get('sessionId') or '').strip()
 	return raw if OPENCODE_SESSION_RE.fullmatch(raw) else ''
@@ -171,8 +172,9 @@ def dfh_oc_session_primary_status(db_path: Path | None, session_id: str) -> tupl
 		except (OSError, sqlite3.Error):
 			r = ('unavailable', '')
 	return r
-# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._resolve_oc_session_and_db()`
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.__resolve_opencode_context()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.PreToolSnapshotCache.PreToolSnapshotCache.load()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.PreToolSnapshotCache.PreToolSnapshotCache.load_session_meta()`
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_06_stop_gate_lingering_job_finish_parity_and_instance_fallback()`
 def dfh_resolve_opencode_hook_db(payload: Mapping[str, Any], *, backend_override: Path | None=None, settings_fn: Any=None) -> tuple[Path | None, Path | None]:
 	r: tuple[Path | None, Path | None] = (None, None)

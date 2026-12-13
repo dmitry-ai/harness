@@ -46,7 +46,10 @@ class RAM:
 	# @used-by :func:`Df.Harness.lib.runtime_cache.dfh_skip_shell_violations()`
 	# @used-by :func:`Df.Harness.lib.runtime_context.dfh_using()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.scoped_turn_context()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.PreToolSnapshotCache.PreToolSnapshotCache.scoped_cache()`
+	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.scoped_read_cache()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.suppress_context()`
+	# @used-by :meth:`Df.Harness.Tdd.CodeClassifier.CodeClassifier.scoped_scope_cache()`
 	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cache_dfc_dfcf_and_ram()`
 	def reset(self) -> None:
 		self.__data = {}
@@ -60,7 +63,10 @@ class RAM:
 	# @used-by :func:`Df.Harness.lib.runtime_cache.dfh_skip_shell_violations()`
 	# @used-by :func:`Df.Harness.lib.runtime_context.dfh_using()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.scoped_turn_context()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.PreToolSnapshotCache.PreToolSnapshotCache.scoped_cache()`
+	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.scoped_read_cache()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.suppress_context()`
+	# @used-by :meth:`Df.Harness.Tdd.CodeClassifier.CodeClassifier.scoped_scope_cache()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__stop_siblings()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__run_unittest_suite()`
 	# @used-by :meth:`test_context_and_storage_determinism.ContextAndStorageDeterminismTests.test_locked_create_on_held_zero_byte_lock_waits_without_permission_error()`

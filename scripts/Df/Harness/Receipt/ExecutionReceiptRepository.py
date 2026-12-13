@@ -1,6 +1,6 @@
 # 2026-12-07 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
@@ -13,6 +13,8 @@ import sys
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 class ExecutionReceiptRepository:
 	RECEIPT_FILENAME = 'execution-receipts.jsonl'
+	# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+	__SCOPED_READ_CACHE: ContextVar[dict[str, tuple[tuple[tuple[int, int] | None, tuple[int, int] | None], list[dict[str, Any]]]] | None] = ContextVar('df_harness_execution_receipt_read_cache', default=None)
 	__SUPPRESS: ContextVar[bool] = ContextVar('df_harness_execution_receipt_suppress', default=False)
 	# @used-by :meth:`ExecutionReceiptRepository.record_issue_action()`
 	@staticmethod
@@ -58,8 +60,9 @@ class ExecutionReceiptRepository:
 		return r
 	# @used-by :meth:`ExecutionReceiptRepository.query()`
 	@staticmethod
-	def __matches_filters(rec: dict[str, Any], kind: str | None, cid: str | None, actor_cid: str | None, turn_key: str | None, start_ts: float | None, end_ts: float | None) -> bool:
-		r = (None is kind or kind == rec.get('kind')) and ExecutionReceiptRepository.__matches_cid(rec, cid, actor_cid)
+	def __matches_filters(rec: dict[str, Any], kind: str | None, kinds: frozenset[str] | None, cid: str | None, actor_cid: str | None, turn_key: str | None, start_ts: float | None, end_ts: float | None) -> bool:
+		kind_ok = (None is kind or kind == rec.get('kind')) and (None is kinds or rec.get('kind') in kinds)
+		r = kind_ok and ExecutionReceiptRepository.__matches_cid(rec, cid, actor_cid)
 		if r and None is not turn_key:
 			rec_tk = str(rec.get('turn_key') or '').strip().lower()
 			if rec_tk and rec_tk != turn_key:
@@ -67,6 +70,33 @@ class ExecutionReceiptRepository:
 		if r and (None is not start_ts or None is not end_ts):
 			rec_ts = ExecutionReceiptRepository.parse_iso_ts(rec.get('ts'))
 			r = None is not rec_ts and (None is start_ts or rec_ts >= start_ts) and (None is end_ts or rec_ts <= end_ts)
+		return r
+	# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+	# @used-by :meth:`ExecutionReceiptRepository.__read_records_cached()`
+	@staticmethod
+	def __file_sig(path: Path) -> tuple[int, int] | None:
+		try:
+			st = path.stat()
+			r: tuple[int, int] | None = (st.st_mtime_ns, st.st_size)
+		except OSError:
+			r = None
+		return r
+	# @used-by :meth:`ExecutionReceiptRepository.query()`
+	@classmethod
+	def __read_records_cached(cls, receipt_path: Path) -> list[dict[str, Any]]:
+		appender = AtomicJsonlAppender(receipt_path)
+		cache = cls.__SCOPED_READ_CACHE.get()
+		if None is cache:
+			r = appender.read_records()
+		else:
+			key = str(receipt_path.resolve())
+			sig = (cls.__file_sig(appender.backup_path()), cls.__file_sig(receipt_path))
+			hit = cache.get(key)
+			if None is not hit and hit[0] == sig:
+				r = hit[1]
+			else:
+				r = appender.read_records()
+				cache[key] = (sig, r)
 		return r
 	# @used-by :meth:`ExecutionReceiptRepository.__workspace_existing_turns()`
 	@staticmethod
@@ -148,17 +178,19 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_pytest_receipt_plugin_emits_receipt_and_suppresses_in_test_items()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
 	@classmethod
-	def query(cls, *, turns_dir: str | Path | None=None, target_path: str | Path | None=None, kind: str | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None, env: Mapping[str, str] | None=None) -> list[dict[str, Any]]:
+	def query(cls, *, turns_dir: str | Path | None=None, target_path: str | Path | None=None, kind: str | None=None, kinds: Collection[str] | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None, env: Mapping[str, str] | None=None) -> list[dict[str, Any]]:
 		tdir = cls.resolve_turns_dir(target_path, explicit_turns_dir=turns_dir, env=env)
 		r: list[dict[str, Any]] = []
 		if None is not tdir and tdir.is_dir():
 			cid_l = str(conversation_id).strip().lower() if conversation_id else None
 			actor_l = str(actor_conversation_id).strip().lower() if actor_conversation_id else None
 			tk_l = str(turn_key).strip().lower() if turn_key else None
+			kind_set = frozenset(kinds) if None is not kinds else None
 			s_ts = cls.parse_iso_ts(start_ts)
 			e_ts = cls.parse_iso_ts(end_ts)
-			rows = AtomicJsonlAppender(tdir / cls.RECEIPT_FILENAME).read_records()
-			r = [rec for rec in rows if cls.__matches_filters(rec, kind, cid_l, actor_l, tk_l, s_ts, e_ts)]
+			# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+			rows = cls.__read_records_cached(tdir / cls.RECEIPT_FILENAME)
+			r = [rec for rec in rows if cls.__matches_filters(rec, kind, kind_set, cid_l, actor_l, tk_l, s_ts, e_ts)]
 			r.sort(key=lambda item: str(item.get('ts') or ''))
 		return r
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
@@ -214,6 +246,19 @@ class ExecutionReceiptRepository:
 			start = Path(target_path).resolve() if None is not target_path and str(target_path).strip() else Path.cwd().resolve()
 			r = cls.__workspace_existing_turns(start)
 		return r
+	# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.run()`
+	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_02_scoped_receipt_cache_reads_jsonl_once_and_invalidates_on_append()`
+	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_06_f2_receipt_cache_invalidates_when_backup_file_changes()`
+	@classmethod
+	@contextmanager
+	def scoped_read_cache(cls) -> Iterator[None]:
+		tok = cls.__SCOPED_READ_CACHE.set({}) if None is cls.__SCOPED_READ_CACHE.get() else None
+		try:
+			yield
+		finally:
+			if None is not tok:
+				cls.__SCOPED_READ_CACHE.reset(tok)
 	# @used-by :meth:`Df.Harness.Receipt.PytestReceiptPlugin.PytestReceiptPlugin.pytest_runtest_setup()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_receipt_repository_suppression_and_no_perf_import()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`

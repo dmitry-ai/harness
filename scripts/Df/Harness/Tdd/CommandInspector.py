@@ -24,6 +24,7 @@ class CommandInspector:
 	__SIMPLE_RUNNERS = frozenset({'bats', 'ctest', 'invoke-pester'})
 	__SKIP_TARGETS = ('$', '&', '/dev/null', 'nul', 'NUL')
 	__STRIP_SUFFIXES = ('.bat', '.cmd', '.exe', '.phar')
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :func:`agent_tools.tdd.commands.classify_test_command()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.evaluate()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__scope_is_ordinary_full()`
@@ -285,6 +286,7 @@ class CommandInspector:
 			r = [pos[-1]] if 2 <= len(pos) else []
 		return r
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :func:`agent_tools.tdd.commands.classify_test_command()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.evaluate()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__scope_is_ordinary_full()`

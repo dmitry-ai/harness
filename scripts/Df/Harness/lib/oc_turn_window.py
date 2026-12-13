@@ -16,7 +16,7 @@ def dfh_oc_collect_or_empty(collector: Callable[[list, Any], tuple[list[dict[str
 		r = ([], {}, False, False)
 	return r
 # 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
-# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._load_oc_current_turn_tool_parts()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.PreToolSnapshotCache.PreToolSnapshotCache.__load_from_conn()`
 def dfh_oc_current_turn_user_rows(conn: sqlite3.Connection, session_id: str) -> list[tuple[int, Any, Any]]:
 	rows = conn.execute("SELECT seq, type, time_created, CASE WHEN type='user' THEN data END, CASE WHEN type='assistant' THEN json_extract(data, '$.finish') END FROM session_message WHERE session_id=? AND type IN ('user', 'idle', 'assistant') ORDER BY seq ASC", (session_id,)).fetchall()
 	turn: list[tuple[int, Any, Any]] = []
@@ -27,7 +27,7 @@ def dfh_oc_current_turn_user_rows(conn: sqlite3.Connection, session_id: str) -> 
 			break
 	return turn[::-1]
 # 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
-# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._load_oc_current_turn_tool_parts()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.PreToolSnapshotCache.PreToolSnapshotCache.__load_from_conn()`
 def dfh_oc_user_text(raw: Any) -> str:
 	try:
 		obj = json.loads(raw) if isinstance(raw, str) and raw.strip() else {}

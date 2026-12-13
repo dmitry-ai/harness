@@ -21,6 +21,7 @@ class RepoInitExtractor:
 	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_01_same_turn_repo_init_allows_root_scaffold_and_subsequent_parent_issue()`
 	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_02_existing_repo_with_head_and_bypass_guards()`
 	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_07_compound_init_scaffold_multiple_creates_and_source_dot()`
+	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_03_repo_init_and_tdd_shell_skip_outcome_parser_on_ordinary_commands()`
 	def __init__(self, step: int, cmd: str, outputs: Sequence[str] | str=(), *, cwd: Path | None=None, sub_step: int | None=None, subagent_id: str | None=None, require_success: bool=True) -> None:
 		self.__step = int(step)
 		self.__cmd = str(cmd or '')
@@ -188,12 +189,13 @@ class RepoInitExtractor:
 	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_01_same_turn_repo_init_allows_root_scaffold_and_subsequent_parent_issue()`
 	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_02_existing_repo_with_head_and_bypass_guards()`
 	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_07_compound_init_scaffold_multiple_creates_and_source_dot()`
+	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_03_repo_init_and_tdd_shell_skip_outcome_parser_on_ordinary_commands()`
 	def extract(self) -> list[dict[str, Any]]:
-		joined = '\n'.join(self.__outputs)
+		# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
 		r: list[dict[str, Any]] = []
-		if self.__cmd and not self.__output_failed(joined):
-			for inv in CommandParser.parse_all(self.__cmd):
-				ev = self.__extract_invocation(inv, joined)
-				if None is not ev:
-					r.append(ev)
+		if self.__cmd:
+			joined = '\n'.join(self.__outputs)
+			cands = [ev for inv in CommandParser.parse_all(self.__cmd) if None is not (ev := self.__extract_invocation(inv, joined))]
+			if cands and (not self.__output_failed(joined)):
+				r = cands
 		return r

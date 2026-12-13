@@ -245,6 +245,9 @@ class PreToolRegistry:
 			r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)
 		else:
 			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
-			with ActiveTurnPointer.scoped_turn_context():
+			# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+			from Df.Harness.Platform.OpenCode.PreToolSnapshotCache import PreToolSnapshotCache
+			from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+			with ActiveTurnPointer.scoped_turn_context(), ExecutionReceiptRepository.scoped_read_cache(), PreToolSnapshotCache.scoped_cache():
 				r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)
 		return r

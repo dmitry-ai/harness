@@ -288,6 +288,7 @@ class EventsExtractor:
 				r = normalize_host_path(raw_r).resolve() if raw_r else (Path(cwd).resolve() if cwd else None)
 				break
 		return r
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :func:`agent_tools.tdd.events._is_git_commit_command()`
 	# @used-by :meth:`EventsExtractor.build_command_event()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
@@ -307,6 +308,7 @@ class EventsExtractor:
 					r = (True, sc_repo) if None is not sc_repo else (False, None)
 		return r
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :meth:`EventsExtractor.build_command_event()`
 	@staticmethod
 	def is_git_rebase_command(cmd: str, *, cwd: Path | None=None) -> tuple[str | None, Path | None]:
