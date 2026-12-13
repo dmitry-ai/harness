@@ -74,6 +74,9 @@ def dfh_binding_violation_message(exc: ValueError, canon_root: Path, conversatio
 # @used-by :func:`check_pre_invocation._expected_turn_key()`
 # @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__derive_turn_key()`
 # @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`
+# @used-by :meth:`test_abandoned_active_turn_pointer_cleanup.AbandonedActiveTurnPointerCleanupTests.test_02_active_turn_pointer_rejects_stale_pointer_to_abandoned_turn()`
+# @used-by :meth:`test_abandoned_active_turn_pointer_cleanup.AbandonedActiveTurnPointerCleanupTests.test_03_unmocked_opencode_fallback_does_not_resurrect_abandoned_pointer()`
+# @used-by :meth:`test_abandoned_active_turn_pointer_cleanup.AbandonedActiveTurnPointerCleanupTests.test_04_unmocked_antigravity_fallback_does_not_resurrect_abandoned_pointer()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_02_pre_invocation_gate_opencode_turn_begin_pointer_and_dedup()`
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_03_stop_gate_opencode_unprepared_prepared_silent_wait_and_opt_out()`

@@ -105,7 +105,8 @@ class PreInvocationGate:
 			t_turns = dfh_journal.dfh_turns_dir(t_root, explicit_only=True)
 			t_st = dfh_resolve_active_turn_state(t_turns, cid, step) if t_turns.is_dir() else None
 			eff_tk = str((t_st or orig_st).get('key') or '').strip()
-			if eff_tk and 'delivered' != (t_st or {}).get('status'):
+			# 2026-12-13 "Clear ActiveTurnPointer on abandoned transitions and fix OpenCode adapter doc path": https://github.com/dmitry-ai/harness/issues/699
+			if eff_tk and (t_st or {}).get('status') not in ('abandoned', 'delivered'):
 				doc = PreInvocationGate.__pointer_doc(ag_ctx, t_root, t_turns if isinstance(t_st, dict) else orig_turns, eff_tk, step, handoff_target=t_root, launcher_turns=orig_turns, turn_id=str((t_st or orig_st).get('native_turn_id') or '').strip() or None)
 				ActiveTurnPointer.write(orig_turns, cid, doc)
 				if isinstance(t_st, dict) and t_turns.is_dir() and t_turns.resolve() != orig_turns.resolve():

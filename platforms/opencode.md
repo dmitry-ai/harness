@@ -15,5 +15,6 @@ Once `harness_hook_runner.py` is installed, `harness-lifecycle` automatically in
 
 For `A.A`, `A.F`, and `ARCH` subagents, use the native `subagent` tool with the configured agent name (`upwork-aa`, `af-worker`, `arch-auditor`); inherit the parent session's model and variant unless an explicit task-appropriate override is justified.  
 In `arch-auditor`, load the frozen package via `harness.py arch-review-input <project> --package <package> --reviewer "$env:OPENCODE_SESSION_ID"`, inspect files strictly read-only, and return one compact bare JSON verdict directly in the final response.  
-The OpenCode adapter reads `opencode.db` strictly in SQLite read-only URI mode (`?mode=ro`) and synchronizes conversation titles exclusively through the loopback OpenCode service HTTP API (`PATCH /session/{id}`).  
+<!-- 2026-12-13 "Clear ActiveTurnPointer on abandoned transitions and fix OpenCode adapter doc path": https://github.com/dmitry-ai/harness/issues/699 -->  
+The OpenCode adapter reads `opencode.db` strictly in SQLite read-only URI mode (`?mode=ro`) and synchronizes conversation titles exclusively through the loopback OpenCode service HTTP API (`PATCH /api/session/{id}`).  
 Before publishing the final response, write exact UTF-8-no-BOM text to `<root>/ꘖ/data/scratch/answer-<turn_key>.md` and run `harness.py answer-prepare <root> --response-file "<root>/ꘖ/data/scratch/answer-<turn_key>.md" --consume-input --conversation "$env:OPENCODE_SESSION_ID" --platform opencode` per the [unified contract](../references/turn-completion.md#answer-preparation).  

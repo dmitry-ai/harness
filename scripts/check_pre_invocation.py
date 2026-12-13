@@ -84,6 +84,7 @@ def _fast_file_sig(path: Path | None) -> list[int] | None:
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_sync_primary_pointer()`
 # @used-by :func:`_try_fast_exit()`
+# @used-by :meth:`test_abandoned_active_turn_pointer_cleanup.AbandonedActiveTurnPointerCleanupTests.test_05_handed_off_sync_skips_abandoned_target_in_gate_and_fast_exit()`
 def _fast_handoff_target(t_dir: Path, h_path: Path | None, tk: str) -> tuple[bool, Path | None, dict | None, list[int] | None]:
 	skip, h_dir, t_st, sig_p = (False, None, None, None if None is not h_path else (t_dir / f'{tk}.json'))
 	cand_dir = _fast_default_turns_dir(h_path) if None is not h_path else None
@@ -94,7 +95,8 @@ def _fast_handoff_target(t_dir: Path, h_path: Path | None, tk: str) -> tuple[boo
 			t_st = parsed if isinstance(parsed, dict) else None
 		except (OSError, ValueError):
 			t_st = None
-		if None is not t_st and 'delivered' == t_st.get('status'):
+		# 2026-12-13 "Clear ActiveTurnPointer on abandoned transitions and fix OpenCode adapter doc path": https://github.com/dmitry-ai/harness/issues/699
+		if None is not t_st and t_st.get('status') in ('abandoned', 'delivered'):
 			skip, t_st, sig_p = (True, None, None)
 		else:
 			h_dir, sig_p = (cand_dir, h_file)

@@ -281,7 +281,8 @@ def dfh_oc_fallback_turn_binding(ctx: dict[str, Any], payload: Mapping[str, Any]
 				tid = str((matched or {}).get('native_turn_id') or '').strip() or f'oc-{sid}-{eff_u}'
 				r = build_fn(canon_root, turns_dir, tk, sid, backend=backend, t_path=None, native_start_step=eff_u, handoff_target_root=h_root, launcher_turns_dir=l_turns, turn_id=tid, rows=rows)
 				r['db_path'], r['log_file'], r['platform'] = (db_p, None, 'opencode')
-				if matched_key and 'delivered' != (matched or {}).get('status'):
+				# 2026-12-13 "Clear ActiveTurnPointer on abandoned transitions and fix OpenCode adapter doc path": https://github.com/dmitry-ai/harness/issues/699
+				if matched_key and (matched or {}).get('status') not in ('abandoned', 'delivered'):
 					cache_fn(orig_turns, r)
 	return r
 # @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.resolve_pre_tool_turn_binding()`

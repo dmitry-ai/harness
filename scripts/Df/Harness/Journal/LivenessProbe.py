@@ -5,6 +5,8 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+# 2026-12-13 "Clear ActiveTurnPointer on abandoned transitions and fix OpenCode adapter doc path": https://github.com/dmitry-ai/harness/issues/699
+from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 # 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
 from Df.Harness.Journal.OpenCodeLiveness import OpenCodeLiveness
 from Df.Harness.lib.journal_records import dfh_completed_request_group_index
@@ -144,11 +146,12 @@ class LivenessProbe:
 				allowed_st = ('open', 'prepared') if reason in cls.__PREPARED_ABANDON_REASONS else ('open',)
 				# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
 				if isinstance(cur, dict) and cur.get('status') in allowed_st and dfh_platform_adapter_name(cur.get('platform')) in cls.__LIVENESS_PLATFORMS:
-					cur['status'] = 'abandoned'
-					cur['abandoned_at'] = datetime.now(timezone.utc).isoformat()
-					cur['abandoned_reason'] = reason
+					# 2026-12-13 "Clear ActiveTurnPointer on abandoned transitions and fix OpenCode adapter doc path": https://github.com/dmitry-ai/harness/issues/699
+					cur.update({'abandoned_at': datetime.now(timezone.utc).isoformat(), 'abandoned_reason': reason, 'status': 'abandoned'})
 					cur.pop('reserved_journal_steps', None)
 					dfh_replace_bytes(fp, (json.dumps(cur, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
+					if (cid := str(cur.get('conversation_id') or '').strip()):
+						ActiveTurnPointer.clear_if_turn_key(turns_dir, cid, tk)
 	# @used-by :meth:`LivenessProbe.prune_stale_open_reservations()`
 	@classmethod
 	def __mark_turns_abandoned(cls, turns_dir: Path, abandon_reasons: Mapping[str, str], read_fn: Any) -> None:
@@ -299,6 +302,7 @@ class LivenessProbe:
 		ok = isinstance(st, Mapping) and bool(cid) and 'open' == st.get('status') and (not (isinstance(rec, Mapping) and False is rec.get('valid'))) and dfh_platform_adapter_name(st.get('platform')) in cls.__LIVENESS_PLATFORMS
 		return ok and cls.STATE_RUNNING_LIVE == cls.classify_platform_liveness(st, cid)
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_stale_open_reservations()`
+	# @used-by :meth:`test_abandoned_active_turn_pointer_cleanup.AbandonedActiveTurnPointerCleanupTests.test_01_prune_abandoned_clears_matching_pointers_and_preserves_newer_turn()`
 	# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_04_prune_stale_open_reservations_and_mixed_case_run_probe()`
 	@classmethod
 	def prune_stale_open_reservations(cls, root: Path, jdir: Path, *, folder_fn: Any, read_fn: Any, candidate_skips: Sequence[Mapping[str, Any]] | Mapping[str, str] | None=None, exclude_cids: Iterable[str] | None=None) -> list[str]:
