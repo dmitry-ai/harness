@@ -46,6 +46,7 @@ class ReviewStore:
 	# @used-by :func:`test_arch_finding_supersession.record()`
 	# @used-by :func:`test_arch_unified_supersession_and_delta_checklist._record()`
 	# @used-by :func:`test_arch_worktree_claims_and_adr_precedents._record_verdict()`
+	# @used-by :func:`test_cross_project_worktree_arch_index._record()`
 	# @used-by :func:`test_cross_repo_arch_audit._record()`
 	# @used-by :func:`test_review_package_state._record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
@@ -314,6 +315,12 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_03_unified_worktree_code_diff_with_spec_runs_full_design_invariants_and_satisfies_proxy()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
+	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_01_antigravity_cross_project_worktree_commit_uses_bound_workspace_receipt()`
+	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_02_codex_and_opencode_bound_workspace_resolution_and_handoff()`
+	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_03_pre_tool_use_cwd_cross_repo_scoping_and_isolation()`
+	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_05_dual_repo_design_proxy_roundtrip_dedup_and_cwd_unwrap()`
+	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_06_freshness_precedence_and_corrupt_codex_db_isolation()`
+	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_07_dual_repo_design_rejects_unlisted_participant_and_fresh_harness_beats_stale_client()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_arch_role_allows_downward_target_repo_only_and_blocks_ancestors_and_aa()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`
@@ -380,6 +387,7 @@ class ReviewStore:
 	# @used-by :func:`test_arch_finding_supersession.record()`
 	# @used-by :func:`test_arch_unified_supersession_and_delta_checklist._record()`
 	# @used-by :func:`test_arch_worktree_claims_and_adr_precedents._record_verdict()`
+	# @used-by :func:`test_cross_project_worktree_arch_index._record()`
 	# @used-by :func:`test_cross_repo_arch_audit._record()`
 	# @used-by :func:`test_review_package_state._record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`

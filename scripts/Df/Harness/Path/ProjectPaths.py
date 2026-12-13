@@ -619,6 +619,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_contract_invariants`
 	# @used-by :mod:`test_core_and_harness_codecs`
 	# @used-by :mod:`test_cross_gate_readonly_and_lite_regressions`
+	# @used-by :mod:`test_cross_project_worktree_arch_index`
 	# @used-by :mod:`test_cross_repo_arch_audit`
 	# @used-by :mod:`test_cross_repo_issue_urls`
 	# @used-by :mod:`test_cross_repo_null_issue_and_problem_metadata_cli`

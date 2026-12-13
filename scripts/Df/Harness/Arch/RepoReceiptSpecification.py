@@ -15,7 +15,7 @@ class RepoReceiptSpecification:
 	__GITHUB_URL_RE = re.compile(r'github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?:[\s/#]|$)', re.I)
 	__ISSUE_SLUG_RE = re.compile(r'^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/\d+(?:#.*)?$', re.I)
 	__ORIGIN_BLOCK_RE = re.compile(r'(?ms)^\[remote\s+"origin"\][^\[]*')
-	# @used-by :meth:`RepoReceiptSpecification.__merge_harness_index()`
+	# @used-by :meth:`RepoReceiptSpecification.__merge_cross_root()`
 	@staticmethod
 	def __is_in_tempdir(path: Path) -> bool:
 		try:
@@ -43,8 +43,8 @@ class RepoReceiptSpecification:
 		for key, item in (raw or {}).items():
 			if isinstance(item, dict) and RepoReceiptSpecification.__matches_entry(item.get('issue_url'), slug, cross_repo=cross_repo):
 				dest[key] = item
-	# @used-by :meth:`RepoReceiptSpecification.__merge_harness_index()`
-	# @used-by :meth:`RepoReceiptSpecification.load_scoped_index()`
+	# @used-by :meth:`RepoReceiptSpecification.__merge_cross_root()`
+	# @used-by :meth:`RepoReceiptSpecification.__merge_local_index()`
 	@staticmethod
 	def __merge_entries(merged: dict[str, Any], data: dict[str, Any], slug: str | None, *, cross_repo: bool) -> None:
 		RepoReceiptSpecification.__merge_issue_map(merged['approved_subjects'], data.get('approved_subjects'), slug, cross_repo=cross_repo)
@@ -59,18 +59,64 @@ class RepoReceiptSpecification:
 		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 		RepoReceiptSpecification.__merge_issue_map(merged.setdefault('accepted_adr_precedents', {}), data.get('accepted_adr_precedents'), slug, cross_repo=cross_repo)
 		RepoReceiptSpecification.__merge_modules(merged['approved_modules'], data.get('approved_modules') or {}, slug, cross_repo=cross_repo)
+	# 2026-12-13 "Resolve bound workspace arch-reviews index for cross-project commits": https://github.com/dmitry-ai/harness/issues/706
+	# @used-by :meth:`RepoReceiptSpecification.__merge_cross_root()`
+	@staticmethod
+	def __find_cross_index_file(c_res: Path) -> Path | None:
+		cands = [c_res / '\ua616/data/arch-reviews/index.json', c_res / '_/\ua616/data/arch-reviews/index.json']
+		if c_res.name in ('code', '_'):
+			cands.append(c_res.parent / '_/\ua616/data/arch-reviews/index.json')
+		return next((p for p in cands if p.is_file()), None)
+	# @used-by :meth:`RepoReceiptSpecification.__merge_cross_root()`
+	# @used-by :meth:`RepoReceiptSpecification.__merge_local_index()`
+	@staticmethod
+	def __resolve_index_root(idx_p: Path) -> Path:
+		base = idx_p.parents[3].resolve()
+		return base.parent if '_' == base.name and 4 < len(idx_p.parents) else base
+	# @used-by :meth:`RepoReceiptSpecification.__merge_modules()`
+	@staticmethod
+	def __should_replace_module(existing: Any, candidate: dict[str, Any]) -> bool:
+		if not isinstance(existing, dict):
+			r = True
+		else:
+			r = str(candidate.get('recorded_at') or '').strip() > str(existing.get('recorded_at') or '').strip()
+		return r
+	# 2026-12-13 "Resolve bound workspace arch-reviews index for cross-project commits": https://github.com/dmitry-ai/harness/issues/706
+	# @used-by :meth:`RepoReceiptSpecification.__merge_harness_index()`
+	# @used-by :meth:`RepoReceiptSpecification.load_scoped_index()`
+	@staticmethod
+	def __merge_cross_root(repo: Path | None, slug: str | None, cand_root: Path | None, loaded: set[str], merged: dict[str, Any], roots: list[Path]) -> None:
+		if None is not slug and None is not cand_root and None is not repo:
+			c_res = cand_root.resolve()
+			idx_p = RepoReceiptSpecification.__find_cross_index_file(c_res)
+			if None is not idx_p:
+				idx_res = idx_p.resolve()
+				idx_root = RepoReceiptSpecification.__resolve_index_root(idx_res)
+				temp_ok = (not RepoReceiptSpecification.__is_in_tempdir(repo)) or RepoReceiptSpecification.__is_in_tempdir(idx_root)
+				if temp_ok and str(idx_res).lower() not in loaded:
+					c_data = RepoReceiptSpecification.__read_index(idx_res)
+					if None is not c_data:
+						loaded.add(str(idx_res).lower())
+						if idx_root not in roots:
+							roots.append(idx_root)
+						RepoReceiptSpecification.__merge_entries(merged, c_data, slug, cross_repo=True)
+	# 2026-12-13 "Resolve bound workspace arch-reviews index for cross-project commits": https://github.com/dmitry-ai/harness/issues/706
+	# @used-by :meth:`RepoReceiptSpecification.load_scoped_index()`
+	@staticmethod
+	def __merge_local_index(idx_p: Path, slug: str | None, loaded: set[str], merged: dict[str, Any], roots: list[Path]) -> None:
+		idx_res = idx_p.resolve()
+		if str(idx_res).lower() not in loaded:
+			data = RepoReceiptSpecification.__read_index(idx_res)
+			if None is not data:
+				root_p = RepoReceiptSpecification.__resolve_index_root(idx_res)
+				if root_p not in roots:
+					roots.append(root_p)
+				loaded.add(str(idx_res).lower())
+				RepoReceiptSpecification.__merge_entries(merged, data, slug, cross_repo=False)
 	# @used-by :meth:`RepoReceiptSpecification.load_scoped_index()`
 	@staticmethod
 	def __merge_harness_index(repo: Path | None, slug: str | None, loaded: set[str], merged: dict[str, Any], roots: list[Path]) -> None:
-		h_root = RepoReceiptSpecification.harness_arch_root()
-		if None is not slug and None is not h_root and None is not repo:
-			h_res = h_root.resolve()
-			temp_ok = (not RepoReceiptSpecification.__is_in_tempdir(repo)) or RepoReceiptSpecification.__is_in_tempdir(h_res)
-			if temp_ok and str(h_res).lower() not in loaded:
-				h_data = RepoReceiptSpecification.__read_index(h_res / '\ua616/data/arch-reviews/index.json')
-				if None is not h_data:
-					roots.append(h_res)
-					RepoReceiptSpecification.__merge_entries(merged, h_data, slug, cross_repo=True)
+		RepoReceiptSpecification.__merge_cross_root(repo, slug, RepoReceiptSpecification.harness_arch_root(), loaded, merged, roots)
 	# @used-by :meth:`RepoReceiptSpecification.__merge_entries()`
 	@staticmethod
 	def __merge_modules(dest: dict[str, Any], raw_mods: dict[str, Any], slug: str | None, *, cross_repo: bool) -> None:
@@ -79,12 +125,12 @@ class RepoReceiptSpecification:
 				continue
 			if '::' in raw_key:
 				scope_part, bare_rel = raw_key.split('::', 1)
-				if None is not slug and scope_part.lower() == slug:
+				if None is not slug and scope_part.lower() == slug and RepoReceiptSpecification.__should_replace_module(dest.get(bare_rel), item):
 					dest[bare_rel] = item
-			elif (not cross_repo) and RepoReceiptSpecification.__matches_entry(item.get('issue_url'), slug, cross_repo=False):
+			elif (not cross_repo) and RepoReceiptSpecification.__matches_entry(item.get('issue_url'), slug, cross_repo=False) and RepoReceiptSpecification.__should_replace_module(dest.get(raw_key), item):
 				dest[raw_key] = item
-	# @used-by :meth:`RepoReceiptSpecification.__merge_harness_index()`
-	# @used-by :meth:`RepoReceiptSpecification.load_scoped_index()`
+	# @used-by :meth:`RepoReceiptSpecification.__merge_cross_root()`
+	# @used-by :meth:`RepoReceiptSpecification.__merge_local_index()`
 	@staticmethod
 	def __read_index(idx_p: Path) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
@@ -171,9 +217,11 @@ class RepoReceiptSpecification:
 	@staticmethod
 	def review_owners(data: dict[str, Any]) -> dict[str, str]:
 		return {str(rev['review_id']): str(rev.get('parent_id') or '') for rev in data.get('reviews') or () if isinstance(rev, dict) and rev.get('review_id')}
+	# 2026-12-13 "Resolve bound workspace arch-reviews index for cross-project commits": https://github.com/dmitry-ai/harness/issues/706
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.evaluate_pre_tool_use()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.verify_staged()`
-	def load_scoped_index(self, repo: Path | None, local_idx_paths: list[Path]) -> tuple[dict[str, Any], list[Path]]:
+	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_05_dual_repo_design_proxy_roundtrip_dedup_and_cwd_unwrap()`
+	def load_scoped_index(self, repo: Path | None, local_idx_paths: list[Path], *, conversation_id: str | None=None, extra_cross_roots: tuple[Path, ...] | list[Path]=()) -> tuple[dict[str, Any], list[Path]]:
 		slug = RepoReceiptSpecification.repo_slug(repo)
 		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 		# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
@@ -182,11 +230,12 @@ class RepoReceiptSpecification:
 		roots: list[Path] = []
 		loaded: set[str] = set()
 		for idx_p in local_idx_paths:
-			data = RepoReceiptSpecification.__read_index(idx_p)
-			if None is not data:
-				root_p = idx_p.parents[3].resolve()
-				roots.append(root_p)
-				loaded.add(str(root_p).lower())
-				RepoReceiptSpecification.__merge_entries(merged, data, slug, cross_repo=False)
+			RepoReceiptSpecification.__merge_local_index(idx_p, slug, loaded, merged, roots)
 		RepoReceiptSpecification.__merge_harness_index(repo, slug, loaded, merged, roots)
+		for x_root in extra_cross_roots:
+			RepoReceiptSpecification.__merge_cross_root(repo, slug, x_root, loaded, merged, roots)
+		if conversation_id and None is not repo and None is not slug:
+			from Df.Harness.Arch.BoundWorkspaceResolver import BoundWorkspaceResolver
+			for b_root in BoundWorkspaceResolver.resolve_roots(conversation_id):
+				RepoReceiptSpecification.__merge_cross_root(repo, slug, b_root, loaded, merged, roots)
 		return (merged, roots)

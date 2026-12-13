@@ -82,6 +82,7 @@ def _uuids_from_generic_text(cand_text: str, uuid_re) -> list[str]:
 # @used-by :func:`dfh_request_scope()`
 # @used-by :func:`dfh_require_current_binding()`
 # @used-by :func:`dfh_workspace_context()`
+# @used-by :meth:`Df.Harness.Arch.BoundWorkspaceResolver.BoundWorkspaceResolver.__antigravity_roots()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.run()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.validate_if_present()`
@@ -159,6 +160,7 @@ def dfh_native_requests(root, conversation_id: str, *, backend=None, instance=No
 	selected, _, _ = dfh_request_scope(root, conversation_id, Path(paths['backend_dir']), paths=paths, settings_fn=settings_fn)
 	return dfh_current_turn_requests(selected, conversation_id, 'antigravity-ui', 'Native Antigravity requests do not identify this project; open the chat in the exact project workspace or pass its /upwork-init URL')
 # @used-by :func:`dfh_workspace_context()`
+# @used-by :meth:`Df.Harness.Arch.BoundWorkspaceResolver.BoundWorkspaceResolver.__antigravity_roots()`
 def dfh_project_roots(backend, project_id, *, paths=None) -> list[Path]:
 	r: list[Path] = []
 	if isinstance(project_id, str) and project_id.strip() and project_id not in ('outside-of-project', 'default-cli-project'):
@@ -206,6 +208,7 @@ def dfh_transcript_path(brain_dir, conversation_id: str) -> Path:
 	return full_trace if full_trace.is_file() else (compact_trace if compact_trace.is_file() else full_trace)
 # @used-by :func:`agent_tools.platforms.antigravity._workspace_context()`
 # @used-by :func:`dfh_request_scope()`
+# @used-by :meth:`Df.Harness.Arch.BoundWorkspaceResolver.BoundWorkspaceResolver.__antigravity_roots()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__hop_workspace_matches()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_context()`
 def dfh_workspace_context(backend, conversation_id: str, *, paths=None, settings_fn=None) -> list:
