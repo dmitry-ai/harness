@@ -16,6 +16,7 @@ class RepoLinkResolver:
 	# @used-by :func:`agent_tools.repo_link_gate.resolve_local_github_blob()`
 	# @used-by :meth:`RepoLinkResolver.hydrate_local_urls()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
+	# @used-by :meth:`test_repo_locator_v2_children.RepoLocatorV2ChildrenTests.test_discovers_named_child_repo_under_v2_code_deliverables_root()`
 	def __init__(self, root: Path | None) -> None:
 		self.__root = root
 	# @used-by :meth:`RepoLinkResolver.__validate_github_object()`
@@ -179,6 +180,7 @@ class RepoLinkResolver:
 	# @used-by :func:`agent_tools.repo_link_gate.resolve_local_github_blob()`
 	# @used-by :meth:`RepoLinkResolver.hydrate_local_urls()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
+	# @used-by :meth:`test_repo_locator_v2_children.RepoLocatorV2ChildrenTests.test_discovers_named_child_repo_under_v2_code_deliverables_root()`
 	def resolve_blob(self, url: str) -> tuple[str, str] | None:
 		info = RepoLinkResolver.__parse_github_ref_url(url)
 		r: tuple[str, str] | None = None

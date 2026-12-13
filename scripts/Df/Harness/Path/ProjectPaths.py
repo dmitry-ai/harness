@@ -511,6 +511,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_relative_cross_repo()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.enclosing_github_repo()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__expand_token()`
+	# @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__append_v2_code_roots()`
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__check_similar_groups()`
 	# @used-by :meth:`Df.Harness.Path.Registry.Registry.__init_core_maps()`
 	# @used-by :meth:`Df.Harness.Perf.SuiteWorker.SuiteWorker.main()`
@@ -805,6 +806,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_remaining_codec_consumers`
 	# @used-by :mod:`test_repo_link_gate`
 	# @used-by :mod:`test_repo_locator_perf`
+	# @used-by :mod:`test_repo_locator_v2_children`
 	# @used-by :mod:`test_repo_tag_close_gate`
 	# @used-by :mod:`test_repo_tags_docs`
 	# @used-by :mod:`test_repo_tags`

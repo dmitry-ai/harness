@@ -47,11 +47,26 @@ class RepoLocator:
 				cls.__append_peer_repos(target, peer)
 		except (OSError, ValueError):
 			pass
+	# 2026-12-14 "Discover direct child Git repositories under V2 code deliverables roots in RepoLocator": https://github.com/dmitry-ai/harness/issues/714
 	# @used-by :meth:`RepoLocator.__append_peer_repos()`
 	# @used-by :meth:`RepoLocator.__collect_candidates()`
+	@classmethod
+	def __append_repo_roots(cls, target: list[Path], base: Path) -> None:
+		target.extend([base, base / 'code'])
+		for rel in V2_CODE_RELS:
+			cls.__append_v2_code_roots(target, base / rel)
+	# 2026-12-14 "Discover direct child Git repositories under V2 code deliverables roots in RepoLocator": https://github.com/dmitry-ai/harness/issues/714
+	# @used-by :meth:`RepoLocator.__append_repo_roots()`
 	@staticmethod
-	def __append_repo_roots(target: list[Path], base: Path) -> None:
-		target.extend([base, base / 'code', *(base / rel for rel in V2_CODE_RELS)])
+	def __append_v2_code_roots(target: list[Path], code_root: Path) -> None:
+		target.append(code_root)
+		try:
+			if code_root.is_dir():
+				with os.scandir(code_root) as it:
+					children = sorted((Path(e.path) for e in it if e.name not in _PRUNE_DIRS and e.is_dir(follow_symlinks=False)), key=lambda p: p.name)
+				target.extend((c for c in children if (c / '.git').exists()))
+		except OSError:
+			pass
 	# @used-by :meth:`RepoLocator.search_registry_and_roots()`
 	@classmethod
 	def __build_global_slug_index(cls, reg: Any, raw_roots: list[str]) -> dict[str, Path]:
