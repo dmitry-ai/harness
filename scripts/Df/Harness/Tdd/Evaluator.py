@@ -23,6 +23,10 @@ class Evaluator:
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_allows_resolution_and_enforces_full_green()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_variable_wt_commit_resets_scope_and_blocks_untested_second_commit()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_test_edit_then_failing_run_command_verifies_red()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_02_turn_scanner_child_trace_and_subagent_same_step_parity()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_03_evaluator_keeps_primary_sub_seq_zero_distinct_from_subagent_one()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_04_subagent_cpos_ge_1_and_merged_receipt_ordering()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_deleted_worktree_set_location_red_run_remains_verified()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_evaluator_worktree_land_green_and_compound_soundness()`
 	def __init__(self, events: list[dict], *, require_final_full_green: bool=True, project_root: Path | None=None, is_exempt_fn: Callable | None=None) -> None:
@@ -42,6 +46,10 @@ class Evaluator:
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_allows_resolution_and_enforces_full_green()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_variable_wt_commit_resets_scope_and_blocks_untested_second_commit()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_test_edit_then_failing_run_command_verifies_red()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_02_turn_scanner_child_trace_and_subagent_same_step_parity()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_03_evaluator_keeps_primary_sub_seq_zero_distinct_from_subagent_one()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_04_subagent_cpos_ge_1_and_merged_receipt_ordering()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_deleted_worktree_set_location_red_run_remains_verified()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_evaluator_worktree_land_green_and_compound_soundness()`
 	def evaluate(self) -> dict:
@@ -251,11 +259,9 @@ class Evaluator:
 			raw_sub = ev.get('sub_step')
 			sub_step = int(raw_sub) if isinstance(raw_sub, int) and (not isinstance(raw_sub, bool)) else -1
 			cid = str(ev.get('subagent_id') or '').strip()
-			if cid:
-				sub_seq = sub_ids.setdefault(cid, len(sub_ids) + 1)
-			else:
-				sub_seq = 0 if 0 > sub_step else 1
-			tagged.append(((step, sub_seq, sub_step), idx, ev))
+			# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
+			sub_seq = sub_ids.setdefault(cid, len(sub_ids) + 1) if cid else 0
+			tagged.append(((step, sub_seq, sub_step + 1_000_000 if ev.get('from_receipt') else sub_step), idx, ev))
 		tagged.sort(key=lambda item: (item[0], item[1]))
 		return tagged
 	# @used-by :meth:`Evaluator.__apply_prod_file_event()`

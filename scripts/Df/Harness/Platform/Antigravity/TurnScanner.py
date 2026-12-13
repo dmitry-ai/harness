@@ -180,14 +180,15 @@ class TurnScanner:
 		except Exception:
 			pass
 		return (parent_mismatch, child_agent_name, db_grandchildren)
+	# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
 	# @used-by :meth:`TurnScanner.__record_tool_calls()`
-	def __record_one_tool_call(self, step_idx: int, call: dict, matched: list[str], seg: dict) -> None:
+	def __record_one_tool_call(self, step_idx: int, call: dict, matched: list[str], seg: dict, *, sub_step: int | None=None) -> None:
 		cname = call.get('name', '')
 		raw_args = call.get('args', {})
 		args = dfh_parse_tool_args(raw_args)
 		args_text = json.dumps(args, ensure_ascii=False) if args or isinstance(raw_args, dict) else str(raw_args)
 		self.__update_bg_tasks(cname, args, matched, seg)
-		cev = dfh_record_normalized_tool_effects(self.__root_p, step_idx, cname, raw_args, args_text, seg, track_turn_steps=True, cmd_outputs=matched, shell_violations_fn=self.__ops.get('shell_violations_fn'))
+		cev = dfh_record_normalized_tool_effects(self.__root_p, step_idx, cname, raw_args, args_text, seg, track_turn_steps=True, cmd_outputs=matched, sub_step=sub_step, shell_violations_fn=self.__ops.get('shell_violations_fn'))
 		if cev and cev.get('outcome', {}).get('background_task_id') and 'bg_tdd_index' in seg:
 			seg['bg_tdd_index'][cev['outcome']['background_task_id']] = cev
 	# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
@@ -196,21 +197,26 @@ class TurnScanner:
 		if None is not file_reads and None is not step_idx:
 			for step_path in PathUriCodec.iter_step_output_paths(c_str):
 				file_reads.append((step_idx, step_path))
+	# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
 	# @used-by :meth:`TurnScanner.__resolve_subagent_child()`
 	def __record_subagent_calls(self, child_cid: str, c_rows: list, anchor_step: int, seg: dict) -> tuple:
-		sub_bg: dict[str, dict] = {}
+		sub_bg, sub_ord = ({}, [0])
 		for c_pos, c_ev in enumerate(c_rows):
 			if isinstance(c_ev, dict):
-				self.__visit_subagent_row(child_cid, c_rows, c_pos, c_ev, anchor_step, seg, sub_bg)
+				self.__visit_subagent_row(child_cid, c_rows, c_pos, c_ev, anchor_step, seg, sub_bg, sub_ord)
 		return ()
 	# @used-by :meth:`TurnScanner.__visit_subagent_row()`
-	def __record_subagent_tool_calls(self, child_cid: str, c_rows: list, c_pos: int, c_calls: list[dict], anchor_step: int, seg: dict, sub_bg: dict[str, dict]) -> None:
+	def __record_subagent_tool_calls(self, child_cid: str, c_rows: list, c_pos: int, c_calls: list[dict], anchor_step: int, seg: dict, sub_bg: dict[str, dict], sub_ord: list[int] | None=None) -> None:
 		c_outs = self.__collect_outputs(c_rows, c_pos)
 		for act_item in extract_issue_actions_from_outputs(c_outs):
 			seg['issue_actions'].append({**act_item, 'step': anchor_step, 'subagent_id': child_cid})
 		for c_idx, c_call in enumerate(c_calls):
 			matched = [c_outs[c_idx]] if c_idx < len(c_outs) else c_outs
-			cev = dfh_record_normalized_tool_effects(self.__root_p, anchor_step, c_call.get('name', ''), c_call.get('args', {}), '', seg, extra_violation={'subagent_id': child_cid}, cmd_outputs=matched, sub_step=c_pos, shell_violations_fn=self.__ops.get('shell_violations_fn'))
+			# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
+			cur_sub = sub_ord[0] if None is not sub_ord else c_idx
+			if None is not sub_ord:
+				sub_ord[0] += 1
+			cev = dfh_record_normalized_tool_effects(self.__root_p, anchor_step, c_call.get('name', ''), c_call.get('args', {}), '', seg, extra_violation={'subagent_id': child_cid}, cmd_outputs=matched, sub_step=cur_sub, shell_violations_fn=self.__ops.get('shell_violations_fn'))
 			if cev and cev.get('outcome', {}).get('background_task_id'):
 				sub_bg[cev['outcome']['background_task_id']] = cev
 	# @used-by :meth:`TurnScanner.__scan_segment_row()`
@@ -222,7 +228,8 @@ class TurnScanner:
 			seg['issue_actions'].append({**act_item, 'step': step_idx})
 		for c_idx, call in enumerate(calls):
 			matched = [outputs[c_idx]] if c_idx < len(outputs) else outputs
-			self.__record_one_tool_call(step_idx, call, matched, seg)
+			# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
+			self.__record_one_tool_call(step_idx, call, matched, seg, sub_step=c_idx)
 	# @used-by :meth:`TurnScanner.__finalize_segment()`
 	def __resolve_segment_completion(self, start: int, end, last: dict, seg: dict) -> tuple[bool, str | None]:
 		final, idle = self.__is_final_idle(start, last)
@@ -300,7 +307,7 @@ class TurnScanner:
 			if kill_tid:
 				seg['active_bg_tasks'].discard(kill_tid)
 	# @used-by :meth:`TurnScanner.__record_subagent_calls()`
-	def __visit_subagent_row(self, child_cid: str, c_rows: list, c_pos: int, c_ev: dict, anchor_step: int, seg: dict, sub_bg: dict[str, dict]) -> None:
+	def __visit_subagent_row(self, child_cid: str, c_rows: list, c_pos: int, c_ev: dict, anchor_step: int, seg: dict, sub_bg: dict[str, dict], sub_ord: list[int] | None=None) -> None:
 		from agent_tools.tdd_gate import _BG_TASK_FINISHED_RE, parse_command_outcome
 		if c_ev.get('type') in ('EPHEMERAL_MESSAGE', 'SYSTEM_MESSAGE', 'GENERIC') and c_ev.get('content'):
 			m_fin = _BG_TASK_FINISHED_RE.search(str(c_ev.get('content')))
@@ -308,7 +315,7 @@ class TurnScanner:
 				sub_bg[m_fin.group(1).strip()]['outcome'] = parse_command_outcome(m_fin.group(2))
 		c_calls = [c for c in c_ev.get('tool_calls') or () if isinstance(c, dict)]
 		if c_calls:
-			self.__record_subagent_tool_calls(child_cid, c_rows, c_pos, c_calls, anchor_step, seg, sub_bg)
+			self.__record_subagent_tool_calls(child_cid, c_rows, c_pos, c_calls, anchor_step, seg, sub_bg, sub_ord)
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._diagnose_no_active_turn()`
 	# @used-by :func:`agent_tools.platforms.antigravity.native_answers()`

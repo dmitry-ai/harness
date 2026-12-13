@@ -24,6 +24,7 @@ class EventsExtractor:
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_evaluator_and_events_extractor_with_bg_tasks()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_test_edit_then_failing_run_command_verifies_red()`
 	def __init__(self, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None) -> None:
 		self.__transcript_path = transcript_path
 		self.__cwd = cwd
@@ -37,6 +38,7 @@ class EventsExtractor:
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_evaluator_and_events_extractor_with_bg_tasks()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_test_edit_then_failing_run_command_verifies_red()`
 	def extract(self) -> list[dict]:
 		rows = EventsExtractor.__load_transcript_rows(self.__transcript_path, cwd=self.__cwd)
 		segment, start_ts = EventsExtractor.__select_active_segment(rows) if rows else ([], None)
@@ -53,24 +55,26 @@ class EventsExtractor:
 				EventsExtractor.__record_bg_task_completion(row, events, bg_task_index)
 				has_cmd = EventsExtractor.__process_segment_calls(segment, pos, step_idx, row, self.__cwd, events, bg_task_index) or has_cmd
 		return self.__merge_receipts(events, step_ts, has_cmd, start_ts)
+	# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
 	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`
 	@staticmethod
 	def __append_command_tool_event(step_idx: int, c_pos: int, cargs: dict, outputs: list[str], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int]) -> None:
 		cmd = str(cargs.get('CommandLine') or '').strip()
 		if cmd:
 			matched = [outputs[c_pos]] if c_pos < len(outputs) else outputs
-			ev = EventsExtractor.build_command_event(step_idx, cmd, matched, cwd=cwd)
+			ev = EventsExtractor.build_command_event(step_idx, cmd, matched, cwd=cwd, sub_step=c_pos)
 			bg_tid = ev['outcome'].get('background_task_id')
 			if bg_tid:
 				bg_task_index[bg_tid] = len(events)
 			events.append(ev)
+	# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
 	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`
 	@staticmethod
-	def __append_write_tool_event(step_idx: int, cname: str, cargs: dict, cwd: Path | None, events: list[dict]) -> None:
+	def __append_write_tool_event(step_idx: int, c_pos: int, cname: str, cargs: dict, cwd: Path | None, events: list[dict]) -> None:
 		raw_p = str(cargs.get('Path') or cargs.get('TargetFile') or cargs.get('AbsolutePath') or cargs.get('path') or '').strip()
 		if raw_p:
 			content_hint = cargs.get('Content') if 'write_file' == cname else None
-			ev = EventsExtractor.build_file_write_event(step_idx, raw_p, cwd=cwd, content=content_hint if isinstance(content_hint, str) else None)
+			ev = EventsExtractor.build_file_write_event(step_idx, raw_p, cwd=cwd, content=content_hint if isinstance(content_hint, str) else None, sub_step=c_pos)
 			if 'non_code' != ev['classification']:
 				events.append(ev)
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
@@ -100,7 +104,7 @@ class EventsExtractor:
 			if cname in EventsExtractor.__WRITE_TOOL_NAMES:
 				matched = [outputs[c_pos]] if c_pos < len(outputs) else outputs
 				if not EventsExtractor.is_denied_write_output(matched):
-					EventsExtractor.__append_write_tool_event(step_idx, cname, cargs, cwd, events)
+					EventsExtractor.__append_write_tool_event(step_idx, c_pos, cname, cargs, cwd, events)
 			elif 'run_command' == cname:
 				EventsExtractor.__append_command_tool_event(step_idx, c_pos, cargs, outputs, cwd, events, bg_task_index)
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
