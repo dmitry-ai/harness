@@ -127,7 +127,8 @@ class RepoReceiptSpecification:
 				scope_part, bare_rel = raw_key.split('::', 1)
 				if None is not slug and scope_part.lower() == slug and RepoReceiptSpecification.__should_replace_module(dest.get(bare_rel), item):
 					dest[bare_rel] = item
-			elif (not cross_repo) and RepoReceiptSpecification.__matches_entry(item.get('issue_url'), slug, cross_repo=False) and RepoReceiptSpecification.__should_replace_module(dest.get(raw_key), item):
+			# 2026-12-13 "Preserve matching-slug bare approved_modules in cross-root RepoReceiptSpecification merges": https://github.com/dmitry-ai/harness/issues/712
+			elif RepoReceiptSpecification.__matches_entry(item.get('issue_url'), slug, cross_repo=cross_repo) and RepoReceiptSpecification.__should_replace_module(dest.get(raw_key), item):
 				dest[raw_key] = item
 	# @used-by :meth:`RepoReceiptSpecification.__merge_cross_root()`
 	# @used-by :meth:`RepoReceiptSpecification.__merge_local_index()`
@@ -220,6 +221,7 @@ class RepoReceiptSpecification:
 	# 2026-12-13 "Resolve bound workspace arch-reviews index for cross-project commits": https://github.com/dmitry-ai/harness/issues/706
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.evaluate_pre_tool_use()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.verify_staged()`
+	# @used-by :meth:`test_arch_cross_root_modules.ArchCrossRootModulesTests.test_cross_root_merge_preserves_matching_slug_bare_module_and_rejects_foreign_or_null()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_05_dual_repo_design_proxy_roundtrip_dedup_and_cwd_unwrap()`
 	def load_scoped_index(self, repo: Path | None, local_idx_paths: list[Path], *, conversation_id: str | None=None, extra_cross_roots: tuple[Path, ...] | list[Path]=()) -> tuple[dict[str, Any], list[Path]]:
 		slug = RepoReceiptSpecification.repo_slug(repo)

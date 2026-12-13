@@ -568,6 +568,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_bounded_delta_convergence`
 	# @used-by :mod:`test_arch_convergence_contracts`
 	# @used-by :mod:`test_arch_cross_issue_design_isolation`
+	# @used-by :mod:`test_arch_cross_root_modules`
 	# @used-by :mod:`test_arch_delta_pinned_audit`
 	# @used-by :mod:`test_arch_design_proxy`
 	# @used-by :mod:`test_arch_epistemic_convergence`
