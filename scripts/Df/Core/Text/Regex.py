@@ -169,6 +169,7 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Arch.FindingSignatureNormalizer.FindingSignatureNormalizer.__strip_prefixes()`
 	# @used-by :meth:`Df.Harness.Arch.ParadigmInvariantSpecification.ParadigmInvariantSpecification.__extract_section()`
 	# @used-by :meth:`Df.Harness.Arch.ParadigmInvariantSpecification.ParadigmInvariantSpecification.__split_blocks()`
+	# @used-by :meth:`Df.Harness.Arch.RepoOwnerResolver.RepoOwnerResolver.__normalize_git_path()`
 	# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.issue_slug()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__append_unit()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__collect_tree()`

@@ -131,6 +131,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :func:`dfh_var_value()`
 # @used-by :func:`dfh_workspace_override()`
 # @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.resolve_active_turn_consent()`
+# @used-by :meth:`Df.Harness.Arch.RepoOwnerResolver.RepoOwnerResolver.__resolve_with_registry()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__init__()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`

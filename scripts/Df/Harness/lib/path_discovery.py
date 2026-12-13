@@ -338,6 +338,7 @@ def dfh_is_registered_single_project(canon: Path, *, registry: Any, projects_dir
 	return r
 # @used-by :func:`Df.Harness.lib.path_resolve._resolve_from_markers_or_reverse()`
 # @used-by :func:`agent_tools.path_registry._refresh_known_overlay_links()`
+# @used-by :meth:`Df.Harness.Arch.RepoOwnerResolver.RepoOwnerResolver.__fetch_registry_reverse_map()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.similar_projects()`
 # @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_03_repo_locator_isolates_conflicting_overlay_and_discovers_mid_process_overlay()`
 def dfh_refresh_known_overlay_links(reg: Any, *, candidate_roots_fn: Any=None, default_registry_file: Path=DEFAULT_REGISTRY_FILE) -> dict[str, Path]:

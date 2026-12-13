@@ -807,6 +807,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_repo_link_gate`
 	# @used-by :mod:`test_repo_locator_perf`
 	# @used-by :mod:`test_repo_locator_v2_children`
+	# @used-by :mod:`test_repo_owner_resolver`
 	# @used-by :mod:`test_repo_tag_close_gate`
 	# @used-by :mod:`test_repo_tags_docs`
 	# @used-by :mod:`test_repo_tags`

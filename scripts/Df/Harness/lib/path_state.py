@@ -156,6 +156,7 @@ def dfh_overlay_signature_for_roots(candidate_roots: tuple[Path, ...], overlay_c
 	return tuple(ov_sig)
 # @used-by :func:`Df.Harness.lib.path_resolve._resolve_from_markers_or_reverse()`
 # @used-by :func:`agent_tools.path_cache.resolve_reverse_map()`
+# @used-by :meth:`Df.Harness.Arch.RepoOwnerResolver.RepoOwnerResolver.__fetch_registry_reverse_map()`
 def dfh_resolve_reverse_map(start: Path, local_idx: int | None, local_root: Path | None, reg: Any, default_registry_file: Path, discovery_state: dict[str, Any], overlay_reverse_map: dict[str, Path], refresh_fn) -> dict[str, Path]:
 	is_default = reg.source_path == default_registry_file.resolve()
 	if is_default and dfh_is_under_tempdir(start):

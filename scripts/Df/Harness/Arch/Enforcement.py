@@ -6,8 +6,9 @@ import hashlib
 import json
 import os
 import re
-import tempfile
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
+# 2026-12-14 "Implement RepoOwnerResolver for arbitrary-depth repository owner resolution": https://github.com/dmitry-ai/harness/issues/715
+from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 # 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
@@ -119,16 +120,6 @@ class Enforcement:
 		else:
 			r = CommentDiff(rel, head_txt, new_txt).classify() in ('comment_only', 'whitespace_only')
 		return r
-	# @used-by :meth:`Enforcement.is_arch_governed()`
-	@staticmethod
-	def __is_in_tempdir(path: Path) -> bool:
-		try:
-			r = Path(path).resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())
-		except (OSError, ValueError):
-			r = False
-		return r
-	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
-	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	@staticmethod
 	def __payload_conversation_id(payload: dict[str, Any]) -> str | None:
@@ -189,43 +180,28 @@ class Enforcement:
 				diff_urls.extend((u for u in urls if u not in diff_urls))
 				entries.append(entry)
 		return (entries, total_sloc, diff_urls)
-	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
-	# @used-by :meth:`Enforcement.arch_index_paths()`
-	@staticmethod
-	def __owning_root_for_path(res: Path) -> Path | None:
-		if 3 <= len(res.parents) and 'worktrees' == res.parent.name and 'data' == res.parents[1].name:
-			r: Path | None = res.parents[3]
-		elif (res / '.git').is_file():
-			from Df.Harness.Arch.WorktreeAuditPolicy import WorktreeAuditPolicy
-			r = WorktreeAuditPolicy.owning_project_root(res)
-		elif 4 <= len(res.parts) and ('\u2c0f', '\u227b', '\u2655', '\u26ef') == res.parts[-4:]:
-			r = res.parents[3]
-		else:
-			r = None
-		return r
+	# 2026-12-14 "Implement RepoOwnerResolver for arbitrary-depth repository owner resolution": https://github.com/dmitry-ai/harness/issues/715
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__merged_index()`
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	# @used-by :meth:`Enforcement.verify_staged()`
+	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
 	@staticmethod
 	def arch_index_paths(repo: Path | None, cwd: Path | None) -> list[Path]:
 		roots: list[Path] = []
 		for base in (repo, cwd):
-			if None is base:
-				continue
-			res = Path(base).resolve()
-			roots.append(res)
-			owner = Enforcement.__owning_root_for_path(res)
-			if None is not owner:
-				roots.append(owner)
+			if None is not base:
+				res = Path(base).resolve()
+				owner = RepoOwnerResolver.resolve_repo_owner(res)
+				roots.extend((res, owner) if None is not owner else (res,))
 		seen: set[str] = set()
 		out: list[Path] = []
 		for root in roots:
-			idx = root / '\ua616/data/arch-reviews/index.json'
-			key = str(idx).lower()
-			if key not in seen:
-				seen.add(key)
-				out.append(idx)
+			for idx in RepoOwnerResolver.index_paths_for_root(root):
+				key = str(idx).lower()
+				if key not in seen:
+					seen.add(key)
+					out.append(idx)
 		return out
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
@@ -306,11 +282,12 @@ class Enforcement:
 			if None is not cand and ((cand / 'rules/12-architecture.md').is_file() or (cand / '\u2c0f/\u227b/\u2655/\u26ef/rules/12-architecture.md').is_file()):
 				has_rule = True
 				break
-		return bool(strict or payload.get('enforce_arch_audit') or has_idx or has_rule or (None is not base and (not Enforcement.__is_in_tempdir(base))))
+		return bool(strict or payload.get('enforce_arch_audit') or has_idx or has_rule or (None is not base and (not RepoOwnerResolver.is_in_tempdir(base))))
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__merged_index()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_03_unified_worktree_code_diff_with_spec_runs_full_design_invariants_and_satisfies_proxy()`
+	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
 	@staticmethod
 	def load_merged_index(idx_paths: list[Path]) -> tuple[dict[str, Any], list[Path]]:
 		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
@@ -325,7 +302,8 @@ class Enforcement:
 				continue
 			if not isinstance(data, dict):
 				continue
-			roots.append(idx_p.parents[3])
+			# 2026-12-14 "Implement RepoOwnerResolver for arbitrary-depth repository owner resolution": https://github.com/dmitry-ai/harness/issues/715
+			roots.append(RepoOwnerResolver.root_from_index_path(idx_p))
 			merged['accepted_adr_precedents'].update(data.get('accepted_adr_precedents') or {})
 			merged['approved_modules'].update(data.get('approved_modules') or {})
 			merged['approved_subjects'].update(data.get('approved_subjects') or {})

@@ -1,0 +1,258 @@
+# 2026-12-14 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+# 2026-12-14 "Implement RepoOwnerResolver for arbitrary-depth repository owner resolution": https://github.com/dmitry-ai/harness/issues/715
+from __future__ import annotations
+from pathlib import Path
+from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
+import os
+import re
+import sys
+import tempfile
+class RepoOwnerResolver:
+	__MSYS_DRIVE_RE = re.compile(r'^/([a-zA-Z])/(.*)$')
+	__V2_TAIL_SEGS = (('\u2c0f', '\u227b', '\u2655', '\u26ef'), ('Artifacts', '\u227b', 'Deliverables', '\u26ef'))
+	# @used-by :meth:`RepoOwnerResolver.__parse_gitdir_target()`
+	@staticmethod
+	def __commondir_main_repo(gdir: Path) -> Path | None:
+		r: Path | None = None
+		cd_file = gdir / 'commondir'
+		if cd_file.is_file():
+			try:
+				lines = cd_file.read_text(encoding='utf-8', errors='replace').splitlines()
+			except OSError:
+				lines = []
+			first = lines[0].strip() if lines else ''
+			if first:
+				norm = RepoOwnerResolver.__normalize_git_path(first)
+				common = norm.resolve() if norm.is_absolute() else (gdir / norm).resolve()
+				r = common.parent.resolve() if '.git' == common.name and 0 < len(common.parents) else common
+		return r
+	# @used-by :meth:`RepoOwnerResolver.__resolve_with_registry()`
+	@classmethod
+	def __fetch_registry_reverse_map(cls, anchor: Path, local_idx: int | None, local_hit: Path | None, reg) -> dict:
+		from Df.Harness.lib.path_discovery import dfh_refresh_known_overlay_links
+		from Df.Harness.lib.path_state import DEFAULT_REGISTRY_FILE, DISCOVERY_STATE, OVERLAY_REVERSE_MAP, dfh_resolve_reverse_map
+		if (not cls.is_in_tempdir(anchor)) or cls.is_in_tempdir(reg.source_path):
+			r = dfh_resolve_reverse_map(anchor, local_idx, local_hit, reg, DEFAULT_REGISTRY_FILE, DISCOVERY_STATE, OVERLAY_REVERSE_MAP, dfh_refresh_known_overlay_links)
+		else:
+			r = dict(OVERLAY_REVERSE_MAP)
+		return r
+	# @used-by :meth:`RepoOwnerResolver.__match_reverse_map()`
+	@classmethod
+	def __is_temp_compatible(cls, base: Path | None, cand: Path | None) -> bool:
+		return None is not cand and (None is base or (not cls.is_in_tempdir(base)) or cls.is_in_tempdir(cand))
+	# @used-by :meth:`RepoOwnerResolver.__resolve_anchor_owner()`
+	@classmethod
+	def __lookup_loaded_reverse_map(cls, bound_slice: list[Path], anchor: Path) -> Path | None:
+		mod = sys.modules.get('Df.Harness.lib.path_state')
+		rev_map = getattr(mod, 'OVERLAY_REVERSE_MAP', None) if None is not mod else None
+		return cls.__match_reverse_map(rev_map, bound_slice, anchor) if rev_map else None
+	# @used-by :meth:`RepoOwnerResolver.__lookup_loaded_reverse_map()`
+	# @used-by :meth:`RepoOwnerResolver.__resolve_with_registry()`
+	@classmethod
+	def __match_reverse_map(cls, rev_map: dict, bound_slice: list[Path], anchor: Path) -> Path | None:
+		from Df.Harness.lib.path_template import dfh_path_key
+		r: Path | None = None
+		for anc in bound_slice:
+			hit = rev_map.get(dfh_path_key(anc))
+			if None is not hit and hit.is_dir() and cls.__is_temp_compatible(anchor, hit):
+				r = hit.resolve()
+				break
+		return r
+	# @used-by :meth:`RepoOwnerResolver.__commondir_main_repo()`
+	# @used-by :meth:`RepoOwnerResolver.__parse_gitdir_target()`
+	@classmethod
+	def __normalize_git_path(cls, raw: str) -> Path:
+		norm = HostPathNormalizer(raw).normalize()
+		if 'nt' == os.name and (not norm.drive):
+			m = cls.__MSYS_DRIVE_RE.match(raw.replace('\\', '/'))
+			if None is not m:
+				norm = Path(f'{m.group(1).upper()}:/{m.group(2)}')
+		return norm
+	# @used-by :meth:`RepoOwnerResolver.__walk_owner_ancestors()`
+	@classmethod
+	def __owner_at_ancestor(cls, anc: Path) -> Path | None:
+		if (anc / '\ua616').is_dir():
+			r: Path | None = anc.parent if '_' == anc.name and 0 < len(anc.parents) else anc
+		elif (anc / '_/\ua616').is_dir():
+			r = anc
+		elif 4 <= len(anc.parts) and anc.parts[-4:] in cls.__V2_TAIL_SEGS:
+			r = anc.parents[3]
+		elif 'code' == anc.name and (anc.parent / '_').is_dir():
+			r = anc.parent
+		else:
+			r = None
+		return r
+	# @used-by :meth:`RepoOwnerResolver.gitdir_main_repo()`
+	@classmethod
+	def __parse_gitdir_target(cls, worktree_root: Path, raw: str) -> Path | None:
+		lines = raw.splitlines()
+		first = lines[0].strip() if lines else ''
+		r: Path | None = None
+		if first.lower().startswith('gitdir:'):
+			norm = cls.__normalize_git_path(first.split(':', 1)[1].strip())
+			gdir = norm.resolve() if norm.is_absolute() else (worktree_root / norm).resolve()
+			if 3 <= len(gdir.parents) and 'worktrees' == gdir.parent.name and '.git' == gdir.parents[1].name:
+				r = gdir.parents[2].resolve()
+			else:
+				r = cls.__commondir_main_repo(gdir)
+		return r
+	# @used-by :meth:`RepoOwnerResolver.resolve_repo_owner()`
+	@classmethod
+	def __resolve_anchor_owner(cls, anchor: Path, *, allow_registry_scan: bool) -> Path | None:
+		ancestors = cls.__temp_bounded_ancestors(anchor)
+		if allow_registry_scan:
+			r = cls.__resolve_with_registry(anchor, ancestors)
+		else:
+			local_idx, local_hit = cls.__walk_owner_ancestors(ancestors)
+			bound = ancestors if None is local_idx else ancestors[:local_idx + 1]
+			r = cls.__lookup_loaded_reverse_map(bound, anchor) or local_hit
+		if None is r and (anchor / '.git').exists():
+			r = anchor
+		return r
+	# @used-by :meth:`RepoOwnerResolver.__resolve_anchor_owner()`
+	@classmethod
+	def __resolve_with_registry(cls, anchor: Path, ancestors: list[Path]) -> Path | None:
+		from Df.Harness.lib.path_resolve import dfh_load_registry
+		from Df.Harness.lib.path_template import dfh_path_key
+		r: Path | None = None
+		try:
+			reg = dfh_load_registry()
+			if dfh_path_key(anchor) in reg.workspace_overrides:
+				r = anchor
+			else:
+				bounded = cls.__trim_at_workspace_override(anchor, ancestors, reg.workspace_overrides)
+				local_idx, local_hit = cls.__walk_owner_ancestors(bounded)
+				bound = bounded if None is local_idx else bounded[:local_idx + 1]
+				rev_map = cls.__fetch_registry_reverse_map(anchor, local_idx, local_hit, reg)
+				r = cls.__match_reverse_map(rev_map, bound, anchor) or local_hit
+		except (OSError, ValueError):
+			_, r = cls.__walk_owner_ancestors(ancestors)
+		return r
+	# @used-by :meth:`RepoOwnerResolver.__resolve_anchor_owner()`
+	# @used-by :meth:`RepoOwnerResolver.__worktree_dir_owner()`
+	# @used-by :meth:`RepoOwnerResolver.gitdir_main_repo()`
+	@classmethod
+	def __temp_bounded_ancestors(cls, anchor: Path) -> list[Path]:
+		in_tmp = cls.is_in_tempdir(anchor)
+		tmp_root = Path(tempfile.gettempdir()).resolve() if in_tmp else None
+		out: list[Path] = []
+		for anc in (anchor, *anchor.parents):
+			if None is not tmp_root and (anc == tmp_root or (not anc.is_relative_to(tmp_root))):
+				break
+			out.append(anc)
+		return out
+	# @used-by :meth:`RepoOwnerResolver.__resolve_with_registry()`
+	@staticmethod
+	def __trim_at_workspace_override(anchor: Path, ancestors: list[Path], overrides: dict) -> list[Path]:
+		from Df.Harness.lib.path_template import dfh_path_key
+		out: list[Path] = []
+		for anc in ancestors:
+			if anc != anchor and dfh_path_key(anc) in overrides:
+				break
+			out.append(anc)
+		return out
+	# @used-by :meth:`RepoOwnerResolver.__resolve_anchor_owner()`
+	# @used-by :meth:`RepoOwnerResolver.__resolve_with_registry()`
+	@classmethod
+	def __walk_owner_ancestors(cls, ancestors: list[Path]) -> tuple[int | None, Path | None]:
+		r: tuple[int | None, Path | None] = (None, None)
+		for idx, anc in enumerate(ancestors):
+			if '\ua616' == anc.name:
+				continue
+			hit = cls.__owner_at_ancestor(anc)
+			if None is not hit:
+				r = (idx, hit.resolve())
+				break
+		return r
+	# @used-by :meth:`RepoOwnerResolver.resolve_repo_owner()`
+	@classmethod
+	def __worktree_dir_owner(cls, res: Path) -> Path | None:
+		r: Path | None = None
+		for anc in cls.__temp_bounded_ancestors(res):
+			if 3 <= len(anc.parents) and 'worktrees' == anc.parent.name and 'data' == anc.parents[1].name and '\ua616' == anc.parents[2].name:
+				r = anc.parents[4] if 4 <= len(anc.parents) and '_' == anc.parents[3].name else anc.parents[3]
+				break
+		return r
+	# @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.tracker_path()`
+	# @used-by :meth:`RepoOwnerResolver.index_paths_for_root()`
+	@classmethod
+	def arch_dir(cls, owner: Path | str) -> Path:
+		res = Path(owner).resolve()
+		rel = '_/\ua616/data/arch-reviews' if cls.is_dual_repo_root(res) else '\ua616/data/arch-reviews'
+		return res / rel
+	# @used-by :meth:`RepoOwnerResolver.resolve_repo_owner()`
+	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_02a_linked_worktrees_subdirs_and_foreign_worktree_dir()`
+	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_03_gitdir_posix_host_paths_multiline_and_commondir_conformance()`
+	@classmethod
+	def gitdir_main_repo(cls, repo: Path | str | None) -> Path | None:
+		r: Path | None = None
+		if None is not repo and str(repo).strip():
+			for anc in cls.__temp_bounded_ancestors(Path(repo).resolve()):
+				git_f = anc / '.git'
+				if git_f.is_file():
+					try:
+						raw = git_f.read_text(encoding='utf-8', errors='replace')
+					except OSError:
+						raw = ''
+					r = cls.__parse_gitdir_target(anc, raw)
+					break
+				if git_f.is_dir():
+					break
+		return r
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.arch_index_paths()`
+	@classmethod
+	def index_paths_for_root(cls, root: Path | str) -> list[Path]:
+		res = Path(root).resolve()
+		primary = cls.arch_dir(res) / 'index.json'
+		out = [primary]
+		alt = res / ('\ua616/data/arch-reviews/index.json' if cls.is_dual_repo_root(res) else '_/\ua616/data/arch-reviews/index.json')
+		if alt != primary and (res / '_').is_dir():
+			out.append(alt)
+		return out
+	# @used-by :meth:`RepoOwnerResolver.arch_dir()`
+	# @used-by :meth:`RepoOwnerResolver.index_paths_for_root()`
+	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
+	@staticmethod
+	def is_dual_repo_root(owner: Path | str) -> bool:
+		res = Path(owner).resolve()
+		if (res / '\ua616').is_dir() and (not (res / '_/\ua616').is_dir()):
+			r = False
+		else:
+			r = (res / '_/\ua616').is_dir() or ((res / '_').is_dir() and ((res / 'code').is_dir() or (res / '_/\ua66e').is_dir()))
+		return r
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.is_arch_governed()`
+	# @used-by :meth:`RepoOwnerResolver.__fetch_registry_reverse_map()`
+	# @used-by :meth:`RepoOwnerResolver.__is_temp_compatible()`
+	# @used-by :meth:`RepoOwnerResolver.__temp_bounded_ancestors()`
+	@staticmethod
+	def is_in_tempdir(path: Path | str) -> bool:
+		try:
+			r = Path(path).resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())
+		except (OSError, ValueError):
+			r = False
+		return r
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.arch_index_paths()`
+	# @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.owning_project_root()`
+	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_01_arbitrary_depth_owner_resolution_1_to_12_and_v2_topologies()`
+	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_02a_linked_worktrees_subdirs_and_foreign_worktree_dir()`
+	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_02b_dual_nested_subproject_and_mock_worktree()`
+	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_03_gitdir_posix_host_paths_multiline_and_commondir_conformance()`
+	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_04_registry_reverse_lookup_overrides_and_tempdir_isolation()`
+	@classmethod
+	def resolve_repo_owner(cls, repo: Path | str | None, *, allow_registry_scan: bool=False) -> Path | None:
+		r: Path | None = None
+		if None is not repo and str(repo).strip():
+			res = Path(repo).resolve()
+			main_repo = cls.gitdir_main_repo(res)
+			if None is not main_repo:
+				r = cls.__resolve_anchor_owner(main_repo, allow_registry_scan=allow_registry_scan) or cls.__worktree_dir_owner(res)
+			else:
+				r = cls.__worktree_dir_owner(res) or cls.__resolve_anchor_owner(res, allow_registry_scan=allow_registry_scan)
+		return r
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.load_merged_index()`
+	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
+	@staticmethod
+	def root_from_index_path(idx_path: Path | str) -> Path:
+		idx_res = Path(idx_path).resolve()
+		base = idx_res.parents[3]
+		return base.parent if '_' == base.name and 4 < len(idx_res.parents) else base

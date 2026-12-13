@@ -9,6 +9,7 @@ class HostPathNormalizer:
 	# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_prepare_worktrees_base_dir()`
 	# @used-by :func:`agent_tools.shell_audit.normalize_host_path()`
+	# @used-by :meth:`Df.Harness.Arch.RepoOwnerResolver.RepoOwnerResolver.__normalize_git_path()`
 	# @used-by :meth:`Df.Harness.Git.CredentialLockCleaner.CredentialLockCleaner.__collect_candidates()`
 	# @used-by :meth:`Df.Harness.Git.GitGlobalOptsScanner.GitGlobalOptsScanner.__advance_dir()`
 	# @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__configured_excludes_file()`
@@ -36,6 +37,7 @@ class HostPathNormalizer:
 	# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_prepare_worktrees_base_dir()`
 	# @used-by :func:`agent_tools.shell_audit.normalize_host_path()`
+	# @used-by :meth:`Df.Harness.Arch.RepoOwnerResolver.RepoOwnerResolver.__normalize_git_path()`
 	# @used-by :meth:`Df.Harness.Git.CredentialLockCleaner.CredentialLockCleaner.__collect_candidates()`
 	# @used-by :meth:`Df.Harness.Git.GitGlobalOptsScanner.GitGlobalOptsScanner.__advance_dir()`
 	# @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__configured_excludes_file()`

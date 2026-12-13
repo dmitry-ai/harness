@@ -5,27 +5,13 @@ from pathlib import Path
 from typing import Any
 import hashlib
 import json
+# 2026-12-14 "Implement RepoOwnerResolver for arbitrary-depth repository owner resolution": https://github.com/dmitry-ai/harness/issues/715
+from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
 from agent_tools.research import json_data
 from agent_tools.storage import locked, replace_bytes
 from agent_tools.tdd.classifier import classify_code_path
 class WorktreeAuditPolicy:
 	MAX_WORKTREE_PROD_FILES = 8
-	# @used-by :meth:`WorktreeAuditPolicy.owning_project_root()`
-	@staticmethod
-	def __gitdir_main_repo(repo_p: Path) -> Path | None:
-		r: Path | None = None
-		git_f = repo_p / '.git'
-		if git_f.is_file():
-			try:
-				raw = git_f.read_text(encoding='utf-8', errors='replace').strip()
-			except OSError:
-				raw = ''
-			if raw.lower().startswith('gitdir:'):
-				target = raw.split(':', 1)[1].strip()
-				gdir = (repo_p / target).resolve() if not Path(target).is_absolute() else Path(target).resolve()
-				if 3 <= len(gdir.parents) and 'worktrees' == gdir.parent.name and '.git' == gdir.parents[1].name:
-					r = gdir.parents[2].resolve()
-		return r
 	# @used-by :meth:`WorktreeAuditPolicy.allows_pre_tool_worktree_edit()`
 	# @used-by :meth:`WorktreeAuditPolicy.load_tracked_files()`
 	# @used-by :meth:`WorktreeAuditPolicy.record_allowed_worktree_edit()`
@@ -65,24 +51,20 @@ class WorktreeAuditPolicy:
 			if isinstance(data, dict):
 				out = {WorktreeAuditPolicy.__norm_rel(x) for x in (data.get('files') or ()) if WorktreeAuditPolicy.__norm_rel(x)}
 		return out
-	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__owning_root_for_path()`
+	# 2026-12-14 "Implement RepoOwnerResolver for arbitrary-depth repository owner resolution": https://github.com/dmitry-ai/harness/issues/715
 	# @used-by :meth:`WorktreeAuditPolicy.tracker_path()`
+	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
 	@staticmethod
 	def owning_project_root(repo: Path | None) -> Path | None:
-		r: Path | None = None
-		if None is not repo:
+		if None is repo:
+			r: Path | None = None
+		else:
 			res = Path(repo).resolve()
-			if 3 <= len(res.parents) and 'worktrees' == res.parent.name and 'data' == res.parents[1].name:
-				r = res.parents[3]
-			else:
-				main_repo = WorktreeAuditPolicy.__gitdir_main_repo(res)
-				if None is not main_repo:
-					r = main_repo.parents[3] if 4 <= len(main_repo.parts) and ('\u2c0f', '\u227b', '\u2655', '\u26ef') == main_repo.parts[-4:] else main_repo
-				else:
-					r = res.parent
+			r = RepoOwnerResolver.resolve_repo_owner(res) or res.parent
 		return r
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_worktree_edit()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02a_worktree_policy_cap_and_staged_commit_guard()`
+	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
 	@staticmethod
 	def record_allowed_worktree_edit(repo: Path | None, rel: str) -> dict[str, Any] | None:
 		norm = WorktreeAuditPolicy.__norm_rel(rel)
@@ -98,12 +80,14 @@ class WorktreeAuditPolicy:
 				replace_bytes(tpath, json_data(payload))
 				r = payload
 		return r
+	# 2026-12-14 "Implement RepoOwnerResolver for arbitrary-depth repository owner resolution": https://github.com/dmitry-ai/harness/issues/715
 	# @used-by :meth:`WorktreeAuditPolicy.load_tracked_files()`
 	# @used-by :meth:`WorktreeAuditPolicy.record_allowed_worktree_edit()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02a_worktree_policy_cap_and_staged_commit_guard()`
+	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
 	@staticmethod
 	def tracker_path(repo: Path) -> Path:
 		res = Path(repo).resolve()
 		owner = WorktreeAuditPolicy.owning_project_root(res) or res.parent
 		wt_sha = hashlib.sha256(res.as_posix().casefold().encode('utf-8')).hexdigest()[:16]
-		return owner / '\ua616/data/arch-reviews/worktree-edits' / f'{wt_sha}.json'
+		return RepoOwnerResolver.arch_dir(owner) / 'worktree-edits' / f'{wt_sha}.json'
