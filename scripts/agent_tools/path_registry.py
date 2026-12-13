@@ -46,8 +46,6 @@ def _refresh_known_overlay_links(reg: PathRegistry) -> dict[str, Path]:
 # @used-by :meth:`Df.Harness.Review.ReportValidator.ReportValidator.__init__()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.record_exemption()`
 # @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__init__()`
-# @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.test_innomuebles_v2_root_discovery_relocations_and_repos()`
-# @used-by :meth:`test_ngp_paths.NgpPathsTests.test_ngp_v2_root_discovery_relocations_and_repos()`
 # @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_relocation_maps_the_former_anomaly_location_to_the_current_root()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_df_servers_relocation_and_nested_server_artifact_root()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
@@ -60,10 +58,9 @@ def canonicalize_root_dir(value: str | Path, *, registry: PathRegistry | None=No
 # @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__rollback()`
 # @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_escapes_template_literals_and_rejects_traversal_and_symlinks()`
 # @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_projects_addons_profiles_with_overrides_and_env_expansion()`
-# @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.tearDown()`
-# @used-by :meth:`test_ngp_paths.NgpPathsTests.tearDown()`
 # @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.setUp()`
 # @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_01_live_runtime_and_paths_register_opencode_a0o_a6o_without_ag_collision()`
+# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.tearDown()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.tearDown()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_custom_overlay_end_to_end_context_workflow_text_diagnostics_and_completion_canonicalization()`
@@ -117,8 +114,12 @@ def is_tracked_workspace(root: str | Path, *, registry: PathRegistry | None=None
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.search_registry_and_roots()`
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectDirResolver.ProjectDirResolver.__resolve_indexed()`
+# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_01_paths_report_check_isolates_harness_from_broken_external_project_overlays()`
+# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_02_discovery_globs_filter_non_overlay_dirs_and_repo_locator_skips_non_overlays()`
+# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_03_repo_locator_isolates_conflicting_overlay_and_discovers_mid_process_overlay()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_custom_overlay_end_to_end_context_workflow_text_diagnostics_and_completion_canonicalization()`
+# @used-by :meth:`test_path_registry.PathRegistryTests.test_df_servers_relocation_and_nested_server_artifact_root()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_is_tracked_workspace_supports_registered_single_projects_and_declarative_opt_outs()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_mid_process_overlay_creation_and_edit_invalidate_reverse_links_and_stay_fast()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_redirected_userprofile_separates_os_user_home_preserves_sandboxes_and_auto_detects_a6()`
@@ -134,9 +135,8 @@ def normalize_path_str(raw: str, *, preserve_trailing_slash: bool=False) -> str:
 	return dfh_normalize_path_str(raw, preserve_trailing_slash=preserve_trailing_slash)
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_paths()`
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
-# @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.test_innomuebles_v2_root_discovery_relocations_and_repos()`
-# @used-by :meth:`test_ngp_paths.NgpPathsTests.test_ngp_v2_root_discovery_relocations_and_repos()`
 # @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_project_overlay_is_discovered_from_the_registered_root()`
+# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_01_paths_report_check_isolates_harness_from_broken_external_project_overlays()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_live_registry_and_runtime_contain_no_hardcoded_host_paths_outside_r_and_validate_five_overlays()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_similar_projects_groups_symmetric_overlays_affiliated_paths_and_validation()`
 def paths_report(project: str | Path | None=None, *, expand: str | None=None, check: bool=False, registry: PathRegistry | None=None) -> dict[str, Any]:
@@ -328,10 +328,9 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_drift_red_flags_and_card_sync_classes()`
 # @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_grounding_ingestor_kb_membership_and_locale_fallback()`
 # @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_03_response_auditor_auto_credits_verified_http_only_with_non_www_aliases()`
-# @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.test_innomuebles_v2_root_discovery_relocations_and_repos()`
-# @used-by :meth:`test_ngp_paths.NgpPathsTests.test_ngp_v2_root_discovery_relocations_and_repos()`
 # @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_project_is_a_symmetric_member_of_the_desktop_agent_addons_group()`
 # @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_project_overlay_is_discovered_from_the_registered_root()`
+# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_02_discovery_globs_filter_non_overlay_dirs_and_repo_locator_skips_non_overlays()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_is_tracked_workspace_supports_registered_single_projects_and_declarative_opt_outs()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
@@ -419,7 +418,6 @@ def tool_value(name: str, *, project_root: str | Path | None=None, registry: Pat
 # @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.setUp()`
 # @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_relocation_maps_the_former_anomaly_location_to_the_current_root()`
 # @used-by :meth:`test_opencode_addons_registry.OpenCodeAddonsRegistryTests.test_variables_expand_to_the_opencode_project_roots()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_df_servers_relocation_and_nested_server_artifact_root()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_similar_projects_groups_symmetric_overlays_affiliated_paths_and_validation()`
 # @used-by :mod:`agent_tools.runtime`
 def var_value(name: str, *, registry: PathRegistry | None=None) -> str:

@@ -30,9 +30,10 @@ def _collect_candidate_dirs(reg: Any, idx_str: str | None, daily_str: str | None
 	for r_str in reg.overlay_discovery_roots:
 		if Path(r_str).is_dir():
 			push(Path(r_str).resolve())
+	# 2026-12-13 "Delete live client path tests and secondary relocations from Harness": https://github.com/dmitry-ai/harness/issues/702
 	for g_str in reg.overlay_discovery_globs:
 		for match in sorted(glob.glob(g_str)):
-			if Path(match).is_dir():
+			if _has_overlay_candidate(match, reg.overlay_candidates):
 				push(Path(match).resolve())
 	if has_idx:
 		_collect_index_roots(reg, idx_str, daily_str, push)
@@ -122,6 +123,12 @@ def _finalize_platform_paths(adapter_kind: str, paths_out: dict[str, str], plat_
 	if 'antigravity' == adapter_kind:
 		_fill_ag_derived_parents(paths_out)
 	return paths_out
+# 2026-12-13 "Delete live client path tests and secondary relocations from Harness": https://github.com/dmitry-ai/harness/issues/702
+# @used-by :func:`_collect_candidate_dirs()`
+# @used-by :func:`_push_index_entry()`
+def _has_overlay_candidate(base: str | Path, candidates: tuple[str, ...]) -> bool:
+	b = str(base)
+	return any((os.path.lexists(os.path.join(b, rel)) for rel in candidates)) and os.path.isdir(b)
 # @used-by :func:`dfh_find_local_marker_root()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
 def _match_journal_fallback(bounded: list[tuple[int, Path]], reg: Any, journal_name: str) -> tuple[int | None, Path | None]:
@@ -167,13 +174,14 @@ def _project_file_matches_root(pf: Path, target_key: str, reg: Any) -> bool:
 	return r
 # @used-by :func:`_collect_index_roots()`
 def _push_index_entry(reg: Any, daily_dir: Path, rel: Any, push_fn) -> None:
+	# 2026-12-13 "Delete live client path tests and secondary relocations from Harness": https://github.com/dmitry-ai/harness/issues/702
 	if isinstance(rel, str) and rel.strip():
 		cand = (daily_dir / rel).resolve()
-		if cand.is_dir():
+		if _has_overlay_candidate(cand, reg.overlay_candidates):
 			push_fn(cand)
 		elif dfh_path_key(cand) in reg.relocations:
 			reloc = Path(reg.relocations[dfh_path_key(cand)]).resolve()
-			if reloc.is_dir():
+			if _has_overlay_candidate(reloc, reg.overlay_candidates):
 				push_fn(reloc)
 # @used-by :func:`_add_ag_defaults()`
 def _resolve_ag_backend_dir(ctx_vars: dict[str, str], explicit: dict[str, str], defaults: dict[str, str], gem: str | None, env: dict[str, str] | None) -> str | None:
@@ -241,6 +249,7 @@ def _scan_overlay_links(candidate_roots: tuple[Path, ...], reg: Any) -> tuple[di
 	return (links, similar_links)
 # @used-by :func:`agent_tools.path_registry._candidate_discovery_roots()`
 # @used-by :func:`dfh_refresh_known_overlay_links()`
+# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_02_discovery_globs_filter_non_overlay_dirs_and_repo_locator_skips_non_overlays()`
 # @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 def dfh_candidate_discovery_roots(reg: Any) -> tuple[tuple, tuple[Path, ...]]:
 	idx_str, daily_str = (reg.harness_stores.get('upwork_projects_index'), reg.resolved_variables.get('UPWORK_DAILY_ROOT'))
@@ -249,14 +258,11 @@ def dfh_candidate_discovery_roots(reg: Any) -> tuple[tuple, tuple[Path, ...]]:
 		idx_stat = (st.st_mtime_ns, st.st_size) if None is not st else None
 	except OSError:
 		idx_stat = None
+	# 2026-12-13 "Delete live client path tests and secondary relocations from Harness": https://github.com/dmitry-ai/harness/issues/702
 	roots_key = (reg.source_path.as_posix(), idx_stat, tuple((dfh_glob_parent_stat(g) for g in reg.overlay_discovery_globs)), tuple(((r_s, os.path.isdir(r_s)) for r_s in reg.overlay_discovery_roots)))
-	if DISCOVERY_STATE['roots_key'] == roots_key:
-		r = (roots_key, DISCOVERY_STATE['candidate_roots'])
-	else:
-		frozen = _collect_candidate_dirs(reg, idx_str, daily_str, None is not idx_stat)
-		DISCOVERY_STATE['roots_key'], DISCOVERY_STATE['candidate_roots'] = (roots_key, frozen)
-		r = (roots_key, frozen)
-	return r
+	frozen = _collect_candidate_dirs(reg, idx_str, daily_str, None is not idx_stat)
+	DISCOVERY_STATE['roots_key'], DISCOVERY_STATE['candidate_roots'] = (roots_key, frozen)
+	return (roots_key, frozen)
 # @used-by :func:`Df.Harness.lib.ag_metadata._match_log_path_to_instance()`
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_proof_paths()`
 # @used-by :func:`Df.Harness.lib.cleanup_lifecycle_ops._probe_disabled_ag_db()`
@@ -333,6 +339,7 @@ def dfh_is_registered_single_project(canon: Path, *, registry: Any, projects_dir
 # @used-by :func:`Df.Harness.lib.path_resolve._resolve_from_markers_or_reverse()`
 # @used-by :func:`agent_tools.path_registry._refresh_known_overlay_links()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.similar_projects()`
+# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_03_repo_locator_isolates_conflicting_overlay_and_discovers_mid_process_overlay()`
 def dfh_refresh_known_overlay_links(reg: Any, *, candidate_roots_fn: Any=None, default_registry_file: Path=DEFAULT_REGISTRY_FILE) -> dict[str, Path]:
 	ttl_links = dfh_get_ttl_overlay_links(reg, default_registry_file, DISCOVERY_STATE)
 	if None is not ttl_links:

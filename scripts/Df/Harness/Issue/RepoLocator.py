@@ -120,14 +120,18 @@ class RepoLocator:
 					dirnames[:] = [d for d in dirnames if d not in _PRUNE_DIRS]
 		except OSError:
 			pass
+	# 2026-12-13 "Delete live client path tests and secondary relocations from Harness": https://github.com/dmitry-ai/harness/issues/702
 	# @used-by :meth:`RepoLocator.__build_global_slug_index()`
 	@classmethod
 	def __index_discovery_roots(cls, reg: Any, slug_map: dict[str, Path]) -> None:
+		from Df.Harness.lib.path_schema import dfh_discover_overlay_file
 		from agent_tools.path_registry import _candidate_discovery_roots, project_paths
 		try:
 			for d_root in _candidate_discovery_roots(reg)[1]:
 				try:
-					pp_d = project_paths(d_root, registry=reg)
+					if hasattr(reg, 'overlay_candidates') and None is dfh_discover_overlay_file(d_root, reg, _resolved_root=True):
+						continue
+					pp_d = project_paths(d_root, registry=reg, exact_root=True)
 					for cand in (*pp_d.code_repos, *pp_d.auxiliary_repos.values()):
 						if cand.is_dir():
 							cls.__register_repo_slugs(cand, slug_map)

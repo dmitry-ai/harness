@@ -7,8 +7,6 @@ from Df.Harness.Path.ProjectPaths import ProjectPaths
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths
 from Df.Harness.lib.path_schema import dfh_discover_overlay_file
 from Df.Harness.lib.path_template import dfh_path_key
-import glob
-import json
 import os
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class PathReporter:
@@ -53,26 +51,15 @@ class PathReporter:
 					aff_ok = aff_p.exists() or (reg.has_synthetic_primary and aff_p.is_relative_to(anchor_abs) and (reg.source_path.parent / aff_p.relative_to(anchor_abs)).exists())
 					if not aff_ok:
 						issues.append({'file': reg.source_path.as_posix(), 'message': f"Missing similar_projects affiliated path in group '{grp['id']}': {aff_p.as_posix()}"})
+	# 2026-12-13 "Delete live client path tests and secondary relocations from Harness": https://github.com/dmitry-ai/harness/issues/702
 	# @used-by :meth:`PathReporter.__discover_overlays()`
-	def __collect_check_roots(self, issues: list[dict[str, str]]) -> list[Path]:
-		reg = self.__reg
-		roots = [Path(r_str).resolve() for r_str in reg.overlay_discovery_roots if Path(r_str).is_dir()]
-		for g_str in reg.overlay_discovery_globs:
-			roots.extend((Path(m).resolve() for m in sorted(glob.glob(g_str)) if Path(m).is_dir()))
-		idx_str, daily_str = (reg.harness_stores.get('upwork_projects_index'), reg.resolved_variables.get('UPWORK_DAILY_ROOT'))
-		if isinstance(idx_str, str) and isinstance(daily_str, str) and Path(idx_str).is_file() and Path(daily_str).is_dir():
-			try:
-				entries = json.loads(Path(idx_str).read_text(encoding='utf-8'))
-				if isinstance(entries, dict):
-					roots.extend(((Path(daily_str) / rel).resolve() for rel in entries.values() if isinstance(rel, str) and (Path(daily_str) / rel).is_dir()))
-			except (OSError, ValueError) as exc:
-				issues.append({'file': idx_str, 'message': str(exc)})
-		return roots
+	def __collect_check_roots(self) -> list[Path]:
+		return [Path(r_str).resolve() for r_str in self.__reg.overlay_discovery_roots if Path(r_str).is_dir()]
 	# @used-by :meth:`PathReporter.run()`
 	def __discover_overlays(self, issues: list[dict[str, str]]) -> list[dict[str, Any]]:
 		discovered: list[dict[str, Any]] = []
 		seen: set[str] = set()
-		for rp in self.__collect_check_roots(issues):
+		for rp in self.__collect_check_roots():
 			rk = dfh_path_key(rp)
 			if rk in seen:
 				continue

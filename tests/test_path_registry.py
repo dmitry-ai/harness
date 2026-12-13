@@ -51,16 +51,8 @@ class PathRegistryTests(TemporaryCase):
 			# "Add versioned V1 and V2 path registry profiles and relocated native profile migration":
 			# https://github.com/dmitry-ai/harness/issues/100
 			'C:/work/research/provision/code/AI/harness': 'v2_software',
-			# 2026-11-21
-			# "Support V2 `𝐒`/`𝐖` software subtrees and cross-root project relocations in Harness":
-			# https://github.com/dmitry-ai/harness/issues/113
-			'C:/work/clients/smokeday.com': 'v2',
 			addons_root: 'dual_repo' if (Path(addons_root) / '_').is_dir() else 'v2_software',
 			'C:/work/research/provision/code/AI/products/OpenAI/ChatGPT/Desktop/Addons': 'dual_repo',
-			# 2026-11-22
-			# "Register df-servers V2 root and relocation in paths.json":
-			# https://github.com/dmitry-ai/harness/issues/125
-			'C:/work/p/df-servers': 'v2',
 		}
 		for root_str, expected_profile in expected_projects.items():
 			self.assertIn(root_str, by_root)
@@ -197,68 +189,33 @@ class PathRegistryTests(TemporaryCase):
 			harness_pp.code_repos,
 			(expected_harness_code.resolve(),),
 		)
-		# 2026-11-21
-		# "Support V2 `𝐒`/`𝐖` software subtrees and cross-root project relocations in Harness":
-		# https://github.com/dmitry-ai/harness/issues/113
-		smokeday_root = Path('C:/work/clients/smokeday.com')
-		smokeday_legacy_su = Path('C:/work/upwork/code/proposals/daily/2026/10/26/1 - smokeday.com')
-		smokeday_legacy_sc = Path('C:/work/clients/smokeday.com/m/2026-10-26/code')
-		smokeday_client_code = smokeday_root / '\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/smokeday.com/2026-10-26/\u26ef'
-		smokeday_server_code = smokeday_root / '\u2c0f/\u227b/\u2655/\u26ef/\U0001d412'
-		smokeday_core_mod = smokeday_client_code / 'vendor/smokeday/core'
-		smokeday_pp = pr.project_paths(smokeday_root)
-		self.assertEqual(smokeday_pp.profile, 'v2')
-		self.assertEqual(smokeday_pp.fs_version, 2)
-		self.assertEqual(smokeday_pp.journal_version, 3)
-		self.assertEqual(smokeday_pp.path('idea_dir'), (smokeday_root / '.idea').resolve())
-		self.assertEqual(smokeday_pp.path('server_deliverables_dir'), smokeday_server_code.resolve())
-		self.assertEqual(smokeday_pp.path('website_deliverables_dir'), (smokeday_root / '\u2c0f/\u227b/\u2655/\u26ef/\U0001d416').resolve())
-		self.assertEqual(smokeday_pp.path('client_code_dir'), smokeday_client_code.resolve())
-		self.assertEqual(pr.canonicalize_root_dir(smokeday_legacy_su), smokeday_root.resolve())
-		self.assertEqual(pr.canonicalize_root_dir(smokeday_legacy_sc), smokeday_root.resolve())
-		self.assertEqual(pr.canonicalize_root_dir(smokeday_client_code), smokeday_root.resolve())
-		self.assertEqual(pr.canonicalize_root_dir(smokeday_server_code), smokeday_root.resolve())
-		self.assertEqual(pr.canonicalize_root_dir(smokeday_core_mod), smokeday_root.resolve())
-		self.assertEqual(up.resolve_or_create_project_dir('~022114446200656909202', 'smokeday.com', '2026-10-26'), smokeday_root.resolve())
-		self.assertEqual(journal.resolve_journal_dir(smokeday_root), (smokeday_root / '\ua66e').resolve())
-		self.assertTrue(journal.same_journal_identity(smokeday_legacy_su / '\ua66e/1 - \u0410\u043d\u0430\u043b\u0438\u0437', smokeday_root / '\ua66e'))
-		self.assertTrue(journal.same_journal_identity(smokeday_legacy_su / '\ua66e', smokeday_root / '\ua66e'))
-		self.assertIn(309, journal.get_existing_step_ids(smokeday_root / '\ua66e'))
-		self.assertEqual(pr.resolve_project_root(smokeday_root / '\u2c0f/\u227b/\u2655/\U0001f582/Letters/2026/11/07/result/draft.md'), smokeday_root.resolve())
-		self.assertEqual(check_markdown_slop._infer_project_root(smokeday_root / '\u2c0f/\u227b/\u2655/\U0001f582/Letters/2026/11/07/result/draft.md'), smokeday_root.resolve())
-		self.assertTrue(git_gate.GitRepoGate(smokeday_client_code).is_issue_tracked())
-		self.assertTrue(git_gate.GitRepoGate(smokeday_server_code).is_issue_tracked())
-		self.assertTrue(git_gate.GitRepoGate(smokeday_core_mod).is_issue_tracked())
-		self.assertFalse(git_gate.GitRepoGate(smokeday_root).is_issue_tracked())
-		self.assertEqual(github_issue.find_local_code_repo('smokeday-com/m'), smokeday_client_code.resolve())
-		self.assertEqual(github_issue.find_local_code_repo('smokeday-com/s'), smokeday_server_code.resolve())
-		self.assertEqual(github_issue.find_local_code_repo('smokeday-com/core'), smokeday_core_mod.resolve())
-		self.assertEqual(github_issue.find_local_code_repo('smokeday-com/meta'), smokeday_root.resolve())
-		# 2026-11-22
-		# "Register df-servers V2 root and relocation in paths.json":
-		# https://github.com/dmitry-ai/harness/issues/125
-		df_servers_root = Path('C:/work/p/df-servers')
-		df_srv_code = df_servers_root / '\u2c0f/\u227b/\u2655/\u26ef/\U0001d412/5.9.188.84'
-		self.assertEqual(pr.canonicalize_root_dir(Path('C:/work/git/dmitrii-fediuk/code/5.9.188.84')), df_servers_root.resolve())
-		self.assertEqual(pr.canonicalize_root_dir(df_srv_code), df_servers_root.resolve())
-		self.assertTrue(git_gate.GitRepoGate(df_srv_code).is_issue_tracked())
-		self.assertFalse(git_gate.GitRepoGate(df_servers_root).is_issue_tracked())
-		self.assertTrue(check_stop_gate._is_tracked_workspace(df_servers_root))
-		self.assertTrue(check_stop_gate._is_tracked_workspace(df_srv_code))
-		self.assertEqual(github_issue.find_local_code_repo('df-servers/5.9.188.84'), df_srv_code.resolve())
-		self.assertEqual(github_issue.find_local_code_repo('df-servers/meta'), df_servers_root.resolve())
-		self.assertEqual(journal.resolve_journal_dir(df_servers_root), (df_servers_root / '\ua66e').resolve())
-		self.assertIn(36, journal.get_existing_step_ids(df_servers_root / '\ua66e'))
+		# 2026-12-13 "Delete live client path tests and secondary relocations from Harness": https://github.com/dmitry-ai/harness/issues/702
+		sim_root = (self.root / 'v2_client_sim').resolve()
+		sim_site = sim_root / '\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/example.com/2026-12-13/\u26ef'
+		sim_srv = sim_root / '\u2c0f/\u227b/\u2655/\u26ef/\U0001d412/Hetzner'
+		sim_mod = sim_site / 'vendor/example/core'
+		for d in (sim_root / '\ua616', sim_root / '\ua66e', sim_root / '.idea', sim_site / '.git', sim_srv / '.git', sim_mod / '.git', sim_root / '\u2c0f/\u227b/\u2655/\U0001f582/Letters/2026/12/13/result'):
+			d.mkdir(parents=True, exist_ok=True)
+		(sim_root / '\ua616/paths.json').write_text(json.dumps({'version': 1, 'profile': 'v2', 'fs_version': 2, 'journal_version': 3, 'variables': {'SITE_CODE': '${WEBSITE_DELIVERABLES_DIR}/example.com/2026-12-13/${SOFTWARE_DIR_NAME}', 'SRV_CODE': '${SERVER_DELIVERABLES_DIR}/Hetzner'}, 'paths': {'client_code_dir': '${SITE_CODE}', 'server_code_dir': '${SRV_CODE}'}, 'code_repos': ['${SITE_CODE}', '${SITE_CODE}/vendor/example/core', '${SRV_CODE}'], 'auxiliary_repos': {'meta': '${PROJECT_ROOT}'}}), encoding='utf-8')
+		sim_pp = pr.project_paths(sim_root)
+		self.assertEqual((sim_pp.profile, sim_pp.fs_version, sim_pp.journal_version), ('v2', 2, 3))
+		self.assertEqual(sim_pp.path('idea_dir'), (sim_root / '.idea').resolve())
+		self.assertEqual(sim_pp.path('server_deliverables_dir'), (sim_root / '\u2c0f/\u227b/\u2655/\u26ef/\U0001d412').resolve())
+		self.assertEqual(sim_pp.path('client_code_dir'), sim_site.resolve())
+		self.assertEqual(sim_pp.path('server_code_dir'), sim_srv.resolve())
+		for sub in (sim_site, sim_srv, sim_mod):
+			self.assertEqual(pr.canonicalize_root_dir(sub), sim_root)
+			self.assertTrue(check_stop_gate._is_tracked_workspace(sub))
+			self.assertEqual(check_stop_gate._turns_dir(sub), sim_pp.turns_dir)
+		self.assertEqual(pr.resolve_project_root(sim_root / '\u2c0f/\u227b/\u2655/\U0001f582/Letters/2026/12/13/result/draft.md'), sim_root)
+		self.assertEqual(check_markdown_slop._infer_project_root(sim_root / '\u2c0f/\u227b/\u2655/\U0001f582/Letters/2026/12/13/result/draft.md'), sim_root)
 		buf = io.StringIO()
 		with redirect_stdout(buf):
-			rc = up.main(['paths', str(smokeday_root), '--expand', '${MAGENTO_CODE_DIR}', '--check'])
+			rc = up.main(['paths', str(sim_root), '--expand', '${SITE_CODE}', '--check'])
 		self.assertEqual(rc, 0)
 		cli_out = json.loads(buf.getvalue())
 		self.assertTrue(cli_out['valid'])
-		self.assertEqual(cli_out['expanded'], smokeday_client_code.as_posix())
-		self.assertTrue(check_stop_gate._is_tracked_workspace(smokeday_client_code))
-		self.assertTrue(check_stop_gate._is_tracked_workspace(smokeday_server_code))
-		self.assertEqual(check_stop_gate._turns_dir(smokeday_client_code), smokeday_pp.turns_dir)
+		self.assertEqual(cli_out['expanded'], sim_site.as_posix())
 	# @used-by :mod:`unittest`
 	def test_transitive_escapes_literal_dollar_in_env_and_relative_slot_anchoring(self):
 		self.assertEqual(
@@ -1023,17 +980,20 @@ class PathRegistryTests(TemporaryCase):
 	# 2026-11-22
 	# "Register df-servers V2 root and relocation in paths.json":
 	# https://github.com/dmitry-ai/harness/issues/125
+	# 2026-12-13 "Delete live client path tests and secondary relocations from Harness": https://github.com/dmitry-ai/harness/issues/702
 	# @used-by :mod:`unittest`
 	def test_df_servers_relocation_and_nested_server_artifact_root(self):
-		old_root = Path(pr.var_value('DF_GIT_CODE_ROOT')) / '5.9.188.84'
-		new_root = Path(pr.var_value('DF_SERVERS_ROOT')).resolve()
-		self.assertEqual(pr.canonicalize_root_dir(old_root), new_root)
-		self.assertTrue(pr.same_project_root(old_root, new_root))
+		sim_old = (self.root / 'legacy_code/5.9.188.84').resolve()
 		sim_meta = (self.root / 'df-servers-sim').resolve()
 		sim_srv = sim_meta / '\u2c0f/\u227b/\u2655/\u26ef/\U0001d412/5.9.188.84'
 		(sim_meta / '\ua616').mkdir(parents=True)
 		(sim_srv / '.git').mkdir(parents=True)
-		self.assertEqual(pr.canonicalize_root_dir(sim_srv), sim_meta)
+		raw_reg = deepcopy(pr.load_registry().raw)
+		raw_reg['relocations'][sim_old.as_posix()] = sim_meta.as_posix()
+		reg = pr.load_registry(self.put('reloc-sim.json', json.dumps(raw_reg)))
+		self.assertEqual(pr.canonicalize_root_dir(sim_old, registry=reg), sim_meta)
+		self.assertTrue(pr.same_project_root(sim_old, sim_meta, registry=reg))
+		self.assertEqual(pr.canonicalize_root_dir(sim_srv, registry=reg), sim_meta)
 	# 2026-11-23
 	# "Unify tracked workspace detection in path_registry and add launcher-to-daily handoff":
 	# https://github.com/dmitry-ai/harness/issues/132

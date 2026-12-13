@@ -388,9 +388,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.journal_core.dfh_journal_pair_names()`
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__discover_overlays()`
 	# @used-by :meth:`ProjectPaths.to_dict()`
-	# @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.test_innomuebles_v2_root_discovery_relocations_and_repos()`
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
-	# @used-by :meth:`test_ngp_paths.NgpPathsTests.test_ngp_v2_root_discovery_relocations_and_repos()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_v1_journal_only_upgrade_preserves_v1_project_layout_and_historical_receipts()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
@@ -486,6 +484,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.native_links.dfh_exists()`
 	# @used-by :func:`Df.Harness.lib.native_links.dfh_is_relocated_owned_link()`
 	# @used-by :func:`Df.Harness.lib.native_links.dfh_link_matches_target()`
+	# @used-by :func:`Df.Harness.lib.path_discovery._has_overlay_candidate()`
 	# @used-by :func:`Df.Harness.lib.path_discovery.dfh_candidate_discovery_roots()`
 	# @used-by :func:`Df.Harness.lib.path_resolve._stat_unlinked_registry()`
 	# @used-by :func:`Df.Harness.lib.path_resolve.dfh_load_registry()`
@@ -537,9 +536,7 @@ class ProjectPaths:
 	# @used-by :meth:`test_df_dotpy_bootstrap.DfDotPyBootstrapTests.test_df_bootstrap_loads_dotpy_packages_and_sibling_modules()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_in_process_cache_shares_single_disk_read_across_pre_tool_gates()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`
-	# @used-by :meth:`test_innomuebles_paths.InnomueblesPathsTests.test_innomuebles_v2_root_discovery_relocations_and_repos()`
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_project_paths_lazy_journal_defers_disk_scan_until_accessed()`
-	# @used-by :meth:`test_ngp_paths.NgpPathsTests.test_ngp_v2_root_discovery_relocations_and_repos()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_transitive_escapes_literal_dollar_in_env_and_relative_slot_anchoring()`
@@ -729,7 +726,6 @@ class ProjectPaths:
 	# @used-by :mod:`test_hook_trace_cache_and_watchdog`
 	# @used-by :mod:`test_hook_unification`
 	# @used-by :mod:`test_incomplete_scope_regression_matrix`
-	# @used-by :mod:`test_innomuebles_paths`
 	# @used-by :mod:`test_intake_doc4_and_question_recovery`
 	# @used-by :mod:`test_issue44`
 	# @used-by :mod:`test_issue45_to_48`
@@ -768,7 +764,6 @@ class ProjectPaths:
 	# @used-by :mod:`test_native_review_binding_m4`
 	# @used-by :mod:`test_nested_workspace_canary_spec`
 	# @used-by :mod:`test_nested_workspace_tracking`
-	# @used-by :mod:`test_ngp_paths`
 	# @used-by :mod:`test_noncode_audit_false_positives`
 	# @used-by :mod:`test_observability_diagnostics`
 	# @used-by :mod:`test_open_child_deferral_gate`
@@ -780,6 +775,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_parallel_test_runner`
 	# @used-by :mod:`test_parent_child_commit_specification`
 	# @used-by :mod:`test_path_cache_and_diff_cov_perf`
+	# @used-by :mod:`test_path_overlay_isolation`
 	# @used-by :mod:`test_path_registry_perf`
 	# @used-by :mod:`test_path_registry`
 	# @used-by :mod:`test_path_uri_codec`

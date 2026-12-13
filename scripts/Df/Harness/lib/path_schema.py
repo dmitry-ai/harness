@@ -232,6 +232,7 @@ def dfh_canonicalize_root_dir(value: str | Path, reg: Any) -> Path:
 # @used-by :func:`Df.Harness.lib.path_resolve._build_or_fetch_project_paths()`
 # @used-by :func:`Df.Harness.lib.path_resolve._find_overlay_ancestor()`
 # @used-by :func:`agent_tools.path_registry.discover_overlay_file()`
+# @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__index_discovery_roots()`
 # @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__discover_overlays()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init_overlay_and_profile()`
 def dfh_discover_overlay_file(root: str | Path, reg: Any, *, _resolved_root: bool=False) -> Path | None:

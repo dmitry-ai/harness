@@ -19,7 +19,6 @@
     "DF_GIT_ROOT": "${GIT_WORK_ROOT}/dmitrii-fediuk",
     "DF_GIT_CODE_ROOT": "${DF_GIT_ROOT}/code",
     "P_ROOT": "${WORK_ROOT}/p",
-    "DF_SERVERS_ROOT": "${P_ROOT}/df-servers",
     "M2_VERSIONS_ROOT": "${WORK_ROOT}/m2/v",
     "PROVISION_ROOT": "${WORK_ROOT}/research/provision",
     "PROVISION_CODE": "${PROVISION_ROOT}/code",
@@ -176,27 +175,7 @@
     "${ANTIGRAVITY_ADDONS_ROOT}/${META_DIR_NAME}": "${ANTIGRAVITY_ADDONS_ROOT}",
     "${ANTIGRAVITY_ADDONS_ROOT}/code": "${ANTIGRAVITY_ADDONS_ROOT}",
     "${AI_PRODUCTS_ROOT}/Anomaly/OpenCode/Addons": "${OPENCODE_ADDONS_ROOT}",
-    "${AI_PRODUCTS_ROOT}/OpenCode/Addons": "${OPENCODE_ADDONS_ROOT}",
-    "${UPWORK_DAILY_ROOT}/2026/10/26/1 - smokeday.com": "${DF_CLIENTS}smokeday.com",
-    "${DF_CLIENTS}smokeday.com/m/2026-10-26": "${DF_CLIENTS}smokeday.com",
-    "${DF_CLIENTS}smokeday.com/m/2026-10-26/code": "${DF_CLIENTS}smokeday.com",
-    "${DF_CLIENTS}smokeday.com/m/2026-10-26/code/_my": "${DF_CLIENTS}smokeday.com",
-    "${DF_CLIENTS}innomuebles.com/m/2020-11-18": "${DF_CLIENTS}innomuebles.com",
-    "${DF_CLIENTS}innomuebles.com/m/2020-11-18/code": "${DF_CLIENTS}innomuebles.com",
-    "${DF_CLIENTS}innomuebles.com/m2/2025-09-03": "${DF_CLIENTS}innomuebles.com",
-    "${DF_CLIENTS}innomuebles.com/m2/2025-09-03/code": "${DF_CLIENTS}innomuebles.com",
-    "${DF_CLIENTS}innomuebles.com/m2/2025-09-03/code/_my": "${DF_CLIENTS}innomuebles.com",
-    "${DF_CLIENTS}innomuebles.com/s/209.87.158.12": "${DF_CLIENTS}innomuebles.com",
-    "${DF_CLIENTS}innomuebles.com/s/209.87.158.12/code": "${DF_CLIENTS}innomuebles.com",
-    "${DF_CLIENTS}nationalglasspartitions.co.uk/m/2026-05-01": "${DF_CLIENTS}nationalglasspartitions.co.uk",
-    "${DF_CLIENTS}nationalglasspartitions.co.uk/m/2026-05-01/code": "${DF_CLIENTS}nationalglasspartitions.co.uk",
-    "${DF_CLIENTS}nationalglasspartitions.co.uk/m/2026-05-01/code/_my": "${DF_CLIENTS}nationalglasspartitions.co.uk",
-    "${DF_CLIENTS}nationalglasspartitions.co.uk/m/2026-05-01/code/_my/_server": "${DF_CLIENTS}nationalglasspartitions.co.uk",
-    "${DF_CLIENTS}nationalglasspartitions.co.uk/m/initial": "${DF_CLIENTS}nationalglasspartitions.co.uk",
-    "${DF_CLIENTS}nationalglasspartitions.co.uk/m/initial/code": "${DF_CLIENTS}nationalglasspartitions.co.uk",
-    "${DF_CLIENTS}nationalglasspartitions.co.uk/m/initial/code/_my": "${DF_CLIENTS}nationalglasspartitions.co.uk",
-    "${DF_CLIENTS}nationalglasspartitions.co.uk/m/initial/code/_my/_server": "${DF_CLIENTS}nationalglasspartitions.co.uk",
-    "${DF_GIT_CODE_ROOT}/5.9.188.84": "${DF_SERVERS_ROOT}"
+    "${AI_PRODUCTS_ROOT}/OpenCode/Addons": "${OPENCODE_ADDONS_ROOT}"
   },
   "platform_layouts": {
     "antigravity": {
@@ -285,14 +264,12 @@
       "${HARNESS_ROOT}",
       "${ANTIGRAVITY_ADDONS_ROOT}",
       "${CHATGPT_ADDONS_ROOT}",
-      "${OPENCODE_ADDONS_ROOT}",
-      "${DF_CLIENTS}smokeday.com",
-      "${DF_CLIENTS}innomuebles.com",
-      "${DF_CLIENTS}nationalglasspartitions.co.uk",
-      "${DF_SERVERS_ROOT}"
+      "${OPENCODE_ADDONS_ROOT}"
     ],
     "discovery_globs": [
-      "${DF_GIT_CODE_ROOT}/*"
+      "${DF_GIT_CODE_ROOT}/*",
+      "${DF_CLIENTS}*",
+      "${P_ROOT}/*"
     ]
   },
   "similar_projects": [

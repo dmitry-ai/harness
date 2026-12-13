@@ -226,7 +226,6 @@ def register_project(project, label=None, day=None, *, platform=None):
 # @used-by :meth:`test_onboarding.InitializationTests.test_invalid_names_dates_and_capture_do_not_create_projects()`
 # @used-by :meth:`test_onboarding.InitializationTests.test_registry_is_stable_across_dates_and_labels()`
 # @used-by :meth:`test_onboarding.InitializationTests.test_resolve_or_create_reuses_unindexed_v2_project_dir()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
 # @used-by :meth:`test_upwork_v2_root_card.UpworkV2RootCardTests.test_receipt_verifier_and_dir_resolver_support_dot_md_and_readme_bidirectional()`
 # @used-by :mod:`agent_tools.upwork_project`
