@@ -32,6 +32,10 @@ class CommandInspector:
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_classifier_command_inspector_and_lexers()`
+	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_with_colon_skip_tests_variants_is_not_classified_as_test()`
+	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_with_skip_tests_is_not_classified_as_test()`
+	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_without_skip_tests_is_full_suite()`
+	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_non_executing_powershell_commands_mentioning_build_ps1_are_rejected()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_command_inspector_and_service_exempt_with_cpython_x_and_w_flags()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_command_inspector_classifies_worktree_land_variants()`
 	def __init__(self, cmd: str, *, scope_root: Path | None=None, unique_fn=None) -> None:
@@ -73,7 +77,8 @@ class CommandInspector:
 			r = (False, False, True)
 		else:
 			r = (False, False, False)
-			for fn in (CommandInspector.__match_harness_run_tests, CommandInspector.__match_py_runner, CommandInspector.__match_js_runner, CommandInspector.__match_go_cargo, CommandInspector.__match_other_runner, CommandInspector.__match_direct_script):
+			# 2026-12-13 "Recognize PowerShell build.ps1 test runs in CommandInspector": https://github.com/dmitry-ai/harness/issues/711
+			for fn in (CommandInspector.__match_harness_run_tests, CommandInspector.__match_py_runner, CommandInspector.__match_js_runner, CommandInspector.__match_go_cargo, CommandInspector.__match_other_runner, CommandInspector.__match_ps_build_runner, CommandInspector.__match_direct_script):
 				if None is not (hit := fn(inv)):
 					r = (True, hit, False)
 					break
@@ -206,6 +211,13 @@ class CommandInspector:
 		elif exe in CommandInspector.__SIMPLE_RUNNERS or (exe in ('just', 'make') and args and 'test' == args[0].lower()):
 			r = not CommandInspector.__has_single_test(args)
 		return r
+	# 2026-12-13 "Recognize PowerShell build.ps1 test runs in CommandInspector": https://github.com/dmitry-ai/harness/issues/711
+	# @used-by :meth:`CommandInspector.__classify_inv()`
+	@staticmethod
+	def __match_ps_build_runner(inv: ParsedInvocation) -> bool | None:
+		tail = CommandInspector.__ps_build_script_tail(inv.args) if CommandInspector.__norm_exe(inv.raw_executable) in ('powershell', 'pwsh') else None
+		skip = False if None is tail else any(('-skiptests' == a.lower() or (a.lower().startswith('-skiptests:') and a.lower().split(':', 1)[1] not in ('$false', 'false', '0')) for a in tail))
+		return True if (None is not tail) and (not skip) else None
 	# @used-by :meth:`CommandInspector.__classify_inv()`
 	@staticmethod
 	def __match_py_runner(inv: ParsedInvocation) -> bool | None:
@@ -226,6 +238,7 @@ class CommandInspector:
 	# @used-by :meth:`CommandInspector.__match_go_cargo()`
 	# @used-by :meth:`CommandInspector.__match_js_runner()`
 	# @used-by :meth:`CommandInspector.__match_other_runner()`
+	# @used-by :meth:`CommandInspector.__match_ps_build_runner()`
 	# @used-by :meth:`CommandInspector.__match_py_runner()`
 	@staticmethod
 	def __norm_exe(raw_exe: str) -> str:
@@ -250,6 +263,21 @@ class CommandInspector:
 			if name in ('Path', 'PosixPath', 'PurePath', 'PurePosixPath', 'PureWindowsPath', 'WindowsPath'):
 				r = node.args[0].value
 		return r
+	# 2026-12-13 "Recognize PowerShell build.ps1 test runs in CommandInspector": https://github.com/dmitry-ai/harness/issues/711
+	# @used-by :meth:`CommandInspector.__match_ps_build_runner()`
+	@staticmethod
+	def __ps_build_script_tail(args: tuple[str, ...]) -> tuple[str, ...] | None:
+		i, target, tail = (0, '', None)
+		while i < len(args):
+			low = args[i].lower()
+			if low in ('-c', '-command', '-e', '-ec', '-encodedcommand'):
+				break
+			if low in ('-f', '-file') or (not low.startswith('-')):
+				idx = i + int(low in ('-f', '-file'))
+				target, tail = (args[idx], args[idx + 1:]) if idx < len(args) else ('', None)
+				break
+			i += 1 + int(low in ('-configurationname', '-ep', '-executionpolicy', '-if', '-inputformat', '-of', '-outputformat', '-settingsfile', '-w', '-wd', '-windowstyle', '-workingdirectory'))
+		return tail if 'build.ps1' == Path(target.replace('\\', '/')).name.lower() else None
 	# @used-by :meth:`CommandInspector.__extract_inv_write_targets()`
 	@staticmethod
 	def __ps_cmdlet_targets(args: tuple[str, ...]) -> list[str]:
@@ -294,6 +322,10 @@ class CommandInspector:
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_classifier_command_inspector_and_lexers()`
+	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_with_colon_skip_tests_variants_is_not_classified_as_test()`
+	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_with_skip_tests_is_not_classified_as_test()`
+	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_without_skip_tests_is_full_suite()`
+	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_non_executing_powershell_commands_mentioning_build_ps1_are_rejected()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_command_inspector_and_service_exempt_with_cpython_x_and_w_flags()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_command_inspector_classifies_worktree_land_variants()`
 	def classify_test_command(self) -> dict:

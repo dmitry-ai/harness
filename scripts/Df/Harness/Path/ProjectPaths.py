@@ -840,6 +840,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_storage_fsync_guard`
 	# @used-by :mod:`test_subprocess_hygiene_and_tree_kill`
 	# @used-by :mod:`test_tab_chain_completion`
+	# @used-by :mod:`test_tdd_build_ps1_runner`
 	# @used-by :mod:`test_tdd_comment_exemption`
 	# @used-by :mod:`test_tdd_commit_reset_and_rebase`
 	# @used-by :mod:`test_tdd_completion`
