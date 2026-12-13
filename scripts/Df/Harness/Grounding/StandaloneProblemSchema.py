@@ -20,6 +20,7 @@ class StandaloneProblemSchema:
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemTrackAuditor.ProblemTrackAuditor.extract_blocks()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
+	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__extract_meta_bodies()`
 	# @used-by :meth:`StandaloneProblemSchema.has_any_problem_block()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	def __init__(self, roots: list[HeadingNode]) -> None:
@@ -118,6 +119,7 @@ class StandaloneProblemSchema:
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemTrackAuditor.ProblemTrackAuditor.extract_blocks()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
+	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__extract_meta_bodies()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	def extract(self) -> dict:
 		blocks: list[dict] = []

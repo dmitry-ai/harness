@@ -27,6 +27,7 @@ class HeadingTreeParser:
 	# @used-by :meth:`Df.Harness.Grounding.ProblemTrackAuditor.ProblemTrackAuditor.extract_blocks()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__parse_standalone()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
+	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__extract_meta_bodies()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_01_commonmark_fence_frontmatter_and_indentation()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_02_roman_part_grammar_and_annex_state_machine()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_03_arabic_decimal_grammar_and_non_match_boundaries()`
@@ -55,6 +56,7 @@ class HeadingTreeParser:
 	# @used-by :meth:`Df.Harness.Grounding.ProblemTrackAuditor.ProblemTrackAuditor.extract_blocks()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__parse_standalone()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
+	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__extract_meta_bodies()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_01_commonmark_fence_frontmatter_and_indentation()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_02_roman_part_grammar_and_annex_state_machine()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_03_arabic_decimal_grammar_and_non_match_boundaries()`

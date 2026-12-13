@@ -26,6 +26,10 @@ from agent_tools import github_issue
 from agent_tools.arch.triggers import classify_markdown_arch_trigger
 from agent_tools.issues.linter import _check_arch_policy
 # @used-by :func:`_seed_workspace()`
+# @used-by :meth:`NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_isolates_shared_leaf_names_and_non_meta_json()`
+# @used-by :meth:`NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_matches_subdir_worktree_and_v2_root_source_paths()`
+# @used-by :meth:`NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_reuses_canonical_doc5_ast_and_fences()`
+# @used-by :meth:`NonCodeAuditFalsePositivesTests.test_turn_auditor_scopes_doc5_problem_filing_to_implicated_repos_in_multirepo_workspace()`
 def _git(repo: Path, *args: str) -> None:
 	subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
 # @used-by :meth:`NonCodeAuditFalsePositivesTests.test_host_os_audit_does_not_trigger_arch_or_turn_auditor_while_real_repo_defects_still_do()`
@@ -277,5 +281,110 @@ class NonCodeAuditFalsePositivesTests(unittest.TestCase):
 		sub = TriggerClassifier.classify_markdown('#### Rogue Subsystem\nAdd `scripts/Df/Harness/Arch/Rogue.py` with `class Rogue` and `PreToolUse`.\n')
 		self.assertFalse(sub['triggered'])
 		self.assertTrue({'code_file', 'class_decl', 'hook_registry', 'subsystem_noun'}.issubset(set(sub['signals'])), sub)
+	# 2026-12-13 "Scope TurnAuditor DOC-5 diagnostic filing to implicated workspace repositories": https://github.com/dmitry-ai/harness/issues/704
+	# @used-by :mod:`unittest`
+	def test_turn_auditor_scopes_doc5_problem_filing_to_implicated_repos_in_multirepo_workspace(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			ws = Path(td).resolve() / 'ws'
+			repo_a = ws / 'repos/repo_a'
+			repo_b = ws / 'repos/repo_b'
+			for repo, slug in ((repo_a, 'acme/repo-a'), (repo_b, 'acme/repo-b')):
+				(repo / 'scripts').mkdir(parents=True, exist_ok=True)
+				(repo / 'scripts/worker.py').write_text('def run():\n\treturn 1\n', encoding='utf-8')
+				_git(repo, 'init', '-b', 'main')
+				_git(repo, 'config', 'user.email', 'test@example.com')
+				_git(repo, 'config', 'user.name', 'Test')
+				_git(repo, 'remote', 'add', 'origin', f'https://github.com/{slug}.git')
+				_git(repo, 'add', '.')
+				_git(repo, 'commit', '-m', 'init')
+			(ws / '\ua616').mkdir(parents=True, exist_ok=True)
+			(ws / '\ua616/paths.json').write_text(json.dumps({'version': 1, 'fs_version': 2, 'code_repos': [str(repo_a), str(repo_b)]}), encoding='utf-8')
+			ev_dir = ws / '\ua616/KB/Evidence/GitHub/acme__repo-a'
+			ev_dir.mkdir(parents=True, exist_ok=True)
+			(ev_dir / 'issue-1.json').write_text(json.dumps({'url': 'https://github.com/acme/repo-a/issues/1', 'html_url': 'https://github.com/acme/repo-a/issues/1', 'repo': 'acme/repo-a', 'number': 1, 'title': 'Repo A failure', 'body': 'Problem in repo A.', 'state': 'open', 'parent_number': None}), encoding='utf-8')
+			fake_turn = {'touched_files': [], 'issue_actions': [{'url': 'https://github.com/acme/repo-a/issues/1', 'repo': 'acme/repo-a', 'number': 1, 'action': 'create', 'state': 'open'}], 'exec5_violations': []}
+			meta_a = json.dumps({'Issue': 'https://github.com/acme/repo-a/issues/1', 'Source Project': {'Name': 'repo-a', 'Path': str(repo_a)}}, indent='\t')
+			doc5_a = (
+				'# \u2160. \u0427\u0442\u043e \u0441\u0434\u0435\u043b\u0430\u043d\u043e\n\n## 1. \u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\n\u0421\u043e\u0437\u0434\u0430\u043d https://github.com/acme/repo-a/issues/1.  \n\n'
+				'# \u2160\u2160. \u041d\u043e\u0432\u044b\u0435 \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b\n\n## 1. \u0421\u0431\u043e\u0439 repo-a\n### 1.1. \u041c\u0435\u0442\u0430\u0434\u0430\u043d\u043d\u044b\u0435\n```json\n' + meta_a + '\n```\n'
+				'### 1.2. \u041e\u043f\u0438\u0441\u0430\u043d\u0438\u0435\n\u041e\u0448\u0438\u0431\u043a\u0430.  \n'
+				'### 1.3. \u041f\u0440\u0438\u0447\u0438\u043d\u044b\n#### 1.3.1. H-1-1: \u041f\u0440\u0438\u0447\u0438\u043d\u0430 1\n\u0421\u0443\u0442\u044c.  \n#### 1.3.2. H-1-2: \u041f\u0440\u0438\u0447\u0438\u043d\u0430 2\n\u0421\u0443\u0442\u044c.  \n'
+				'### 1.4. \u0412\u0438\u043d\u043e\u0432\u043d\u0438\u043a\n\u0418\u0441\u0442\u043e\u0447\u043d\u0438\u043a `acme/repo-a`.  \n'
+				'### 1.5. \u0421\u043f\u043e\u0441\u043e\u0431\u044b \u0443\u0441\u0442\u0440\u0430\u043d\u0435\u043d\u0438\u044f\n#### 1.5.1. M-1-1: \u0420\u0435\u0448\u0435\u043d\u0438\u0435 1\n\u0421\u0443\u0442\u044c.  \n#### 1.5.2. M-1-2: \u0420\u0435\u0448\u0435\u043d\u0438\u0435 2\n\u0421\u0443\u0442\u044c.  \n'
+				'### 1.6. \u0420\u0435\u043a\u043e\u043c\u0435\u043d\u0434\u0443\u0435\u043c\u044b\u0439 \u043f\u043b\u0430\u043d \u0443\u0441\u0442\u0440\u0430\u043d\u0435\u043d\u0438\u044f\n\u041f\u043b\u0430\u043d.  \n'
+			)
+			aud_ok = TurnAuditor(ws, fake_turn, turn_state={}, response=doc5_a).audit()
+			self.assertTrue(aud_ok['verified'], aud_ok['violations'])
+			doc5_both = doc5_a.replace('#### 1.3.1. H-1-1: \u041f\u0440\u0438\u0447\u0438\u043d\u0430 1\n\u0421\u0443\u0442\u044c.  \n', '#### 1.3.1. H-1-1: \u041f\u0440\u0438\u0447\u0438\u043d\u0430 1\n\u0421\u0443\u0442\u044c \u0432 `repos/repo_b/scripts/worker.py`.  \n')
+			aud_b = TurnAuditor(ws, fake_turn, turn_state={}, response=doc5_both).audit()
+			self.assertFalse(aud_b['verified'], aud_b)
+			self.assertTrue(any(('acme/repo-b' in v for v in aud_b['violations'])), aud_b['violations'])
+	# 2026-12-13 "Scope TurnAuditor DOC-5 diagnostic filing to implicated workspace repositories": https://github.com/dmitry-ai/harness/issues/704
+	# @used-by :mod:`unittest`
+	def test_diagnostic_repo_scope_isolates_shared_leaf_names_and_non_meta_json(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			ws = Path(td).resolve() / 'ws'
+			leaf_a = ws / 'grp_a/shared'
+			leaf_b = ws / 'grp_b/shared'
+			for repo in (leaf_a, leaf_b):
+				repo.mkdir(parents=True, exist_ok=True)
+				_git(repo, 'init', '-b', 'main')
+			meta_a = json.dumps({'Issue': 'https://github.com/org-a/shared/issues/1', 'Source Project': {'Name': 'shared', 'Path': str(leaf_a)}}, indent='\t')
+			quoted_b = json.dumps({'Issue': 'https://github.com/org-b/shared/issues/9', 'Source Project': {'Name': 'shared', 'Path': str(leaf_b)}}, indent='\t')
+			resp = f'# \u2160\u2160. \u041d\u043e\u0432\u044b\u0435 \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b\n\n## 1. \u0421\u0431\u043e\u0439\n### 1.1. \u041c\u0435\u0442\u0430\u0434\u0430\u043d\u043d\u044b\u0435\n```json\n{meta_a}\n```\n### 1.2. \u041e\u043f\u0438\u0441\u0430\u043d\u0438\u0435\n```json\n{quoted_b}\n```\n'
+			self.assertTrue(DiagnosticRepoScopeSpecification(leaf_a, 'org-a/shared', ws_root=ws).matches_structured_metadata(resp))
+			self.assertFalse(DiagnosticRepoScopeSpecification(leaf_b, 'org-b/shared', ws_root=ws).matches_structured_metadata(resp))
+			meta_only_name = '# \u2160\u2160. \u041d\u043e\u0432\u044b\u0435 \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b\n\n## 1. \u0421\u0431\u043e\u0439\n### 1.1. \u041c\u0435\u0442\u0430\u0434\u0430\u043d\u043d\u044b\u0435\n```json\n{"Source Project": {"Name": "shared"}}\n```\n'
+			self.assertTrue(DiagnosticRepoScopeSpecification(leaf_b, 'org-b/shared', ws_root=ws).matches_structured_metadata(meta_only_name))
+	# 2026-12-13 "Scope TurnAuditor DOC-5 diagnostic filing to implicated workspace repositories": https://github.com/dmitry-ai/harness/issues/704
+	# @used-by :mod:`unittest`
+	def test_diagnostic_repo_scope_matches_subdir_worktree_and_v2_root_source_paths(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			ws_v2 = base / 'v2_ws'
+			v2_code = ws_v2 / '\u2c0f/\u227b/\u2655/\u26ef'
+			sub_dir = v2_code / 'scripts/sub'
+			sub_dir.mkdir(parents=True, exist_ok=True)
+			_git(v2_code, 'init', '-b', 'main')
+			_git(v2_code, 'config', 'user.email', 'test@example.com')
+			_git(v2_code, 'config', 'user.name', 'Test')
+			_git(v2_code, 'remote', 'add', 'origin', 'https://github.com/org-a/v2repo.git')
+			(sub_dir / 'm.py').write_text('x = 1\n', encoding='utf-8')
+			_git(v2_code, 'add', '.')
+			_git(v2_code, 'commit', '-m', 'init')
+			wt_dir = ws_v2 / '\ua616/data/worktrees/wt1'
+			_git(v2_code, 'worktree', 'add', '-b', 'task/wt1', str(wt_dir))
+			sib = base / 'other/v2repo'
+			sib.mkdir(parents=True, exist_ok=True)
+			_git(sib, 'init', '-b', 'main')
+			_git(sib, 'remote', 'add', 'origin', 'https://github.com/org-b/v2repo.git')
+			for sp in (sub_dir, wt_dir, ws_v2):
+				meta = json.dumps({'Issue': None, 'Source Project': {'Name': 'v2repo', 'Path': str(sp)}}, indent='\t')
+				resp = f'# \u2160\u2160. \u041d\u043e\u0432\u044b\u0435 \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b\n\n## 1. \u0421\u0431\u043e\u0439\n### 1.1. \u041c\u0435\u0442\u0430\u0434\u0430\u043d\u043d\u044b\u0435\n```json\n{meta}\n```\n'
+				self.assertTrue(DiagnosticRepoScopeSpecification(v2_code, 'org-a/v2repo', ws_root=ws_v2).matches_structured_metadata(resp), sp)
+				self.assertFalse(DiagnosticRepoScopeSpecification(sib, 'org-b/v2repo', ws_root=base).matches_structured_metadata(resp), sp)
+	# 2026-12-13 "Scope TurnAuditor DOC-5 diagnostic filing to implicated workspace repositories": https://github.com/dmitry-ai/harness/issues/704
+	# @used-by :mod:`unittest`
+	def test_diagnostic_repo_scope_reuses_canonical_doc5_ast_and_fences(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			ws = Path(td).resolve() / 'ws'
+			repo_a, repo_b = (ws / 'a', ws / 'b')
+			for repo, slug in ((repo_a, 'org-a/ra'), (repo_b, 'org-b/rb')):
+				repo.mkdir(parents=True, exist_ok=True)
+				_git(repo, 'init', '-b', 'main')
+				_git(repo, 'remote', 'add', 'origin', f'https://github.com/{slug}.git')
+			meta_a = json.dumps({'Issue': 'https://github.com/org-a/ra/issues/1', 'Source Project': {'Name': 'ra', 'Path': str(repo_a)}}, indent='\t')
+			quoted_b = json.dumps({'Issue': 'https://github.com/org-b/rb/issues/2', 'Source Project': {'Name': 'rb', 'Path': str(repo_b)}}, indent='\t')
+			standalone = f'# 1. \u041f\u0440\u043e\u0431\u043b\u0435\u043c\u0430\n## 1.0. \u041c\u0435\u0442\u0430\u0434\u0430\u043d\u043d\u044b\u0435\n```json\n{meta_a}\n```\n## 1.1. \u041e\u043f\u0438\u0441\u0430\u043d\u0438\u0435\n```json\n{quoted_b}\n```\n'
+			self.assertTrue(DiagnosticRepoScopeSpecification(repo_a, 'org-a/ra', ws_root=ws).matches_structured_metadata(standalone))
+			self.assertFalse(DiagnosticRepoScopeSpecification(repo_b, 'org-b/rb', ws_root=ws).matches_structured_metadata(standalone))
+			mixed = (
+				f'# \u2160. \u0427\u0442\u043e \u0441\u0434\u0435\u043b\u0430\u043d\u043e\n## 1. \u041e\u0442\u0447\u0451\u0442\n### 1.1. \u041f\u0440\u0438\u043c\u0435\u0440\n```json\n{quoted_b}\n```\n'
+				f'# \u2160\u2160. \u041d\u043e\u0432\u044b\u0435 \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b\n## 2.1. \u0421\u0431\u043e\u0439\n### 2.1.1. \u041c\u0435\u0442\u0430\u0434\u0430\u043d\u043d\u044b\u0435\n~~~json\n{meta_a}\n~~~\n'
+			)
+			self.assertTrue(DiagnosticRepoScopeSpecification(repo_a, 'org-a/ra', ws_root=ws).matches_structured_metadata(mixed))
+			self.assertFalse(DiagnosticRepoScopeSpecification(repo_b, 'org-b/rb', ws_root=ws).matches_structured_metadata(mixed))
+			unnumbered = f'# \u2160\u2160. \u041d\u043e\u0432\u044b\u0435 \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b\n## 1. Failure\n### Metadata\n````json\n{meta_a}\n````\n'
+			self.assertTrue(DiagnosticRepoScopeSpecification(repo_a, 'org-a/ra', ws_root=ws).matches_structured_metadata(unnumbered))
 if '__main__' == __name__:
 	unittest.main()

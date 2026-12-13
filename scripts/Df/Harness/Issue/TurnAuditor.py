@@ -34,6 +34,7 @@ class TurnAuditor:
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_handles_workspace_relative_and_v2_prefixes()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_host_os_audit_does_not_trigger_arch_or_turn_auditor_while_real_repo_defects_still_do()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_turn_auditor_scopes_doc5_problem_filing_to_implicated_repos_in_multirepo_workspace()`
 	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_turn_auditor_enforces_mixed_turn_problem_filing_without_false_positive_on_plain_code_turn()`
 	# @used-by :meth:`test_turn_auditor_not_planned_close.TurnAuditorNotPlannedCloseTests.test_completed_close_without_commit_still_fails_audit()`
@@ -94,6 +95,7 @@ class TurnAuditor:
 						self.violations.append(f'GitHub comment {issue_url}#issuecomment-{cid} grounding error: {g_err}')
 	# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+	# 2026-12-13 "Scope TurnAuditor DOC-5 diagnostic filing to implicated workspace repositories": https://github.com/dmitry-ai/harness/issues/704
 	# @used-by :meth:`TurnAuditor.audit()`
 	def __check_diagnostic_audit_filing(self) -> None:
 		resp = self.response
@@ -102,7 +104,7 @@ class TurnAuditor:
 			if has_struct or ((not self.repo_touched) and DiagnosticRepoScopeSpecification.has_unstructured_diag_markers(resp)):
 				for ws_repo in sorted(self.workspace_code_repos, key=str):
 					ws_slug = self.workspace.origin_repo_slug(ws_repo)
-					if ws_slug and (has_struct or DiagnosticRepoScopeSpecification(ws_repo, ws_slug, ws_root=self.root).is_satisfied_by(resp)) and (not self.__has_workspace_parent_issue(ws_slug, resp)):
+					if ws_slug and DiagnosticRepoScopeSpecification.is_audit_target(ws_repo, ws_slug, resp, ws_root=self.root, has_struct=has_struct, single_repo=1 == len(self.workspace_code_repos)) and (not self.__has_workspace_parent_issue(ws_slug, resp)):
 						self.violations.append(f'EXEC-5 / SCOPE-2: Diagnostic audit of {ws_slug} identifies repository defects (C-/H-) and remediation methods (M-) without recording a corresponding parent problem GitHub Issue via df_github_issue.py')
 	# @used-by :meth:`TurnAuditor.__check_turn_issue_evidence()`
 	def __check_issue_file_evidence(self, issue_url: str, slug: str, num: int, info: dict, mutated: bool) -> str | None:
@@ -278,6 +280,7 @@ class TurnAuditor:
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_handles_workspace_relative_and_v2_prefixes()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_host_os_audit_does_not_trigger_arch_or_turn_auditor_while_real_repo_defects_still_do()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
+	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_turn_auditor_scopes_doc5_problem_filing_to_implicated_repos_in_multirepo_workspace()`
 	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_turn_auditor_enforces_mixed_turn_problem_filing_without_false_positive_on_plain_code_turn()`
 	# @used-by :meth:`test_turn_auditor_not_planned_close.TurnAuditorNotPlannedCloseTests.test_completed_close_without_commit_still_fails_audit()`
