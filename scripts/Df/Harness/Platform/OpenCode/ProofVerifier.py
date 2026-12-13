@@ -9,11 +9,14 @@ from Df.Harness.lib.runtime_instances import dfh_extract_platform_instances
 from Df.Harness.lib.trace_review import dfh_verify_review_proof_core
 # 2026-12-12 "Implement OpenCode review provenance and platform adapter modules": https://github.com/dmitry-ai/harness/issues/689
 class ProofVerifier:
+	# 2026-12-14 "Propagate storage_root across platform review provers and verifiers": https://github.com/dmitry-ai/harness/issues/717
 	# @used-by :func:`agent_tools.platforms.opencode.verify_native_proof()`
-	def __init__(self, root, native: dict[str, Any], package: str | None=None, *, _ops: dict[str, Any] | None=None) -> None:
+	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_03_opencode_prover_verifier_and_crash_verifier_split_session_and_storage_root()`
+	def __init__(self, root, native: dict[str, Any], package: str | None=None, *, storage_root=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = root
 		self.__native = native
 		self.__package = package
+		self.__storage_root = storage_root
 		self.__ops = _ops or {}
 	# @used-by :meth:`ProofVerifier.run()`
 	def __allowed_db_paths(self) -> set[Path]:
@@ -28,6 +31,7 @@ class ProofVerifier:
 				out.add(Path(raw).resolve())
 		return out
 	# @used-by :func:`agent_tools.platforms.opencode.verify_native_proof()`
+	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_03_opencode_prover_verifier_and_crash_verifier_split_session_and_storage_root()`
 	def run(self) -> dict[str, Any]:
 		db_raw = str(self.__native.get('native_db_path') or self.__native.get('native_log') or '').strip()
 		if not db_raw:
@@ -37,8 +41,11 @@ class ProofVerifier:
 			raise ValueError('Saved OpenCode proof names an unconfigured profile')
 		role = (self.__native.get('executor_metadata') or {}).get('role') or 'AA'
 		prover_fn = self.__ops.get('native_review_proof') or (lambda r, pid, rid, **kw: ReviewProver(r, pid, rid, _ops=self.__ops, **kw).run())
-		live = prover_fn(self.__root, self.__native.get('parent_id', ''), self.__native.get('reviewer_id', ''), backend=db_path, instance=self.__native.get('instance'), write=False, role=role)
-		r = dfh_verify_review_proof_core(self.__root, self.__native, live, ('native_log_sha256', 'final_response_sha256', 'assignment_sha256', 'assignment_source', 'review_inputs', 'final_step', 'job_id', 'observed_model', 'model_selection'), trace_error='OpenCode review proof differs from the actual native trace', identity_error='OpenCode review proof has a different explicit project identity')
+		p_kw = {'backend': db_path, 'instance': self.__native.get('instance'), 'write': False, 'role': role}
+		if None is not self.__storage_root:
+			p_kw['storage_root'] = self.__storage_root
+		live = prover_fn(self.__root, self.__native.get('parent_id', ''), self.__native.get('reviewer_id', ''), **p_kw)
+		r = dfh_verify_review_proof_core(self.__root, self.__native, live, ('native_log_sha256', 'final_response_sha256', 'assignment_sha256', 'assignment_source', 'review_inputs', 'final_step', 'job_id', 'observed_model', 'model_selection', 'session_root', 'storage_root'), trace_error='OpenCode review proof differs from the actual native trace', identity_error='OpenCode review proof has a different explicit project identity', storage_root=self.__storage_root)
 		if self.__package and (not any((Path(item['package']).name == self.__package for item in r['review_inputs']))):
 			raise ValueError('OpenCode reviewer did not verify this immutable KB review package')
 		return r

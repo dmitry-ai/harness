@@ -107,9 +107,11 @@ class OpenCodeCrashVerifier:
 			except (OSError, sqlite3.Error):
 				r = []
 		return r
+	# 2026-12-14 "Propagate storage_root across platform review provers and verifiers": https://github.com/dmitry-ai/harness/issues/717
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_fallback()`
+	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_03_opencode_prover_verifier_and_crash_verifier_split_session_and_storage_root()`
 	@classmethod
-	def verify_crashed(cls, root: Path, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, backend: Any, instance: str | None, *, reject_verdict_fn: Callable) -> None:
+	def verify_crashed(cls, root: Path, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, backend: Any, instance: str | None, *, reject_verdict_fn: Callable, storage_root: Path | None=None) -> None:
 		paths = dfh_oc_paths(backend, instance=instance, conversation_id=reviewer_id)
 		db_p = Path(paths['db_path']).resolve()
 		rev_id, par_id = (cls.__resolve_canonical_sid(db_p, reviewer_id), cls.__resolve_canonical_sid(db_p, parent_id))
@@ -121,11 +123,11 @@ class OpenCodeCrashVerifier:
 		_, p_msgs, p_parts = dfh_oc_session_messages_and_parts(db_p, par_id)
 		spawn_agents, prompts = cls.__collect_parent_spawns(p_msgs, p_parts, rev_id)
 		cls.__validate_arch_role(c_sess, spawn_agents)
-		pkg_name = Path(pkg_rel).name
-		rev_inputs = ReviewProver.collect_verified_inputs(root, par_id, rev_id, c_msgs, c_parts, db_p, role='ARCH')
+		pkg_name, eff_store = (Path(pkg_rel).name, Path(storage_root or root).resolve())
+		rev_inputs = ReviewProver.collect_verified_inputs(eff_store, par_id, rev_id, c_msgs, c_parts, db_p, role='ARCH')
 		has_in = any((Path(str(it.get('package') or '')).name == pkg_name or it.get('package_sha256') == pkg_sha for it in rev_inputs))
 		if not has_in and (not any((pkg_name in txt or pkg_sha in txt for txt in prompts))):
 			raise ValueError('Crashed OpenCode reviewer was not assigned this frozen package')
 		eff_prompts = list(dict.fromkeys([*prompts, *(str(it['package']) for it in rev_inputs if it.get('package')), pkg_rel]))
-		if has_in and (not any(dfh_review_trace_defects(root, eff_prompts, ReviewProver.normalize_rows(c_msgs, c_parts), role='ARCH'))):
+		if has_in and (not any(dfh_review_trace_defects(root, eff_prompts, ReviewProver.normalize_rows(c_msgs, c_parts), role='ARCH', storage_root=eff_store))):
 			reject_verdict_fn(cls.__assistant_texts(c_msgs, c_parts), pkg, pkg_rel, pkg_sha)

@@ -9,10 +9,13 @@ from Df.Harness.lib.trace_review import dfh_build_native_review_proof
 import hashlib
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class ReviewProver:
+	# 2026-12-14 "Propagate storage_root across platform review provers and verifiers": https://github.com/dmitry-ai/harness/issues/717
 	# @used-by :func:`agent_tools.platforms.codex.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ProofVerifier.ProofVerifier.run()`
-	def __init__(self, root, parent_id: str, reviewer_id: str, *, backend=None, instance=None, write: bool=True, wait_timeout: float=0.0, role: str='AA', _ops: dict[str, Any] | None=None) -> None:
+	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_02_codex_review_prover_and_verifier_split_session_and_storage_root()`
+	def __init__(self, root, parent_id: str, reviewer_id: str, *, backend=None, instance=None, write: bool=True, wait_timeout: float=0.0, role: str='AA', storage_root=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = root
+		self.__storage_root = storage_root
 		self.__parent_id = parent_id
 		self.__reviewer_id = reviewer_id
 		self.__backend = backend
@@ -24,7 +27,7 @@ class ReviewProver:
 	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 	# @used-by :meth:`ReviewProver.run()`
 	def __build_extra_fields(self, home, rows: list, meta: dict, assignment: str, child_model: dict, selection: dict, resolved_inst, *, rev_inputs: list[dict] | None=None) -> dict[str, Any]:
-		eff_inputs = rev_inputs if None is not rev_inputs else dfh_codex_review_inputs(self.__root, rows, self.__parent_id, self.__reviewer_id, role=self.__role)
+		eff_inputs = rev_inputs if None is not rev_inputs else dfh_codex_review_inputs(self.__storage_root or self.__root, rows, self.__parent_id, self.__reviewer_id, role=self.__role)
 		return {'native_profile_home': str(home), 'assignment_sha256': hashlib.sha256(assignment.encode('utf-8')).hexdigest(), 'assignment_source': dfh_codex_assignment_source(rows, meta, assignment), 'review_inputs': eff_inputs, 'observed_model': child_model, 'model_selection': selection, 'executor_metadata': ExecutorMetadataReader(self.__root, self.__reviewer_id, role=self.__role, parent_id=self.__parent_id, backend=home, instance=resolved_inst, _ops=self.__ops).run(), 'model_verification': 'native child model/effort checked against actual parent spawn parameters'}
 	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 	# @used-by :meth:`ReviewProver.run()`
@@ -32,7 +35,7 @@ class ReviewProver:
 		r: list[dict] | None = None
 		if 'ARCH' == self.__role:
 			try:
-				r = dfh_codex_review_inputs(self.__root, rows, self.__parent_id, self.__reviewer_id, role=self.__role)
+				r = dfh_codex_review_inputs(self.__storage_root or self.__root, rows, self.__parent_id, self.__reviewer_id, role=self.__role)
 				matched.extend((str(it['package']) for it in r if it.get('package')))
 			except ValueError:
 				r = None
@@ -67,6 +70,7 @@ class ReviewProver:
 		return (meta, spawn, events[-1][0], events[-1][1])
 	# @used-by :func:`agent_tools.platforms.codex.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ProofVerifier.ProofVerifier.run()`
+	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_02_codex_review_prover_and_verifier_split_session_and_storage_root()`
 	def run(self) -> dict[str, Any]:
 		paths = dfh_codex_paths(self.__backend, profile=self.__instance, conversation_id=self.__reviewer_id or self.__parent_id, platform_settings_fn=self.__ops.get('platform_settings'), settings_fn=self.__ops.get('settings'))
 		home = paths['home']
@@ -84,4 +88,4 @@ class ReviewProver:
 		matched = self.__collect_matched_prompts(parent_rows, assignment)
 		rev_inputs = self.__collect_arch_review_inputs(rows, matched)
 		resolved_inst = paths['instance'] or self.__instance
-		return dfh_build_native_review_proof(self.__root, 'codex-ui', self.__parent_id, self.__reviewer_id, spawn.get('agent_path'), path, parent_path, raw, final_index, final['last_agent_message'], matched, rows, diff_error='Existing Codex proof differs; preserve both versions', extra_fields_fn=lambda: self.__build_extra_fields(home, rows, meta, assignment, child_model, selection, resolved_inst, rev_inputs=rev_inputs), write=self.__write, role=self.__role)
+		return dfh_build_native_review_proof(self.__root, 'codex-ui', self.__parent_id, self.__reviewer_id, spawn.get('agent_path'), path, parent_path, raw, final_index, final['last_agent_message'], matched, rows, diff_error='Existing Codex proof differs; preserve both versions', extra_fields_fn=lambda: self.__build_extra_fields(home, rows, meta, assignment, child_model, selection, resolved_inst, rev_inputs=rev_inputs), write=self.__write, role=self.__role, storage_root=self.__storage_root)

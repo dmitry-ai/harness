@@ -157,6 +157,7 @@ class CodexContinuationTests(ProjectCase):
 			codex.require_current_binding(self.project, self.parent, backend=self.home)
 # @used-by :func:`test_antigravity_child_parent_binding_549._user_step_payload()`
 # @used-by :func:`test_native_review_binding_m4._chip_payload()`
+# @used-by :func:`test_platform_review_storage_root._user_step_payload()`
 # @used-by :meth:`AntigravityContinuationTests.inputs()`
 # @used-by :meth:`AntigravityContinuationTests.test_quoted_and_non_leading_upwork_init_never_override_or_poison_and_support_cross_platform_commands()`
 # @used-by :meth:`AntigravityContinuationTests.test_status_five_compacted_step_recovers_nested_protobuf_and_transcript_fallback()`

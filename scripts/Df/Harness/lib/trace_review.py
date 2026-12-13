@@ -32,11 +32,13 @@ def _arch_index_packages(arch_dir: Path) -> tuple[bool, set[str]]:
 		except (OSError, ValueError):
 			r = (False, set())
 	return r
+# 2026-12-14 "Propagate storage_root across platform review provers and verifiers": https://github.com/dmitry-ai/harness/issues/717
 # @used-by :func:`dfh_review_trace_defects()`
-def _arch_target_repo_roots(root: Path, prompts) -> tuple[Path, ...]:
+def _arch_target_repo_roots(root: Path, prompts, *, storage_root: Path | None=None) -> tuple[Path, ...]:
 	project_root = Path(root).resolve()
+	pkg_root = Path(storage_root).resolve() if None is not storage_root else project_root
 	daily_root = next((p for p in project_root.parents if 'daily' == p.name), project_root.parent)
-	arch_dir = dfh_project_paths(root, exact_root=True).data_dir / 'arch-reviews'
+	arch_dir = dfh_project_paths(pkg_root, exact_root=True).data_dir / 'arch-reviews'
 	pkgs_dir = arch_dir / 'packages'
 	idx_ok, idx_pkgs = _arch_index_packages(arch_dir)
 	out: list[Path] = []
@@ -229,22 +231,25 @@ def _update_candidate_read_entry(entry: dict, rp: Path, args: dict, nxt_texts: l
 		raw_end = _parse_int_or_none(end_ln)
 		e_val = (s_val + raw_end - 1 if 'EndLine' not in args and 'limit' in args else raw_end) if None is not raw_end else max(entry['total_lines'], 800)
 		entry['intervals'].append((s_val, e_val))
+# 2026-12-14 "Propagate storage_root across platform review provers and verifiers": https://github.com/dmitry-ai/harness/issues/717
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.run()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.run()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.run()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_build_native_review_proof_forwards_arch_role_on_bare_workspace()`
 # @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_arch_role_allows_downward_target_repo_only_and_blocks_ancestors_and_aa()`
-def dfh_build_native_review_proof(root, surface: str, parent_id: str, reviewer_id: str, agent_name: str, log_path, parent_log, raw_log_bytes: bytes, final_step, final_text: str, matched_prompts, rows, *, diff_error: str='Existing reviewer proof changed; preserve both and recheck native progress', extra_fields_fn=None, write: bool=True, role: str='AA') -> dict:
+def dfh_build_native_review_proof(root, surface: str, parent_id: str, reviewer_id: str, agent_name: str, log_path, parent_log, raw_log_bytes: bytes, final_step, final_text: str, matched_prompts, rows, *, diff_error: str='Existing reviewer proof changed; preserve both and recheck native progress', extra_fields_fn=None, write: bool=True, role: str='AA', storage_root=None) -> dict:
 	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
-	bias_issues, isolation_issues = dfh_review_trace_defects(root, matched_prompts, rows, role=role)
+	sess, eff_store = (Path(root).resolve(), Path(storage_root).resolve() if None is not storage_root else Path(root).resolve())
+	bias_issues, isolation_issues = dfh_review_trace_defects(sess, matched_prompts, rows, role=role, storage_root=eff_store)
 	if bias_issues:
 		raise ValueError('Reviewer prompt biases verdict or omits negative schema outcomes: ' + '; '.join(bias_issues))
 	if isolation_issues:
 		raise ValueError('Independent reviewer isolation violated: ' + '; '.join(isolation_issues))
 	extra = extra_fields_fn() if None is not extra_fields_fn else {}
 	digest = hashlib.sha256(raw_log_bytes).hexdigest()
-	proof = {'surface': surface, 'parent_id': parent_id, 'reviewer_id': reviewer_id, 'agent_name': agent_name, 'status': 'completed', 'native_log': str(log_path), 'parent_log': str(parent_log), 'native_log_sha256': digest, 'final_step': final_step, 'final_response_sha256': hashlib.sha256(final_text.encode('utf-8')).hexdigest(), 'final_response': final_text, **dfh_native_project_fields(root, role=role), **extra}
-	return dfh_persist_review_proof(root, reviewer_id, digest, final_text, proof, write=write, diff_error=diff_error)
+	sess_extra = {'session_root': sess.as_posix(), 'storage_root': eff_store.as_posix()} if eff_store != sess else {}
+	proof = {'surface': surface, 'parent_id': parent_id, 'reviewer_id': reviewer_id, 'agent_name': agent_name, 'status': 'completed', 'native_log': str(log_path), 'parent_log': str(parent_log), 'native_log_sha256': digest, 'final_step': final_step, 'final_response_sha256': hashlib.sha256(final_text.encode('utf-8')).hexdigest(), 'final_response': final_text, **dfh_native_project_fields(eff_store, role=role), **sess_extra, **extra}
+	return dfh_persist_review_proof(eff_store, reviewer_id, digest, final_text, proof, write=write, diff_error=diff_error)
 # 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
 # @used-by :func:`dfh_review_trace_defects()`
 # @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_05_trace_review_delegates_role_scoped_bias_checks()`
@@ -329,9 +334,9 @@ def dfh_require_turn_binding(selected, active, r, error_msg: str):
 # @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
 # @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
 # @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_05_trace_review_delegates_role_scoped_bias_checks()`
-def dfh_review_trace_defects(root, prompts, rows, *, role: str='AA') -> tuple[list[str], list[str]]:
+def dfh_review_trace_defects(root, prompts, rows, *, role: str='AA', storage_root=None) -> tuple[list[str], list[str]]:
 	is_arch = 'ARCH' == role
-	extra_roots = _arch_target_repo_roots(root, prompts) if is_arch else ()
+	extra_roots = _arch_target_repo_roots(root, prompts, storage_root=storage_root) if is_arch else ()
 	review_kind = 'arch' if is_arch else 'upwork'
 	return (dfh_collect_prompt_bias_issues(prompts, review_kind=review_kind), dfh_reviewer_isolation_issues(root, rows, extra_allowed_roots=extra_roots))
 # @used-by :func:`dfh_review_trace_defects()`
@@ -352,7 +357,7 @@ def dfh_reviewer_isolation_issues(root, rows, *, extra_allowed_roots: tuple[Path
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 # @used-by :meth:`test_reused_reviewer_and_metadata_drift_m5.ReusedReviewerAndMetadataDriftM5Tests.test_tolerates_monotonic_same_model_metadata_append_and_rejects_model_change()`
-def dfh_verify_review_proof_core(root, native: dict, r: dict, fields, *, trace_error: str='Review proof differs from the current native trace', identity_error: str='Review proof has a different explicit project identity', allow_legacy_generation_model: bool=False) -> dict:
+def dfh_verify_review_proof_core(root, native: dict, r: dict, fields, *, trace_error: str='Review proof differs from the current native trace', identity_error: str='Review proof has a different explicit project identity', allow_legacy_generation_model: bool=False, storage_root=None) -> dict:
 	for field in fields:
 		if native.get(field) != r.get(field):
 			raise ValueError(trace_error)
@@ -360,7 +365,7 @@ def dfh_verify_review_proof_core(root, native: dict, r: dict, fields, *, trace_e
 		for key in ('project_id', 'project_kind'):
 			if native.get(key) != r.get(key):
 				raise ValueError(identity_error)
-	authored = Path(root) / r['authored_response']
+	authored = Path(storage_root or root) / r['authored_response']
 	if authored.exists() and hashlib.sha256(authored.read_bytes()).hexdigest() != r['final_response_sha256']:
 		raise ValueError('Immutable native authored reviewer response changed')
 	if 'executor_metadata' in native and (not dfh_executor_metadata_equivalent(native['executor_metadata'], r.get('executor_metadata'), allow_legacy_generation_model=allow_legacy_generation_model)):

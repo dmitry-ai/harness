@@ -23,11 +23,14 @@ _IMMUTABLE_SESSION_KEYS = ('agent', 'directory', 'id', 'model', 'parent_id', 'pr
 _RECEIPT_START_RE = re.compile(r'\{\s*"(?:arch_review_input|upwork_review_input)"\s*:')
 _TRUNCATED_OUT_RE = re.compile(r'(?m)^\[(?:part of )?lines?\s+\d+(?:-\d+)?\s+of\s+\d+\s+cut\b[^\r\n\]]*?full output saved to\s+([^\r\n\]]+)\]\r?$')
 class ReviewProver:
+	# 2026-12-14 "Propagate storage_root across platform review provers and verifiers": https://github.com/dmitry-ai/harness/issues/717
 	# @used-by :func:`agent_tools.platforms.opencode.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
 	# @used-by :meth:`ReviewProver.collect_verified_inputs()`
-	def __init__(self, root, parent_id: str, reviewer_id: str, *, backend=None, instance=None, write: bool=True, wait_timeout: float=0.0, role: str='AA', _ops: dict[str, Any] | None=None) -> None:
+	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_03_opencode_prover_verifier_and_crash_verifier_split_session_and_storage_root()`
+	def __init__(self, root, parent_id: str, reviewer_id: str, *, backend=None, instance=None, write: bool=True, wait_timeout: float=0.0, role: str='AA', storage_root=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = root
+		self.__storage_root = storage_root
 		self.__parent_id = parent_id
 		self.__reviewer_id = reviewer_id
 		self.__backend = backend
@@ -71,7 +74,7 @@ class ReviewProver:
 		return (hits[0][0], prompts[0], prompts)
 	# @used-by :meth:`ReviewProver.run()`
 	def __collect_review_inputs(self, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]], db_path: Path) -> list[dict[str, Any]]:
-		root_p = dfh_canonicalize_root_dir(self.__root, dfh_load_registry())
+		root_p = dfh_canonicalize_root_dir(self.__storage_root or self.__root, dfh_load_registry())
 		r = [item for msg in c_msgs for part in c_parts.get(str(msg['id']), ()) for item in self.__extract_part_receipts(part, root_p, int(msg.get('seq') or 0), db_path)]
 		if not r:
 			raise ValueError('Native OpenCode reviewer has no successful review-input execution for this immutable package')
@@ -225,6 +228,7 @@ class ReviewProver:
 		return cls.__build_normalized_rows(c_msgs, c_parts)
 	# @used-by :func:`agent_tools.platforms.opencode.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
+	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_03_opencode_prover_verifier_and_crash_verifier_split_session_and_storage_root()`
 	def run(self) -> dict[str, Any]:
 		paths = dfh_oc_paths(self.__backend, instance=self.__instance, conversation_id=self.__reviewer_id or self.__parent_id, settings_fn=self.__ops.get('settings'))
 		db_path = Path(paths['db_path']).resolve()
@@ -242,4 +246,4 @@ class ReviewProver:
 			matched.extend((str(it['package']) for it in rev_inputs if it.get('package')))
 		rows = self.__build_normalized_rows(c_msgs, c_parts)
 		raw = self.canonical_trace_bytes(c_sess, c_msgs, c_parts)
-		return dfh_build_native_review_proof(self.__root, 'opencode-ui', self.__parent_id, self.__reviewer_id, str(c_sess.get('agent') or ''), db_path, db_path, raw, final_seq, final_text, matched, rows, diff_error='Existing OpenCode proof differs; preserve both versions', extra_fields_fn=lambda: self.__build_extra_fields(db_path, assignment, rev_inputs, exec_meta, resolved_inst), write=self.__write, role=self.__role)
+		return dfh_build_native_review_proof(self.__root, 'opencode-ui', self.__parent_id, self.__reviewer_id, str(c_sess.get('agent') or ''), db_path, db_path, raw, final_seq, final_text, matched, rows, diff_error='Existing OpenCode proof differs; preserve both versions', extra_fields_fn=lambda: self.__build_extra_fields(db_path, assignment, rev_inputs, exec_meta, resolved_inst), write=self.__write, role=self.__role, storage_root=self.__storage_root)

@@ -16,10 +16,13 @@ import re
 import sqlite3
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class ReviewProver:
+	# 2026-12-14 "Propagate storage_root across platform review provers and verifiers": https://github.com/dmitry-ai/harness/issues/717
 	# @used-by :func:`agent_tools.platforms.antigravity.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
-	def __init__(self, root, parent_id: str, reviewer_id: str, *, backend=None, instance=None, write: bool=True, wait_timeout: float=0.0, role: str='AA', _ops: dict[str, Any] | None=None) -> None:
+	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_01_antigravity_primary_and_child_subagent_split_session_and_storage_root()`
+	def __init__(self, root, parent_id: str, reviewer_id: str, *, backend=None, instance=None, write: bool=True, wait_timeout: float=0.0, role: str='AA', storage_root=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = Path(root).resolve()
+		self.__storage_root = Path(storage_root).resolve() if None is not storage_root else None
 		self.__parent_id = parent_id
 		self.__reviewer_id = reviewer_id
 		self.__backend = backend
@@ -63,6 +66,7 @@ class ReviewProver:
 			raise ValueError(f'Native trace does not establish an independent {expected_agent}/{self.__role} child of this parent')
 	# @used-by :func:`agent_tools.platforms.antigravity.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
+	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_01_antigravity_primary_and_child_subagent_split_session_and_storage_root()`
 	def run(self) -> dict[str, Any]:
 		load_cfg = self.__ops.get('settings') or (lambda: SettingsLoader().run())
 		ps_fn = self.__ops.get('platform_settings') or (lambda name: dfh_platform_settings(name, settings_fn=load_cfg))
@@ -77,4 +81,4 @@ class ReviewProver:
 		matches, extra_msgs, invocation, req_model = self.__select_invocation(parent_inputs, expected_agent, initial_prompt)
 		resolved_inst = paths['instance'] or self.__instance
 		prompts = [initial_prompt, *extra_msgs, *(m[1]['Prompt'] for m in matches)]
-		return dfh_build_native_review_proof(self.__root, 'antigravity-ui', self.__parent_id, self.__reviewer_id, expected_agent, log, parent_log, raw, last['step_index'], last['content'], prompts, rows, extra_fields_fn=lambda: self.__build_extra_fields(backend, paths, parent_inputs, invocation, req_model, resolved_inst), write=self.__write, role=self.__role)
+		return dfh_build_native_review_proof(self.__root, 'antigravity-ui', self.__parent_id, self.__reviewer_id, expected_agent, log, parent_log, raw, last['step_index'], last['content'], prompts, rows, extra_fields_fn=lambda: self.__build_extra_fields(backend, paths, parent_inputs, invocation, req_model, resolved_inst), write=self.__write, role=self.__role, storage_root=self.__storage_root)
