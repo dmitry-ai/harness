@@ -9,6 +9,8 @@ class AnchorExtensionJunction:
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_02_stale_junction_is_repointed_without_touching_the_old_target()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_03_real_directory_and_missing_target_are_reported_without_changes()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_04_check_mode_reports_without_creating_and_config_without_keys_is_skipped()`
+	# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_04_live_chrome_139_loads_extension_via_ascii_junction_and_syncs_http_and_js()`
+	# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_05_bad_feed_preserves_cached_version_and_dynamic_update_propagates_to_http_and_js()`
 	def __init__(self, stable_path, extension_path):
 		self.__stable = Path(stable_path)
 		self.__ext = Path(extension_path)
@@ -16,6 +18,8 @@ class AnchorExtensionJunction:
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_02_stale_junction_is_repointed_without_touching_the_old_target()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_03_real_directory_and_missing_target_are_reported_without_changes()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_04_check_mode_reports_without_creating_and_config_without_keys_is_skipped()`
+	# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_04_live_chrome_139_loads_extension_via_ascii_junction_and_syncs_http_and_js()`
+	# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_05_bad_feed_preserves_cached_version_and_dynamic_update_propagates_to_http_and_js()`
 	def ensure(self, *, check: bool=False) -> dict:
 		state = self.__state()
 		status = state
@@ -33,6 +37,7 @@ class AnchorExtensionJunction:
 		session = (browser.get('sessions') or {}).get(browser.get('primary_session_id')) or {}
 		return AnchorExtensionJunction.from_profile(session.get('profile'))
 	# @used-by :meth:`AnchorExtensionJunction.from_config()`
+	# @used-by :meth:`AnchorExtensionJunction.from_user_agent_config()`
 	# @used-by :meth:`AnchorExtensionJunction.restore()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_04_check_mode_reports_without_creating_and_config_without_keys_is_skipped()`
 	@staticmethod
@@ -40,6 +45,13 @@ class AnchorExtensionJunction:
 		p = profile if isinstance(profile, dict) else {}
 		ext, stable = (p.get('extension_path'), p.get('extension_stable_path'))
 		return AnchorExtensionJunction(stable, ext) if isinstance(ext, str) and ext and isinstance(stable, str) and stable else None
+	# 2026-12-14 "Implement multi-profile Chrome 139 MV3 User-Agent and Client Hints extension": https://github.com/dmitry-ai/harness/issues/730
+	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_install_global()`
+	# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_01_paths_and_runtime_register_ua_extension_and_ascii_junction()`
+	@staticmethod
+	def from_user_agent_config(config: dict) -> AnchorExtensionJunction | None:
+		browser = (config.get('text') or {}).get('browser') or {}
+		return AnchorExtensionJunction.from_profile(browser.get('user_agent_extension'))
 	# @used-by :meth:`AnchorExtensionJunction.ensure()`
 	def __link(self) -> None:
 		self.__stable.parent.mkdir(parents=True, exist_ok=True)

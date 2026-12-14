@@ -209,6 +209,10 @@
         "fallback_glob": "${CHROME_HEADLESS_GLOB}",
         "user_agent_suffix": "(Dmitrii Fediuk)"
       },
+      "user_agent_extension": {
+        "extension_path": "${HARNESS_UA_EXT_DIR}",
+        "extension_stable_path": "${HARNESS_UA_EXT_STABLE_DIR}"
+      },
       "sessions": {
         "chrome-default": {
           "surface": "browser",

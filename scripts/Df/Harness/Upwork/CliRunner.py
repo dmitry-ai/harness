@@ -247,9 +247,14 @@ class CliRunner:
 		# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
 		from Df.Harness.Text.Browser.AnchorExtensionJunction import AnchorExtensionJunction
 		r = install_native_profiles(self.__args.target_profile, check=self.__args.check)
-		junction = AnchorExtensionJunction.from_config(settings())
+		cfg = settings()
+		junction = AnchorExtensionJunction.from_config(cfg)
 		if None is not junction:
 			r['browser_extension_junction'] = junction.ensure(check=bool(self.__args.check))
+		# 2026-12-14 "Implement multi-profile Chrome 139 MV3 User-Agent and Client Hints extension": https://github.com/dmitry-ai/harness/issues/730
+		ua_junction = AnchorExtensionJunction.from_user_agent_config(cfg)
+		if None is not ua_junction:
+			r['user_agent_extension_junction'] = ua_junction.ensure(check=bool(self.__args.check))
 		return r
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __run_instances(self) -> dict:

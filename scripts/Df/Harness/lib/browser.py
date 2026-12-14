@@ -186,6 +186,8 @@ def dfh_http_json(url):
 	return r
 # @used-by :func:`dfh_transport()`
 # @used-by :meth:`Df.Harness.Text.Browser.CdpSession.CdpSession.__enter__()`
+# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests._assert_bad_feed_preserves_cached()`
+# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_03_ua_config_js_builds_dynamic_rule_from_stable_feed_via_node()`
 # @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
 def dfh_node_binary(config):
 	return config.get('text', {}).get('browser', {}).get('node') or config.get('platforms', {}).get('codex', {}).get('node')

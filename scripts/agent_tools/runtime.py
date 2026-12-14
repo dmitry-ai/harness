@@ -327,6 +327,8 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_projects_addons_profiles_with_overrides_and_env_expansion()`
 # @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_rejects_conflicts_malformed_schema_and_unknown_overrides()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_native_profiles_generates_arch_auditor_for_antigravity_and_codex()`
+# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests._assert_bad_feed_preserves_cached()`
+# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_03_ua_config_js_builds_dynamic_rule_from_stable_feed_via_node()`
 # @used-by :meth:`test_cleanup.CleanupTests.setUp()`
 # @used-by :meth:`test_cleanup_audit.CleanupAuditTests.setUp()`
 # @used-by :meth:`test_cleanup_integration.CleanupIntegrationTests.setUp()`

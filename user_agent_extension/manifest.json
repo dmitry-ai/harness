@@ -1,0 +1,61 @@
+{
+	"manifest_version": 3,
+	"name": "Harness Modern User-Agent",
+	"version": "1.0.0",
+	"description": "Rewrites User-Agent and Sec-CH-UA Client Hints to current Chrome Stable with owner suffix across all Chrome profiles.",
+	"permissions": [
+		"alarms",
+		"declarativeNetRequest",
+		"storage"
+	],
+	"host_permissions": [
+		"<all_urls>"
+	],
+	"background": {
+		"service_worker": "sw.js",
+		"type": "module"
+	},
+	"declarative_net_request": {
+		"rule_resources": [
+			{
+				"id": "ua_defaults",
+				"enabled": true,
+				"path": "rules.json"
+			}
+		]
+	},
+	"content_scripts": [
+		{
+			"matches": [
+				"<all_urls>"
+			],
+			"exclude_matches": [
+				"*://chromewebstore.google.com/*",
+				"*://clients2.google.com/*",
+				"*://update.googleapis.com/*"
+			],
+			"js": [
+				"ua-main.js"
+			],
+			"run_at": "document_start",
+			"all_frames": true,
+			"world": "MAIN"
+		},
+		{
+			"matches": [
+				"<all_urls>"
+			],
+			"exclude_matches": [
+				"*://chromewebstore.google.com/*",
+				"*://clients2.google.com/*",
+				"*://update.googleapis.com/*"
+			],
+			"js": [
+				"ua-bridge.js"
+			],
+			"run_at": "document_start",
+			"all_frames": true,
+			"world": "ISOLATED"
+		}
+	]
+}

@@ -87,6 +87,8 @@
     "HARNESS_PLATFORMS_DIR": "${HARNESS_CODE}/platforms",
     "HARNESS_BROWSER_EXT_DIR": "${HARNESS_CODE}/browser_extension",
     "HARNESS_BROWSER_EXT_STABLE_DIR": "${HARNESS_ROOT}/code/browser_extension",
+    "HARNESS_UA_EXT_DIR": "${HARNESS_CODE}/user_agent_extension",
+    "HARNESS_UA_EXT_STABLE_DIR": "${HARNESS_ROOT}/code/user_agent_extension",
     "HARNESS_AGENT_DIR": "${HARNESS_META}/${AGENT_DIR_NAME}",
     "HARNESS_DATA_DIR": "${HARNESS_AGENT_DIR}/data",
     "HARNESS_KB_DIR": "${HARNESS_AGENT_DIR}/KB",
