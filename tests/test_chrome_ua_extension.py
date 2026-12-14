@@ -14,10 +14,19 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / 'scripts'
 if str(SCRIPTS) not in sys.path:
 	sys.path.insert(0, str(SCRIPTS))
-from Df.Harness.Text.Browser.AnchorExtensionJunction import AnchorExtensionJunction
 from Df.Harness.lib.browser import dfh_node_binary
+from agent_tools.path_registry import load_registry
 from agent_tools.runtime import settings
-# @used-by :meth:`ChromeUaExtensionTests.test_04_live_chrome_139_loads_extension_via_ascii_junction_and_syncs_http_and_js()`
+# 2026-12-14 "Relocate Chrome extensions to dmitrii-fediuk/Chrome and retire AI/harness/code junctions": https://github.com/dmitry-ai/harness/issues/739
+# @used-by :meth:`ChromeUaExtensionTests._assert_bad_feed_preserves_cached()`
+# @used-by :meth:`ChromeUaExtensionTests.test_02_manifest_and_static_rules_define_mv3_modify_headers_with_owner_suffix()`
+# @used-by :meth:`ChromeUaExtensionTests.test_03_ua_config_js_builds_dynamic_rule_from_stable_feed_via_node()`
+# @used-by :meth:`ChromeUaExtensionTests.test_04_live_chrome_139_loads_extension_from_unicode_path_and_syncs_http_and_js()`
+# @used-by :meth:`ChromeUaExtensionTests.test_05_bad_feed_preserves_cached_version_and_dynamic_update_propagates_to_http_and_js()`
+# @used-by :meth:`ChromeUaExtensionTests.test_06_standalone_manifest_key_http_matches_and_app_version_without_cli_ua()`
+def _df_ext_dir() -> Path:
+	return Path(load_registry(ROOT / 'paths.json').expand('${CHROME_EXT_DF_DIR}'))
+# @used-by :meth:`ChromeUaExtensionTests.test_04_live_chrome_139_loads_extension_from_unicode_path_and_syncs_http_and_js()`
 # @used-by :meth:`ChromeUaExtensionTests.test_05_bad_feed_preserves_cached_version_and_dynamic_update_propagates_to_http_and_js()`
 # @used-by :meth:`ChromeUaExtensionTests.test_06_standalone_manifest_key_http_matches_and_app_version_without_cli_ua()`
 def _start_ua_server(page_html: bytes, feed_body: bytes=b'') -> tuple[HTTPServer, int, list[tuple[str, dict[str, str]]]]:
@@ -41,29 +50,31 @@ def _start_ua_server(page_html: bytes, feed_body: bytes=b'') -> tuple[HTTPServer
 	return (srv, srv.server_address[1], captured)
 class ChromeUaExtensionTests(unittest.TestCase):
 	# @used-by :mod:`unittest`
-	def test_01_paths_and_runtime_register_ua_extension_and_ascii_junction(self) -> None:
-		paths_raw = json.loads((ROOT / 'paths.json').read_text(encoding='utf-8'))
+	def test_01_paths_and_runtime_point_to_chrome_extensions_repo_without_harness_code_junctions(self) -> None:
+		paths_vars = json.loads((ROOT / 'paths.json').read_text(encoding='utf-8'))['variables']
 		runtime_raw = json.loads((ROOT / 'runtime.json').read_text(encoding='utf-8'))
-		self.assertEqual('${HARNESS_CODE}/user_agent_extension', paths_raw['variables']['HARNESS_UA_EXT_DIR'])
-		self.assertEqual('${HARNESS_ROOT}/code/user_agent_extension', paths_raw['variables']['HARNESS_UA_EXT_STABLE_DIR'])
+		expected_root = '${PROVISION_CODE}/Software/Google/Chrome/${ARTIFACTS_DIR_NAME}/${ARTIFACTS_OUT_DIR_NAME}/${DELIVERABLES_DIR_NAME}/${SOFTWARE_DIR_NAME}/𝐄'
+		self.assertEqual(expected_root, paths_vars['CHROME_EXTENSIONS_DIR'])
+		self.assertEqual('${CHROME_EXTENSIONS_DIR}/Df', paths_vars['CHROME_EXT_DF_DIR'])
+		self.assertEqual('${CHROME_EXTENSIONS_DIR}/Harness', paths_vars['CHROME_EXT_HARNESS_DIR'])
+		self.assertNotIn('HARNESS_BROWSER_EXT_STABLE_DIR', paths_vars)
+		self.assertNotIn('HARNESS_UA_EXT_STABLE_DIR', paths_vars)
 		ua_cfg = runtime_raw['text']['browser']['user_agent_extension']
-		self.assertEqual('${HARNESS_UA_EXT_DIR}', ua_cfg['extension_path'])
-		self.assertEqual('${HARNESS_UA_EXT_STABLE_DIR}', ua_cfg['extension_stable_path'])
-		with tempfile.TemporaryDirectory() as td:
-			base = Path(td).resolve()
-			ext = base / 'target'
-			ext.mkdir()
-			stable = base / 'stable'
-			cfg = {'text': {'browser': {'user_agent_extension': {'extension_path': str(ext), 'extension_stable_path': str(stable)}}}}
-			j = AnchorExtensionJunction.from_user_agent_config(cfg)
-			self.assertIsNotNone(j)
-			self.assertEqual('created', j.ensure()['status'])
-			self.assertEqual('ok', j.ensure(check=True)['status'])
+		self.assertEqual('${CHROME_EXT_DF_DIR}', ua_cfg['extension_path'])
+		self.assertNotIn('extension_stable_path', ua_cfg)
+		prof_cfg = runtime_raw['text']['browser']['sessions']['chrome-default']['profile']
+		self.assertEqual('${CHROME_EXT_HARNESS_DIR}', prof_cfg['extension_path'])
+		self.assertNotIn('extension_stable_path', prof_cfg)
+		self.assertFalse((ROOT / 'user_agent_extension').exists())
+		self.assertFalse((ROOT / 'browser_extension').exists())
 	# @used-by :mod:`unittest`
 	def test_02_manifest_and_static_rules_define_mv3_modify_headers_with_owner_suffix(self) -> None:
-		ext_dir = ROOT / 'user_agent_extension'
+		ext_dir = _df_ext_dir()
+		if not ext_dir.is_dir():
+			self.skipTest(f'Chrome Df extension dir unavailable: {ext_dir}')
 		manifest = json.loads((ext_dir / 'manifest.json').read_text(encoding='utf-8'))
 		self.assertEqual(3, manifest['manifest_version'])
+		self.assertEqual('Df', manifest['name'])
 		self.assertIn('declarativeNetRequest', manifest['permissions'])
 		self.assertIn('alarms', manifest['permissions'])
 		self.assertIn('storage', manifest['permissions'])
@@ -76,8 +87,6 @@ class ChromeUaExtensionTests(unittest.TestCase):
 			self.assertIn('*://chromewebstore.google.com/*', cs['exclude_matches'])
 			self.assertIn('*://clients2.google.com/*', cs['exclude_matches'])
 			self.assertIn('*://update.googleapis.com/*', cs['exclude_matches'])
-		gi = (ROOT / '.gitignore').read_text(encoding='utf-8').splitlines()
-		self.assertIn('user_agent_extension/_metadata/', gi)
 		rules = json.loads((ext_dir / 'rules.json').read_text(encoding='utf-8'))
 		self.assertEqual(1, len(rules))
 		hdrs = {h['header']: h for h in rules[0]['action']['requestHeaders']}
@@ -89,10 +98,11 @@ class ChromeUaExtensionTests(unittest.TestCase):
 		self.assertIn('chromewebstore.google.com', rules[0]['condition']['excludedRequestDomains'])
 	# @used-by :mod:`unittest`
 	def test_03_ua_config_js_builds_dynamic_rule_from_stable_feed_via_node(self) -> None:
+		ext_dir = _df_ext_dir()
 		node = dfh_node_binary(settings())
-		if not node or not Path(node).is_file():
-			self.skipTest('Node runtime unavailable')
-		mod_url = (ROOT / 'user_agent_extension' / 'ua-config.js').resolve().as_uri()
+		if not node or not Path(node).is_file() or (not ext_dir.is_dir()):
+			self.skipTest('Node runtime or Df extension unavailable')
+		mod_url = (ext_dir / 'ua-config.js').resolve().as_uri()
 		expr = f"import({json.dumps(mod_url)}).then(m=>{{const v=m.parseStableVersion({{channels:{{Stable:{{version:'162.0.8400.12'}}}}}});const r=m.buildDynamicRule(v,'(Dmitrii Fediuk)');console.log(JSON.stringify({{v,r}}));}})"
 		proc = subprocess.run([node, '--input-type=module', '-e', expr], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15)
 		self.assertEqual(0, proc.returncode, proc.stderr)
@@ -105,22 +115,21 @@ class ChromeUaExtensionTests(unittest.TestCase):
 		self.assertEqual('"Chromium";v="162", "Google Chrome";v="162", "Not;A=Brand";v="99"', hdrs['Sec-CH-UA'])
 		self.assertEqual('"Chromium";v="162.0.8400.12", "Google Chrome";v="162.0.8400.12", "Not;A=Brand";v="99.0.0.0"', hdrs['Sec-CH-UA-Full-Version-List'])
 	# @used-by :mod:`unittest`
-	def test_04_live_chrome_139_loads_extension_via_ascii_junction_and_syncs_http_and_js(self) -> None:
+	def test_04_live_chrome_139_loads_extension_from_unicode_path_and_syncs_http_and_js(self) -> None:
+		ext_dir = _df_ext_dir()
 		chrome = Path(r'C:\Users\dfedi\AppData\Local\Google\Chrome\Application\chrome.exe')
-		if not chrome.is_file():
-			self.skipTest(f'Chrome binary unavailable: {chrome}')
+		if not chrome.is_file() or (not ext_dir.is_dir()):
+			self.skipTest(f'Chrome binary or Df extension unavailable: {chrome}')
 		body = b'<!doctype html><html><head><title>UA</title></head><body><pre id="out"></pre><script>document.getElementById("out").textContent=JSON.stringify({ua:navigator.userAgent,brands:navigator.userAgentData?navigator.userAgentData.brands:null});</script></body></html>'
 		srv, port, captured = _start_ua_server(body)
 		expected_ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 (Dmitrii Fediuk)'
 		try:
 			with tempfile.TemporaryDirectory() as td:
 				base = Path(td).resolve()
-				ext_copy = base / 'ext_copy'
-				shutil.copytree(ROOT / 'user_agent_extension', ext_copy, ignore=shutil.ignore_patterns('_metadata'))
-				j_path = base / 'ua_ext_ascii'
-				AnchorExtensionJunction(j_path, ext_copy).ensure()
+				ext_copy = base / 'Ⰿ' / '≻' / '♕' / '⛯' / '𝐄' / 'Df'
+				shutil.copytree(ext_dir, ext_copy, ignore=shutil.ignore_patterns('_metadata'))
 				udd = base / 'udd'
-				cmd = [str(chrome), '--headless=new', '--no-first-run', '--no-default-browser-check', f'--user-data-dir={udd}', '--disable-features=ExtensionManifestV2Unsupported,ExtensionManifestV2Disabled,DisableLoadExtensionCommandLineSwitch', f'--load-extension={j_path}', f'--user-agent={expected_ua}', '--dump-dom', f'http://127.0.0.1:{port}/live']
+				cmd = [str(chrome), '--headless=new', '--no-first-run', '--no-default-browser-check', f'--user-data-dir={udd}', '--disable-features=ExtensionManifestV2Unsupported,ExtensionManifestV2Disabled,DisableLoadExtensionCommandLineSwitch', f'--load-extension={ext_copy}', '--dump-dom', f'http://127.0.0.1:{port}/live']
 				proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
 				ext_copy_meta = (ext_copy / '_metadata').exists()
 		finally:
@@ -137,9 +146,10 @@ class ChromeUaExtensionTests(unittest.TestCase):
 		self.assertTrue(ext_copy_meta)
 	# @used-by :meth:`ChromeUaExtensionTests.test_05_bad_feed_preserves_cached_version_and_dynamic_update_propagates_to_http_and_js()`
 	def _assert_bad_feed_preserves_cached(self) -> None:
+		ext_dir = _df_ext_dir()
 		node = dfh_node_binary(settings())
-		if node and Path(node).is_file():
-			mod_url = (ROOT / 'user_agent_extension' / 'ua-config.js').resolve().as_uri()
+		if node and Path(node).is_file() and ext_dir.is_dir():
+			mod_url = (ext_dir / 'ua-config.js').resolve().as_uri()
 			expr = f"import({json.dumps(mod_url)}).then(m=>{{console.log(JSON.stringify({{bad:m.parseStableVersion({{broken:true}}),kept:m.resolveVersion(null,'161.0.8300.5')}}));}})"
 			res = subprocess.run([node, '--input-type=module', '-e', expr], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15)
 			self.assertEqual(0, res.returncode, res.stderr)
@@ -149,23 +159,21 @@ class ChromeUaExtensionTests(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def test_05_bad_feed_preserves_cached_version_and_dynamic_update_propagates_to_http_and_js(self) -> None:
 		self._assert_bad_feed_preserves_cached()
+		ext_dir = _df_ext_dir()
 		chrome = Path(r'C:\Users\dfedi\AppData\Local\Google\Chrome\Application\chrome.exe')
-		if not chrome.is_file():
-			self.skipTest(f'Chrome binary unavailable: {chrome}')
+		if not chrome.is_file() or (not ext_dir.is_dir()):
+			self.skipTest(f'Chrome binary or Df extension unavailable: {chrome}')
 		page = b'<!doctype html><html><head><title>UA</title></head><body><pre id="out"></pre><script>setTimeout(async()=>{const hi=navigator.userAgentData?await navigator.userAgentData.getHighEntropyValues(["fullVersionList","uaFullVersion"]):null;document.getElementById("out").textContent=JSON.stringify({ua:navigator.userAgent,brands:navigator.userAgentData?navigator.userAgentData.brands:null,hi});},400);</script></body></html>'
 		srv, port, captured = _start_ua_server(page, b'{"channels":{"Stable":{"version":"162.0.8400.12"}}}')
-		expected_159 = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 (Dmitrii Fediuk)'
 		expected_162 = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/162.0.0.0 Safari/537.36 (Dmitrii Fediuk)'
 		try:
 			with tempfile.TemporaryDirectory() as td:
 				base = Path(td).resolve()
-				ext_copy = base / 'ext_copy'
-				shutil.copytree(ROOT / 'user_agent_extension', ext_copy, ignore=shutil.ignore_patterns('_metadata'))
+				ext_copy = base / 'Ⰿ' / '≻' / '♕' / '⛯' / '𝐄' / 'Df'
+				shutil.copytree(ext_dir, ext_copy, ignore=shutil.ignore_patterns('_metadata'))
 				(ext_copy / 'feed.json').write_text(json.dumps({'url': f'http://127.0.0.1:{port}/feed.json'}), encoding='utf-8')
-				j_path = base / 'ua_ext_ascii'
-				AnchorExtensionJunction(j_path, ext_copy).ensure()
 				udd = base / 'udd'
-				base_cmd = [str(chrome), '--headless=new', '--no-first-run', '--no-default-browser-check', f'--user-data-dir={udd}', '--disable-features=ExtensionManifestV2Unsupported,ExtensionManifestV2Disabled,DisableLoadExtensionCommandLineSwitch', f'--load-extension={j_path}', f'--user-agent={expected_159}', '--virtual-time-budget=3000', '--dump-dom', f'http://127.0.0.1:{port}/live']
+				base_cmd = [str(chrome), '--headless=new', '--no-first-run', '--no-default-browser-check', f'--user-data-dir={udd}', '--disable-features=ExtensionManifestV2Unsupported,ExtensionManifestV2Disabled,DisableLoadExtensionCommandLineSwitch', f'--load-extension={ext_copy}', '--virtual-time-budget=3000', '--dump-dom', f'http://127.0.0.1:{port}/live']
 				self.assertEqual(0, subprocess.run(base_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=25).returncode)
 				if not any(('/feed.json' == p for p, _ in captured)):
 					self.assertEqual(0, subprocess.run(base_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=25).returncode)
@@ -186,7 +194,10 @@ class ChromeUaExtensionTests(unittest.TestCase):
 	# 2026-12-14 "Harden user_agent_extension for standalone unpacked installation without CLI flags": https://github.com/dmitry-ai/harness/issues/736
 	# @used-by :mod:`unittest`
 	def test_06_standalone_manifest_key_http_matches_and_app_version_without_cli_ua(self) -> None:
-		manifest = json.loads((ROOT / 'user_agent_extension' / 'manifest.json').read_text(encoding='utf-8'))
+		ext_dir = _df_ext_dir()
+		if not ext_dir.is_dir():
+			self.skipTest(f'Chrome Df extension dir unavailable: {ext_dir}')
+		manifest = json.loads((ext_dir / 'manifest.json').read_text(encoding='utf-8'))
 		self.assertIsInstance(manifest.get('key'), str)
 		self.assertGreater(len(manifest['key']), 100)
 		for cs in manifest['content_scripts']:
@@ -200,12 +211,10 @@ class ChromeUaExtensionTests(unittest.TestCase):
 		try:
 			with tempfile.TemporaryDirectory() as td:
 				base = Path(td).resolve()
-				ext_copy = base / 'ext_copy'
-				shutil.copytree(ROOT / 'user_agent_extension', ext_copy, ignore=shutil.ignore_patterns('_metadata'))
-				j_path = base / 'ua_ext_ascii'
-				AnchorExtensionJunction(j_path, ext_copy).ensure()
+				ext_copy = base / 'Ⰿ' / '≻' / '♕' / '⛯' / '𝐄' / 'Df'
+				shutil.copytree(ext_dir, ext_copy, ignore=shutil.ignore_patterns('_metadata'))
 				udd = base / 'udd'
-				cmd = [str(chrome), '--headless=new', '--no-first-run', '--no-default-browser-check', f'--user-data-dir={udd}', '--disable-features=ExtensionManifestV2Unsupported,ExtensionManifestV2Disabled,DisableLoadExtensionCommandLineSwitch', f'--load-extension={j_path}', '--dump-dom', f'http://127.0.0.1:{port}/standalone']
+				cmd = [str(chrome), '--headless=new', '--no-first-run', '--no-default-browser-check', f'--user-data-dir={udd}', '--disable-features=ExtensionManifestV2Unsupported,ExtensionManifestV2Disabled,DisableLoadExtensionCommandLineSwitch', f'--load-extension={ext_copy}', '--dump-dom', f'http://127.0.0.1:{port}/standalone']
 				proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
 		finally:
 			srv.shutdown()

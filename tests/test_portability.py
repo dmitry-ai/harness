@@ -38,8 +38,10 @@ class ProjectionTests(TemporaryCase):
 			(self.primary / relative).mkdir(parents=True, exist_ok=True)
 		for path in runtime.PRIMARY.joinpath('rules').glob('*.md'):
 			shutil.copyfile(path, self.primary / 'rules' / path.name)
+		# 2026-12-14 "Relocate Chrome extensions to dmitrii-fediuk/Chrome and retire AI/harness/code junctions": https://github.com/dmitry-ai/harness/issues/739
+		src_root = Path(__file__).resolve().parents[1]
 		for relative in ('runtime.json', 'platforms/codex.md', 'skills/upwork-init/SKILL.md', 'agents/worker.md'):
-			shutil.copyfile(runtime.PRIMARY / relative, self.primary / relative)
+			shutil.copyfile(src_root / relative, self.primary / relative)
 		self.output = self.root / 'workspace'
 	# 2026-10-17
 	# "Enforce complete client attachment ingestion, verbatim media transcription, and intake-drain staging":

@@ -132,7 +132,9 @@ class Registry:
 			raise ValueError(f'project_profiles.{name}.journal_version must be 1, 2, or 3')
 		return (raw_fs_ver, raw_j_ver)
 	# @used-by :func:`Df.Harness.lib.runtime_validate.dfh_expand_path()`
+	# @used-by :func:`test_chrome_ua_extension._df_ext_dir()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_path_subsystem_classes()`
+	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
 	def expand(self, template: str, extra_variables: dict[str, str] | None=None) -> str:
 		merged = self.raw_variables if not extra_variables else {**self.raw_variables, **extra_variables}
 		return dfh_expand_template(template, merged, env=self.env, normalize=True)

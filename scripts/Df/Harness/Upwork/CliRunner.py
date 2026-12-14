@@ -249,12 +249,9 @@ class CliRunner:
 		r = install_native_profiles(self.__args.target_profile, check=self.__args.check)
 		cfg = settings()
 		junction = AnchorExtensionJunction.from_config(cfg)
+		# 2026-12-14 "Relocate Chrome extensions to dmitrii-fediuk/Chrome and retire AI/harness/code junctions": https://github.com/dmitry-ai/harness/issues/739
 		if None is not junction:
 			r['browser_extension_junction'] = junction.ensure(check=bool(self.__args.check))
-		# 2026-12-14 "Implement multi-profile Chrome 139 MV3 User-Agent and Client Hints extension": https://github.com/dmitry-ai/harness/issues/730
-		ua_junction = AnchorExtensionJunction.from_user_agent_config(cfg)
-		if None is not ua_junction:
-			r['user_agent_extension_junction'] = ua_junction.ensure(check=bool(self.__args.check))
 		return r
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __run_instances(self) -> dict:

@@ -26,8 +26,11 @@ class AgentsLoaderTests(TemporaryCase):
 			(self.primary / relative).mkdir(parents=True, exist_ok=True)
 		for path in runtime.PRIMARY.joinpath('rules').glob('*.md'):
 			shutil.copyfile(path, self.primary / 'rules' / path.name)
+		# 2026-12-14 "Relocate Chrome extensions to dmitrii-fediuk/Chrome and retire AI/harness/code junctions": https://github.com/dmitry-ai/harness/issues/739
+		from pathlib import Path
+		src_root = Path(__file__).resolve().parents[1]
 		for relative in ('runtime.json', 'platforms/codex.md', 'skills/upwork-init/SKILL.md', 'agents/worker.md'):
-			shutil.copyfile(runtime.PRIMARY / relative, self.primary / relative)
+			shutil.copyfile(src_root / relative, self.primary / relative)
 		self.output = self.root / 'workspace'
 	# @used-by :meth:`AgentsLoaderTests.test_check_detects_missing_guidance_without_writing_and_build_repairs_it()`
 	# @used-by :meth:`AgentsLoaderTests.test_edit_to_generated_guidance_blocks_other_pending_configuration_updates()`

@@ -454,16 +454,17 @@ class TextBrowserTests(unittest.TestCase):
 	def test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation(self):
 		import base64
 		import hashlib as _hl
-		from agent_tools.runtime import PRIMARY, settings as rt_settings
+		# 2026-12-14 "Relocate Chrome extensions to dmitrii-fediuk/Chrome and retire AI/harness/code junctions": https://github.com/dmitry-ai/harness/issues/739
+		from agent_tools import path_registry as _pr, runtime as _rt
 		from agent_tools.research import collect_browser
-		ext_dir = PRIMARY / 'browser_extension'
+		cfg_session = _rt.settings()['text']['browser']['sessions']['chrome-default']
+		ext_dir = Path(_pr.load_registry(Path(__file__).resolve().parents[1] / 'paths.json').expand('${CHROME_EXT_HARNESS_DIR}'))
 		manifest = json.loads((ext_dir / 'manifest.json').read_text(encoding='utf-8'))
 		self.assertEqual(manifest['manifest_version'], 3)
 		self.assertEqual(manifest['permissions'], ['offscreen'])
 		self.assertNotIn('host_permissions', manifest)
 		der = base64.b64decode(manifest['key'])
 		computed_id = ''.join((chr(97 + int(c, 16)) for c in _hl.sha256(der).hexdigest()[:32]))
-		cfg_session = rt_settings()['text']['browser']['sessions']['chrome-default']
 		ext_id = cfg_session['profile']['extension_id']
 		self.assertEqual(computed_id, ext_id)
 		active_port = self.root / 'DevToolsActivePort'

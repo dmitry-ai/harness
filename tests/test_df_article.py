@@ -273,8 +273,11 @@ class LexiconAndProjectionTests(TemporaryCase):
 			(primary / relative).mkdir(parents=True, exist_ok=True)
 		for path in runtime.PRIMARY.joinpath('rules').glob('*.md'):
 			shutil.copyfile(path, primary / 'rules' / path.name)
+		# 2026-12-14 "Relocate Chrome extensions to dmitrii-fediuk/Chrome and retire AI/harness/code junctions": https://github.com/dmitry-ai/harness/issues/739
+		from pathlib import Path
+		src_root = Path(__file__).resolve().parents[1]
 		for relative in ('runtime.json', 'platforms/codex.md', 'skills/upwork-init/SKILL.md', 'agents/worker.md'):
-			shutil.copyfile(runtime.PRIMARY / relative, primary / relative)
+			shutil.copyfile(src_root / relative, primary / relative)
 		shutil.copytree(runtime.PRIMARY / 'skills/df-article', primary / 'skills/df-article')
 		output = self.root / 'workspace'
 		self.assertTrue(configuration.build_native(output, primary=primary)['valid'])

@@ -210,8 +210,7 @@
         "user_agent_suffix": "(Dmitrii Fediuk)"
       },
       "user_agent_extension": {
-        "extension_path": "${HARNESS_UA_EXT_DIR}",
-        "extension_stable_path": "${HARNESS_UA_EXT_STABLE_DIR}"
+        "extension_path": "${CHROME_EXT_DF_DIR}"
       },
       "sessions": {
         "chrome-default": {
@@ -223,8 +222,7 @@
             "argument": "--user-data-dir",
             "profile_directory": "Default",
             "extension_id": "ijadacmfoiadhndncikfnnpcmhkfdbhf",
-            "extension_path": "${HARNESS_BROWSER_EXT_DIR}",
-            "extension_stable_path": "${HARNESS_BROWSER_EXT_STABLE_DIR}",
+            "extension_path": "${CHROME_EXT_HARNESS_DIR}",
             "sentinel_origin": "https://harness-profile.invalid",
             "sentinel_cookie_name": "__harness_primary_profile"
           },
