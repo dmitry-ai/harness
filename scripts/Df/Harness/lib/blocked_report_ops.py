@@ -110,12 +110,19 @@ def _fail_hygiene_gates(runner: Any, if_chk: dict, lc_chk: dict, tdd_chk: dict) 
 # 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 # @used-by :func:`dfh_blocked_report_issues()`
 def _forbidden_blocked_report_reason_issue(pp: Any, response: str) -> str | None:
+	# 2026-12-14 "Block escaped blocked-report exits and enforce scoped blocked hygiene": https://github.com/dmitry-ai/harness/issues/734
+	from Df.Harness.Completion.BlockedReportScopeSpecification import BlockedReportScopeSpecification
 	from Df.Harness.Grounding.ContinuationBlockerSpecification import ContinuationBlockerSpecification
 	from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
 	resp_prose = '\n'.join((line for _, line, fenced in dfh_mask_fenced_lines(response or '') if not fenced))
 	cont_prose = ContinuationBlockerSpecification(pp.root).active_blocker_prose()
-	hit = _FORBIDDEN_BLOCKED_REPORT_RE.search(resp_prose) or _FORBIDDEN_BLOCKED_REPORT_RE.search(cont_prose)
-	return None if None is hit else 'FILE-3 / ARCH-2 blocked-report: --blocked-report is prohibited for CONTEXT_ROTATION_REQUIRED, context compaction, or step/compaction budget limits; resolve autonomously inside the active turn (recover-checkpoint, Red-First test, subtask split, or self subagent delegation)'
+	conv_err = BlockedReportScopeSpecification.forbidden_convergence_reason_issue(resp_prose, cont_prose)
+	if None is not conv_err:
+		r: str | None = conv_err
+	else:
+		hit = _FORBIDDEN_BLOCKED_REPORT_RE.search(resp_prose) or _FORBIDDEN_BLOCKED_REPORT_RE.search(cont_prose)
+		r = None if None is hit else 'FILE-3 / ARCH-2 blocked-report: --blocked-report is prohibited for CONTEXT_ROTATION_REQUIRED, context compaction, or step/compaction budget limits; resolve autonomously inside the active turn (recover-checkpoint, Red-First test, subtask split, or self subagent delegation)'
+	return r
 # 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 # @used-by :func:`_code_workspace_blocked_issue()`
 def _has_local_open_parent_issue(pp: Any, issue_urls: list[str]) -> bool:
@@ -244,7 +251,8 @@ def dfh_audit_runner_workflow_scope(runner: Any, *, factual_kb_fn, is_deliv_fn) 
 		# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 		# 2026-12-10 "Implement BlockedReportPolicySpecification for pre-finalize DOC-5 and REVIEW-3 integrity": https://github.com/dmitry-ai/harness/issues/656
 		_attach_blocked_adoption_diag(runner)
-		issues = dfh_blocked_report_issues(runner.pp, runner.response, workflow_exists=runner.workflow_path.exists(), is_finalized=runner.is_finalized, response_path=getattr(runner, 'response_path', None))
+		# 2026-12-14 "Block escaped blocked-report exits and enforce scoped blocked hygiene": https://github.com/dmitry-ai/harness/issues/734
+		issues = dfh_blocked_report_issues(runner.pp, runner.response, workflow_exists=runner.workflow_path.exists(), is_finalized=runner.is_finalized, response_path=getattr(runner, 'response_path', None), turn=getattr(runner, 'turn', None), turn_state=getattr(runner, 'value', None))
 		if issues:
 			runner._fail_gate('blocked_report', '; '.join(issues))
 	elif runner.workflow_path.exists():
@@ -261,6 +269,10 @@ def dfh_audit_runner_workflow_scope(runner: Any, *, factual_kb_fn, is_deliv_fn) 
 # @used-by :func:`dfh_evaluate_check_workflow_errors()`
 # @used-by :meth:`Df.Harness.Analysis.SchemaHelp.SchemaHelp.__blocked_report()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportAuditor.BlockedReportAuditor.run()`
+# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_01_forbidden_convergence_lock_excuses_rejected_in_response_and_continuation()`
+# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_02_unblocked_independent_open_turn_issues_rejected_while_blocked_family_and_closed_allowed()`
+# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_04_real_issue_first_readcache_worktree_liveness_and_external_request_urls()`
+# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_05_repo_local_evidence_global_isolation_and_uncommitted_files_msg()`
 # @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_01_workflow_blocked_report_rejects_plain_non_doc5_response_like_step5()`
 # @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_02_continuation_freshness_rejects_stale_prior_turn_and_archived_only_continuation()`
 # @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_03_review3_structural_guard_blocks_renamed_hypotheses_and_probs_in_part1_while_allowing_part2()`
@@ -270,8 +282,10 @@ def dfh_audit_runner_workflow_scope(runner: Any, *, factual_kb_fn, is_deliv_fn) 
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
 # @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_04_blocked_report_topic_matches_owner_and_roundtrips()`
 # @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_04_adversarial_silent_blocked_report_client_prose_and_tier0_arch()`
-def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, is_finalized: bool, response_path: Path | str | None=None) -> list[str]:
+def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, is_finalized: bool, response_path: Path | str | None=None, turn: Any=None, turn_state: Any=None) -> list[str]:
 	from Df.Harness.Completion.BlockedReportInputSpecification import BlockedReportInputSpecification
+	# 2026-12-14 "Block escaped blocked-report exits and enforce scoped blocked hygiene": https://github.com/dmitry-ai/harness/issues/734
+	from Df.Harness.Completion.BlockedReportScopeSpecification import BlockedReportScopeSpecification
 	# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 	# 2026-12-10 "Implement BlockedReportPolicySpecification for pre-finalize DOC-5 and REVIEW-3 integrity": https://github.com/dmitry-ai/harness/issues/656
 	is_doc5 = _is_doc5_blocker_analysis(response or '')
@@ -284,7 +298,8 @@ def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, 
 	local_err = _local_defect_blocker_issue(pp, response)
 	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 	input_err = BlockedReportInputSpecification(pp).issue(response_path)
-	issues = [err for err in (scope_err, cont_err, forbid_err, local_err, input_err) if None is not err]
+	unblocked_err = BlockedReportScopeSpecification.unblocked_turn_issue_error(pp.root, response or '', turn, turn_state)
+	issues = [err for err in (scope_err, cont_err, forbid_err, local_err, input_err, unblocked_err) if None is not err]
 	issues.extend(policy.review3_issues(response or '', is_doc5=is_doc5, has_stage_heading=dfh_has_forbidden_stage_heading(response or '')))
 	return issues
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
@@ -307,7 +322,8 @@ def dfh_evaluate_check_workflow_errors(root_p: Path, pp: Any, role: str, respons
 			wf_exists = pp.workflow_json.is_file()
 			from agent_tools.workflow import load
 			is_fin = 'complete' == load(root_p).get('stages', {}).get('finalize', {}).get('status') if wf_exists else False
-			wf_errs.extend(dfh_blocked_report_issues(pp, response, workflow_exists=wf_exists, is_finalized=is_fin, response_path=response_path))
+			# 2026-12-14 "Block escaped blocked-report exits and enforce scoped blocked hygiene": https://github.com/dmitry-ai/harness/issues/734
+			wf_errs.extend(dfh_blocked_report_issues(pp, response, workflow_exists=wf_exists, is_finalized=is_fin, response_path=response_path, turn=turn_obj, turn_state=value_obj))
 		elif pp.workflow_json.is_file():
 			wf_errs.extend(_standard_workflow_errors(root_p, pp, response, requests_list, turn_obj, value_obj, del_chk, factual_kb_fn=factual_kb_fn, is_deliv_fn=is_deliv_fn))
 		if not blocked_report:
@@ -316,6 +332,7 @@ def dfh_evaluate_check_workflow_errors(root_p: Path, pp: Any, role: str, respons
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
+# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_03_scoped_hygiene_partition_blocks_non_deferrable_main_and_landed_violations_with_check_prepare_parity()`
 def dfh_evaluate_runner_code_hygiene(runner: Any, *, issue_first_fn, lifecycle_fn, tdd_fn) -> None:
 	from Df.Harness.lib.completion_checks import dfh_call_turn_status
 	from agent_tools.scope_deferral import check_runner_scope_deferral
@@ -329,7 +346,11 @@ def dfh_evaluate_runner_code_hygiene(runner: Any, *, issue_first_fn, lifecycle_f
 	runner.value['tdd_check'] = tdd_chk
 	check_runner_scope_deferral(runner, lc_chk)
 	if runner.blocked_report:
-		runner.value['blocked_hygiene_diagnostics'] = {k: list(chk.get('violations') or []) for k, chk in (('issue_first', if_chk), ('code_lifecycle', lc_chk), ('tdd', tdd_chk)) if not chk.get('verified', True)}
+		# 2026-12-14 "Block escaped blocked-report exits and enforce scoped blocked hygiene": https://github.com/dmitry-ai/harness/issues/734
+		from Df.Harness.Completion.BlockedReportScopeSpecification import BlockedReportScopeSpecification
+		blk, dfd = BlockedReportScopeSpecification.partition_hygiene_violations(runner.root, runner.response, if_chk, lc_chk, tdd_chk)
+		runner.value['blocked_hygiene_diagnostics'] = {k: v for k, v in dfd.items() if v}
+		_fail_hygiene_gates(runner, {'verified': not blk['issue_first'], 'violations': blk['issue_first']}, {'verified': not blk['code_lifecycle'], 'violations': blk['code_lifecycle']}, {'verified': not blk['tdd'], 'violations': blk['tdd']})
 	else:
 		_fail_hygiene_gates(runner, if_chk, lc_chk, tdd_chk)
 # @used-by :func:`_authorize_workflow_errors()`

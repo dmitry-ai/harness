@@ -24,6 +24,17 @@ class AnswerChecksGate:
 			chk = evaluate_response_architecture(ctx.get('root'), ctx.get('turn'), ctx.get('response'), blocked_report=bool(ctx.get('blocked_report')), conversation_id=Evaluator.context_conversation_id(ctx.get('native'), ctx.get('value'), ctx.get('turn')), turn_state=ctx.get('value'))
 			ctx['arch_chk'] = chk
 		return [] if (chk or {}).get('verified', True) else list((chk or {}).get('violations') or [])
+	# 2026-12-14 "Block escaped blocked-report exits and enforce scoped blocked hygiene": https://github.com/dmitry-ai/harness/issues/734
+	# @used-by :meth:`AnswerChecksGate.run()`
+	@staticmethod
+	def __blocked_hygiene_messages(ctx: dict, gate_id: str) -> list[str]:
+		part = ctx.get('_blocked_hygiene_partition')
+		if None is part:
+			from Df.Harness.Completion.BlockedReportScopeSpecification import BlockedReportScopeSpecification
+			part = BlockedReportScopeSpecification.partition_hygiene_violations(ctx.get('root'), str(ctx.get('response') or ''), ctx.get('issue_first_chk'), ctx.get('lifecycle_chk'), ctx.get('tdd_chk'))
+			ctx['_blocked_hygiene_partition'] = part
+		raw = part[0].get(gate_id) or []
+		return [f'EXEC-5 violation in active turn (code/issue lifecycle incomplete): {v}' for v in raw] if 'code_lifecycle' == gate_id else list(raw)
 	# @used-by :meth:`AnswerChecksGate.run()`
 	@staticmethod
 	def __build_checks_map(ctx: dict) -> dict[str, bool]:
@@ -217,6 +228,7 @@ class AnswerChecksGate:
 	)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.answer_checks.run_answer_gates()`
+	# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_03_scoped_hygiene_partition_blocks_non_deferrable_main_and_landed_violations_with_check_prepare_parity()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
 	# @used-by :meth:`test_heading_numbering_gates.HeadingNumberingGatesTests.test_02_answer_gate_stop_gate_and_policy_wiring()`
@@ -248,10 +260,10 @@ class AnswerChecksGate:
 		deferred = AnswerChecksGate.__BLOCKED_REPORT_DEFERRED_GATES if ctx.get('blocked_report') else frozenset()
 		lite_lease = AnswerChecksGate.__resolve_lite_lease(ctx)
 		for gate_id, code, fn in AnswerChecksGate.ANSWER_GATES:
-			if gate_id in deferred:
-				continue
+			# 2026-12-14 "Block escaped blocked-report exits and enforce scoped blocked hygiene": https://github.com/dmitry-ai/harness/issues/734
+			msgs = AnswerChecksGate.__blocked_hygiene_messages(ctx, gate_id) if gate_id in deferred else fn(ctx)
 			defer_lite = None is not lite_lease and GateEnforcementPolicy.can_defer_answer_gate(gate_id)
-			AnswerChecksGate.__record_gate_messages(gate_id, code, fn(ctx), defer_lite, issues, seen, lite_deferred)
+			AnswerChecksGate.__record_gate_messages(gate_id, code, msgs, defer_lite, issues, seen, lite_deferred)
 		if lite_deferred:
 			ctx['lite_deferred_diagnostics'] = lite_deferred
 			if isinstance(ctx.get('value'), dict):
