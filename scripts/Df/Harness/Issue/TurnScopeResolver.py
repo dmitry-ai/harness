@@ -119,6 +119,7 @@ class TurnScopeResolver:
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__fallback_scope_parent()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__collect_codex_issue_ctx()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__resolve_session_identity()`
+	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__find_active_turn()`
 	# @used-by :meth:`TurnScopeResolver.select()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_codex_and_antigravity_multihop_parent_resolution_and_builders()`
 	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_05_turn_scope_resolver_opencode_multihop_case_insensitive_and_cycle_safe()`

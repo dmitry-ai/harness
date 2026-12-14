@@ -7,12 +7,19 @@ from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.WorktreeMerger import WorktreeMerger
 from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
+from Df.Harness.Tdd.Enforcement import Enforcement
 from Df.Harness.lib.worktree import dfh_attach_land_telemetry, dfh_fail_land
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorktreeLander:
 	# @used-by :func:`agent_tools.worktree_land_flow.execute_optimistic_worktree_land()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
+	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_01_worktree_land_blocks_on_target_worktree_tdd_red_violation()`
+	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_02_sibling_violation_and_non_agent_cli_do_not_block_and_receipt_recorded()`
+	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_03_no_tests_override_on_executable_diff_does_not_forge_worktree_land_receipt()`
+	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_04_merge_base_ignores_newer_main_commits_and_sibling_prefix_does_not_collide()`
+	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_05_opencode_mixed_case_session_id_and_none_test_result_guard()`
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, cfg: dict, *, max_optimistic_retries: int=2) -> None:
 		self.__main_repo = main_repo
 		self.__wt_path = wt_path
@@ -80,6 +87,17 @@ class WorktreeLander:
 			finally:
 				LandingLease(self.__main_repo, owner=lease['owner'], leases_dir=cfg['leases_dir']).release()
 		return r
+	# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
+	# @used-by :meth:`WorktreeLander.land()`
+	def __record_land_receipt(self, res: dict) -> None:
+		ok_land = isinstance(res, dict) and (bool(res.get('ok')) or (bool(res.get('valid')) and bool(res.get('landed'))))
+		test_runs = int(res.get('test_runs') or 0) if isinstance(res, dict) else 0
+		tr = res.get('test_result') if isinstance(res, dict) else None
+		total = tr.get('total_tests') if isinstance(tr, dict) else None
+		tr_ok = isinstance(tr, dict) and True is tr.get('ok') and (None is total or (int is type(total) and 0 < total))
+		if ok_land and 0 < test_runs and tr_ok:
+			target_p = self.__wt_path if None is not ExecutionReceiptRepository.resolve_turns_dir(self.__wt_path) else self.__main_repo
+			ExecutionReceiptRepository.record('worktree_land', {'main_repo': str(self.__main_repo), 'worktree_path': str(self.__wt_path), 'branch': self.__branch, 'ok': True, 'test_runs': test_runs, 'exit_code': 0}, target_path=target_p, from_runner=True)
 	# @used-by :meth:`WorktreeLander.land()`
 	def __run_optimistic_loop(self) -> dict:
 		total_runs, r, last_plan = (0, None, None)
@@ -100,12 +118,21 @@ class WorktreeLander:
 	# @used-by :func:`agent_tools.worktree_land_flow.execute_optimistic_worktree_land()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
+	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_01_worktree_land_blocks_on_target_worktree_tdd_red_violation()`
+	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_02_sibling_violation_and_non_agent_cli_do_not_block_and_receipt_recorded()`
+	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_03_no_tests_override_on_executable_diff_does_not_forge_worktree_land_receipt()`
+	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_04_merge_base_ignores_newer_main_commits_and_sibling_prefix_does_not_collide()`
 	def land(self) -> dict:
 		if RepoGate(self.__wt_path).git('status', '--porcelain').strip():
 			r = self.__annotate(dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'dirty_worktree', 'Worktree has uncommitted changes'), land_mode='optimistic', optimistic_retries=0, total_test_runs=0)
 		else:
-			r = self.__run_optimistic_loop()
+			# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
+			parity = Enforcement.verify_worktree_land_parity(self.__main_repo, self.__wt_path, target_branch=self.__cfg['target_branch'])
+			if not parity['verified']:
+				r = self.__annotate(dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'tdd_parity', '; '.join(parity['violations'][:3])), land_mode='optimistic', optimistic_retries=0, total_test_runs=0)
+			else:
+				r = self.__run_optimistic_loop()
 		# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
-		if isinstance(r, dict) and r.get('ok'):
-			ExecutionReceiptRepository.record('worktree_land', {'main_repo': str(self.__main_repo), 'worktree_path': str(self.__wt_path), 'branch': self.__branch, 'ok': True, 'test_runs': int(r.get('test_runs') or 0), 'exit_code': 0}, target_path=self.__main_repo, from_runner=True)
+		# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
+		self.__record_land_receipt(r)
 		return r

@@ -181,6 +181,7 @@ class DiffExecutability:
 		return r
 	# @used-by :func:`agent_tools.tdd.diff_executability.classify_git_range()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.should_run_snapshot_canary()`
+	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.verify()`
 	# @used-by :meth:`DiffExecutability.resolve_land_test_plan()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_diff_contract_coverage_and_executability()`
 	@staticmethod

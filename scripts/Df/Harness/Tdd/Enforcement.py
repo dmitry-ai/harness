@@ -28,8 +28,7 @@ class Enforcement:
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
 	def __init__(self, *, event_extractor: Callable | None=None, diff_non_exec_fn: Callable | None=None) -> None:
-		self.__event_extractor = event_extractor
-		self.__diff_non_exec_fn = diff_non_exec_fn
+		self.__event_extractor, self.__diff_non_exec_fn = (event_extractor, diff_non_exec_fn)
 	# @used-by :func:`agent_tools.tdd.enforcement.evaluate_pre_tool_use_tdd()`
 	# @used-by :meth:`Df.Harness.Gate.TddPreToolGate.TddPreToolGate.check()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_enforcement_evaluator_events_and_worktree()`
@@ -369,10 +368,7 @@ class Enforcement:
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_enforcement_pretool_and_staged_diff()`
 	@staticmethod
 	def verify_staged_diff(repo_root: Path, staged_paths: list[str], *, message: str | None=None, project_root: Path | None=None, use_index: bool=False, diff_non_exec_fn: Callable | None=None) -> list[str]:
-		repo = Path(repo_root).resolve()
-		r: list[str] = []
-		staged_prod: list[str] = []
-		staged_tests: list[str] = []
+		repo, r, staged_prod, staged_tests = (Path(repo_root).resolve(), [], [], [])
 		issue_urls = list(_GITHUB_ISSUE_URL_RE.findall(message)) if message else []
 		for rel in staged_paths or ():
 			fpath, head_text, disk_text, cls = Enforcement.__staged_entry_texts(repo, rel, use_index, issue_urls)
@@ -387,3 +383,12 @@ class Enforcement:
 			joined = ', '.join(staged_prod[:5])
 			r.append(f'EXEC-2 TDD-COMMIT-GATE: Staged commit modifies production code ({joined}) without staging any test file. Strict TDD requires writing failing behavioral tests alongside all code changes.')
 		return r
+	# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
+	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_02_sibling_violation_and_non_agent_cli_do_not_block_and_receipt_recorded()`
+	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_04_merge_base_ignores_newer_main_commits_and_sibling_prefix_does_not_collide()`
+	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_05_opencode_mixed_case_session_id_and_none_test_result_guard()`
+	@staticmethod
+	def verify_worktree_land_parity(main_repo: Path, wt_path: Path, *, project_root: Path | None=None, target_branch: str='main', env: dict[str, str] | None=None) -> dict:
+		from Df.Harness.Tdd.WorktreeLandParityChecker import WorktreeLandParityChecker
+		return WorktreeLandParityChecker(main_repo, wt_path, project_root=project_root, target_branch=target_branch, env=env).verify()

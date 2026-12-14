@@ -153,6 +153,7 @@ def dfh_active_native_capture() -> dict[str, Any] | None:
 # @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.resolve_active_turn_consent()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__resolve_turn_key()`
+# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__select_turn()`
 # @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_historical_explicit_project_root_receipt_reconciles_without_rewriting_saved_state()`
 def dfh_active_turn(native: dict[str, Any]) -> dict[str, Any] | None:
 	if not native['primary']:
@@ -289,6 +290,7 @@ def dfh_json(value: Any) -> bytes:
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
+# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__extract_events()`
 # @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_01_cli_completion_ops_turn_begin_prepare_and_title_sync()`
 # @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_07_running_shell_job_mixed_case_steps_unknown_platform_and_scanner_settings()`
 # @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_native_scan_missing_conversation_preserves_refusal_and_adds_hint()`

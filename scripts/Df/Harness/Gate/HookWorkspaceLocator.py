@@ -229,6 +229,7 @@ class HookWorkspaceLocator:
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._resolve_scanner_root()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fallback()`
+	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__resolve_project_root()`
 	# @used-by :meth:`HookWorkspaceLocator.fast_turns_dir()`
 	@classmethod
 	def unwrap_project_root(cls, path: Path) -> Path:

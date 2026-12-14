@@ -116,6 +116,7 @@ class WorktreeScope:
 		return found
 	# @used-by :func:`agent_tools.tdd.worktree_scope.extract_worktree_scope_id()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__resolve_event_target_scopes()`
+	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__match_worktree_violations()`
 	# @used-by :meth:`WorktreeScope.__commit_worktree_id()`
 	# @used-by :meth:`WorktreeScope.__extract_cmd_worktree_ids()`
 	# @used-by :meth:`WorktreeScope.__first_git_flag_wt()`
