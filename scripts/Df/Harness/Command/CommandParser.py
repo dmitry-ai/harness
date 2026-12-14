@@ -107,6 +107,7 @@ class CommandParser:
 					out.append(inv)
 		return out
 	# @used-by :meth:`CommandParser.classify_harness_tool()`
+	# @used-by :meth:`CommandParser.classify_invocation()`
 	# @used-by :meth:`CommandParser.is_clean_harness_recovery()`
 	# @used-by :meth:`CommandParser.is_df_issue_command()`
 	@staticmethod
@@ -123,7 +124,6 @@ class CommandParser:
 					r = (stem, inv.args[0].lower() if inv.args else '')
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_verif_ops.dfh_is_shadow_replay_cmd()`
-	# @used-by :func:`Df.Harness.lib.trace_effects._classify_shell_tracking()`
 	# @used-by :meth:`Df.Harness.Experiment.PreregistrationAuditor.PreregistrationAuditor.__is_plan_commit()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__check_inv()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.missing_failfast_flag()`
@@ -142,6 +142,11 @@ class CommandParser:
 				r = hit
 				break
 		return r
+	# 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
+	# @used-by :func:`Df.Harness.lib.trace_inspection.dfh_classify_shell_tracking()`
+	@classmethod
+	def classify_invocation(cls, inv: ParsedInvocation) -> tuple[str, str] | None:
+		return cls.__tool_and_subcommand(inv)
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.expand_ps_var_paths()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_local_binding_resolver_respects_single_quote_verbatim()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_segments_wrappers_and_python_edge_modes()`
@@ -215,7 +220,7 @@ class CommandParser:
 			out.append(text[cursor:])
 			r = ''.join(out)
 		return r
-	# @used-by :func:`Df.Harness.lib.trace_effects._classify_shell_tracking()`
+	# @used-by :func:`Df.Harness.lib.trace_inspection.dfh_classify_shell_tracking()`
 	# @used-by :func:`Df.Harness.lib.trace_review._is_file_writing_isolation_cmd()`
 	# @used-by :meth:`CommandParser.classify_harness_tool()`
 	# @used-by :meth:`CommandParser.is_clean_harness_recovery()`
@@ -244,6 +249,7 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Tdd.ServiceExempt.ServiceExempt.__is_service_command()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_local_binding_resolver_respects_single_quote_verbatim()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_powershell_foreach_and_herestring_heredoc_isolation()`
+	# @used-by :meth:`test_primary_inspection_counter.PrimaryInspectionCounterTests.test_02_real_reads_subagents_collectors_and_chained_git_read_count_as_primary_inspection()`
 	@classmethod
 	def parse_all(cls, command: str) -> list[ParsedInvocation]:
 		# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698

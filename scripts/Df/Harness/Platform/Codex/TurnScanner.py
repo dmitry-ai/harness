@@ -16,6 +16,7 @@ class TurnScanner:
 	# @used-by :func:`agent_tools.platforms.codex.native_answers()`
 	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.__codex_active_turn()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_codex_and_ag_scanners_and_tool_trace()`
+	# @used-by :meth:`test_primary_inspection_counter.PrimaryInspectionCounterTests.test_03_codex_and_opencode_turn_scanners_publish_primary_inspection_step_count()`
 	def __init__(self, root, conversation_id: str, *, backend=None, instance=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops = _ops or {}
 		self.__root = root
@@ -64,7 +65,8 @@ class TurnScanner:
 		resolve_unmapped_code_writes(acc)
 		for rec in acc['tool_records']:
 			rec.pop('target_subagents', None)
-		turn['compaction'], turn['delegation'] = dfh_summarize_turn_activity(acc['checkpoint_steps'], acc['tool_steps'], acc['subagent_steps'], acc['aa_subagent_steps'], acc['af_subagent_steps'], acc['kb_persistence_steps'], acc['transcript_read_steps'], acc['tool_records'], acc['file_reads'], acc['file_writes'], svc_steps=acc['completion_service_steps'], aa_part_errs=acc['aa_partial_read_violations'])
+		# 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
+		turn['compaction'], turn['delegation'] = dfh_summarize_turn_activity(acc['checkpoint_steps'], acc['tool_steps'], acc['subagent_steps'], acc['aa_subagent_steps'], acc['af_subagent_steps'], acc['kb_persistence_steps'], acc['transcript_read_steps'], acc['tool_records'], acc['file_reads'], acc['file_writes'], svc_steps=acc['completion_service_steps'], aa_part_errs=acc['aa_partial_read_violations'], inspection_steps=acc['inspection_steps'])
 	# @used-by :meth:`TurnScanner.__handle_message_row()`
 	def __handle_assistant_message(self, index: int, payload: dict, ts: str | None, current: dict) -> None:
 		is_final = 'final_answer' == payload.get('phase') or 'final' == payload.get('channel')
@@ -322,6 +324,7 @@ class TurnScanner:
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`agent_tools.platforms.codex.native_answers()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_codex_and_ag_scanners_and_tool_trace()`
+	# @used-by :meth:`test_primary_inspection_counter.PrimaryInspectionCounterTests.test_03_codex_and_opencode_turn_scanners_publish_primary_inspection_step_count()`
 	def scan(self) -> dict[str, Any]:
 		self.__load_context()
 		self.__scan_primary_turns()

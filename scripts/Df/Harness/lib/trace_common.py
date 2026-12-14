@@ -48,6 +48,7 @@ def dfh_is_waiting_status_stub(text: str) -> bool:
 	return r
 # @used-by :func:`Df.Harness.lib.ag_inputs._match_event_subagents()`
 # @used-by :func:`Df.Harness.lib.trace_effects._track_invoke_subagent()`
+# @used-by :func:`Df.Harness.lib.trace_inspection.dfh_is_investigation_subagent()`
 # @used-by :meth:`test_turn_completion.TraceCommonTests.test_iter_antigravity_subagents_and_kb_persistence_parity()`
 def dfh_iter_antigravity_subagents(call) -> list[dict]:
 	r: list[dict] = []
@@ -159,6 +160,7 @@ def dfh_open_readonly_sqlite(db_path, *, guard=None, query_only: bool=False, row
 # @used-by :func:`Df.Harness.lib.completion_child_trace._process_tool_calls_row()`
 # @used-by :func:`Df.Harness.lib.trace_effects._extract_shell_cmd()`
 # @used-by :func:`Df.Harness.lib.trace_effects.dfh_record_normalized_tool_effects()`
+# @used-by :func:`Df.Harness.lib.trace_inspection._has_non_inspection_role()`
 # @used-by :func:`Df.Harness.lib.trace_review._ag_calls_from_row()`
 # @used-by :func:`Df.Harness.lib.trace_review._codex_calls_from_row()`
 # @used-by :func:`dfh_iter_antigravity_subagents()`

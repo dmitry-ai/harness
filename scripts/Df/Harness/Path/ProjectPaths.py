@@ -789,6 +789,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_perf_timesheet`
 	# @used-by :mod:`test_platform_review_storage_root`
 	# @used-by :mod:`test_polyglot_land`
+	# @used-by :mod:`test_primary_inspection_counter`
 	# @used-by :mod:`test_probe_error_claim_and_grounding`
 	# @used-by :mod:`test_probe_error_observation_strategy`
 	# @used-by :mod:`test_problem_metadata`

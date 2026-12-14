@@ -3,37 +3,16 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 from typing import Any
-from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.lib.trace_common import dfh_iter_antigravity_subagents, dfh_parse_tool_args
+# 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
+from Df.Harness.lib.trace_inspection import dfh_classify_shell_tracking, dfh_count_inspection_steps, dfh_is_investigation_subagent, dfh_is_primary_inspection_step, dfh_is_scratch_path
 from agent_tools.shell_audit import run_shell_violation_scan, unflagged_git_read_commands, unpersisted_http_fetch_commands
 import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-_ACCUMULATOR_INTERNAL_KEYS = ('checkpoint_steps', 'tool_steps', 'subagent_steps', 'aa_subagent_steps', 'aa_partial_read_violations', 'af_subagent_steps', 'kb_persistence_steps', 'completion_service_steps', 'transcript_read_steps', 'tool_records', 'file_reads', 'file_writes', 'unmapped_code_writes')
+# 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
+_ACCUMULATOR_INTERNAL_KEYS = ('checkpoint_steps', 'tool_steps', 'subagent_steps', 'aa_subagent_steps', 'aa_partial_read_violations', 'af_subagent_steps', 'kb_persistence_steps', 'completion_service_steps', 'inspection_steps', 'transcript_read_steps', 'tool_records', 'file_reads', 'file_writes', 'unmapped_code_writes')
 _KB_PATH_TOKENS = ('\ua616/KB', '\ua616\\KB', '\\ua616/KB', '\\ua616\\\\KB')
-# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
-_KB_PERSIST_SUBS = frozenset({'capture-dom', 'collect', 'collect-browser', 'collect-http', 'extract', 'extract-file', 'save-analysis'})
-_SCRATCH_PATH_TOKENS = ('\ua616/data/scratch/', '\ua616/data/continuation.md', '\\ua616/data/scratch/', '\\ua616/data/continuation.md')
-_SERVICE_SUBS = frozenset({'adopt-requests', 'answer-check', 'answer-prepare', 'authorize', 'disposition-review', 'evidence-query', 'journal-sync', 'native-executor-metadata', 'native-review-proof', 'prepare-review', 'reconcile-unprepared-delivery', 'record-review', 'recover-checkpoint', 'recover-turn-violation', 'review-input', 'turn-begin', 'unadopt-requests'})
-_SHELL_KB_WRITE_EXES = frozenset({'add-content', 'out-file', 'set-content', 'tee'})
 _TOKEN_FIELDS = ('input_tokens', 'cache_read_tokens', 'output_tokens')
-# @used-by :func:`_track_turn_steps()`
-def _classify_shell_tracking(shell_cmd: str) -> tuple[bool, bool, bool, bool]:
-	is_kb, is_svc, is_prep, is_rec = (False, False, False, False)
-	has_kb = _has_kb_target(shell_cmd)
-	for inv in CommandParser.parse_all(shell_cmd):
-		hit = CommandParser.classify_harness_tool(inv.raw_segment)
-		sub = hit[1] if None is not hit else ''
-		if 'answer-prepare' == sub:
-			is_prep = True
-		if 'recover-checkpoint' == sub and '--dry-run' not in inv.args:
-			is_rec = True
-		if sub in _KB_PERSIST_SUBS:
-			is_kb = True
-		elif has_kb and ('answer-prepare' != sub) and (inv.executable in _SHELL_KB_WRITE_EXES or any((k in inv.python_target.lower() for k in ('write_bytes', 'write_text'))) or any((k in inv.raw_segment.lower() for k in ('writeallbytes', 'writealltext')))):
-			is_kb = True
-		if (None is not hit and (hit[0] in ('df_github_issue', 'validate_links') or sub in _SERVICE_SUBS)):
-			is_svc = True
-	return (is_kb, is_svc, is_prep, is_rec)
 # @used-by :func:`dfh_summarize_turn_activity()`
 def _compute_evicted_unreread(pre_cp_reads: list[str], post_cp_reads: list[str], allow_step_output_recovery: bool) -> list[str]:
 	post_cp_lower = {p.lower() for p in post_cp_reads}
@@ -98,7 +77,6 @@ def _extract_patch_paths(name: str, args: dict, scan_text: str) -> list[str]:
 		r = re.findall('^\\*\\*\\* (?:(?:Add|Update|Delete) File|Move to):\\s*(.+)$', patch_src, flags=re.M)
 	return r
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
-# @used-by :func:`_track_turn_steps()`
 # @used-by :func:`dfh_record_normalized_tool_effects()`
 def _extract_shell_cmd(name: str, raw_args, scan_text: str) -> str:
 	args = raw_args if isinstance(raw_args, dict) else dfh_parse_tool_args(raw_args)
@@ -111,8 +89,8 @@ def _extract_write_content(name: str, args: dict) -> str | None:
 # @used-by :func:`dfh_summarize_token_records()`
 def _format_token_counts(known, unavailable) -> dict:
 	return {field: {'known_sum': known[field], 'unreported_records': unavailable[field], 'complete_total': None if unavailable[field] else known[field]} for field in _TOKEN_FIELDS}
-# @used-by :func:`_classify_shell_tracking()`
 # @used-by :func:`_track_kb_and_service_steps()`
+# @used-by :func:`_track_turn_steps()`
 def _has_kb_target(text) -> bool:
 	s = str(text or '')
 	return any((tok in s for tok in _KB_PATH_TOKENS)) or '/kb/analysis.md' in s.replace('\\', '/').lower()
@@ -199,7 +177,7 @@ def _track_kb_and_service_steps(step_idx, shell_kb: bool, shell_svc: bool, targe
 	is_kb_persist = (is_write_tool and _has_kb_target(target_path)) or (bool(patch_list) and _has_kb_target('\n'.join(patch_list))) or shell_kb
 	if is_kb_persist and step_idx not in acc['kb_persistence_steps']:
 		acc['kb_persistence_steps'].append(step_idx)
-	is_scratch_write = (is_write_tool and any((tok in target_path.replace('\\', '/') for tok in _SCRATCH_PATH_TOKENS))) or (bool(patch_list) and all((any((tok in pt.replace('\\', '/') for tok in _SCRATCH_PATH_TOKENS)) for pt in patch_list)))
+	is_scratch_write = (is_write_tool and dfh_is_scratch_path(target_path)) or (bool(patch_list) and all((dfh_is_scratch_path(pt) for pt in patch_list)))
 	if (shell_svc or is_scratch_write) and step_idx not in acc['completion_service_steps']:
 		acc['completion_service_steps'].append(step_idx)
 # @used-by :func:`_track_turn_steps()`
@@ -214,10 +192,11 @@ def _track_other_subagent(step_idx, name: str, scan_text: str, is_shell: bool, i
 			if step_idx not in sub_bucket:
 				sub_bucket.append(step_idx)
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+# 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
 # @used-by :func:`dfh_record_normalized_tool_effects()`
-def _track_turn_steps(step_idx, name: str, raw_args, scan_text: str, shell_cmd: str, target_path: str, patch_list: list[str], is_shell: bool, is_file_tool: bool, is_write_tool: bool, acc: dict, transcript_tokens) -> None:
-	eff_cmd = _extract_shell_cmd(name, raw_args, scan_text) if is_shell else ''
-	shell_kb, shell_svc, is_prep, is_rec = _classify_shell_tracking(eff_cmd) if is_shell else (False, False, False, False)
+def _track_turn_steps(step_idx, name: str, raw_args, scan_text: str, shell_cmd: str, target_path: str, patch_list: list[str], is_shell: bool, is_file_tool: bool, is_read_tool: bool, is_write_tool: bool, acc: dict, transcript_tokens) -> None:
+	eff_cmd = shell_cmd if is_shell else ''
+	shell_kb, shell_svc, is_prep, is_rec, shell_insp = dfh_classify_shell_tracking(eff_cmd, _has_kb_target(eff_cmd)) if is_shell else (False, False, False, False, False)
 	if is_shell and 'answer_prepared_in_segment' in acc and is_prep:
 		acc['answer_prepared_in_segment'] = True
 	t_tokens = ('transcript_full.jsonl', 'transcript.jsonl') + tuple(transcript_tokens or ())
@@ -228,6 +207,9 @@ def _track_turn_steps(step_idx, name: str, raw_args, scan_text: str, shell_cmd: 
 	else:
 		_track_other_subagent(step_idx, name, scan_text, is_shell, is_file_tool, acc)
 	_track_kb_and_service_steps(step_idx, shell_kb, shell_svc, target_path, patch_list, is_write_tool, acc)
+	has_insp_sub = dfh_is_investigation_subagent(name, raw_args)
+	if dfh_is_primary_inspection_step(name, is_read_tool, target_path, shell_insp, has_insp_sub, tuple(transcript_tokens or ())) and step_idx not in acc.setdefault('inspection_steps', []):
+		acc['inspection_steps'].append(step_idx)
 # @used-by :func:`_record_shell_effects()`
 # @used-by :func:`agent_tools.platforms.antigravity._ag_ops()`
 # @used-by :func:`agent_tools.platforms.codex._cx_ops()`
@@ -265,12 +247,14 @@ def dfh_collect_subagent_bfs(root_id: str, root_p: Path, seeds, resolve_child, a
 		extra_children = on_visit(child_cid, c_rows) if None is not on_visit else ()
 		_enqueue_bfs_children(queue, queued_pairs, r, extra_children, depth + 1, child_cid)
 	return r
+# 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
 # @used-by :func:`Df.Harness.lib.completion_child_trace.dfh_scan_child_trace_turn()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__scan_segment()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__start_turn()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__start_turn()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 # @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_05_turn_scanner_trace_effects_and_codex_propagate_pending_repo_inits()`
+# @used-by :meth:`test_primary_inspection_counter.PrimaryInspectionCounterTests._build_merged()`
 # @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
 # @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_02_turn_scanner_child_trace_and_subagent_same_step_parity()`
 # @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_04_subagent_cpos_ge_1_and_merged_receipt_ordering()`
@@ -278,11 +262,12 @@ def dfh_collect_subagent_bfs(root_id: str, root_p: Path, seeds, resolve_child, a
 # @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_antigravity_scanners_forward_untruncated_output_to_tdd_while_capping_tool_records()`
 # @used-by :meth:`test_turn_completion.TraceCommonTests.test_iter_antigravity_subagents_and_kb_persistence_parity()`
 def dfh_init_turn_accumulator(*, extra=None) -> dict:
-	return {'aa_partial_read_violations': [], 'aa_subagent_steps': [], 'af_subagent_steps': [], 'checkpoint_steps': [], 'completion_service_steps': [], 'exec5_violations': [], 'file_reads': [], 'file_writes': [], 'http_fetch_violations': [], 'issue_first_events': [], 'kb_persistence_steps': [], 'step_timestamps': {}, 'subagent_steps': [], 'tdd_events': [], 'tool_records': [], 'tool_steps': [], 'touched_files': [], 'transcript_read_steps': [], **(extra or {})}
+	return {'aa_partial_read_violations': [], 'aa_subagent_steps': [], 'af_subagent_steps': [], 'checkpoint_steps': [], 'completion_service_steps': [], 'exec5_violations': [], 'file_reads': [], 'file_writes': [], 'http_fetch_violations': [], 'inspection_steps': [], 'issue_first_events': [], 'kb_persistence_steps': [], 'step_timestamps': {}, 'subagent_steps': [], 'tdd_events': [], 'tool_records': [], 'tool_steps': [], 'touched_files': [], 'transcript_read_steps': [], **(extra or {})}
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # @used-by :func:`Df.Harness.lib.completion_child_trace.dfh_scan_child_trace_turn()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__merge_pending()`
 # @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_05_turn_scanner_trace_effects_and_codex_propagate_pending_repo_inits()`
+# @used-by :meth:`test_primary_inspection_counter.PrimaryInspectionCounterTests._build_merged()`
 def dfh_merge_turn_accumulators(items: list[dict], *, allow_step_output_recovery: bool=False) -> dict:
 	first, last = (items[0], items[-1])
 	flat = lambda k: [x for it in items for x in it.get(k, [])]
@@ -291,7 +276,8 @@ def dfh_merge_turn_accumulators(items: list[dict], *, allow_step_output_recovery
 	for it in items:
 		if isinstance(it.get('step_timestamps'), dict):
 			merged_ts.update(it['step_timestamps'])
-	compaction, delegation = dfh_summarize_turn_activity(flat('checkpoint_steps'), flat('tool_steps'), flat('subagent_steps'), flat('aa_subagent_steps'), flat('af_subagent_steps'), flat('kb_persistence_steps'), flat('transcript_read_steps'), flat('tool_records'), flat('file_reads'), flat('file_writes'), svc_steps=set(flat('completion_service_steps')), aa_part_errs=uniq('aa_partial_read_violations'), allow_step_output_recovery=allow_step_output_recovery)
+	# 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
+	compaction, delegation = dfh_summarize_turn_activity(flat('checkpoint_steps'), flat('tool_steps'), flat('subagent_steps'), flat('aa_subagent_steps'), flat('af_subagent_steps'), flat('kb_persistence_steps'), flat('transcript_read_steps'), flat('tool_records'), flat('file_reads'), flat('file_writes'), svc_steps=set(flat('completion_service_steps')), aa_part_errs=uniq('aa_partial_read_violations'), allow_step_output_recovery=allow_step_output_recovery, inspection_steps=uniq('inspection_steps'))
 	r = {**last, 'turn_id': first['turn_id'], 'start_step': first['start_step'], 'requests': flat('requests'), 'owned': all((it['owned'] for it in items)), 'exec5_violations': flat('exec5_violations'), 'http_fetch_violations': flat('http_fetch_violations'), 'touched_files': uniq('touched_files'), 'issue_actions': flat('issue_actions'), 'issue_first_events': flat('issue_first_events'), 'step_timestamps': merged_ts, 'tdd_events': flat('tdd_events'), 'compaction': compaction, 'delegation': delegation}
 	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 	from agent_tools.issue_first_gate import resolve_unmapped_code_writes
@@ -326,6 +312,7 @@ def dfh_record_canonical_path(root_p, step_idx, raw_path, is_read: bool, file_re
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__visit_one_subagent_part()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 # @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_05_turn_scanner_trace_effects_and_codex_propagate_pending_repo_inits()`
+# @used-by :meth:`test_primary_inspection_counter.PrimaryInspectionCounterTests._build_merged()`
 # @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
 def dfh_record_normalized_tool_effects(root_p, step_idx, name: str, raw_args, raw_cmd, acc: dict, *, extra_violation=None, track_turn_steps: bool=False, transcript_tokens=(), cmd_outputs=None, sub_step=None, shell_violations_fn=None) -> dict | None:
 	args = raw_args if isinstance(raw_args, dict) else dfh_parse_tool_args(raw_args)
@@ -343,7 +330,8 @@ def dfh_record_normalized_tool_effects(root_p, step_idx, name: str, raw_args, ra
 	if target_path:
 		_record_file_tool_effects(root_p, step_idx, name, args, is_read_tool, is_write_tool, target_path, acc, extra_violation=extra_violation, cmd_outputs=cmd_outputs, sub_step=sub_step)
 	if track_turn_steps:
-		_track_turn_steps(step_idx, name, raw_args, scan_text, shell_cmd, target_path, patch_list, is_shell, is_file_tool, is_write_tool, acc, transcript_tokens)
+		# 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
+		_track_turn_steps(step_idx, name, raw_args, scan_text, shell_cmd, target_path, patch_list, is_shell, is_file_tool, is_read_tool, is_write_tool, acc, transcript_tokens)
 	return tdd_cmd_event
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__summarize_ag_paths()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TokenSummarizer.TokenSummarizer.run()`
@@ -364,10 +352,11 @@ def dfh_summarize_token_records(events, bindings=None, *, extra=None, field_map=
 		group['generations'] += 1
 		_record_token_usage(totals, missing, group, usage if isinstance(usage, dict) else {}, fmap)
 	return {**(prefix or {}), 'generations': generations, 'duplicate_records_ignored': duplicates, 'tokens': _format_token_counts(totals, missing), 'tools': dict(tools or {}), 'phases': {stage: {'generations': g['generations'], 'tokens': _format_token_counts(g['known'], g['missing'])} for stage, g in phases.items()}, **(extra or {})}
+# 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
 # @used-by :func:`dfh_merge_turn_accumulators()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__finalize_turn()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__finalize_turn()`
-def dfh_summarize_turn_activity(cp_steps, t_steps, sub_steps, aa_steps, af_steps, kb_steps, tr_steps, records, f_reads, f_writes, *, svc_steps=(), aa_part_errs=None, allow_step_output_recovery: bool=False) -> tuple[dict, dict]:
+def dfh_summarize_turn_activity(cp_steps, t_steps, sub_steps, aa_steps, af_steps, kb_steps, tr_steps, records, f_reads, f_writes, *, svc_steps=(), aa_part_errs=None, allow_step_output_recovery: bool=False, inspection_steps=None) -> tuple[dict, dict]:
 	last_cp = max(cp_steps) if cp_steps else None
 	pre_cp_steps = [s for s in t_steps if None is not last_cp and s < last_cp]
 	post_cp_rec = [s for s in tr_steps if None is not last_cp and s > last_cp]
@@ -377,6 +366,7 @@ def dfh_summarize_turn_activity(cp_steps, t_steps, sub_steps, aa_steps, af_steps
 	post_cp_writes = list(dict.fromkeys((p for st, p in f_writes if None is not last_cp and st > last_cp)))
 	evicted = _compute_evicted_unreread(pre_cp_reads, post_cp_reads, allow_step_output_recovery)
 	cur_streak, max_streak, max_src_reads = _compute_unpersisted_streaks(t_steps, sub_steps, kb_steps, f_reads, svc_steps)
+	insp_cnt = dfh_count_inspection_steps(inspection_steps, sub_steps, kb_steps, f_reads)
 	comp = {'occurred': bool(cp_steps), 'checkpoint_steps': cp_steps, 'last_checkpoint_step': last_cp, 'pre_checkpoint_tool_steps': pre_cp_steps, 'post_checkpoint_recovery_steps': post_cp_rec, 'recovered_in_trace': not cp_steps or (not pre_cp_steps) or bool(post_cp_rec), 'pre_checkpoint_records': pre_cp_records, 'pre_checkpoint_read_files': pre_cp_reads, 'post_checkpoint_read_files': post_cp_reads, 'post_checkpoint_written_files': post_cp_writes, 'evicted_unreread_files': evicted}
-	deleg = {'tool_step_count': len(t_steps), 'subagent_step_count': len(sub_steps), 'aa_subagent_step_count': len(aa_steps), 'aa_partial_read_violations': list(aa_part_errs or []), 'af_subagent_step_count': len(af_steps), 'kb_persistence_step_count': len(kb_steps), 'unpersisted_step_streak': cur_streak, 'max_unpersisted_step_streak': max_streak, 'max_unpersisted_source_reads': max_src_reads}
+	deleg = {'tool_step_count': len(t_steps), 'primary_inspection_step_count': insp_cnt, 'subagent_step_count': len(sub_steps), 'aa_subagent_step_count': len(aa_steps), 'aa_partial_read_violations': list(aa_part_errs or []), 'af_subagent_step_count': len(af_steps), 'kb_persistence_step_count': len(kb_steps), 'unpersisted_step_streak': cur_streak, 'max_unpersisted_step_streak': max_streak, 'max_unpersisted_source_reads': max_src_reads}
 	return (comp, deleg)

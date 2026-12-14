@@ -34,6 +34,8 @@ class ShellSegmenter:
 	# @used-by :func:`Df.Harness.lib.rule_splitter._partition_rule_sections()`
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_inspect_fallback_timeout_spike()`
 	# @used-by :func:`Df.Harness.lib.text_claims.dfh_primary_numbers()`
+	# @used-by :func:`Df.Harness.lib.trace_inspection._gh_method_mutates()`
+	# @used-by :func:`Df.Harness.lib.trace_inspection.dfh_is_primary_inspection_step()`
 	# @used-by :func:`Df.Qa.lib.bt.main.df_bt_has()`
 	# @used-by :func:`Df.Qa.lib.diagnostics.df_webserver()`
 	# @used-by :func:`agent_tools.evidence.contains_quote()`
