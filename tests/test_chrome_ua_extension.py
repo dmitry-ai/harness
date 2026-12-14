@@ -1,7 +1,7 @@
 # 2026-12-14 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-14 "Implement multi-profile Chrome 139 MV3 User-Agent and Client Hints extension": https://github.com/dmitry-ai/harness/issues/730
 from __future__ import annotations
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
 import shutil
@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / 'scripts'
@@ -26,16 +27,25 @@ from agent_tools.runtime import settings
 # @used-by :meth:`ChromeUaExtensionTests.test_06_standalone_manifest_key_http_matches_and_app_version_without_cli_ua()`
 def _df_ext_dir() -> Path:
 	return Path(load_registry(ROOT / 'paths.json').expand('${CHROME_EXT_DF_DIR}'))
+# 2026-12-14 "Synchronize Chrome UA dynamic feed refresh in test_chrome_ua_extension": https://github.com/dmitry-ai/harness/issues/744
 # @used-by :meth:`ChromeUaExtensionTests.test_04_live_chrome_139_loads_extension_from_unicode_path_and_syncs_http_and_js()`
 # @used-by :meth:`ChromeUaExtensionTests.test_05_bad_feed_preserves_cached_version_and_dynamic_update_propagates_to_http_and_js()`
 # @used-by :meth:`ChromeUaExtensionTests.test_06_standalone_manifest_key_http_matches_and_app_version_without_cli_ua()`
-def _start_ua_server(page_html: bytes, feed_body: bytes=b'') -> tuple[HTTPServer, int, list[tuple[str, dict[str, str]]]]:
+def _start_ua_server(page_html: bytes, feed_body: bytes=b'', hold_live: list[bool] | None=None) -> tuple[ThreadingHTTPServer, int, list[tuple[str, dict[str, str]]]]:
 	captured: list[tuple[str, dict[str, str]]] = []
+	feed_seen = [False]
 	class Handler(BaseHTTPRequestHandler):
 		# @used-by :func:`_start_ua_server()`
 		def do_GET(self) -> None:
 			captured.append((self.path, {k.lower(): v for k, v in self.headers.items()}))
 			is_feed = '/feed.json' == self.path and bool(feed_body)
+			if is_feed:
+				feed_seen[0] = True
+			elif hold_live and hold_live[0] and ('/live' == self.path):
+				deadline = time.monotonic() + 5.0
+				while not feed_seen[0] and deadline > time.monotonic():
+					time.sleep(0.05)
+				time.sleep(0.4)
 			body = feed_body if is_feed else page_html
 			self.send_response(200)
 			self.send_header('Content-Type', 'application/json; charset=utf-8' if is_feed else 'text/html; charset=utf-8')
@@ -45,7 +55,7 @@ def _start_ua_server(page_html: bytes, feed_body: bytes=b'') -> tuple[HTTPServer
 		# @used-by :func:`_start_ua_server()`
 		def log_message(self, *_args) -> None:
 			return None
-	srv = HTTPServer(('127.0.0.1', 0), Handler)
+	srv = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
 	threading.Thread(target=srv.serve_forever, daemon=True).start()
 	return (srv, srv.server_address[1], captured)
 class ChromeUaExtensionTests(unittest.TestCase):
@@ -156,6 +166,7 @@ class ChromeUaExtensionTests(unittest.TestCase):
 			parsed = json.loads(res.stdout.strip())
 			self.assertIsNone(parsed['bad'])
 			self.assertEqual('161.0.8300.5', parsed['kept'])
+	# 2026-12-14 "Synchronize Chrome UA dynamic feed refresh in test_chrome_ua_extension": https://github.com/dmitry-ai/harness/issues/744
 	# @used-by :mod:`unittest`
 	def test_05_bad_feed_preserves_cached_version_and_dynamic_update_propagates_to_http_and_js(self) -> None:
 		self._assert_bad_feed_preserves_cached()
@@ -164,7 +175,8 @@ class ChromeUaExtensionTests(unittest.TestCase):
 		if not chrome.is_file() or (not ext_dir.is_dir()):
 			self.skipTest(f'Chrome binary or Df extension unavailable: {chrome}')
 		page = b'<!doctype html><html><head><title>UA</title></head><body><pre id="out"></pre><script>setTimeout(async()=>{const hi=navigator.userAgentData?await navigator.userAgentData.getHighEntropyValues(["fullVersionList","uaFullVersion"]):null;document.getElementById("out").textContent=JSON.stringify({ua:navigator.userAgent,brands:navigator.userAgentData?navigator.userAgentData.brands:null,hi});},400);</script></body></html>'
-		srv, port, captured = _start_ua_server(page, b'{"channels":{"Stable":{"version":"162.0.8400.12"}}}')
+		hold_live = [True]
+		srv, port, captured = _start_ua_server(page, b'{"channels":{"Stable":{"version":"162.0.8400.12"}}}', hold_live)
 		expected_162 = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/162.0.0.0 Safari/537.36 (Dmitrii Fediuk)'
 		try:
 			with tempfile.TemporaryDirectory() as td:
@@ -175,8 +187,7 @@ class ChromeUaExtensionTests(unittest.TestCase):
 				udd = base / 'udd'
 				base_cmd = [str(chrome), '--headless=new', '--no-first-run', '--no-default-browser-check', f'--user-data-dir={udd}', '--disable-features=ExtensionManifestV2Unsupported,ExtensionManifestV2Disabled,DisableLoadExtensionCommandLineSwitch', f'--load-extension={ext_copy}', '--virtual-time-budget=3000', '--dump-dom', f'http://127.0.0.1:{port}/live']
 				self.assertEqual(0, subprocess.run(base_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=25).returncode)
-				if not any(('/feed.json' == p for p, _ in captured)):
-					self.assertEqual(0, subprocess.run(base_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=25).returncode)
+				hold_live[0] = False
 				captured.clear()
 				proc2 = subprocess.run(base_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=25)
 		finally:
