@@ -11,6 +11,7 @@ class AnchorExtensionJunction:
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_04_check_mode_reports_without_creating_and_config_without_keys_is_skipped()`
 	# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_04_live_chrome_139_loads_extension_via_ascii_junction_and_syncs_http_and_js()`
 	# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_05_bad_feed_preserves_cached_version_and_dynamic_update_propagates_to_http_and_js()`
+	# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_06_standalone_manifest_key_http_matches_and_app_version_without_cli_ua()`
 	def __init__(self, stable_path, extension_path):
 		self.__stable = Path(stable_path)
 		self.__ext = Path(extension_path)
@@ -20,6 +21,7 @@ class AnchorExtensionJunction:
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_04_check_mode_reports_without_creating_and_config_without_keys_is_skipped()`
 	# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_04_live_chrome_139_loads_extension_via_ascii_junction_and_syncs_http_and_js()`
 	# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_05_bad_feed_preserves_cached_version_and_dynamic_update_propagates_to_http_and_js()`
+	# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_06_standalone_manifest_key_http_matches_and_app_version_without_cli_ua()`
 	def ensure(self, *, check: bool=False) -> dict:
 		state = self.__state()
 		status = state

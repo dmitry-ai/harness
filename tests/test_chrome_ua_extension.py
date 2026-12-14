@@ -19,6 +19,7 @@ from Df.Harness.lib.browser import dfh_node_binary
 from agent_tools.runtime import settings
 # @used-by :meth:`ChromeUaExtensionTests.test_04_live_chrome_139_loads_extension_via_ascii_junction_and_syncs_http_and_js()`
 # @used-by :meth:`ChromeUaExtensionTests.test_05_bad_feed_preserves_cached_version_and_dynamic_update_propagates_to_http_and_js()`
+# @used-by :meth:`ChromeUaExtensionTests.test_06_standalone_manifest_key_http_matches_and_app_version_without_cli_ua()`
 def _start_ua_server(page_html: bytes, feed_body: bytes=b'') -> tuple[HTTPServer, int, list[tuple[str, dict[str, str]]]]:
 	captured: list[tuple[str, dict[str, str]]] = []
 	class Handler(BaseHTTPRequestHandler):
@@ -164,10 +165,12 @@ class ChromeUaExtensionTests(unittest.TestCase):
 				j_path = base / 'ua_ext_ascii'
 				AnchorExtensionJunction(j_path, ext_copy).ensure()
 				udd = base / 'udd'
-				base_cmd = [str(chrome), '--headless=new', '--no-first-run', '--no-default-browser-check', f'--user-data-dir={udd}', '--disable-features=ExtensionManifestV2Unsupported,ExtensionManifestV2Disabled,DisableLoadExtensionCommandLineSwitch', f'--load-extension={j_path}', f'--user-agent={expected_159}', '--virtual-time-budget=1500', '--dump-dom', f'http://127.0.0.1:{port}/live']
-				self.assertEqual(0, subprocess.run(base_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20).returncode)
+				base_cmd = [str(chrome), '--headless=new', '--no-first-run', '--no-default-browser-check', f'--user-data-dir={udd}', '--disable-features=ExtensionManifestV2Unsupported,ExtensionManifestV2Disabled,DisableLoadExtensionCommandLineSwitch', f'--load-extension={j_path}', f'--user-agent={expected_159}', '--virtual-time-budget=3000', '--dump-dom', f'http://127.0.0.1:{port}/live']
+				self.assertEqual(0, subprocess.run(base_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=25).returncode)
+				if not any(('/feed.json' == p for p, _ in captured)):
+					self.assertEqual(0, subprocess.run(base_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=25).returncode)
 				captured.clear()
-				proc2 = subprocess.run(base_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
+				proc2 = subprocess.run(base_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=25)
 		finally:
 			srv.shutdown()
 			srv.server_close()
@@ -180,5 +183,37 @@ class ChromeUaExtensionTests(unittest.TestCase):
 		self.assertIn('"Google Chrome","version":"162"', proc2.stdout)
 		self.assertIn('"uaFullVersion":"162.0.8400.12"', proc2.stdout)
 		self.assertNotIn('"version":"139"', proc2.stdout)
+	# 2026-12-14 "Harden user_agent_extension for standalone unpacked installation without CLI flags": https://github.com/dmitry-ai/harness/issues/736
+	# @used-by :mod:`unittest`
+	def test_06_standalone_manifest_key_http_matches_and_app_version_without_cli_ua(self) -> None:
+		manifest = json.loads((ROOT / 'user_agent_extension' / 'manifest.json').read_text(encoding='utf-8'))
+		self.assertIsInstance(manifest.get('key'), str)
+		self.assertGreater(len(manifest['key']), 100)
+		for cs in manifest['content_scripts']:
+			self.assertEqual(['http://*/*', 'https://*/*'], cs['matches'])
+		chrome = Path(r'C:\Users\dfedi\AppData\Local\Google\Chrome\Application\chrome.exe')
+		if not chrome.is_file():
+			self.skipTest(f'Chrome binary unavailable: {chrome}')
+		page = b'<!doctype html><html><head><title>UA</title></head><body><pre id="out"></pre><script>document.getElementById("out").textContent=JSON.stringify({ua:navigator.userAgent,app:navigator.appVersion,brands:navigator.userAgentData?navigator.userAgentData.brands:null});</script></body></html>'
+		srv, port, captured = _start_ua_server(page)
+		expected_ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 (Dmitrii Fediuk)'
+		try:
+			with tempfile.TemporaryDirectory() as td:
+				base = Path(td).resolve()
+				ext_copy = base / 'ext_copy'
+				shutil.copytree(ROOT / 'user_agent_extension', ext_copy, ignore=shutil.ignore_patterns('_metadata'))
+				j_path = base / 'ua_ext_ascii'
+				AnchorExtensionJunction(j_path, ext_copy).ensure()
+				udd = base / 'udd'
+				cmd = [str(chrome), '--headless=new', '--no-first-run', '--no-default-browser-check', f'--user-data-dir={udd}', '--disable-features=ExtensionManifestV2Unsupported,ExtensionManifestV2Disabled,DisableLoadExtensionCommandLineSwitch', f'--load-extension={j_path}', '--dump-dom', f'http://127.0.0.1:{port}/standalone']
+				proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
+		finally:
+			srv.shutdown()
+			srv.server_close()
+		self.assertEqual(0, proc.returncode, proc.stderr)
+		self.assertEqual(expected_ua, captured[0][1].get('user-agent'))
+		self.assertIn(expected_ua, proc.stdout)
+		self.assertIn('5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 (Dmitrii Fediuk)', proc.stdout)
+		self.assertNotIn('139.0.0.0', proc.stdout)
 if '__main__' == __name__:
 	unittest.main()

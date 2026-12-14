@@ -5,7 +5,7 @@
 	const EVENT_NAME = '__harness_ua_sync';
 	const SUFFIX = '(Dmitrii Fediuk)';
 	const VERSION_RE = /^\d+\.\d+\.\d+\.\d+$/;
-	const state = {ua: '', uaData: null};
+	const state = {appVersion: '', ua: '', uaData: null};
 	const applyVersion = fullVersion => {
 		const clean = VERSION_RE.test(String(fullVersion || '').trim()) ? String(fullVersion).trim() : DEFAULT_FULL;
 		const major = clean.split('.')[0];
@@ -19,7 +19,9 @@
 			Object.freeze({brand: 'Google Chrome', version: clean}),
 			Object.freeze({brand: 'Not;A=Brand', version: '99.0.0.0'})
 		]);
-		state.ua = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36 ${SUFFIX}`;
+		// 2026-12-14 "Harden user_agent_extension for standalone unpacked installation without CLI flags": https://github.com/dmitry-ai/harness/issues/736
+		state.appVersion = `5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36 ${SUFFIX}`;
+		state.ua = `Mozilla/${state.appVersion}`;
 		state.uaData = Object.freeze({
 			brands,
 			mobile: false,
@@ -51,6 +53,8 @@
 	};
 	applyVersion(DEFAULT_FULL);
 	const proto = Object.getPrototypeOf(navigator) || Navigator.prototype;
+	// 2026-12-14 "Harden user_agent_extension for standalone unpacked installation without CLI flags": https://github.com/dmitry-ai/harness/issues/736
+	Object.defineProperty(proto, 'appVersion', {configurable: true, get: () => state.appVersion});
 	Object.defineProperty(proto, 'userAgent', {configurable: true, get: () => state.ua});
 	Object.defineProperty(proto, 'userAgentData', {configurable: true, get: () => state.uaData});
 	window.addEventListener(EVENT_NAME, e => {
