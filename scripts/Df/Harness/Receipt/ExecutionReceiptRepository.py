@@ -177,6 +177,7 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`ExecutionReceiptRepository.query()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_05_f1_f5_receipt_started_ts_propagation_and_flag_relative_wt_root()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_10_r3_f1_f2_opencode_failed_cleanup_exit_and_unmapped_future_denied()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_12_opencode_denied_write_scanner_and_cleanup_main_repo_fallback()`
 	@staticmethod
 	def parse_iso_ts(raw: Any) -> float | None:
 		r: float | None = None
@@ -242,6 +243,7 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_04_write_only_turn_merges_write_classification_receipts()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_06_causal_window_1s_ties_denied_write_barriers_and_heuristic_override()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_10_r3_f1_f2_opencode_failed_cleanup_exit_and_unmapped_future_denied()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_12_opencode_denied_write_scanner_and_cleanup_main_repo_fallback()`
 	@classmethod
 	def record(cls, kind: str, data: dict[str, Any], *, target_path: str | Path | None=None, turns_dir: str | Path | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, platform: str | None=None, turn_key: str | None=None, env: Mapping[str, str] | None=None, from_runner: bool=False, skip_session_lookup: bool=False) -> dict[str, Any] | None:
 		eff_env = os.environ if None is env else env

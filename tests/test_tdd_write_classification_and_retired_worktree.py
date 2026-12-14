@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -31,6 +32,7 @@ def _git(repo: Path, *args: str) -> None:
 # @used-by :meth:`TddWriteClassificationAndRetiredWorktreeTests.test_09_r2_f1_f2_f3_denied_steal_cleanup_future_and_handoff_turns_dir()`
 # @used-by :meth:`TddWriteClassificationAndRetiredWorktreeTests.test_10_r3_f1_f2_opencode_failed_cleanup_exit_and_unmapped_future_denied()`
 # @used-by :meth:`TddWriteClassificationAndRetiredWorktreeTests.test_11_r5_f1_f2_long_earlier_denied_step_and_write_only_cleanup_fallback()`
+# @used-by :meth:`TddWriteClassificationAndRetiredWorktreeTests.test_12_opencode_denied_write_scanner_and_cleanup_main_repo_fallback()`
 def _init_repo_with_worktrees(base: Path, wt_names: tuple[str, ...]) -> tuple[Path, dict[str, Path], Path]:
 	main_repo = (base / 'repo').resolve()
 	main_repo.mkdir(parents=True)
@@ -52,6 +54,23 @@ def _init_repo_with_worktrees(base: Path, wt_names: tuple[str, ...]) -> tuple[Pa
 	turns_dir = (base / '\ua616/data/turns').resolve()
 	turns_dir.mkdir(parents=True, exist_ok=True)
 	return (main_repo, wts, turns_dir)
+# @used-by :meth:`TddWriteClassificationAndRetiredWorktreeTests.test_10_r3_f1_f2_opencode_failed_cleanup_exit_and_unmapped_future_denied()`
+# @used-by :meth:`TddWriteClassificationAndRetiredWorktreeTests.test_12_opencode_denied_write_scanner_and_cleanup_main_repo_fallback()`
+def _init_oc_db(db: Path, sid: str, base: Path, ts_ms: int, parts: list[tuple[int, str, dict, dict | None, str]]) -> None:
+	conn = sqlite3.connect(db)
+	try:
+		conn.execute('CREATE TABLE session_v2 (id TEXT PRIMARY KEY, project_id TEXT, parent_id TEXT, directory TEXT, title TEXT, version TEXT, agent TEXT, model TEXT, tokens_input INTEGER DEFAULT 0, tokens_output INTEGER DEFAULT 0, tokens_reasoning INTEGER DEFAULT 0, tokens_cache_read INTEGER DEFAULT 0, tokens_cache_write INTEGER DEFAULT 0, time_created INTEGER, time_updated INTEGER, time_busy INTEGER, time_idle INTEGER, idle_outcome TEXT)')
+		conn.execute('CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, time_updated INTEGER, data TEXT)')
+		conn.execute('CREATE TABLE session_part (message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT, call_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT, PRIMARY KEY (message_id, ordinal))')
+		conn.execute('INSERT INTO session_v2 VALUES (?,?,?,?,?,?,?,?,0,0,0,0,0,100,200,100,200,?)', (sid, 'p1', None, base.as_posix(), 't', '2.5.1', 'build', '{}', 'succeeded'))
+		conn.execute('INSERT INTO session_message VALUES (?,?,?,?,?,?,?)', ('u1', sid, 'user', 1, ts_ms - 1000, ts_ms - 1000, json.dumps({'text': 'fix'})))
+		conn.execute('INSERT INTO session_message VALUES (?,?,?,?,?,?,?)', ('a1', sid, 'assistant', 2, ts_ms, ts_ms, json.dumps({'finish': 'stop'})))
+		for ord_i, name, inp, meta, status in parts:
+			st = {'input': inp, 'output': 'done', 'status': status, **({'metadata': meta} if None is not meta else {})}
+			conn.execute('INSERT INTO session_part VALUES (?,?,?,?,?,?,?,?)', ('a1', sid, ord_i, 'tool', f'c{ord_i}', ts_ms + ord_i, ts_ms + ord_i, json.dumps({'name': name, 'state': st, 'type': 'tool'})))
+		conn.commit()
+	finally:
+		conn.close()
 class TddWriteClassificationAndRetiredWorktreeTests(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def test_01_all_five_write_tools_full_file_classification_and_multiline_string_guard(self) -> None:
@@ -345,30 +364,15 @@ class TddWriteClassificationAndRetiredWorktreeTests(unittest.TestCase):
 		from Df.Harness.Tdd.Evaluator import Evaluator
 		from Df.Harness.Tdd.EventsExtractor import EventsExtractor
 		from Df.Harness.lib import hook_opencode_pretool_ops
-		import sqlite3
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
 			main_repo, wts, turns_dir = _init_repo_with_worktrees(base, ('wt-oc3',))
 			wt = wts['wt-oc3']
-			pf = wt / 'scripts/mod.py'
-			db = base / 'opencode.db'
-			conn = sqlite3.connect(db)
-			try:
-				conn.execute('CREATE TABLE session_v2 (id TEXT PRIMARY KEY, project_id TEXT, parent_id TEXT, directory TEXT, title TEXT, version TEXT, agent TEXT, model TEXT, tokens_input INTEGER DEFAULT 0, tokens_output INTEGER DEFAULT 0, tokens_reasoning INTEGER DEFAULT 0, tokens_cache_read INTEGER DEFAULT 0, tokens_cache_write INTEGER DEFAULT 0, time_created INTEGER, time_updated INTEGER, time_busy INTEGER, time_idle INTEGER, idle_outcome TEXT)')
-				conn.execute('CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, time_updated INTEGER, data TEXT)')
-				conn.execute('CREATE TABLE session_part (message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT, call_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT, PRIMARY KEY (message_id, ordinal))')
-				ts_ms = int(ExecutionReceiptRepository.parse_iso_ts('2026-12-14T10:00:02Z') * 1000)
-				conn.execute('INSERT INTO session_v2 VALUES (?,?,?,?,?,?,?,?,0,0,0,0,0,100,200,100,200,?)', ('ses_OcR3', 'p1', None, base.as_posix(), 't', '2.5.1', 'build', '{}', 'succeeded'))
-				conn.execute('INSERT INTO session_message VALUES (?,?,?,?,?,?,?)', ('u1', 'ses_OcR3', 'user', 1, ts_ms - 1000, ts_ms - 1000, json.dumps({'text': 'fix'})))
-				conn.execute('INSERT INTO session_message VALUES (?,?,?,?,?,?,?)', ('a1', 'ses_OcR3', 'assistant', 2, ts_ms, ts_ms, json.dumps({})))
-				cl_cmd = f'python harness.py worktree-cleanup {main_repo} {wt} --force'
-				parts = [(0, 'write', {'content': _MOD_SRC, 'path': str(pf)}, None), (1, 'shell', {'command': cl_cmd, 'workdir': str(base)}, {'exit': 1}), (2, 'write', {'content': _MOD_SRC, 'path': str(pf)}, None), (3, 'shell', {'command': cl_cmd, 'workdir': str(base)}, {'exit': 0})]
-				for ord_i, name, inp, meta in parts:
-					st = {'input': inp, 'output': 'done', 'status': 'completed', **({'metadata': meta} if None is not meta else {})}
-					conn.execute('INSERT INTO session_part VALUES (?,?,?,?,?,?,?,?)', ('a1', 'ses_OcR3', ord_i, 'tool', f'c{ord_i}', ts_ms + ord_i, ts_ms + ord_i, json.dumps({'name': name, 'state': st, 'type': 'tool'})))
-				conn.commit()
-			finally:
-				conn.close()
+			pf, db = (wt / 'scripts/mod.py', base / 'opencode.db')
+			ts_ms = int(ExecutionReceiptRepository.parse_iso_ts('2026-12-14T10:00:02Z') * 1000)
+			cl_cmd = f'python harness.py worktree-cleanup {main_repo} {wt} --force'
+			parts = [(0, 'write', {'content': _MOD_SRC, 'path': str(pf)}, None, 'completed'), (1, 'shell', {'command': cl_cmd, 'workdir': str(base)}, {'exit': 1}, 'completed'), (2, 'write', {'content': _MOD_SRC, 'path': str(pf)}, None, 'completed'), (3, 'shell', {'command': cl_cmd, 'workdir': str(base)}, {'exit': 0}, 'completed')]
+			_init_oc_db(db, 'ses_OcR3', base, ts_ms, parts)
 			env = {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns_dir)}
 			with patch.dict(os.environ, env, clear=False):
 				ExecutionReceiptRepository.record('worktree_cleanup', {'main_repo': main_repo.as_posix(), 'merged': False, 'ok': True, 'scope_key': f'{main_repo.as_posix()}::wt:wt-oc3', 'ts': '2026-12-14T10:00:02.500000+00:00', 'worktree_path': wt.as_posix()}, target_path=wt, conversation_id='ses_OcR3', platform='opencode', from_runner=True, skip_session_lookup=True)
@@ -399,5 +403,39 @@ class TddWriteClassificationAndRetiredWorktreeTests(unittest.TestCase):
 			cl_wo = [e for e in m_wo if 'worktree_cleanup' == e.get('kind')]
 			self.assertEqual([1], [e.get('step') for e in cl_wo], cl_wo)
 			self.assertFalse(Evaluator(m_wo, require_final_full_green=True, project_root=base).evaluate()['verified'], m_wo)
+	# @used-by :mod:`unittest`
+	def test_12_opencode_denied_write_scanner_and_cleanup_main_repo_fallback(self) -> None:
+		from Df.Harness.Platform.OpenCode.TurnScanner import TurnScanner
+		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+		from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
+		from Df.Harness.Tdd.EventsExtractor import EventsExtractor
+		from Df.Harness.lib import hook_opencode_pretool_ops
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			main_repo, wts, turns_dir = _init_repo_with_worktrees(base, ('wt-r12',))
+			wt = wts['wt-r12']
+			pf, db = (wt / 'scripts/mod.py', base / 'oc_cov.db')
+			ts_ms = int(ExecutionReceiptRepository.parse_iso_ts('2026-12-14T10:00:02Z') * 1000)
+			parts = [(0, 'edit', {'newString': '# c\ndef run', 'oldString': 'def run', 'path': str(pf)}, None, 'error'), (1, 'edit', {'newString': 'return 2', 'oldString': 'return 1', 'path': str(pf)}, None, 'completed')]
+			_init_oc_db(db, 'ses_OcCov1', base, ts_ms, parts)
+			scan_res = TurnScanner(base, 'ses_OcCov1', backend=db).scan()
+			self.assertEqual([(2, pf.as_posix().lower(), '')], scan_res['turns'][-1].get('denied_writes'), scan_res)
+			env = {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns_dir)}
+			with patch.dict(os.environ, env, clear=False):
+				ExecutionReceiptRepository.record('write_classification', {'classification': 'production', 'diff_category': 'comment_only', 'non_executable': True, 'path': str(pf), 'tool': 'edit', 'ts': '2026-12-14T10:00:02.100000+00:00'}, target_path=pf, conversation_id='ses_OcCov1', platform='opencode', from_runner=True, skip_session_lookup=True)
+				oc_evs = hook_opencode_pretool_ops.dfh_oc_extract_tdd_events({'cwd': str(base), 'dbPath': str(db), 'platform': 'opencode', 'sessionId': 'ses_OcCov1'}, base)
+			w_evs = [e for e in oc_evs if 'file_write' == e.get('kind')]
+			self.assertEqual(1, len(w_evs), oc_evs)
+			self.assertIsNot(True, w_evs[0].get('non_executable'), w_evs)
+			c_rec = {'conversation_id': 'p1', 'kind': 'worktree_cleanup', 'main_repo': main_repo.as_posix(), 'merged': False, 'ok': True, 'scope_key': f'{main_repo.as_posix()}::wt:wt-r12', 'ts': '2026-12-14T10:00:02.200000+00:00', 'worktree_path': wt.as_posix()}
+			ev_ok = EventsExtractor.build_command_event(2, f'python harness.py worktree-cleanup {main_repo} --force', 'ok\nExit code: 0\n', cwd=base, sub_step=1)
+			ev_ok['test_info']['target_paths'] = [str(wt)]
+			m_ok = ReceiptEventAdapter.merge_tdd_events([ev_ok], [c_rec], step_timestamps={2: '2026-12-14T10:00:02Z'}, has_run_command=True)
+			self.assertTrue([e for e in m_ok if 'worktree_cleanup' == e.get('kind')][0].get('same_step_concurrent'), m_ok)
+			other_r = base / 'other'
+			ev_bad = EventsExtractor.build_command_event(2, f'python harness.py worktree-cleanup {other_r} --force', 'ok\nExit code: 0\n', cwd=base, sub_step=1)
+			ev_bad['test_info']['target_paths'] = [str(wt)]
+			m_bad = ReceiptEventAdapter.merge_tdd_events([ev_bad], [c_rec], step_timestamps={2: '2026-12-14T10:00:02Z'}, has_run_command=True)
+			self.assertFalse([e for e in m_bad if 'worktree_cleanup' == e.get('kind')][0].get('same_step_concurrent'), m_bad)
 if '__main__' == __name__:
 	unittest.main()
