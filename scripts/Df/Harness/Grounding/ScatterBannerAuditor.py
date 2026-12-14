@@ -7,7 +7,7 @@ from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingS
 from Df.Harness.Grounding.MixedTurnProblemSchema import MixedTurnProblemSchema
 from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
 from Df.Harness.lib.grounding import SCATTER_BANNER_LINES
-from Df.Harness.lib.grounding_md import dfh_parse_explicit_items, dfh_parse_section_items
+from Df.Harness.lib.grounding_md import dfh_parse_explicit_items, dfh_parse_section_items, dfh_strip_aux_subsections
 import re
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 # 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
@@ -24,8 +24,11 @@ class ScatterBannerAuditor:
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_scatter_banner()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scatter_banner_messages()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_scatter_banner()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
+	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_07_excluded_options_ignored_by_parser_and_scatter_banner_and_telemetry()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_09_r2_track_isolation_empty_paradigm_and_non_temp_scale_leakage()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_12_r3_bold_inline_aux_dominant_ask_opts_proposal_slice_and_h4_invariants()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	def __init__(self, body: str, *, sections: dict[int, tuple[str, str]] | None=None, blocks: list[dict] | None=None, mode: str='auto', method_bodies: list[str] | None=None) -> None:
@@ -74,10 +77,11 @@ class ScatterBannerAuditor:
 	def __has_unnegated_match(text: str, pattern: re.Pattern[str]) -> bool:
 		return any((not _NEG_PREFIX_RE.search(text[max(0, m.start() - 70):m.start()]) for m in pattern.finditer(text)))
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
 	# @used-by :meth:`ScatterBannerAuditor.__collect_candidates()`
 	@staticmethod
 	def __parse_standalone(text: str) -> list[tuple[str, str]]:
-		nodes = HeadingTreeParser.iter_all(HeadingTreeParser(text).parse())
+		nodes = HeadingTreeParser.iter_all(HeadingTreeParser(dfh_strip_aux_subsections(text or '')).parse())
 		return [(n.title, f'{n.raw_line}\n{n.full_body}' if n.full_body else n.raw_line) for n in nodes if _REC_HEAD_RE.match(HeadingNumberingSpecification.strip_heading_prefix(n.title)[1])]
 	# @used-by :meth:`ScatterBannerAuditor.proposes_external_scattering()`
 	@staticmethod
@@ -102,8 +106,11 @@ class ScatterBannerAuditor:
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_scatter_banner()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scatter_banner_messages()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_scatter_banner()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
+	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_07_excluded_options_ignored_by_parser_and_scatter_banner_and_telemetry()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_09_r2_track_isolation_empty_paradigm_and_non_temp_scale_leakage()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_12_r3_bold_inline_aux_dominant_ask_opts_proposal_slice_and_h4_invariants()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	def audit(self) -> list[str]:

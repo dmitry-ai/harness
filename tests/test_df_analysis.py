@@ -43,17 +43,21 @@ _VALID_PROBLEM_RU = """# 𝙸. Разбор задачи §1: пропуск т�
 
 ### 2.1. H-1. Пропуск строк с `|` в `scan_doc4_sentence_issues`
 
+- Статус: hypothesis  
 - Суть: обработчик [hook_runtime.py](https://example.com/harness/hook_runtime.py#L22) исключает строки, начинающиеся с `|`.  
 - Доводы за: дословное условие `not stripped.startswith(('#', '|', '---', '===', '>'))` пропускает заголовки и разделители таблиц.  
 - Доводы против: отдельные пайпы в обычной прозе не являются таблицами и требуют проверки строки-разделителя.  
-- Оценка правдоподобности: 90%.  
+- Проверка для верификации: выполнить прогон `scan_doc4_sentence_issues` на таблице GFM без дополнительных обёрток.  
+- Оценка правдоподобности: 75%.  
 
 ### 2.2. H-2. Отсутствие проверки таблиц в `answer-prepare`
 
+- Статус: hypothesis  
 - Суть: исполнитель [completion.py](https://example.com/harness/completion.py#L321) не вызывает проверку таблиц `DOC-4`.  
 - Доводы за: `AnswerPreparationRunner.run()` вызывает только `response_source_and_kb_issues`, а не `markdown_slop_issues`.  
 - Доводы против: при правке `hook_runtime.py` `PreToolUse` уже ловит запись `.md`, но прямой вызов `answer-prepare` всё равно остаётся уязвим.  
-- Оценка правдоподобности: 85%.  
+- Проверка для верификации: запустить `answer-check` напрямую на файле с таблицей без прохождения `PreToolUse`.  
+- Оценка правдоподобности: 65%.  
 
 ## 3. Источник проблемы
 
@@ -63,17 +67,14 @@ _VALID_PROBLEM_RU = """# 𝙸. Разбор задачи §1: пропуск т�
 
 ### 4.1. M-1. Единый детектор GFM-таблиц в `df_analysis.py` и подключение ко всем шлюзам
 
+- Статус: выбран  
+- Режим: single_canonical_fix  
+- Целевая причина: H-1, H-2  
+- Почему без развилки: единый детектор таблиц одновременно закрывает обе причины без архитектурной альтернативы.  
 - Суть: реализовать проверку пары «строка заголовка + разделитель `| --- |`» вне code fences и подключить её к `hook_runtime.py`, `issues/linter.py` и `response_grounding.py`.  
 - Доводы за: единая точка правды без дублирования и нулевые ложные срабатывания на одиночных `|` в прозе.  
 - Доводы против: требует обновления нескольких точек интеграции и отдельных тестов.  
 - Оценка: 95%.  
-
-### 4.2. M-2. Проверка только в `PreToolUse`-хуке `check_markdown_slop.py`
-
-- Суть: добавить регулярное выражение для таблиц только внутри `check_markdown_slop.py`.  
-- Доводы за: минимальный объём правок в одном файле.  
-- Доводы против: не защищает `answer-prepare`, Codex и `df_github_issue.py`, оставляя обходной путь.  
-- Оценка: 30%.  
 
 ---
 
@@ -100,17 +101,12 @@ _VALID_PROBLEM_RU = """# 𝙸. Разбор задачи §1: пропуск т�
 
 ### 2.1. H-2-1. Упрощённый фильтр строк в коммите первичного автора
 
+- Статус: верифицирована  
 - Суть: автор коммита в [hook_runtime.py](https://example.com/harness/hook_runtime.py#L22) исключил строки с `|` целиком.  
-- Доводы за: строка присутствует напрямую в исходном файле.  
+- Доводы за: строка `not stripped.startswith(('#', '|', '---', '===', '>'))` присутствует напрямую в исходном файле.  
 - Доводы против: могла преследоваться цель избежать ложных срабатываний на prose-пайпах.  
+- Подтверждение: прямой просмотр `hook_runtime.py:22` показал буквальное условие пропуска `|` без проверки разделителя.  
 - Оценка правдоподобности: 90%.  
-
-### 2.2. H-2-2. Отсутствие ревью-гейта на инварианты `DOC-4`
-
-- Суть: при приёмке в [completion.py](https://example.com/harness/completion.py#L321) не требовалась проверка таблиц.  
-- Доводы за: валидатор вызывался не на всех шлюзах.  
-- Доводы против: вторичный фактор относительно самой правки.  
-- Оценка правдоподобности: 60%.  
 
 ## 3. Источник проблемы (§2)
 
@@ -120,17 +116,14 @@ _VALID_PROBLEM_RU = """# 𝙸. Разбор задачи §1: пропуск т�
 
 ### 4.1. M-2-1. Единый гейт проверки `DOC-4` при приземлении
 
+- Статус: выбран  
+- Режим: single_canonical_fix  
+- Целевая причина: H-2-1  
+- Почему без развилки: единый гейт на уровне общего валидатора полностью исключает регрессии всех авторов без компромиссов.  
 - Суть: проверять инварианты `DOC-4` на уровне общего валидатора и pre-commit.  
 - Доводы за: блокирует регрессию любого автора до слияния в `main`.  
 - Доводы против: добавляет миллисекунды на проверку Markdown.  
 - Оценка: 95%.  
-
-### 4.2. M-2-2. Ручной аудит коммитов
-
-- Суть: проверять правки `hook_runtime.py` вручную.  
-- Доводы за: не требует кода.  
-- Доводы против: не масштабируется и допускает пропуски.  
-- Оценка: 20%.  
 
 ---
 
@@ -157,17 +150,12 @@ _VALID_PROBLEM_RU = """# 𝙸. Разбор задачи §1: пропуск т�
 
 ### 2.1. H-3-1. Отсутствие негативной фикстуры с GFM-таблицей
 
+- Статус: верифицирована  
 - Суть: в тестах [hook_runtime.py](https://example.com/harness/hook_runtime.py#L22) отсутствовал кейс с парой заголовка и разделителя `| --- |`.  
-- Доводы за: тесты проверяли только разрывы предложений, но не таблицы.  
+- Доводы за: тесты проверяли только разрывы предложений (`Ran tests OK`), но не таблицы.  
 - Доводы против: часть проверок покрывала лишь `check_markdown_slop.py`.  
+- Подтверждение: ревизия тестового набора подтвердила отсутствие фикстуры с `| --- |` для всех шлюзов.  
 - Оценка правдоподобности: 92%.  
-
-### 2.2. H-3-2. Несвязанность тестов `PreToolUse` и `answer-prepare`
-
-- Суть: шлюз [completion.py](https://example.com/harness/completion.py#L321) тестировался отдельно от `hook_runtime.py`.  
-- Доводы за: интеграционного теста на все три шлюза не существовало.  
-- Доводы против: это следствие отсутствия общего детектора.  
-- Оценка правдоподобности: 75%.  
 
 ## 3. Источник проблемы (§3)
 
@@ -177,17 +165,14 @@ _VALID_PROBLEM_RU = """# 𝙸. Разбор задачи §1: пропуск т�
 
 ### 4.1. M-3-1. Сквозной регрессионный тест таблиц на всех шлюзах
 
+- Статус: выбран  
+- Режим: single_canonical_fix  
+- Целевая причина: H-3-1  
+- Почему без развилки: сквозной регрессионный тест детерминированно закрывает пробел на всех шлюзах без компромиссов.  
 - Суть: добавить `test_df_analysis.py`, проверяющий блокировку таблиц в `hook_runtime`, `linter` и `answer-prepare`.  
 - Доводы за: детерминированно ловит любую регрессию и защищён `Test Ratchet`.  
 - Доводы против: требует поддержки фикстур.  
 - Оценка: 95%.  
-
-### 4.2. M-3-2. Проверка только unit-тестом парсера
-
-- Суть: тестировать только функцию поиска строк таблицы без интеграции со шлюзами.  
-- Доводы за: проще написать.  
-- Доводы против: не поймает отключение вызова в `completion.py`.  
-- Оценка: 40%.  
 
 ---
 
@@ -212,19 +197,8 @@ _VALID_PROBLEM_RU = """# 𝙸. Разбор задачи §1: пропуск т�
 
 ## 2. Причины проблемы (§4)
 
-### 2.1. H-4-1. Пропуск проверки таблиц внутри `answer-prepare`
-
-- Суть: при записи в `ꙮ` шлюз [completion.py](https://example.com/harness/completion.py#L321) не отклонял таблицы.  
-- Доводы за: `ResponseEvidenceAuditor` не вызывал `analysis_gate_issues`.  
-- Доводы против: сам механизм записи пары в `ꙮ` и `Stop Gate` сработал штатно.  
-- Оценка правдоподобности: 90%.  
-
-### 2.2. H-4-2. Отсутствие пост-проверки `Stop Gate` по `DOC-4`
-
-- Суть: `Stop Gate` опирается на `prepared` из [completion.py](https://example.com/harness/completion.py#L321) без повторного анализа контента.  
-- Доводы за: `Stop Gate` доверяет чеку `answer-prepare`.  
-- Доводы против: дублирование проверки в `Stop Gate` избыточно при исправлении `answer-prepare`.  
-- Оценка правдоподобности: 35%.  
+- Статус: verified_clean  
+Обхода контура Журнала `ꙮ` в данном инциденте не установлено.  
 
 ## 3. Источник проблемы (§4)
 
@@ -232,50 +206,52 @@ _VALID_PROBLEM_RU = """# 𝙸. Разбор задачи §1: пропуск т�
 
 ## 4. Устранение проблемы (§4)
 
+- Режим: no_remediation_required  
+
 ### 4.1. M-4-1. Подключить `analysis_gate_issues` прямо в `ResponseEvidenceAuditor`
 
+- Статус: preventive  
 - Суть: запускать валидацию таблиц и `/df-analysis` до записи в `ꙮ` на каждом вызове `answer-check` и `answer-prepare`.  
 - Доводы за: не пропускает невалидные отчёты ни в чат, ни в `ꙮ`.  
 - Доводы против: требует поддержания актуальных фикстур в тестах.  
 - Оценка: 96%.  
-
-### 4.2. M-4-2. Предупреждение без блокировки записи в `ꙮ`
-
-- Суть: писать предупреждение в лог без отклонения `answer-prepare`.  
-- Доводы за: не блокирует публикацию.  
-- Доводы против: позволяет нарушениям `DOC-4` попадать в Журнал `ꙮ`.  
-- Оценка: 15%.  
 """
-_VALID_GENERAL_EN = """# 1. Analysis
-
-## 1.1. H-1. Cache staleness
-
-- Essence: stale entries persist in [cache.py](https://example.com/cache#ttl).  
-- Arguments for: TTL is never checked on read.  
-- Arguments against: cold starts still reproduce the delay.  
-- Plausibility: 70%.  
-
-## 1.2. H-2. Lock contention
-
-- Essence: concurrent writes serialize on [storage.py](https://example.com/storage#lock).  
-- Arguments for: observed lock wait spikes under parallel tests.  
-- Arguments against: single-threaded repro still lags by 200 ms.  
-- Plausibility: 65%.  
-
-## 1.3. M-1. Per-key sharded locks
-
-- Essence: shard locks by normalized entity key.  
-- Arguments for: removes cross-entity blocking permanently.  
-- Arguments against: requires migrating existing lock directory cleanup.  
-- Score: 90%.  
-
-## 1.4. M-2. Raise lock timeout
-
-- Essence: increase retry timeout to 60 seconds.  
-- Arguments for: trivial one-line change.  
-- Arguments against: masks the root cause without removing contention.  
-- Score: 20%.  
-"""
+# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
+_VALID_GENERAL_EN = (
+	'# 1. Analysis\n\n'
+	'## 1.1. H-1. Cache staleness\n\n'
+	'- Status: hypothesis  \n'
+	'- Essence: stale entries persist in [cache.py](https://example.com/cache#ttl).  \n'
+	'- Arguments for: TTL is never checked on read.  \n'
+	'- Arguments against: cold starts still reproduce the delay.  \n'
+	'- Discriminating Check: run read probe with cold cache and compare TTL timestamps.  \n'
+	'- Plausibility: 70%.  \n\n'
+	'## 1.2. H-2. Lock contention\n\n'
+	'- Status: unverified_check  \n'
+	'- Essence: concurrent writes serialize on [storage.py](https://example.com/storage#lock).  \n'
+	'- Arguments for: observed lock wait spikes under parallel tests.  \n'
+	'- Arguments against: single-threaded repro still lags by 200 ms.  \n'
+	'- Discriminating Check: profile single-threaded write latency with lock instrumentation enabled.  \n'
+	'- Plausibility: 65%.  \n\n'
+	'## 1.3. M-1. Per-key sharded locks with TTL validation\n\n'
+	'- Status: selected  \n'
+	'- Target Cause: H-1, H-2  \n'
+	'- Essence: shard locks by normalized entity key and validate cache TTL on read.  \n'
+	'- Arguments for: removes cross-entity blocking and stale reads permanently.  \n'
+	'- Arguments against: requires migrating existing lock directory cleanup.  \n'
+	'- Winning Axis: maximum throughput and cache freshness under concurrent workloads.  \n'
+	'- Switch Condition: choose M-1 when concurrent multi-key writes dominate build latency.  \n'
+	'- Score: 90%.  \n\n'
+	'## 1.4. M-2. Single-writer queue with read-through cache\n\n'
+	'- Status: viable  \n'
+	'- Target Cause: H-1, H-2  \n'
+	'- Essence: serialize mutations through a dedicated writer queue with atomic cache invalidation.  \n'
+	'- Arguments for: simpler lock lifecycle with deterministic invalidation order.  \n'
+	'- Arguments against: caps peak write concurrency to one writer at a time.  \n'
+	'- Winning Axis: minimal lock management complexity and strict ordering guarantees.  \n'
+	'- Switch Condition: choose M-2 when write frequency is low and strict mutation order matters most.  \n'
+	'- Score: 72%.  \n'
+)
 # 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
 # @used-by :meth:`DfAnalysisGatesTests.test_analysis_check_cli_validates_problem_and_rejects_broken_input()`
 def _seed_open_issues(root: Path, nums: tuple[int, ...]) -> None:

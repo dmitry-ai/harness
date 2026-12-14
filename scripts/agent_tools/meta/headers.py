@@ -62,7 +62,7 @@ def render_metadata_header(data: dict[str, Any]) -> str:
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_evaluate_prepared_match()`
 # @used-by :func:`Df.Harness.lib.journal_core.dfh_norm_journal_response_text()`
-# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
+# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 # @used-by :meth:`Df.Harness.Review.ReviewAuthorizer.ReviewAuthorizer.authorize()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__load_candidate()`
 # @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.__check_duplicates()`

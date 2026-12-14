@@ -23,6 +23,7 @@ class ShellSegmenter:
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_norm_quote_text()`
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_quote_segments_present()`
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_resolve_local_href()`
+	# @used-by :func:`Df.Harness.lib.grounding_md._open_inline_aux()`
 	# @used-by :func:`Df.Harness.lib.hook_budget_ops._top_level_violation()`
 	# @used-by :func:`Df.Harness.lib.hook_budget_ops.dfh_parse_importtime()`
 	# @used-by :func:`Df.Harness.lib.hook_runtime_ops.dfh_scan_doc4_sentence_issues()`
@@ -109,6 +110,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_blockquote()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_guillemet_quote()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.audit_lines()`
+	# @used-by :meth:`Df.Harness.Grounding.CandidateAdmissibilitySpecification.CandidateAdmissibilitySpecification.__check_method_prohibitions()`
 	# @used-by :meth:`Df.Harness.Grounding.CliOutputJsonParser.CliOutputJsonParser.__body_without_header()`
 	# @used-by :meth:`Df.Harness.Grounding.DomainFactExtractor.DomainFactExtractor.extract_domain_entities()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__record_direct_payload()`

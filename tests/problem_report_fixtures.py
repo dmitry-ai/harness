@@ -108,7 +108,7 @@ class ProblemReportFixtureBuilder:
 		state_file = self.__turns_dir / f'{self.__turn_key}.json'
 		state_file.write_text(json.dumps(turn_state, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 		assert state_file.is_file(), f'Turn state missing: {state_file}'
-		turn = {'turn_id': f'ag-{self.__cid}-0', 'start_step': 0, 'requests': reqs, 'owned': True, 'completed': False, 'aborted': False, 'touched_files': list(touched_files or ()), 'issue_actions': list(self.__issue_actions), 'exec5_violations': [], 'http_fetch_violations': [], 'issue_first_events': [], 'tdd_events': [], 'compaction': {}, 'delegation': {}, **({'hook_crashes': list(hook_crashes)} if None is not hook_crashes else {})}
+		turn = {'turn_id': f'ag-{self.__cid}-0', 'start_step': 0, 'requests': reqs, 'owned': True, 'completed': False, 'aborted': False, 'touched_files': list(touched_files or ()), 'issue_actions': list(self.__issue_actions), 'exec5_violations': [], 'http_fetch_violations': [], 'issue_first_events': [], 'tdd_events': [], 'compaction': {}, 'delegation': {'primary_inspection_step_count': 1}, **({'hook_crashes': list(hook_crashes)} if None is not hook_crashes else {})}
 		return {'root': self.__proj, 'repo': self.__repo, 'cid': self.__cid, 'turn_key': self.__turn_key, 'turn': turn, 'turn_state': turn_state, 'requests': reqs}
 	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_03_cross_turn_problem_issue_provenance_antireuse_and_omitted_disclosure()`
 	# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_admits_unreported_same_conversation_issue_from_earlier_turn()`
@@ -143,13 +143,12 @@ class ProblemReportFixtureBuilder:
 				f'### {idx}.2. Описание', '', f'{desc}  ', '',
 				f'### {idx}.3. Причины', '',
 				# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
-				f'#### {idx}.3.1. H-{idx}-1. Основная причина', f'- Суть: Дефект подтверждён в [источнике](<{src_link}>).  ', '- Доводы за: Воспроизведено дословно по логам.  ', '- Доводы против: Вторичные факторы среды минимальны.  ', '- Оценка правдоподобности: 90% по прямому воспроизведению.  ', '',
-				f'#### {idx}.3.2. H-{idx}-2. Альтернативная гипотеза', f'- Суть: Внешнее вмешательство по [источнике](<{src_link}>).  ', '- Доводы за: Симптом похож на сбой среды.  ', '- Доводы против: Изолированный запуск повторяет ошибку.  ', '- Оценка правдоподобности: 10% по контрольному запуску.  ', '',
+				# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
+				f'#### {idx}.3.1. H-{idx}-1. Основная причина', '- Статус: верифицирована  ', f'- Суть: Дефект подтверждён в [источнике](<{src_link}>).  ', '- Доводы за: Воспроизведено дословно по логам: «exit status 1, timeout reached».  ', '- Доводы против: Вторичные факторы среды минимальны.  ', '- Подтверждение: Изолированный контрольный запуск воспроизвёл «exit status 1, timeout reached».  ', '- Оценка правдоподобности: 92% по прямому воспроизведению.  ', '',
 				'Архитектурный источник проблемы: базовый проект Harness (`dmitry-ai/harness`).  ', '',
 				f'### {idx}.4. Виновник', '', 'Дефект внесён в базовом модуле Harness (`dmitry-ai/harness`); действующие тесты и шлюз `answer-check` пропустили его, обхода Журнала `ꙮ` не зафиксировано.  ', '',
 				f'### {idx}.5. Способы устранения', '',
-				f'#### {idx}.5.1. M-{idx}-1. Системное исправление', f'{m1_extra}- Суть: Внедрить детерминированную проверку в базовом модуле.  ', '- Доводы за: Устраняет класс ошибок навсегда.  ', '- Доводы против: Требует регрессионных тестов.  ', '- Оценка: 95% по системной надёжности.  ', '',
-				f'#### {idx}.5.2. M-{idx}-2. Ручной контроль', '- Суть: Проверять вручную перед завершением хода.  ', '- Доводы за: Не требует кода.  ', '- Доводы против: Не защищает от повторения.  ', '- Оценка: 20% по системной надёжности.  ', '',
+				f'#### {idx}.5.1. M-{idx}-1. Системное исправление', f'{m1_extra}- Статус: выбран  ', '- Режим: single_canonical_fix  ', f'- Целевая причина: H-{idx}-1  ', '- Почему без развилки: Детерминированная проверка полностью закрывает первопричину без компромиссов.  ', '- Суть: Внедрить детерминированную проверку в базовом модуле.  ', '- Доводы за: Устраняет класс ошибок навсегда.  ', '- Доводы против: Требует регрессионных тестов.  ', '- Оценка: 95% по системной надёжности.  ', '',
 				f'### {idx}.6. Рекомендуемый план устранения', '', f'Реализовать `M-{idx}-1` отдельной задачей по открытому родительскому issue и подтвердить тестами.  ', '',
 			])
 		return '\n'.join(lines)
@@ -173,12 +172,10 @@ class ProblemReportFixtureBuilder:
 				f'# {head}\n\n{sec_prefix} 0. Метаданные проблемы ({tag})\n\n```json\n{{\n\t"Time": "2026-11-28 02:10:00 UTC+3",\n\t"Issue": {iss},\n\t"Project": {{"Name": "Harness", "Path": "{self.__proj.as_posix()}"}}\n}}\n```\n\n'
 				f'{sec_prefix} 1. Описание проблемы ({tag})\n\n{desc}  \n\n'
 				f'{sec_prefix} 2. Анализ первопричин ({tag})\n\n'
-				f'{item_prefix} 2.1. H-{tag}-1. Основная причина\n- Суть: Подтверждено в [источнике](<{src_link}>).  \n- Доводы за: Воспроизведено дословно.  \n- Доводы против: Вторичные факторы малы.  \n- Оценка правдоподобности: 92% по прямому воспроизведению.  \n\n'
-				f'{item_prefix} 2.2. H-{tag}-2. Альтернативная версия\n- Суть: Сбой среды по [источнике](<{src_link}>).  \n- Доводы за: Внешний симптом схож.  \n- Доводы против: Опровергнуто локальным прогоном.  \n- Оценка правдоподобности: 10% по контрольному прогону.  \n\n'
+				f'{item_prefix} 2.1. H-{tag}-1. Основная причина\n- Статус: верифицирована  \n- Суть: Подтверждено в [источнике](<{src_link}>).  \n- Доводы за: Воспроизведено дословно: «exit status 1».  \n- Доводы против: Вторичные факторы малы.  \n- Подтверждение: Контрольный локальный прогон детерминированно воспроизвёл «exit status 1».  \n- Оценка правдоподобности: 92% по прямому воспроизведению.  \n\n'
 				f'{sec_prefix} 3. Атрибуция исходного проекта ({tag})\n\nАрхитектурный владелец — базовый проект Harness (`dmitry-ai/harness`).  \n\n'
 				f'{sec_prefix} 4. Постоянные системные решения ({tag})\n\n'
-				f'{item_prefix} 4.1. M-{tag}-1. Системное исправление\n- Суть: Добавить детерминированную проверку в базовый модуль.  \n- Доводы за: Устраняет первопричину.  \n- Доводы против: Требует новых тестов.  \n- Оценка: 95% по системной надёжности.  \n\n'
-				f'{item_prefix} 4.2. M-{tag}-2. Ручной обход\n- Суть: Проверять вручную.  \n- Доводы за: Нет правок кода.  \n- Доводы против: Ненадёжно.  \n- Оценка: 15% по системной надёжности.  \n'
+				f'{item_prefix} 4.1. M-{tag}-1. Системное исправление\n- Статус: выбран  \n- Режим: single_canonical_fix  \n- Целевая причина: H-{tag}-1  \n- Почему без развилки: Детерминированная проверка устраняет первопричину без альтернативной развилки.  \n- Суть: Добавить детерминированную проверку в базовый модуль.  \n- Доводы за: Устраняет первопричину.  \n- Доводы против: Требует новых тестов.  \n- Оценка: 95% по системной надёжности.  \n'
 			)
 		return '\n---\n\n'.join(parts)
 	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_03_cross_turn_problem_issue_provenance_antireuse_and_omitted_disclosure()`

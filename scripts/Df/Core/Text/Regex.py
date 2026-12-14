@@ -126,10 +126,13 @@ class Regex(O):
 	# @used-by :func:`Df.Harness.lib.config_blocks.dfh_frontmatter()`
 	# @used-by :func:`Df.Harness.lib.grounding_md._classify_explicit_heading()`
 	# @used-by :func:`Df.Harness.lib.grounding_md._frontmatter_end_index()`
+	# @used-by :func:`Df.Harness.lib.grounding_md._inline_continues()`
 	# @used-by :func:`Df.Harness.lib.grounding_md._is_closing_fence()`
 	# @used-by :func:`Df.Harness.lib.grounding_md._is_table_header_pair()`
 	# @used-by :func:`Df.Harness.lib.grounding_md._open_fence_info()`
+	# @used-by :func:`Df.Harness.lib.grounding_md._open_inline_aux()`
 	# @used-by :func:`Df.Harness.lib.grounding_md._parse_list_items()`
+	# @used-by :func:`Df.Harness.lib.grounding_md._strip_aux_subsections()`
 	# @used-by :func:`Df.Harness.lib.grounding_md.dfh_extract_top_sections()`
 	# @used-by :func:`Df.Harness.lib.grounding_md.dfh_parse_section_items()`
 	# @used-by :func:`Df.Harness.lib.hook_runtime_ops._scan_hook_line()`
@@ -207,6 +210,10 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Gate.SendMessageGate.SendMessageGate.__is_duplicate_verdict_payload()`
 	# @used-by :meth:`Df.Harness.Git.BlobSizeValidator.BlobSizeValidator.__collect_push_revs()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_technical_spans()`
+	# @used-by :meth:`Df.Harness.Grounding.CandidateItemParser.CandidateItemParser.__extract_proposal_slice()`
+	# @used-by :meth:`Df.Harness.Grounding.CandidateItemParser.CandidateItemParser.__match_field_header()`
+	# @used-by :meth:`Df.Harness.Grounding.CandidateItemParser.CandidateItemParser.__step_field_line()`
+	# @used-by :meth:`Df.Harness.Grounding.CandidateItemParser.CandidateItemParser.parse_section_directives()`
 	# @used-by :meth:`Df.Harness.Grounding.CliOutputJsonParser.CliOutputJsonParser.__truncated_top_level_failure()`
 	# @used-by :meth:`Df.Harness.Grounding.ContinuationBlockerSpecification.ContinuationBlockerSpecification.active_blocker_text()`
 	# @used-by :meth:`Df.Harness.Grounding.DomainFactExtractor.DomainFactExtractor.__collect_dict_fact_tuples()`

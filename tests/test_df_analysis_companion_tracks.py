@@ -20,6 +20,7 @@ _BANNER = (
 	+ '```'
 )
 # 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
+# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
 # @used-by :func:`_four_track_en()`
 # @used-by :meth:`DfAnalysisCompanionTracksTests.test_four_blocks_missing_or_merged_companion_track_rejected()`
 # @used-by :meth:`DfAnalysisCompanionTracksTests.test_single_problem_block_rejected_when_companion_tracks_missing()`
@@ -40,28 +41,24 @@ def _block_en(header: str, tag: str, issue_url: str | None, desc: str, src_link:
 		f'{desc}  \n\n'
 		f'## 2. Root Cause Analysis ({tag})\n\n'
 		f'### 2.1. H-{tag}-1. Primary mechanism\n'
+		'- Status: verified  \n'
 		f'- Essence: Direct defect confirmed in [source](<{src_link}>).  \n'
-		'- Arguments for: Reproduced verbatim in observed logs.  \n'
+		'- Arguments for: Reproduced verbatim in observed logs: `exit status 1`.  \n'
 		'- Arguments against: Secondary timing noise remains minor.  \n'
+		'- Proof: Direct isolated rerun reproduced `exit status 1` deterministically.  \n'
 		'- Plausibility: 90% based on direct reproduction.  \n\n'
-		f'### 2.2. H-{tag}-2. Alternative environmental factor\n'
-		f'- Essence: External host interference noted in [source](<{src_link}>).  \n'
-		'- Arguments for: Host timeout is visible externally.  \n'
-		'- Arguments against: Direct local run reproduces without host noise.  \n'
-		'- Plausibility: 15% based on controlled repro.  \n\n'
 		f'## 3. Source Project Attribution ({tag})\n\n'
 		'The architectural owner is Harness (`dmitry-ai/harness`).  \n\n'
 		f'## 4. Permanent Systemic Solutions ({tag})\n\n'
 		f'### 4.1. M-{tag}-1. Systemic guardrail\n'
 		f'{m1_text}'
+		'- Status: selected  \n'
+		'- Mode: single_canonical_fix  \n'
+		f'- Target Cause: H-{tag}-1  \n'
+		'- Why No Fork: Enforcing the invariant inside the owning module fixes the exact defect with zero architectural fork.  \n'
 		'- Arguments for: Eliminates the defect permanently at its source.  \n'
 		'- Arguments against: Requires dedicated regression tests.  \n'
-		'- Score: 95% for systemic elimination.  \n\n'
-		f'### 4.2. M-{tag}-2. Manual workaround\n'
-		'- Essence: Document a checklist reminder for operators.  \n'
-		'- Arguments for: Zero code changes required.  \n'
-		'- Arguments against: Fails silently under pressure.  \n'
-		'- Score: 20% for systemic elimination.  \n'
+		'- Score: 95% for systemic elimination.  \n'
 	)
 # 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
 # @used-by :func:`_four_track_ru()`
@@ -83,28 +80,24 @@ def _block_ru(header: str, tag: str, issue_url: str | None, desc: str, src_link:
 		f'{desc}  \n\n'
 		f'## 2. Анализ первопричин ({tag})\n\n'
 		f'### 2.1. H-{tag}-1. Основная причина\n'
+		'- Статус: верифицирована  \n'
 		f'- Суть: Прямое подтверждение в [артефакте](<{src_link}>).  \n'
-		'- Доводы за: Воспроизведено дословно по логам и коду.  \n'
+		'- Доводы за: Воспроизведено дословно по логам: «JSON hook failed: exit status 1».  \n'
 		'- Доводы против: Вторичные факторы среды дают малый вклад.  \n'
+		'- Подтверждение: Изолированный локальный прогон воспроизвёл «JSON hook failed: exit status 1».  \n'
 		'- Оценка правдоподобия: 92% по прямому воспроизведению.  \n\n'
-		f'### 2.2. H-{tag}-2. Альтернативная версия\n'
-		f'- Суть: Внешнее вмешательство по [артефакту](<{src_link}>).  \n'
-		'- Доводы за: Внешний симптом совпадает с ошибкой хоста.  \n'
-		'- Доводы против: Изолированный локальный прогон повторяет сбой.  \n'
-		'- Оценка правдоподобности: 10% по контрольному прогону.  \n\n'
 		f'## 3. Атрибуция исходного проекта ({tag})\n\n'
 		'Архитектурный владелец — базовый проект Harness (`dmitry-ai/harness`).  \n\n'
 		f'## 4. Постоянные системные решения ({tag})\n\n'
 		f'### 4.1. M-{tag}-1. Системное исправление\n'
 		f'{m1_text}'
+		'- Статус: выбран  \n'
+		'- Режим: single_canonical_fix  \n'
+		f'- Целевая причина: H-{tag}-1  \n'
+		'- Почему без развилки: Системная проверка в базовом модуле полностью устраняет первопричину без компромиссов.  \n'
 		'- Доводы за: Устраняет первопричину навсегда без костылей.  \n'
 		'- Доводы против: Требует отдельных регрессионных тестов.  \n'
-		'- Оценка эксперта: 95% по критерию системной надёжности.  \n\n'
-		f'### 4.2. M-{tag}-2. Ручной обход\n'
-		'- Суть: Полагаться на ручную проверку перед завершением хода.  \n'
-		'- Доводы за: Не требует правок кода.  \n'
-		'- Доводы против: Не защищает от повторения ошибки.  \n'
-		'- Оценка эксперта: 20% по критерию системной надёжности.  \n'
+		'- Оценка эксперта: 95% по критерию системной надёжности.  \n'
 	)
 # 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 # @used-by :meth:`DfAnalysisCompanionTracksTests.test_four_separate_problem_analyses_validated_independently_ru_and_en()`
@@ -199,8 +192,8 @@ class DfAnalysisCompanionTracksTests(unittest.TestCase):
 		self.assertEqual([], df_analysis.validate_df_analysis('Задача выполнена успешно.  \n', requests=[{'text': 'Fix typo'}], mode='auto'))
 		general = (
 			'# 1. Analysis\n\n'
-			'## 1.1. H-1. Cache staleness\n- Essence: see [doc](https://example.com/a#s).  \n- Arguments for: TTL missed.  \n- Arguments against: cold run lags.  \n- Plausibility: 65%.  \n\n'
-			'## 1.2. H-2. Lock wait\n- Essence: see [doc](https://example.com/b#s).  \n- Arguments for: spikes under load.  \n- Arguments against: single run lags.  \n- Plausibility: 55%.  \n'
+			'## 1.1. H-1. Cache staleness\n- Status: hypothesis  \n- Essence: see [doc](https://example.com/a#s).  \n- Arguments for: TTL missed.  \n- Arguments against: cold run lags.  \n- Discriminating Check: Compare cold cache latency with TTL logging enabled.  \n- Plausibility: 65%.  \n\n'
+			'## 1.2. H-2. Lock wait\n- Status: unverified_check  \n- Essence: see [doc](https://example.com/b#s).  \n- Arguments for: spikes under load.  \n- Arguments against: single run lags.  \n- Discriminating Check: Measure single-writer lock wait distribution.  \n- Plausibility: 55%.  \n'
 		)
 		self.assertEqual([], df_analysis.validate_df_analysis(general, requests=[{'text': '/df-analysis Compare options'}], mode='auto'))
 	# @used-by :mod:`unittest`

@@ -9,33 +9,56 @@ This skill codifies the mandatory Harness analytical contract ([DOC-2](../../rul
 Agents apply it automatically without user reminders, and users can invoke `/df-analysis` (or `$df-analysis` in Codex) to reference either mode directly.  
 Determine automatically from the task whether the work is a General Analytical Task (§1) or a Complex Problem Analysis (§2).  
 
-## 1. Universal Multi-Hypothesis and Multi-Method Rule
+<!-- 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720 -->  
+## 1. Epistemic and Pareto Candidate Admissibility Contract
 
-Every analytical task is presumed to have no single unambiguous solution.  
-Never collapse an analytical task into a single asserted cause or a single unqualified recommendation.  
-The solution to any analytical task is always a set of competing hypotheses (`>= 2` items) and/or candidate solution methods (`>= 2` items), evaluated automatically without user reminders.  
+Every analytical task is presumed to have no single unambiguous solution unless direct primary inspection proves one cause (`VERIFIED_CAUSE`) or verifies a clean audit track (`VERIFIED_CLEAN` with `"Issue": null`).  
+Never manufacture weak sparring hypotheses (`< 15%` or `refuted`) or rejected, symptomatic, or constraint-violating decoy methods to satisfy an artificial item count.  
+Use the explicit typed regimes below for both General Analytical Tasks (§1) and Complex Problem Analyses (§2), validated automatically without user reminders.  
 
-### 1.1 Hypothesis Template
+### 1.1 Hypothesis Regimes and Template (`H-*`)
 
-For every hypothesis (`H-*`), always specify all four elements per [DOC-2](../../rules/04-statement-structure.md#doc-2):  
+1. **`VERIFIED_CLEAN` (only `DOC-5` tracks with `"Issue": null`):** declare `Status: verified_clean` in the root-cause section with `0` `H-*` cards.  
+1. **`VERIFIED_CAUSE` (`1` proven cause, no sparring `H-2`):** declare `Status: verified`, `Plausibility >= 85%`, a primary source link, verbatim diagnostic evidence, and `Proof:` (`Подтверждение:`, `>= 25` chars), backed by `primary_inspection_step_count >= 1` in turn telemetry; record honest caveats inside `Arguments against` of `H-1`.  
+1. **`OPEN_UNCERTAINTY` (`>= 2` live competing hypotheses):** each `H-*` declares `Status: hypothesis` or `Status: unverified_check`, `Plausibility >= 15%`, and `Discriminating Check:` (`Проверка для верификации:`); every `unverified_check` card is strictly capped at `<= 75%`.  
+1. **`Excluded Checks` (`Исключённые проверки`):** move refuted or `< 15%` vectors out of `H-*` into a concise auxiliary subsection with at most one line per vector and no `%` scores.  
 
-- Essence, including a clickable link to the primary evidence, source file, or documentation anchor.  
-- Arguments for, backed by verbatim quotes and links.  
-- Arguments against, including counterevidence, competing alternatives, or explicit documented absence/unavailability of verification (capping unverified hypotheses without counterevidence at `<= 75%`).  
-- Analyst plausibility score in `%` with an explicit assessment basis (without assuming `50/50` from ignorance or artificially normalizing scores to `100%`).  
+For every active hypothesis (`H-*`), always specify all required fields per [DOC-2](../../rules/04-statement-structure.md#doc-2):  
 
-### 1.2 Solution Method Template
+- `Status:` (`verified`, `hypothesis`, or `unverified_check`).  
+- `Essence:`, including a clickable link to the primary evidence, source file, or documentation anchor.  
+- `Arguments for:`, backed by verbatim quotes and links.  
+- `Arguments against:`, including counterevidence, competing alternatives, or explicit documented absence/unavailability of verification (`not_found` / `unavailable`, capped at `<= 75%`).  
+- `Proof:` (`>= 25` chars for `VERIFIED_CAUSE`) or `Discriminating Check:` (for `OPEN_UNCERTAINTY`).  
+- `Plausibility:` in `%` with an explicit assessment basis (without assuming `50/50` from ignorance or artificially normalizing scores to `100%`).  
 
-For every candidate solution method (`M-*`), always specify all four elements per [DOC-3](../../rules/04-statement-structure.md#doc-3):  
+### 1.2 Solution Method Regimes and Template (`M-*`)
 
-- Essence, describing the concrete systemic mechanism linked to the target cause or task.  
-- Arguments for, grounded in architecture and observed evidence.  
-- Arguments against, stating trade-offs, risks, and applicability limitations.  
-- Analyst score in `%` with an explicit evaluation criterion, basis, and observable verification condition.  
+Every active `M-*` card must obey strict admissibility at any percentage (`0%..100%`):  
+
+- Active cards must declare `Status: selected` or `Status: viable` (or `preventive` only inside a `"Issue": null` `no_remediation_required` track); `rejected` / `constraint_violated` statuses inside `M-*` are forbidden.  
+- Non-systemic and symptomatic decoys (`manual workaround`, `docs/rules only` for a code defect, `disable/weaken gate`, `raise timeout / sleep`, `do nothing / wait`), explicit confessions of violating user constraints, and affirmative mutations of user-prohibited targets from `requests` (without preservation qualifiers such as `preserving` / `without changing`) are strictly forbidden.  
+- Whenever active `H-*` cards exist, every `M-*` declares `Target Cause: H-*`, and the union of `Target Cause` across active `M-*` must cover every active `H-*`.  
+
+Select the matching remediation regime (evaluated independently per distinct `Target Cause` group under `ORTHOGONAL_REMEDIATION_SET`):  
+
+1. **`VERIFIED_CLEAN` (`"Issue": null` only):** declare `Mode: no_remediation_required` with `0` required `M-*` cards (at most `1` optional `Status: preventive` card).  
+1. **`SINGLE_CANONICAL_FIX` (`1` method):** permitted when the user did not request comparing options and scope stays below `ParadigmInvariantSpecification` scale (`< 3` production modules, no registry/hook change, no regression genealogy escalation), covering either `VERIFIED_CAUSE` or a convergent fix across `OPEN_UNCERTAINTY` (`Target Cause: H-1, H-2`); requires `Status: selected`, `Mode: single_canonical_fix`, `Why No Fork:` (`>= 25` chars), and a full six-field `ARCH-1` GoF block whenever `TriggerClassifier` fires locally on `1`–`2` modules.  
+1. **`DOMINANT_PARADIGM` (`1` method + `Paradigm Matrix`):** permitted at `#581` architectural scale when `>= 2` orthogonal `BOUNDARY_CLASSES` alternatives are falsified in `Paradigm Matrix` with `Boundary Class:` and `Violated Invariant:` (without `%`), leaving a single `M-1 (Selected)` (`Mode: dominant_paradigm`) with full six-field `ARCH-1` GoF fields and `System Invariants`.  
+1. **`PARETO_TRADEOFF` (`>= 2` viable methods for the same `Target Cause`):** required when the user requests option comparison or `>= 2` approaches satisfy all hard invariants; every card requires `Status: selected | viable`, `Score >= 50%`, systemic `Winning Axis:` (`>= 10` chars), and pairwise-unique `Switch Condition:` (`>= 25` chars).  
+1. **`Excluded Options` (`Отклонённые варианты`):** record discarded options in at most one line each without `%` outside `M-*`; `grounding_md` excludes them from active cards, `EpistemicRegimeSpecification`, and `ScatterBannerAuditor`.  
+
+For every active solution method (`M-*`), specify all required fields per [DOC-3](../../rules/04-statement-structure.md#doc-3):  
+
+- `Status:`, `Target Cause:`, and regime-specific fields (`Mode:` + `Why No Fork:`, or `Winning Axis:` + `Switch Condition:`).  
+- `Essence:`, describing the concrete systemic mechanism linked to the target cause or task.  
+- `Arguments for:`, grounded in architecture and observed evidence.  
+- `Arguments against:`, stating trade-offs, risks, and applicability limitations.  
+- `Score:` in `%` with an explicit evaluation criterion, basis, and observable verification condition.  
 <!-- 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581 -->  
 - When comparing architectural solution methods (`M-*`), distinguish competing approaches across orthogonal architectural boundary classes (`ParadigmInvariantSpecification.BOUNDARY_CLASSES`) rather than minor variations within one parser/patching class, and reserve full six-field GoF blocks (`ARCH-1`) for the explicitly marked winning option (`(Selected)` / `(Выбранный)` / `(Целевая архитектура)`).  
 <!-- 2026-11-24 "Add FILE-6 warning banner rule for out-of-workspace file-scattering recommendations": https://github.com/dmitry-ai/harness/issues/200 -->  
-- Mandatory warning banner per [FILE-6](../../rules/01-file-boundaries.md#file-6): whenever a candidate method proposes creating, moving, or storing project or tool files outside the project root across the user's computer (such as `%LOCALAPPDATA%`, `%APPDATA%`, `%TEMP%`, `/tmp`, `%ProgramData%`, `%USERPROFILE%`, `$HOME`, `~/`, or `../`), begin the method immediately after its heading with the verbatim uppercase `FILE-6` banner.  
+- Mandatory warning banner per [FILE-6](../../rules/01-file-boundaries.md#file-6): whenever an active candidate method proposes creating, moving, or storing project or tool files outside the project root across the user's computer (such as `%LOCALAPPDATA%`, `%APPDATA%`, `%TEMP%`, `/tmp`, `%ProgramData%`, `%USERPROFILE%`, `$HOME`, `~/`, or `../`), begin the method immediately after its heading with the verbatim uppercase `FILE-6` banner.  
 
 ### 1.3 General Response Requirements
 
@@ -80,9 +103,9 @@ Localized English headings (`# I. Completed Work` / `# II. New Problems` -> `## 
 Inside each `## N. <Problem>` block:  
 1. `### N.1. Метаданные` (`Metadata`): tab-indented fenced `json` generated via `harness.py problem-metadata` referencing a brand-new, unique, `open`, unparented parent GitHub issue created in the current turn (`null` is prohibited in GitHub-tracked workspaces for newly discovered problems).  
 1. `### N.2. Описание` (`Description`): concrete failure symptoms with verbatim diagnostic messages, exit codes, tracebacks, or hook rejections.  
-1. `### N.3. Причины` (`Causes`): at least two competing root-cause hypotheses (`#### N.3.1. H-N-1`, `#### N.3.2. H-N-2`, …) per §1.1 plus explicit source-project attribution (identifying the true architectural owner, often `dmitry-ai/harness`).  
+1. `### N.3. Причины` (`Causes`): typed root-cause analysis per §1.1 (`#### N.3.1. H-N-1` for `VERIFIED_CAUSE` or `#### N.3.1. H-N-1`, `#### N.3.2. H-N-2`, … for `OPEN_UNCERTAINTY`, plus `Excluded Checks` without `%` when needed) and explicit source-project attribution (identifying the true architectural owner, often `dmitry-ai/harness`).  
 1. `### N.4. Виновник` (`Culprit`): accountable provenance (who/what introduced or triggered the defect), why existing tests/gates missed it, and Unified Journal `ꙮ` (`FILE-3`) reporting integrity status.  
-1. `### N.5. Способы устранения` (`Solutions`): at least two competing systemic solution methods (`#### N.5.1. M-N-1`, `#### N.5.2. M-N-2`, …) per §1.2 (including `ARCH-1` patterns and mandatory `FILE-6` warning banner when applicable).  
+1. `### N.5. Способы устранения` (`Solutions`): admissible systemic solutions per §1.2 (`#### N.5.1. M-N-1` under `SINGLE_CANONICAL_FIX` / `DOMINANT_PARADIGM`, orthogonal `Target Cause` groups, or `>= 2` Pareto competitors `#### N.5.1. M-N-1`, `#### N.5.2. M-N-2`, … with `ARCH-1` patterns and mandatory `FILE-6` warning banner when applicable).  
 1. `### N.6. Рекомендуемый план устранения` (`Recommended Plan`): concrete next-step remediation plan linked to the open parent issue.  
 <!-- 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581 -->  
 <!-- 2026-12-08 "Align Harness rules and documentation with R2 bounded architecture workflow": https://github.com/dmitry-ai/harness/issues/618 -->  
@@ -97,7 +120,7 @@ For standalone complex problem analyses (without a separate `# 𝙸. Что сд
 1. **Analysis 2 — Culprit and Provenance Attribution (`§2`):** Perform a separate hierarchical analysis establishing who or what specifically introduced, broke, or triggered the primary problem — down to concrete accountable provenance: exact agent (system, profile/instance, model, effort, `conversation_id`, `turn_key`, Journal step, primary vs. subagent) and/or human or external actor; exact commit SHA, GitHub Issue, runtime snapshot promotion, or configuration change; exact chronology; any warnings, hook errors, or prior failures ignored or concealed by the culprit; and the governance/promotion guardrails that failed to stop or surface the breakage.  
 1. **Analysis 3 — Test and Verification Escape (`§3`):** Perform a separate hierarchical analysis establishing why existing automated tests, linters, hooks, CI, and verification gates failed to catch and block the culprit or defect before it occurred or shipped — quoting verbatim test run results/counts and diagnosing fixture blind spots, missing subprocess/latency/concurrency/end-to-end/contract invariants, narrow test scope, or bypassed/absent verification checks.  
 1. **Analysis 4 — Journal, Reporting, and Observability Integrity (`§4`):** Perform a separate hierarchical analysis auditing the Unified Journal (`ꙮ`, [FILE-3](../../rules/01-file-boundaries.md#file-3)) and failure-reporting/observability circuit around the problem — verifying whether any affected agent or process wrote output directly to the platform UI (Antigravity/Codex) bypassing `ꙮ`, failed to record reports or errors in `ꙮ`, left orphaned entries in `turn-reservations.json` or open turns in `ꘖ/data/turns/`, failed-open in `Stop Gate` without capturing the report in `ꙮ`, missed cross-conversation reconciliation, or swallowed/concealed diagnostics.  
-   Whenever a Journal bypass, missing Journal record, silent error, or reporting breakdown occurred, file its own parent GitHub Issue and diagnose full root causes and permanent systemic fixes; even when the audit verifies that no active `FILE-3` Journal bypass occurred in this specific incident, still emit this separate hierarchical analysis quoting verbatim the verified Journal/reservation/reporting audit evidence in `## 1`, evaluating residual visibility/bypass hypotheses in `## 2`, attributing the owning observability/journaling project in `## 3`, and evaluating systemic hardening methods in `## 4` (using `--no-issue` / `"Issue": null` only when zero defect exists in this track).  
+   Whenever a Journal bypass, missing Journal record, silent error, or reporting breakdown occurred, file its own parent GitHub Issue and diagnose full root causes and permanent systemic fixes; when the audit verifies that zero `FILE-3` Journal bypass occurred in this incident, still emit this separate hierarchical analysis quoting verbatim the verified Journal/reservation/reporting evidence in `## 1`, declaring `Status: verified_clean` (`0` `H-*` cards) in `## 2`, attributing the owning observability/journaling project in `## 3`, and declaring `Mode: no_remediation_required` (`0` required `M-*` or `<= 1` optional `Status: preventive` card) in `## 4` with `--no-issue` / `"Issue": null`.  
 
 <!-- 2026-12-07 "Codify unified hierarchical heading numbering across Harness normative rules": https://github.com/dmitry-ai/harness/issues/587 -->  
 Give each of the four standalone analyses a numbered level-1 heading in one consistent family (`# 𝙸. Разбор проблемы §1: ...`..`# 𝙸𝚅. Разбор проблемы §4: ...` or `# I. Analysis 1: ...`..`# IV. Analysis 4: ...` with `## 0`..`## 4` and `### 2.1. H-*-1` / `### 4.1. M-*-1`, or Arabic `# 1.`..`# 4.` with `## N.0`..`## N.4` and `### N.2.1. H-*-1` / `### N.4.1. M-*-1`), and namespace IDs per track (`H-1-1`/`M-1-1`..`H-4-1`/`M-4-1`).  
@@ -127,7 +150,7 @@ Quote every diagnostic message, exit code, stderr/stdout line, traceback, test s
 #### `## 2.` Root Cause Analysis
 
 Answer what caused the problem reported in `## 1` of this analysis track.  
-Apply the §1.1 Hypothesis Template strictly: evaluate at least two competing root-cause hypotheses (`### 2.1. H-*-1`, `### 2.2. H-*-2`, … under `## 2.`), each with essence plus primary link, arguments for, arguments against, and plausibility score in `%`.  
+Apply the §1.1 Hypothesis Regimes strictly: declare `Status: verified_clean` (`0` `H-*`, only when `"Issue": null`), one proven `### 2.1. H-*-1` (`VERIFIED_CAUSE`, `>= 85%`, `Proof:`), or `>= 2` live competing hypotheses (`### 2.1. H-*-1`, `### 2.2. H-*-2`, … under `OPEN_UNCERTAINTY`, `>= 15%`, `Discriminating Check:`, `unverified_check <= 75%`), moving refuted vectors to `Excluded Checks` without `%`.  
 
 #### `## 3.` Source Project Attribution
 
@@ -138,12 +161,13 @@ Verify ownership boundaries against `paths.json`, repository roots, and actual s
 #### `## 4.` Permanent Systemic Solutions
 
 Answer how to eliminate this track's `## 1` problem permanently inside the `## 3` source project without one-off patches or brittle special-case workarounds.  
-Apply the §1.2 Solution Method Template strictly: evaluate at least two candidate solution methods (`### 4.1. M-*-1`, `### 4.2. M-*-2`, … under `## 4.`), each with essence, arguments for, arguments against, and analyst score in `%`.  
+Apply the §1.2 Solution Method Regimes strictly: declare `Mode: no_remediation_required` (`"Issue": null` only), one `### 4.1. M-*-1` (`SINGLE_CANONICAL_FIX` or `DOMINANT_PARADIGM`), orthogonal `Target Cause` groups, or `>= 2` Pareto-viable methods (`### 4.1. M-*-1`, `### 4.2. M-*-2`, …, `>= 50%`, `Winning Axis:`, unique `Switch Condition:`), moving discarded approaches to `Excluded Options` without `%`.  
 
 ## 3. Deterministic Validation
 
 <!-- 2026-11-25 "Require separate companion /df-analysis tracks for every complex problem analysis": https://github.com/dmitry-ai/harness/issues/249 -->  
 <!-- 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428 -->  
+<!-- 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720 -->  
 Validate candidate analytical, mixed-turn, or four-track problem-analysis responses before `answer-prepare` using:  
 
 ```text
@@ -151,4 +175,4 @@ python <scripts>/harness.py analysis-check <project> --response-file <candidate.
 ```
 
 <!-- 2026-12-07 "Codify unified hierarchical heading numbering across Harness normative rules": https://github.com/dmitry-ai/harness/issues/587 -->  
-`analysis-check`, `answer-check`, `answer-prepare`, and `StopChecksGate` (`problem_report_check` and `heading_numbering_check`) enforce unified continuous hierarchical heading numbering (`heading_numbering` via `HeadingNumberingSpecification`), the Markdown table ban, documentation `#anchor`, `FILE-6` banner, hierarchical heading nesting (forbidding flat `# 0`..`# 4` heading spam), and `ProblemIssueSpecification` (uniqueness, Evidence presence, `state == "open"`, `parent_number is None`, and anti-foreign-issue provenance) across every problem block independently.  
+`analysis-check`, `answer-check`, `answer-prepare`, and `StopChecksGate` (`problem_report_check` with `analysis_quality` telemetry and `heading_numbering_check`) enforce typed epistemic and Pareto candidate admissibility (`CandidateItemParser`, `CandidateAdmissibilitySpecification`, `EpistemicRegimeSpecification`, `primary_inspection_step_count`), unified continuous hierarchical heading numbering (`heading_numbering` via `HeadingNumberingSpecification`), the Markdown table ban, documentation `#anchor`, `FILE-6` banner, hierarchical heading nesting (forbidding flat `# 0`..`# 4` heading spam), and `ProblemIssueSpecification` (uniqueness, Evidence presence, `state == "open"`, `parent_number is None`, and anti-foreign-issue provenance) across every problem block independently.  

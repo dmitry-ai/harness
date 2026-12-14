@@ -697,6 +697,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_doc5_replay_audit`
 	# @used-by :mod:`test_dom_poller_settle`
 	# @used-by :mod:`test_env_isolation_and_worktree_gate_contracts`
+	# @used-by :mod:`test_epistemic_admissibility`
 	# @used-by :mod:`test_evidence_excerpt_hydrator`
 	# @used-by :mod:`test_evidence_unification`
 	# @used-by :mod:`test_execution_receipts_issue_first`

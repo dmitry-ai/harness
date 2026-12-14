@@ -182,6 +182,7 @@ def _complete_pre_review_stages(env: dict[str, str], proj: Path) -> None:
 # "Build ProblemReportFixtureBuilder and hierarchical DOC-5 regression test matrix":
 # https://github.com/dmitry-ai/harness/issues/431
 # 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
 # @used-by :meth:`UpworkInitFullE2ETests.test_e2e_blocked_report_doc5_and_shadowing_stop_gate_cli()`
 def _doc5_blocked_report(src_link: str) -> str:
 	return (
@@ -193,29 +194,11 @@ def _doc5_blocked_report(src_link: str) -> str:
 		'HTTP 503 Service Unavailable from upstream admin endpoint\n'
 		'```\n\n'
 		'## 2. Root Cause\n\n'
-		'### 2.1. H-1: Upstream service outage\n'
-		f'- Essence: The remote endpoint returned 503 ([continuation.md](<{src_link}>)).  \n'
-		'- Arguments for: Direct 503 diagnostic above.  \n'
-		'- Arguments against: Local network check not yet repeated.  \n'
-		'- Plausibility: 70% based on direct HTTP 503 status.  \n\n'
-		'### 2.2. H-2: Local proxy misconfiguration\n'
-		f'- Essence: A local proxy intercepted the request ([continuation.md](<{src_link}>)).  \n'
-		'- Arguments for: Proxy environment variables exist on host.  \n'
-		'- Arguments against: Other hosts respond with 200.  \n'
-		'- Plausibility: 25% based on host proxy configuration.  \n\n'
-		'## 3. Source Project\n\n'
-		'Harness owns the retry and blocked-report lifecycle.  \n\n'
-		'## 4. Solutions\n\n'
-		'### 4.1. M-1: Retry with bounded backoff\n'
-		'- Essence: Retry the request once the upstream recovers.  \n'
-		'- Arguments for: Preserves exact automation flow.  \n'
-		'- Arguments against: Cannot succeed while outage persists.  \n'
-		'- Score: 85% for reliability.  \n\n'
-		'### 4.2. M-2: Pause with blocked-report handoff\n'
-		'- Essence: Record continuation state and exit cleanly.  \n'
-		'- Arguments for: Avoids stalled turns and preserves audit trail.  \n'
-		'- Arguments against: Requires follow-up turn.  \n'
-		'- Score: 90% for safe recovery.  \n'
+		f'### 2.1. H-1: Upstream service outage\n- Status: hypothesis  \n- Essence: The remote endpoint returned 503 ([continuation.md](<{src_link}>)).  \n- Arguments for: Direct 503 diagnostic above.  \n- Arguments against: Local network check not yet repeated.  \n- Discriminating Check: Retry health endpoint from an independent network path.  \n- Plausibility: 70% based on direct HTTP 503 status.  \n\n'
+		f'### 2.2. H-2: Local proxy misconfiguration\n- Status: unverified_check  \n- Essence: A local proxy intercepted the request ([continuation.md](<{src_link}>)).  \n- Arguments for: Proxy environment variables exist on host.  \n- Arguments against: Other hosts respond with 200.  \n- Discriminating Check: Inspect active proxy environment variables and direct TCP route.  \n- Plausibility: 25% based on host proxy configuration.  \n\n'
+		'## 3. Source Project\n\nHarness owns the retry and blocked-report lifecycle.  \n\n## 4. Solutions\n\n'
+		'### 4.1. M-1: Retry with bounded backoff\n- Status: viable  \n- Target Cause: H-1, H-2  \n- Essence: Retry the request once the upstream recovers.  \n- Arguments for: Preserves exact automation flow.  \n- Arguments against: Cannot succeed while outage persists.  \n- Winning Axis: Zero turn interruption when upstream recovers rapidly.  \n- Switch Condition: Choose M-1 when upstream outage is transient and clears within seconds.  \n- Score: 85% for reliability.  \n\n'
+		'### 4.2. M-2: Pause with blocked-report handoff\n- Status: selected  \n- Target Cause: H-1, H-2  \n- Essence: Record continuation state and exit cleanly.  \n- Arguments for: Avoids stalled turns and preserves audit trail.  \n- Arguments against: Requires follow-up turn.  \n- Winning Axis: Safe deterministic turn exit preserving full auditability.  \n- Switch Condition: Choose M-2 when upstream remains unavailable and operator handoff is required.  \n- Score: 90% for safe recovery.  \n'
 	) + _doc5_companion_blocks(src_link)
 # 2026-11-25
 # "Require separate companion /df-analysis tracks for every complex problem analysis":
@@ -226,11 +209,9 @@ def _doc5_companion_block(header: str, tag: str, desc: str, src_link: str) -> st
 		f'\n---\n\n# {header}\n\n## 0. Metadata ({tag})\n\n'
 		'```json\n{"Time": "2026-11-25 18:01:00 UTC+3", "Issue": null, "Project": {"Name": "Harness", "Path": "C:/work/research/provision/code/AI/harness"}}\n```\n\n'
 		f'## 1. Problem ({tag})\n\n{desc}  \n\n## 2. Root Cause ({tag})\n\n'
-		f'### 2.1. H-{tag}-1: Direct gap\n- Essence: Confirmed in [continuation.md](<{src_link}>).  \n- Arguments for: Observed directly.  \n- Arguments against: Minor noise.  \n- Plausibility: 85%.  \n\n'
-		f'### 2.2. H-{tag}-2: Secondary factor\n- Essence: External timing in [continuation.md](<{src_link}>).  \n- Arguments for: Possible factor.  \n- Arguments against: Not primary.  \n- Plausibility: 20%.  \n\n'
+		f'- Status: verified_clean  \n\nZero separate defects found in this track ([continuation.md](<{src_link}>)).  \n\n'
 		f'## 3. Source Project ({tag})\n\nHarness owns this verification layer.  \n\n## 4. Solutions ({tag})\n\n'
-		f'### 4.1. M-{tag}-1: Systemic check\n- Essence: Add automated check.  \n- Arguments for: Prevents recurrence.  \n- Arguments against: Small cost.  \n- Score: 90%.  \n\n'
-		f'### 4.2. M-{tag}-2: Manual check\n- Essence: Verify manually.  \n- Arguments for: Fast setup.  \n- Arguments against: Unreliable.  \n- Score: 20%.  \n'
+		'- Mode: no_remediation_required  \n\nNo separate remediation needed in this track.  \n'
 	)
 # 2026-11-25
 # "Require separate companion /df-analysis tracks for every complex problem analysis":

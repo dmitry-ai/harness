@@ -7,14 +7,13 @@ description: "Typed facts, mandatory multi-hypothesis/method /df-analysis, DOC-4
 Separate observation, source wording, hypothesis, implication, and recommended action; co-occurrence never proves causation, and an agent KB entry or high expert score never promotes a supposition to a fact.  
 Every number, count, date, or interval in a verified `observation` or `client_report` must appear literally in the primary quote or follow from a verified calculation; frame inferred scope qualifiers as hypotheses (`H-*`).  
 ## DOC-2
-Every analytical task has no single unambiguous solution: autonomously present competing hypotheses (`>= 2`) and/or solution methods ([DOC-3](#doc-3)) per [df-analysis](../skills/df-analysis/SKILL.md) (read when structuring analytical or complex problem reports).  
-Frame each hypothesis with **essence** (plus primary link), **arguments for**, **arguments against**, and **expert plausibility in %** with explicit basis, grounded in concrete evidence per [LINK-1](02-link-standards.md#link-1).  
-Distinguish found counterevidence, absence of counterevidence (`not_found`, capped at `<= 75%`), and unavailable checks; `"no misconceptions established"` and `"cause not established"` are valid outcomes.  
-Never assume `50/50` equiprobability from lack of data without an explicit prior assumption, and never artificially normalize scores to `100%`.  
+Presume no single unambiguous solution unless inspection proves `VERIFIED_CAUSE` (`1` cause, `>= 85%`, `Proof:`, `primary_inspection_step_count >= 1`) or `VERIFIED_CLEAN` (`"Issue": null`); follow [df-analysis](../skills/df-analysis/SKILL.md) without sparring cards.  
+Give each `H-*` `Status` (`verified`/`hypothesis`/`unverified_check`), **essence** + link ([LINK-1](02-link-standards.md#link-1)), **for**, **against**, and **expert plausibility in %**; `OPEN_UNCERTAINTY` (`>= 2`, `>= 15%`, `Discriminating Check:`) caps `unverified_check`/`not_found` at `<= 75%`, moving refuted vectors to `Excluded Checks` without `%`.  
+Never assume `50/50` from ignorance or normalize to `100%`; `"no misconceptions established"` / `"cause not established"` are valid.  
 ## DOC-3
-Evaluate competing candidate solution methods (`>= 2`) with **essence**, **arguments for**, **arguments against**, **score in %** with explicit criterion and basis, applicability conditions, and an observable verification criterion.  
-Link methods to causes or tasks via ID; unavailability of a private console restricts only console-internal steps and never downgrades proven public storefront or API facts to `limited` or conditional `if`.  
-Any method or recommendation proposing files outside the project root must begin immediately with the mandatory warning banner in [FILE-6](01-file-boundaries.md#file-6).  
+Give each admissible `M-*` `Status` (`selected`/`viable`), `Target Cause` covering all `H-*`, **essence**, **for**, **against**, **score in %** (basis, applicability, verification); ban `rejected`, symptomatic, or constraint-violating decoys.  
+Use [df-analysis](../skills/df-analysis/SKILL.md) regimes (`SINGLE_CANONICAL_FIX`, `DOMINANT_PARADIGM`, `ORTHOGONAL_REMEDIATION_SET`, `PARETO_TRADEOFF` `>= 50%` with `Winning Axis:` and unique `Switch Condition:`); move discarded options to `Excluded Options` without `%`.  
+Private console unavailability never downgrades proven public facts; out-of-root recommendations require the [FILE-6](01-file-boundaries.md#file-6) banner after the heading.  
 ## DOC-4
 Number every response heading in one continuous hierarchy (`# 𝙸`/`# I` -> `## 1` -> `### 1.1` or `# 1` -> `## 1.1`, monotonic from `#`; `heading_numbering`).  
 Forbid Markdown tables; start each sentence on a new line with two trailing spaces (`  \n`, hard break), no blank lines inside a paragraph.  

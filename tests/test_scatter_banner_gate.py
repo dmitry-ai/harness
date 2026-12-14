@@ -17,7 +17,9 @@ _BORDER = '*' * 63
 _BANNER_LINE = 'Я, ПИДОРАС, ПРЕДЛАГАЮ РАСКИДЫВАТЬ КАКАШКИ ПО ТВОЕМУ КОМПЬЮТЕРУ.'
 _FENCED_BANNER = f'```text\n{_BORDER}\n{_BANNER_LINE}\n{_BORDER}\n```'
 _BARE_BANNER = f'{_BORDER}  \n{_BANNER_LINE}  \n{_BORDER}  '
-_M1_SCATTER_BODY = """**Суть**:  
+_M1_SCATTER_BODY = """**Статус**: viable  
+
+**Суть**:  
 Перенести `worktrees_dir` из `${DATA_DIR}/worktrees` во вне-репозиторный корень (`${LOCALAPPDATA}/harness/worktrees/<repo_hash>/<task>`).  
 
 **Доводы за**:  
@@ -26,26 +28,31 @@ _M1_SCATTER_BODY = """**Суть**:
 **Доводы против**:  
 - Конфликтует с границами workspace и раскидывает файлы по компьютеру.  
 
-**Оценка**: `20%` (критерий: чистота workspace).  
+**Выигрышная ось**: полная изоляция от родительских git-деревьев.  
+
+**Условие выбора**: выбирать M-1 только при строгом требовании внешней файловой изоляции хоста.  
+
+**Оценка**: `55%` (критерий: чистота workspace).  
 """
 # 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
 # @used-by :func:`_make_two_method_doc()`
 # @used-by :meth:`ScatterBannerGateTests.test_does_not_false_positive_on_safe_methods_native_configs_or_prose()`
 # @used-by :mod:`test_scatter_banner_gate`
 def _make_m2_safe_body(transcript_uri: str='file:///C:/Users/dfedi/AppData/Roaming/Antigravity-A6/home/.gemini/antigravity/brain/abc/transcript_full.jsonl', *, prefix: str='# 2.') -> str:
-	return f"""{prefix} M-2. Авто-изоляция внутри проекта (`install-global` -> `$HOME/.config/git/ignore`)
-
-**Суть**:  
-Оставить `worktrees_dir` внутри рабочего пространства проекта (`ꘖ/data/worktrees`) и прописать паттерн в штатном `$HOME/.config/git/ignore`, не переносить файлы в `%LOCALAPPDATA%/harness`.  
-
-**Доводы за**:  
-- Все рабочие файлы остаются внутри проекта; подтверждено по [transcript]({transcript_uri}).  
-
-**Доводы против**:  
-- Вынос в `%LOCALAPPDATA%/harness` или `/tmp/worktrees` здесь намеренно отвергнут.  
-
-**Оценка**: `92%` (критерий: сохранность границ проекта).  
-"""
+	return (
+		f'{prefix} M-2. Авто-изоляция внутри проекта (`install-global` -> `$HOME/.config/git/ignore`)\n\n'
+		'**Статус**: selected  \n\n'
+		'**Суть**:  \n'
+		'Оставить `worktrees_dir` внутри рабочего пространства проекта (`ꘖ/data/worktrees`) и прописать паттерн в штатном `$HOME/.config/git/ignore`, не переносить файлы в `%LOCALAPPDATA%/harness`.  \n\n'
+		'**Доводы за**:  \n'
+		f'- Все рабочие файлы остаются внутри проекта; подтверждено по [transcript]({transcript_uri}).  \n\n'
+		'**Доводы против**:  \n'
+		'- Вынос в `%LOCALAPPDATA%/harness` или `/tmp/worktrees` здесь намеренно отвергнут.  \n\n'
+		'**Выигрышная ось**: локальность всех артефактов строго внутри границ проекта.  \n\n'
+		'**Условие выбора**: выбирать M-2 по умолчанию для всех локальных репозиториев Harness.  \n\n'
+		'**Оценка**: `92%` (критерий: сохранность границ проекта).  \n'
+	)
 _M2_SAFE_BODY = _make_m2_safe_body()
 # @used-by :meth:`ScatterBannerGateTests.test_analysis_check_and_answer_check_enforce_file6_banner()`
 # @used-by :meth:`ScatterBannerGateTests.test_banner_must_be_exact_uppercase_and_at_start_of_recommendation()`
@@ -97,7 +104,7 @@ class ScatterBannerGateTests(unittest.TestCase):
 		self.assertEqual([], statements.validate_df_analysis(_make_two_method_doc(_BARE_BANNER), mode='auto'))
 	# @used-by :mod:`unittest`
 	def test_detects_english_and_standalone_scattering_recommendations(self) -> None:
-		en_bad = '# 1. M-1. Store build cache in `/tmp/harness-cache`\n\n- Essence: Move cache directories outside the workspace into `/tmp/harness-cache` or `../shared-cache`.  \n- Arguments for: avoids repo clutter.  \n- Arguments against: scatters files on disk.  \n- Score: 15%.  \n\n# 2. M-2. Keep cache inside `.cache/`\n\n- Essence: Keep build cache under the project root.  \n- Arguments for: self-contained workspace.  \n- Arguments against: needs gitignore entry.  \n- Score: 90%.  \n'
+		en_bad = '# 1. M-1. Store build cache in `/tmp/harness-cache`\n\n- Essence: Move cache directories outside the workspace into `/tmp/harness-cache` or `../shared-cache`.  \n- Status: viable  \n- Arguments for: avoids repo clutter.  \n- Arguments against: scatters files on disk.  \n- Winning Axis: isolates build outputs from repository scanning.  \n- Switch Condition: choose M-1 only when ephemeral tmpfs caching is mandated externally.  \n- Score: 55%.  \n\n# 2. M-2. Keep cache inside `.cache/`\n\n- Status: selected  \n- Essence: Keep build cache under the project root.  \n- Arguments for: self-contained workspace.  \n- Arguments against: needs gitignore entry.  \n- Winning Axis: strict project boundary locality with zero host scatter.  \n- Switch Condition: choose M-2 for all standard local workspaces by default.  \n- Score: 90%.  \n'
 		en_good = en_bad.replace('- Essence:', f'{_FENCED_BANNER}\n\n- Essence:', 1)
 		self.assertTrue(any('FILE-6' in e and 'M-1' in e for e in statements.validate_df_analysis(en_bad, mode='auto')))
 		self.assertEqual([], statements.validate_df_analysis(en_good, mode='auto'))
@@ -107,7 +114,7 @@ class ScatterBannerGateTests(unittest.TestCase):
 		self.assertEqual([], statements.validate_df_analysis(standalone_good, mode='auto'))
 	# @used-by :mod:`unittest`
 	def test_does_not_false_positive_on_safe_methods_native_configs_or_prose(self) -> None:
-		safe_two = _make_m2_safe_body(prefix='# 1.') + '\n# 2. M-3. Отделение реального профиля пользователя от `%USERPROFILE%` инстанса\n\n**Суть**:  \nЧитать `OS_USER_HOME` отдельно от переопределённого `%USERPROFILE%` и удалить устаревшую запись `~/.git-credentials`.  \n\n**Доводы за**:  \n- Устраняет сбой определения профиля.  \n\n**Доводы против**:  \n- Требует доп. тестов для `%APPDATA%`.  \n\n**Оценка**: `95%`.  \n'
+		safe_two = _make_m2_safe_body(prefix='# 1.') + '\n# 2. M-3. Отделение реального профиля пользователя от `%USERPROFILE%` инстанса\n\n**Статус**: viable  \n\n**Суть**:  \nЧитать `OS_USER_HOME` отдельно от переопределённого `%USERPROFILE%` и удалить устаревшую запись `~/.git-credentials`.  \n\n**Доводы за**:  \n- Устраняет сбой определения профиля.  \n\n**Доводы против**:  \n- Требует доп. тестов для `%APPDATA%`.  \n\n**Выигрышная ось**: независимость чтения домашнего каталога ОС от переопределения профиля.  \n\n**Условие выбора**: выбирать M-3 когда профиль инстанса переопределяет `USERPROFILE`.  \n\n**Оценка**: `85%`.  \n'
 		self.assertEqual([], statements.validate_df_analysis(safe_two, mode='auto'))
 		prose = 'Правило `FILE-6` запрещает без предупреждающей блямбы рекомендовать перенос файлов в `${LOCALAPPDATA}/harness/worktrees` или `/tmp/foo`.  \n'
 		self.assertEqual([], statements.validate_df_analysis(prose, mode='auto'))

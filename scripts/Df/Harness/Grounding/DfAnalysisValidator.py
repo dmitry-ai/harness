@@ -1,6 +1,11 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from typing import Any
+# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
+from Df.Harness.Grounding.CandidateAdmissibilitySpecification import CandidateAdmissibilitySpecification
+from Df.Harness.Grounding.CandidateItemParser import CandidateItemParser
 from Df.Harness.Grounding.Doc5ContextDetector import Doc5ContextDetector
+from Df.Harness.Grounding.EpistemicRegimeSpecification import EpistemicRegimeSpecification
 # 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
 from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
@@ -13,15 +18,13 @@ from Df.Harness.lib.grounding_md import dfh_markdown_table_issues, dfh_mask_fenc
 import json
 import re
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
-_AGAINST_RE = re.compile(r'(?i)(?:\u0434\u043e\u0432\u043e\u0434\u044b\s+\u043f\u0440\u043e\u0442\u0438\u0432|\u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442\u044b\s+\u043f\u0440\u043e\u0442\u0438\u0432|(?:^|[\s(*_-])\u043f\u0440\u043e\u0442\u0438\u0432\s*[:\u2014\u2013-]|arguments?\s+against|counterevidence|cons\s*[:\u2014\u2013-])')
 _CMD_RE = re.compile(r'(?i)(?:^|[\s(\[])(?:/df-analysis|\$df-analysis|\[df-analysis\]\(slashCommand;df-analysis\))(?=$|[\s.,;:!?)\]])')
-_FOR_RE = re.compile(r'(?i)(?:\u0434\u043e\u0432\u043e\u0434\u044b\s+\u0437\u0430|\u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442\u044b\s+\u0437\u0430|(?:^|[\s(*_-])\u0437\u0430\s*[:\u2014\u2013-]|arguments?\s+for|evidence\s+for|pros\s*[:\u2014\u2013-])')
+_CODE_CTX_RE = re.compile(r'(?i)(?:\.(?:py|js|ts|jsx|tsx|php|java|go|rs|cpp|c|h|ps1|sh)\b|scripts/|tests/|traceback|assertionerror|exit\s+code|pretooluse|posttooluse|stopchecksgate|pytest|unittest|\b(?:validator|parser|hook|gate|class\s+[A-Z]\w*|def\s+\w+)\b)')
 _JSON_FENCE_RE = re.compile(r'```json[ \t]*\r?\n([\s\S]*?)\r?\n```')
-_LINK_RE = re.compile(r'\[[^\]]+\]\([^)]+\)|https?://\S+|file://\S+')
-_PCT_RE = re.compile(r'\b\d+(?:[.,]\d+)?\s*%')
 _PROB_HEAD_RE = re.compile(r'(?i)(?:\u043f\u0440\u043e\u0431\u043b\u0435\u043c|problem|defect|\u0441\u0431\u043e|\u043e\u0448\u0438\u0431\u043a|bug|failure|\u043c\u0435\u0442\u0430-?\u0434\u0430\u043d\u043d|metadata)')
 _VERBATIM_RE = re.compile(r'```|^\s*>\s*\S|\u00ab[^\u00bb]{4,}\u00bb|"[^"\n]{4,}"|`[^`\n]{3,}`', re.M)
 # 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
+# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
 class DfAnalysisValidator:
 	# @used-by :func:`agent_tools.statements.validate_df_analysis()`
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
@@ -31,6 +34,17 @@ class DfAnalysisValidator:
 	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_02_df_analysis_and_problem_spec_reject_null_issue_with_github_source_project_path()`
 	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_01_verified_clean_null_issue_track_and_nonzero_issue_rejection()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_02_verified_cause_with_inspection_proof_and_armchair_block()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_03_open_uncertainty_unverified_cap_and_excluded_checks()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_04_method_admissibility_decoys_and_user_prohibition_preservation()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_05_single_canonical_fix_convergent_and_small_gof_without_matrix()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_06_dominant_paradigm_orthogonal_set_and_pareto_tradeoff()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_08_russian_labels_orthogonal_remediation_and_458_rejected_duplication()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_09_r2_track_isolation_empty_paradigm_and_non_temp_scale_leakage()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_10_r2_inline_aux_boundaries_multiline_fields_and_expert_score_keys()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_11_r2_null_issue_no_remediation_guard_general_aux_and_non_code_context()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_12_r3_bold_inline_aux_dominant_ask_opts_proposal_slice_and_h4_invariants()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	# @used-by :meth:`test_heading_numbering_gates.HeadingNumberingGatesTests.test_01_df_analysis_validator_and_problem_report_separation()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
@@ -67,6 +81,25 @@ class DfAnalysisValidator:
 			from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
 			r = TriageIssuePolicy.is_fatigued_turn(tc.get('root'), tc.get('turn_state'), turn=tc.get('turn'))
 		return r
+	# @used-by :meth:`DfAnalysisValidator.__check_problem_sections()`
+	# @used-by :meth:`DfAnalysisValidator.__validate_general()`
+	def __check_causes(self, hyps: list[dict[str, Any]], sec_body: str, *, issue_val: Any, allow_clean: bool, context: str, tel: dict[str, Any], check_aux: bool=True) -> tuple[list[str], str]:
+		tc = self.__turn_context if isinstance(self.__turn_context, dict) else {}
+		directives = CandidateItemParser.parse_section_directives(sec_body)
+		aux_errs = CandidateAdmissibilitySpecification.evaluate_aux_sections(sec_body, context=context) if check_aux else []
+		adm_errs = CandidateAdmissibilitySpecification.evaluate_hypotheses(hyps, context=context)
+		reg_errs, reg = EpistemicRegimeSpecification.evaluate_hypotheses(hyps, directives=directives, issue=issue_val, allow_clean=allow_clean, turn=tc.get('turn'), context=context)
+		self.__record_telemetry(tel, hyps=hyps, hyp_regime=reg, adm_count=len(aux_errs) + len(adm_errs))
+		return ([*aux_errs, *adm_errs, *reg_errs], reg)
+	# @used-by :meth:`DfAnalysisValidator.__check_problem_sections()`
+	@staticmethod
+	def __check_desc_and_source(sections: dict[int, tuple[str, str]], *, is_mixed: bool) -> list[str]:
+		errs = [] if is_mixed else [f'DOC-5 / df-analysis: Problem analysis is missing required section ## {num}' for num in range(5) if num not in sections]
+		if 1 in sections and (15 > len(sections[1][1].strip()) or (not _VERBATIM_RE.search(sections[1][1].strip()))):
+			errs.append('DOC-5 / df-analysis: Problem Description section must include verbatim diagnostic messages or quoted output')
+		if (not is_mixed) and 3 in sections and 10 > len(sections[3][1].strip()):
+			errs.append('DOC-5 / df-analysis: Section ## 3 (Source Project Attribution) must identify the owning source project')
+		return errs
 	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
@@ -76,38 +109,24 @@ class DfAnalysisValidator:
 		tc = self.__turn_context if isinstance(self.__turn_context, dict) else {}
 		has_turn = bool(tc.get('turn') or tc.get('turn_state'))
 		return ProblemIssueSpecification(issue_entries, root=tc.get('root'), turn=tc.get('turn'), turn_state=tc.get('turn_state'), requests=self.__requests, schema_mode=schema_mode, native=tc.get('native'), check_completeness=has_turn, blocked_report=bool(tc.get('blocked_report', False)), allow_triage_only=self.__allow_triage_only(), allow_design_draft=self.__allow_design_draft()).validate()
-	# @used-by :meth:`DfAnalysisValidator.__check_item_group()`
-	@staticmethod
-	def __check_item_fields(label: str, body: str, *, require_link: bool, kind: str) -> list[str]:
-		errs: list[str] = []
-		rule = 'DOC-2' if 'hypothesis' == kind else 'DOC-3'
-		if require_link and (not _LINK_RE.search(body)):
-			errs.append(f'{rule} / df-analysis: {kind} "{label}" must include a primary source link')
-		if not _FOR_RE.search(body):
-			errs.append(f'{rule} / df-analysis: {kind} "{label}" must state arguments for')
-		if not _AGAINST_RE.search(body):
-			errs.append(f'{rule} / df-analysis: {kind} "{label}" must state arguments against')
-		if not _PCT_RE.search(body):
-			errs.append(f'{rule} / df-analysis: {kind} "{label}" must state an analyst score in %')
-		return errs
 	# @used-by :meth:`DfAnalysisValidator.__check_problem_sections()`
 	# @used-by :meth:`DfAnalysisValidator.__validate_general()`
-	@classmethod
-	def __check_item_group(cls, items: list[tuple[str, str]], *, require_link: bool, kind: str, context: str) -> list[str]:
-		rule = 'DOC-2' if 'hypothesis' == kind else 'DOC-3'
-		errs: list[str] = []
-		if 2 > len(items):
-			errs.append(f'{rule} / df-analysis: {context} must evaluate at least 2 competing {kind} items (found {len(items)})')
-		for label, body in items:
-			errs.extend(cls.__check_item_fields(label, body, require_link=require_link, kind=kind))
-		return errs
+	def __check_methods(self, mets: list[dict[str, Any]], sol_body: str, *, active_hyp_ids: tuple[str, ...], hyp_clean: bool, has_active_hyps: bool, issue_val: Any, allow_clean: bool, is_code_context: bool, context: str, tel: dict[str, Any], check_aux: bool=True) -> list[str]:
+		tc = self.__turn_context if isinstance(self.__turn_context, dict) else {}
+		directives = CandidateItemParser.parse_section_directives(sol_body)
+		allow_prev = allow_clean and hyp_clean and (not has_active_hyps) and 'no_remediation_required' == directives.get('mode') and (None is issue_val)
+		aux_errs = CandidateAdmissibilitySpecification.evaluate_aux_sections(sol_body, context=context) if check_aux else []
+		adm_errs = CandidateAdmissibilitySpecification.evaluate_methods(mets, context=context, active_hyp_ids=active_hyp_ids, requests=self.__requests, allow_preventive=allow_prev, is_code_context=is_code_context)
+		reg_errs, regs = EpistemicRegimeSpecification.evaluate_methods(mets, directives=directives, issue=issue_val, allow_clean=allow_clean, hyp_clean=hyp_clean, has_active_hyps=has_active_hyps, section_body=sol_body, requests=self.__requests, turn_context=tc, context=context)
+		self.__record_telemetry(tel, mets=mets, met_regimes=regs, adm_count=len(aux_errs) + len(adm_errs))
+		return [*aux_errs, *adm_errs, *reg_errs]
 	# @used-by :meth:`DfAnalysisValidator.__dispatch_mode()`
-	def __check_mixed_blocks(self, blocks: list[dict]) -> list[str]:
+	def __check_mixed_blocks(self, blocks: list[dict], tel: dict[str, Any]) -> list[str]:
 		errs: list[str] = []
 		issue_entries: list[dict] = []
 		for idx, blk in enumerate(blocks, 1):
 			prefix = f'[Problem #{idx}] '
-			sec_errs, meta_obj = self.__check_problem_sections(blk['sections'], is_mixed=True)
+			sec_errs, meta_obj = self.__check_problem_sections(blk['sections'], tel, is_mixed=True)
 			errs.extend((f'{prefix}{err}' for err in sec_errs))
 			if isinstance(meta_obj, dict) and 'Issue' in meta_obj:
 				# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
@@ -116,13 +135,13 @@ class DfAnalysisValidator:
 		errs.extend(self.__check_issue_entries(issue_entries, 'mixed_problem'))
 		return errs
 	# @used-by :meth:`DfAnalysisValidator.__dispatch_mode()`
-	def __check_problem_blocks(self, blocks: list[dict]) -> list[str]:
+	def __check_problem_blocks(self, blocks: list[dict], tel: dict[str, Any]) -> list[str]:
 		errs: list[str] = []
 		issue_entries: list[dict] = []
 		multi = 1 < len(blocks)
 		for idx, blk in enumerate(blocks, 1):
 			prefix = f'[Analysis #{idx}] ' if multi else ''
-			sec_errs, meta_obj = self.__check_problem_sections(blk['sections'], is_mixed=False)
+			sec_errs, meta_obj = self.__check_problem_sections(blk['sections'], tel, is_mixed=False)
 			errs.extend((f'{prefix}{err}' for err in sec_errs))
 			if isinstance(meta_obj, dict) and 'Issue' in meta_obj:
 				# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
@@ -147,40 +166,63 @@ class DfAnalysisValidator:
 		return r
 	# @used-by :meth:`DfAnalysisValidator.__check_mixed_blocks()`
 	# @used-by :meth:`DfAnalysisValidator.__check_problem_blocks()`
-	@classmethod
-	def __check_problem_sections(cls, sections: dict[int, tuple[str, str]], *, is_mixed: bool=False) -> tuple[list[str], dict | None]:
-		errs = [] if is_mixed else [f'DOC-5 / df-analysis: Problem analysis is missing required section ## {num}' for num in range(5) if num not in sections]
-		meta_obj: dict | None = None
-		if 0 in sections:
-			m_errs, meta_obj = cls.__check_problem_metadata(sections[0][1])
-			errs.extend(m_errs)
-		if 1 in sections and (15 > len(sections[1][1].strip()) or (not _VERBATIM_RE.search(sections[1][1].strip()))):
-			errs.append('DOC-5 / df-analysis: Problem Description section must include verbatim diagnostic messages or quoted output')
+	def __check_problem_sections(self, sections: dict[int, tuple[str, str]], tel: dict[str, Any], *, is_mixed: bool=False) -> tuple[list[str], dict | None]:
+		errs = self.__check_desc_and_source(sections, is_mixed=is_mixed)
+		m_errs, meta_obj = self.__check_problem_metadata(sections[0][1]) if 0 in sections else ([], None)
+		errs.extend(m_errs)
+		issue_val = meta_obj.get('Issue') if isinstance(meta_obj, dict) else None
+		hyps = CandidateItemParser.parse_items(dfh_parse_section_items(sections[2][1]), kind='hypothesis') if 2 in sections else []
+		hyp_reg = ''
 		if 2 in sections:
-			errs.extend(cls.__check_item_group(dfh_parse_section_items(sections[2][1]), require_link=True, kind='hypothesis', context='Root Cause Analysis'))
-		if (not is_mixed) and 3 in sections and 10 > len(sections[3][1].strip()):
-			errs.append('DOC-5 / df-analysis: Section ## 3 (Source Project Attribution) must identify the owning source project')
+			c_errs, hyp_reg = self.__check_causes(hyps, sections[2][1], issue_val=issue_val, allow_clean=True, context='Root Cause Analysis', tel=tel)
+			errs.extend(c_errs)
 		if 4 in sections:
-			errs.extend(cls.__check_item_group(dfh_parse_section_items(sections[4][1]), require_link=False, kind='solution method', context='Systemic Solutions'))
+			mets = CandidateItemParser.parse_items(dfh_parse_section_items(sections[4][1]), kind='method')
+			is_code = self.__is_code_context(tuple((sections[k][1] for k in (1, 2, 3, 4) if k in sections)))
+			errs.extend(self.__check_methods(mets, sections[4][1], active_hyp_ids=tuple((h['id'] for h in hyps if h['id'])), hyp_clean='verified_clean' == hyp_reg and (not hyps), has_active_hyps=bool(hyps), issue_val=issue_val, allow_clean=True, is_code_context=is_code, context='Systemic Solutions', tel=tel))
 		return (errs, meta_obj)
-	# @used-by :meth:`DfAnalysisValidator.validate()`
-	def __dispatch_mode(self, eff_mode: str, body: str, roots: list, st_res: dict) -> tuple[list[str], list[dict], list[str]]:
+	# @used-by :meth:`DfAnalysisValidator.validate_with_telemetry()`
+	def __dispatch_mode(self, eff_mode: str, body: str, roots: list, st_res: dict, tel: dict[str, Any]) -> tuple[list[str], list[dict], list[str]]:
 		blocks, method_bodies = (st_res['blocks'], [])
 		if 'mixed_problem' == eff_mode:
 			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 			mx_res = MixedTurnProblemSchema(roots, allow_triage_only=self.__allow_triage_only()).extract()
 			blocks, method_bodies = (mx_res['blocks'], mx_res['method_bodies'])
-			errs = [*mx_res['errors'], *self.__check_mixed_blocks(blocks)]
+			errs = [*mx_res['errors'], *self.__check_mixed_blocks(blocks, tel)]
 		elif 'problem' == eff_mode:
 			method_bodies = st_res['method_bodies']
-			errs = [*st_res['errors'], *self.__check_problem_blocks(blocks)]
+			errs = [*st_res['errors'], *self.__check_problem_blocks(blocks, tel)]
 		elif 'general' == eff_mode:
-			errs = self.__validate_general(body, self.__requests_invoke_df_analysis(self.__requests) or 'general' == self.__mode)
+			errs = self.__validate_general(body, self.__requests_invoke_df_analysis(self.__requests) or 'general' == self.__mode, tel)
 		else:
 			errs = []
 		return (errs, blocks, method_bodies)
+	# @used-by :meth:`DfAnalysisValidator.validate_with_telemetry()`
+	def __finalize_telemetry(self, tel: dict[str, Any], eff_mode: str) -> dict[str, Any]:
+		tc = self.__turn_context if isinstance(self.__turn_context, dict) else {}
+		deleg = (tc.get('turn') or {}).get('delegation') if isinstance(tc.get('turn'), dict) else None
+		insp = int(deleg['primary_inspection_step_count']) if isinstance(deleg, dict) and 'primary_inspection_step_count' in deleg else None
+		return {'admissibility_violation_count': tel['adm_count'], 'hypothesis_count': tel['h_count'], 'hypothesis_regimes': list(tel['h_regimes']), 'method_count': tel['m_count'], 'method_regimes': list(tel['m_regimes']), 'min_hypothesis_score_pct': min(tel['h_scores']) if tel['h_scores'] else None, 'min_method_score_pct': min(tel['m_scores']) if tel['m_scores'] else None, 'mode': eff_mode, 'primary_inspection_step_count': insp}
+	# @used-by :meth:`DfAnalysisValidator.__check_problem_sections()`
+	# @used-by :meth:`DfAnalysisValidator.__validate_general()`
+	@staticmethod
+	def __is_code_context(texts: tuple[str, ...]) -> bool:
+		return any((bool(_CODE_CTX_RE.search(t or '')) for t in texts))
+	# @used-by :meth:`DfAnalysisValidator.__check_causes()`
+	# @used-by :meth:`DfAnalysisValidator.__check_methods()`
+	# @used-by :meth:`DfAnalysisValidator.__validate_general()`
+	@staticmethod
+	def __record_telemetry(tel: dict[str, Any], *, hyps: list[dict[str, Any]]=(), mets: list[dict[str, Any]]=(), hyp_regime: str='', met_regimes: list[str]=(), adm_count: int=0) -> None:
+		tel['adm_count'] += adm_count
+		tel['h_count'] += len(hyps)
+		tel['m_count'] += len(mets)
+		if hyp_regime:
+			tel['h_regimes'].append(hyp_regime)
+		tel['m_regimes'].extend(met_regimes)
+		tel['h_scores'].extend((it['score_pct'] for it in hyps if None is not it['score_pct']))
+		tel['m_scores'].extend((it['score_pct'] for it in mets if None is not it['score_pct']))
 	# @used-by :meth:`DfAnalysisValidator.__dispatch_mode()`
-	# @used-by :meth:`DfAnalysisValidator.validate()`
+	# @used-by :meth:`DfAnalysisValidator.validate_with_telemetry()`
 	@staticmethod
 	def __requests_invoke_df_analysis(requests: list | tuple) -> bool:
 		r = False
@@ -192,16 +234,18 @@ class DfAnalysisValidator:
 				break
 		return r
 	# @used-by :meth:`DfAnalysisValidator.__dispatch_mode()`
-	@classmethod
-	def __validate_general(cls, text: str, explicit_cmd: bool) -> list[str]:
-		hyps, mets = dfh_parse_explicit_items(text)
-		errs: list[str] = []
+	def __validate_general(self, text: str, explicit_cmd: bool, tel: dict[str, Any]) -> list[str]:
+		raw_hyps, raw_mets = dfh_parse_explicit_items(text)
+		hyps = CandidateItemParser.parse_items(raw_hyps, kind='hypothesis')
+		mets = CandidateItemParser.parse_items(raw_mets, kind='method')
+		errs = CandidateAdmissibilitySpecification.evaluate_aux_sections(text, context='General analysis')
+		self.__record_telemetry(tel, adm_count=len(errs))
 		if explicit_cmd and (not hyps) and (not mets):
 			errs.append('DOC-2 / DOC-3 / df-analysis: /df-analysis response must present evaluated hypotheses (H-*) and/or solution methods (M-*)')
 		if hyps:
-			errs.extend(cls.__check_item_group(hyps, require_link=True, kind='hypothesis', context='Hypothesis analysis'))
+			errs.extend(self.__check_causes(hyps, text, issue_val=None, allow_clean=False, context='Hypothesis analysis', tel=tel, check_aux=False)[0])
 		if mets:
-			errs.extend(cls.__check_item_group(mets, require_link=False, kind='solution method', context='Solution method analysis'))
+			errs.extend(self.__check_methods(mets, text, active_hyp_ids=tuple((h['id'] for h in hyps if h['id'])), hyp_clean=False, has_active_hyps=bool(hyps), issue_val=None, allow_clean=False, is_code_context=self.__is_code_context((text,)), context='Solution method analysis', tel=tel, check_aux=False))
 		return errs
 	# @used-by :meth:`DfAnalysisValidator.__check_problem_metadata()`
 	@staticmethod
@@ -223,13 +267,24 @@ class DfAnalysisValidator:
 		return [*dfh_markdown_table_issues(response), *cls(response, requests=requests, mode='auto', turn_context=turn_context).validate()]
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+	# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
 	# @used-by :func:`agent_tools.statements.validate_df_analysis()`
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
-	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.evaluate()`
 	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_06_f1_to_f5_leading_trailing_h1_standalone_cont_schema_doc5_and_same_conv_orphans()`
 	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_02_df_analysis_and_problem_spec_reject_null_issue_with_github_source_project_path()`
 	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_01_verified_clean_null_issue_track_and_nonzero_issue_rejection()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_02_verified_cause_with_inspection_proof_and_armchair_block()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_03_open_uncertainty_unverified_cap_and_excluded_checks()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_04_method_admissibility_decoys_and_user_prohibition_preservation()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_05_single_canonical_fix_convergent_and_small_gof_without_matrix()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_06_dominant_paradigm_orthogonal_set_and_pareto_tradeoff()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_08_russian_labels_orthogonal_remediation_and_458_rejected_duplication()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_09_r2_track_isolation_empty_paradigm_and_non_temp_scale_leakage()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_10_r2_inline_aux_boundaries_multiline_fields_and_expert_score_keys()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_11_r2_null_issue_no_remediation_guard_general_aux_and_non_code_context()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_12_r3_bold_inline_aux_dominant_ask_opts_proposal_slice_and_h4_invariants()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	# @used-by :meth:`test_heading_numbering_gates.HeadingNumberingGatesTests.test_01_df_analysis_validator_and_problem_report_separation()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
@@ -241,14 +296,22 @@ class DfAnalysisValidator:
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02a_mixed_turn_and_builders_enforce_fatigue_and_skip_arch_receipts()`
 	# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_03_adversarial_monorepo_null_issue_readonly_cid_and_triage_conflicts()`
 	def validate(self, *, include_scatter_banner: bool=True, include_heading_numbering: bool=True) -> list[str]:
+		return self.validate_with_telemetry(include_scatter_banner=include_scatter_banner, include_heading_numbering=include_heading_numbering)[0]
+	# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
+	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.evaluate()`
+	# @used-by :meth:`DfAnalysisValidator.validate()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_08_russian_labels_orthogonal_remediation_and_458_rejected_duplication()`
+	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_11_r2_null_issue_no_remediation_guard_general_aux_and_non_code_context()`
+	def validate_with_telemetry(self, *, include_scatter_banner: bool=True, include_heading_numbering: bool=True) -> tuple[list[str], dict[str, Any]]:
 		from agent_tools.metadata import strip_leading_metadata_header
 		body = strip_leading_metadata_header(self.__response or '')
 		roots = HeadingTreeParser(body).parse()
 		st_res = StandaloneProblemSchema(roots).extract()
 		eff_mode = Doc5ContextDetector(body, st_res['blocks'], self.__requests, self.__mode, turn_context=self.__turn_context, prob_head_re=_PROB_HEAD_RE, req_cmd_fn=self.__requests_invoke_df_analysis, explicit_fn=dfh_parse_explicit_items, roots=roots).detect()
-		r, blocks, method_bodies = self.__dispatch_mode(eff_mode, body, roots, st_res)
+		tel: dict[str, Any] = {'adm_count': 0, 'h_count': 0, 'h_regimes': [], 'h_scores': [], 'm_count': 0, 'm_regimes': [], 'm_scores': []}
+		errs, blocks, method_bodies = self.__dispatch_mode(eff_mode, body, roots, st_res, tel)
 		if include_scatter_banner:
-			r.extend(ScatterBannerAuditor(body, blocks=blocks, mode=eff_mode, method_bodies=method_bodies).audit())
+			errs.extend(ScatterBannerAuditor(body, blocks=blocks, mode=eff_mode, method_bodies=method_bodies).audit())
 		if include_heading_numbering:
-			r.extend(HeadingNumberingSpecification(roots).validate())
-		return r
+			errs.extend(HeadingNumberingSpecification(roots).validate())
+		return (errs, self.__finalize_telemetry(tel, eff_mode))
