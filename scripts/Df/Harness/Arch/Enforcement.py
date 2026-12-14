@@ -31,6 +31,7 @@ class Enforcement:
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
+	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
 	# @used-by :meth:`Enforcement.verify_staged()`
 	@staticmethod
 	def __commit_finding_messages(index: dict[str, Any], staged_paths: list[str], conversation_id: str | None, *, repo_root: Path | None=None, use_index: bool=True) -> list[str]:
@@ -38,17 +39,58 @@ class Enforcement:
 		if not blocking:
 			r: list[str] = []
 		else:
+			cids = Enforcement.__resolve_commit_cids(conversation_id, repo_root=repo_root)
 			staged_rels = {rel for rel in (Path(raw).as_posix() for raw in staged_paths or ()) if None is repo_root or (not Enforcement.__is_comment_only_staged(repo_root, rel, use_index))}
 			owners = Enforcement.__index_owners(index)
-			applicable = [f for f in blocking if FindingScopeSpecification.applies_to_commit(f, conversation_id, staged_rels, owners, repo_root=repo_root)]
+			applicable = [f for f in blocking if (any((FindingScopeSpecification.applies_to_commit(f, c, staged_rels, owners, repo_root=repo_root) for c in cids)) if cids else FindingScopeSpecification.applies_to_commit(f, None, staged_rels, owners, repo_root=repo_root))]
 			r = [f"ARCH-AUDIT-GATE: Open arch-auditor finding {f.get('id')} ({f.get('severity')}) blocks commit: {f.get('description')}" for f in applicable]
 		return r
-	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
-	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
+	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+	# @used-by :meth:`Enforcement.__resolve_commit_cids()`
+	@staticmethod
+	def __can_walk_parent_db(plat: str, repo_root: Path | None) -> bool:
+		if None is repo_root or (not RepoOwnerResolver.is_in_tempdir(repo_root)):
+			r = True
+		else:
+			db_keys = {'antigravity': ('ANTIGRAVITY_APP_DATA_DIR',), 'codex': ('CODEX_HOME',), 'opencode': ('OPENCODE_DB_PATH', 'OPENCODE_DATA_DIR', 'OPENCODE_DESKTOP_TEST_ROOT', 'XDG_DATA_HOME')}.get(plat, ())
+			first = next((str(v).strip() for k in db_keys if (v := os.environ.get(k)) and str(v).strip()), '')
+			r = bool(first) and RepoOwnerResolver.is_in_tempdir(Path(first))
+		return r
+	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+	# @used-by :meth:`Enforcement.__commit_finding_messages()`
+	@staticmethod
+	def __resolve_commit_cids(conversation_id: str | None, *, repo_root: Path | None=None) -> tuple[str, ...]:
+		from Df.Harness.Issue.SessionDetector import SessionDetector
+		from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
+		from Df.Harness.lib.runtime_conversations import OPENCODE_SESSION_RE
+		plat, active_cid = SessionDetector(conversation_id=conversation_id).detect()
+		out: list[str] = []
+		if active_cid:
+			out.append(active_cid)
+			if OPENCODE_SESSION_RE.fullmatch(active_cid):
+				plat = 'opencode'
+			elif not plat:
+				plat = 'codex' if os.environ.get('CODEX_HOME') else ('antigravity' if os.environ.get('ANTIGRAVITY_APP_DATA_DIR') else '')
+			if plat and Enforcement.__can_walk_parent_db(plat, repo_root):
+				primary = TurnScopeResolver.resolve_primary_cid(plat, active_cid)
+				if primary and primary.lower() not in {c.lower() for c in out}:
+					out.append(primary.lower())
+		return tuple(out)
+	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	# @used-by :meth:`Enforcement.verify_staged()`
 	@staticmethod
-	def __env_conversation_id() -> str | None:
-		return os.environ.get('ANTIGRAVITY_CONVERSATION_ID') or os.environ.get('CODEX_THREAD_ID') or os.environ.get('OPENCODE_SESSION_ID') or None
+	def __with_overlay_owner_paths(repo: Path, idx_paths: list[Path]) -> list[Path]:
+		r = list(idx_paths)
+		if None is RepoOwnerResolver.resolve_repo_owner(repo, allow_registry_scan=False, standalone_fallback=False):
+			owner = RepoOwnerResolver.resolve_repo_owner(repo, allow_registry_scan=True, standalone_fallback=False)
+			if None is not owner:
+				seen = {str(p).lower() for p in r}
+				for idx in RepoOwnerResolver.index_paths_for_root(owner):
+					if str(idx).lower() not in seen:
+						seen.add(str(idx).lower())
+						r.append(idx)
+		return r
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-05 "Allow cross-conversation code_diff remediation writes in FindingScopeSpecification": https://github.com/dmitry-ai/harness/issues/550
@@ -181,10 +223,12 @@ class Enforcement:
 				entries.append(entry)
 		return (entries, total_sloc, diff_urls)
 	# 2026-12-14 "Implement RepoOwnerResolver for arbitrary-depth repository owner resolution": https://github.com/dmitry-ai/harness/issues/715
-	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__dedupe_index_paths()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__merged_index()`
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	# @used-by :meth:`Enforcement.verify_staged()`
+	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_06_freshness_precedence_and_zero_sqlite_commit_verification()`
+	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_07_dual_repo_design_rejects_unlisted_participant_and_fresh_harness_beats_stale_client()`
 	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
 	@staticmethod
 	def arch_index_paths(repo: Path | None, cwd: Path | None) -> list[Path]:
@@ -256,7 +300,8 @@ class Enforcement:
 		if None is not resolved:
 			repo, target, rel, cwd = resolved
 			# 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
-			idx_paths = Enforcement.arch_index_paths(repo, None) if None is not repo else Enforcement.arch_index_paths(None, cwd)
+			# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+			idx_paths = Enforcement.__with_overlay_owner_paths(repo, Enforcement.arch_index_paths(repo, None)) if None is not repo else Enforcement.arch_index_paths(None, cwd)
 			if Enforcement.is_arch_governed(repo, cwd, payload, idx_paths):
 				old_text, new_text, _, _ = _compute_edited_content(name, args, target)
 				if None is not new_text:
@@ -291,10 +336,12 @@ class Enforcement:
 	@staticmethod
 	def load_merged_index(idx_paths: list[Path]) -> tuple[dict[str, Any], list[Path]]:
 		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+		# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+		from Df.Harness.lib.path_template import dfh_is_linked
 		merged: dict[str, Any] = {'accepted_adr_precedents': {}, 'approved_modules': {}, 'approved_subjects': {}, 'open_findings': [], 'review_owners': {}}
 		roots: list[Path] = []
 		for idx_p in idx_paths:
-			if not idx_p.is_file():
+			if dfh_is_linked(idx_p) or (not idx_p.is_file()):
 				continue
 			try:
 				data = json.loads(idx_p.read_text(encoding='utf-8'))
@@ -314,6 +361,8 @@ class Enforcement:
 	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_01_child_issue_proxy_approves_compliant_commit_and_blocks_undeclared_edges_and_cross_issue_leaks()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_04_comment_only_xref_updates_do_not_trigger_design_proxy_mismatch()`
+	# @used-by :meth:`test_arch_evaluator_cross_repo_and_retire_bound_resolver.ArchEvaluatorCrossRepoAndRetireBoundResolverTests.test_03_enforcement_empty_env_zero_sqlite_source_metadata_and_child_parent_chain()`
+	# @used-by :meth:`test_arch_evaluator_cross_repo_and_retire_bound_resolver.ArchEvaluatorCrossRepoAndRetireBoundResolverTests.test_05b_r1_f3_f4_f5_tempdir_db_isolation_opencode_multi_ide_and_overlay_cold_roundtrip()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_verify_staged_excludes_comment_only_diffs_from_foreign_design_findings()`
@@ -322,25 +371,27 @@ class Enforcement:
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02a_worktree_policy_cap_and_staged_commit_guard()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_01_antigravity_cross_project_worktree_commit_uses_bound_workspace_receipt()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_02_codex_and_opencode_bound_workspace_resolution_and_handoff()`
-	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_04_tempdir_isolation_blocks_host_bound_workspace_leakage()`
+	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_04_tempdir_isolation_blocks_host_cross_root_leakage()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_05_dual_repo_design_proxy_roundtrip_dedup_and_cwd_unwrap()`
-	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_06_freshness_precedence_and_corrupt_codex_db_isolation()`
+	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_06_freshness_precedence_and_zero_sqlite_commit_verification()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_07_dual_repo_design_rejects_unlisted_participant_and_fresh_harness_beats_stale_client()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`
 	def verify_staged(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, strict: bool=False, conversation_id: str | None=None) -> list[str]:
 		repo = Path(repo_root).resolve()
-		idx_paths = Enforcement.arch_index_paths(repo, None)
+		# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+		idx_paths = Enforcement.__with_overlay_owner_paths(repo, Enforcement.arch_index_paths(repo, None))
 		r: list[str] = []
 		if Enforcement.is_arch_governed(repo, None, {}, idx_paths, strict=strict):
 			# 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
 			# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 			# 2026-12-13 "Resolve bound workspace arch-reviews index for cross-project commits": https://github.com/dmitry-ai/harness/issues/706
-			index, roots = RepoReceiptSpecification().load_scoped_index(repo, idx_paths, conversation_id=conversation_id or Enforcement.__env_conversation_id())
+			# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+			index, roots = RepoReceiptSpecification().load_scoped_index(repo, idx_paths)
 			# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
 			# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
-			r.extend(Enforcement.__commit_finding_messages(index, staged_paths, conversation_id or Enforcement.__env_conversation_id(), repo_root=repo, use_index=use_index))
+			r.extend(Enforcement.__commit_finding_messages(index, staged_paths, conversation_id, repo_root=repo, use_index=use_index))
 			entries, total_sloc, diff_urls = Enforcement.__staged_code_entries(repo, staged_paths, use_index)
 			agg_triggered = Enforcement.__AGG_PROD_FILES <= len(entries) or Enforcement.__AGG_SLOC_DELTA <= total_sloc
 			triggered = [e for e in entries if e['trig']['triggered'] or agg_triggered]

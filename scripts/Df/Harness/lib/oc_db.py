@@ -269,7 +269,6 @@ def _oc_match_instance_for_db(db_p: Path, inst_hint: str | None, configured: lis
 	db_res = db_p.resolve()
 	hit = next((iid for iid, p in configured if p == db_res), None)
 	return hit or (str(inst_hint or '').strip() or None)
-# @used-by :meth:`Df.Harness.Arch.BoundWorkspaceResolver.BoundWorkspaceResolver.__opencode_roots()`
 # @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__walk_opencode_parent()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__resolve_opencode_ci_match()`
 # @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.collect_issue_ctx()`

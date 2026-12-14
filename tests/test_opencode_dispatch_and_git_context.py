@@ -123,7 +123,8 @@ class OpenCodeDispatchAndGitContextTests(TemporaryCase):
 		self.assertFalse(AgentContextDetector(env={}, ancestor_names=['pwsh.exe']).detect())
 		clean_env = {'OPENCODE_SESSION_ID': 'ses_EnvOnly99'}
 		with mock.patch.dict('os.environ', clean_env, clear=True):
-			self.assertEqual(Enforcement._Enforcement__env_conversation_id(), 'ses_EnvOnly99')
+			# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+			self.assertIn('ses_envonly99', Enforcement._Enforcement__resolve_commit_cids(None, repo_root=self.root))
 			lease = LandingLease(self.root, leases_dir=self.root / 'leases')
 			self.assertTrue(lease.status()['owner'].startswith('ses_EnvOnly9') if 'owner' in lease.status() else lease.acquire()['owner'].startswith('ses_EnvOnly9'))
 			proj = (self.root / 'proj3').resolve()

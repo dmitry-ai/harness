@@ -9,8 +9,60 @@ from Df.Harness.Arch.SpecValidator import SpecValidator
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class Evaluator:
-	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
-	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+	# @used-by :meth:`Evaluator.__turn_state_touched_paths()`
+	# @used-by :meth:`Evaluator.__turn_touched_paths()`
+	@staticmethod
+	def __append_path_keys(out: list[str], raw: Any) -> None:
+		items = raw.keys() if isinstance(raw, dict) else raw if isinstance(raw, (list, set, tuple)) else ()
+		for it in items:
+			Evaluator.__append_scope_path(out, it)
+	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+	# @used-by :meth:`Evaluator.__append_path_keys()`
+	# @used-by :meth:`Evaluator.__turn_state_touched_paths()`
+	@staticmethod
+	def __append_scope_path(out: list[str], raw: Any) -> None:
+		s = str(raw or '').strip()
+		if s:
+			base = s.rsplit('::wt:', 1)[0].strip() if '::wt:' in s else s
+			if base and base not in out:
+				out.append(base)
+	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+	# @used-by :meth:`Evaluator.__response_receipt_violations()`
+	@staticmethod
+	def __collect_turn_index_paths(root_p: Path, turn: dict[str, Any] | None, turn_state: dict[str, Any] | None) -> list[Path]:
+		from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
+		from Df.Harness.Arch.ReviewStorageRouter import ReviewStorageRouter
+		in_tmp = RepoOwnerResolver.is_in_tempdir(root_p)
+		extra_roots: list[Path] = []
+		for raw_p in Evaluator.__turn_touched_paths(turn, turn_state):
+			owner = Evaluator.__resolve_touched_owner(root_p, raw_p, in_tmp=in_tmp)
+			if None is not owner and owner != root_p and owner not in extra_roots:
+				extra_roots.append(owner)
+		for url in Evaluator.__turn_mutated_issue_urls(root_p, turn, turn_state):
+			try:
+				store = ReviewStorageRouter.resolve_storage_root(root_p, None, kind='design', issue_url=url)
+			except (OSError, ValueError):
+				continue
+			if store != root_p and store not in extra_roots:
+				extra_roots.append(store)
+		return Evaluator.__dedupe_index_paths((root_p, *extra_roots))
+	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+	# @used-by :meth:`Evaluator.__collect_turn_index_paths()`
+	@staticmethod
+	def __dedupe_index_paths(roots: tuple[Path, ...]) -> list[Path]:
+		from Df.Harness.lib.path_template import dfh_is_linked
+		seen: set[str] = set()
+		out: list[Path] = []
+		for rt in roots:
+			for idx_p in Enforcement.arch_index_paths(rt, None):
+				if dfh_is_linked(idx_p):
+					continue
+				key = str(idx_p.resolve()).lower()
+				if key not in seen:
+					seen.add(key)
+					out.append(idx_p)
+		return out
 	# @used-by :meth:`Evaluator.evaluate_response()`
 	@staticmethod
 	def __evaluate_active_response(root: Path | None, ws_root: Path | None, turn: dict[str, Any] | None, turn_state: dict[str, Any] | None, text: str, trig: dict[str, Any], conversation_id: str | None, *, blocked_report: bool=False) -> tuple[list[str], list[str]]:
@@ -22,7 +74,7 @@ class Evaluator:
 			pinv = ParadigmInvariantSpecification.evaluate('design', text, workspace_root=ws_root, strict=False)
 			violations.extend((f'ARCH-1 ({v})' for v in pinv['violations']))
 		if not blocked_report:
-			violations.extend(Evaluator.__response_receipt_violations(root, text, bool(trig['significant']), conversation_id or Evaluator.context_conversation_id(turn, turn_state), skip_llm_receipt=is_ro))
+			violations.extend(Evaluator.__response_receipt_violations(root, text, bool(trig['significant']), conversation_id or Evaluator.context_conversation_id(turn, turn_state), skip_llm_receipt=is_ro, turn=turn, turn_state=turn_state))
 		return (patterns, violations)
 	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
 	# @used-by :meth:`Evaluator.__evaluate_active_response()`
@@ -37,17 +89,36 @@ class Evaluator:
 			if trig.get('regression_escalated') and spec_res.get('idiom_exceptions') and (not patterns):
 				violations.append('ARCH-1 (REGRESSION_IDIOM_BYPASS_FORBIDDEN): Module or sibling cluster has repeat defect regressions; idiom_exception alone is forbidden.')
 		return (patterns, violations)
+	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+	# @used-by :meth:`Evaluator.__collect_turn_index_paths()`
+	@staticmethod
+	def __resolve_touched_owner(root_p: Path, raw_p: str, *, in_tmp: bool) -> Path | None:
+		from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
+		from Df.Harness.lib.path_template import dfh_is_linked
+		r: Path | None = None
+		try:
+			cand = Path(raw_p) if Path(raw_p).is_absolute() else (root_p / raw_p)
+			if (not dfh_is_linked(cand)) and ((not in_tmp) or RepoOwnerResolver.is_in_tempdir(cand)):
+				owner = RepoOwnerResolver.resolve_repo_owner(cand, allow_registry_scan=False, standalone_fallback=False)
+				if None is owner and (not cand.resolve().is_relative_to(root_p)):
+					owner = RepoOwnerResolver.resolve_repo_owner(cand, allow_registry_scan=True, standalone_fallback=False)
+				if None is not owner and ((not in_tmp) or RepoOwnerResolver.is_in_tempdir(owner)):
+					r = owner
+		except (OSError, ValueError):
+			r = None
+		return r
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
 	# @used-by :meth:`Evaluator.__evaluate_active_response()`
 	@staticmethod
-	def __response_receipt_violations(root: Path | None, response: str, significant: bool, conversation_id: str | None, *, skip_llm_receipt: bool=False) -> list[str]:
+	def __response_receipt_violations(root: Path | None, response: str, significant: bool, conversation_id: str | None, *, skip_llm_receipt: bool=False, turn: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None) -> list[str]:
 		r: list[str] = []
 		if None is not root:
 			root_p = Path(root).resolve()
-			idx_paths = Enforcement.arch_index_paths(root_p, None)
+			idx_paths = Evaluator.__collect_turn_index_paths(root_p, turn, turn_state)
 			index, roots = Enforcement.load_merged_index(idx_paths)
 			for item in Enforcement.blocking_findings(index, conversation_id=conversation_id):
 				fid, sev, desc = (item.get('id'), item.get('severity'), item.get('description'))
@@ -58,6 +129,53 @@ class Evaluator:
 				if not ResponseUnitDigestSpecification(response, roots=roots, workspace_root=root_p).is_satisfied_by(index, conversation_id, allow_design_proxy=True):
 					r.append('ARCH-2 (MISSING_ARCH_AUDIT_RECEIPT): Significant architectural response requires an approved arch-auditor receipt matching response_sha256; run arch-prepare --kind response, invoke arch-auditor, and record with arch-record-review.')
 		return r
+	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+	# @used-by :meth:`Evaluator.__collect_turn_index_paths()`
+	@staticmethod
+	def __turn_mutated_issue_urls(root_p: Path, turn: dict[str, Any] | None, turn_state: dict[str, Any] | None) -> list[str]:
+		t_obj = turn if isinstance(turn, dict) else {}
+		ts_obj = turn_state if isinstance(turn_state, dict) else None
+		has_gh = bool((ts_obj or {}).get('github_issues'))
+		has_act = bool(t_obj.get('issue_actions'))
+		out: list[str] = []
+		if has_gh or has_act:
+			from Df.Harness.Issue.CompetingTurnChecker import CompetingTurnChecker
+			from Df.Harness.Issue.TurnAuditor import TurnAuditor
+			ts_cid = str((ts_obj or {}).get('conversation_id') or '').strip()
+			merged = TurnAuditor.collect_turn_issues(t_obj, ts_obj, has_competing_open_turns=CompetingTurnChecker(root_p, ts_cid).has_competing() if has_gh else False)
+			out = [u for u, info in merged.items() if {'create', 'edit'} & {str(a).strip().lower() for a in (info.get('actions') or ())}]
+		return out
+	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+	# @used-by :meth:`Evaluator.__turn_touched_paths()`
+	@staticmethod
+	def __turn_state_touched_paths(out: list[str], turn_state: dict[str, Any]) -> None:
+		lc = turn_state.get('code_lifecycle_check')
+		if isinstance(lc, dict):
+			Evaluator.__append_path_keys(out, lc.get('touched_repos'))
+		ifc = turn_state.get('issue_first_check')
+		if isinstance(ifc, dict) and isinstance(ifc.get('repos'), dict):
+			for entry in ifc['repos'].values():
+				if isinstance(entry, dict):
+					Evaluator.__append_scope_path(out, entry.get('repo_root'))
+		tdd = turn_state.get('tdd_check')
+		if isinstance(tdd, dict):
+			Evaluator.__append_path_keys(out, tdd.get('scopes'))
+	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+	# @used-by :meth:`Evaluator.__collect_turn_index_paths()`
+	@staticmethod
+	def __turn_touched_paths(turn: dict[str, Any] | None, turn_state: dict[str, Any] | None) -> list[str]:
+		out: list[str] = []
+		if isinstance(turn_state, dict):
+			Evaluator.__turn_state_touched_paths(out, turn_state)
+		if isinstance(turn, dict):
+			Evaluator.__append_path_keys(out, turn.get('touched_files'))
+			for ev in (turn.get('issue_first_events') or ()):
+				if isinstance(ev, dict):
+					Evaluator.__append_path_keys(out, (ev.get('repo_root'), ev.get('path')))
+			for ev in (turn.get('tdd_events') or ()):
+				if isinstance(ev, dict):
+					Evaluator.__append_path_keys(out, (ev.get('scope'), ev.get('path'), ev.get('commit_scope'), ev.get('rebase_scope'), ev.get('cwd')))
+		return out
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :func:`agent_tools.arch.evaluator.check_runner_architecture()`
@@ -81,6 +199,9 @@ class Evaluator:
 	# @used-by :func:`agent_tools.arch.evaluator.evaluate_response_architecture()`
 	# @used-by :meth:`Evaluator.check_runner()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_03_response_proxy_approves_completed_work_only_and_never_short_circuits_explicit_prepare()`
+	# @used-by :meth:`test_arch_evaluator_cross_repo_and_retire_bound_resolver.ArchEvaluatorCrossRepoAndRetireBoundResolverTests.test_01_evaluator_unions_touched_repos_and_created_edited_turn_issues()`
+	# @used-by :meth:`test_arch_evaluator_cross_repo_and_retire_bound_resolver.ArchEvaluatorCrossRepoAndRetireBoundResolverTests.test_02_evaluator_tempdir_isolation_symlink_refusal_and_blocked_report_liveness()`
+	# @used-by :meth:`test_arch_evaluator_cross_repo_and_retire_bound_resolver.ArchEvaluatorCrossRepoAndRetireBoundResolverTests.test_05a_r1_f1_f2_real_junction_index_refusal_and_real_producer_schemas()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_resolves_legacy_review_owners_from_raw_index()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_full_lifecycle_through_pretool_commit_and_stop_gate()`

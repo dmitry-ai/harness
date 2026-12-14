@@ -195,6 +195,12 @@ def dfh_infer_harness_anchor(anchor_code: Path) -> tuple[Path, Path, int]:
 # @used-by :func:`Df.Harness.lib.trace_review._arch_target_repo_roots()`
 # @used-by :func:`Df.Harness.lib.trace_review._read_verified_package_repo()`
 # @used-by :func:`Df.Harness.lib.trace_review._validated_target_roots()`
+# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.load_merged_index()`
+# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__dedupe_index_paths()`
+# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__resolve_touched_owner()`
+# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__find_cross_index_file()`
+# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__merge_local_index()`
+# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__read_index()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__extract_artifact_repo()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__find_indexed_entry()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__is_linked_ref()`

@@ -43,6 +43,7 @@ class ReviewStore:
 	# @used-by :func:`agent_tools.arch.review_store.record_arch_review()`
 	# @used-by :func:`test_arch_bounded_delta_convergence._record()`
 	# @used-by :func:`test_arch_epistemic_convergence._record()`
+	# @used-by :func:`test_arch_evaluator_cross_repo_and_retire_bound_resolver._record_verdict()`
 	# @used-by :func:`test_arch_finding_supersession.record()`
 	# @used-by :func:`test_arch_unified_supersession_and_delta_checklist._record()`
 	# @used-by :func:`test_arch_worktree_claims_and_adr_precedents._record_verdict()`
@@ -322,6 +323,11 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_05_code_diff_red_test_unblock_and_rotation_cap()`
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_06_gate_never_locks_writes_enforces_single_flight_and_zero_lite_ask()`
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_07_gate_enforces_compaction_rotation_via_recovery_receipt()`
+	# @used-by :meth:`test_arch_evaluator_cross_repo_and_retire_bound_resolver.ArchEvaluatorCrossRepoAndRetireBoundResolverTests.test_01_evaluator_unions_touched_repos_and_created_edited_turn_issues()`
+	# @used-by :meth:`test_arch_evaluator_cross_repo_and_retire_bound_resolver.ArchEvaluatorCrossRepoAndRetireBoundResolverTests.test_02_evaluator_tempdir_isolation_symlink_refusal_and_blocked_report_liveness()`
+	# @used-by :meth:`test_arch_evaluator_cross_repo_and_retire_bound_resolver.ArchEvaluatorCrossRepoAndRetireBoundResolverTests.test_03_enforcement_empty_env_zero_sqlite_source_metadata_and_child_parent_chain()`
+	# @used-by :meth:`test_arch_evaluator_cross_repo_and_retire_bound_resolver.ArchEvaluatorCrossRepoAndRetireBoundResolverTests.test_05a_r1_f1_f2_real_junction_index_refusal_and_real_producer_schemas()`
+	# @used-by :meth:`test_arch_evaluator_cross_repo_and_retire_bound_resolver.ArchEvaluatorCrossRepoAndRetireBoundResolverTests.test_05b_r1_f3_f4_f5_tempdir_db_isolation_opencode_multi_ide_and_overlay_cold_roundtrip()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_review_store_collect_modules_preserves_dotfile_and_forwards_rejection_covered_rels()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_01_incomplete_design_spec_fails_tier0_without_package_or_index_mutation()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_02_syntax_and_single_class_module_violations_fail_tier0()`
@@ -350,7 +356,7 @@ class ReviewStore:
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_02_codex_and_opencode_bound_workspace_resolution_and_handoff()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_03_pre_tool_use_cwd_cross_repo_scoping_and_isolation()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_05_dual_repo_design_proxy_roundtrip_dedup_and_cwd_unwrap()`
-	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_06_freshness_precedence_and_corrupt_codex_db_isolation()`
+	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_06_freshness_precedence_and_zero_sqlite_commit_verification()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_07_dual_repo_design_rejects_unlisted_participant_and_fresh_harness_beats_stale_client()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_arch_role_allows_downward_target_repo_only_and_blocks_ancestors_and_aa()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
@@ -417,6 +423,7 @@ class ReviewStore:
 	# @used-by :func:`agent_tools.arch.review_store.record_arch_review()`
 	# @used-by :func:`test_arch_bounded_delta_convergence._record()`
 	# @used-by :func:`test_arch_epistemic_convergence._record()`
+	# @used-by :func:`test_arch_evaluator_cross_repo_and_retire_bound_resolver._record_verdict()`
 	# @used-by :func:`test_arch_finding_supersession.record()`
 	# @used-by :func:`test_arch_unified_supersession_and_delta_checklist._record()`
 	# @used-by :func:`test_arch_worktree_claims_and_adr_precedents._record_verdict()`

@@ -201,6 +201,7 @@ class RepoOwnerResolver:
 				if git_f.is_dir():
 					break
 		return r
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__with_overlay_owner_paths()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.arch_index_paths()`
 	@classmethod
 	def index_paths_for_root(cls, root: Path | str) -> list[Path]:
@@ -223,7 +224,10 @@ class RepoOwnerResolver:
 		else:
 			r = (res / '_/\ua616').is_dir() or ((res / '_').is_dir() and ((res / 'code').is_dir() or (res / '_/\ua66e').is_dir()))
 		return r
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__can_walk_parent_db()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.is_arch_governed()`
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__collect_turn_index_paths()`
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__resolve_touched_owner()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__is_temp_compatible()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__registered_discovery_owners()`
 	# @used-by :meth:`RepoOwnerResolver.__fetch_registry_reverse_map()`
@@ -237,7 +241,9 @@ class RepoOwnerResolver:
 			r = False
 		return r
 	# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__with_overlay_owner_paths()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.arch_index_paths()`
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__resolve_touched_owner()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__workspace_related_owners()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.iter_candidate_storage_roots()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.resolve_storage_root()`

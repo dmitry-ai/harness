@@ -11,6 +11,7 @@ _SKIP_TURN_SUFFIXES = AUX_TURN_SUFFIXES
 class CompetingTurnChecker:
 	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_active_turn_state_issues()`
 	# @used-by :func:`agent_tools.issues.turn_scope.has_competing_open_turns()`
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__turn_mutated_issue_urls()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
@@ -33,6 +34,7 @@ class CompetingTurnChecker:
 		return [d for d in cands if d.is_dir()]
 	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_active_turn_state_issues()`
 	# @used-by :func:`agent_tools.issues.turn_scope.has_competing_open_turns()`
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__turn_mutated_issue_urls()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`

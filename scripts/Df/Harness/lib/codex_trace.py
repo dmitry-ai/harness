@@ -88,7 +88,6 @@ def dfh_codex_native_requests(root, conversation_id: str, *, backend=None, insta
 # @used-by :func:`dfh_codex_native_requests()`
 # @used-by :func:`dfh_codex_require_current_binding()`
 # @used-by :func:`dfh_codex_trace()`
-# @used-by :meth:`Df.Harness.Arch.BoundWorkspaceResolver.BoundWorkspaceResolver.__codex_roots()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_codex()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ExecutorMetadataReader.ExecutorMetadataReader.run()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.run()`
@@ -175,7 +174,6 @@ def dfh_extract_codex_target_subagents(raw_args) -> list[str]:
 	return [u for u in dict.fromkeys(candidates) if re.fullmatch(UUID_PATTERN, u)]
 # @used-by :func:`Df.Harness.lib.completion_core._native_companion_dbs()`
 # @used-by :func:`_find_codex_thread_row()`
-# @used-by :meth:`Df.Harness.Arch.BoundWorkspaceResolver.BoundWorkspaceResolver.__codex_roots()`
 # @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__read_codex_rollout_map()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__index_profile_subagents()`
 def dfh_state_db_files(paths_or_home) -> list[Path]:
