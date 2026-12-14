@@ -143,9 +143,9 @@ class ReviewPackageState:
 	# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.check_dispatch_allowed()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
-	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__load_dispatched_target()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.apply_dispatches()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__index_root_for_refs()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__find_indexed_entry()`
+	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_04_epistemic_convergence_gate_cross_root_dispatch_prepare_unindexed_and_linked_repo()`
 	@staticmethod
 	def find_package(index: dict[str, Any], package_ref: str) -> tuple[str, dict[str, Any]] | None:
 		norm_ref = ReviewPackageState.__norm_path(package_ref)
@@ -214,7 +214,7 @@ class ReviewPackageState:
 				entry['review_id'] = review_id
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.check_dispatch_allowed()`
-	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_prepare_cmd()`
+	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_store_prepare()`
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_scope_key_and_pending_dispatched_isolation()`
 	@staticmethod
 	def pending_dispatched(index: dict[str, Any], *, parent_id: str | None, issue_url: str | None, subject_kind: str | None, exclude_pkg_sha: str | None=None) -> list[dict[str, Any]]:

@@ -82,7 +82,6 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__consume_list_or_pos()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__consume_opt()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.parse_prepare_commands()`
-	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__resolve_root_from_refs()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__extract_gh_method()`
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__matcher_candidates()`

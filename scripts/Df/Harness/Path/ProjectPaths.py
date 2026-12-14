@@ -507,6 +507,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__prune_delivered_checkpoint_recovery()`
 	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`
 	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__rollback()`
+	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__resolve_path()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_file_uri()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_relative_cross_repo()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.enclosing_github_repo()`
@@ -567,6 +568,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_audit_gates`
 	# @used-by :mod:`test_arch_auditor_tools`
 	# @used-by :mod:`test_arch_bounded_delta_convergence`
+	# @used-by :mod:`test_arch_cli_and_gate_storage_routing`
 	# @used-by :mod:`test_arch_convergence_contracts`
 	# @used-by :mod:`test_arch_cross_issue_design_isolation`
 	# @used-by :mod:`test_arch_cross_root_modules`

@@ -196,9 +196,15 @@ def dfh_infer_harness_anchor(anchor_code: Path) -> tuple[Path, Path, int]:
 # @used-by :func:`Df.Harness.lib.trace_review._read_verified_package_repo()`
 # @used-by :func:`Df.Harness.lib.trace_review._validated_target_roots()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__extract_artifact_repo()`
+# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__find_indexed_entry()`
+# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__is_linked_ref()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__resolve_unlinked_pkg_path()`
+# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.extract_root_from_package_ref()`
+# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.iter_candidate_storage_roots()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.resolve_target_repo()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__normalize_repo()`
+# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__resolve_path()`
+# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__load_store_index()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__is_unlinked_within()`
 # @used-by :meth:`Df.Harness.Runtime.AddonsProfileAdapter.AddonsProfileAdapter.__read_profiles_file()`
 def dfh_is_linked(path: Path, stop_at: Path | None=None) -> bool:

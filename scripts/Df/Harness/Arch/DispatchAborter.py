@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
+# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
+from Df.Harness.Arch.ReviewStorageRouter import ReviewStorageRouter
 from Df.Harness.Arch.ReviewValidator import ReviewValidator
 # 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 from Df.Harness.Arch.VerdictDecoder import VerdictDecoder
@@ -18,9 +20,6 @@ from Df.Harness.lib.codex_trace import dfh_extract_codex_target_subagents
 from Df.Harness.lib.runtime_context import dfh_platform_settings
 from Df.Harness.lib.trace_common import dfh_open_readonly_sqlite, dfh_parse_tool_args, dfh_read_jsonl_objects
 from Df.Harness.lib.trace_review import dfh_review_trace_defects
-from agent_tools.path_registry import project_paths
-from agent_tools.research import inside
-import hashlib
 import json
 import re
 import sqlite3
@@ -30,6 +29,7 @@ class DispatchAborter:
 	__SURFACE_PLATFORMS = {'antigravity-ui': 'antigravity', 'codex-ui': 'codex', 'opencode-ui': 'opencode'}
 	__UUID_RE = re.compile(r'(?:[a-f0-9-]{36}|ses_[A-Za-z0-9_-]+)')
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
+	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_02a_abort_dispatch_without_and_with_repo_and_opencode_crash()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_05_dispatch_aborter_codex_missing_review_input_duality()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_codex_spoofed_agent_type_on_completed_paths()`
@@ -41,8 +41,11 @@ class DispatchAborter:
 	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_02_dispatch_aborter_crashed_opencode_fallback_guards()`
 	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_04_r2_remediations_deadlock_duality_role_spoof_and_hardening()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_02_review_validator_delta_pinned_audit_and_dispatch_aborter_suboptimal_paradigm()`
-	def __init__(self, root: Path, *, proof_fn: Callable[..., dict[str, Any]] | None=None, assign_fn: Callable[..., bool] | None=None) -> None:
+	def __init__(self, root: Path, *, proof_fn: Callable[..., dict[str, Any]] | None=None, assign_fn: Callable[..., bool] | None=None, repo: Path | None=None) -> None:
 		self.__root = Path(root)
+		self.__session_root = self.__root.resolve()
+		self.__storage_root = self.__session_root
+		self.__repo = repo
 		self.__proof_fn = proof_fn
 		self.__assign_fn = assign_fn
 	# @used-by :meth:`DispatchAborter.__verify_crashed_codex()`
@@ -102,41 +105,28 @@ class DispatchAborter:
 			sk = str(entry.get('scope_key') or ReviewPackageState.scope_key(entry.get('parent_id') or parent_id, entry.get('issue_url'), entry.get('subject_kind')))
 			# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 			index.setdefault('aborted_dispatches', []).append({'package': pkg_rel, 'package_sha256': pkg_sha, 'parent_id': parent_id, 'reviewer_id': reviewer_id, 'reason': reason, 'evidence_mode': evidence_mode, 'scope_key': sk, 'aborted_at': stamp})
-			return ({'aborted': True, 'package': pkg_rel, 'package_sha256': pkg_sha, 'state': ReviewPackageState.ABORTED, 'reviewer_id': reviewer_id, 'reason': reason, 'evidence_mode': evidence_mode, 'scope_key': sk, 'aborted_at': stamp}, True)
-		return ReviewIndexRepository.locked_update(self.__root, _apply)
+			return ({'aborted': True, 'session_root': self.__session_root.as_posix(), 'storage_root': self.__storage_root.as_posix(), 'package': pkg_rel, 'package_sha256': pkg_sha, 'state': ReviewPackageState.ABORTED, 'reviewer_id': reviewer_id, 'reason': reason, 'evidence_mode': evidence_mode, 'scope_key': sk, 'aborted_at': stamp}, True)
+		return ReviewIndexRepository.locked_update(self.__storage_root, _apply)
+	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
 	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
 	def __fetch_proof(self, parent_id: str, reviewer_id: str, *, wait_timeout: float, platform: str | None, instance: str | None) -> dict[str, Any]:
+		s_kw = {'storage_root': self.__storage_root} if self.__storage_root != self.__session_root else {}
 		if None is not self.__proof_fn:
-			r = self.__proof_fn(self.__root, parent_id, reviewer_id, write=False, platform=platform, instance=instance, wait_timeout=wait_timeout, role='ARCH')
+			r = self.__proof_fn(self.__session_root, parent_id, reviewer_id, write=False, platform=platform, instance=instance, wait_timeout=wait_timeout, role='ARCH', **s_kw)
 		else:
 			from agent_tools import metrics
-			r = metrics.native_review_proof(self.__root, parent_id, reviewer_id, write=False, platform=platform, instance=instance, wait_timeout=wait_timeout, role='ARCH')
+			r = metrics.native_review_proof(self.__session_root, parent_id, reviewer_id, write=False, platform=platform, instance=instance, wait_timeout=wait_timeout, role='ARCH', **s_kw)
 		return r
 	# @used-by :meth:`DispatchAborter.__commit_abort()`
 	@staticmethod
 	def __is_reviewer_consumed(index: dict[str, Any], reviewer_id: str) -> bool:
 		rev_low = reviewer_id.lower()
 		return any((isinstance(it, dict) and str(it.get('reviewer_id') or '').strip().lower() == rev_low for slot in ('aborted_dispatches', 'reviews') for it in (index.get(slot) or ())))
+	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
 	# @used-by :meth:`DispatchAborter.abort()`
 	def __load_dispatched_target(self, package_ref: str, parent_id: str) -> tuple[str, str, dict[str, Any]]:
-		index = ReviewIndexRepository.load(self.__root)
-		found = ReviewPackageState.find_package(index, package_ref)
-		if None is found:
-			raise ValueError(f'Architecture review package not found: {package_ref}')
-		pkg_sha, entry = found
-		if ReviewPackageState.DISPATCHED != entry.get('state'):
-			raise ValueError(f"Architecture review package is not DISPATCHED (state={entry.get('state')})")
-		if entry.get('parent_id') and str(entry['parent_id']).strip().lower() != parent_id.lower():
-			raise ValueError('Dispatched architecture review package belongs to a different parent conversation')
-		pkg_rel = str(entry.get('package') or '').strip()
-		pp = project_paths(self.__root, exact_root=True)
-		pkg_path = inside(pp.root, pkg_rel)
-		if not pkg_path.is_file() or not pkg_path.resolve().is_relative_to((ReviewIndexRepository.arch_dir(self.__root) / 'packages').resolve()):
-			raise ValueError(f'Frozen architecture review package not found: {pkg_rel}')
-		raw = pkg_path.read_bytes()
-		if hashlib.sha256(raw).hexdigest() != pkg_sha:
-			raise ValueError(f'Frozen architecture review package digest mismatch: {pkg_rel}')
-		return (pkg_rel, pkg_sha, json.loads(raw.decode('utf-8')))
+		self.__storage_root, self.__session_root, pkg_rel, pkg_sha, pkg = ReviewStorageRouter.locate_dispatched_target(self.__root, package_ref, parent_id, repo=self.__repo)
+		return (pkg_rel, pkg_sha, pkg)
 	# @used-by :meth:`DispatchAborter.__verify_evidence_arch_role()`
 	@staticmethod
 	def __matches_arch_agent(surface: Any, agent_name: str) -> bool:
@@ -265,7 +255,8 @@ class DispatchAborter:
 		prompts = dfh_reviewer_incoming_prompts(rows, parent_id=parent_id, parent_log=dfh_transcript_path(paths['brain_dir'], parent_id), reviewer_id=reviewer_id, agent_name=exp_agent)
 		if not rows or (not any((Path(pkg_rel).name in txt or pkg_sha in txt for txt in prompts))):
 			raise ValueError('Crashed Antigravity reviewer was not assigned this frozen package')
-		if not any(dfh_review_trace_defects(self.__root, prompts, rows, role='ARCH')):
+		# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
+		if not any(dfh_review_trace_defects(self.__session_root, prompts, rows, role='ARCH', storage_root=self.__storage_root)):
 			resps = [row.get('content') for row in rows if isinstance(row, dict) and 'PLANNER_RESPONSE' == row.get('type') and str(row.get('content') or '').strip()]
 			DispatchAborter.__reject_any_valid_verdict(resps, pkg, pkg_rel, pkg_sha)
 	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
@@ -281,10 +272,10 @@ class DispatchAborter:
 		if lifecycle and 'task_started' == lifecycle[-1].get('type'):
 			raise RetryableProofError('Codex arch-auditor is still running; wait before aborting')
 		prompts = DispatchAborter.__codex_plaintext_prompts(p_rows, reviewer_id, inv[2].get('message'))
-		assigned, eff_prompts, has_in = dfh_codex_assigned_package(self.__root, c_rows, prompts, parent_id, reviewer_id, pkg_rel, pkg_sha, role='ARCH')
+		assigned, eff_prompts, has_in = dfh_codex_assigned_package(self.__storage_root, c_rows, prompts, parent_id, reviewer_id, pkg_rel, pkg_sha, role='ARCH')
 		if not assigned:
 			raise ValueError('Crashed Codex reviewer was not assigned this frozen package')
-		if has_in and (not any(dfh_review_trace_defects(self.__root, eff_prompts, c_rows, role='ARCH'))):
+		if has_in and (not any(dfh_review_trace_defects(self.__session_root, eff_prompts, c_rows, role='ARCH', storage_root=self.__storage_root))):
 			done = [ev.get('last_agent_message') for ev in events if 'task_complete' == ev.get('type') and str(ev.get('last_agent_message') or '').strip()]
 			DispatchAborter.__reject_any_valid_verdict(done, pkg, pkg_rel, pkg_sha)
 	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
@@ -300,7 +291,7 @@ class DispatchAborter:
 			self.__verify_crashed_codex(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst)
 		elif 'opencode' == plat_adapter:
 			from Df.Harness.Arch.OpenCodeCrashVerifier import OpenCodeCrashVerifier
-			OpenCodeCrashVerifier.verify_crashed(self.__root, parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst, reject_verdict_fn=DispatchAborter.__reject_any_valid_verdict)
+			OpenCodeCrashVerifier.verify_crashed(self.__session_root, parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst, reject_verdict_fn=DispatchAborter.__reject_any_valid_verdict, storage_root=self.__storage_root)
 		else:
 			raise ValueError(f'Unsupported platform for crashed-reviewer abort fallback: {plat_adapter!r}')
 	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
@@ -335,12 +326,14 @@ class DispatchAborter:
 	def __verify_saved_evidence(self, native_evidence: Path, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str) -> None:
 		from agent_tools import metrics
 		raw_ev = json.loads(Path(native_evidence).read_text(encoding='utf-8'))
-		proof = metrics.verify_native_proof(self.__root, raw_ev, package=Path(pkg_rel).name)
+		s_kw = {'storage_root': self.__storage_root} if self.__storage_root != self.__session_root else {}
+		proof = metrics.verify_native_proof(self.__session_root, raw_ev, package=Path(pkg_rel).name, **s_kw)
 		if str(proof.get('parent_id') or '').strip().lower() != parent_id.lower() or str(proof.get('reviewer_id') or '').strip().lower() != reviewer_id.lower():
 			raise ValueError('Native evidence parent_id/reviewer_id does not match abort request')
 		DispatchAborter.__verify_evidence_arch_role(proof)
 		DispatchAborter.__reject_any_valid_verdict([proof.get('final_response'), *DispatchAborter.__trace_response_texts(proof.get('surface'), proof.get('native_log'), reviewer_id=reviewer_id)], pkg, pkg_rel, pkg_sha)
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
+	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_02a_abort_dispatch_without_and_with_repo_and_opencode_crash()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_05_dispatch_aborter_codex_missing_review_input_duality()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_codex_spoofed_agent_type_on_completed_paths()`

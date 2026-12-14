@@ -196,14 +196,15 @@ class AdrPrecedentStore:
 			existing = precs.get(pkey)
 			if isinstance(existing, Mapping):
 				if existing.get('decision') == clean_dec and existing.get('artifact_key') == artifact_key:
-					res: tuple[dict[str, Any], bool] = ({'valid': True, 'precedent_key': pkey, 'precedent': dict(existing), 'idempotent': True}, False)
+					# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
+					res: tuple[dict[str, Any], bool] = ({'valid': True, 'storage_root': Path(root).resolve().as_posix(), 'precedent_key': pkey, 'precedent': dict(existing), 'idempotent': True}, False)
 				else:
 					raise ValueError(f'Immutable ADR precedent already recorded for {pkey}')
 			else:
 				rec = {'precedent_key': pkey, 'artifact_key': artifact_key, 'issue_url': issue_url or led.get('issue_url'), 'target': norm_path, 'symbol': sym, 'violation_class': vcls, 'decision': clean_dec, 'parent_id': parent_id, 'consent': dict(consent), 'recorded_at': datetime.now(timezone.utc).isoformat()}
 				precs[pkey] = rec
 				conv = ConvergenceLedger.unblock_by_adr_precedent(index, artifact_key, precedent_key=pkey)
-				res = ({'valid': True, 'precedent_key': pkey, 'precedent': rec, 'convergence': conv, 'idempotent': False}, True)
+				res = ({'valid': True, 'storage_root': Path(root).resolve().as_posix(), 'precedent_key': pkey, 'precedent': rec, 'convergence': conv, 'idempotent': False}, True)
 			return res
 		return ReviewIndexRepository.locked_update(root, _apply)
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_adr_precedent()`
@@ -226,6 +227,15 @@ class AdrPrecedentStore:
 				state = json.loads(tpath.read_text(encoding='utf-8')) if tpath.is_file() else None
 				r = (AdrPrecedentStore.verify_user_adr_consent(turn, state if isinstance(state, dict) else None), str(native.get('conversation_id') or ''))
 		return r
+	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
+	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_adr_precedent()`
+	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_01_adr_precedent_consent_in_client_and_persistence_in_storage_root()`
+	@staticmethod
+	def resolve_storage_root(session_root: Path | str, *, artifact_key: str | None=None, repo: Path | str | None=None, issue_url: str | None=None) -> Path:
+		from Df.Harness.Arch.ReviewStorageRouter import ReviewStorageRouter
+		parts = [p.strip().lower() for p in str(artifact_key or '').split('::') if p.strip()]
+		kind = 'response' if parts and 'response' == parts[-1] else 'adr_precedent'
+		return ReviewStorageRouter.resolve_storage_root(session_root, repo, kind=kind, issue_url=issue_url, artifact_key=artifact_key)
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	@staticmethod
 	def scoped_precedents(index: Mapping[str, Any] | None, *, targets: Sequence[str]=(), issue_url: str | None=None) -> list[dict[str, Any]]:

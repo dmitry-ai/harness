@@ -5,7 +5,10 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Git.ShellSegmenter import ShellSegmenter
+# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
+from Df.Harness.lib.path_template import dfh_is_linked
 from agent_tools.shell_audit import normalize_host_path
+import os
 import re
 class ArchPrepareCommandParser:
 	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
@@ -43,8 +46,9 @@ class ArchPrepareCommandParser:
 			else:
 				step = ArchPrepareCommandParser.__consume_list_or_pos(args, pos, tok, rec, cwd)
 			pos += step
+		# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
 		if None is not rec['repo']:
-			rec['repo'] = ArchPrepareCommandParser.__resolve_path(rec['repo'], cwd)
+			rec['repo'] = ArchPrepareCommandParser.__resolve_path(rec['repo'], cwd, preserve_links=True)
 		return rec
 	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 	# @used-by :meth:`ArchPrepareCommandParser.__parse_tokens()`
@@ -63,9 +67,15 @@ class ArchPrepareCommandParser:
 	# @used-by :meth:`ArchPrepareCommandParser.__consume_list_or_pos()`
 	# @used-by :meth:`ArchPrepareCommandParser.__parse_tokens()`
 	@staticmethod
-	def __resolve_path(raw: str, cwd: Path | None) -> Path:
+	def __resolve_path(raw: str, cwd: Path | None, *, preserve_links: bool=False) -> Path:
 		cand = normalize_host_path(raw)
-		return cand.resolve() if cand.is_absolute() else ((cwd / cand).resolve() if None is not cwd else cand.resolve())
+		joined = cand if cand.is_absolute() else ((cwd / cand) if None is not cwd else cand)
+		if preserve_links:
+			abs_p = Path(os.path.abspath(str(joined)))
+			r = abs_p if dfh_is_linked(abs_p) else joined.resolve()
+		else:
+			r = joined.resolve()
+		return r
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_dispatch()`
 	@staticmethod
 	def extract_package_refs(text: str) -> list[str]:
