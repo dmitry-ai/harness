@@ -179,6 +179,7 @@ class AdrPrecedentStore:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_adr_precedent()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
+	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_01_rounds_1_to_5_and_normative_disagreement_stay_converging()`
 	@staticmethod
 	def record_precedent(root: Path, *, artifact_key: str, target: str, symbol: str | None, violation_class: str, decision: str, issue_url: str | None=None, consent: Mapping[str, Any] | None=None, parent_id: str | None=None) -> dict[str, Any]:
 		if not isinstance(consent, Mapping) or True is not consent.get('authorized'):
@@ -193,7 +194,8 @@ class AdrPrecedentStore:
 		# @used-by :meth:`AdrPrecedentStore.record_precedent()`
 		def _apply(index: dict[str, Any]) -> tuple[dict[str, Any], bool]:
 			led = (index.get('convergence_ledgers') or {}).get(artifact_key)
-			if not isinstance(led, Mapping) or (2 > int(led.get('total_rounds') or 0) and ConvergenceLedger.USER_ADR_REQUIRED != led.get('state')):
+			# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
+			if not isinstance(led, Mapping) or (2 > int(led.get('total_rounds') or 0) and 'USER_ADR_REQUIRED' != led.get('state')):
 				raise ValueError(f'ADR precedents may only be recorded after Round 2 on an active ledger: {artifact_key}')
 			precs = index.setdefault('accepted_adr_precedents', {})
 			existing = precs.get(pkey)
@@ -260,6 +262,7 @@ class AdrPrecedentStore:
 	# @used-by :meth:`test_arch_unified_supersession_and_delta_checklist.ArchUnifiedSupersessionAndDeltaChecklistTests.test_03_adr_precedent_consent_accepts_multi_sentence_with_incidental_question_and_rejects_pure_questions()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04a_precedent_keys_and_user_consent_verification()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
+	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_01_rounds_1_to_5_and_normative_disagreement_stay_converging()`
 	@classmethod
 	def verify_user_adr_consent(cls, turn: Mapping[str, Any] | None, turn_state: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		consent: dict[str, Any] | None = None

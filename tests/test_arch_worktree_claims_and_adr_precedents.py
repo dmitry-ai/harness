@@ -209,12 +209,11 @@ class ArchWorktreeClaimsAndAdrPrecedentsTests(unittest.TestCase):
 				AdrPrecedentStore.record_precedent(proj, artifact_key=art_key, target='src/mod.py', symbol='Engine', violation_class='overengineering', decision='User approved Strategy architecture for long-term extensibility.', issue_url=_ISSUE_URL, consent=consent)
 			p2 = ReviewStore.prepare_package(proj, _PARENT_ID, kind='design', spec_text=_strategy_spec('`src/mod.py` (`Engine`)', 'R2.\n'), repo=proj, issue_url=_ISSUE_URL)
 			r2 = _record_verdict(proj, p2['package'], p2['package_sha256'], result='needs_changes', findings=[f_norm], outcome='overengineered', reviewer_id='22222222-2222-4222-8222-222222222223')
-			self.assertEqual(ConvergenceLedger.USER_ADR_REQUIRED, r2['convergence']['state'])
-			self.assertEqual('user_adr_escalation', r2['convergence']['remediation']['action'])
+			# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
+			self.assertEqual(ConvergenceLedger.CONVERGING, r2['convergence']['state'])
 			self.assertIn('adr_escalation_card', r2['convergence']['remediation'])
-			with self.assertRaises(ValueError) as blk_ctx:
-				ReviewStore.prepare_package(proj, _PARENT_ID_2, kind='design', spec_text=_strategy_spec('`src/mod.py` (`Engine`)', 'R3.\n'), repo=proj, issue_url=_ISSUE_URL)
-			self.assertIn('USER_ADR_REQUIRED', str(blk_ctx.exception))
+			p2b = ReviewStore.prepare_package(proj, _PARENT_ID_2, kind='design', spec_text=_strategy_spec('`src/mod.py` (`Engine`)', 'R3.\n'), repo=proj, issue_url=_ISSUE_URL)
+			self.assertTrue(p2b['valid'])
 			rec_adr = AdrPrecedentStore.record_precedent(proj, artifact_key=art_key, target='src/mod.py', symbol='Engine', violation_class='overengineering', decision='User explicitly approved Strategy architecture for long-term extensibility.', issue_url=_ISSUE_URL, consent=consent, parent_id=_PARENT_ID)
 			self.assertEqual('src/mod.py|engine|overengineering', rec_adr['precedent_key'])
 			with self.assertRaises(ValueError):

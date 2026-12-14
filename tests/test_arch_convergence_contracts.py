@@ -63,13 +63,14 @@ class ArchConvergenceContractsTests(unittest.TestCase):
 		self.assertFalse(hasattr(RemediationPolicy, 'has_new_behavioral_test'))
 		self.assertFalse(hasattr(RemediationPolicy, 'test_suite_fingerprint'))
 		key = ConvergenceLedger.artifact_key(_ISSUE_604, 'code_diff', target_repo='C:/repo')
-		for protected in (ConvergenceLedger.USER_ADR_REQUIRED, ConvergenceLedger.HARD_BLOCKED):
-			idx = {'convergence_ledgers': {key: {'state': protected, 'last_parent_id': _CONV_A, 'repeat_streak': 2, 'rotation_epoch': 0, 'remediation': {'state': protected, 'action': 'user_adr_escalation'}}}}
-			ConvergenceLedger.consume_rotation_on_prepare(idx, issue_url=_ISSUE_604, kind='code_diff', parent_id=_CONV_B, target_repo='C:/repo')
-			self.assertEqual(protected, idx['convergence_ledgers'][key]['state'])
-			self.assertEqual(0, idx['convergence_ledgers'][key]['rotation_epoch'])
+		# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
+		for legacy in ('USER_ADR_REQUIRED', 'HARD_BLOCKED'):
+			idx = {'convergence_ledgers': {key: {'state': legacy, 'last_parent_id': _CONV_A, 'repeat_streak': 2, 'rotation_epoch': 0, 'remediation': {'state': legacy, 'action': 'user_adr_escalation'}}}}
 			finding = {'status': 'open', 'severity': 'significant', 'subject_kind': 'code_diff', 'parent_id': _CONV_A, 'issue_url': _ISSUE_604, 'target_repo': 'C:/repo', 'target': 'scripts/a.py'}
-			self.assertTrue(FindingScopeSpecification.applies_to_write(finding, _CONV_B, 'scripts/a.py', True, {}, repo_root='C:/repo', convergence_ledgers=idx['convergence_ledgers']))
+			self.assertFalse(FindingScopeSpecification.applies_to_write(finding, _CONV_B, 'scripts/a.py', True, {}, repo_root='C:/repo', convergence_ledgers=idx['convergence_ledgers']))
+			ConvergenceLedger.consume_rotation_on_prepare(idx, issue_url=_ISSUE_604, kind='code_diff', parent_id=_CONV_B, target_repo='C:/repo')
+			self.assertEqual(ConvergenceLedger.CONVERGING, idx['convergence_ledgers'][key]['state'])
+			self.assertEqual(1, idx['convergence_ledgers'][key]['rotation_epoch'])
 		conv_idx = {'convergence_ledgers': {key: {'state': ConvergenceLedger.CONVERGING, 'last_parent_id': _CONV_A, 'repeat_streak': 2, 'rotation_epoch': 0, 'remediation': {'state': ConvergenceLedger.CONVERGING, 'action': 'add_red_first_test_or_delegate_self'}}}}
 		ConvergenceLedger.consume_rotation_on_prepare(conv_idx, issue_url=_ISSUE_604, kind='code_diff', parent_id=_CONV_B, target_repo='C:/repo', unblock='cached_approval')
 		self.assertEqual(0, conv_idx['convergence_ledgers'][key]['rotation_epoch'])

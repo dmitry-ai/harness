@@ -115,14 +115,17 @@ class Tier0SymbolContractVerifierTests(unittest.TestCase):
 			idx_path = root / '\ua616/data/arch-reviews/index.json'
 			idx = json.loads(idx_path.read_text(encoding='utf-8'))
 			key = ConvergenceLedger.artifact_key(None, 'design', target_repo=code_repo.resolve().as_posix())
-			idx.setdefault('convergence_ledgers', {})[key] = {'state': ConvergenceLedger.HARD_BLOCKED, 'thrash_reasons': ['cyclic_artifact_hash']}
+			# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
+			idx.setdefault('convergence_ledgers', {})[key] = {'state': 'HARD_BLOCKED', 'thrash_reasons': ['cyclic_artifact_hash']}
 			idx_path.write_text(json.dumps(idx), encoding='utf-8')
 			cmd = f'python harness.py arch-prepare "{root.as_posix()}" --parent {_CID} --kind design --spec-file spec.md'
 			parsed = ArchPrepareCommandParser.parse_prepare_commands(cmd, cwd=root)
 			self.assertEqual(1, len(parsed))
+			self.assertIsNone(EpistemicConvergenceGate.check('run_command', {'CommandLine': cmd}, {'cwd': root.as_posix(), 'conversationId': _CID}))
+			ReviewStore.mark_package_dispatched(root, prep['package'], parent_id=_CID)
 			blocked = EpistemicConvergenceGate.check('run_command', {'CommandLine': cmd}, {'cwd': root.as_posix(), 'conversationId': _CID})
 			self.assertIsNotNone(blocked)
-			self.assertIn('HARD_BLOCKED', blocked or '')
+			self.assertIn('DISPATCHED', blocked or '')
 			arch_dir = Path(__file__).resolve().parents[1] / 'scripts/Df/Harness/Arch'
 			for pyf in arch_dir.glob('*.py'):
 				tree = ast.parse(pyf.read_text(encoding='utf-8'))

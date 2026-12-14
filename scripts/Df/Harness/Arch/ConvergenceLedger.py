@@ -20,15 +20,13 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 class ConvergenceLedger:
 	CONVERGING = 'CONVERGING'
 	DELTA_VERIFY = 'DELTA_VERIFY'
-	HARD_BLOCKED = 'HARD_BLOCKED'
-	HARD_MAX_ROUNDS = 3
 	LOW_NOVELTY_RATIO = 0.98
 	MAX_BONUS_ROUNDS = 1
 	MAX_ROUNDS = 2
 	OPEN = 'OPEN'
 	REPEAT_STREAK_LIMIT = 2
-	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
-	USER_ADR_REQUIRED = 'USER_ADR_REQUIRED'
+	# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
+	__LEGACY_RETIRED_STATES = frozenset({'CONTEXT_ROTATION_REQUIRED', 'HARD_BLOCKED', 'USER_ADR_REQUIRED'})
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	@staticmethod
 	def __apply_approved(entry: dict[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str) -> None:
@@ -63,43 +61,37 @@ class ConvergenceLedger:
 				r = None
 		return r
 	# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+	# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
 	# @used-by :meth:`ConvergenceLedger.consume_rotation_on_prepare()`
 	@staticmethod
 	def __can_rotate(entry: Mapping[str, Any], parent_id: str | None, unblock: str | None) -> bool:
 		last_p = str(entry.get('last_parent_id') or '').strip().lower()
 		cur_p = str(parent_id or '').strip().lower()
-		terminal = entry.get('state') in (ConvergenceLedger.HARD_BLOCKED, ConvergenceLedger.USER_ADR_REQUIRED)
-		return 'cached_approval' != unblock and (not terminal) and bool(cur_p) and bool(last_p) and cur_p != last_p and bool(entry.get('remediation'))
+		return 'cached_approval' != unblock and bool(cur_p) and bool(last_p) and cur_p != last_p and bool(entry.get('remediation'))
+	# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
 	# @used-by :meth:`ConvergenceLedger.__apply_needs_changes()`
 	@staticmethod
 	def __commit_needs_changes_state(entry: dict[str, Any], pkg: Mapping[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str, round_idx: int, m: dict[str, Any], dv: dict[str, Any], clean_hashes: dict[str, str]) -> None:
 		entry.update({'total_rounds': round_idx, 'effective_rounds': m['effective_rounds'], 'max_rounds': m['max_rounds'], 'repeat_streak': m['repeat_streak'], 'last_signatures': sorted(m['all_sigs']), 'resolved_signatures': sorted(m['resolved']), 'seen_artifact_hashes': m['seen_hashes'][-32:], 'last_norm_text': m['norm_txt'], 'last_module_hashes': dict(pkg.get('module_hashes') or {}), 'last_review_id': review_id, 'last_parent_id': parent_id, 'thrash_reasons': m['thrash_reasons'], 'updated_at': now_iso})
 		if clean_hashes:
 			entry['clean_module_hashes'] = clean_hashes
-		if ConvergenceLedger.HARD_MAX_ROUNDS + int(entry.get('post_adr_bonus_rounds') or 0) <= round_idx:
-			reasons = list(dict.fromkeys([*m['thrash_reasons'], 'hard_round_cap_exceeded']))
-			entry.update({'state': ConvergenceLedger.HARD_BLOCKED, 'thrash_reasons': reasons, 'rotation_pending': False, 'remediation': {'state': ConvergenceLedger.HARD_BLOCKED, 'action': 'blocked_report', 'message': f'HARD_BLOCKED: reached terminal round cap ({ConvergenceLedger.HARD_MAX_ROUNDS}); stop retrying and prepare a structured --blocked-report.'}})
-		elif m['thrash_reasons']:
+		if not m['thrash_reasons']:
+			entry.update({'state': ConvergenceLedger.DELTA_VERIFY if dv['eligible'] else ConvergenceLedger.CONVERGING, 'remediation': None})
+			if dv['eligible']:
+				entry['base_approved_sha256'] = dv['base_approved_sha256']
+		else:
 			repo_p = Path(pkg['target_repo']) if pkg.get('target_repo') else None
 			decision = RemediationPolicy.decide(entry, kind=str(pkg.get('subject_kind') or 'design'), participant_count=m['participant_count'], audit_clusters=pkg.get('audit_clusters') or (), thrash_reasons=m['thrash_reasons'], repeat_set=m['repeat_set'], regression_set=m['regression_set'], repo=repo_p, normative_findings=m['normative'], round_idx=round_idx)
 			# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 			entry.update({'state': decision['state'], 'remediation': decision, 'rotation_pending': False})
-		else:
-			entry.update({'state': ConvergenceLedger.DELTA_VERIFY if dv['eligible'] else ConvergenceLedger.CONVERGING, 'remediation': None})
-			if dv['eligible']:
-				entry['base_approved_sha256'] = dv['base_approved_sha256']
 	# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+	# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
 	# @used-by :meth:`ConvergenceLedger.check_prepare_allowed()`
 	@staticmethod
-	def __evaluate_entry_prepare(entry: Any, key: str) -> dict[str, Any]:
+	def __evaluate_entry_prepare(entry: Any) -> dict[str, Any]:
 		if not isinstance(entry, Mapping):
 			r: dict[str, Any] = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.OPEN, 'unblock': None}
-		elif ConvergenceLedger.HARD_BLOCKED == entry.get('state'):
-			r = {'allowed': False, 'state': ConvergenceLedger.HARD_BLOCKED, 'reason': f"HARD_BLOCKED on {key}: post-rotation thrashing persisted ({', '.join(entry.get('thrash_reasons') or ())}); prepare a structured --blocked-report."}
-		elif ConvergenceLedger.USER_ADR_REQUIRED == entry.get('state'):
-			r = {'allowed': False, 'state': ConvergenceLedger.USER_ADR_REQUIRED, 'action': 'user_adr_escalation', 'reason': f'USER_ADR_REQUIRED on {key}: post-Round-2 normative architectural disagreement requires user ADR decision via arch-record-adr-precedent.'}
-		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
-		elif 'CONTEXT_ROTATION_REQUIRED' == entry.get('state'):
+		elif entry.get('state') in ConvergenceLedger.__LEGACY_RETIRED_STATES:
 			r = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.CONVERGING, 'unblock': None}
 		else:
 			r = {'allowed': True, 'reason': None, 'state': str(entry.get('state') or ConvergenceLedger.OPEN), 'unblock': None}
@@ -124,7 +116,6 @@ class ConvergenceLedger:
 		return out
 	# @used-by :meth:`ConvergenceLedger.__has_existing_package()`
 	# @used-by :meth:`ConvergenceLedger.__open_artifact_sigs()`
-	# @used-by :meth:`ConvergenceLedger.check_dispatch_allowed()`
 	# @used-by :meth:`ConvergenceLedger.check_prepare_allowed()`
 	# @used-by :meth:`ConvergenceLedger.consume_rotation_on_prepare()`
 	# @used-by :meth:`ConvergenceLedger.delta_context_for_prepare()`
@@ -135,6 +126,8 @@ class ConvergenceLedger:
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
+	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_01_rounds_1_to_5_and_normative_disagreement_stay_converging()`
+	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_02_legacy_retired_lock_states_unblocked_while_single_flight_enforced()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	@staticmethod
@@ -148,11 +141,11 @@ class ConvergenceLedger:
 		else:
 			r = f"no-issue::{norm_repo or 'local'}::{kind}"
 		return r
+	# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.apply_dispatches()`
 	@staticmethod
 	def check_dispatch_allowed(index: Mapping[str, Any], package_refs: tuple[str, ...] | list[str], *, parent_id: str | None=None) -> dict[str, Any]:
 		r: dict[str, Any] = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.OPEN}
-		ledgers = index.get('convergence_ledgers') or {}
 		for ref in package_refs:
 			found = ReviewPackageState.find_package(index, ref)
 			if None is found:
@@ -162,16 +155,11 @@ class ConvergenceLedger:
 			if pending:
 				r = {'allowed': False, 'state': 'DISPATCHED', 'reason': f"An arch-auditor package ({pending[0].get('package')}) is already DISPATCHED in this scope; record its verdict with arch-record-review or abort it with arch-abort-dispatch."}
 				break
-			key = ConvergenceLedger.artifact_key(pkg_entry.get('issue_url'), str(pkg_entry.get('subject_kind') or 'design'), target_repo=pkg_entry.get('target_repo'))
-			led = ledgers.get(key) if isinstance(ledgers, Mapping) else None
-			if isinstance(led, Mapping) and led.get('state') in (ConvergenceLedger.HARD_BLOCKED, ConvergenceLedger.USER_ADR_REQUIRED):
-				st = str(led.get('state'))
-				r = {'allowed': False, 'state': st, 'reason': f'{st} on {key}; stop dispatching arch-auditor until resolved.'}
-				break
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__prepare_convergence_guard()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_ledger_prepare()`
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_04_design_split_and_compaction_guard()`
+	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_02_legacy_retired_lock_states_unblocked_while_single_flight_enforced()`
 	@staticmethod
 	def check_prepare_allowed(index: Mapping[str, Any], *, issue_url: str | None, kind: str, parent_id: str | None=None, target_repo: str | None=None, repo: Path | None=None, participant_count: int=0, cached_approval: bool=False, compaction_count: int=0) -> dict[str, Any]:
 		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
@@ -181,10 +169,11 @@ class ConvergenceLedger:
 			key = ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)
 			ledgers = index.get('convergence_ledgers') or {}
 			entry = ledgers.get(key) if isinstance(ledgers, Mapping) else None
-			r = ConvergenceLedger.__evaluate_entry_prepare(entry, key)
+			r = ConvergenceLedger.__evaluate_entry_prepare(entry)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.register_package_index()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates()`
+	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_02_legacy_retired_lock_states_unblocked_while_single_flight_enforced()`
 	@staticmethod
 	def consume_rotation_on_prepare(index: dict[str, Any], *, issue_url: str | None, kind: str, parent_id: str | None, target_repo: str | None=None, unblock: str | None=None) -> None:
 		ledgers = index.get('convergence_ledgers')

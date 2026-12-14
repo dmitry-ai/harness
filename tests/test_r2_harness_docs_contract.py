@@ -32,11 +32,14 @@ class R2HarnessDocsContractTests(unittest.TestCase):
 			self.assertIn(tok, rule_txt, f'Missing R2 token {tok!r} in rules/12-architecture.md')
 		skill_txt = self.__assert_clean_doc('skills/df-architecture/SKILL.md')
 		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
-		for tok in ('ReadOnlyTurnSpecification', 'design_draft', 'WorktreeAuditPolicy', 'unified_design', 'CANONICAL_RULE_IDS', 'DELTA_CHECKLIST', 'remediation_log', 'advisory_backlog', 'MAX_ROUNDS', 'HARD_MAX_ROUNDS', 'ast_manifest', 'code_size_ops', 'hook_budget_ops', 'arch-verify-factual-claim', 'USER_ADR_REQUIRED', 'arch-record-adr-precedent', 'accepted_adr_precedents', 'arch-abort-dispatch'):
+		# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
+		for tok in ('ReadOnlyTurnSpecification', 'design_draft', 'WorktreeAuditPolicy', 'unified_design', 'CANONICAL_RULE_IDS', 'DELTA_CHECKLIST', 'remediation_log', 'advisory_backlog', 'MAX_ROUNDS', 'ast_manifest', 'code_size_ops', 'hook_budget_ops', 'arch-verify-factual-claim', 'arch-record-adr-precedent', 'accepted_adr_precedents', 'arch-abort-dispatch'):
 			self.assertIn(tok, skill_txt, f'Missing R2 token {tok!r} in skills/df-architecture/SKILL.md')
 		skill_body = re.sub(r'<!--.*?-->', '', skill_txt, flags=re.S)
 		self.assertNotIn('compactions reach', skill_body)
 		self.assertNotIn('TurnCompactionAdapter', skill_body)
+		self.assertNotIn('HARD_MAX_ROUNDS', skill_body)
+		self.assertNotIn('USER_ADR_REQUIRED', skill_body)
 		proto_txt = self.__assert_clean_doc('agents/arch-protocol.md')
 		for tok in ('DELTA_CHECKLIST', 'MAX_ROUNDS', 'advisory_backlog', 'accepted_adr_precedents', 'unified_design', 'ast_manifest'):
 			self.assertIn(tok, proto_txt, f'Missing R2 token {tok!r} in agents/arch-protocol.md')
@@ -59,7 +62,8 @@ class R2HarnessDocsContractTests(unittest.TestCase):
 		from Df.Harness.lib.cli_registry_defs import ARCH_COMMANDS
 		turn_txt = self.__assert_clean_doc('references/turn-completion.md')
 		self.assertNotIn('requires an approved `arch-auditor` receipt matching exact `response_sha256` on significant architectural proposals', turn_txt)
-		for tok in ('design_draft', 'WorktreeAuditPolicy', 'DELTA_CHECKLIST', 'USER_ADR_REQUIRED', 'arch-record-adr-precedent', 'arch-verify-factual-claim', 'arch-abort-dispatch'):
+		# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
+		for tok in ('design_draft', 'WorktreeAuditPolicy', 'DELTA_CHECKLIST', 'arch-record-adr-precedent', 'arch-verify-factual-claim', 'arch-abort-dispatch'):
 			self.assertIn(tok, turn_txt, f'Missing {tok!r} in references/turn-completion.md')
 		readme_txt = self.__assert_clean_doc('scripts/README-agent-tools.md')
 		self.assertIn('--mode triage_only|design_draft', readme_txt)

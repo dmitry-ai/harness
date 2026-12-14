@@ -47,6 +47,7 @@ class ReviewStore:
 	# @used-by :func:`test_arch_finding_supersession.record()`
 	# @used-by :func:`test_arch_unified_supersession_and_delta_checklist._record()`
 	# @used-by :func:`test_arch_worktree_claims_and_adr_precedents._record_verdict()`
+	# @used-by :func:`test_convergence_unlimited_rounds._record()`
 	# @used-by :func:`test_cross_project_worktree_arch_index._record()`
 	# @used-by :func:`test_cross_repo_arch_audit._record()`
 	# @used-by :func:`test_review_package_state._record_verdict()`
@@ -280,6 +281,7 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_reenters_lifecycle()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_refuses_to_discard_valid_needs_changes_verdict()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_02_review_validator_delta_pinned_audit_and_dispatch_aborter_suboptimal_paradigm()`
+	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	@staticmethod
 	def mark_package_dispatched(root: Path, package_ref: str, *, parent_id: str | None=None) -> dict[str, Any]:
 		return ReviewStore.mark_packages_dispatched(root, (package_ref,), parent_id=parent_id)
@@ -358,6 +360,9 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_03_unified_worktree_code_diff_with_spec_runs_full_design_invariants_and_satisfies_proxy()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
+	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_01_rounds_1_to_5_and_normative_disagreement_stay_converging()`
+	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_02_legacy_retired_lock_states_unblocked_while_single_flight_enforced()`
+	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_03_cross_layer_gates_fail_closed_through_round3_and_clear_on_round4()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_01_antigravity_cross_project_worktree_commit_uses_bound_workspace_receipt()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_02_codex_and_opencode_bound_workspace_resolution_and_handoff()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_03_pre_tool_use_cwd_cross_repo_scoping_and_isolation()`
@@ -435,6 +440,7 @@ class ReviewStore:
 	# @used-by :func:`test_arch_finding_supersession.record()`
 	# @used-by :func:`test_arch_unified_supersession_and_delta_checklist._record()`
 	# @used-by :func:`test_arch_worktree_claims_and_adr_precedents._record_verdict()`
+	# @used-by :func:`test_convergence_unlimited_rounds._record()`
 	# @used-by :func:`test_cross_project_worktree_arch_index._record()`
 	# @used-by :func:`test_cross_repo_arch_audit._record()`
 	# @used-by :func:`test_review_package_state._record_verdict()`

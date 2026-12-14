@@ -104,7 +104,8 @@ class ArchBoundedDeltaConvergenceTests(unittest.TestCase):
 		from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
 		from Df.Harness.Arch.ReviewStore import ReviewStore
 		self.assertEqual(2, ConvergenceLedger.MAX_ROUNDS)
-		self.assertEqual(3, ConvergenceLedger.HARD_MAX_ROUNDS)
+		# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
+		self.assertFalse(hasattr(ConvergenceLedger, 'HARD_MAX_ROUNDS'))
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
 			proj, repo = (base / 'proj', base / 'repo')
@@ -121,7 +122,8 @@ class ArchBoundedDeltaConvergenceTests(unittest.TestCase):
 			(repo / 'scripts/a.py').write_text('class A:\n\tv = 3\n', encoding='utf-8')
 			p3 = ReviewStore.prepare_package(proj, _CONV_A, kind='code_diff', spec_text=_spec('r3 cap', ('scripts/a.py',)), repo=repo, files=['scripts/a.py'], issue_url=_ISSUE)
 			r3 = _record(proj, p3, 3, result='needs_changes', grounded=False, findings=[{'id': 'F-3', 'violation_class': 'other', 'severity': 'significant', 'status': 'open', 'target': 'scripts/a.py', 'symbol': 'z', 'rule_id': 'arch-2:data_flow_defect', 'description': 'R3.'}])
-			self.assertEqual(ConvergenceLedger.HARD_BLOCKED, r3['convergence']['state'])
+			# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
+			self.assertEqual(ConvergenceLedger.CONVERGING, r3['convergence']['state'])
 	# @used-by :mod:`unittest`
 	def test_05_cli_remediation_flags_parser_and_protocol(self) -> None:
 		from Df.Harness.Arch.ReviewCli import ReviewCli

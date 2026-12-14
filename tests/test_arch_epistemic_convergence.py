@@ -104,7 +104,8 @@ class EpistemicConvergenceTests(unittest.TestCase):
 			_record(proj, _CONV_A, 2, p2, findings=[{'id': 'B', 'violation_class': 'other', 'severity': 'significant', 'status': 'open', 'target': 'scripts/m01.py', 'symbol': 's2', 'rule_id': 'arch-2:data_flow_defect', 'description': 'B.'}])
 			p3 = ReviewStore.prepare_package(proj, _CONV_A, kind='design', spec_text=_spec(2, 'osc round three gamma regression'), issue_url=_ISSUE_573)
 			r3 = _record(proj, _CONV_A, 3, p3, findings=[{'id': 'A2', 'violation_class': 'other', 'severity': 'significant', 'status': 'open', 'target': 'scripts/m00.py', 'symbol': 's1', 'rule_id': 'arch-2:contract_mismatch', 'description': 'Regressed A.'}])
-			self.assertEqual(ConvergenceLedger.HARD_BLOCKED, r3['convergence']['state'])
+			# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
+			self.assertEqual(ConvergenceLedger.CONVERGING, r3['convergence']['state'])
 			self.assertIn('oscillation_regression', r3['convergence']['thrash_reasons'])
 			proj_late = base / 'proj_late'
 			pl1 = ReviewStore.prepare_package(proj_late, _CONV_A, kind='code_diff', spec_text=_spec(2, 'late-R1'), repo=repo, files=['scripts/m00.py', 'scripts/m01.py'], issue_url=_ISSUE_573)
@@ -170,7 +171,8 @@ class EpistemicConvergenceTests(unittest.TestCase):
 			pc_unblocked = ReviewStore.prepare_package(proj_c, _CONV_A, kind='code_diff', spec_text=_spec(1, 'code r3 with red test'), repo=repo, files=['scripts/m00.py'], issue_url=_ISSUE_573)
 			self.assertTrue(pc_unblocked['valid'])
 			rc3 = _record(proj_c, _CONV_A, 3, pc_unblocked, findings=[{'id': 'C3', 'violation_class': 'other', 'severity': 'significant', 'status': 'open', 'target': 'scripts/m00.py', 'symbol': 'run', 'rule_id': 'other', 'description': 'Still open.'}])
-			self.assertEqual(ConvergenceLedger.HARD_BLOCKED, rc3['convergence']['state'])
+			# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
+			self.assertEqual(ConvergenceLedger.CONVERGING, rc3['convergence']['state'])
 	# @used-by :mod:`unittest`
 	def test_06_gate_never_locks_writes_enforces_single_flight_and_zero_lite_ask(self) -> None:
 		from Df.Harness.Arch.ReviewStore import ReviewStore

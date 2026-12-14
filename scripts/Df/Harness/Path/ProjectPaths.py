@@ -623,6 +623,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_conflict_reservation_adopt`
 	# @used-by :mod:`test_context_and_storage_determinism`
 	# @used-by :mod:`test_contract_invariants`
+	# @used-by :mod:`test_convergence_unlimited_rounds`
 	# @used-by :mod:`test_core_and_harness_codecs`
 	# @used-by :mod:`test_cross_gate_readonly_and_lite_regressions`
 	# @used-by :mod:`test_cross_project_worktree_arch_index`

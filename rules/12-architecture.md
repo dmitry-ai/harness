@@ -8,5 +8,5 @@ Ground architectural decisions, proposals, parent issues, and structural code in
 Specify `Pattern`, `Category`, `Intent`, `Participants`, `Collaboration`, and `Consequences`, or a justified `idiom_exception` for native constructs.  
 ## ARCH-2
 Read-only analytical responses run Tier-0 checks only (`0` LLM audits), filing `design_draft` (or fatigued `triage_only`) parent issues locking code/child edits until implementation.  
-Bounded worktrees (`<= 8` files) run one unified `code_diff`+`design` `arch-auditor` pass (`<= 2` rounds, `DELTA_CHECKLIST`, Tier-0 AST facts, user ADR escalation) via `ARCH-AUDIT-GATE`, `ANSWER_GATES`, `STOP_GATES`, and `pre-commit`.  
+Bounded worktrees (`<= 8` files) run one unified `code_diff`+`design` `arch-auditor` pass (`DELTA_CHECKLIST`, Tier-0 AST facts, optional ADR precedents) via `ARCH-AUDIT-GATE`, `ANSWER_GATES`, `STOP_GATES`, and `pre-commit`.  
 Never bypass `arch-auditor` via pattern-washing or disguised refactors; resolve blocking findings first.  
