@@ -11,6 +11,7 @@
     "TOOLS_ROOT": "C:/tools",
     "SERVER_ROOT": "C:/server",
     "CHROME_PROFILE_DIR": "C:/ChromeU",
+    "CHROME_EXE": "${LOCALAPPDATA}/Google/Chrome/Application/chrome.exe",
     "DF_CLIENTS": "${WORK_ROOT}/clients/",
     "UPWORK_ROOT": "${WORK_ROOT}/upwork/code",
     "UPWORK_DAILY_REL": "proposals/daily",
@@ -132,7 +133,8 @@
       "${PROGRAM_FILES}/poppler/bin"
     ],
     "headless_shell": "${CHROME_HEADLESS_SHELL}",
-    "headless_shell_glob": "${CHROME_HEADLESS_GLOB}"
+    "headless_shell_glob": "${CHROME_HEADLESS_GLOB}",
+    "chrome": "${CHROME_EXE}"
   },
   "harness_stores": {
     "legacy_primary": "${UPWORK_ROOT}/AI/primary/result/.agents",

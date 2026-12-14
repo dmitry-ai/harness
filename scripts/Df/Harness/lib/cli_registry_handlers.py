@@ -31,6 +31,11 @@ def dfh_exec_analysis_check(args: Any) -> dict:
 	val_issues, quality = DfAnalysisValidator(text, mode=args.mode, turn_context={'root': getattr(args, 'project', None)}).validate_with_telemetry()
 	issues = [*dfh_markdown_table_issues(text), *val_issues]
 	return {'valid': not issues, 'mode': args.mode, 'issue_count': len(issues), 'issues': issues, 'analysis_quality': quality}
+# 2026-12-14 "Add sanctioned Chrome unpacked extension installer command": https://github.com/dmitry-ai/harness/issues/746
+# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_01_paths_declares_chrome_exe_and_cli_registers_chrome_install_ext()`
+def dfh_exec_chrome_install_ext(args: Any) -> dict:
+	from Df.Harness.Text.Browser.ChromeExtensionInstaller import ChromeExtensionInstaller
+	return ChromeExtensionInstaller(user_data_dir=getattr(args, 'user_data_dir', None), chrome_exe=getattr(args, 'chrome', None), profiles=getattr(args, 'profile', None), extensions=getattr(args, 'extension', None)).install(check=bool(getattr(args, 'check', False)))
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 def dfh_exec_land_acquire(args: Any) -> dict:
 	from agent_tools.landing_lease import acquire_lease

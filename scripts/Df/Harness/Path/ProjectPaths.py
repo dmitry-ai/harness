@@ -502,6 +502,7 @@ class ProjectPaths:
 	# @used-by :func:`check_pre_invocation._ensure_scripts_on_path()`
 	# @used-by :func:`check_stop_gate._ensure_scripts_on_path()`
 	# @used-by :func:`conftest.configure_test_environment()`
+	# @used-by :func:`test_chrome_extension_installer._start_probe_server()`
 	# @used-by :func:`test_chrome_ua_extension._start_ua_server()`
 	# @used-by :meth:`Df.Core.Codec.FileUriCodec.FileUriCodec.decode_file_uri()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationHtmlResolver.ObservationHtmlResolver.resolve()`
@@ -607,6 +608,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_browser_shortcut_audit`
 	# @used-by :mod:`test_budget_status_scoping`
 	# @used-by :mod:`test_chat_reply_link_issues_m5`
+	# @used-by :mod:`test_chrome_extension_installer`
 	# @used-by :mod:`test_chrome_ua_extension`
 	# @used-by :mod:`test_claim_graph_rehash_derived`
 	# @used-by :mod:`test_clarification_stop_consent`

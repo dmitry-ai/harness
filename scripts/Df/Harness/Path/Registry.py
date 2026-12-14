@@ -133,6 +133,8 @@ class Registry:
 		return (raw_fs_ver, raw_j_ver)
 	# @used-by :func:`Df.Harness.lib.runtime_validate.dfh_expand_path()`
 	# @used-by :func:`test_chrome_ua_extension._df_ext_dir()`
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeExtensionInstaller.ChromeExtensionInstaller.__init__()`
+	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_04_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_path_subsystem_classes()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
 	def expand(self, template: str, extra_variables: dict[str, str] | None=None) -> str:
