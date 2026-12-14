@@ -195,6 +195,7 @@ class ExecutionReceiptRepository:
 			except ValueError:
 				r = None
 		return r
+	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__collect_receipt_issues()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.load_issue_receipts()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.load_tdd_receipts()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_fetcher_and_service_emit_receipts_and_satisfy_issue_first()`
@@ -281,6 +282,7 @@ class ExecutionReceiptRepository:
 				r = cls.record('issue_action', data, target_path=project_root, conversation_id=conversation_id)
 		return r
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__record_land_receipt()`
+	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__resolve_turn_roots()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_turns_dir()`
 	# @used-by :meth:`ExecutionReceiptRepository.has_run_id()`
 	# @used-by :meth:`ExecutionReceiptRepository.query()`

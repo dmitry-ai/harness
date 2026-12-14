@@ -211,8 +211,11 @@ class TriageIssuePolicy:
 			raise ValueError(f'EXEC-5 / {code}: Parent issue {num_s}{repo_s} is marked {mode}; upgrade it with an approved ## Architecture (Software Design Patterns) design before creating child subtasks or writing code.')
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`
+	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_evidence()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__parse_evidence_file()`
+	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__is_blocking_sibling()`
+	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__parent_is_open_and_ready()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__intrinsic_issue_mode()`
 	# @used-by :meth:`TriageIssuePolicy.assert_design_ready()`
 	# @used-by :meth:`TriageIssuePolicy.is_deferred_design_record()`

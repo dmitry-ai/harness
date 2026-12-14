@@ -138,9 +138,10 @@ class EvidenceWorkspace:
 		gh_issues[issue_url] = entry
 	# @used-by :func:`agent_tools.issue_lifecycle.evidence_issue_files()`
 	# @used-by :meth:`Df.Harness.Arch.DesignIssueScopeResolver.DesignIssueScopeResolver.__lookup_parent_num()`
-	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`
+	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_evidence()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_single_url()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__load_evidence_info()`
+	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__evidence_files()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.__find_peer_issue()`
 	# @used-by :meth:`EvidenceWorkspace.evidence_issue_state()`
 	@staticmethod
@@ -206,6 +207,7 @@ class EvidenceWorkspace:
 	# @used-by :func:`agent_tools.github_issue.find_tracked_child_issues()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.verify()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`
+	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__is_blocking_sibling()`
 	# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.__flag_unclosed_parent()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	# @used-by :meth:`test_repo_locator_perf.RepoLocatorPerformanceTests.test_find_tracked_child_issues_passes_code_repo_without_rescanning()`
@@ -334,6 +336,7 @@ class EvidenceWorkspace:
 	def repo_matches_slug(code_repo: Path, repo: str) -> bool:
 		return RepoLocator.repo_matches_slug(code_repo, repo)
 	# @used-by :func:`agent_tools.github_issue._resolve_issue_targets()`
+	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__check_replacement_refs()`
 	# @used-by :meth:`EvidenceWorkspace.find_existing_issue_comments()`
 	# @used-by :meth:`EvidenceWorkspace.find_tracked_child_issues()`
 	# @used-by :meth:`EvidenceWorkspace.load_saved_issue_container_text()`
@@ -358,6 +361,7 @@ class EvidenceWorkspace:
 			_add((store_path('github_evidence_dir'), store_path('data_dir') / 'turns'))
 		return r
 	# @used-by :func:`agent_tools.github_issue._saved_issue_parent_number()`
+	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__saved_parent_number()`
 	# @used-by :meth:`EvidenceWorkspace.__build_issue_record()`
 	def saved_issue_parent_number(self, source_files: list[tuple[Path, bytes]], repo: str, issue_num: int | None, project_root: str | Path | None=None) -> int | None:
 		r = None

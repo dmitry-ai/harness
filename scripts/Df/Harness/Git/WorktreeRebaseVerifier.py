@@ -10,6 +10,7 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__run_optimistic_loop()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_worktree_lock_finder_rebase_and_removal_guard()`
+	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_03_pre_commit_and_worktree_land_block_unparented_multi_issue_turn_commit()`
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool, workers: int | None, no_tests_reason: str | None=None, git_exec_fn=None, polyglot_test_fn=None) -> None:
 		self.__main_repo = main_repo
 		self.__wt_path = wt_path
@@ -36,6 +37,22 @@ class WorktreeRebaseVerifier:
 			else:
 				bad = ', '.join([*(corpus.get('false_positives') or ()), *(corpus.get('false_negatives') or ())][:8]) or str(corpus.get('error') or 'corpus regression')
 				r = self.__fail_land('answer_gate_corpus', f'Answer-gate feature-turn corpus regression: {bad}', test_runs=test_runs, test_result=test_res, plan=plan)
+		return r
+	# 2026-12-14 "Enforce fail-fast parent requirement in Service and Git gates": https://github.com/dmitry-ai/harness/issues/750
+	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
+	def __check_parent_requirement(self) -> str | None:
+		from Df.Harness.Git.RepoGate import RepoGate
+		r: str | None = None
+		if RepoGate(self.__main_repo).is_issue_tracked():
+			log_p = self.__git_exec(self.__wt_path, 'log', '--format=%B', f'{self.__target_branch}..HEAD')
+			if 0 == log_p.returncode and log_p.stdout.strip():
+				from Df.Harness.Issue.ParentRequirementSpecification import ParentRequirementSpecification
+				from Df.Harness.lib.shell import dfh_extract_issue_urls
+				proj_root = project_paths(self.__main_repo).root
+				for url in sorted(dfh_extract_issue_urls(log_p.stdout)):
+					if None is not (err := ParentRequirementSpecification.check_commit_requires_parent(self.__wt_path, proj_root, url)):
+						r = err
+						break
 		return r
 	# @used-by :meth:`WorktreeRebaseVerifier.__check_diff_coverage()`
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
@@ -77,6 +94,7 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__run_optimistic_loop()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_worktree_lock_finder_rebase_and_removal_guard()`
+	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_03_pre_commit_and_worktree_land_block_unparented_multi_issue_turn_commit()`
 	def verify(self) -> tuple[dict | None, int, dict | None, dict | None]:
 		from agent_tools.python_integrity import verify_worktree_python_changes
 		from agent_tools.xref_gate import verify_worktree_xref_changes
@@ -90,5 +108,10 @@ class WorktreeRebaseVerifier:
 				r = (self.__fail_land('python_integrity', '; '.join(py_errs[:5])), 0, None, None)
 			else:
 				xref_errs = verify_worktree_xref_changes(self.__wt_path, self.__target_branch)
-				r = (self.__fail_land('xref_integrity', '; '.join(xref_errs[:5])), 0, None, None) if xref_errs else self.__run_land_checks()
+				if xref_errs:
+					r = (self.__fail_land('xref_integrity', '; '.join(xref_errs[:5])), 0, None, None)
+				else:
+					# 2026-12-14 "Enforce fail-fast parent requirement in Service and Git gates": https://github.com/dmitry-ai/harness/issues/750
+					parent_err = self.__check_parent_requirement()
+					r = (self.__fail_land('parent_required', parent_err), 0, None, None) if None is not parent_err else self.__run_land_checks()
 		return r

@@ -192,6 +192,7 @@ class Linter:
 	# @used-by :meth:`Df.Harness.Issue.IssueFetcher.IssueFetcher.fetch()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__extract_evidence_parent()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__evidence_parent_number()`
+	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__extract_parent_from_evidence()`
 	@staticmethod
 	def extract_parent_number(body: str, repo: str | None=None) -> int | None:
 		clean = Linter.strip_fenced_blocks(body)
@@ -300,6 +301,7 @@ class Linter:
 		except UnicodeDecodeError as exc:
 			raise ValueError(f'File {path} is not valid UTF-8: {exc}') from exc
 		return (path, raw, text)
+	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__check_replacement_refs()`
 	# @used-by :meth:`Linter.body_references_parent()`
 	# @used-by :meth:`Linter.extract_parent_number()`
 	# @used-by :meth:`Linter.extract_unlinked_m_subtasks()`

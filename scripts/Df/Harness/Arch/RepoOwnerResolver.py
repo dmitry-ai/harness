@@ -230,6 +230,7 @@ class RepoOwnerResolver:
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__resolve_touched_owner()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__is_temp_compatible()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__registered_discovery_owners()`
+	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__can_walk_parent_db()`
 	# @used-by :meth:`RepoOwnerResolver.__fetch_registry_reverse_map()`
 	# @used-by :meth:`RepoOwnerResolver.__is_temp_compatible()`
 	# @used-by :meth:`RepoOwnerResolver.__temp_bounded_ancestors()`

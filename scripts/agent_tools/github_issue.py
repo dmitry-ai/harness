@@ -86,6 +86,7 @@ def body_references_parent_issue(body: str, repo: str | None, parent_number: int
 	return _LINTER.body_references_parent(body, repo, parent_number)
 # @used-by :func:`main()`
 # @used-by :meth:`test_cli_common.CliCommonTests.test_declarative_arg_specs_and_routers_parse_expected_flags()`
+# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_01_create_blocks_unparented_replacement_of_child_issue_and_preserves_dirty_gate()`
 # @used-by :meth:`test_issue_conversation_isolation.IssueConversationIsolationTests.test_cli_parser_accepts_optional_conversation_flag()`
 # @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 # @used-by :mod:`agent_tools.github_issue`

@@ -724,6 +724,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_explicit_profile_collectors_and_upwork`
 	# @used-by :mod:`test_external_spec_memento_and_kb_credit`
 	# @used-by :mod:`test_failfast_and_schedule_gate`
+	# @used-by :mod:`test_failfast_parent_requirement_guard`
 	# @used-by :mod:`test_falsifier_and_schedule_subagent_gate_m8`
 	# @used-by :mod:`test_falsifier_default_send_message_and_schedule_m8`
 	# @used-by :mod:`test_finalized_project_contract`

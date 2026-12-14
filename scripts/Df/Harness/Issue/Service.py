@@ -11,7 +11,6 @@ from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Issue.AcceptanceGate import AcceptanceGate
 from Df.Harness.Issue.CloseCommentValidator import CloseCommentValidator
 from Df.Harness.Issue.CommentGrounder import CommentGrounder
-from Df.Harness.Issue.DirtyIssueFirstScanner import DirtyIssueFirstScanner
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.IssueFetcher import IssueFetcher
 from Df.Harness.Issue.IssueLintRunner import IssueLintRunner
@@ -37,6 +36,10 @@ class Service:
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_batch_runner_repo_auditor_and_transfer_runner()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_fetcher_and_service_emit_receipts_and_satisfy_issue_first()`
+	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_01_create_blocks_unparented_replacement_of_child_issue_and_preserves_dirty_gate()`
+	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_02_create_blocks_active_not_planned_slot_overlap_and_admits_root_problem_or_closed_parent()`
+	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_05_r1_f1_f2_f5_github_issues_closed_parent_fence_and_linked_refusal()`
+	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_07_r2_f6_f2_no_local_clone_and_consumable_backed_parent_without_project_root()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03a_triage_locks_issue_first_seeding_child_and_inheritance_while_preserving_fetch()`
@@ -295,6 +298,10 @@ class Service:
 		return r
 	# @used-by :func:`agent_tools.github_issue.cmd_create()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
+	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_01_create_blocks_unparented_replacement_of_child_issue_and_preserves_dirty_gate()`
+	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_02_create_blocks_active_not_planned_slot_overlap_and_admits_root_problem_or_closed_parent()`
+	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_05_r1_f1_f2_f5_github_issues_closed_parent_fence_and_linked_refusal()`
+	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_07_r2_f6_f2_no_local_clone_and_consumable_backed_parent_without_project_root()`
 	def cmd_create(self, args: argparse.Namespace) -> int:
 		repo, consumable = (self.linter.validate_repo(args.repo), [])
 		target_locale, project_root = (getattr(args, 'target_locale', 'en-US') or 'en-US', getattr(args, 'project_root', None))
@@ -305,10 +312,11 @@ class Service:
 		b_path, b_raw, body = self.linter.read_utf8_no_bom_file(args.body_file)
 		consumable.append((b_path, b_raw))
 		eff_parent = parent_num if None is not parent_num else self.linter.extract_parent_number(body, repo)
-		dirty = DirtyIssueFirstScanner(self.workspace, repo, project_root=project_root, source_files=consumable, repo_root=getattr(args, 'repo_root', None)).scan() if None is eff_parent else []
-		if dirty:
-			joined = ', '.join(dirty[:5])
-			self.__dump({'ok': False, 'action': 'create', 'stage': 'pre_flight_issue_first', 'repo': repo, 'dirty_files': dirty, 'error': f'EXEC-5 ISSUE-FIRST-GATE: Refusing to create a parent problem issue in {repo} after local code/test files were already modified ({joined}). State the problem as a parent GitHub issue BEFORE writing tests or code (or create a child subtask linked to an existing open parent with --parent <N>).'})
+		# 2026-12-14 "Enforce fail-fast parent requirement in Service and Git gates": https://github.com/dmitry-ai/harness/issues/750
+		from Df.Harness.Issue.ParentRequirementSpecification import ParentRequirementSpecification
+		err_pay = ParentRequirementSpecification.check_create_preflight(self.workspace, args, repo, title, body, eff_parent, consumable, project_root)
+		if None is not err_pay:
+			self.__dump(err_pay)
 			r = 2
 		else:
 			r = self.__execute_create(args, repo, title, body, eff_parent, consumable, target_locale, project_root)

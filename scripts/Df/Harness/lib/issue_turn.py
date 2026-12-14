@@ -137,6 +137,7 @@ def _scan_temp_children(root: Path, repo: str, num: int) -> bool:
 # @used-by :func:`_active_turn_has_child()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__collect_state_candidates()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__state_created_items()`
+# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__collect_turn_state_issues()`
 def dfh_active_turn_state_issues(turn: dict[str, Any] | None, turn_state: dict[str, Any] | None, *, root: Path | None=None, active_cid: str='') -> list[dict[str, Any]]:
 	r: list[dict[str, Any]] = []
 	if isinstance(turn_state, dict):
