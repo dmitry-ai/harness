@@ -126,8 +126,9 @@ class Enforcement:
 		if 'no_governing_design' == status and None is not repo_root:
 			from Df.Harness.Arch.WorktreeAuditPolicy import WorktreeAuditPolicy
 			if WorktreeAuditPolicy.is_linked_worktree(repo_root):
-				ok, count = WorktreeAuditPolicy.allows_pre_tool_worktree_edit(repo_root, rel)
-				r: str | None = None if ok else f'ARCH-AUDIT-GATE: Worktree single-pass edit budget exceeded ({count}/{WorktreeAuditPolicy.MAX_WORKTREE_PROD_FILES} production files) on "{rel}"; split into bounded child tasks or obtain an approved design arch-auditor receipt.'
+				# 2026-12-14 "Count logical production units in WorktreeAuditPolicy and document Consumer-First": https://github.com/dmitry-ai/harness/issues/732
+				ok, count = WorktreeAuditPolicy.allows_pre_tool_worktree_edit(repo_root, rel, new_text=new_text)
+				r: str | None = None if ok else f'ARCH-AUDIT-GATE: Worktree single-pass edit budget exceeded ({count}/{WorktreeAuditPolicy.MAX_WORKTREE_PROD_FILES} logical production units) on "{rel}"; split into bounded child tasks following Consumer-First (Expand -> Contract): land backward-compatible consumers with default parameters before switching producers, or obtain an approved design arch-auditor receipt.'
 			else:
 				r = err
 		else:
@@ -293,6 +294,7 @@ class Enforcement:
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
+	# @used-by :meth:`test_worktree_logical_budget.WorktreeLogicalBudgetTests.test_03_enforcement_passes_proposed_new_text_and_cites_consumer_first()`
 	@staticmethod
 	def evaluate_pre_tool_use(name: str, args: dict, payload: dict) -> str | None:
 		r: str | None = None

@@ -161,6 +161,7 @@ def _unique_fn_map(pairs: list[tuple[str, ast.AST]], effective_lines: set[int]) 
 # @used-by :func:`dfh_check_python_budget()`
 # @used-by :func:`dfh_is_legacy_oversized_baseline()`
 # @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.__verify_sloc()`
+# @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.__is_thin_reexport()`
 # @used-by :meth:`Df.Harness.Gate.CodeSizeAnalyzer.CodeSizeAnalyzer.analyze()`
 # @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_01_stdlib_layers_code_size_ops_and_hook_budget_ops_parity()`
 def dfh_analyze_python_source(source: str) -> dict[str, Any]:
