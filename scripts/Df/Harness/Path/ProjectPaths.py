@@ -725,6 +725,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_harness_xref_compliance`
 	# @used-by :mod:`test_heading_numbering_gates`
 	# @used-by :mod:`test_heading_numbering`
+	# @used-by :mod:`test_headless_user_agent`
 	# @used-by :mod:`test_hook_consolidation_and_scratch_fastpath`
 	# @used-by :mod:`test_hook_lazy_imports`
 	# @used-by :mod:`test_hook_payload_contracts`

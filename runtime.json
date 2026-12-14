@@ -206,7 +206,8 @@
       "primary_session_id": "chrome-default",
       "headless_shell": {
         "executable": "${CHROME_HEADLESS_SHELL}",
-        "fallback_glob": "${CHROME_HEADLESS_GLOB}"
+        "fallback_glob": "${CHROME_HEADLESS_GLOB}",
+        "user_agent_suffix": "(Dmitrii Fediuk)"
       },
       "sessions": {
         "chrome-default": {

@@ -8,6 +8,7 @@ from urllib.parse import urldefrag, urlsplit
 from Df.Harness.Text.Browser.CdpSession import CdpSession
 from Df.Harness.Text.Browser.DomPoller import DomPoller
 from Df.Harness.Text.Browser.HeadlessShell import HeadlessShell
+from Df.Harness.Text.Browser.UserAgentProfile import UserAgentProfile
 from Df.Harness.lib.browser import dfh_save_cdp_identity
 from agent_tools.runtime import settings
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
@@ -16,6 +17,8 @@ class HeadlessDomCollector:
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_headless_shell_and_headless_dom_collector()`
+	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_04_headless_dom_collector_applies_cdp_override_before_navigation()`
+	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_05_live_headless_shell_emits_modern_ua_sec_ch_ua_and_js_identity()`
 	def __init__(self, root, url, *, timeout=15, config=None, headless_shell=None):
 		self.__root = root
 		self.__url = url
@@ -28,13 +31,16 @@ class HeadlessDomCollector:
 			ctx_id, target_id = (None, None)
 			try:
 				ctx_id = self.__create_context(mux)
-				create_params = {'url': self.__url, 'background': True, **({'browserContextId': ctx_id} if ctx_id else {})}
+				# 2026-12-14 "Adapt chrome-headless-shell to Stable 159 with User-Agent and Client Hints override": https://github.com/dmitry-ai/harness/issues/729
+				create_params = {'url': 'about:blank', 'background': True, **({'browserContextId': ctx_id} if ctx_id else {})}
 				created = mux.send('Target.createTarget', create_params)
 				target_id = created.get('targetId') if isinstance(created, dict) else None
 				if not isinstance(target_id, str) or not target_id:
 					raise RuntimeError('chrome-headless-shell did not return a targetId')
 				page_sid = mux.attach_target(target_id)
 				try:
+					mux.send('Emulation.setUserAgentOverride', UserAgentProfile.for_shell(shell, cfg).cdp_override_params(), session_id=page_sid)
+					mux.send('Page.navigate', {'url': self.__url}, session_id=page_sid)
 					data = DomPoller(mux, page_sid, self.__timeout).poll()
 				finally:
 					mux.detach_target(page_sid)
@@ -76,6 +82,8 @@ class HeadlessDomCollector:
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_headless_shell_and_headless_dom_collector()`
+	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_04_headless_dom_collector_applies_cdp_override_before_navigation()`
+	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_05_live_headless_shell_emits_modern_ua_sec_ch_ua_and_js_identity()`
 	def collect(self) -> dict:
 		if None is self.__root or not str(self.__root).strip():
 			raise ValueError('An explicit project root is required')

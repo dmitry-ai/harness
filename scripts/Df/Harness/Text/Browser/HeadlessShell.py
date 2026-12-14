@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import time
+from Df.Harness.Text.Browser.UserAgentProfile import UserAgentProfile
 from Df.Harness.lib.browser import NO_WINDOW, dfh_checked_ws, dfh_http_json, dfh_read_active_port_file, dfh_resolve_headless_shell
 from agent_tools.runtime import settings
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
@@ -12,6 +13,7 @@ class HeadlessShell:
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__run_browser_url()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__shell_ctx()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_cdp_session_headless_shell_and_dom_poller()`
+	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_03_headless_shell_and_mcp_args_propagate_user_agent_flag()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
 	def __init__(self, config=None, *, executable=None):
 		self.config = settings() if None is config else config
@@ -25,19 +27,23 @@ class HeadlessShell:
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__run_browser_url()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__shell_ctx()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_cdp_session_headless_shell_and_dom_poller()`
+	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_03_headless_shell_and_mcp_args_propagate_user_agent_flag()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
 	def __enter__(self):
 		if not self.executable.is_file():
 			raise FileNotFoundError(f'Configured chrome-headless-shell executable does not exist: {self.executable}')
 		self.__temp_dir = tempfile.TemporaryDirectory(prefix='harness-chs-')
 		udd = Path(self.__temp_dir.name)
-		argv = [str(self.executable), '--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-sync', '--remote-debugging-port=0', f'--user-data-dir={udd}']
+		# 2026-12-14 "Adapt chrome-headless-shell to Stable 159 with User-Agent and Client Hints override": https://github.com/dmitry-ai/harness/issues/729
+		ua_flag = UserAgentProfile.from_executable(self.executable, suffix=UserAgentProfile.config_suffix(self.config)).cli_flag()
+		argv = [str(self.executable), '--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-sync', '--remote-debugging-port=0', f'--user-data-dir={udd}', ua_flag]
 		self.__proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
 		port = self.__wait_active_port(udd / 'DevToolsActivePort')
 		self.endpoint = f'http://127.0.0.1:{port}'
 		self.__wait_version()
 		return self
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__shell_ctx()`
+	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_03_headless_shell_and_mcp_args_propagate_user_agent_flag()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
 	def __exit__(self, exc_type, exc, tb):
 		self.close()

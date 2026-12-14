@@ -99,6 +99,7 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__probe_sentinel_page()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__run_captured_session()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_cdp_session_headless_shell_and_dom_poller()`
+	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_04_headless_dom_collector_applies_cdp_override_before_navigation()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
 	def attach_target(self, target_id, *, fallback_ws=None):
 		res = self.send('Target.attachToTarget', {'targetId': target_id, 'flatten': True})
@@ -169,6 +170,7 @@ class CdpSession:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_cdp_dom_collector_and_cdp_session_pipe_lifecycle()`
 	# @used-by :meth:`test_dom_poller_settle.DomPollerSettleTests.__poll()`
 	# @used-by :meth:`test_dom_poller_settle.DomPollerSettleTests.test_05_settle_requires_complete_not_interactive_and_ignores_html_churn()`
+	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_04_headless_dom_collector_applies_cdp_override_before_navigation()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
 	def send(self, method, params=None, *, session_id=None, timeout_ms=12000):
 		params = deepcopy(params or {})

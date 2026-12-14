@@ -67,7 +67,7 @@
     "GIT_EXE": "${TOOLS_ROOT}/git/cmd/git.exe",
     "PWSH_EXE": "${LOCALAPPDATA}/Microsoft/WindowsApps/pwsh.exe",
     "CHROME_HEADLESS_ROOT": "${TOOLS_ROOT}/chrome-headless-shell",
-    "CHROME_HEADLESS_VERSION": "139.0.7258.155",
+    "CHROME_HEADLESS_VERSION": "159.0.8154.59",
     "CHROME_HEADLESS_SHELL": "${CHROME_HEADLESS_ROOT}/${CHROME_HEADLESS_VERSION}/chrome-headless-shell.exe",
     "CHROME_HEADLESS_GLOB": "${CHROME_HEADLESS_ROOT}/*/chrome-headless-shell.exe",
     "POPPLER_BIN": "${TOOLS_ROOT}/poppler/Library/bin",

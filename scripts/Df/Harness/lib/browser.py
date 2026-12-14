@@ -149,11 +149,16 @@ def dfh_endpoint_with_meta(session):
 	if parsed.scheme not in ('http', 'https') or parsed.hostname not in _LOCAL_HOSTS or parsed.username or parsed.password or parsed.query or parsed.fragment or (parsed.path not in ('', '/')):
 		raise ValueError('A configured loopback CDP endpoint is required')
 	return (endpoint.rstrip('/'), ws_path, used_active_port)
+# 2026-12-14 "Adapt chrome-headless-shell to Stable 159 with User-Agent and Client Hints override": https://github.com/dmitry-ai/harness/issues/729
 # @used-by :func:`Df.Harness.lib.native_ag_plan._rewrite_mcp_chrome_servers()`
 # @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
+# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_03_headless_shell_and_mcp_args_propagate_user_agent_flag()`
 def dfh_headless_mcp_args(config=None):
-	exe = dfh_resolve_headless_shell(config)
-	return ['--headless', '--isolated', f'--executablePath={exe.as_posix()}']
+	from Df.Harness.Text.Browser.UserAgentProfile import UserAgentProfile
+	cfg = settings() if None is config else config
+	exe = dfh_resolve_headless_shell(cfg)
+	mcp_ua = UserAgentProfile.from_executable(exe, suffix=UserAgentProfile.config_suffix(cfg)).mcp_flag()
+	return ['--headless', '--isolated', f'--executablePath={exe.as_posix()}', mcp_ua]
 # @used-by :func:`dfh_resolve_headless_shell()`
 def dfh_headless_shell_candidates(cfg):
 	hs_cfg = cfg.get('text', {}).get('browser', {}).get('headless_shell') or {}

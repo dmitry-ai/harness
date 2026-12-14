@@ -223,6 +223,7 @@ def role_settings(platform, role, seen=()):
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_sanctioned_addon_roots_and_cdp_bypass_gate()`
 def sanctioned_addon_code_roots(config=None):
 	return dfh_cached_addon_roots(config, sys.modules[__name__], _expand_path)
+# @used-by :func:`Df.Harness.lib.browser.dfh_headless_mcp_args()`
 # @used-by :func:`Df.Harness.lib.browser.dfh_resolve_cdp_port()`
 # @used-by :func:`Df.Harness.lib.browser.dfh_resolve_headless_shell()`
 # @used-by :func:`Df.Harness.lib.text_core.dfh_default_shell()`
@@ -332,6 +333,7 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :meth:`test_cleanup_lifecycle.CleanupLifecycleTests.setUp()`
 # @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests._build_fixture()`
 # @used-by :meth:`test_git_ignore.GlobalGitIgnoreTests._make_primary()`
+# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_05_live_headless_shell_emits_modern_ua_sec_ch_ua_and_js_identity()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.setUp()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_live_runtime_declares_environments_instances_enabled_states_and_system_paths()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_runtime_validation_rejects_invalid_instances_and_dual_homes()`
