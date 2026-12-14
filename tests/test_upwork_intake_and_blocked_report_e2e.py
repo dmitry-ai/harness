@@ -57,8 +57,8 @@ def _assert_all_kb_dual_mode_doc4(case: unittest.TestCase, project: Path) -> Non
 		if md_path.is_file():
 			txt = md_path.read_text(encoding='utf-8')
 			case.assertEqual([], dfh_scan_doc4_sentence_issues(txt, mode='workflow'), f'{name}: DOC-4 workflow issues')
-			if 'Intake.md' == name:
-				case.assertEqual([], dfh_scan_doc4_sentence_issues(txt, mode='hook'), f'{name}: DOC-4 hook issues')
+			# 2026-12-14 "Add CommonMark hard breaks in ProgressPublisher and Renderer for DOC-4 hook parity": https://github.com/dmitry-ai/harness/issues/743
+			case.assertEqual([], dfh_scan_doc4_sentence_issues(txt, mode='hook'), f'{name}: DOC-4 hook issues')
 # @used-by :meth:`UpworkIntakeAndBlockedReportE2ETests.test_01_full_e2e_real_incoming_capture_intake_doc4_questions_and_finalize()`
 def _complete_research_question(project: Path, qid: str, owner: str) -> str:
 	out_rel = '\ua616/KB/Evidence/q-e2e-1.json'
@@ -220,5 +220,32 @@ class UpworkIntakeAndBlockedReportE2ETests(unittest.TestCase):
 			ev_good = Evaluator().evaluate_response(proj, {}, arch_bad + '- **Pattern:** Strategy  \n- **Category:** Behavioral  \n', blocked_report=True, conversation_id='cid-b')
 			self.assertTrue(ev_good['verified'], ev_good)
 			self.assertFalse(ev_good['significant'], ev_good)
+	# 2026-12-14 "Add CommonMark hard breaks in ProgressPublisher and Renderer for DOC-4 hook parity": https://github.com/dmitry-ai/harness/issues/743
+	# @used-by :mod:`unittest`
+	def test_05_progress_publisher_and_renderer_pass_doc4_hook_mode_across_all_blocks(self) -> None:
+		from Df.Harness.Analysis.Renderer import Renderer
+		from Df.Harness.Workflow.ProgressPublisher import ProgressPublisher
+		from Df.Harness.Workflow.StageStatusEvaluator import STAGES
+		with tempfile.TemporaryDirectory() as tmp:
+			proj = Path(tmp).resolve()
+			pp = project_paths(proj, exact_root=True)
+			(pp.kb_dir / 'Evidence').mkdir(parents=True, exist_ok=True)
+			pp.data_dir.mkdir(parents=True, exist_ok=True)
+			pp.continuation_md.write_text('# Continuation\n\nResume stage.\n', encoding='utf-8')
+			(pp.kb_dir / 'Evidence/res.json').write_text('{}\n', encoding='utf-8')
+			st = {'job_id': 'job-743', 'questions': {'Q-1': {'id': 'Q-1', 'question': 'Verify headers', 'status': 'done', 'owner': 'af-1', 'done_when': 'Headers captured', 'gap': 'Admin private', 'results': {'\ua616/KB/Evidence/res.json': {}}}}}
+			ProgressPublisher(proj, st, statuses={s: 'done' for s in STAGES}).publish()
+			prog_txt = (pp.kb_dir / 'Progress.md').read_text(encoding='utf-8')
+			self.assertEqual([], dfh_scan_doc4_sentence_issues(prog_txt, mode='workflow'), prog_txt)
+			self.assertEqual([], dfh_scan_doc4_sentence_issues(prog_txt, mode='hook'), prog_txt)
+			ev_ref = {'id': 'E-1', 'quote': 'Exact response', 'source': 'https://example.com/#sec', 'locator': {'type': 'html', 'value': 'body'}, 'source_sha256': 'a' * 64, 'anchor_exception': {'section': 'Headers', 'observation': 'Evidence/res.json'}}
+			fact = {'id': 'F-1', 'essence': 'Observed fact.', 'knowledge_type': 'observation', 'verification_status': 'verified', 'scope': {'description': 'Home page.', 'sample': ['https://example.com/'], 'limitations': ['Public only.']}, 'derived_from': [], 'evidence': [ev_ref], 'missing_checks': [], 'impact': {'severity': 'high', 'basis': 'Visible defect.'}, 'calculation': {'formula': 'new/old', 'operands': {'old': {'value': 10, 'unit': 'ms'}, 'new': {'value': 20, 'unit': 'ms'}}, 'result': 100, 'rounding': 'half_up', 'rounding_places': 0}}
+			cause = {'id': 'C-1', 'essence': 'Primary cause.', 'knowledge_type': 'hypothesis', 'verification_status': 'unverified', 'scope': {'description': 'API.', 'sample': [], 'limitations': []}, 'derived_from': [{'claim_id': 'F-1', 'sha256': 'b' * 64}], 'evidence': [ev_ref], 'missing_checks': ['Check logs.'], 'alternative_explanations': ['Cache stale'], 'discriminating_check': 'Inspect cache header.', 'impact': {'severity': 'high', 'basis': 'Blocks checkout.'}, 'for': [{'argument': 'Matches F-1.', 'claim_id': 'F-1'}], 'against': [], 'counterevidence': {'status': 'none_found', 'limitations': 'No admin access.', 'reviewed_sources': ['https://example.com/#a', 'https://example.com/#b']}, 'probability_percent': 80, 'assessment_basis': 'Strong evidence.'}
+			method = {'id': 'M-1', 'essence': 'Fix header.', 'knowledge_type': 'hypothesis', 'verification_status': 'unverified', 'scope': {'description': 'Config.', 'sample': [], 'limitations': []}, 'derived_from': [], 'evidence': [ev_ref], 'missing_checks': [], 'applicability': ['Nginx active'], 'validation': 'Re-test endpoint.', 'impact': {'severity': 'high', 'basis': 'Restores flow.'}, 'addresses': ['C-1'], 'for': [{'argument': 'Direct fix.', 'claim_id': 'F-1'}], 'against': [], 'counterevidence': {'status': 'none_found', 'limitations': 'None.', 'reviewed_sources': ['https://example.com/#c']}, 'score_percent': 90, 'criterion': 'Minimal risk', 'assessment_basis': 'Proven config.'}
+			doc = {'schema_version': 3, 'facts': [fact], 'identity': [], 'concerns': [], 'misconceptions': [], 'causes': [cause], 'methods': [method], 'notes': {'identity': 'Identified.', 'concerns': 'Recorded.', 'misconceptions': 'None established.'}}
+			with patch('Df.Harness.Analysis.Renderer.Validator.issues', return_value=[]):
+				rendered = Renderer(doc).render()
+			self.assertEqual([], dfh_scan_doc4_sentence_issues(rendered, mode='workflow'), rendered)
+			self.assertEqual([], dfh_scan_doc4_sentence_issues(rendered, mode='hook'), rendered)
 if '__main__' == __name__:
 	unittest.main()

@@ -122,6 +122,7 @@ def dfh_read_last_user_segment(t_path: Path, *, prefer_full: bool=False, by_step
 # @used-by :meth:`test_hook_unification.HookUnificationTests.test_doc4_scanner_supports_hook_and_workflow_modes()`
 # @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_01_intake_indexer_emits_dual_mode_doc4_compliant_markdown()`
 # @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_02_intake_indexer_dual_mode_doc4_and_cli_recovery_roundtrip()`
+# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_05_progress_publisher_and_renderer_pass_doc4_hook_mode_across_all_blocks()`
 # @used-by :mod:`agent_tools.hook_runtime`
 def dfh_scan_doc4_sentence_issues(text: str, *, mode: str='hook') -> list[str]:
 	from agent_tools.statements import markdown_table_issues
