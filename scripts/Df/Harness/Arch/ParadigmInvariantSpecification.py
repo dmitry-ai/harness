@@ -42,7 +42,6 @@ class ParadigmInvariantSpecification:
 		('runtime_syntax_parser', re.compile(r'(?i)\b(?:regex|regexp|shlex|str\.split|split|lexer|parser|tokeniz|grammar|fsm|scraping|\u0440\u0435\u0433\u0443\u043b\u044f\u0440|\u043f\u0430\u0440\u0441\u0435\u0440|\u043b\u0435\u043a\u0441\u0435\u0440)\b')),
 	)
 	__EXPLICIT_TAG_RE = re.compile(r'(?i)(?:boundary(?:\s+class)?|\u043a\u043b\u0430\u0441\u0441\s+\u0433\u0440\u0430\u043d\u0438\u0446\u044b)\s*:\s*`?([A-Za-z0-9_]+)`?')
-	__FENCE_RE = re.compile(r'```[\s\S]*?```')
 	__INVARIANTS_HEAD_RE = re.compile(r'(?i)^(?:five\s+)?system\s+invariants\b|^(?:\u043f\u044f\u0442\u044c\s+)?\u0441\u0438\u0441\u0442\u0435\u043c\u043d\u044b[\u0435\u0445]\s+\u0438\u043d\u0432\u0430\u0440\u0438\u0430\u043d\u0442')
 	__LIST_ITEM_RE = re.compile(r'^ {0,2}(?:[-*+]|\d+[.)])\s+(.+)$')
 	__MATRIX_HEAD_RE = re.compile(r'(?i)^(?:architectural\s+)?paradigm\s+matrix\b|^alternative\s+paradigms\b|^\u043c\u0430\u0442\u0440\u0438\u0446\u0430\s+(?:\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u043d\u044b\u0445\s+)?\u043f\u0430\u0440\u0430\u0434\u0438\u0433\u043c|^\u0430\u043b\u044c\u0442\u0435\u0440\u043d\u0430\u0442\u0438\u0432\u043d\u044b\u0435\s+\u043f\u0430\u0440\u0430\u0434\u0438\u0433\u043c\u044b')
@@ -50,6 +49,7 @@ class ParadigmInvariantSpecification:
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	__SUB_HEAD_RE = re.compile(r'^#{2,6}\s+(.+?)\s*$')
 	# @used-by :meth:`ParadigmInvariantSpecification.__validate_matrix()`
+	# @used-by :meth:`ParadigmInvariantSpecification.extract_declared_alternatives()`
 	@classmethod
 	def __classify_alternative(cls, item: str) -> tuple[str | None, str | None]:
 		m_tag = cls.__EXPLICIT_TAG_RE.search(item)
@@ -86,6 +86,7 @@ class ParadigmInvariantSpecification:
 			r = (bool(reasons), reasons)
 		return r
 	# @used-by :meth:`ParadigmInvariantSpecification.__validate_matrix()`
+	# @used-by :meth:`ParadigmInvariantSpecification.extract_declared_alternatives()`
 	@classmethod
 	def __extract_alternatives(cls, section: str) -> list[str]:
 		lines = section.splitlines()
@@ -95,6 +96,7 @@ class ParadigmInvariantSpecification:
 		return blocks
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`ParadigmInvariantSpecification.evaluate()`
+	# @used-by :meth:`ParadigmInvariantSpecification.extract_declared_alternatives()`
 	# @used-by :meth:`ParadigmInvariantSpecification.is_required()`
 	@classmethod
 	def __extract_section(cls, clean: str, head_re: re.Pattern[str]) -> str:
@@ -127,10 +129,11 @@ class ParadigmInvariantSpecification:
 	def __is_registry_or_hook(rel: str) -> bool:
 		norm = rel.replace('\\', '/').lower()
 		return any((norm.endswith(h) for h in TriggerClassifier.REGISTRY_PATH_HINTS)) or '/gates/' in f'/{norm}' or norm.endswith('hooks.json')
+	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	# @used-by :meth:`ParadigmInvariantSpecification.is_required()`
 	@staticmethod
 	def __is_regression_escalated(spec_text: str, workspace_root: Path | None) -> bool:
-		if None is workspace_root:
+		if (None is workspace_root) or (not spec_text):
 			r = False
 		else:
 			from Df.Harness.Arch.RegressionGenealogySpecification import RegressionGenealogySpecification
@@ -151,6 +154,14 @@ class ParadigmInvariantSpecification:
 		if cur:
 			blocks.append('\n'.join(cur).strip())
 		return [b for b in blocks if b]
+	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	# @used-by :meth:`ParadigmInvariantSpecification.evaluate()`
+	# @used-by :meth:`ParadigmInvariantSpecification.extract_declared_alternatives()`
+	# @used-by :meth:`ParadigmInvariantSpecification.is_required()`
+	@staticmethod
+	def __strip_fenced(text: str | None) -> str:
+		from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
+		return '\n'.join(('' if fenced else raw for _, raw, fenced in dfh_mask_fenced_lines(text or '')))
 	# @used-by :meth:`ParadigmInvariantSpecification.__validate_invariants()`
 	@classmethod
 	def __strip_invariant_rationale(cls, raw_tail: str) -> tuple[bool, str]:
@@ -195,41 +206,58 @@ class ParadigmInvariantSpecification:
 			errs.append(f'DEGENERATE_PARADIGM_MATRIX: ## Paradigm Matrix requires >= {cls.MIN_BOUNDARY_CLASSES} distinct taxonomic boundary classes (found {len(classes)}: {sorted(classes)})')
 		return (errs, sorted(classes), len(alts))
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
-	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__evaluate_active_response()`
+	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__evaluate_paradigm_invariants()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
 	# @used-by :meth:`Df.Harness.Grounding.EpistemicRegimeSpecification.EpistemicRegimeSpecification.__validate_dominant_paradigm()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_01_paradigm_matrix_taxonomic_orthogonality_invariants_and_scoped_activation()`
 	@classmethod
-	def evaluate(cls, kind: str, spec_text: str | None, *, target_rels: Sequence[str]=(), declared_participants: Sequence[str]=(), repo: Path | None=None, workspace_root: Path | None=None, strict: bool | None=None, unified_design: bool=False) -> dict[str, Any]:
-		req, reasons = cls.is_required(kind, spec_text, target_rels=target_rels, declared_participants=declared_participants, repo=repo, workspace_root=workspace_root, strict=strict, unified_design=unified_design)
+	def evaluate(cls, kind: str, spec_text: str | None, *, target_rels: Sequence[str]=(), declared_participants: Sequence[str]=(), repo: Path | None=None, workspace_root: Path | None=None, strict: bool | None=None, unified_design: bool=False, scope_text: str | None=None) -> dict[str, Any]:
+		req, reasons = cls.is_required(kind, spec_text, target_rels=target_rels, declared_participants=declared_participants, repo=repo, workspace_root=workspace_root, strict=strict, unified_design=unified_design, scope_text=scope_text)
 		if not req:
 			r: dict[str, Any] = {'required': False, 'valid': True, 'reasons': [], 'violations': [], 'alternative_count': 0, 'distinct_boundary_classes': [], 'invariants': {}}
 		else:
-			clean = cls.__FENCE_RE.sub('', spec_text or '')
+			clean = cls.__strip_fenced(spec_text)
 			mat_errs, classes, alt_cnt = cls.__validate_matrix(cls.__extract_section(clean, cls.__MATRIX_HEAD_RE))
 			inv_errs, inv_map = cls.__validate_invariants(cls.__extract_section(clean, cls.__INVARIANTS_HEAD_RE))
 			viols = [*mat_errs, *inv_errs]
 			r = {'required': True, 'valid': not viols, 'reasons': reasons, 'violations': viols, 'alternative_count': alt_cnt, 'distinct_boundary_classes': classes, 'invariants': inv_map}
 		return r
+	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__attach_optional_extras()`
+	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_03_strawman_contract_adr_precedent_declared_alternatives_and_acyclic_arch()`
+	@classmethod
+	def extract_declared_alternatives(cls, spec_text: str | None) -> list[dict[str, Any]]:
+		out: list[dict[str, Any]] = []
+		if spec_text:
+			clean = cls.__strip_fenced(spec_text)
+			mat_sec = cls.__extract_section(clean, cls.__MATRIX_HEAD_RE)
+			for item in cls.__extract_alternatives(mat_sec):
+				cid, _ = cls.__classify_alternative(item)
+				title = item.splitlines()[0].strip()[:120]
+				out.append({'title': title, 'boundary_class': cid, 'text': item})
+		return out
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	# @used-by :meth:`Df.Harness.Grounding.EpistemicRegimeSpecification.EpistemicRegimeSpecification.__is_paradigm_scale()`
 	# @used-by :meth:`ParadigmInvariantSpecification.evaluate()`
 	@classmethod
-	def is_required(cls, kind: str, spec_text: str | None, *, target_rels: Sequence[str]=(), declared_participants: Sequence[str]=(), repo: Path | None=None, workspace_root: Path | None=None, strict: bool | None=None, unified_design: bool=False) -> tuple[bool, list[str]]:
+	def is_required(cls, kind: str, spec_text: str | None, *, target_rels: Sequence[str]=(), declared_participants: Sequence[str]=(), repo: Path | None=None, workspace_root: Path | None=None, strict: bool | None=None, unified_design: bool=False, scope_text: str | None=None) -> tuple[bool, list[str]]:
 		if ('design' != kind and (not unified_design)) or (not spec_text):
 			r: tuple[bool, list[str]] = (False, [])
 		else:
-			clean = cls.__FENCE_RE.sub('', spec_text)
+			clean = cls.__strip_fenced(spec_text)
 			has_explicit = bool(cls.__extract_section(clean, cls.__MATRIX_HEAD_RE) or cls.__extract_section(clean, cls.__INVARIANTS_HEAD_RE))
+			scope_src = spec_text if None is scope_text else scope_text
 			if has_explicit:
 				r = (True, ['explicit_paradigm_sections'])
 			elif False is strict:
 				r = (False, [])
 			elif True is strict:
 				r = (True, ['strict_mode'])
-			elif cls.__is_regression_escalated(spec_text, workspace_root):
+			elif cls.__is_regression_escalated(scope_src, workspace_root):
 				r = (True, ['regression_genealogy_escalated'])
 			else:
-				r = cls.__evaluate_scope_signals(spec_text, target_rels, declared_participants, repo, workspace_root)
+				r = cls.__evaluate_scope_signals(scope_src, target_rels, declared_participants, repo, workspace_root)
 		return r

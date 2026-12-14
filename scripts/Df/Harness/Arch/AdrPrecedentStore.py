@@ -11,7 +11,8 @@ from Df.Harness.Arch.FindingSignatureNormalizer import FindingSignatureNormalize
 from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 class AdrPrecedentStore:
 	MIN_DECISION_LEN = 30
-	NORMATIVE_CLASSES = frozenset({'missing_pattern', 'overengineering', 'suboptimal_paradigm'})
+	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	NORMATIVE_CLASSES = frozenset({'missing_pattern', 'overengineering', 'strawman_alternative', 'suboptimal_paradigm'})
 	# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
 	__ABBREV_RE = re.compile(r'(?:^|[\s(\[\u00ab"\'/])(?:(?i:(?:[A-Za-z\u0400-\u04ff]\.){2,})|[a-z\u0430-\u044f\u0451]\.|(?i:(?:approx|cf|dr|eg|etc|fig|ie|inc|jr|ltd|mr|mrs|ms|no|prof|ref|sec|sr|st|vs|\u0433\u043b|\u0434\u0440|\u043d\u0430\u043f\u0440|\u043f\u0440|\u0440\u0438\u0441|\u0441\u043c|\u0441\u0440|\u0441\u0442|\u0441\u0442\u0440|\u0442\u0430\u0431\u043b))\.)$')
 	__ADR_TOPIC_RE = re.compile(r'(?i)(?:\badr\b|\bprecedent\b|\barchitectur\w*\s+(?:decision|choice|tradeoff)\b|\u043f\u0440\u0435\u0446\u0435\u0434\u0435\u043d\u0442|\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\w*\s+(?:\u0440\u0435\u0448\u0435\u043d|\u0432\u044b\u0431\u043e\u0440))')
@@ -138,6 +139,7 @@ class AdrPrecedentStore:
 		return out
 	# @used-by :meth:`AdrPrecedentStore.record_precedent()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04a_precedent_keys_and_user_consent_verification()`
+	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_03_strawman_contract_adr_precedent_declared_alternatives_and_acyclic_arch()`
 	@staticmethod
 	def build_precedent_key(target: str, symbol: str | None, violation_class: str) -> str:
 		norm_path, sym = FindingSignatureNormalizer.normalize_target_symbol(target, symbol)
@@ -158,6 +160,7 @@ class AdrPrecedentStore:
 			r = [dict(f) for f in findings or () if isinstance(f, Mapping) and (not AdrPrecedentStore.is_covered_by_precedent(index, f))]
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceMetricsEvaluator.ConvergenceMetricsEvaluator.compute_metrics()`
+	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_03_strawman_contract_adr_precedent_declared_alternatives_and_acyclic_arch()`
 	@staticmethod
 	def has_normative_disagreement(findings: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 		return [dict(f) for f in findings or () if isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in AdrPrecedentStore.__BLOCKING_SEVERITIES and str(f.get('violation_class') or '').strip().casefold() in AdrPrecedentStore.NORMATIVE_CLASSES]

@@ -780,6 +780,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_opener_tab_creation`
 	# @used-by :mod:`test_optimistic_worktree_land`
 	# @used-by :mod:`test_paradigm_invariants_and_contract_locks`
+	# @used-by :mod:`test_paradigm_proxy_and_contrast_corpus`
 	# @used-by :mod:`test_parallel_runner`
 	# @used-by :mod:`test_parallel_test_runner`
 	# @used-by :mod:`test_parent_child_commit_specification`

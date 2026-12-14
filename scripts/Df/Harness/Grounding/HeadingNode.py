@@ -13,6 +13,7 @@ class HeadingNode:
 		self.line_no = int(line_no)
 		self.body_lines: list[str] = []
 		self.children: list[HeadingNode] = []
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__active_proposal_text()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__collect_tree()`
 	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.__collect_problem_slots()`
 	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.__has_solution_descendant()`

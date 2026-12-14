@@ -2,7 +2,8 @@
 # 2026-12-08 "Extract zero-dependency leaf review contracts for Upwork and arch validators": https://github.com/dmitry-ai/harness/issues/637
 from __future__ import annotations
 class ArchReportContract:
-	ARCH_FINDING_CLASSES = frozenset({'missing_pattern', 'other', 'overengineering', 'participant_mismatch', 'pattern_washing', 'suboptimal_paradigm'})
+	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	ARCH_FINDING_CLASSES = frozenset({'missing_pattern', 'other', 'overengineering', 'participant_mismatch', 'pattern_washing', 'strawman_alternative', 'suboptimal_paradigm'})
 	ARCH_FINDING_FIELDS = ('id', 'target', 'violation_class', 'severity', 'description', 'status')
 	ARCH_FINDING_SEVERITIES = frozenset({'critical', 'minor', 'significant'})
 	ARCH_FINDING_STATUSES = frozenset({'open', 'resolved'})

@@ -9,6 +9,21 @@ from Df.Harness.Arch.SpecValidator import SpecValidator
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class Evaluator:
+	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	# @used-by :meth:`Evaluator.__evaluate_paradigm_invariants()`
+	@staticmethod
+	def __active_proposal_text(text: str) -> tuple[str, list[Any]]:
+		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
+		from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
+		from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
+		from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
+		clean = TriageIssuePolicy.strip_triage_only_problem_blocks(HeaderRenderer.strip_leading(text or ''))
+		roots = HeadingTreeParser(clean).parse()
+		lines = clean.splitlines()
+		preamble = '\n'.join(lines[:roots[0].line_no - 1]).strip() if roots else clean.strip()
+		kept = [n for n in roots if not (1 == n.level and 1 == HeadingNumberingSpecification.classify_part_heading(n.title))]
+		chunks = ([preamble] if preamble else []) + [f'{n.raw_line}\n{n.full_body}' for n in kept]
+		return ('\n\n'.join(chunks), kept)
 	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
 	# @used-by :meth:`Evaluator.__turn_state_touched_paths()`
 	# @used-by :meth:`Evaluator.__turn_touched_paths()`
@@ -27,6 +42,18 @@ class Evaluator:
 			base = s.rsplit('::wt:', 1)[0].strip() if '::wt:' in s else s
 			if base and base not in out:
 				out.append(base)
+	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	# @used-by :meth:`Evaluator.__evaluate_paradigm_invariants()`
+	@staticmethod
+	def __build_readonly_units(active_text: str, active_roots: list[Any], ws_root: Path | None) -> list[tuple[str, str]]:
+		doc5_sols = Evaluator.__doc5_solution_blocks(active_roots)
+		if None is not doc5_sols:
+			r = [(sol, Evaluator.__scope_slice(sol)) for sol in doc5_sols]
+		else:
+			details = ResponseUnitDigestSpecification.extract_units(active_text, workspace_root=ws_root)['unit_details']
+			chunks = [str(d.get('text') or '').removeprefix('ancestor_slice:') for d in details if 'completed_work' != d.get('section_origin')]
+			r = [(active_text, Evaluator.__scope_slice('\n\n'.join(chunks)))]
+		return r
 	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
 	# @used-by :meth:`Evaluator.__response_receipt_violations()`
 	@staticmethod
@@ -63,19 +90,51 @@ class Evaluator:
 					seen.add(key)
 					out.append(idx_p)
 		return out
+	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	# @used-by :meth:`Evaluator.__build_readonly_units()`
+	@staticmethod
+	def __doc5_solution_blocks(active_roots: list[Any]) -> list[str] | None:
+		from Df.Harness.Grounding.MixedTurnProblemSchema import MixedTurnProblemSchema
+		from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
+		if MixedTurnProblemSchema.has_mixed_sections(active_roots):
+			blks = MixedTurnProblemSchema(active_roots).extract()['blocks']
+			r: list[str] | None = [blk['slots'][5][1] for blk in blks if (not blk.get('is_triage_only')) and 5 in blk['slots']]
+		elif StandaloneProblemSchema.has_any_problem_block(active_roots):
+			blks = StandaloneProblemSchema(active_roots).extract()['blocks']
+			r = [blk['sections'][4][1] for blk in blks if 4 in blk['sections']]
+		else:
+			r = None
+		return r
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	# @used-by :meth:`Evaluator.evaluate_response()`
 	@staticmethod
 	def __evaluate_active_response(root: Path | None, ws_root: Path | None, turn: dict[str, Any] | None, turn_state: dict[str, Any] | None, text: str, trig: dict[str, Any], conversation_id: str | None, *, blocked_report: bool=False) -> tuple[list[str], list[str]]:
-		from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
 		from Df.Harness.Arch.ReadOnlyTurnSpecification import ReadOnlyTurnSpecification
 		is_ro = blocked_report or ReadOnlyTurnSpecification.is_readonly_turn(ws_root, turn, turn_state)
 		patterns, violations = Evaluator.__evaluate_tier0(text, trig)
-		if is_ro:
-			pinv = ParadigmInvariantSpecification.evaluate('design', text, workspace_root=ws_root, strict=False)
-			violations.extend((f'ARCH-1 ({v})' for v in pinv['violations']))
+		if is_ro and (not blocked_report):
+			violations.extend(Evaluator.__evaluate_paradigm_invariants(text, ws_root, trig))
 		if not blocked_report:
 			violations.extend(Evaluator.__response_receipt_violations(root, text, bool(trig['significant']), conversation_id or Evaluator.context_conversation_id(turn, turn_state), skip_llm_receipt=is_ro, turn=turn, turn_state=turn_state))
 		return (patterns, violations)
+	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	# @used-by :meth:`Evaluator.__evaluate_active_response()`
+	@staticmethod
+	def __evaluate_paradigm_invariants(text: str, ws_root: Path | None, trig: dict[str, Any]) -> list[str]:
+		from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
+		active_text, active_roots = Evaluator.__active_proposal_text(text)
+		viols: list[str] = []
+		if active_text.strip():
+			for unit_text, scope_text in Evaluator.__build_readonly_units(active_text, active_roots, ws_root):
+				if trig['triggered'] or scope_text:
+					parts = SpecValidator.extract_declared_participants(SpecValidator.extract_specs(scope_text)) if scope_text else []
+					pinv = ParadigmInvariantSpecification.evaluate('design', unit_text, declared_participants=parts, workspace_root=ws_root, strict=None, scope_text=scope_text)
+				else:
+					pinv = ParadigmInvariantSpecification.evaluate('design', unit_text, workspace_root=ws_root, strict=False)
+				viols.extend((f'ARCH-1 ({v})' for v in pinv['violations']))
+		return viols
 	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
 	# @used-by :meth:`Evaluator.__evaluate_active_response()`
 	@staticmethod
@@ -129,6 +188,13 @@ class Evaluator:
 				if not ResponseUnitDigestSpecification(response, roots=roots, workspace_root=root_p).is_satisfied_by(index, conversation_id, allow_design_proxy=True):
 					r.append('ARCH-2 (MISSING_ARCH_AUDIT_RECEIPT): Significant architectural response requires an approved arch-auditor receipt matching response_sha256; run arch-prepare --kind response, invoke arch-auditor, and record with arch-record-review.')
 		return r
+	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	# @used-by :meth:`Evaluator.__build_readonly_units()`
+	@staticmethod
+	def __scope_slice(raw_text: str) -> str:
+		from Df.Harness.lib.grounding_md import dfh_strip_aux_subsections
+		stripped = dfh_strip_aux_subsections(raw_text) if raw_text else ''
+		return SpecValidator.selected_spec_markdown(stripped) if stripped else ''
 	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
 	# @used-by :meth:`Evaluator.__collect_turn_index_paths()`
 	@staticmethod
@@ -197,6 +263,7 @@ class Evaluator:
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :func:`agent_tools.arch.evaluator.evaluate_response_architecture()`
+	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__run_contrast_checks()`
 	# @used-by :meth:`Evaluator.check_runner()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_03_response_proxy_approves_completed_work_only_and_never_short_circuits_explicit_prepare()`
 	# @used-by :meth:`test_arch_evaluator_cross_repo_and_retire_bound_resolver.ArchEvaluatorCrossRepoAndRetireBoundResolverTests.test_01_evaluator_unions_touched_repos_and_created_edited_turn_issues()`
@@ -209,6 +276,9 @@ class Evaluator:
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_evaluator_checks_response_receipts_and_runner()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_host_os_audit_does_not_trigger_arch_or_turn_auditor_while_real_repo_defects_still_do()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_response_unit_digest_ignores_external_host_os_section_with_workspace_root()`
+	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_02_readonly_evaluator_enforces_paradigm_matrix_without_false_locks()`
+	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_06_per_track_doc5_isolation_inline_aux_fences_and_low_signal()`
+	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_07_three_small_doc5_tracks_contrast_error_surface_and_arch_gate_paths()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_genuine_arch_proposals_stay_significant_and_cached_across_prose_edits()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_non_architectural_readonly_m_responses_do_not_trigger_significant()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`

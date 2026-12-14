@@ -19,6 +19,7 @@ _SLOT_PATTERNS = (
 # @used-by :meth:`Df.Harness.Grounding.Doc5ContextDetector.Doc5ContextDetector.detect()`
 class MixedTurnProblemSchema:
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__doc5_solution_blocks()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__build_doc5_context()`
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__dispatch_mode()`
@@ -162,6 +163,7 @@ class MixedTurnProblemSchema:
 		return state
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._is_doc5_blocker_analysis()`
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__doc5_solution_blocks()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__build_doc5_context()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__problem_root_ids()`
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
@@ -172,6 +174,7 @@ class MixedTurnProblemSchema:
 	@staticmethod
 	def has_mixed_sections(roots: list[HeadingNode]) -> bool:
 		return any((1 == n.level and 2 == HeadingNumberingSpecification.classify_part_heading(n.title) for n in roots))
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__doc5_solution_blocks()`
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__dispatch_mode()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`

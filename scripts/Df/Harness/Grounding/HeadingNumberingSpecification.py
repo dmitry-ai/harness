@@ -200,6 +200,7 @@ class HeadingNumberingSpecification:
 				errs.append(f'DOC-4 / HEADING_ID_MISSING (line {node.line_no}): Top-level heading "# {node.title}" lacks a hierarchical section identifier')
 			elif cls.__check_h1_step(node, tok, state, errs):
 				cls.__validate_children(node, tok['family'], () if 'roman' == tok['family'] else tok['nums'], errs)
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__active_proposal_text()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__next_origin()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__strip_lines()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__problem_root_ids()`

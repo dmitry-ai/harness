@@ -234,6 +234,7 @@ def dfh_markdown_table_issues(text: str) -> list[str]:
 # @used-by :func:`dfh_parse_explicit_items()`
 # @used-by :func:`dfh_parse_section_items()`
 # @used-by :func:`dfh_strip_aux_subsections()`
+# @used-by :meth:`Df.Harness.Arch.ParadigmInvariantSpecification.ParadigmInvariantSpecification.__strip_fenced()`
 # @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__has_proposal_markers()`
 # @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__extract_json_fences()`
 # @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__strip_fenced()`
@@ -318,6 +319,7 @@ def dfh_parse_section_items(body: str) -> list[tuple[str, str]]:
 		r = [(k, '\n'.join(v)) for k, v in items]
 	return r
 # 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
+# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__scope_slice()`
 # @used-by :meth:`Df.Harness.Grounding.EpistemicRegimeSpecification.EpistemicRegimeSpecification.__is_paradigm_scale()`
 # @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__parse_standalone()`
 def dfh_strip_aux_subsections(body: str) -> str:

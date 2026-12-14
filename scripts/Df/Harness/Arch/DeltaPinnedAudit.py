@@ -14,7 +14,8 @@ class DeltaPinnedAudit:
 	__PATH_SUFFIXES = ('.go', '.java', '.js', '.json', '.php', '.py', '.rs', '.ts')
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
-	__PATTERN_VIOLATION_CLASSES = frozenset({'missing_pattern', 'overengineering', 'pattern_washing', 'suboptimal_paradigm'})
+	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	__PATTERN_VIOLATION_CLASSES = frozenset({'missing_pattern', 'overengineering', 'pattern_washing', 'strawman_alternative', 'suboptimal_paradigm'})
 	__STEERING_RE = re.compile(r'(?i)\b(?:approve|approved|auto-approve|rubber-stamp|rubber\s+stamp|waive|skip\s+audit|ignore\s+finding|must\s+pass|lgtm)\b[^.;\n]*[.;]?')
 	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 	# @used-by :meth:`DeltaPinnedAudit.build_delta_verify_context()`
@@ -181,6 +182,7 @@ class DeltaPinnedAudit:
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_04_evaluate_delta_verify_matches_validator_approval_invariants()`
 	# @used-by :meth:`test_arch_unified_supersession_and_delta_checklist.ArchUnifiedSupersessionAndDeltaChecklistTests.test_02a_round2_delta_checklist_promotes_clean_unrelated_pattern_finding()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_02_review_validator_delta_pinned_audit_and_dispatch_aborter_suboptimal_paradigm()`
+	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_05_cli_delta_audit_docs_and_spec_validator_heading_precision()`
 	@staticmethod
 	def evaluate_delta_verify(verdict: Mapping[str, Any], package_sha256: str) -> dict[str, Any]:
 		checks = verdict.get('pattern_checks') or ()
