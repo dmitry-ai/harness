@@ -218,6 +218,7 @@ def dfh_is_documentation_url(url: str) -> bool:
 	host = (parsed.hostname or '').lower()
 	path = (parsed.path or '').lower()
 	return host.startswith(_DOC_HOST_PREFIXES) or host.endswith(_DOC_HOST_SUFFIXES) or any((m in path for m in _DOC_PATH_MARKERS)) or (host in ('github.com', 'raw.githubusercontent.com') and path.endswith('.md'))
+# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_analysis_check()`
 # @used-by :func:`agent_tools.statements.markdown_table_issues()`
 # @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.analysis_gate_issues()`

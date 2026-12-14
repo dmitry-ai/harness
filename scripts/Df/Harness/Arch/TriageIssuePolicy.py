@@ -213,6 +213,7 @@ class TriageIssuePolicy:
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__parse_evidence_file()`
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__intrinsic_issue_mode()`
 	# @used-by :meth:`TriageIssuePolicy.assert_design_ready()`
 	# @used-by :meth:`TriageIssuePolicy.is_deferred_design_record()`
 	# @used-by :meth:`TriageIssuePolicy.resolve_turn_issue_mode()`
@@ -372,7 +373,7 @@ class TriageIssuePolicy:
 		raw = text or ''
 		return '\n'.join(cls.__strip_lines(raw)) if 'triage_only' in raw.lower() else raw
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
-	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_problem_issue()`
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__resolve_multi_issue_mode()`
 	@classmethod
 	def validate_problem_mode(cls, clean_url: str | None, canon_root: Path | None, state_obj: Mapping[str, Any] | None, *, mode: str | None=None, conversation_id: str | None=None, env: Mapping[str, str] | None=None) -> dict[str, Any]:
 		from Df.Harness.Arch.ReadOnlyTurnSpecification import ReadOnlyTurnSpecification

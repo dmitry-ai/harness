@@ -45,6 +45,8 @@ class Doc5ReplayAuditor:
 		'scripts/Df/Harness/Grounding/HeadingNumberingEvaluator.py',
 		'scripts/Df/Harness/Grounding/HeadingNumberingSpecification.py',
 		'scripts/Df/Harness/Grounding/HeadingTreeParser.py',
+		# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+		'scripts/Df/Harness/Grounding/HypothesisCoverageSpecification.py',
 		'scripts/Df/Harness/Grounding/LocalSourceAuditor.py',
 		'scripts/Df/Harness/Grounding/MixedTurnProblemSchema.py',
 		'scripts/Df/Harness/Grounding/ProbabilityClaimChecker.py',
@@ -58,6 +60,8 @@ class Doc5ReplayAuditor:
 		'scripts/Df/Harness/Hook/VerificationObserver.py',
 		'scripts/Df/Harness/lib/grounding_md.py',
 		'scripts/Df/Harness/lib/hook_verif_ops.py',
+		# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+		'scripts/Df/Harness/lib/problem_issue_urls.py',
 		'scripts/agent_tools/cli_command_grounding.py',
 		'scripts/agent_tools/cli_output_json.py',
 		'scripts/agent_tools/doc5_context.py',

@@ -734,6 +734,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_hook_timing_diagnostics`
 	# @used-by :mod:`test_hook_trace_cache_and_watchdog`
 	# @used-by :mod:`test_hook_unification`
+	# @used-by :mod:`test_hypothesis_coverage_and_multi_issue`
 	# @used-by :mod:`test_incomplete_scope_regression_matrix`
 	# @used-by :mod:`test_intake_doc4_and_question_recovery`
 	# @used-by :mod:`test_issue44`

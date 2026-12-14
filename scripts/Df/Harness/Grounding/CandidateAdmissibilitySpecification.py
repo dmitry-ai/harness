@@ -111,6 +111,11 @@ class CandidateAdmissibilitySpecification:
 				if tok and tok.casefold() not in cls.__STOP_TOKENS and tok not in found:
 					found.append(tok)
 		return tuple(found)
+	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+	# @used-by :meth:`CandidateAdmissibilitySpecification.evaluate_hypotheses()`
+	@staticmethod
+	def __check_hyp_id(item: dict[str, Any]) -> list[str]:
+		return [] if item.get('id') else [f"DOC-2 (UNIDENTIFIED_HYPOTHESIS): hypothesis \"{item['label']}\" must carry an explicit H-* identifier"]
 	# @used-by :meth:`CandidateAdmissibilitySpecification.evaluate_hypotheses()`
 	@staticmethod
 	def __check_hyp_status_and_score(item: dict[str, Any]) -> list[str]:
@@ -148,10 +153,11 @@ class CandidateAdmissibilitySpecification:
 				if cls.__PCT_RE.search(plain):
 					errs.append(f'DOC-2 / DOC-3 (EXCLUDED_SECTION_SCORE_FORBIDDEN): {context} auxiliary section "{kind}" must not contain percentage scores')
 		return errs
+	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_causes()`
 	@classmethod
 	def evaluate_hypotheses(cls, items: list[dict[str, Any]], *, context: str) -> list[str]:
-		dispatch: dict[str, tuple[Callable[[dict[str, Any]], list[str]], ...]] = {'hypothesis': (lambda it: cls.__check_base_fields(it, require_link=True), cls.__check_hyp_status_and_score)}
+		dispatch: dict[str, tuple[Callable[[dict[str, Any]], list[str]], ...]] = {'hypothesis': (cls.__check_hyp_id, lambda it: cls.__check_base_fields(it, require_link=True), cls.__check_hyp_status_and_score)}
 		return cls.__run_predicates(items, dispatch['hypothesis'])
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_methods()`
 	@classmethod

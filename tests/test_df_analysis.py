@@ -253,13 +253,19 @@ _VALID_GENERAL_EN = (
 	'- Score: 72%.  \n'
 )
 # 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
+# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
 # @used-by :meth:`DfAnalysisGatesTests.test_analysis_check_cli_validates_problem_and_rejects_broken_input()`
 def _seed_open_issues(root: Path, nums: tuple[int, ...]) -> None:
 	ev_dir = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__harness'
 	ev_dir.mkdir(parents=True, exist_ok=True)
+	bodies = {
+		181: 'Observed table bypass in `scan_doc4_sentence_issues` (H-1) and missing table check in `answer-prepare` (H-2).',
+		182: 'Root culprit in `hook_runtime.py` (H-2-1) skipping pipe-prefixed lines.',
+		183: 'Missing negative GFM table test fixture for `hook_runtime.py` (H-3-1).',
+	}
 	for num in nums:
 		url = f'https://github.com/dmitry-ai/harness/issues/{num}'
-		(ev_dir / f'issue-{num}.json').write_text(json.dumps({'url': url, 'html_url': url, 'repo': 'dmitry-ai/harness', 'kind': 'issue', 'number': num, 'state': 'open', 'title': f'Open issue {num}', 'body': 'Observed details'}), encoding='utf-8')
+		(ev_dir / f'issue-{num}.json').write_text(json.dumps({'url': url, 'html_url': url, 'repo': 'dmitry-ai/harness', 'kind': 'issue', 'number': num, 'state': 'open', 'title': f'Open issue {num}', 'body': bodies.get(num, 'Observed details')}), encoding='utf-8')
 # 2026-11-24
 # "Enforce Markdown table ban and /df-analysis structural validation across response gates":
 # https://github.com/dmitry-ai/harness/issues/181

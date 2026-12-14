@@ -13,7 +13,8 @@ from Df.Harness.Grounding.MixedTurnProblemSchema import MixedTurnProblemSchema
 from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
 from Df.Harness.Issue.DiagnosticRepoScopeSpecification import DiagnosticRepoScopeSpecification
 from Df.Harness.Issue.RepoLocator import V2_CODE_RELS
-from Df.Harness.lib.shell import dfh_parse_issue_url
+# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+from Df.Harness.lib.problem_issue_urls import dfh_extract_metadata_issue_urls, dfh_parse_github_issue_url
 import json
 import re
 class ProblemBlockTargetResolver:
@@ -23,6 +24,8 @@ class ProblemBlockTargetResolver:
 	__ABS_PATH_PREFIX_RE = re.compile(r'^(?:[A-Za-z]:[/\\]|/)')
 	__EXACT_SLUG_RE = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_diagnostic_audit_filing()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_08_code_r1_f1_to_f4_bold_cyrillic_url_norm_unverified_pair_and_acyclic_lib()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_isolates_shared_leaf_names_and_non_meta_json()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_matches_subdir_worktree_and_v2_root_source_paths()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_reuses_canonical_doc5_ast_and_fences()`
@@ -37,18 +40,38 @@ class ProblemBlockTargetResolver:
 		self.__ws_repos = {Path(k).resolve(): str(v or '').strip() for k, v in workspace_repos.items()}
 		self.__slug_to_repo = {v.lower(): k for k, v in self.__ws_repos.items() if v}
 		self.__ws_root = Path(ws_root).resolve() if None is not ws_root else None
+	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
 	# @used-by :meth:`ProblemBlockTargetResolver.__record_block()`
-	def __classify_block(self, blk: Mapping[str, Any]) -> tuple[str, Path | None]:
+	def __classify_block(self, blk: Mapping[str, Any]) -> tuple[str, tuple[Path, ...]]:
 		meta = self.__first_meta_dict(blk)
 		if None is meta:
-			r: tuple[str, Path | None] = (self.UNRESOLVED_LEGACY, None)
+			r: tuple[str, tuple[Path, ...]] = (self.UNRESOLVED_LEGACY, ())
 		else:
-			parsed = dfh_parse_issue_url(str(meta.get('Issue') or '').strip())
-			if None is not parsed:
-				hit = self.__slug_to_repo.get(parsed[0].lower())
-				r = (self.WORKSPACE_REPO, hit) if None is not hit else (self.EXTERNAL_OR_HOST, None)
+			issue_res = self.__classify_issue_urls(dfh_extract_metadata_issue_urls(meta))
+			if None is not issue_res:
+				r = issue_res
 			else:
-				r = self.__classify_source_project(meta.get('Source Project'))
+				st, hit = self.__classify_source_project(meta.get('Source Project'))
+				r = (st, (hit,) if None is not hit else ())
+		return r
+	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+	# @used-by :meth:`ProblemBlockTargetResolver.__classify_block()`
+	def __classify_issue_urls(self, urls: list[str]) -> tuple[str, tuple[Path, ...]] | None:
+		ws_hits: list[Path] = []
+		any_parsed = False
+		for raw_url in urls:
+			parsed = dfh_parse_github_issue_url(raw_url)
+			if None is not parsed:
+				any_parsed = True
+				hit = self.__slug_to_repo.get(parsed[0].lower())
+				if None is not hit and hit not in ws_hits:
+					ws_hits.append(hit)
+		if ws_hits:
+			r: tuple[str, tuple[Path, ...]] | None = (self.WORKSPACE_REPO, tuple(ws_hits))
+		elif any_parsed:
+			r = (self.EXTERNAL_OR_HOST, ())
+		else:
+			r = None
 		return r
 	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
 	# @used-by :meth:`ProblemBlockTargetResolver.__classify_block()`
@@ -204,16 +227,17 @@ class ProblemBlockTargetResolver:
 			if slug and slug.lower() in self.__slug_to_repo:
 				out.add(self.__slug_to_repo[slug.lower()])
 		return out
+	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
 	# @used-by :meth:`ProblemBlockTargetResolver.resolve()`
 	def __record_block(self, blk: Mapping[str, Any], spans: list[tuple[int, int]], lines: list[str], acc: dict[str, Any]) -> None:
-		status, repo = self.__classify_block(blk)
-		acc['blocks'].append({'header': str(blk.get('header') or ''), 'repo': repo, 'spans': spans, 'status': status})
+		status, repos = self.__classify_block(blk)
+		acc['blocks'].append({'header': str(blk.get('header') or ''), 'repo': repos[0] if repos else None, 'repos': list(repos), 'spans': spans, 'status': status})
 		for st, en in spans:
 			acc['all_lines'].update(range(st, en))
 			if self.UNRESOLVED_LEGACY != status:
 				acc['resolved_lines'].update(range(st, en))
-		if self.WORKSPACE_REPO == status and None is not repo:
-			acc['explicit'].add(repo)
+		if self.WORKSPACE_REPO == status and repos:
+			acc['explicit'].update(repos)
 		elif self.UNRESOLVED_LEGACY == status:
 			acc['legacy'].append('\n'.join((ln for st, en in spans for ln in lines[st:en])))
 	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
@@ -245,6 +269,8 @@ class ProblemBlockTargetResolver:
 	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
 	# @used-by :meth:`ProblemBlockTargetResolver.audit_target_repos()`
 	# @used-by :meth:`ProblemBlockTargetResolver.matches_structured_metadata()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_08_code_r1_f1_to_f4_bold_cyrillic_url_norm_unverified_pair_and_acyclic_lib()`
 	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_01_case_a_single_repo_external_and_host_os_doc5_blocks()`
 	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_04_unresolved_legacy_retention_exact_owner_repo_and_single_ast_parse()`
 	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_05_standalone_nested_and_flat_doc5_ast_subtraction()`

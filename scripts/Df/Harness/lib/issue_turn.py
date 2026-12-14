@@ -228,7 +228,7 @@ def dfh_issue_evidence_files(root: Path | str | None, repo_slug: str, issue_num:
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 # @used-by :func:`_file_matches_parent()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__is_eligible_post_failure_parent()`
-# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_evidence()`
+# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_issue_state_and_parent()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__is_open_own_defect_parent()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.is_valid_open_parent_issue()`
 def dfh_issue_parent_num(iss_obj: dict[str, Any] | None, repo_slug: str, issue_num: int | None) -> int | None:
@@ -260,10 +260,12 @@ def dfh_issue_trace_meta(iss_obj: dict[str, Any] | None) -> tuple[str, int | Non
 # @used-by :func:`_file_matches_parent()`
 # @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.validate_problem_mode()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__is_eligible_post_failure_parent()`
+# @used-by :meth:`Df.Harness.Grounding.HypothesisCoverageSpecification.HypothesisCoverageSpecification.__load_issue_corpus()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_evidence()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__omitted_defect_url()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.is_valid_open_parent_issue()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__requires_close_commit()`
+# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__intrinsic_issue_mode()`
 def dfh_load_issue_record(paths: list[Path]) -> dict[str, Any] | None:
 	r: dict[str, Any] | None = None
 	for path in paths:

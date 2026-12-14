@@ -9,9 +9,10 @@ from Df.Harness.Grounding.DeliveredIssueTracker import DeliveredIssueTracker
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 from Df.Harness.Grounding.Doc5RequirementChecker import Doc5RequirementChecker
 from Df.Harness.lib.issue_turn import dfh_active_turn_state_issues, dfh_has_tracked_children, dfh_is_temp_path, dfh_issue_created_at, dfh_issue_evidence_files, dfh_issue_parent_num, dfh_issue_trace_meta, dfh_load_issue_record, dfh_workspace_repo_slugs
+# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+from Df.Harness.lib.problem_issue_urls import dfh_parse_github_issue_url, dfh_unpack_metadata_issue_fields
 import re
 # 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
-_GH_ISSUE_URL_RE = re.compile(r'^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\d+)$')
 _REQ_URL_RE = re.compile(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/\d+', re.I)
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_issue_entries()`
 class ProblemIssueSpecification:
@@ -20,9 +21,11 @@ class ProblemIssueSpecification:
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_issue_entries()`
-	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_problem_issue()`
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_default_problem_issues()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
 	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_02_df_analysis_and_problem_spec_reject_null_issue_with_github_source_project_path()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_05_problem_issue_spec_validates_additional_issues_and_omission_disclosure()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
 	def __init__(self, entries: list[dict[str, Any]], *, root: Path | str | None=None, turn: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, requests: list | tuple=(), schema_mode: str='problem', strict_evidence: bool=False, conversation_id: str | None=None, native: dict[str, Any] | None=None, check_completeness: bool=False, blocked_report: bool=False, allow_triage_only: bool=False, allow_design_draft: bool=False) -> None:
 		self.__entries = entries
 		self.__root = Path(root).resolve() if None is not root and str(root).strip() else None
@@ -69,26 +72,36 @@ class ProblemIssueSpecification:
 		elif tracker.was_reported(norm_url):
 			errs.append(f'{prefix}DOC-5 / FOREIGN_PROBLEM_ISSUE: GitHub issue {url} was already reported in a prior delivered turn of conversation {active_cid} (open a new dedicated parent issue)')
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
-	# @used-by :meth:`ProblemIssueSpecification.__check_one_issue()`
+	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+	# @used-by :meth:`ProblemIssueSpecification.__check_single_url()`
 	@classmethod
-	def __check_evidence(cls, prefix: str, url: str, norm_url: str, repo_slug: str, num: int, ctx: dict[str, Any], errs: list[str], *, entry_mode: str | None=None) -> None:
+	def __check_evidence(cls, prefix: str, url: str, norm_url: str, repo_slug: str, num: int, ctx: dict[str, Any], errs: list[str], *, entry_mode: str | None=None) -> tuple[bool, str | None]:
 		iss_obj = dfh_load_issue_record(cls.find_evidence_files(ctx['root'], repo_slug, num))
 		if None is iss_obj:
 			errs.append(f'{prefix}DOC-5 / UNVERIFIED_PROBLEM_ISSUE: GitHub issue {url} has no local saved Evidence JSON (issue-{num}.json); create or fetch it via df_github_issue.py first')
+			r: tuple[bool, str | None] = (False, None)
 		else:
-			state = str(iss_obj.get('state') or '').strip().lower()
-			if 'open' != state:
-				st_lbl = state or 'unknown'
-				errs.append(f'{prefix}DOC-5 / CLOSED_PROBLEM_ISSUE: GitHub issue {url} has state "{st_lbl}" (must be "open")')
-			pnum = dfh_issue_parent_num(iss_obj, repo_slug, num)
-			if None is not pnum:
-				errs.append(f'{prefix}DOC-5 / CHILD_PROBLEM_ISSUE: GitHub issue {url} is a child subtask of #{pnum}; problem metadata requires an unparented parent issue')
+			cls.__check_issue_state_and_parent(prefix, url, repo_slug, num, iss_obj, errs)
 			from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
-			eff_mode = TriageIssuePolicy.deferred_design_mode(iss_obj) or (str(entry_mode or '').strip().lower() or None)
+			iss_mode = TriageIssuePolicy.deferred_design_mode(iss_obj)
+			eff_mode = iss_mode or (str(entry_mode or '').strip().lower() or None)
 			def_err = TriageIssuePolicy.deferred_design_evidence_error(eff_mode, url, allow_triage_only=bool(ctx.get('allow_triage_only')), allow_design_draft=bool(ctx.get('allow_design_draft')))
 			if None is not def_err:
 				errs.append(f'{prefix}{def_err}')
 			cls.__check_provenance(prefix, url, norm_url, iss_obj, ctx, errs)
+			r = (True, iss_mode)
+		return r
+	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+	# @used-by :meth:`ProblemIssueSpecification.__check_evidence()`
+	@staticmethod
+	def __check_issue_state_and_parent(prefix: str, url: str, repo_slug: str, num: int, iss_obj: dict[str, Any], errs: list[str]) -> None:
+		state = str(iss_obj.get('state') or '').strip().lower()
+		if 'open' != state:
+			st_lbl = state or 'unknown'
+			errs.append(f'{prefix}DOC-5 / CLOSED_PROBLEM_ISSUE: GitHub issue {url} has state "{st_lbl}" (must be "open")')
+		pnum = dfh_issue_parent_num(iss_obj, repo_slug, num)
+		if None is not pnum:
+			errs.append(f'{prefix}DOC-5 / CHILD_PROBLEM_ISSUE: GitHub issue {url} is a child subtask of #{pnum}; problem metadata requires an unparented parent issue')
 	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	@classmethod
@@ -114,24 +127,23 @@ class ProblemIssueSpecification:
 					clean = self.__omitted_defect_url(norm_url, ws_slugs, is_ro, fail_step, fail_ts, step_map, state_items.get(norm_url))
 					if None is not clean:
 						errs.append(f'DOC-5 / OMITTED_CREATED_PROBLEM_ISSUE: Open parent GitHub issue {clean} created in the active turn is omitted from problem report metadata')
+	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	@classmethod
 	def __check_one_issue(cls, entry: dict[str, Any], seen: set[str], ctx: dict[str, Any], errs: list[str]) -> None:
-		raw_url = entry.get('issue')
-		if None is not raw_url:
-			prefix = str(entry.get('prefix') or '')
-			parsed = cls.parse_issue_url(raw_url)
-			if None is parsed:
-				errs.append(f'{prefix}DOC-5 / df-analysis: Problem metadata "Issue" must be a valid GitHub issue URL or null (non-GitHub workspace)')
-			else:
-				repo_slug, num, clean_url = parsed
-				norm_url = clean_url.lower()
-				if norm_url in seen:
-					errs.append(f'{prefix}DOC-5 / DUPLICATE_PROBLEM_ISSUE: GitHub issue {clean_url} is duplicated across multiple problem blocks; each block requires its own dedicated open parent issue')
-				else:
-					seen.add(norm_url)
-					if ctx['enforce_evidence']:
-						cls.__check_evidence(prefix, clean_url, norm_url, repo_slug, num, ctx, errs, entry_mode=entry.get('mode'))
+		prefix = str(entry.get('prefix') or '')
+		items, struct_errs = dfh_unpack_metadata_issue_fields(entry.get('issue'), entry.get('additional_issues'), prefix=prefix)
+		errs.extend(struct_errs)
+		entry_mode = str(entry.get('mode') or '').strip().lower() or None
+		ev_modes: list[str | None] = []
+		for field_name, raw_url in items:
+			found, iss_mode = cls.__check_single_url(prefix, raw_url, seen, ctx, errs, entry_mode=entry_mode, field_name=field_name)
+			if found:
+				ev_modes.append(iss_mode)
+		if entry_mode in ('triage_only', 'design_draft') and any((None is not m and m != entry_mode for m in ev_modes)):
+			errs.append(f'{prefix}DOC-5 / INCONSISTENT_PROBLEM_MODE: Problem metadata Mode {entry_mode!r} conflicts with saved issue deferred-design mode')
+		if 1 < len(set(ev_modes)):
+			errs.append(f'{prefix}DOC-5 / INCONSISTENT_PROBLEM_MODE: Problem metadata URLs resolve to conflicting deferred-design modes: {sorted((str(m) for m in set(ev_modes)))}')
 	# 2026-12-02 "Admit unreported same-conversation issues in ProblemIssueSpecification": https://github.com/dmitry-ai/harness/issues/523
 	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
 	# @used-by :meth:`ProblemIssueSpecification.__check_evidence()`
@@ -144,6 +156,27 @@ class ProblemIssueSpecification:
 				errs.append(f'{prefix}DOC-5 / FOREIGN_PROBLEM_ISSUE: GitHub issue {url} belongs to foreign conversation {issue_cid} (active conversation: {active_cid})')
 			elif 'mixed_problem' == ctx['schema_mode'] and ctx['has_turn'] and (norm_url not in ctx['created_urls']):
 				cls.__check_cross_turn_provenance(prefix, url, norm_url, iss_obj, active_cid, issue_cid, ctx['delivered_tracker'], errs)
+	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+	# @used-by :meth:`ProblemIssueSpecification.__check_one_issue()`
+	@classmethod
+	def __check_single_url(cls, prefix: str, raw_url: object, seen: set[str], ctx: dict[str, Any], errs: list[str], *, entry_mode: str | None=None, field_name: str='Issue') -> tuple[bool, str | None]:
+		r: tuple[bool, str | None] = (False, None)
+		parsed = cls.parse_issue_url(raw_url)
+		if None is parsed:
+			if 'Issue' == field_name:
+				errs.append(f'{prefix}DOC-5 / df-analysis: Problem metadata "Issue" must be a valid GitHub issue URL or null (non-GitHub workspace)')
+			else:
+				errs.append(f'{prefix}DOC-5 / df-analysis: Problem metadata "Additional Issues" entries must be valid GitHub issue URLs (null is forbidden)')
+		else:
+			repo_slug, num, clean_url = parsed
+			norm_url = clean_url.lower()
+			if norm_url in seen:
+				errs.append(f'{prefix}DOC-5 / DUPLICATE_PROBLEM_ISSUE: GitHub issue {clean_url} is duplicated across problem metadata; each issue URL must appear once')
+			else:
+				seen.add(norm_url)
+				if ctx['enforce_evidence']:
+					r = cls.__check_evidence(prefix, clean_url, norm_url, repo_slug, num, ctx, errs, entry_mode=entry_mode)
+		return r
 	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	def __continuation_blocker_urls(self) -> set[str]:
@@ -260,12 +293,14 @@ class ProblemIssueSpecification:
 		return out
 	# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
-	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__normalize_problem_issue_url()`
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_problem()`
 	@classmethod
 	def assert_null_issue_allowed(cls, project_root: str | Path | None, source_project_root: str | Path | None=None, *, verified_clean: bool=False) -> None:
 		if (not verified_clean) and (cls.has_github_repo(project_root) or cls.has_github_repo(source_project_root)):
 			raise ValueError('DOC-5 / NULL_PROBLEM_ISSUE: --no-issue is prohibited when project or --source-project belongs to a GitHub-tracked repository; pass --issue <URL> (or --verified-clean for a verified-clean companion audit track)')
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_has_recorded_hook_issue()`
+	# @used-by :meth:`Df.Harness.Grounding.HypothesisCoverageSpecification.HypothesisCoverageSpecification.__load_issue_corpus()`
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__intrinsic_issue_mode()`
 	# @used-by :meth:`ProblemIssueSpecification.__check_evidence()`
 	# @used-by :meth:`ProblemIssueSpecification.__omitted_defect_url()`
 	# @used-by :meth:`ProblemIssueSpecification.is_valid_open_parent_issue()`
@@ -282,6 +317,7 @@ class ProblemIssueSpecification:
 	@classmethod
 	def has_github_repo(cls, root: Path | str | None) -> bool:
 		return bool(cls.workspace_repo_slugs(root))
+	# @used-by :meth:`Df.Harness.Grounding.HypothesisCoverageSpecification.HypothesisCoverageSpecification.__load_issue_corpus()`
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	@staticmethod
 	def is_temp_path(path: Path | str | None) -> bool:
@@ -295,22 +331,21 @@ class ProblemIssueSpecification:
 	def is_valid_open_parent_issue(cls, root: Path | str | None, repo_slug: str, issue_num: int, *, include_global: bool=True) -> bool:
 		rec = dfh_load_issue_record(cls.find_evidence_files(root, repo_slug, int(issue_num), include_global=include_global))
 		return None is not rec and 'open' == str(rec.get('state') or '').strip().lower() and (None is dfh_issue_parent_num(rec, repo_slug, int(issue_num)))
+	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._has_local_open_parent_issue()`
-	# @used-by :meth:`ProblemIssueSpecification.__check_one_issue()`
+	# @used-by :meth:`Df.Harness.Grounding.HypothesisCoverageSpecification.HypothesisCoverageSpecification.__load_issue_corpus()`
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__intrinsic_issue_mode()`
+	# @used-by :meth:`ProblemIssueSpecification.__check_single_url()`
 	# @used-by :meth:`ProblemIssueSpecification.__omitted_defect_url()`
 	@staticmethod
 	def parse_issue_url(url: object) -> tuple[str, int, str] | None:
-		r: tuple[str, int, str] | None = None
-		if isinstance(url, str):
-			clean = url.strip().rstrip('/')
-			m = _GH_ISSUE_URL_RE.fullmatch(clean)
-			if None is not m:
-				r = (m.group(1), int(m.group(2)), clean)
-		return r
+		return dfh_parse_github_issue_url(url)
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_issue_entries()`
-	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_problem_issue()`
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_default_problem_issues()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
 	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_02_df_analysis_and_problem_spec_reject_null_issue_with_github_source_project_path()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_05_problem_issue_spec_validates_additional_issues_and_omission_disclosure()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
 	def validate(self) -> list[str]:
 		errs: list[str] = []
 		self.__check_null_policy(self.__entries, self.__root, self.__schema_mode, errs)

@@ -26,6 +26,7 @@ _VERBATIM_RE = re.compile(r'```|^\s*>\s*\S|\u00ab[^\u00bb]{4,}\u00bb|"[^"\n]{4,}
 # 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
 # 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
 class DfAnalysisValidator:
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_analysis_check()`
 	# @used-by :func:`agent_tools.statements.validate_df_analysis()`
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__run_contrast_checks()`
@@ -48,6 +49,11 @@ class DfAnalysisValidator:
 	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_12_r3_bold_inline_aux_dominant_ask_opts_proposal_slice_and_h4_invariants()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	# @used-by :meth:`test_heading_numbering_gates.HeadingNumberingGatesTests.test_01_df_analysis_validator_and_problem_report_separation()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_01_unidentified_and_uncovered_leading_hypotheses()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_02_issue_hypothesis_divergence_292_track3_and_header_stripping()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_03_liveness_verified_clean_triage_only_and_cross_language_union()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_06_pure_cyrillic_and_essence_anchor_divergence()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
 	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_02_mixed_turn_triage_only_with_slots_5_or_6_emits_conflict_and_still_triggers()`
 	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_05_localized_m_and_h4_solution_headings_preserve_triage_boundary()`
@@ -101,6 +107,14 @@ class DfAnalysisValidator:
 		if (not is_mixed) and 3 in sections and 10 > len(sections[3][1].strip()):
 			errs.append('DOC-5 / df-analysis: Section ## 3 (Source Project Attribution) must identify the owning source project')
 		return errs
+	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+	# @used-by :meth:`DfAnalysisValidator.__check_problem_sections()`
+	def __check_hypothesis_coverage(self, hyps: list[dict[str, Any]], issue_urls: list[str], tel: dict[str, Any]) -> list[str]:
+		from Df.Harness.Grounding.HypothesisCoverageSpecification import HypothesisCoverageSpecification
+		tc = self.__turn_context if isinstance(self.__turn_context, dict) else {}
+		cov_errs = HypothesisCoverageSpecification.validate(hyps, issue_urls=issue_urls, root=tc.get('root'))
+		self.__record_telemetry(tel, adm_count=len(cov_errs))
+		return cov_errs
 	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
@@ -132,7 +146,8 @@ class DfAnalysisValidator:
 			if isinstance(meta_obj, dict) and 'Issue' in meta_obj:
 				# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 				# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
-				issue_entries.append({'issue': meta_obj['Issue'], 'mode': meta_obj.get('Mode'), 'prefix': prefix, 'source_project': meta_obj.get('Source Project')})
+				# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+				issue_entries.append({'additional_issues': meta_obj.get('Additional Issues'), 'issue': meta_obj['Issue'], 'mode': meta_obj.get('Mode'), 'prefix': prefix, 'source_project': meta_obj.get('Source Project')})
 		errs.extend(self.__check_issue_entries(issue_entries, 'mixed_problem'))
 		return errs
 	# @used-by :meth:`DfAnalysisValidator.__dispatch_mode()`
@@ -147,7 +162,8 @@ class DfAnalysisValidator:
 			if isinstance(meta_obj, dict) and 'Issue' in meta_obj:
 				# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 				# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
-				issue_entries.append({'issue': meta_obj['Issue'], 'mode': meta_obj.get('Mode'), 'prefix': prefix, 'source_project': meta_obj.get('Source Project')})
+				# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+				issue_entries.append({'additional_issues': meta_obj.get('Additional Issues'), 'issue': meta_obj['Issue'], 'mode': meta_obj.get('Mode'), 'prefix': prefix, 'source_project': meta_obj.get('Source Project')})
 		errs.extend(ProblemTrackAuditor(blocks).audit())
 		errs.extend(self.__check_issue_entries(issue_entries, 'problem'))
 		return errs
@@ -171,7 +187,7 @@ class DfAnalysisValidator:
 		errs = self.__check_desc_and_source(sections, is_mixed=is_mixed)
 		m_errs, meta_obj = self.__check_problem_metadata(sections[0][1]) if 0 in sections else ([], None)
 		errs.extend(m_errs)
-		issue_val = meta_obj.get('Issue') if isinstance(meta_obj, dict) else None
+		urls, issue_val = self.__effective_problem_issue_urls(meta_obj)
 		hyps = CandidateItemParser.parse_items(dfh_parse_section_items(sections[2][1]), kind='hypothesis') if 2 in sections else []
 		hyp_reg = ''
 		if 2 in sections:
@@ -181,6 +197,8 @@ class DfAnalysisValidator:
 			mets = CandidateItemParser.parse_items(dfh_parse_section_items(sections[4][1]), kind='method')
 			is_code = self.__is_code_context(tuple((sections[k][1] for k in (1, 2, 3, 4) if k in sections)))
 			errs.extend(self.__check_methods(mets, sections[4][1], active_hyp_ids=tuple((h['id'] for h in hyps if h['id'])), hyp_clean='verified_clean' == hyp_reg and (not hyps), has_active_hyps=bool(hyps), issue_val=issue_val, allow_clean=True, is_code_context=is_code, context='Systemic Solutions', tel=tel))
+		# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+		errs.extend(self.__check_hypothesis_coverage(hyps, urls, tel))
 		return (errs, meta_obj)
 	# @used-by :meth:`DfAnalysisValidator.validate_with_telemetry()`
 	def __dispatch_mode(self, eff_mode: str, body: str, roots: list, st_res: dict, tel: dict[str, Any]) -> tuple[list[str], list[dict], list[str]]:
@@ -198,6 +216,14 @@ class DfAnalysisValidator:
 		else:
 			errs = []
 		return (errs, blocks, method_bodies)
+	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+	# @used-by :meth:`DfAnalysisValidator.__check_problem_sections()`
+	@staticmethod
+	def __effective_problem_issue_urls(meta_obj: dict | None) -> tuple[list[str], Any]:
+		from Df.Harness.lib.problem_issue_urls import dfh_extract_metadata_issue_urls
+		urls = dfh_extract_metadata_issue_urls(meta_obj)
+		raw_issue = meta_obj.get('Issue') if isinstance(meta_obj, dict) else None
+		return (urls, raw_issue if None is not raw_issue else (urls[0] if urls else None))
 	# @used-by :meth:`DfAnalysisValidator.validate_with_telemetry()`
 	def __finalize_telemetry(self, tel: dict[str, Any], eff_mode: str) -> dict[str, Any]:
 		tc = self.__turn_context if isinstance(self.__turn_context, dict) else {}
@@ -210,6 +236,7 @@ class DfAnalysisValidator:
 	def __is_code_context(texts: tuple[str, ...]) -> bool:
 		return any((bool(_CODE_CTX_RE.search(t or '')) for t in texts))
 	# @used-by :meth:`DfAnalysisValidator.__check_causes()`
+	# @used-by :meth:`DfAnalysisValidator.__check_hypothesis_coverage()`
 	# @used-by :meth:`DfAnalysisValidator.__check_methods()`
 	# @used-by :meth:`DfAnalysisValidator.__validate_general()`
 	@staticmethod
@@ -289,6 +316,11 @@ class DfAnalysisValidator:
 	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_12_r3_bold_inline_aux_dominant_ask_opts_proposal_slice_and_h4_invariants()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	# @used-by :meth:`test_heading_numbering_gates.HeadingNumberingGatesTests.test_01_df_analysis_validator_and_problem_report_separation()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_01_unidentified_and_uncovered_leading_hypotheses()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_02_issue_hypothesis_divergence_292_track3_and_header_stripping()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_03_liveness_verified_clean_triage_only_and_cross_language_union()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_06_pure_cyrillic_and_essence_anchor_divergence()`
+	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
 	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_02_mixed_turn_triage_only_with_slots_5_or_6_emits_conflict_and_still_triggers()`
 	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_05_localized_m_and_h4_solution_headings_preserve_triage_boundary()`
@@ -300,6 +332,7 @@ class DfAnalysisValidator:
 	def validate(self, *, include_scatter_banner: bool=True, include_heading_numbering: bool=True) -> list[str]:
 		return self.validate_with_telemetry(include_scatter_banner=include_scatter_banner, include_heading_numbering=include_heading_numbering)[0]
 	# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_analysis_check()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.evaluate()`
 	# @used-by :meth:`DfAnalysisValidator.validate()`
 	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_08_russian_labels_orthogonal_remediation_and_458_rejected_duplication()`

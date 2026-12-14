@@ -33,12 +33,12 @@ def dfh_extract_issue_urls(text: str) -> list[str]:
 def dfh_normalize_commit_message(message: str | None) -> str:
 	return '\n'.join((line for line in (message or '').splitlines() if not line.startswith('#'))).strip()
 # @used-by :func:`Df.Harness.lib.issue_turn.dfh_merge_turn_issue_item()`
+# @used-by :func:`Df.Harness.lib.problem_issue_urls.dfh_parse_github_issue_url()`
 # @used-by :func:`agent_tools.shell_audit.parse_issue_url()`
 # @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.validate_problem_mode()`
 # @used-by :meth:`Df.Harness.Git.CommitMessagePolicySpecification.CommitMessagePolicySpecification.is_satisfied_by()`
 # @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_single_url()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__extract_request_refs()`
-# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__classify_block()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__committed_parent_numbers()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__has_workspace_parent_issue()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__parent_linked_committed_urls()`

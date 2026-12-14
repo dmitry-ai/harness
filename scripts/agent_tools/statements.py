@@ -29,11 +29,9 @@ def find_markdown_table_lines(text: str) -> list[int]:
 # @used-by unused
 def is_documentation_url(url: str) -> bool:
 	return dfh_is_documentation_url(url)
-# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_analysis_check()`
 # @used-by :func:`Df.Harness.lib.hook_runtime_ops.dfh_scan_doc4_sentence_issues()`
 def markdown_table_issues(text: str) -> list[str]:
 	return dfh_markdown_table_issues(text)
-# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_analysis_check()`
 # @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_admits_unreported_same_conversation_issue_from_earlier_turn()`
 # @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_rejects_foreign_conversation_missing_metadata_and_same_turn_fetch()`
 # @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_rejects_same_conversation_issue_already_reported_in_prior_delivered_turn()`

@@ -86,6 +86,7 @@ def _continuation_blocker_issue(cont_path: Path, *, pp: Any=None, workflow_exist
 	return BlockedReportPolicySpecification(eff_pp).continuation_issue(workflow_exists=workflow_exists)
 # 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 # @used-by :func:`_code_workspace_blocked_issue()`
+# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
 def _extract_doc5_issue_urls(response: str) -> list[str] | None:
 	from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
 	from Df.Harness.Grounding.ProblemTrackAuditor import ProblemTrackAuditor
@@ -95,7 +96,8 @@ def _extract_doc5_issue_urls(response: str) -> list[str] | None:
 	if ext['errors'] or 4 > len(blocks) or any(({0, 1, 2, 3, 4} - set(b['sections']) for b in blocks)) or ProblemTrackAuditor(blocks).audit():
 		r: list[str] | None = None
 	else:
-		r = [u for u in (_section_issue_url(b['sections'][0][1]) for b in blocks) if u]
+		# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+		r = [u for b in blocks for u in _section_issue_urls(b['sections'][0][1])]
 	return r
 # @used-by :func:`dfh_evaluate_runner_code_hygiene()`
 def _fail_hygiene_gates(runner: Any, if_chk: dict, lc_chk: dict, tdd_chk: dict) -> None:
@@ -189,7 +191,7 @@ def _run_runner_audits(runner: Any) -> None:
 	HeadingNumberingEvaluator.check_runner(runner)
 	check_runner_architecture(runner)
 # 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
-# @used-by :func:`_extract_doc5_issue_urls()`
+# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_04_repeatable_problem_metadata_cli_and_blocked_report_roundtrip()`
 def _section_issue_url(body: str) -> str | None:
 	m = _JSON_FENCE_RE.search(body or '')
 	r: str | None = None
@@ -200,6 +202,20 @@ def _section_issue_url(body: str) -> str | None:
 			obj = None
 		if isinstance(obj, dict) and isinstance(obj.get('Issue'), str):
 			r = obj['Issue'].strip() or None
+	return r
+# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
+# @used-by :func:`_extract_doc5_issue_urls()`
+# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_04_repeatable_problem_metadata_cli_and_blocked_report_roundtrip()`
+def _section_issue_urls(body: str) -> list[str]:
+	from Df.Harness.lib.problem_issue_urls import dfh_extract_metadata_issue_urls
+	m = _JSON_FENCE_RE.search(body or '')
+	r: list[str] = []
+	if None is not m:
+		try:
+			obj = json.loads(m.group(1))
+		except ValueError:
+			obj = None
+		r = dfh_extract_metadata_issue_urls(obj if isinstance(obj, dict) else None)
 	return r
 # @used-by :func:`dfh_evaluate_check_workflow_errors()`
 def _standard_workflow_errors(root_p: Path, pp: Any, response: str, requests_list: list, turn_obj: dict, value_obj: dict, del_chk: dict, *, factual_kb_fn, is_deliv_fn) -> list[str]:

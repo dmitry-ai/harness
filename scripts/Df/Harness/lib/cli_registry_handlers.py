@@ -22,12 +22,15 @@ def __getattr__(name: str):
 	return val
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
+# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 def dfh_exec_analysis_check(args: Any) -> dict:
-	from agent_tools.statements import markdown_table_issues, validate_df_analysis
+	from Df.Harness.Grounding.DfAnalysisValidator import DfAnalysisValidator
+	from Df.Harness.lib.grounding_md import dfh_markdown_table_issues
 	text = dfh_load_operation_input(args, args.response_file).decode('utf-8')
-	issues = [*markdown_table_issues(text), *validate_df_analysis(text, mode=args.mode, turn_context={'root': getattr(args, 'project', None)})]
-	return {'valid': not issues, 'mode': args.mode, 'issue_count': len(issues), 'issues': issues}
+	val_issues, quality = DfAnalysisValidator(text, mode=args.mode, turn_context={'root': getattr(args, 'project', None)}).validate_with_telemetry()
+	issues = [*dfh_markdown_table_issues(text), *val_issues]
+	return {'valid': not issues, 'mode': args.mode, 'issue_count': len(issues), 'issues': issues, 'analysis_quality': quality}
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 def dfh_exec_land_acquire(args: Any) -> dict:
 	from agent_tools.landing_lease import acquire_lease
