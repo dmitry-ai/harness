@@ -45,6 +45,7 @@ def _validate_platform_entry(plat_id: Any, plat_cfg: Any) -> None:
 def dfh_exists_flag(path_str: Any) -> bool:
 	text = dfh_expand_path(path_str) if isinstance(path_str, str) else str(path_str)
 	return any((Path(match).exists() for match in glob.glob(text, recursive=True))) if dfh_has_glob_wildcard(text) else Path(text).exists()
+# @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_default_companion_runtime_path()`
 # @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_touches_antigravity_addons()`
 # @used-by :func:`Df.Harness.lib.runtime_instances._expand_explicit_paths()`
 # @used-by :func:`Df.Harness.lib.runtime_instances.dfh_default_system_paths()`

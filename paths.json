@@ -511,8 +511,8 @@
         "../Titlebar-Badges/badges.test.js"
       ],
       "watch_host_files": [
-        "${APPDATA}/AntigravityTools/runtime.json",
-        "${APPDATA}/AntigravityTools/instance.lock"
+        "${ANTIGRAVITY_ADDONS_CODE}/Upgrade/state/runtime.json",
+        "${ANTIGRAVITY_ADDONS_CODE}/Upgrade/state/instance.lock"
       ],
       "health_command": [
         "${NODE_EXE}",

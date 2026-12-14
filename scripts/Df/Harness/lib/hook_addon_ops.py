@@ -79,8 +79,10 @@ def dfh_check_runner_addon_observability(runner) -> None:
 	runner.value['addon_observability_check'] = chk
 	if not chk['verified']:
 		runner._fail_gate('addon_observability', chk['detail'])
+# 2026-12-14 "Resolve companion runtime.json and watch_host_files via ANTIGRAVITY_ADDONS_CODE": https://github.com/dmitry-ai/harness/issues/748
 # @used-by :func:`dfh_inspect_companion_runtime_health()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
+# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_default_companion_runtime_path_uses_addons_code_root()`
 # @used-by :mod:`agent_tools.addon_observability`
 def dfh_default_companion_runtime_path() -> Path | None:
 	env_path = str(os.environ.get('HARNESS_COMPANION_RUNTIME_JSON') or '').strip()
@@ -89,8 +91,8 @@ def dfh_default_companion_runtime_path() -> Path | None:
 	elif '1' == str(os.environ.get('HARNESS_TEST_NO_FSYNC') or '').strip():
 		r = None
 	else:
-		appdata = str(os.environ.get('APPDATA') or '').strip()
-		r = (Path(appdata) / 'AntigravityTools/runtime.json') if appdata else None
+		resolved = str(dfh_expand_path('${ANTIGRAVITY_ADDONS_CODE}/Upgrade/state/runtime.json') or '').strip()
+		r = Path(resolved) if resolved else None
 	return r
 # @used-by :func:`dfh_evaluate_worktree_removal_audit()`
 # @used-by :mod:`agent_tools.addon_observability`

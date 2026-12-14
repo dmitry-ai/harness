@@ -103,6 +103,16 @@ class DfHarnessS11Wave2dHookCovTests(unittest.TestCase):
 			self.assertTrue(hmo.dfh_is_abbreviation_end('e.g.'))
 			self.assertEqual(hmo.dfh_resolve_markdown_content('write_file', {'Content': 'abc'}, str(doc)), 'abc')
 			self.assertIn('New', hmo.dfh_resolve_markdown_content('edit_file', {'Target': 'Old', 'Replacement': 'New'}, str(doc)))
+	# 2026-12-14 "Resolve companion runtime.json and watch_host_files via ANTIGRAVITY_ADDONS_CODE": https://github.com/dmitry-ai/harness/issues/748
+	# @used-by :mod:`unittest`
+	def test_default_companion_runtime_path_uses_addons_code_root(self) -> None:
+		from Df.Harness.lib import hook_addon_ops as hao
+		with tempfile.TemporaryDirectory() as td:
+			with patch.dict(os.environ, {'APPDATA': td, 'HARNESS_COMPANION_RUNTIME_JSON': '', 'HARNESS_TEST_NO_FSYNC': '0'}):
+				default_rt = hao.dfh_default_companion_runtime_path()
+				self.assertIsNotNone(default_rt)
+				self.assertNotIn('AntigravityTools', str(default_rt))
+				self.assertTrue(str(default_rt).replace('\\', '/').endswith('/Upgrade/state/runtime.json'))
 	# @used-by :mod:`unittest`
 	def test_stop_gate_continuation_guard_and_emergency_capture(self) -> None:
 		from Df.Harness.Hook.StopGate import StopGate
