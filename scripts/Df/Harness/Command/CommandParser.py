@@ -187,6 +187,7 @@ class CommandParser:
 				r = True
 				break
 		return r
+	# @used-by :meth:`Df.Harness.Git.BrowserShortcutAudit.BrowserShortcutAudit.__unsanctioned_text()`
 	# @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.__is_sanctioned()`
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.unpersisted_http_fetch_commands()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_cpython_script_and_double_dash_parsing()`

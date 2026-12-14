@@ -602,6 +602,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_blocked_report_m2`
 	# @used-by :mod:`test_blocked_report_policy_and_review3_guard`
 	# @used-by :mod:`test_bounded_foreign_sync`
+	# @used-by :mod:`test_browser_shortcut_audit`
 	# @used-by :mod:`test_budget_status_scoping`
 	# @used-by :mod:`test_chat_reply_link_issues_m5`
 	# @used-by :mod:`test_chrome_ua_extension`

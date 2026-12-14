@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Command.CommandParser import CommandParser
+from Df.Harness.Git.BrowserShortcutAudit import BrowserShortcutAudit
 from Df.Harness.Git.CdpBypassAudit import CdpBypassAudit
 from Df.Harness.Git.CommitArgsParser import CommitArgsParser
 from Df.Harness.Git.GitGlobalOptsScanner import GitGlobalOptsScanner
@@ -92,6 +93,11 @@ class ShellInspector:
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
 	def prohibited_git_write_commands(self, text: str) -> list[str]:
 		return GitWriteAudit(text).detect()
+	# 2026-12-14 "Add BrowserShortcutAudit Specification to CdpBypassGate to block unsafe Windows shortcut mutations": https://github.com/dmitry-ai/harness/issues/737
+	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.__check_run_command()`
+	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_03_allows_readonly_shortcut_inspection_and_short_clean_repair()`
+	def prohibited_shortcut_mutation_commands(self, text: str) -> list[str]:
+		return BrowserShortcutAudit(text).detect()
 	# @used-by :func:`agent_tools.shell_audit._scan_git_global_opts()`
 	# @used-by :meth:`ShellInspector.classify_git_argv()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`

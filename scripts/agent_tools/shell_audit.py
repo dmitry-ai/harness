@@ -108,7 +108,7 @@ def normalize_host_path(value: str | Path) -> Path:
 # @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.__find_issue_approval()`
 def parse_issue_url(url: str) -> tuple[str, int] | None:
 	return dfh_parse_issue_url(url)
-# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.check()`
+# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.__check_run_command()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_m4_cdp_bypass_gate_and_m5_browser_mcp_gate()`
 def prohibited_cdp_bypass_commands(text: str, *, config=None) -> list[str]:
 	return _INSPECTOR.prohibited_cdp_bypass_commands(text, config=config)
