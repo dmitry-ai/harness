@@ -888,6 +888,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_tdd_worktree_cmd_scope`
 	# @used-by :mod:`test_tdd_worktree_land_green`
 	# @used-by :mod:`test_tdd_worktree_land_parity`
+	# @used-by :mod:`test_tdd_write_classification_and_retired_worktree`
 	# @used-by :mod:`test_text_browser`
 	# @used-by :mod:`test_text_diagnostics`
 	# @used-by :mod:`test_text_native_binding`

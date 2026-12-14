@@ -6,9 +6,13 @@ from unittest.mock import patch
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 _MOD_SRC = 'MSG = """\n# inside string\n"""\ndef run() -> int:\n\treturn 1\n'
+_SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
+if str(_SCRIPTS) not in sys.path:
+	sys.path.insert(0, str(_SCRIPTS))
 # @used-by :func:`_init_repo_with_worktrees()`
 # @used-by :meth:`TddWriteClassificationAndRetiredWorktreeTests.test_02_post_green_comment_edit_and_new_test_file_survive_retroactive_used_by_commit()`
 # @used-by :meth:`TddWriteClassificationAndRetiredWorktreeTests.test_05_live_worktree_land_suppresses_cleanup_receipt_and_retire_resets_scope_and_main_repo()`
