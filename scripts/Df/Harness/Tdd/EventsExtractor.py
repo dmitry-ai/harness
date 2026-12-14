@@ -232,6 +232,9 @@ class EventsExtractor:
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_enforcement_evaluator_events_and_guards()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_allows_resolution_and_enforces_full_green()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_variable_wt_commit_resets_scope_and_blocks_untested_second_commit()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_02_evaluator_enters_rebase_conflict_on_compound_ps_rebase_exit_zero_and_clears_on_continue()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_03_compound_abort_clears_or_prevents_rebase_conflict_and_preserves_red_gate()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_04_readonly_rebase_inspection_and_unresolved_continue_keep_rebase_conflict()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_deleted_worktree_set_location_red_run_remains_verified()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_runner_script_worktree_ignored_while_var_assignment_and_cd_extracted()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_evaluator_worktree_land_green_and_compound_soundness()`
@@ -257,6 +260,9 @@ class EventsExtractor:
 	# @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_antigravity_ps_deleted_worktree_commit_rebase_and_land_green()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_allows_resolution_and_enforces_full_green()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_variable_wt_commit_resets_scope_and_blocks_untested_second_commit()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_02_evaluator_enters_rebase_conflict_on_compound_ps_rebase_exit_zero_and_clears_on_continue()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_03_compound_abort_clears_or_prevents_rebase_conflict_and_preserves_red_gate()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_04_readonly_rebase_inspection_and_unresolved_continue_keep_rebase_conflict()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_deleted_worktree_set_location_red_run_remains_verified()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_evaluator_worktree_land_green_and_compound_soundness()`
 	@staticmethod
@@ -312,8 +318,10 @@ class EventsExtractor:
 					r = (True, sc_repo) if None is not sc_repo else (False, None)
 		return r
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
+	# 2026-12-14 "Detect git rebase conflicts in compound PowerShell commands with exit code 0 in OutcomeParser": https://github.com/dmitry-ai/harness/issues/727
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :meth:`EventsExtractor.build_command_event()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_03_compound_abort_clears_or_prevents_rebase_conflict_and_preserves_red_gate()`
 	@staticmethod
 	def is_git_rebase_command(cmd: str, *, cwd: Path | None=None) -> tuple[str | None, Path | None]:
 		r: tuple[str | None, Path | None] = (None, None)
@@ -326,7 +334,6 @@ class EventsExtractor:
 				if 'rebase' == sub:
 					act = 'abort' if '--abort' in tokens else ('continue' if '--continue' in tokens else ('skip' if '--skip' in tokens else 'start'))
 					r = (act, resolve_git_repo_from_argv(tokens, cwd=cwd))
-					break
 		return r
 	# @used-by :func:`agent_tools.tdd.events._normalize_args_dict()`
 	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`

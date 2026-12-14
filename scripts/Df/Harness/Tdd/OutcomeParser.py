@@ -37,7 +37,10 @@ class OutcomeParser:
 	__FAIL_LOG_RE = re.compile(r'(?m:^FAILED(?:\s*\(|\s+\S)|^FAIL\b)|(?i:\btest result:\s*FAILED\b|\bFAILURES!\b|\bERRORS!\b|\bFailed!\s*-\s*Failed:\s*[1-9]|=+\s+[^=\n]*\b[1-9]\d*\s+(?:failed|errors?)\b[^=\n]*=+)')
 	__NODE_FAIL_LOG_RE = re.compile(r'[\u2139i]\s+fail\s+[1-9]\d*\b')
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
-	__REBASE_CONFLICT_RE = re.compile(r'(?im)^(?:CONFLICT\s*\(|error:\s*could not apply\b|Merge conflict in\b)|(?i:Resolve all conflicts manually|fix conflicts and then run "git rebase --continue")')
+	# 2026-12-14 "Detect git rebase conflicts in compound PowerShell commands with exit code 0 in OutcomeParser": https://github.com/dmitry-ai/harness/issues/727
+	__REBASE_CONFLICT_RE = re.compile(r'(?im)^(?:CONFLICT\s*\(|error:\s*could not apply\b|Merge conflict in\b|[^\n:]+:\s*needs merge\b)|(?i:Resolve all conflicts manually|fix conflicts and then run "git rebase --continue"|already a rebase-(?:merge|apply) directory|You must edit all merge conflicts|Committing is not possible because you have unmerged files)')
+	# 2026-12-14 "Detect git rebase conflicts in compound PowerShell commands with exit code 0 in OutcomeParser": https://github.com/dmitry-ai/harness/issues/727
+	__REBASE_DONE_RE = re.compile(r'(?im)^(?:Successfully rebased and updated\b|Current branch .+ is up to date\.|HEAD is up to date\.|Fast-forwarded .+ to .+\.)')
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 	__TRUNC_LAND_FAIL_RE = re.compile(r'(?i)(?:"valid"\s*:\s*false\b[\s\S]*"(?:landed|stage)"|"(?:landed|stage)"[\s\S]*"valid"\s*:\s*false\b)')
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
@@ -46,6 +49,7 @@ class OutcomeParser:
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_enforcement_evaluator_events_and_guards()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_outcome_service_substantive_and_worktree_scope()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_01_outcome_parser_detects_compound_exit_zero_rebase_conflict_without_done_marker()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_outcome_parser_worktree_land_json_truncation_and_log_fallback()`
 	def __init__(self, outputs: list[str] | tuple[str, ...] | str, *, task_log_paths: list[Path] | None=None, first_fn=None) -> None:
 		self.__outputs = outputs
@@ -58,6 +62,7 @@ class OutcomeParser:
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_enforcement_evaluator_events_and_guards()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_outcome_service_substantive_and_worktree_scope()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_01_outcome_parser_detects_compound_exit_zero_rebase_conflict_without_done_marker()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_outcome_parser_worktree_land_json_truncation_and_log_fallback()`
 	def parse(self) -> dict:
 		parts = [self.__outputs] if isinstance(self.__outputs, str) else [str(o) for o in (self.__outputs or ()) if o]
@@ -77,7 +82,8 @@ class OutcomeParser:
 		is_fail = (None is not exit_code) and (0 != exit_code) and (not is_inv_err) and (not ran_zero)
 		is_pass = (0 == exit_code) and (not ran_zero) and (not is_inv_err)
 		wl_green, wl_repo, wl_fail = OutcomeParser.__classify_worktree_land_json(full_text, exit_code, ran_zero, log_cands)
-		return {'background_log_path': bg_log_path, 'background_task_id': bg_task_id, 'exit_code': exit_code, 'has_fail_log': has_fail_log, 'has_rebase_conflict': OutcomeParser.__has_rebase_conflict(full_text, exit_code), 'is_failure': is_fail, 'is_invocation_error': is_inv_err, 'is_pass': is_pass, 'ran_zero_tests': ran_zero, 'worktree_land_failed': wl_fail, 'worktree_land_full_green': wl_green, 'worktree_land_main_repo': wl_repo}
+		has_rebase_done = bool(OutcomeParser.__REBASE_DONE_RE.search(full_text))
+		return {'background_log_path': bg_log_path, 'background_task_id': bg_task_id, 'exit_code': exit_code, 'has_fail_log': has_fail_log, 'has_rebase_conflict': OutcomeParser.__has_rebase_conflict(full_text, exit_code, has_rebase_done), 'has_rebase_done': has_rebase_done, 'is_failure': is_fail, 'is_invocation_error': is_inv_err, 'is_pass': is_pass, 'ran_zero_tests': ran_zero, 'worktree_land_failed': wl_fail, 'worktree_land_full_green': wl_green, 'worktree_land_main_repo': wl_repo}
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 	# @used-by :meth:`OutcomeParser.parse()`
 	@staticmethod
@@ -162,10 +168,11 @@ class OutcomeParser:
 		lp = OutcomeParser.uri_to_local_path(m_log.group(1)) if m_log else None
 		return (bg_tid, str(lp) if None is not lp else None)
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
+	# 2026-12-14 "Detect git rebase conflicts in compound PowerShell commands with exit code 0 in OutcomeParser": https://github.com/dmitry-ai/harness/issues/727
 	# @used-by :meth:`OutcomeParser.parse()`
 	@staticmethod
-	def __has_rebase_conflict(full_text: str, exit_code: int | None) -> bool:
-		return None is not exit_code and 0 != exit_code and bool(OutcomeParser.__REBASE_CONFLICT_RE.search(full_text))
+	def __has_rebase_conflict(full_text: str, exit_code: int | None, has_done: bool) -> bool:
+		return None is not exit_code and bool(OutcomeParser.__REBASE_CONFLICT_RE.search(full_text)) and (0 != exit_code or (not has_done))
 	# @used-by :meth:`OutcomeParser.parse()`
 	@staticmethod
 	def __header_exit_code(parts: list[str]) -> int | None:

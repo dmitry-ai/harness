@@ -23,6 +23,9 @@ class Evaluator:
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_allows_resolution_and_enforces_full_green()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_variable_wt_commit_resets_scope_and_blocks_untested_second_commit()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_02_evaluator_enters_rebase_conflict_on_compound_ps_rebase_exit_zero_and_clears_on_continue()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_03_compound_abort_clears_or_prevents_rebase_conflict_and_preserves_red_gate()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_04_readonly_rebase_inspection_and_unresolved_continue_keep_rebase_conflict()`
 	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_test_edit_then_failing_run_command_verifies_red()`
 	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_02_turn_scanner_child_trace_and_subagent_same_step_parity()`
 	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_03_evaluator_keeps_primary_sub_seq_zero_distinct_from_subagent_one()`
@@ -46,6 +49,9 @@ class Evaluator:
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_allows_resolution_and_enforces_full_green()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_variable_wt_commit_resets_scope_and_blocks_untested_second_commit()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_02_evaluator_enters_rebase_conflict_on_compound_ps_rebase_exit_zero_and_clears_on_continue()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_03_compound_abort_clears_or_prevents_rebase_conflict_and_preserves_red_gate()`
+	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_04_readonly_rebase_inspection_and_unresolved_continue_keep_rebase_conflict()`
 	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_test_edit_then_failing_run_command_verifies_red()`
 	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_02_turn_scanner_child_trace_and_subagent_same_step_parity()`
 	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_03_evaluator_keeps_primary_sub_seq_zero_distinct_from_subagent_one()`
@@ -179,13 +185,14 @@ class Evaluator:
 		st['last_code_edit_step'] = step
 		st_ord['last_code_edit'] = order
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
+	# 2026-12-14 "Detect git rebase conflicts in compound PowerShell commands with exit code 0 in OutcomeParser": https://github.com/dmitry-ai/harness/issues/727
 	# @used-by :meth:`Evaluator.__apply_command_event()`
 	@staticmethod
 	def __apply_rebase_event(ev: dict, outcome: dict, scopes: dict[str, dict], orders: dict[str, dict]) -> None:
 		act, r_scope, has_conf = (ev.get('git_rebase_action'), ev.get('rebase_scope'), bool(outcome.get('has_rebase_conflict')))
 		if has_conf and act in ('start', 'continue', 'skip'):
 			Evaluator.__enter_rebase_conflict(ev, r_scope, scopes, orders)
-		elif (not has_conf) and act in ('continue', 'abort', 'skip') and outcome.get('exit_code') in (0, None):
+		elif ('abort' == act or ((not has_conf) and (act in ('continue', 'skip') or ('start' == act and bool(outcome.get('has_rebase_done')))))) and outcome.get('exit_code') in (0, None):
 			Evaluator.__exit_rebase_conflict(ev, r_scope, scopes)
 	# @used-by :meth:`Evaluator.__apply_test_file_event()`
 	@staticmethod
