@@ -350,8 +350,8 @@ class TddWriteClassificationAndRetiredWorktreeTests(unittest.TestCase):
 			ext_f.write_text('def f() -> int:\n\treturn 1\n', encoding='utf-8')
 			peer_f.write_text('def g() -> int:\n\treturn 1\n', encoding='utf-8')
 			bind = {'session_id': 'conv-hand', 'turn_key': 'tk-proj-p', 'turns_dir': proj_p / '\ua616/data/turns'}
-			clean_env = {k: v for k, v in os.environ.items() if k not in ('HARNESS_EXECUTION_RECEIPTS_DIR', 'HARNESS_TEST_IN_WORKER', 'PYTEST_CURRENT_TEST', 'PYTEST_XDIST_WORKER')}
-			with patch.dict(os.environ, clean_env, clear=True), patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind):
+			clean_env = {k: v for k, v in os.environ.items() if k not in ('HARNESS_EXECUTION_RECEIPTS_DIR', 'HARNESS_RECEIPT_SUPPRESS', 'HARNESS_TEST_IN_WORKER', 'PYTEST_CURRENT_TEST', 'PYTEST_XDIST_WORKER')}
+			with patch.dict(os.environ, clean_env, clear=True), patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind), patch.object(ExecutionReceiptRepository, 'is_suppressed', return_value=False):
 				r_ext = WriteClassificationReceipt.record_allowed_write('edit_file', {'Path': str(ext_f), 'Target': 'def f', 'Replacement': '# c\ndef f'}, {'conversationId': 'conv-hand', 'cwd': str(hand_base)}, {'decision': 'allow'})
 				r_peer = WriteClassificationReceipt.record_allowed_write('edit_file', {'Path': str(peer_f), 'Target': 'def g', 'Replacement': '# c\ndef g'}, {'conversationId': 'conv-hand', 'cwd': str(hand_base)}, {'decision': 'allow'})
 			self.assertEqual(1, len(ExecutionReceiptRepository.query(turns_dir=proj_p / '\ua616/data/turns', kind='write_classification', conversation_id='conv-hand')))
