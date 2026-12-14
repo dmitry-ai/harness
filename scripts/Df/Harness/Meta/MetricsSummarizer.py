@@ -213,8 +213,10 @@ class MetricsSummarizer:
 		if None is not resolved_instance:
 			kw['instance'] = resolved_instance
 		return adapter(platform).native_requests(root, conversation_id, **kw)
+	# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 	# @used-by :func:`agent_tools.metrics.native_review_proof()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
+	# @used-by :meth:`test_metrics_storage_root_forwarding.MetricsStorageRootForwardingTests.test_02_platform_adapter_facades_forward_storage_root_and_omit_blank()`
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_02_review_prover_and_proof_verifier_roundtrip_and_isolation()`
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_05_review_prover_digest_invariance_and_completion_hardening()`
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_05b_review_prover_errored_write_and_nonzero_review_input_fail_closed()`
@@ -222,7 +224,7 @@ class MetricsSummarizer:
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_08_review_prover_truncated_midline_prefixed_and_correspondence_guards()`
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_09_review_prover_rejects_junction_ancestors_and_dotdot_in_saved_shell_out()`
 	@staticmethod
-	def native_review_proof(root, parent_id, reviewer_id, *, backend=None, write=True, platform=None, instance=None, wait_timeout=0.0, role='AA'):
+	def native_review_proof(root, parent_id, reviewer_id, *, backend=None, write=True, platform=None, instance=None, wait_timeout=0.0, role='AA', storage_root=None):
 		from agent_tools.platforms import adapter
 		platform, backend, resolved_instance = MetricsSummarizer.resolve_target(platform, backend, instance, conversation_id=reviewer_id or parent_id)
 		kw = {'backend': backend, 'write': write}
@@ -232,6 +234,8 @@ class MetricsSummarizer:
 			kw['wait_timeout'] = float(wait_timeout)
 		if 'AA' != role:
 			kw['role'] = role
+		if None is not storage_root and str(storage_root).strip():
+			kw['storage_root'] = storage_root
 		return adapter(platform).native_review_proof(root, parent_id, reviewer_id, **kw)
 	# @used-by :func:`agent_tools.metrics.native_tool_trace()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
@@ -344,16 +348,19 @@ class MetricsSummarizer:
 		r = MetricsSummarizer([Path(trace_file)], bindings, session_ids=(canon_cid,) if is_oc else None).summarize()
 		r['instance'] = {'id': found['id'], 'platform': found['platform'], 'enabled': found['enabled'], 'backend_dir': found['backend_dir'], 'trace_file': trace_file, 'system_paths': found['system_paths']}
 		return r
+	# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 	# @used-by :func:`agent_tools.metrics.verify_native_proof()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
+	# @used-by :meth:`test_metrics_storage_root_forwarding.MetricsStorageRootForwardingTests.test_02_platform_adapter_facades_forward_storage_root_and_omit_blank()`
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_02_review_prover_and_proof_verifier_roundtrip_and_isolation()`
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_05_review_prover_digest_invariance_and_completion_hardening()`
 	@staticmethod
-	def verify_native_proof(root, native, package=None):
+	def verify_native_proof(root, native, package=None, *, storage_root=None):
 		from agent_tools.platforms import adapter
 		if not isinstance(native, dict) or not native.get('surface'):
 			raise ValueError('Native review proof must declare its actual surface')
-		return adapter(surface=native.get('surface')).verify_native_proof(root, native, package=package)
+		kw = {'storage_root': storage_root} if None is not storage_root and str(storage_root).strip() else {}
+		return adapter(surface=native.get('surface')).verify_native_proof(root, native, package=package, **kw)
 	# @used-by :func:`agent_tools.metrics.wire_fields()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
 	@staticmethod

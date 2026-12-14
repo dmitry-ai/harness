@@ -34,10 +34,12 @@ def native_executor_metadata(root, conversation_id, *, role='primary', parent_id
 def native_requests(root, conversation_id, *, backend=None, instance=None):
 	return dfh_oc_native_requests(root, conversation_id, backend=backend, instance=instance, settings_fn=settings)
 # 2026-12-12 "Implement OpenCode review provenance and platform adapter modules": https://github.com/dmitry-ai/harness/issues/689
+# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 # @used-by :func:`_oc_ops()`
 # @used-by :func:`agent_tools.platforms.adapter()`
-def native_review_proof(root, parent_id, reviewer_id, *, backend=None, instance=None, write=True, wait_timeout=0.0, role='AA'):
-	return ReviewProver(root, parent_id, reviewer_id, backend=backend, instance=instance, write=write, wait_timeout=wait_timeout, role=role, _ops=_oc_ops()).run()
+def native_review_proof(root, parent_id, reviewer_id, *, backend=None, instance=None, write=True, wait_timeout=0.0, role='AA', storage_root=None):
+	kw = {'storage_root': storage_root} if None is not storage_root and str(storage_root).strip() else {}
+	return ReviewProver(root, parent_id, reviewer_id, backend=backend, instance=instance, write=write, wait_timeout=wait_timeout, role=role, _ops=_oc_ops(), **kw).run()
 # @used-by :func:`agent_tools.platforms.adapter()`
 def native_tool_trace(root, request):
 	return ToolTraceReader(root, request, _ops=_oc_ops()).run()
@@ -52,6 +54,8 @@ def summarize(paths, bindings=None, *, session_ids=None):
 # @used-by :func:`agent_tools.platforms.adapter()`
 def update_conversation_title(conversation_id, title, *, backend=None, instance=None, paths=None, timeout=2.0):
 	return TitleSyncer(conversation_id, title, backend=backend, instance=instance, paths=paths, timeout=timeout, _ops=_oc_ops()).run()
+# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 # @used-by :func:`agent_tools.platforms.adapter()`
-def verify_native_proof(root, native, package=None):
-	return ProofVerifier(root, native, package, _ops=_oc_ops()).run()
+def verify_native_proof(root, native, package=None, *, storage_root=None):
+	kw = {'storage_root': storage_root} if None is not storage_root and str(storage_root).strip() else {}
+	return ProofVerifier(root, native, package, _ops=_oc_ops(), **kw).run()

@@ -21,6 +21,7 @@ def native_executor_metadata(root, conversation_id, *, role='primary', parent_id
 # @used-by :meth:`test_resume_exports.ResumeExportTests.test_unknown_native_format_does_not_reconstruct_request()`
 def native_requests(root, conversation_id, *, backend=None, platform=None, instance=None):
 	return MetricsSummarizer.native_requests(root, conversation_id, backend=backend, platform=platform, instance=instance)
+# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_native_review_proof()`
 # @used-by :func:`test_finalized_project_contract._complete_review_and_finalize()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__fetch_proof()`
@@ -32,12 +33,14 @@ def native_requests(root, conversation_id, *, backend=None, platform=None, insta
 # @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_significant_risk_cannot_finish_with_one_independent_aa()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_codex_native_review_proof_and_verify_support_arch_role()`
 # @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_finalize_stage_accepts_unencoded_file_uri_chat_links()`
+# @used-by :meth:`test_metrics_storage_root_forwarding.MetricsStorageRootForwardingTests.test_01_metrics_summarizer_forwards_storage_root_and_omits_when_none_or_blank()`
+# @used-by :meth:`test_metrics_storage_root_forwarding.MetricsStorageRootForwardingTests.test_03_unmocked_metrics_to_platform_split_root_roundtrip()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_codex_workflow_reviews_current_kb_and_exports_exact_native_request_and_reply()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_native_windows_extended_path_keeps_the_profile_boundary()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_parent_can_select_another_model_and_effort_with_native_proof()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_review_provenance_checks_parent_completion_model_and_assignment()`
-def native_review_proof(root, parent_id, reviewer_id, *, backend=None, write=True, platform=None, instance=None, wait_timeout=0.0, role='AA'):
-	return MetricsSummarizer.native_review_proof(root, parent_id, reviewer_id, backend=backend, write=write, platform=platform, instance=instance, wait_timeout=wait_timeout, role=role)
+def native_review_proof(root, parent_id, reviewer_id, *, backend=None, write=True, platform=None, instance=None, wait_timeout=0.0, role='AA', storage_root=None):
+	return MetricsSummarizer.native_review_proof(root, parent_id, reviewer_id, backend=backend, write=write, platform=platform, instance=instance, wait_timeout=wait_timeout, role=role, storage_root=storage_root)
 # @used-by :meth:`Df.Harness.Experiment.ArtifactIngestor.ArtifactIngestor.__ingest_trace()`
 # @used-by :meth:`Df.Harness.Experiment.ArtifactVerifier.ArtifactVerifier.__verify_trace()`
 # @used-by :meth:`test_experiments.ExperimentTests.test_actual_namespaced_cua_read_is_recognized_but_text_header_does_not_prove_identity()`
@@ -62,14 +65,17 @@ def summarize(paths, bindings=None):
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_cross_instance_handoff_and_audit_resolve_antigravity_and_disabled_codex_traces()`
 def summarize_instance(conversation_id, *, instance=None, platform=None, bindings=None):
 	return MetricsSummarizer.summarize_instance(conversation_id, instance=instance, platform=platform, bindings=bindings)
+# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_saved_evidence()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.authenticate_report()`
 # @used-by :meth:`Df.Harness.Review.NativeProofVerifier.NativeProofVerifier.verify()`
 # @used-by :meth:`Df.Harness.Review.ReportAuthenticator.ReportAuthenticator.__auth_independent()`
+# @used-by :meth:`test_metrics_storage_root_forwarding.MetricsStorageRootForwardingTests.test_01_metrics_summarizer_forwards_storage_root_and_omits_when_none_or_blank()`
+# @used-by :meth:`test_metrics_storage_root_forwarding.MetricsStorageRootForwardingTests.test_03_unmocked_metrics_to_platform_split_root_roundtrip()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_parent_can_select_another_model_and_effort_with_native_proof()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_review_provenance_checks_parent_completion_model_and_assignment()`
-def verify_native_proof(root, native, package=None):
-	return MetricsSummarizer.verify_native_proof(root, native, package=package)
+def verify_native_proof(root, native, package=None, *, storage_root=None):
+	return MetricsSummarizer.verify_native_proof(root, native, package=package, storage_root=storage_root)
 # @used-by unused
 def wire_fields(data):
 	return MetricsSummarizer.wire_fields(data)

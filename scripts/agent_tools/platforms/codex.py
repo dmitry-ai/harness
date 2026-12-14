@@ -67,6 +67,7 @@ def native_executor_metadata(root, conversation_id, *, role='primary', parent_id
 # @used-by :meth:`test_text_native_binding.TextNativeBindingTests.test_codex_requests_preserve_exact_text_without_analysis_project()`
 def native_requests(root, conversation_id, *, backend=None, instance=None):
 	return dfh_codex_native_requests(root, conversation_id, backend=backend, instance=instance, platform_settings_fn=platform_settings)
+# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 # @used-by :func:`_cx_ops()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_codex_arch_native_review_proof_works_on_bare_code_workspace_without_text_marker()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_codex_native_review_proof_and_verify_support_arch_role()`
@@ -76,8 +77,9 @@ def native_requests(root, conversation_id, *, backend=None, instance=None):
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_native_windows_extended_path_keeps_the_profile_boundary()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_review_provenance_checks_parent_completion_model_and_assignment()`
 # @used-by :meth:`test_text_native_binding.TextNativeBindingTests.test_codex_native_review_for_text_has_no_fabricated_upwork_job()`
-def native_review_proof(root, parent_id, reviewer_id, *, backend=None, instance=None, write=True, wait_timeout=0.0, role='AA'):
-	return ReviewProver(root, parent_id, reviewer_id, backend=backend, instance=instance, write=write, wait_timeout=wait_timeout, role=role, _ops=_cx_ops()).run()
+def native_review_proof(root, parent_id, reviewer_id, *, backend=None, instance=None, write=True, wait_timeout=0.0, role='AA', storage_root=None):
+	kw = {'storage_root': storage_root} if None is not storage_root and str(storage_root).strip() else {}
+	return ReviewProver(root, parent_id, reviewer_id, backend=backend, instance=instance, write=write, wait_timeout=wait_timeout, role=role, _ops=_cx_ops(), **kw).run()
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_codex_custom_system_paths_trace_requests_metadata_and_answers()`
 def native_tool_trace(root, request):
 	return ToolTraceReader(root, request, _ops=_cx_ops()).run()
@@ -94,8 +96,10 @@ def shared_control(request):
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.summarize()`
 def summarize(paths, bindings=None):
 	return TokenSummarizer(paths, bindings=bindings).run()
+# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 # @used-by :func:`agent_tools.platforms.adapter()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_codex_arch_native_review_proof_works_on_bare_code_workspace_without_text_marker()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_codex_native_review_proof_and_verify_support_arch_role()`
-def verify_native_proof(root, native, package=None):
-	return ProofVerifier(root, native, package, _ops=_cx_ops()).run()
+def verify_native_proof(root, native, package=None, *, storage_root=None):
+	kw = {'storage_root': storage_root} if None is not storage_root and str(storage_root).strip() else {}
+	return ProofVerifier(root, native, package, _ops=_cx_ops(), **kw).run()

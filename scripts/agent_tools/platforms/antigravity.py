@@ -97,6 +97,7 @@ def native_executor_metadata(root, conversation_id, *, role='primary', parent_id
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_antigravity_verify_native_proof_tool_trace_and_custom_system_paths()`
 def native_requests(root, conversation_id, *, backend=None, instance=None):
 	return dfh_native_requests(root, conversation_id, backend=backend, instance=instance, settings_fn=settings)
+# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 # @used-by :func:`_ag_ops()`
 # @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`
 # @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_02_multi_hop_ancestor_chain_binds_cleanly()`
@@ -112,8 +113,9 @@ def native_requests(root, conversation_id, *, backend=None, instance=None):
 # @used-by :meth:`test_native_review_binding_m4.NativeReviewBindingM4Tests.test_native_review_proof_binds_launcher_chat_with_user_request_and_uses_native_meta()`
 # @used-by :meth:`test_review_target_claim_and_wait_m5.ReviewTargetClaimAndWaitM5Tests.test_native_review_proof_retryable_flag_and_bounded_wait_for_final_response()`
 # @used-by :meth:`test_text_native_binding.TextNativeBindingTests.test_antigravity_native_review_for_text_uses_actual_workspace_binding()`
-def native_review_proof(root, parent_id, reviewer_id, *, backend=None, instance=None, write=True, wait_timeout=0.0, role='AA'):
-	return ReviewProver(root, parent_id, reviewer_id, backend=backend, instance=instance, write=write, wait_timeout=wait_timeout, role=role, _ops=_ag_ops()).run()
+def native_review_proof(root, parent_id, reviewer_id, *, backend=None, instance=None, write=True, wait_timeout=0.0, role='AA', storage_root=None):
+	kw = {'storage_root': storage_root} if None is not storage_root and str(storage_root).strip() else {}
+	return ReviewProver(root, parent_id, reviewer_id, backend=backend, instance=instance, write=write, wait_timeout=wait_timeout, role=role, _ops=_ag_ops(), **kw).run()
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_antigravity_verify_native_proof_tool_trace_and_custom_system_paths()`
 def native_tool_trace(root, request):
 	return ToolTraceReader(root, request, _ops=_ag_ops()).run()
@@ -146,9 +148,11 @@ def require_current_binding(root, conversation_id, *, backend=None, instance=Non
 # @used-by :func:`agent_tools.shadow_replay_clone._legacy_shadow_patch_ctx()`
 def update_conversation_title(conversation_id: str, title: str, *, backend=None, instance=None, paths=None, timeout: float=2.0) -> dict:
 	return TitleSyncer(conversation_id, title, backend=backend, instance=instance, paths=paths, timeout=timeout, _ops=_ag_ops()).run()
+# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 # @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_antigravity_arch_record_review_works_on_bare_code_workspace_without_text_marker()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_antigravity_verify_native_proof_tool_trace_and_custom_system_paths()`
 # @used-by :meth:`test_reused_reviewer_and_metadata_drift_m5.ReusedReviewerAndMetadataDriftM5Tests.test_verify_native_proof_accepts_reused_reviewer_send_message_and_rejects_self_mention()`
-def verify_native_proof(root, native, package=None):
-	return ProofVerifier(root, native, package, _ops=_ag_ops()).run()
+def verify_native_proof(root, native, package=None, *, storage_root=None):
+	kw = {'storage_root': storage_root} if None is not storage_root and str(storage_root).strip() else {}
+	return ProofVerifier(root, native, package, _ops=_ag_ops(), **kw).run()
