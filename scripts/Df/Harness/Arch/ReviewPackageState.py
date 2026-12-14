@@ -145,6 +145,7 @@ class ReviewPackageState:
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__load_dispatched_target()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.apply_dispatches()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__index_root_for_refs()`
 	@staticmethod
 	def find_package(index: dict[str, Any], package_ref: str) -> tuple[str, dict[str, Any]] | None:
 		norm_ref = ReviewPackageState.__norm_path(package_ref)

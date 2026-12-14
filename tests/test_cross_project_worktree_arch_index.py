@@ -95,12 +95,12 @@ class CrossProjectWorktreeArchIndexTests(unittest.TestCase):
 				conn.execute('CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, workspace_uris TEXT, project_id TEXT)')
 				conn.execute('INSERT INTO conversation_summaries VALUES (?, ?, ?)', (_PARENT_ID, json.dumps([client_proj.as_uri()]), None))
 				conn.commit()
-			p_foreign = ReviewStore.prepare_package(client_proj, _PARENT_ID, kind='design', spec_text=_spec_text(), issue_url='https://github.com/national-glass-partitions/s/issues/9')
-			_record(client_proj, p_foreign, result='needs_changes', outcome='pattern_washing', participants_ok=False, findings=[{'id': 'NGP-1', 'violation_class': 'other', 'severity': 'significant', 'target': 'scripts/mod_a.py', 'description': 'Foreign client finding.', 'status': 'open'}])
-			p_ok = ReviewStore.prepare_package(client_proj, _PARENT_ID, kind='code_diff', spec_text=_spec_text(), repo=wt, files=['scripts/mod_a.py'], issue_url='https://github.com/dmitry-ai/harness/issues/703')
-			_record(client_proj, p_ok, result='approved')
 			env = _agent_env({'ANTIGRAVITY_CONVERSATION_ID': _PARENT_ID, 'ANTIGRAVITY_APP_DATA_DIR': str(ag_be)})
 			with patch.object(RepoReceiptSpecification, 'harness_arch_root', return_value=h_root), patch.dict(os.environ, env, clear=True):
+				p_foreign = ReviewStore.prepare_package(client_proj, _PARENT_ID, kind='design', spec_text=_spec_text(), issue_url='https://github.com/national-glass-partitions/s/issues/9')
+				_record(client_proj, p_foreign, result='needs_changes', outcome='pattern_washing', participants_ok=False, findings=[{'id': 'NGP-1', 'violation_class': 'other', 'severity': 'significant', 'target': 'scripts/mod_a.py', 'description': 'Foreign client finding.', 'status': 'open'}])
+				p_ok = ReviewStore.prepare_package(client_proj, _PARENT_ID, kind='code_diff', spec_text=_spec_text(), repo=wt, files=['scripts/mod_a.py'], issue_url='https://github.com/dmitry-ai/harness/issues/703')
+				_record(client_proj, p_ok, result='approved')
 				self.assertEqual([], Enforcement().verify_staged(wt, ['scripts/mod_a.py'], use_index=True))
 				_record(client_proj, p_ok, result='needs_changes', outcome='pattern_washing', participants_ok=False, findings=[{'id': 'HARN-1', 'violation_class': 'other', 'severity': 'significant', 'target': 'scripts/mod_a.py', 'description': 'Blocking harness finding.', 'status': 'open'}])
 				errs = Enforcement().verify_staged(wt, ['scripts/mod_a.py'], use_index=True)
@@ -117,8 +117,6 @@ class CrossProjectWorktreeArchIndexTests(unittest.TestCase):
 			launcher, client_proj = (base / 'launcher', base / 'clients/handed')
 			(launcher / '\ua616/data/turns').mkdir(parents=True)
 			client_proj.mkdir(parents=True)
-			p_ok = ReviewStore.prepare_package(client_proj, _PARENT_ID, kind='code_diff', spec_text=_spec_text(), repo=wt, files=['scripts/mod_a.py'], issue_url='https://github.com/dmitry-ai/harness/issues/703')
-			_record(client_proj, p_ok, result='approved')
 			ActiveTurnPointer.write(launcher / '\ua616/data/turns', _PARENT_ID, {'canon_root': str(launcher), 'handoff_target_root': str(client_proj), 'role': 'primary', 'turn_key': 'tk1'})
 			cx_home = base / 'codex_home'
 			cx_home.mkdir(parents=True)
@@ -134,6 +132,8 @@ class CrossProjectWorktreeArchIndexTests(unittest.TestCase):
 				conn.execute('INSERT INTO session_v2 VALUES (?, ?, ?)', (oc_sid, None, str(client_proj)))
 				conn.commit()
 			with patch.object(RepoReceiptSpecification, 'harness_arch_root', return_value=h_root):
+				p_ok = ReviewStore.prepare_package(client_proj, _PARENT_ID, kind='code_diff', spec_text=_spec_text(), repo=wt, files=['scripts/mod_a.py'], issue_url='https://github.com/dmitry-ai/harness/issues/703')
+				_record(client_proj, p_ok, result='approved')
 				with patch.dict(os.environ, _agent_env({'CODEX_HOME': str(cx_home), 'CODEX_THREAD_ID': _PARENT_ID}), clear=True):
 					self.assertEqual([], Enforcement().verify_staged(wt, ['scripts/mod_a.py'], use_index=True))
 				with patch.dict(os.environ, _agent_env({'OPENCODE_DB_PATH': str(oc_db), 'OPENCODE_SESSION_ID': oc_sid}), clear=True):
@@ -150,14 +150,15 @@ class CrossProjectWorktreeArchIndexTests(unittest.TestCase):
 			client_proj.mkdir(parents=True)
 			target_f = wt / 'scripts/mod_a.py'
 			new_src = 'class NewSpec:\n\tdef ok(self) -> bool:\n\t\treturn True\n'
-			_record(client_proj, ReviewStore.prepare_package(client_proj, _PARENT_ID, kind='design', spec_text=_spec_text()), result='approved')
-			p_ok = ReviewStore.prepare_package(client_proj, _PARENT_ID, kind='code_diff', spec_text=_spec_text(), repo=wt, files=['scripts/mod_a.py'], issue_url='https://github.com/dmitry-ai/harness/issues/703')
-			_record(client_proj, p_ok, result='needs_changes', outcome='pattern_washing', participants_ok=False, findings=[{'id': 'HARN-2', 'violation_class': 'other', 'severity': 'significant', 'target': 'scripts/mod_a.py', 'description': 'Must fix.', 'status': 'open'}])
-			with patch.object(RepoReceiptSpecification, 'harness_arch_root', return_value=h_root), patch.object(subprocess, 'run', wraps=subprocess.run) as spy:
-				msg = Enforcement.evaluate_pre_tool_use('write_file', {'Path': str(target_f), 'Content': new_src}, {'cwd': str(client_proj), 'conversationId': '99999999-9999-4999-8999-999999999999'})
-				self.assertIsNotNone(msg)
-				self.assertIn('HARN-2', msg or '')
-				self.assertEqual(0, spy.call_count)
+			with patch.object(RepoReceiptSpecification, 'harness_arch_root', return_value=h_root):
+				_record(client_proj, ReviewStore.prepare_package(client_proj, _PARENT_ID, kind='design', spec_text=_spec_text()), result='approved')
+				p_ok = ReviewStore.prepare_package(client_proj, _PARENT_ID, kind='code_diff', spec_text=_spec_text(), repo=wt, files=['scripts/mod_a.py'], issue_url='https://github.com/dmitry-ai/harness/issues/703')
+				_record(client_proj, p_ok, result='needs_changes', outcome='pattern_washing', participants_ok=False, findings=[{'id': 'HARN-2', 'violation_class': 'other', 'severity': 'significant', 'target': 'scripts/mod_a.py', 'description': 'Must fix.', 'status': 'open'}])
+				with patch.object(subprocess, 'run', wraps=subprocess.run) as spy:
+					msg = Enforcement.evaluate_pre_tool_use('write_file', {'Path': str(target_f), 'Content': new_src}, {'cwd': str(client_proj), 'conversationId': '99999999-9999-4999-8999-999999999999'})
+					self.assertIsNotNone(msg)
+					self.assertIn('HARN-2', msg or '')
+					self.assertEqual(0, spy.call_count)
 	# @used-by :mod:`unittest`
 	def test_04_tempdir_isolation_blocks_host_bound_workspace_leakage(self) -> None:
 		from Df.Harness.Arch.BoundWorkspaceResolver import BoundWorkspaceResolver
@@ -179,12 +180,12 @@ class CrossProjectWorktreeArchIndexTests(unittest.TestCase):
 			base = Path(td).resolve()
 			h_root, _, wt = _seed_harness_worktree(base)
 			dual_ws = base / 'dual_proj'
-			(dual_ws / '_/\ua616/data').mkdir(parents=True)
+			# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
+			(dual_ws / '_/\ua616/data/arch-reviews/packages').mkdir(parents=True)
 			(dual_ws / 'code').mkdir(parents=True)
-			p_des = ReviewStore.prepare_package(dual_ws, _PARENT_ID, kind='design', spec_text=_spec_text(), repo=wt, issue_url='https://github.com/dmitry-ai/harness/issues/703')
-			_record(dual_ws, p_des, result='approved')
-			p_fnd = ReviewStore.prepare_package(dual_ws, _PARENT_ID, kind='design', spec_text=_spec_text(), repo=wt, issue_url='https://github.com/dmitry-ai/harness/issues/703')
-			_record(dual_ws, p_fnd, result='needs_changes', outcome='pattern_washing', participants_ok=False, findings=[{'id': 'DUAL-1', 'violation_class': 'other', 'severity': 'minor', 'target': 'scripts/mod_a.py', 'description': 'Minor.', 'status': 'open'}])
+			dual_pkg = dual_ws / '_/\ua616/data/arch-reviews/packages/design-dual.json'
+			dual_pkg.write_text(json.dumps({'subject_kind': 'design', 'declared_participants': ['NewSpec'], 'issue_url': 'https://github.com/dmitry-ai/harness/issues/703'}), encoding='utf-8')
+			(dual_ws / '_/\ua616/data/arch-reviews/index.json').write_text(json.dumps({'approved_subjects': {'s1': {'kind': 'design', 'package': '_/\ua616/data/arch-reviews/packages/design-dual.json', 'issue_url': 'https://github.com/dmitry-ai/harness/issues/703'}}, 'open_findings': [{'id': 'DUAL-1', 'status': 'open', 'severity': 'minor', 'issue_url': 'https://github.com/dmitry-ai/harness/issues/703', 'target': 'scripts/mod_a.py', 'description': 'Minor.'}]}), encoding='utf-8')
 			merged, roots = RepoReceiptSpecification().load_scoped_index(wt, [], extra_cross_roots=(dual_ws, dual_ws / '_', dual_ws / 'code'))
 			self.assertIn(dual_ws.resolve(), roots)
 			self.assertNotIn((dual_ws / '_').resolve(), roots)
@@ -192,6 +193,8 @@ class CrossProjectWorktreeArchIndexTests(unittest.TestCase):
 			(wt / 'scripts/mod_a.py').write_text('# https://github.com/dmitry-ai/harness/issues/703\nclass RogueUnlisted:\n\tpass\n', encoding='utf-8', newline='\n')
 			_git(wt, 'add', 'scripts/mod_a.py')
 			with patch.object(RepoReceiptSpecification, 'harness_arch_root', return_value=h_root):
+				p_des = ReviewStore.prepare_package(dual_ws, _PARENT_ID, kind='design', spec_text=_spec_text(), repo=wt, issue_url='https://github.com/dmitry-ai/harness/issues/703')
+				_record(dual_ws, p_des, result='approved')
 				rogue_errs = Enforcement().verify_staged(wt, ['scripts/mod_a.py'], use_index=True, conversation_id=None)
 				self.assertTrue(rogue_errs)
 				merged_ok, roots_ok = RepoReceiptSpecification().load_scoped_index(wt, [], extra_cross_roots=(dual_ws / 'code',))
@@ -211,8 +214,6 @@ class CrossProjectWorktreeArchIndexTests(unittest.TestCase):
 			launcher, handoff = (base / 'launcher', base / 'handoff')
 			(launcher / '\ua616/data/turns').mkdir(parents=True)
 			handoff.mkdir(parents=True)
-			p_fresh = ReviewStore.prepare_package(handoff, _PARENT_ID, kind='code_diff', spec_text=_spec_text(), repo=wt, files=['scripts/mod_a.py'], issue_url='https://github.com/dmitry-ai/harness/issues/703')
-			_record(handoff, p_fresh, result='approved')
 			(launcher / '\ua616/data/arch-reviews').mkdir(parents=True)
 			(launcher / '\ua616/data/arch-reviews/index.json').write_text(json.dumps({'approved_modules': {'dmitry-ai/harness::scripts/mod_a.py': {'sha256': '0' * 64, 'issue_url': 'https://github.com/dmitry-ai/harness/issues/703', 'recorded_at': '2020-01-01T00:00:00+00:00'}}}), encoding='utf-8')
 			ActiveTurnPointer.write(launcher / '\ua616/data/turns', _PARENT_ID, {'canon_root': str(launcher), 'handoff_target_root': str(handoff), 'role': 'primary', 'turn_key': 'tk1'})
@@ -224,6 +225,8 @@ class CrossProjectWorktreeArchIndexTests(unittest.TestCase):
 				conn.execute('INSERT INTO threads VALUES (?, ?, ?)', (_PARENT_ID, '', str(launcher)))
 				conn.commit()
 			with patch.object(RepoReceiptSpecification, 'harness_arch_root', return_value=h_root), patch.dict(os.environ, _agent_env({'CODEX_HOME': str(cx_home), 'CODEX_THREAD_ID': _PARENT_ID}), clear=True):
+				p_fresh = ReviewStore.prepare_package(handoff, _PARENT_ID, kind='code_diff', spec_text=_spec_text(), repo=wt, files=['scripts/mod_a.py'], issue_url='https://github.com/dmitry-ai/harness/issues/703')
+				_record(handoff, p_fresh, result='approved')
 				self.assertEqual([handoff.resolve(), launcher.resolve()], BoundWorkspaceResolver.resolve_roots(_PARENT_ID))
 				self.assertEqual([], Enforcement().verify_staged(wt, ['scripts/mod_a.py'], use_index=True))
 	# @used-by :mod:`unittest`
@@ -244,11 +247,11 @@ class CrossProjectWorktreeArchIndexTests(unittest.TestCase):
 				self.assertEqual([], Enforcement().verify_staged(wt, ['scripts/mod_a.py'], use_index=True, conversation_id=_PARENT_ID))
 			dual_ws = base / 'dual_check'
 			(dual_ws / '_/\ua616/data').mkdir(parents=True)
-			p_des = ReviewStore.prepare_package(dual_ws, _PARENT_ID, kind='design', spec_text=_spec_text(), repo=wt, issue_url='https://github.com/dmitry-ai/harness/issues/703')
-			_record(dual_ws, p_des, result='approved')
-			(wt / 'scripts/mod_a.py').write_text('# https://github.com/dmitry-ai/harness/issues/703\nclass UnlistedRogue:\n\tpass\n', encoding='utf-8', newline='\n')
-			_git(wt, 'add', 'scripts/mod_a.py')
 			with patch.object(RepoReceiptSpecification, 'harness_arch_root', return_value=h_root), patch.object(BoundWorkspaceResolver, 'resolve_roots', return_value=[dual_ws]):
+				p_des = ReviewStore.prepare_package(dual_ws, _PARENT_ID, kind='design', spec_text=_spec_text(), repo=wt, issue_url='https://github.com/dmitry-ai/harness/issues/703')
+				_record(dual_ws, p_des, result='approved')
+				(wt / 'scripts/mod_a.py').write_text('# https://github.com/dmitry-ai/harness/issues/703\nclass UnlistedRogue:\n\tpass\n', encoding='utf-8', newline='\n')
+				_git(wt, 'add', 'scripts/mod_a.py')
 				errs = Enforcement().verify_staged(wt, ['scripts/mod_a.py'], use_index=True, conversation_id=_PARENT_ID)
 				self.assertTrue(any(('NewSpec' in e or 'Participants' in e or 'Pattern-washing' in e for e in errs)), errs)
 	# @used-by :mod:`unittest`

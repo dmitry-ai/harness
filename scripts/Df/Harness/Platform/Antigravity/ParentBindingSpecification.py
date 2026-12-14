@@ -111,7 +111,8 @@ class ParentBindingSpecification:
 			else:
 				r = []
 		return r
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__discover_active_session_root()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.resolve_prepare_roots()`
 	@classmethod
 	def validate_if_present(cls, root: Path, parent_id: str, *, platform: str | None=None, instance: str | None=None, backend: Path | None=None, role: str='ARCH', settings_fn=None) -> None:
 		is_ag, eff_inst = cls.__is_antigravity_active(platform, instance, backend, settings_fn)

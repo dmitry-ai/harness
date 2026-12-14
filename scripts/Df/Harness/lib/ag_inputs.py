@@ -84,6 +84,7 @@ def _uuids_from_generic_text(cand_text: str, uuid_re) -> list[str]:
 # @used-by :func:`dfh_workspace_context()`
 # @used-by :meth:`Df.Harness.Arch.BoundWorkspaceResolver.BoundWorkspaceResolver.__antigravity_roots()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
+# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__discover_active_session_root()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.run()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.validate_if_present()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.run()`
@@ -209,6 +210,7 @@ def dfh_transcript_path(brain_dir, conversation_id: str) -> Path:
 # @used-by :func:`agent_tools.platforms.antigravity._workspace_context()`
 # @used-by :func:`dfh_request_scope()`
 # @used-by :meth:`Df.Harness.Arch.BoundWorkspaceResolver.BoundWorkspaceResolver.__antigravity_roots()`
+# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__discover_active_session_root()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__hop_workspace_matches()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_context()`
 def dfh_workspace_context(backend, conversation_id: str, *, paths=None, settings_fn=None) -> list:

@@ -62,24 +62,26 @@ class CrossRepoArchAuditTests(unittest.TestCase):
 			other_file = other_root / 'secret.js'
 			other_file.write_text('x\n', encoding='utf-8')
 			spec = '- **Pattern:** Facade\n- **Category:** Structural\n- **Intent:** Provision.\n- **Participants:** `Multi-Account/launcher.js`\n- **Collaboration:** Calls.\n- **Consequences:** Clean.\n'
+			# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
 			prep = ReviewStore.prepare_package(harness_root, _PARENT_ID, kind='design', spec_text=spec, repo=peer_code, issue_url='https://github.com/dmitry-ai/antigravity-addons/issues/75')
-			pkg_data = json.loads((harness_root / prep['package']).read_text(encoding='utf-8'))
+			self.assertEqual(peer_root.resolve().as_posix(), prep['storage_root'])
+			pkg_data = json.loads(Path(prep['package_abspath']).read_text(encoding='utf-8'))
 			self.assertEqual(peer_code.resolve().as_posix(), pkg_data.get('target_repo'))
-			prompt = f"Audit `{prep['package']}` in `{harness_root.as_posix()}`."
+			prompt = f"Audit `{prep['package']}` in `{peer_root.as_posix()}`."
 			ok_rows = [{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'read_file', 'args': {'Path': str(target_file)}}]}]
-			proof = dfh_build_native_review_proof(harness_root, 'antigravity-ui', _PARENT_ID, _REVIEWER_ID, 'arch-auditor', harness_root / 'c.jsonl', harness_root / 'p.jsonl', b'{}', 2, '{}', [prompt], ok_rows, write=False, role='ARCH')
+			proof = dfh_build_native_review_proof(harness_root, 'antigravity-ui', _PARENT_ID, _REVIEWER_ID, 'arch-auditor', harness_root / 'c.jsonl', harness_root / 'p.jsonl', b'{}', 2, '{}', [prompt], ok_rows, write=False, role='ARCH', storage_root=peer_root)
 			self.assertEqual('completed', proof['status'])
 			anc_rows = [{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'find_by_name', 'args': {'SearchPath': str(ai_root / 'products')}}]}]
 			with self.assertRaisesRegex(ValueError, 'sibling project path'):
-				dfh_build_native_review_proof(harness_root, 'antigravity-ui', _PARENT_ID, _REVIEWER_ID, 'arch-auditor', harness_root / 'c.jsonl', harness_root / 'p.jsonl', b'{}', 2, '{}', [prompt], anc_rows, write=False, role='ARCH')
+				dfh_build_native_review_proof(harness_root, 'antigravity-ui', _PARENT_ID, _REVIEWER_ID, 'arch-auditor', harness_root / 'c.jsonl', harness_root / 'p.jsonl', b'{}', 2, '{}', [prompt], anc_rows, write=False, role='ARCH', storage_root=peer_root)
 			with self.assertRaisesRegex(ValueError, 'sibling project path'):
 				dfh_build_native_review_proof(harness_root, 'antigravity-ui', _PARENT_ID, _REVIEWER_ID, 'self', harness_root / 'c.jsonl', harness_root / 'p.jsonl', b'{}', 2, '{}', [prompt], ok_rows, write=False, role='AA')
 			other_rows = [{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'read_file', 'args': {'Path': str(other_file)}}]}]
 			with self.assertRaisesRegex(ValueError, 'sibling project path'):
-				dfh_build_native_review_proof(harness_root, 'antigravity-ui', _PARENT_ID, _REVIEWER_ID, 'arch-auditor', harness_root / 'c.jsonl', harness_root / 'p.jsonl', b'{}', 2, '{}', [prompt], other_rows, write=False, role='ARCH')
+				dfh_build_native_review_proof(harness_root, 'antigravity-ui', _PARENT_ID, _REVIEWER_ID, 'arch-auditor', harness_root / 'c.jsonl', harness_root / 'p.jsonl', b'{}', 2, '{}', [prompt], other_rows, write=False, role='ARCH', storage_root=peer_root)
 			write_rows = [{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'edit_file', 'args': {'Path': str(target_file)}}]}]
 			with self.assertRaisesRegex(ValueError, 'mutating tool'):
-				dfh_build_native_review_proof(harness_root, 'antigravity-ui', _PARENT_ID, _REVIEWER_ID, 'arch-auditor', harness_root / 'c.jsonl', harness_root / 'p.jsonl', b'{}', 2, '{}', [prompt], write_rows, write=False, role='ARCH')
+				dfh_build_native_review_proof(harness_root, 'antigravity-ui', _PARENT_ID, _REVIEWER_ID, 'arch-auditor', harness_root / 'c.jsonl', harness_root / 'p.jsonl', b'{}', 2, '{}', [prompt], write_rows, write=False, role='ARCH', storage_root=peer_root)
 	# @used-by :mod:`unittest`
 	def test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts(self) -> None:
 		from Df.Harness.Arch.Enforcement import Enforcement

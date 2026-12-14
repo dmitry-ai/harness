@@ -25,14 +25,14 @@ from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 from Df.Harness.Arch.ReviewLedgerWriter import ReviewLedgerWriter
 # 2026-12-02 "Add ReviewPackageState lifecycle tracking in ReviewStore": https://github.com/dmitry-ai/harness/issues/519
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
+# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
+from Df.Harness.Arch.ReviewStorageRouter import ReviewStorageRouter
 from Df.Harness.Arch.ReviewValidator import ReviewValidator
 from Df.Harness.Arch.SpecValidator import SpecValidator
 # 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 # 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
 from Df.Harness.Arch.VerdictDecoder import VerdictDecoder
-# 2026-12-05 "Allow child subagent parent binding in Antigravity ReviewProver": https://github.com/dmitry-ai/harness/issues/549
-from Df.Harness.Platform.Antigravity.ParentBindingSpecification import ParentBindingSpecification
 from Df.Harness.lib.path_template import dfh_is_linked
 from agent_tools.path_registry import project_paths
 from agent_tools.research import inside, json_data
@@ -52,6 +52,9 @@ class ReviewStore:
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
 	# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.__record_approved()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_05_unmocked_cross_root_codex_record_review_writes_proof_in_storage_root()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_09_r1_f1_to_f4_remoteless_default_canonical_dual_root_linked_repo_and_corrupt_cand()`
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_02_review_store_allows_consecutive_rejections_without_tripped_lock()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_reenters_lifecycle()`
@@ -72,9 +75,10 @@ class ReviewStore:
 	# 2026-12-07 "Add canonical finding signatures and delta-pinned audit clustering": https://github.com/dmitry-ai/harness/issues/572
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
-	def __build_package_payload(kind: str, parent_id: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None, *, workspace_root: Path | None=None, artifacts: dict[str, Any] | None=None, delta_context: dict[str, Any] | None=None, precedents: Sequence[dict[str, Any]]=()) -> dict[str, Any]:
+	def __build_package_payload(kind: str, parent_id: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None, *, workspace_root: Path | None=None, artifacts: dict[str, Any] | None=None, delta_context: dict[str, Any] | None=None, precedents: Sequence[dict[str, Any]]=(), session_root: Path | None=None, storage_root: Path | None=None) -> dict[str, Any]:
 		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo, precedents=precedents)
 		art = artifacts or {}
 		spec_src = spec_text if None is not spec_text else (response_text or '')
@@ -86,6 +90,9 @@ class ReviewStore:
 			extras['delta_verify_context'] = delta_context
 		if precedents:
 			extras['accepted_adr_precedents'] = list(precedents)
+		if None is not session_root and None is not storage_root and session_root != storage_root:
+			extras['session_root'] = session_root.as_posix()
+			extras['storage_root'] = storage_root.as_posix()
 		return {'schema_version': 1, 'review_mode': 'falsifier', 'subject_kind': kind, 'subject_sha256': subj_sha, 'parent_id': parent_id, 'issue_url': issue_url, 'target_repo': target_repo, 'response_text': response_text, 'response_sha256': hashlib.sha256(response_text.encode('utf-8')).hexdigest() if None is not response_text else None, 'spec_text': spec_text, 'declared_participants': list(spec_res['participants']), 'spec_validation': spec_res, 'modules': modules, 'module_hashes': {k: v['sha256'] for k, v in modules.items()}, **extras}
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`ReviewStore.prepare_package()`
@@ -162,19 +169,17 @@ class ReviewStore:
 				raise ValueError(f'Target repository directory does not exist: {repo}')
 			r = res.as_posix()
 		return r
+	# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
 	# @used-by :meth:`ReviewStore.record_review()`
 	@staticmethod
-	def __load_verified_package(root: Path, verdict: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
-		pkg_rel = str(verdict.get('package') or '').strip()
-		if not pkg_rel:
+	def __load_verified_package(root: Path, verdict: dict[str, Any], *, repo: Path | None=None, parent_id: str | None=None) -> tuple[Path, Path, str, str, str, dict[str, Any]]:
+		pkg_ref = str(verdict.get('package') or '').strip()
+		if not pkg_ref:
 			raise ValueError('Arch-auditor verdict must specify package path')
-		pp = project_paths(root, exact_root=True)
-		pkg_path = inside(pp.root, pkg_rel)
-		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
-		if not pkg_path.is_file() or not pkg_path.resolve().is_relative_to((ReviewIndexRepository.arch_dir(root) / 'packages').resolve()):
-			raise ValueError(f'Frozen architecture review package not found: {pkg_rel}')
-		raw = pkg_path.read_bytes()
-		return (pkg_rel, hashlib.sha256(raw).hexdigest(), json.loads(raw.decode('utf-8')))
+		exp_sha = str(verdict.get('package_sha256') or '').strip() or None
+		store_root, sess_root, pkg_path, pkg_rel, pkg_sha, pkg = ReviewStorageRouter.locate_package(root, pkg_ref, repo=repo, expected_sha=exp_sha, parent_id=parent_id)
+		val_rel = pkg_ref if Path(pkg_ref).is_absolute() and Path(pkg_ref).resolve() == pkg_path else pkg_rel
+		return (store_root, sess_root, pkg_rel, val_rel, pkg_sha, pkg)
 	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
 	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 	# @used-by :meth:`ReviewStore.prepare_package()`
@@ -205,18 +210,20 @@ class ReviewStore:
 	def abort_dispatch(root: Path, package_ref: str, *, parent_id: str, reviewer_id: str, reason: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None, proof_fn: Callable[..., dict[str, Any]] | None=None) -> dict[str, Any]:
 		from Df.Harness.Arch.DispatchAborter import DispatchAborter
 		return DispatchAborter(root, proof_fn=proof_fn).abort(package_ref, parent_id=parent_id, reviewer_id=reviewer_id, reason=reason, native_evidence=native_evidence, wait_timeout=wait_timeout, platform=platform, instance=instance)
+	# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
 	# @used-by :func:`agent_tools.arch.review_store._authenticate_arch_report()`
 	# @used-by :meth:`ReviewStore.__init__()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_authenticate_report_diagnoses_fenced_native_response()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_store_roundtrip_auth_and_patch_seam()`
 	@staticmethod
-	def authenticate_report(root: Path, parent_id: str, reviewer_id: str, report_bytes: bytes, pkg_name: str, *, native_evidence: Path | None, wait_timeout: float, platform: str | None, instance: str | None) -> dict[str, Any]:
+	def authenticate_report(root: Path, parent_id: str, reviewer_id: str, report_bytes: bytes, pkg_name: str, *, native_evidence: Path | None, wait_timeout: float, platform: str | None, instance: str | None, storage_root: Path | None=None) -> dict[str, Any]:
 		from agent_tools import metrics
+		s_kw = {'storage_root': storage_root} if None is not storage_root and str(storage_root).strip() else {}
 		if None is not native_evidence:
 			raw_ev = json.loads(Path(native_evidence).read_text(encoding='utf-8'))
-			proof = metrics.verify_native_proof(root, raw_ev, package=pkg_name)
+			proof = metrics.verify_native_proof(root, raw_ev, package=pkg_name, **s_kw)
 		else:
-			proof = metrics.native_review_proof(root, parent_id, reviewer_id, write=True, platform=platform, instance=instance, wait_timeout=wait_timeout, role='ARCH')
+			proof = metrics.native_review_proof(root, parent_id, reviewer_id, write=True, platform=platform, instance=instance, wait_timeout=wait_timeout, role='ARCH', **s_kw)
 		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
 		if hashlib.sha256(report_bytes).hexdigest() != proof.get('final_response_sha256'):
 			raise ValueError(VerdictDecoder.diagnose_digest_mismatch(report_bytes, proof.get('final_response_sha256')))
@@ -226,6 +233,7 @@ class ReviewStore:
 	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 	# @used-by :func:`agent_tools.arch.review_store.inspect_arch_status()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_check()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_02_review_store_allows_consecutive_rejections_without_tripped_lock()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_cross_package_and_unknown_surface_replay()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_reenters_lifecycle()`
@@ -236,7 +244,9 @@ class ReviewStore:
 	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_reprepare_preserves_dispatched_and_recorded_unless_superseded_by_cached()`
 	@staticmethod
 	def inspect_status(root: Path, *, repo: Path | None=None, response_text: str | None=None, issue_url: str | None=None, parent_id: str | None=None) -> dict[str, Any]:
-		index = ReviewIndexRepository.load(root)
+		# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
+		store_root = ReviewStorageRouter.resolve_storage_root(root, repo, kind='design', issue_url=issue_url) if None is response_text and (None is not repo or None is not issue_url) else Path(root).resolve()
+		index = ReviewIndexRepository.load(store_root)
 		owners = RepoReceiptSpecification.review_owners(index)
 		blocking = [f for f in index.get('open_findings') or () if 'open' == f.get('status') and f.get('severity') in ('significant', 'critical') and (not AdrPrecedentStore.is_covered_by_precedent(index, f)) and (None is issue_url or f.get('issue_url') == issue_url) and (None is parent_id or FindingScopeSpecification.applies_to_response(f, parent_id, owners))]
 		issues = [f"Open arch-auditor finding {f.get('id')} ({f.get('severity')}): {f.get('description')}" for f in blocking]
@@ -244,7 +254,7 @@ class ReviewStore:
 			spec_res = SpecValidator().validate(response_text, require_full_fields=False)
 			issues.extend([f"ARCH-1 ({it['code']}): {it['message']}" for it in spec_res['issues']])
 		# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
-		return {'valid': not issues, 'approved_module_count': len(index.get('approved_modules') or {}), 'approved_subject_count': len(index.get('approved_subjects') or {}), 'blocking_findings': blocking, 'dispatched_packages': ReviewPackageState.all_dispatched(index, parent_id=parent_id, issue_url=issue_url), 'convergence_ledgers': index.get('convergence_ledgers') or {}, 'issues': issues, 'approved_modules': index.get('approved_modules') or {}, 'approved_subjects': index.get('approved_subjects') or {}}
+		return {'valid': not issues, 'storage_root': store_root.as_posix(), 'approved_module_count': len(index.get('approved_modules') or {}), 'approved_subject_count': len(index.get('approved_subjects') or {}), 'blocking_findings': blocking, 'dispatched_packages': ReviewPackageState.all_dispatched(index, parent_id=parent_id, issue_url=issue_url), 'convergence_ledgers': index.get('convergence_ledgers') or {}, 'issues': issues, 'approved_modules': index.get('approved_modules') or {}, 'approved_subjects': index.get('approved_subjects') or {}}
 	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_01_review_ledger_writer_and_audit_duration_telemetry()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_05_dispatch_aborter_codex_missing_review_input_duality()`
@@ -304,6 +314,14 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_02_syntax_and_single_class_module_violations_fail_tier0()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_03_breaking_symbol_removal_blocks_omitted_consumer_and_passes_when_covered()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_04_transitive_consumers_used_by_and_cycles_in_impact_manifest()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_02_design_by_issue_without_repo_and_response_locality()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_03_direct_harness_root_active_session_fallback_and_fail_closed()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_04_fresh_dual_repo_meta_ancestor_f8_and_tempdir_isolation()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_05_unmocked_cross_root_codex_record_review_writes_proof_in_storage_root()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_06_symlink_refusal_and_locate_package_root_with_local_client_index()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_07_real_registry_overlay_discovery_roots_and_no_issue_artifact_key()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_09_r1_f1_to_f4_remoteless_default_canonical_dual_root_linked_repo_and_corrupt_cand()`
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_02_review_store_allows_consecutive_rejections_without_tripped_lock()`
 	# @used-by :meth:`test_arch_unified_supersession_and_delta_checklist.ArchUnifiedSupersessionAndDeltaChecklistTests.test_01_unified_design_code_diff_supersedes_same_and_parent_design_findings_only_on_covered_modules()`
 	# @used-by :meth:`test_arch_unified_supersession_and_delta_checklist.ArchUnifiedSupersessionAndDeltaChecklistTests.test_02a_round2_delta_checklist_promotes_clean_unrelated_pattern_finding()`
@@ -348,39 +366,40 @@ class ReviewStore:
 	def prepare_package(root: Path, parent_id: str, *, kind: str, response_text: str | None=None, spec_text: str | None=None, repo: Path | None=None, files: list[str] | None=None, issue_url: str | None=None, platform: str | None=None, instance: str | None=None, backend: Path | None=None, delta_context: dict[str, Any] | None=None, compaction_count: int=0, remediation_log: Sequence[Any] | None=None) -> dict[str, Any]:
 		if kind not in ReviewStore.__VALID_KINDS:
 			raise ValueError(f'Unsupported architecture review subject kind: {kind}')
-		ParentBindingSpecification.validate_if_present(root, parent_id, platform=platform, instance=instance, backend=backend, role='ARCH')
-		eff_repo = RepoReceiptSpecification.resolve_default_repo(root, repo, kind=kind)
+		# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
+		sess_root, store_root, eff_repo = ReviewStorageRouter.resolve_prepare_roots(root, parent_id, kind=kind, repo=repo, issue_url=issue_url, platform=platform, instance=instance, backend=backend)
 		target_repo, modules = (ReviewStore.__normalize_repo(eff_repo), ReviewStore.__collect_modules(eff_repo, files))
-		merged_idx, idx_roots = ReviewStore.__merged_index(root)
+		merged_idx, idx_roots = ReviewStore.__merged_index(store_root)
 		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 		unified = ReviewStore.__is_unified_design(kind, spec_text, issue_url, merged_idx, idx_roots, eff_repo)
-		art = PrePrepareStaticGate.prepare_artifacts(kind, spec_text=spec_text, response_text=response_text, repo=eff_repo, modules=modules, root=root, unified_design=unified)
+		art = PrePrepareStaticGate.prepare_artifacts(kind, spec_text=spec_text, response_text=response_text, repo=eff_repo, modules=modules, root=store_root, unified_design=unified)
 		precs = AdrPrecedentStore.scoped_precedents(merged_idx, targets=list(modules) or list(art['cluster_candidates']), issue_url=issue_url)
 		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo, precedents=precs)
-		cached = ReviewStore.__is_cached(root, merged_idx, subj_sha, modules, issue_url=issue_url, target_repo=target_repo, kind=kind, response_text=response_text, parent_id=parent_id, roots=idx_roots)
+		cached = ReviewStore.__is_cached(store_root, merged_idx, subj_sha, modules, issue_url=issue_url, target_repo=target_repo, kind=kind, response_text=response_text, parent_id=parent_id, roots=idx_roots)
 		cur_txt = spec_text if None is not spec_text else (response_text or '')
 		# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
-		chk, eff_delta = ReviewStore.__prepare_convergence_guard(root, kind=kind, parent_id=parent_id, issue_url=issue_url, target_repo=target_repo, repo=eff_repo, modules=modules, participant_count=len(art['cluster_candidates']), cached=cached, compaction_count=compaction_count, delta_context=delta_context, cur_text=cur_txt, subject_sha256=subj_sha, remediation_log=remediation_log)
-		payload = ReviewStore.__build_package_payload(kind, parent_id, response_text, spec_text, modules, issue_url, target_repo=target_repo, workspace_root=Path(root).resolve(), artifacts=art, delta_context=eff_delta, precedents=precs)
+		chk, eff_delta = ReviewStore.__prepare_convergence_guard(store_root, kind=kind, parent_id=parent_id, issue_url=issue_url, target_repo=target_repo, repo=eff_repo, modules=modules, participant_count=len(art['cluster_candidates']), cached=cached, compaction_count=compaction_count, delta_context=delta_context, cur_text=cur_txt, subject_sha256=subj_sha, remediation_log=remediation_log)
+		payload = ReviewStore.__build_package_payload(kind, parent_id, response_text, spec_text, modules, issue_url, target_repo=target_repo, workspace_root=sess_root, artifacts=art, delta_context=eff_delta, precedents=precs, session_root=sess_root, storage_root=store_root)
 		raw = json_data(payload)
 		pkg_sha = hashlib.sha256(raw).hexdigest()
-		pkg_rel, pkg_state = ReviewLedgerWriter.register_package_index(root, raw, pkg_sha, payload, cached, unblock=chk.get('unblock'))
-		return {'valid': True, 'package': pkg_rel, 'package_sha256': pkg_sha, 'subject_kind': kind, 'subject_sha256': subj_sha, 'cached_approval': cached, 'package_state': pkg_state, 'module_hashes': payload['module_hashes'], 'impact_manifest': art['impact_manifest'], 'audit_clusters': art['audit_clusters'], 'convergence': chk}
+		pkg_rel, pkg_state = ReviewLedgerWriter.register_package_index(store_root, raw, pkg_sha, payload, cached, unblock=chk.get('unblock'))
+		pkg_abs = (project_paths(store_root, exact_root=True).root / pkg_rel).resolve().as_posix()
+		return {'valid': True, 'session_root': sess_root.as_posix(), 'storage_root': store_root.as_posix(), 'package': pkg_rel, 'package_abspath': pkg_abs, 'package_sha256': pkg_sha, 'subject_kind': kind, 'subject_sha256': subj_sha, 'cached_approval': cached, 'package_state': pkg_state, 'module_hashes': payload['module_hashes'], 'impact_manifest': art['impact_manifest'], 'audit_clusters': art['audit_clusters'], 'convergence': chk}
 	# @used-by :func:`agent_tools.arch.review_store.read_arch_review_input()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_review_input()`
 	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_02_canonical_rule_ids_and_report_contract_exposure()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_05_unmocked_cross_root_codex_record_review_writes_proof_in_storage_root()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_07_real_registry_overlay_discovery_roots_and_no_issue_artifact_key()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_08_agent_tools_facade_and_lazy_phase1_zero_registry_or_glob_calls()`
 	@staticmethod
-	def read_review_input(root: Path, package_rel: str, *, parent_id: str | None=None, reviewer_id: str | None=None) -> dict[str, Any]:
-		pp = project_paths(root, exact_root=True)
-		target = inside(pp.root, package_rel)
-		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
-		if not target.is_file() or not target.resolve().is_relative_to((ReviewIndexRepository.arch_dir(root) / 'packages').resolve()):
-			raise ValueError(f'Architecture review package is missing or outside ꘖ/data/arch-reviews/packages: {package_rel}')
-		raw = target.read_bytes()
-		pkg = json.loads(raw.decode('utf-8'))
+	def read_review_input(root: Path, package_rel: str, *, parent_id: str | None=None, reviewer_id: str | None=None, repo: Path | None=None) -> dict[str, Any]:
+		# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
+		store_root, sess_root, pkg_path, canon_rel, pkg_sha, pkg = ReviewStorageRouter.locate_package(root, package_rel, repo=repo, parent_id=parent_id)
+		store_pp = project_paths(store_root, exact_root=True)
 		# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 		contract = {'canonical_rule_ids': sorted(ReviewValidator.CANONICAL_RULE_IDS), 'round2_out_of_scope_severity': 'minor'}
-		return {'arch_review_input': 1, 'verified': True, 'project_root': pp.root.as_posix(), 'package': target.relative_to(pp.root).as_posix(), 'package_sha256': hashlib.sha256(raw).hexdigest(), 'parent_id': parent_id or pkg.get('parent_id'), 'reviewer_id': reviewer_id, 'report_contract': contract, 'content': pkg}
+		return {'arch_review_input': 1, 'verified': True, 'project_root': store_pp.root.as_posix(), 'storage_root': store_pp.root.as_posix(), 'session_root': sess_root.as_posix(), 'package': canon_rel, 'package_abspath': pkg_path.as_posix(), 'package_sha256': pkg_sha, 'parent_id': parent_id or pkg.get('parent_id'), 'reviewer_id': reviewer_id, 'report_contract': contract, 'content': pkg}
 	# @used-by :func:`agent_tools.arch.review_store.record_arch_review()`
 	# @used-by :func:`test_arch_bounded_delta_convergence._record()`
 	# @used-by :func:`test_arch_epistemic_convergence._record()`
@@ -393,6 +412,9 @@ class ReviewStore:
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
 	# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.__record_approved()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_05_unmocked_cross_root_codex_record_review_writes_proof_in_storage_root()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_09_r1_f1_to_f4_remoteless_default_canonical_dual_root_linked_repo_and_corrupt_cand()`
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_02_review_store_allows_consecutive_rejections_without_tripped_lock()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_reenters_lifecycle()`
@@ -403,20 +425,22 @@ class ReviewStore:
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_response_unit_digest_ignores_external_host_os_section_with_workspace_root()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_genuine_arch_proposals_stay_significant_and_cached_across_prose_edits()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`
-	def record_review(self, report_bytes: bytes, *, parent_id: str, reviewer_id: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None) -> dict[str, Any]:
+	def record_review(self, report_bytes: bytes, *, parent_id: str, reviewer_id: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None, repo: Path | None=None) -> dict[str, Any]:
 		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
+		# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
 		verdict = VerdictDecoder.parse_verdict_bytes(report_bytes)
-		pkg_rel, pkg_sha, pkg = ReviewStore.__load_verified_package(self.__root, verdict)
-		issues = ReviewValidator().validate(verdict, pkg, package_rel=pkg_rel, package_sha256=pkg_sha)
+		store_root, sess_root, pkg_rel, val_rel, pkg_sha, pkg = ReviewStore.__load_verified_package(self.__root, verdict, repo=repo, parent_id=parent_id)
+		issues = ReviewValidator().validate(verdict, pkg, package_rel=val_rel, package_sha256=pkg_sha)
 		if issues:
 			raise ValueError('Invalid arch-auditor verdict: ' + '; '.join(issues))
-		proof = self.__auth_fn(self.__root, parent_id, reviewer_id, report_bytes, Path(pkg_rel).name, native_evidence=native_evidence, wait_timeout=wait_timeout, platform=platform, instance=instance)
+		auth_kw = {'storage_root': store_root} if store_root != sess_root else {}
+		proof = self.__auth_fn(sess_root, parent_id, reviewer_id, report_bytes, Path(pkg_rel).name, native_evidence=native_evidence, wait_timeout=wait_timeout, platform=platform, instance=instance, **auth_kw)
 		v_sha = hashlib.sha256(report_bytes).hexdigest()
-		pp = project_paths(self.__root, exact_root=True)
-		v_path = write_immutable_bytes(ReviewIndexRepository.arch_dir(self.__root) / 'verdicts' / f'{reviewer_id}-{v_sha[:16]}.json', report_bytes, diff_error='Immutable arch-auditor verdict differs')
+		pp = project_paths(store_root, exact_root=True)
+		v_path = write_immutable_bytes(ReviewIndexRepository.arch_dir(store_root) / 'verdicts' / f'{reviewer_id}-{v_sha[:16]}.json', report_bytes, diff_error='Immutable arch-auditor verdict differs')
 		v_rel = v_path.relative_to(pp.root).as_posix() if v_path.is_relative_to(pp.root) else v_path.as_posix()
 		rev_id = f'{reviewer_id}:{v_sha[:12]}'
 		# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 		entry = {'review_id': rev_id, 'parent_id': parent_id, 'reviewer_id': reviewer_id, 'package': pkg_rel, 'package_sha256': pkg_sha, 'verdict': v_rel, 'verdict_sha256': v_sha, 'result': verdict['result'], 'subject_kind': pkg['subject_kind'], 'subject_sha256': pkg['subject_sha256'], 'recorded_at': datetime.now(timezone.utc).isoformat()}
-		res = ReviewLedgerWriter.persist_review_index(self.__root, pkg, verdict, entry)
-		return {'valid': True, 'review_id': rev_id, 'result': res['result'], 'raw_result': res['raw_result'], 'approval_provenance': res['approval_provenance'], 'advisory_backlog': res['advisory_backlog'], 'audit_duration_ms': res['audit_duration_ms'], 'verdict': v_rel, 'verdict_sha256': v_sha, 'package': pkg_rel, 'package_sha256': pkg_sha, 'cached_modules': res['cached_modules'], 'open_findings': res['open_findings'], 'convergence': res['convergence'], 'native_proof': proof.get('proof')}
+		res = ReviewLedgerWriter.persist_review_index(store_root, pkg, verdict, entry)
+		return {'valid': True, 'session_root': sess_root.as_posix(), 'storage_root': store_root.as_posix(), 'review_id': rev_id, 'result': res['result'], 'raw_result': res['raw_result'], 'approval_provenance': res['approval_provenance'], 'advisory_backlog': res['advisory_backlog'], 'audit_duration_ms': res['audit_duration_ms'], 'verdict': v_rel, 'verdict_sha256': v_sha, 'package': pkg_rel, 'package_sha256': pkg_sha, 'cached_modules': res['cached_modules'], 'open_findings': res['open_findings'], 'convergence': res['convergence'], 'native_proof': proof.get('proof')}

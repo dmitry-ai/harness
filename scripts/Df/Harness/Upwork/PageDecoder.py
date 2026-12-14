@@ -59,9 +59,8 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__load_dispatched_target()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__load_remediation_entries()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__read_verified_pkg_in_root()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__load_verified_package()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.read_review_input()`
 	# @used-by :meth:`Df.Harness.Arch.VerdictDecoder.VerdictDecoder.parse_verdict_bytes()`
 	# @used-by :meth:`Df.Harness.Experiment.AssertionEvaluator.AssertionEvaluator.__select_raw()`
 	# @used-by :meth:`Df.Harness.Gate.HookWorkspaceLocator.HookWorkspaceLocator.__state_competes()`
@@ -134,6 +133,7 @@ class PageDecoder:
 	# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_cli_prepare_input_record_needs_changes_and_check_text_roundtrip()`
 	# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_prepare_input_record_and_check_roundtrip_with_module_cache()`
 	# @used-by :meth:`test_arch_rules_contract.ArchRulesContractTests.test_architecture_rule_is_compact_always_on_and_passes_doctor_and_rules_audit()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_05_unmocked_cross_root_codex_record_review_writes_proof_in_storage_root()`
 	# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_historical_explicit_project_root_receipt_reconciles_without_rewriting_saved_state()`
 	# @used-by :meth:`test_df_analysis_companion_tracks.DfAnalysisCompanionTracksTests.test_skill_rules_and_docs_codify_mandatory_separate_companion_tracks()`
 	# @used-by :meth:`test_df_analysis_rules_contract.DfAnalysisRulesAndSkillContractTests.test_rules_adapters_and_docs_codify_df_analysis_and_pass_lint()`

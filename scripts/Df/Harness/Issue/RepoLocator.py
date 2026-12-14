@@ -19,6 +19,7 @@ class RepoLocator:
 	# @used-by :func:`agent_tools.issues.repo_locator.find_local_code_repo()`
 	# @used-by :func:`agent_tools.issues.repo_locator.origin_repo_slug()`
 	# @used-by :func:`agent_tools.issues.repo_locator.repo_matches_slug()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__resolve_repo_by_slug()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.find_local_code_repo()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.origin_repo_slug()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
@@ -218,6 +219,7 @@ class RepoLocator:
 				r = []
 		return r
 	# @used-by :func:`agent_tools.issues.repo_locator.find_local_code_repo()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__resolve_repo_by_slug()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.find_local_code_repo()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
 	def find_local_code_repo(self, repo: str, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, *, repo_root: str | Path | None=None) -> Path | None:

@@ -68,16 +68,17 @@ class RepoOwnerResolver:
 			if None is not m:
 				norm = Path(f'{m.group(1).upper()}:/{m.group(2)}')
 		return norm
+	# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
 	# @used-by :meth:`RepoOwnerResolver.__walk_owner_ancestors()`
 	@classmethod
 	def __owner_at_ancestor(cls, anc: Path) -> Path | None:
 		if (anc / '\ua616').is_dir():
 			r: Path | None = anc.parent if '_' == anc.name and 0 < len(anc.parents) else anc
-		elif (anc / '_/\ua616').is_dir():
+		elif cls.is_dual_repo_root(anc):
 			r = anc
 		elif 4 <= len(anc.parts) and anc.parts[-4:] in cls.__V2_TAIL_SEGS:
 			r = anc.parents[3]
-		elif 'code' == anc.name and (anc.parent / '_').is_dir():
+		elif anc.name in ('code', '_') and cls.is_dual_repo_root(anc.parent):
 			r = anc.parent
 		else:
 			r = None
@@ -96,9 +97,10 @@ class RepoOwnerResolver:
 			else:
 				r = cls.__commondir_main_repo(gdir)
 		return r
+	# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
 	# @used-by :meth:`RepoOwnerResolver.resolve_repo_owner()`
 	@classmethod
-	def __resolve_anchor_owner(cls, anchor: Path, *, allow_registry_scan: bool) -> Path | None:
+	def __resolve_anchor_owner(cls, anchor: Path, *, allow_registry_scan: bool, standalone_fallback: bool=True) -> Path | None:
 		ancestors = cls.__temp_bounded_ancestors(anchor)
 		if allow_registry_scan:
 			r = cls.__resolve_with_registry(anchor, ancestors)
@@ -106,7 +108,7 @@ class RepoOwnerResolver:
 			local_idx, local_hit = cls.__walk_owner_ancestors(ancestors)
 			bound = ancestors if None is local_idx else ancestors[:local_idx + 1]
 			r = cls.__lookup_loaded_reverse_map(bound, anchor) or local_hit
-		if None is r and (anchor / '.git').exists():
+		if None is r and standalone_fallback and (anchor / '.git').exists():
 			r = anchor
 		return r
 	# @used-by :meth:`RepoOwnerResolver.__resolve_anchor_owner()`
@@ -209,6 +211,7 @@ class RepoOwnerResolver:
 		if alt != primary and (res / '_').is_dir():
 			out.append(alt)
 		return out
+	# @used-by :meth:`RepoOwnerResolver.__owner_at_ancestor()`
 	# @used-by :meth:`RepoOwnerResolver.arch_dir()`
 	# @used-by :meth:`RepoOwnerResolver.index_paths_for_root()`
 	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
@@ -221,6 +224,8 @@ class RepoOwnerResolver:
 			r = (res / '_/\ua616').is_dir() or ((res / '_').is_dir() and ((res / 'code').is_dir() or (res / '_/\ua66e').is_dir()))
 		return r
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.is_arch_governed()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__is_temp_compatible()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__registered_discovery_owners()`
 	# @used-by :meth:`RepoOwnerResolver.__fetch_registry_reverse_map()`
 	# @used-by :meth:`RepoOwnerResolver.__is_temp_compatible()`
 	# @used-by :meth:`RepoOwnerResolver.__temp_bounded_ancestors()`
@@ -231,23 +236,28 @@ class RepoOwnerResolver:
 		except (OSError, ValueError):
 			r = False
 		return r
+	# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.arch_index_paths()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__workspace_related_owners()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.iter_candidate_storage_roots()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.resolve_storage_root()`
 	# @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.owning_project_root()`
+	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_04_fresh_dual_repo_meta_ancestor_f8_and_tempdir_isolation()`
 	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_01_arbitrary_depth_owner_resolution_1_to_12_and_v2_topologies()`
 	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_02a_linked_worktrees_subdirs_and_foreign_worktree_dir()`
 	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_02b_dual_nested_subproject_and_mock_worktree()`
 	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_03_gitdir_posix_host_paths_multiline_and_commondir_conformance()`
 	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_04_registry_reverse_lookup_overrides_and_tempdir_isolation()`
 	@classmethod
-	def resolve_repo_owner(cls, repo: Path | str | None, *, allow_registry_scan: bool=False) -> Path | None:
+	def resolve_repo_owner(cls, repo: Path | str | None, *, allow_registry_scan: bool=False, standalone_fallback: bool=True) -> Path | None:
 		r: Path | None = None
 		if None is not repo and str(repo).strip():
 			res = Path(repo).resolve()
 			main_repo = cls.gitdir_main_repo(res)
 			if None is not main_repo:
-				r = cls.__resolve_anchor_owner(main_repo, allow_registry_scan=allow_registry_scan) or cls.__worktree_dir_owner(res)
+				r = cls.__resolve_anchor_owner(main_repo, allow_registry_scan=allow_registry_scan, standalone_fallback=standalone_fallback) or cls.__worktree_dir_owner(res)
 			else:
-				r = cls.__worktree_dir_owner(res) or cls.__resolve_anchor_owner(res, allow_registry_scan=allow_registry_scan)
+				r = cls.__worktree_dir_owner(res) or cls.__resolve_anchor_owner(res, allow_registry_scan=allow_registry_scan, standalone_fallback=standalone_fallback)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.load_merged_index()`
 	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
