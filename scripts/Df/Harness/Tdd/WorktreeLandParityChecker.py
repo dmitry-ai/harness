@@ -13,7 +13,6 @@ from Df.Harness.Tdd.WorktreeScope import WorktreeScope
 from agent_tools.path_registry import project_paths
 import json
 import os
-import re
 class WorktreeLandParityChecker:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.verify_worktree_land_parity()`
 	def __init__(self, main_repo: Path, wt_path: Path, *, project_root: Path | None=None, target_branch: str='main', env: Mapping[str, str] | None=None) -> None:
@@ -36,7 +35,8 @@ class WorktreeLandParityChecker:
 		if isinstance(turn, dict):
 			events = list(turn.get('tdd_events') or ())
 			receipts = ReceiptEventAdapter.load_tdd_receipts(target_path=proj, conversation_id=cid, turn_key=turn_key, start_ts=turn.get('request_timestamp'), end_ts=turn.get('response_timestamp'))
-			r = ReceiptEventAdapter.merge_tdd_events(events, receipts, step_timestamps=turn.get('step_timestamps'), default_step=int(turn.get('start_step') or 0)) if receipts else events
+			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+			r = ReceiptEventAdapter.merge_tdd_events(events, receipts, step_timestamps=turn.get('step_timestamps'), default_step=int(turn.get('start_step') or 0), denied_writes=turn.get('denied_writes')) if receipts else events
 		return r
 	# @used-by :meth:`WorktreeLandParityChecker.verify()`
 	def __find_active_turn(self, proj: Path) -> tuple[str, str, str, dict[str, Any]] | None:
@@ -53,21 +53,10 @@ class WorktreeLandParityChecker:
 				state_plat = str(found[1].get('platform') or '').strip().lower() or plat
 				r = (state_plat, state_cid, found[0], found[1])
 		return r
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 	# @used-by :meth:`WorktreeLandParityChecker.verify()`
 	def __match_worktree_violations(self, violations: list[str]) -> list[str]:
-		wt_posix = self.__wt_path.as_posix().lower()
-		wt_id = WorktreeScope.extract_worktree_scope_id(self.__wt_path)
-		pats = [re.compile(re.escape(wt_posix) + r'(?:/|["\'\s,;:]|$)')]
-		if None is not wt_id:
-			wt_low = re.escape(wt_id.lower())
-			pats.append(re.compile(r'/worktrees/' + wt_low + r'(?:/|["\'\s,;:]|$)'))
-			pats.append(re.compile(r'::wt:' + wt_low + r'(?:["\'\s,;:]|$)'))
-		matched: list[str] = []
-		for msg in violations:
-			norm = msg.replace('\\', '/').lower()
-			if any((pat.search(norm) for pat in pats)):
-				matched.append(msg)
-		return matched
+		return WorktreeScope.match_worktree_violations(violations, self.__wt_path, main_repo=self.__main_repo)
 	# @used-by :meth:`WorktreeLandParityChecker.verify()`
 	def __merge_base_ref(self) -> str:
 		proc = RepoGate(self.__wt_path).run_read(['merge-base', self.__target_branch, 'HEAD'], check=False)

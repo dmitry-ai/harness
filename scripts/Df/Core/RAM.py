@@ -46,6 +46,7 @@ class RAM:
 	# @used-by :func:`Df.Harness.lib.runtime_cache.dfh_skip_shell_violations()`
 	# @used-by :func:`Df.Harness.lib.runtime_context.dfh_using()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.scoped_turn_context()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.merged_cleanup_context()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.PreToolSnapshotCache.PreToolSnapshotCache.scoped_cache()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.scoped_read_cache()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.suppress_context()`
@@ -63,6 +64,7 @@ class RAM:
 	# @used-by :func:`Df.Harness.lib.runtime_cache.dfh_skip_shell_violations()`
 	# @used-by :func:`Df.Harness.lib.runtime_context.dfh_using()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.scoped_turn_context()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.merged_cleanup_context()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.PreToolSnapshotCache.PreToolSnapshotCache.scoped_cache()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.scoped_read_cache()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.suppress_context()`

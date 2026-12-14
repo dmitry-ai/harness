@@ -26,10 +26,10 @@ class WorktreeMerger:
 	def __cleanup_worktree(self) -> dict | None:
 		if not self.__remove:
 			r = None
-		elif None is not self.__cleanup:
-			r = self.__cleanup(self.__main_repo, self.__wt_path, force=True)
 		else:
-			r = WorktreeCleaner(self.__main_repo, self.__wt_path, force=True, git_exec_fn=self.__git_exec).cleanup()
+			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+			with WorktreeCleaner.merged_cleanup_context():
+				r = self.__cleanup(self.__main_repo, self.__wt_path, force=True) if None is not self.__cleanup else WorktreeCleaner(self.__main_repo, self.__wt_path, force=True, merged=True, git_exec_fn=self.__git_exec).cleanup()
 		return r
 	# @used-by :meth:`WorktreeMerger.__post_merge_checks()`
 	def __maybe_promote_snapshot(self, base_ref: str | None) -> dict | None:

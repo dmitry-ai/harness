@@ -81,12 +81,10 @@ def extract_antigravity_tdd_events(transcript_path: Path, *, cwd: Path | None=No
 # @used-by :mod:`agent_tools.tdd.events`
 def is_denied_write_output(outputs) -> bool:
 	return EventsExtractor.is_denied_write_output(outputs)
+# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 # @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_tdd_shell()`
 # @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_tdd_writes()`
-# @used-by :func:`Df.Harness.lib.trace_effects._record_file_tool_effects()`
-# @used-by :func:`Df.Harness.lib.trace_effects._record_patch_effects()`
-# @used-by :func:`Df.Harness.lib.trace_effects._record_shell_tdd()`
 # @used-by :mod:`agent_tools.tdd.events`
-def record_tdd_tool_write_event(acc: dict, step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, cmd_outputs=None, sub_step: int | None=None, subagent_id: str | None=None) -> dict | None:
-	return EventsExtractor.record_tool_write_event(acc, step, raw_path, cwd=cwd, content=content, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=subagent_id)
+def record_tdd_tool_write_event(acc: dict, step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, cmd_outputs=None, sub_step: int | None=None, subagent_id: str | None=None, non_executable: bool | None=None, non_executable_source: str | None=None, tool: str | None=None) -> dict | None:
+	return EventsExtractor.record_tool_write_event(acc, step, raw_path, cwd=cwd, content=content, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=subagent_id, non_executable=non_executable, non_executable_source=non_executable_source, tool=tool)
 __all__ = ['_antigravity_segment_is_interrupted', '_is_git_commit_command', '_normalize_args_dict', '_unwrap_arg_value', 'build_command_tdd_event', 'build_file_write_tdd_event', 'extract_antigravity_tdd_events', 'is_denied_write_output', 'record_tdd_tool_write_event']

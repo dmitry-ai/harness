@@ -1,10 +1,12 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Sequence
 from pathlib import Path
 from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 from agent_tools.shell_audit import normalize_host_path
+import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :mod:`agent_tools.tdd.worktree_scope`
@@ -76,9 +78,33 @@ class WorktreeScope:
 					out.append(val)
 		return out
 	# @used-by :meth:`WorktreeScope.scope_matches_commit()`
+	# @used-by :meth:`WorktreeScope.scope_matches_worktree()`
 	@staticmethod
 	def __norm_lower(path: Path) -> str:
 		return path.resolve().as_posix().lower()
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`WorktreeScope.__wt_violation_patterns()`
+	# @used-by :meth:`WorktreeScope.scope_matches_worktree()`
+	@staticmethod
+	def __worktree_project_prefix(wt_s: str) -> str:
+		marker = '/\ua616/data/worktrees/'
+		return wt_s.split(marker, 1)[0] if marker in wt_s else ''
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`WorktreeScope.match_worktree_violations()`
+	@staticmethod
+	def __wt_violation_patterns(wt_s: str, repo_s: str, eff_id: str | None) -> list[re.Pattern[str]]:
+		pats: list[re.Pattern[str]] = [re.compile(re.escape(wt_s) + r'(?:/|["\'\s,;:]|$)')] if wt_s else []
+		if None is not eff_id:
+			wt_low, wt_proj = (re.escape(eff_id.lower()), WorktreeScope.__worktree_project_prefix(wt_s))
+			if repo_s:
+				pats.append(re.compile(re.escape(repo_s) + r'(?:/[^"\'\s]*)?::wt:' + wt_low + r'(?:["\'\s,;:]|$)'))
+			if wt_proj:
+				pats.append(re.compile(re.escape(wt_proj) + r'::wt:' + wt_low + r'(?:["\'\s,;:]|$)'))
+			if (not repo_s) and (not wt_proj):
+				pats.append(re.compile(r'::wt:' + wt_low + r'(?:["\'\s,;:]|$)'))
+			if not wt_s:
+				pats.append(re.compile(r'/worktrees/' + wt_low + r'(?:/|["\'\s,;:]|$)'))
+		return pats
 	# @used-by :func:`agent_tools.tdd.worktree_scope.canonical_scope_path()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__is_exempt_cached()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__scope_is_ordinary_full()`
@@ -97,6 +123,7 @@ class WorktreeScope:
 		return CommandParser.expand_local_vars(str(cmd or ''))
 	# 2026-11-27 "Extract worktree scope IDs from shell command paths in WorktreeScope": https://github.com/dmitry-ai/harness/issues/397
 	# @used-by :func:`agent_tools.tdd.worktree_scope.extract_command_worktree_ids()`
+	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__is_ok_cleanup_cmd()`
 	# @used-by :meth:`WorktreeScope.worktree_command_matches()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_deleted_worktree_set_location_red_run_remains_verified()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_runner_script_worktree_ignored_while_var_assignment_and_cd_extracted()`
@@ -115,6 +142,7 @@ class WorktreeScope:
 		found.update(WorktreeScope.__extract_cmd_worktree_ids(str(event.get('cmd') or '')))
 		return found
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__cmd_worktree_roots()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__resolve_receipt_cwd()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__resolve_scope_root()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_05_f1_f5_receipt_started_ts_propagation_and_flag_relative_wt_root()`
@@ -137,14 +165,17 @@ class WorktreeScope:
 					break
 		return r
 	# @used-by :func:`agent_tools.tdd.worktree_scope.extract_worktree_scope_id()`
+	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__cmd_worktree_roots()`
+	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__project_cleanup_receipt()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__resolve_receipt_cwd()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__resolve_event_target_scopes()`
-	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__match_worktree_violations()`
+	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__retire_worktree_scope()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__resolve_scope_root()`
 	# @used-by :meth:`WorktreeScope.__commit_worktree_id()`
 	# @used-by :meth:`WorktreeScope.__extract_cmd_worktree_ids()`
 	# @used-by :meth:`WorktreeScope.__first_git_flag_wt()`
 	# @used-by :meth:`WorktreeScope.extract_command_worktree_ids()`
+	# @used-by :meth:`WorktreeScope.match_worktree_violations()`
 	# @used-by :meth:`WorktreeScope.resolve_command_scope_key()`
 	# @used-by :meth:`WorktreeScope.resolve_key()`
 	# @used-by :meth:`WorktreeScope.split_key()`
@@ -166,6 +197,16 @@ class WorktreeScope:
 	@staticmethod
 	def is_runner_script(path: str | Path | None) -> bool:
 		return bool(path) and Path(str(path)).name.lower() in WorktreeScope.__RUNNER_SCRIPT_NAMES
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__retire_worktree_scope()`
+	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__match_worktree_violations()`
+	@staticmethod
+	def match_worktree_violations(violations: Sequence[str], wt_path: str | Path | None, *, wt_id: str | None=None, main_repo: str | Path | None=None) -> list[str]:
+		wt_s = normalize_host_path(wt_path).resolve().as_posix().lower() if wt_path and str(wt_path).strip() else ''
+		repo_s = normalize_host_path(main_repo).resolve().as_posix().lower() if main_repo and str(main_repo).strip() else ''
+		eff_id = wt_id or (WorktreeScope.extract_worktree_scope_id(wt_path) if wt_path else None)
+		pats = WorktreeScope.__wt_violation_patterns(wt_s, repo_s, eff_id)
+		return [msg for msg in violations if any((pat.search(msg.replace('\\', '/').lower()) for pat in pats))]
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__enter_rebase_conflict()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_variable_wt_commit_resets_scope_and_blocks_untested_second_commit()`
@@ -186,9 +227,11 @@ class WorktreeScope:
 				r = None
 		return r
 	# @used-by :func:`agent_tools.tdd.worktree_scope.resolve_tdd_scope_key()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.cleanup()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_pre_code_write()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_shell_prod_writes()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__apply_file_write_event()`
+	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.classify_write()`
 	# @used-by :meth:`WorktreeScope.resolve_command_scope_key()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_enforcement_evaluator_events_and_guards()`
 	@staticmethod
@@ -221,9 +264,29 @@ class WorktreeScope:
 		else:
 			r = WorktreeScope.__norm_lower(base) == WorktreeScope.__norm_lower(Path(commit_scope))
 		return r
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__retire_worktree_scope()`
+	@staticmethod
+	def scope_matches_worktree(scope_key: str, wt_id: str, *, wt_path: str | Path | None=None, main_repo: str | Path | None=None) -> bool:
+		base, sk_wt = WorktreeScope.split_key(scope_key)
+		if None is sk_wt or sk_wt.lower() != wt_id.lower():
+			r = False
+		elif WorktreeScope.__WT_KEY_SEP in scope_key:
+			repo_s = normalize_host_path(main_repo).resolve().as_posix().lower() if main_repo and str(main_repo).strip() else ''
+			wt_s = normalize_host_path(wt_path).resolve().as_posix().lower() if wt_path and str(wt_path).strip() else ''
+			wt_proj, base_s = (WorktreeScope.__worktree_project_prefix(wt_s), WorktreeScope.__norm_lower(base))
+			r = ((not repo_s) and (not wt_proj)) or (bool(repo_s) and (base_s == repo_s or base_s.startswith(repo_s + '/'))) or (bool(wt_proj) and base_s == wt_proj)
+		else:
+			wt_s = normalize_host_path(wt_path).resolve().as_posix().lower() if wt_path and str(wt_path).strip() else ''
+			base_s = WorktreeScope.__norm_lower(base)
+			r = (not wt_s) or base_s == wt_s or base_s.startswith(wt_s + '/')
+		return r
 	# @used-by :func:`agent_tools.tdd.worktree_scope.split_tdd_scope_key()`
+	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__project_cleanup_receipt()`
+	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__retire_worktree_scope()`
 	# @used-by :meth:`WorktreeScope.canonical_scope_path()`
 	# @used-by :meth:`WorktreeScope.scope_matches_commit()`
+	# @used-by :meth:`WorktreeScope.scope_matches_worktree()`
 	# @used-by :meth:`WorktreeScope.worktree_command_matches()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_outcome_service_substantive_and_worktree_scope()`
 	@staticmethod

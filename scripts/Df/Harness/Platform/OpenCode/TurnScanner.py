@@ -175,6 +175,17 @@ class TurnScanner:
 				cmd = str(raw_args.get('command') or '')
 				cwd_raw = str(raw_args.get('workdir') or '').strip()
 				acc['bg_shell_index'][sh_id] = (seq, cmd, Path(cwd_raw) if cwd_raw else self.__root_p, tdd_ev)
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`TurnScanner.__record_tool_part()`
+	# @used-by :meth:`TurnScanner.__visit_one_subagent_part()`
+	def __record_denied_write(self, step: int, name: str, raw_args: dict[str, Any], acc: dict[str, Any], sub_id: str='') -> None:
+		if name in ('edit', 'write') or name.endswith(('edit_file', 'multi_replace_file_content', 'replace_file_content', 'write_file', 'write_to_file')):
+			raw_p = str(raw_args.get('Path') or raw_args.get('TargetFile') or raw_args.get('AbsolutePath') or raw_args.get('path') or '').strip()
+			if raw_p:
+				from agent_tools.shell_audit import normalize_host_path
+				cand = normalize_host_path(raw_p)
+				full = cand.resolve() if cand.is_absolute() else (self.__root_p / cand).resolve()
+				acc.setdefault('denied_writes', []).append((int(step), full.as_posix().lower(), sub_id.strip().lower()))
 	# @used-by :meth:`TurnScanner.__record_tool_part()`
 	def __record_subagent_spawns(self, name: str, raw_args: dict[str, Any], state: dict[str, Any], out_full: str, acc: dict[str, Any]) -> None:
 		if 'subagent' == name:
@@ -194,7 +205,10 @@ class TurnScanner:
 		if seq not in acc['tool_steps']:
 			acc['tool_steps'].append(seq)
 		acc['tool_records'].append({'outputs': [out_full[:4000]] if out_full else [], 'step': seq, 'tools': [name]})
-		if 'error' != state.get('status'):
+		if 'error' == state.get('status'):
+			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+			self.__record_denied_write(seq, name, raw_args, acc)
+		else:
 			cur['issue_actions'].extend(({**act, 'step': seq} for act in extract_issue_actions_from_outputs(outs)))
 			self.__record_subagent_spawns(name, raw_args, state, out_full, acc)
 			# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
@@ -274,17 +288,21 @@ class TurnScanner:
 	# @used-by :meth:`TurnScanner.__scan_messages()`
 	def __start_turn(self, seq: int, ts: str | None) -> tuple[dict[str, Any], dict[str, Any]]:
 		sess_model, sess_effort = dfh_oc_format_model(self.__session.get('model'))
-		cur: dict[str, Any] = {'aborted': False, 'completed': False, 'completion_step': None, 'conversation_id': self.__conversation_id, 'effort': sess_effort, 'exec5_violations': [], 'final_step': None, 'http_fetch_violations': [], 'issue_actions': [], 'issue_first_events': [], 'model': sess_model, 'request_timestamp': ts, 'requests': [self.__requests[seq]] if seq in self.__requests else [], 'response': None, 'response_timestamp': None, 'start_step': seq, 'step_timestamps': {seq: ts} if ts else {}, 'tdd_events': [], 'touched_files': [], 'turn_id': f'oc-{self.__conversation_id}-{seq}'}
-		acc = dfh_init_turn_accumulator(extra={'all_request_steps': [seq], 'bg_shell_index': {}, 'exec5_violations': cur['exec5_violations'], 'http_fetch_violations': cur['http_fetch_violations'], 'issue_first_events': cur['issue_first_events'], 'spawned_child_ids': [], 'step_timestamps': cur['step_timestamps'], 'tdd_events': cur['tdd_events'], 'touched_files': cur['touched_files']})
+		# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+		cur: dict[str, Any] = {'aborted': False, 'completed': False, 'completion_step': None, 'conversation_id': self.__conversation_id, 'denied_writes': [], 'effort': sess_effort, 'exec5_violations': [], 'final_step': None, 'http_fetch_violations': [], 'issue_actions': [], 'issue_first_events': [], 'model': sess_model, 'request_timestamp': ts, 'requests': [self.__requests[seq]] if seq in self.__requests else [], 'response': None, 'response_timestamp': None, 'start_step': seq, 'step_timestamps': {seq: ts} if ts else {}, 'tdd_events': [], 'touched_files': [], 'turn_id': f'oc-{self.__conversation_id}-{seq}'}
+		acc = dfh_init_turn_accumulator(extra={'all_request_steps': [seq], 'bg_shell_index': {}, 'denied_writes': cur['denied_writes'], 'exec5_violations': cur['exec5_violations'], 'http_fetch_violations': cur['http_fetch_violations'], 'issue_first_events': cur['issue_first_events'], 'spawned_child_ids': [], 'step_timestamps': cur['step_timestamps'], 'tdd_events': cur['tdd_events'], 'touched_files': cur['touched_files']})
 		self.__turn_entries.append((cur, acc))
 		return (cur, acc)
 	# @used-by :meth:`TurnScanner.__visit_subagent_parts()`
 	def __visit_one_subagent_part(self, sub_id: str, part: dict[str, Any], sub_pos: int, anchor: int, turn: dict[str, Any], acc: dict[str, Any]) -> list[str]:
 		pdata = part.get('data') if isinstance(part.get('data'), dict) else {}
 		state = pdata.get('state') if isinstance(pdata.get('state'), dict) else {}
+		s_name, s_args = (str(pdata.get('name') or ''), state.get('input') if isinstance(state.get('input'), dict) else {})
 		r: list[str] = []
-		if 'error' != state.get('status'):
-			s_name, s_args = (str(pdata.get('name') or ''), state.get('input') if isinstance(state.get('input'), dict) else {})
+		if 'error' == state.get('status'):
+			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+			self.__record_denied_write(anchor, s_name, s_args, acc, sub_id=sub_id)
+		else:
 			out_full = dfh_oc_part_output_text(pdata)
 			outs = [out_full] if out_full else []
 			for act in extract_issue_actions_from_outputs(outs):

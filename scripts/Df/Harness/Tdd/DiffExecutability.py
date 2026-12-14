@@ -201,6 +201,7 @@ class DiffExecutability:
 	# @used-by :func:`agent_tools.tdd.diff_executability.classify_text_diff()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.check_staged_mixed_commit_warning()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.check_touched_mixed_commit_warning()`
+	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.classify_write()`
 	# @used-by :meth:`DiffExecutability.__classify_existing_git_path()`
 	# @used-by :meth:`DiffExecutability.__classify_last_commit_path()`
 	# @used-by :meth:`DiffExecutability.classify()`

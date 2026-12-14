@@ -82,9 +82,10 @@ def _extract_shell_cmd(name: str, raw_args, scan_text: str) -> str:
 	args = raw_args if isinstance(raw_args, dict) else dfh_parse_tool_args(raw_args)
 	return str(args.get('CommandLine') or '') if name.endswith('run_command') else str(args.get('cmd') or args.get('command') or scan_text)
 # 2026-12-12 "Implement OpenCode SQLite TurnScanner and platform adapter core": https://github.com/dmitry-ai/harness/issues/688
+# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 # @used-by :func:`_record_file_tool_effects()`
 def _extract_write_content(name: str, args: dict) -> str | None:
-	raw = args.get('Content') if name.endswith(('write_file', 'write_to_file')) else (args.get('content') if 'write' == name else None)
+	raw = args.get('CodeContent') if name.endswith('write_to_file') and isinstance(args.get('CodeContent'), str) else (args.get('Content') if name.endswith(('write_file', 'write_to_file')) else (args.get('content') if 'write' == name else None))
 	return raw if isinstance(raw, str) else None
 # @used-by :func:`dfh_summarize_token_records()`
 def _format_token_counts(known, unavailable) -> dict:
@@ -102,8 +103,10 @@ def _record_file_tool_effects(root_p, step_idx, name: str, args: dict, is_read_t
 		content_hint = _extract_write_content(name, args)
 		sub_cid = extra_violation.get('subagent_id') if isinstance(extra_violation, dict) else None
 		if 'tdd_events' in acc:
-			from agent_tools.tdd.events import record_tdd_tool_write_event
-			record_tdd_tool_write_event(acc, step_idx, target_path, cwd=root_p, content=content_hint, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=sub_cid)
+			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+			from Df.Harness.Tdd.EventsExtractor import EventsExtractor
+			non_exec = False if (name in ('write_file', 'write_to_file') or name.endswith(('write_file', 'write_to_file'))) and (not bool(args.get('Overwrite'))) and (not bool(args.get('Append'))) and None is not content_hint else None
+			EventsExtractor.record_tool_write_event(acc, step_idx, target_path, cwd=root_p, content=content_hint, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=sub_cid, non_executable=non_exec, non_executable_source='heuristic' if False is non_exec else None, tool=name)
 		if 'issue_first_events' in acc:
 			# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 			from agent_tools.issue_first_gate import record_code_write_issue_first_event
@@ -114,8 +117,9 @@ def _record_patch_effects(root_p, step_idx, patch_list: list[str], acc: dict, *,
 	for pt in patch_list:
 		dfh_record_canonical_path(root_p, step_idx, pt, False, acc['file_reads'], acc['file_writes'], acc['touched_files'])
 		if 'tdd_events' in acc:
-			from agent_tools.tdd.events import record_tdd_tool_write_event
-			record_tdd_tool_write_event(acc, step_idx, pt, cwd=root_p, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=sub_cid)
+			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+			from Df.Harness.Tdd.EventsExtractor import EventsExtractor
+			EventsExtractor.record_tool_write_event(acc, step_idx, pt, cwd=root_p, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=sub_cid, tool='apply_patch')
 		if 'issue_first_events' in acc:
 			# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 			from agent_tools.issue_first_gate import record_code_write_issue_first_event
@@ -141,11 +145,13 @@ def _record_shell_issue_first(step_idx, eff_cmd: str, eff_cwd: Path, acc: dict, 
 def _record_shell_tdd(step_idx, eff_cmd: str, eff_cwd: Path, acc: dict, *, extra_violation, cmd_outputs, sub_step) -> dict | None:
 	r = None
 	if 'tdd_events' in acc:
-		from agent_tools.tdd.events import build_command_tdd_event, record_tdd_tool_write_event
+		# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+		from Df.Harness.Tdd.EventsExtractor import EventsExtractor
+		from agent_tools.tdd.events import build_command_tdd_event
 		from agent_tools.tdd_gate import shell_code_write_targets
 		sub_cid = extra_violation.get('subagent_id') if isinstance(extra_violation, dict) else None
 		for wt in shell_code_write_targets(eff_cmd, cwd=eff_cwd):
-			record_tdd_tool_write_event(acc, step_idx, wt, cwd=eff_cwd, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=sub_cid)
+			EventsExtractor.record_tool_write_event(acc, step_idx, wt, cwd=eff_cwd, cmd_outputs=cmd_outputs, sub_step=sub_step, subagent_id=sub_cid, tool='shell')
 		if eff_cmd.strip():
 			r = build_command_tdd_event(step_idx, eff_cmd, cmd_outputs or (), cwd=eff_cwd, sub_step=sub_step, subagent_id=sub_cid)
 			acc['tdd_events'].append(r)
@@ -260,9 +266,12 @@ def dfh_collect_subagent_bfs(root_id: str, root_p: Path, seeds, resolve_child, a
 # @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_04_subagent_distinct_rows_and_merged_receipt_ordering()`
 # @used-by :meth:`test_tdd_worktree_and_subagent_trace.TddWorktreeAndSubagentTraceTests.test_denied_write_tool_call_is_excluded_from_tdd_events()`
 # @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_antigravity_scanners_forward_untruncated_output_to_tdd_while_capping_tool_records()`
+# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_02_post_green_comment_edit_and_new_test_file_survive_retroactive_used_by_commit()`
+# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_07_opencode_write_only_cleanup_anchor_mixed_case_subagent_and_skip_lookup()`
 # @used-by :meth:`test_turn_completion.TraceCommonTests.test_iter_antigravity_subagents_and_kb_persistence_parity()`
 def dfh_init_turn_accumulator(*, extra=None) -> dict:
-	return {'aa_partial_read_violations': [], 'aa_subagent_steps': [], 'af_subagent_steps': [], 'checkpoint_steps': [], 'completion_service_steps': [], 'exec5_violations': [], 'file_reads': [], 'file_writes': [], 'http_fetch_violations': [], 'inspection_steps': [], 'issue_first_events': [], 'kb_persistence_steps': [], 'step_timestamps': {}, 'subagent_steps': [], 'tdd_events': [], 'tool_records': [], 'tool_steps': [], 'touched_files': [], 'transcript_read_steps': [], **(extra or {})}
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	return {'aa_partial_read_violations': [], 'aa_subagent_steps': [], 'af_subagent_steps': [], 'checkpoint_steps': [], 'completion_service_steps': [], 'denied_writes': [], 'exec5_violations': [], 'file_reads': [], 'file_writes': [], 'http_fetch_violations': [], 'inspection_steps': [], 'issue_first_events': [], 'kb_persistence_steps': [], 'step_timestamps': {}, 'subagent_steps': [], 'tdd_events': [], 'tool_records': [], 'tool_steps': [], 'touched_files': [], 'transcript_read_steps': [], **(extra or {})}
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # @used-by :func:`Df.Harness.lib.completion_child_trace.dfh_scan_child_trace_turn()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__merge_pending()`
@@ -278,7 +287,8 @@ def dfh_merge_turn_accumulators(items: list[dict], *, allow_step_output_recovery
 			merged_ts.update(it['step_timestamps'])
 	# 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
 	compaction, delegation = dfh_summarize_turn_activity(flat('checkpoint_steps'), flat('tool_steps'), flat('subagent_steps'), flat('aa_subagent_steps'), flat('af_subagent_steps'), flat('kb_persistence_steps'), flat('transcript_read_steps'), flat('tool_records'), flat('file_reads'), flat('file_writes'), svc_steps=set(flat('completion_service_steps')), aa_part_errs=uniq('aa_partial_read_violations'), allow_step_output_recovery=allow_step_output_recovery, inspection_steps=uniq('inspection_steps'))
-	r = {**last, 'turn_id': first['turn_id'], 'start_step': first['start_step'], 'requests': flat('requests'), 'owned': all((it['owned'] for it in items)), 'exec5_violations': flat('exec5_violations'), 'http_fetch_violations': flat('http_fetch_violations'), 'touched_files': uniq('touched_files'), 'issue_actions': flat('issue_actions'), 'issue_first_events': flat('issue_first_events'), 'step_timestamps': merged_ts, 'tdd_events': flat('tdd_events'), 'compaction': compaction, 'delegation': delegation}
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	r = {**last, 'turn_id': first['turn_id'], 'start_step': first['start_step'], 'requests': flat('requests'), 'owned': all((it['owned'] for it in items)), 'denied_writes': uniq('denied_writes'), 'exec5_violations': flat('exec5_violations'), 'http_fetch_violations': flat('http_fetch_violations'), 'touched_files': uniq('touched_files'), 'issue_actions': flat('issue_actions'), 'issue_first_events': flat('issue_first_events'), 'step_timestamps': merged_ts, 'tdd_events': flat('tdd_events'), 'compaction': compaction, 'delegation': delegation}
 	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 	from agent_tools.issue_first_gate import resolve_unmapped_code_writes
 	resolve_unmapped_code_writes(r, flat('unmapped_code_writes'))
@@ -314,6 +324,8 @@ def dfh_record_canonical_path(root_p, step_idx, raw_path, is_read: bool, file_re
 # @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_05_turn_scanner_trace_effects_and_codex_propagate_pending_repo_inits()`
 # @used-by :meth:`test_primary_inspection_counter.PrimaryInspectionCounterTests._build_merged()`
 # @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
+# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_02_post_green_comment_edit_and_new_test_file_survive_retroactive_used_by_commit()`
+# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_07_opencode_write_only_cleanup_anchor_mixed_case_subagent_and_skip_lookup()`
 def dfh_record_normalized_tool_effects(root_p, step_idx, name: str, raw_args, raw_cmd, acc: dict, *, extra_violation=None, track_turn_steps: bool=False, transcript_tokens=(), cmd_outputs=None, sub_step=None, shell_violations_fn=None) -> dict | None:
 	args = raw_args if isinstance(raw_args, dict) else dfh_parse_tool_args(raw_args)
 	scan_text = str(raw_cmd or '')

@@ -28,17 +28,6 @@ class ReceiptEventAdapter:
 		best_pos, best_ev = next(((pos, ev) for pos, ev in top if (pos, kind) not in used_cmds), top[0])
 		used_cmds.add((best_pos, kind))
 		return best_ev
-	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
-	# @used-by :meth:`ReceiptEventAdapter.merge_tdd_events()`
-	@staticmethod
-	def __candidate_step_pairs(merged: Sequence[dict[str, Any]], ts_pairs: list[tuple[int, float]], subagent_steps: Collection[int] | None=None) -> tuple[list[tuple[int, float]], list[tuple[int, float]], list[tuple[int, float]]]:
-		sub_set = {int(s) for s in (subagent_steps or ())}
-		prim_cmds = {int(ev.get('step', 0)) for ev in merged if 'command' == ev.get('kind') and (not ev.get('from_receipt')) and (not ev.get('subagent_id'))}
-		write_only = {int(ev.get('step', 0)) for ev in merged if 'file_write' == ev.get('kind') and (not ev.get('subagent_id'))} - prim_cmds - sub_set
-		non_wo = [(st, ts) for st, ts in ts_pairs if st not in write_only] or ts_pairs
-		cmd_only = [(st, ts) for st, ts in ts_pairs if st in prim_cmds] or non_wo
-		sub_only = [(st, ts) for st, ts in ts_pairs if st in sub_set] or non_wo
-		return (cmd_only, non_wo, sub_only)
 	# @used-by :meth:`ReceiptEventAdapter.load_tdd_receipts()`
 	@staticmethod
 	def __dedup_tdd_receipts(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -139,14 +128,12 @@ class ReceiptEventAdapter:
 	# @used-by :meth:`ReceiptEventAdapter.__resolve_tdd_step()`
 	@classmethod
 	def __pick_tied_step(cls, earlier: list[tuple[int, float]], rec: Mapping[str, Any], merged: Sequence[dict[str, Any]], used_counts: dict[tuple[float, tuple[int, ...]], int], *, self_actor_id: str | None=None) -> int:
-		max_ts = earlier[-1][1]
-		tied = [st for st, ts in earlier if ts == max_ts]
+		max_ts, tied = (earlier[-1][1], [st for st, ts in earlier if ts == earlier[-1][1]])
 		if 1 == len(tied):
 			r = tied[0]
 		else:
 			scores = {st: cls.__score_step_match(st, rec, merged, self_actor_id=self_actor_id) for st in tied}
-			hi = max(scores.values())
-			pool = tuple((st for st in tied if scores[st] == hi))
+			pool = tuple((st for st in tied if scores[st] == max(scores.values())))
 			used = used_counts.get((max_ts, pool), 0)
 			r = pool[min(used, len(pool) - 1)]
 			used_counts[(max_ts, pool)] = used + 1
@@ -157,15 +144,14 @@ class ReceiptEventAdapter:
 		act, repo, num = (str(rec.get('action') or '').strip().lower(), str(rec.get('repo') or '').strip(), rec.get('number'))
 		r: dict[str, Any] | None = None
 		if act and repo and isinstance(num, int) and (not isinstance(num, bool)) and 0 == int(rec.get('exit_code', 0)):
-			actor, is_sub = ReceiptEventAdapter.__receipt_actor(rec)
-			pnum = rec.get('parent_number')
-			r = {'kind': 'issue_action', 'step': int(step), 'action': act, 'repo': repo, 'number': int(num), 'url': str(rec.get('url') or f'https://github.com/{repo}/issues/{int(num)}'), 'state': rec.get('state'), 'from_receipt': True, **({'parent_number': int(pnum)} if isinstance(pnum, int) and (not isinstance(pnum, bool)) else {}), **({'sub_step': int(sub_step)} if None is not sub_step else {}), **({'subagent_id': actor} if is_sub else {})}
+			actor, is_sub = ReceiptEventAdapter.receipt_actor(rec)
+			r = {'kind': 'issue_action', 'step': int(step), 'action': act, 'repo': repo, 'number': int(num), 'url': str(rec.get('url') or f'https://github.com/{repo}/issues/{int(num)}'), 'state': rec.get('state'), 'from_receipt': True, **({'parent_number': int(pnum)} if isinstance((pnum := rec.get('parent_number')), int) and (not isinstance(pnum, bool)) else {}), **({'sub_step': int(sub_step)} if None is not sub_step else {}), **({'subagent_id': actor} if is_sub else {})}
 		return r
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`ReceiptEventAdapter.merge_tdd_events()`
 	@classmethod
 	def __project_tdd_receipt(cls, rec: Mapping[str, Any], step: int, sub_step: int, *, merged: Sequence[dict[str, Any]], used_cmds: set[tuple[int, str]], self_actor_id: str | None=None) -> dict[str, Any] | None:
-		kind, (actor, is_sub), r = (str(rec.get('kind') or ''), cls.__receipt_actor(rec, self_actor_id=self_actor_id), None)
+		kind, (actor, is_sub), r = (str(rec.get('kind') or ''), cls.receipt_actor(rec, self_actor_id=self_actor_id), None)
 		if kind in ('test_run', 'worktree_land'):
 			is_conc, conc_sub = cls.__resolve_same_step_anchor(step, actor, is_sub, rec, merged, used_cmds)
 			r = {**(cls.__project_worktree_land if 'worktree_land' == kind else cls.__project_test_run)(rec, step, sub_step, same_step_concurrent=is_conc, concurrent_sub_step=conc_sub), **({'subagent_id': actor} if is_sub else {})}
@@ -176,8 +162,7 @@ class ReceiptEventAdapter:
 	def __project_test_run(rec: Mapping[str, Any], step: int, sub_step: int, *, same_step_concurrent: bool=False, concurrent_sub_step: int=0) -> dict[str, Any]:
 		rc, passed, failed = (int(rec.get('exit_code', 1)), rec.get('passed'), rec.get('failed'))
 		if isinstance(passed, int) or isinstance(failed, int):
-			p_cnt, f_cnt = (int(passed or 0), int(failed or 0))
-			is_pass, is_fail = ((0 == rc) and (0 == f_cnt) and (0 < p_cnt or None is passed), (0 != rc) and (5 != rc) and (0 < f_cnt or 0 == p_cnt))
+			is_pass, is_fail = ((0 == rc) and (0 == int(failed or 0)) and (0 < int(passed or 0) or None is passed), (0 != rc) and (5 != rc) and (0 < int(failed or 0) or 0 == int(passed or 0)))
 		else:
 			is_pass, is_fail = ((0 == rc) and (not bool(rec.get('timed_out'))), (0 != rc) and (5 != rc))
 		is_full, targets = (bool(rec.get('is_full_suite')), [str(t) for t in (rec.get('targets') or ()) if str(t).strip()])
@@ -190,16 +175,6 @@ class ReceiptEventAdapter:
 		ok = bool(rec.get('ok')) and 0 == int(rec.get('exit_code', 0))
 		main_r, wt_p = (str(rec.get('main_repo') or ''), str(rec.get('worktree_path') or ''))
 		return {'cmd': f'harness.py worktree-land {wt_p or main_r}', 'commit_scope': None, 'cwd': main_r or wt_p, 'from_receipt': True, 'is_git_commit': False, 'kind': 'command', 'outcome': {'exit_code': 0 if ok else 1, 'has_fail_log': not ok, 'is_failure': not ok, 'is_pass': ok, 'status': 'pass' if ok else 'fail', 'worktree_land_failed': not ok, 'worktree_land_full_green': ok, 'worktree_land_main_repo': main_r or None}, 'same_step_concurrent': same_step_concurrent, 'step': int(step), 'sub_step': int(concurrent_sub_step) if same_step_concurrent else int(sub_step), 'test_info': {'has_ordinary_test': False, 'has_worktree_land': True, 'is_full_suite': True, 'is_test_cmd': True, 'ordinary_full_suite': False, 'rigged_failure': False, 'target_paths': [t for t in (wt_p, main_r) if t], 'worktree_land_only': True}}
-	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
-	# @used-by :meth:`ReceiptEventAdapter.__project_issue_receipt()`
-	# @used-by :meth:`ReceiptEventAdapter.__project_tdd_receipt()`
-	# @used-by :meth:`ReceiptEventAdapter.__resolve_tdd_step()`
-	# @used-by :meth:`ReceiptEventAdapter.__score_step_match()`
-	@staticmethod
-	def __receipt_actor(rec: Mapping[str, Any], *, self_actor_id: str | None=None) -> tuple[str, bool]:
-		actor, prim, self_low = (str(rec.get('actor_conversation_id') or '').strip(), str(rec.get('conversation_id') or '').strip(), str(self_actor_id or '').strip().lower())
-		eff = actor or prim
-		return (eff, bool(eff) and eff.lower() != self_low) if self_low else (actor, bool(actor and prim and actor.lower() != prim.lower() and (not rec.get('_local_actor'))))
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`ReceiptEventAdapter.__score_test_bonuses()`
 	@staticmethod
@@ -228,8 +203,8 @@ class ReceiptEventAdapter:
 	# @used-by :meth:`ReceiptEventAdapter.__project_tdd_receipt()`
 	@classmethod
 	def __resolve_same_step_anchor(cls, step: int, actor: str, is_sub: bool, rec: Mapping[str, Any], merged: Sequence[dict[str, Any]], used_cmds: set[tuple[int, str]]) -> tuple[bool, int]:
-		w_subs = [cls.__sub_int(ev) for ev in merged if 'file_write' == ev.get('kind') and step == int(ev.get('step', 0)) and cls.__same_actor(ev, actor, is_sub)]
-		cmds = [(pos, ev) for pos, ev in enumerate(merged) if 'command' == ev.get('kind') and (not ev.get('from_receipt')) and step == int(ev.get('step', 0)) and cls.__same_actor(ev, actor, is_sub)] if w_subs else []
+		w_subs = [cls.__sub_int(ev) for ev in merged if 'file_write' == ev.get('kind') and step == int(ev.get('step', 0)) and cls.same_actor(ev, actor, is_sub)]
+		cmds = [(pos, ev) for pos, ev in enumerate(merged) if 'command' == ev.get('kind') and (not ev.get('from_receipt')) and step == int(ev.get('step', 0)) and cls.same_actor(ev, actor, is_sub)] if w_subs else []
 		return (False, 0) if not w_subs else ((True, cls.__sub_int(cls.__best_cmd_in_step(cmds, rec, used_cmds))) if cmds else (True, min(w_subs)))
 	# @used-by :meth:`ReceiptEventAdapter.merge_issue_first_events()`
 	@staticmethod
@@ -240,11 +215,11 @@ class ReceiptEventAdapter:
 	# @used-by :meth:`ReceiptEventAdapter.__resolve_tdd_step()`
 	@classmethod
 	def __resolve_subagent_step(cls, actor: str, rec: Mapping[str, Any], ts_pairs: list[tuple[int, float]], merged: Sequence[dict[str, Any]], used_counts: dict[tuple[float, tuple[int, ...]], int], *, self_actor_id: str | None=None) -> int | None:
-		sub_steps = sorted({int(ev.get('step', 0)) for ev in merged if (not ev.get('from_receipt')) and cls.__same_actor(ev, actor, True)})
+		sub_steps = sorted({int(ev.get('step', 0)) for ev in merged if (not ev.get('from_receipt')) and cls.same_actor(ev, actor, True)})
 		if 2 > len(sub_steps):
 			r = sub_steps[0] if sub_steps else None
 		else:
-			cands = sorted({int(ev.get('step', 0)) for ev in merged if 'command' == ev.get('kind') and (not ev.get('from_receipt')) and cls.__same_actor(ev, actor, True)}) or sub_steps
+			cands = sorted({int(ev.get('step', 0)) for ev in merged if 'command' == ev.get('kind') and (not ev.get('from_receipt')) and cls.same_actor(ev, actor, True)}) or sub_steps
 			rec_ts = ExecutionReceiptRepository.parse_iso_ts(rec.get('started_ts')) or ExecutionReceiptRepository.parse_iso_ts(rec.get('ts'))
 			earlier = [(st, ts) for st, ts in ts_pairs if st in cands and None is not rec_ts and ts <= rec_ts]
 			r = cls.__pick_tied_step(earlier, rec, merged, used_counts, self_actor_id=self_actor_id) if earlier else max(cands, key=lambda st: cls.__score_step_match(st, rec, merged, self_actor_id=self_actor_id))
@@ -253,7 +228,7 @@ class ReceiptEventAdapter:
 	# @used-by :meth:`ReceiptEventAdapter.merge_tdd_events()`
 	@classmethod
 	def __resolve_tdd_step(cls, rec: Mapping[str, Any], cmd_pairs: list[tuple[int, float]], non_wo_pairs: list[tuple[int, float]], sub_pairs: list[tuple[int, float]], ts_pairs: list[tuple[int, float]], default_step: int, merged: Sequence[dict[str, Any]], used_counts: dict[tuple[float, tuple[int, ...]], int], *, self_actor_id: str | None=None) -> int:
-		actor, is_sub = cls.__receipt_actor(rec, self_actor_id=self_actor_id)
+		actor, is_sub = cls.receipt_actor(rec, self_actor_id=self_actor_id)
 		if is_sub and None is not (sub_st := cls.__resolve_subagent_step(actor, rec, ts_pairs, merged, used_counts, self_actor_id=self_actor_id)):
 			r = sub_st
 		else:
@@ -265,14 +240,6 @@ class ReceiptEventAdapter:
 				earlier = [(st, ts) for st, ts in eff_pairs if ts <= rec_ts]
 				r = cls.__pick_tied_step(earlier, rec, merged, used_counts, self_actor_id=self_actor_id) if earlier else max(0, eff_pairs[0][0] - 1)
 		return r
-	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
-	# @used-by :meth:`ReceiptEventAdapter.__resolve_same_step_anchor()`
-	# @used-by :meth:`ReceiptEventAdapter.__resolve_subagent_step()`
-	# @used-by :meth:`ReceiptEventAdapter.__score_step_match()`
-	@staticmethod
-	def __same_actor(ev: Mapping[str, Any], actor: str, is_sub: bool) -> bool:
-		ev_sub = str(ev.get('subagent_id') or '').strip().lower()
-		return ev_sub == actor.lower() if is_sub else (not ev_sub)
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`ReceiptEventAdapter.__score_cmd_match()`
 	@staticmethod
@@ -304,8 +271,8 @@ class ReceiptEventAdapter:
 	# @used-by :meth:`ReceiptEventAdapter.__resolve_subagent_step()`
 	@classmethod
 	def __score_step_match(cls, step: int, rec: Mapping[str, Any], merged: Sequence[dict[str, Any]], *, self_actor_id: str | None=None) -> int:
-		actor, is_sub = cls.__receipt_actor(rec, self_actor_id=self_actor_id)
-		cmds = [ev for ev in merged if 'command' == ev.get('kind') and (not ev.get('from_receipt')) and step == int(ev.get('step', 0)) and cls.__same_actor(ev, actor, is_sub)]
+		actor, is_sub = cls.receipt_actor(rec, self_actor_id=self_actor_id)
+		cmds = [ev for ev in merged if 'command' == ev.get('kind') and (not ev.get('from_receipt')) and step == int(ev.get('step', 0)) and cls.same_actor(ev, actor, is_sub)]
 		return max((cls.__score_cmd_match(ev, rec) for ev in cmds), default=0)
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`ReceiptEventAdapter.__score_cmd_match()`
@@ -347,6 +314,18 @@ class ReceiptEventAdapter:
 	@classmethod
 	def __wrapper_targets(cls, invs: Sequence[Any]) -> set[str]:
 		return {tgt for inv in invs if (tgt := cls.__inv_wrapper_target(inv))}
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.merge_aux_receipts()`
+	# @used-by :meth:`ReceiptEventAdapter.merge_tdd_events()`
+	@staticmethod
+	def candidate_step_pairs(merged: Sequence[dict[str, Any]], ts_pairs: list[tuple[int, float]], subagent_steps: Collection[int] | None=None) -> tuple[list[tuple[int, float]], list[tuple[int, float]], list[tuple[int, float]]]:
+		sub_set = {int(s) for s in (subagent_steps or ())}
+		prim_cmds = {int(ev.get('step', 0)) for ev in merged if 'command' == ev.get('kind') and (not ev.get('from_receipt')) and (not ev.get('subagent_id'))}
+		write_only = {int(ev.get('step', 0)) for ev in merged if 'file_write' == ev.get('kind') and (not ev.get('subagent_id'))} - prim_cmds - sub_set
+		non_wo = [(st, ts) for st, ts in ts_pairs if st not in write_only] or ts_pairs
+		cmd_only = [(st, ts) for st, ts in ts_pairs if st in prim_cmds] or non_wo
+		sub_only = [(st, ts) for st, ts in ts_pairs if st in sub_set] or non_wo
+		return (cmd_only, non_wo, sub_only)
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_issue_first_status()`
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._merge_oc_receipts()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
@@ -361,9 +340,12 @@ class ReceiptEventAdapter:
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__merge_receipts()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__extract_events()`
 	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_02_scoped_receipt_cache_reads_jsonl_once_and_invalidates_on_append()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_03_worktree_cleanup_retires_unmerged_scope_while_merged_land_does_not_retire()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_04_write_only_turn_merges_write_classification_receipts()`
 	@classmethod
 	def load_tdd_receipts(cls, *, target_path: Path | None=None, turns_dir: Path | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None) -> list[dict[str, Any]]:
-		rows = ExecutionReceiptRepository.query(turns_dir=turns_dir, target_path=target_path, kinds=('test_run', 'worktree_land'), conversation_id=conversation_id, actor_conversation_id=actor_conversation_id, turn_key=turn_key, start_ts=start_ts, end_ts=end_ts) if conversation_id or actor_conversation_id or turn_key else []
+		# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+		rows = ExecutionReceiptRepository.query(turns_dir=turns_dir, target_path=target_path, kinds=('test_run', 'worktree_cleanup', 'worktree_land', 'write_classification'), conversation_id=conversation_id, actor_conversation_id=actor_conversation_id, turn_key=turn_key, start_ts=start_ts, end_ts=end_ts) if conversation_id or actor_conversation_id or turn_key else []
 		q_ids = {s for s in (str(conversation_id or '').strip().lower(), str(actor_conversation_id or '').strip().lower()) if s}
 		return [{**rec, '_local_actor': True} if q_ids and str(rec.get('actor_conversation_id') or '').strip().lower() in q_ids and str(rec.get('actor_conversation_id') or '').strip().lower() != str(rec.get('conversation_id') or '').strip().lower() else rec for rec in cls.__dedup_tdd_receipts(rows)]
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_issue_first_status()`
@@ -375,8 +357,7 @@ class ReceiptEventAdapter:
 		if receipts and has_run_command:
 			seen, ts_pairs = ({cls.__issue_action_key(ev) for ev in merged if 'issue_action' == ev.get('kind')}, cls.__sorted_step_ts(step_timestamps))
 			for rec in receipts:
-				key = cls.__issue_action_key(rec)
-				if key not in seen and None is not (ev := cls.__project_issue_receipt(rec, cls.__resolve_step_for_receipt(ExecutionReceiptRepository.parse_iso_ts(rec.get('ts')), ts_pairs, default_step))):
+				if (key := cls.__issue_action_key(rec)) not in seen and None is not (ev := cls.__project_issue_receipt(rec, cls.__resolve_step_for_receipt(ExecutionReceiptRepository.parse_iso_ts(rec.get('ts')), ts_pairs, default_step))):
 					seen.add(key)
 					merged.append(ev)
 			merged.sort(key=lambda item: (int(item.get('step', 0)), int(item.get('sub_step', -1)), 0 if 'issue_action' == item.get('kind') else 1))
@@ -401,15 +382,49 @@ class ReceiptEventAdapter:
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_16_r8_command_parser_wrappers_and_receipt_enrichment()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_17_r8_subagent_steps_opencode_isolation_and_child_trace_generic_skip()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_18_r9_standard_runners_compound_wrapper_and_classify_invocation()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_03_worktree_cleanup_retires_unmerged_scope_while_merged_land_does_not_retire()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_05_live_worktree_land_suppresses_cleanup_receipt_and_retire_resets_scope_and_main_repo()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_06_causal_window_1s_ties_denied_write_barriers_and_heuristic_override()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_07_opencode_write_only_cleanup_anchor_mixed_case_subagent_and_skip_lookup()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_09_r2_f1_f2_f3_denied_steal_cleanup_future_and_handoff_turns_dir()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_10_r3_f1_f2_opencode_failed_cleanup_exit_and_unmapped_future_denied()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_11_r5_f1_f2_long_earlier_denied_step_and_write_only_cleanup_fallback()`
 	@classmethod
-	def merge_tdd_events(cls, events: Sequence[dict[str, Any]], receipts: Sequence[Mapping[str, Any]], *, step_timestamps: Mapping[Any, Any] | None=None, has_run_command: bool=True, default_step: int=0, self_actor_id: str | None=None, subagent_steps: Collection[int] | None=None) -> list[dict[str, Any]]:
+	def merge_tdd_events(cls, events: Sequence[dict[str, Any]], receipts: Sequence[Mapping[str, Any]], *, step_timestamps: Mapping[Any, Any] | None=None, has_run_command: bool=True, default_step: int=0, self_actor_id: str | None=None, subagent_steps: Collection[int] | None=None, denied_writes: Any=None) -> list[dict[str, Any]]:
 		merged = list(events or ())
-		if receipts and has_run_command:
+		if receipts:
 			ts_pairs = cls.__sorted_step_ts(step_timestamps)
-			cmd_pairs, non_wo_pairs, sub_pairs = cls.__candidate_step_pairs(merged, ts_pairs, subagent_steps)
-			used_counts, used_cmds = ({}, set())
-			for idx, rec in enumerate(receipts):
-				step = cls.__resolve_tdd_step(rec, cmd_pairs, non_wo_pairs, sub_pairs, ts_pairs, default_step, merged, used_counts, self_actor_id=self_actor_id)
-				if None is not (ev := cls.__project_tdd_receipt(rec, step, 900 + idx, merged=merged, used_cmds=used_cmds, self_actor_id=self_actor_id)):
-					merged.append(ev)
+			if has_run_command:
+				cmd_pairs, non_wo_pairs, sub_pairs = cls.candidate_step_pairs(merged, ts_pairs, subagent_steps)
+				used_counts, used_cmds = ({}, set())
+				for idx, rec in enumerate((r for r in receipts if r.get('kind') in ('test_run', 'worktree_land'))):
+					step = cls.__resolve_tdd_step(rec, cmd_pairs, non_wo_pairs, sub_pairs, ts_pairs, default_step, merged, used_counts, self_actor_id=self_actor_id)
+					if None is not (ev := cls.__project_tdd_receipt(rec, step, 900 + idx, merged=merged, used_cmds=used_cmds, self_actor_id=self_actor_id)):
+						merged.append(ev)
+			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+			if any((r.get('kind') in ('worktree_cleanup', 'write_classification') for r in receipts)):
+				from Df.Harness.Receipt.AuxTddReceiptAdapter import AuxTddReceiptAdapter
+				AuxTddReceiptAdapter.merge_aux_receipts(merged, receipts, ts_pairs=ts_pairs, default_step=default_step, self_actor_id=self_actor_id, subagent_steps=subagent_steps, denied_writes=denied_writes)
 		return merged
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__merge_write_classifications()`
+	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__project_cleanup_receipt()`
+	# @used-by :meth:`ReceiptEventAdapter.__project_issue_receipt()`
+	# @used-by :meth:`ReceiptEventAdapter.__project_tdd_receipt()`
+	# @used-by :meth:`ReceiptEventAdapter.__resolve_tdd_step()`
+	# @used-by :meth:`ReceiptEventAdapter.__score_step_match()`
+	@staticmethod
+	def receipt_actor(rec: Mapping[str, Any], *, self_actor_id: str | None=None) -> tuple[str, bool]:
+		actor, prim, self_low = (str(rec.get('actor_conversation_id') or '').strip(), str(rec.get('conversation_id') or '').strip(), str(self_actor_id or '').strip().lower())
+		eff = actor or prim
+		return (eff, bool(eff) and eff.lower() != self_low) if self_low else (actor, bool(actor and prim and actor.lower() != prim.lower() and (not rec.get('_local_actor'))))
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__match_cleanup_cmd()`
+	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__resolve_cleanup_step()`
+	# @used-by :meth:`ReceiptEventAdapter.__resolve_same_step_anchor()`
+	# @used-by :meth:`ReceiptEventAdapter.__resolve_subagent_step()`
+	# @used-by :meth:`ReceiptEventAdapter.__score_step_match()`
+	@staticmethod
+	def same_actor(ev: Mapping[str, Any], actor: str, is_sub: bool) -> bool:
+		ev_sub = str(ev.get('subagent_id') or '').strip().lower()
+		return ev_sub == actor.lower() if is_sub else (not ev_sub)

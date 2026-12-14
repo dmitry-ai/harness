@@ -77,6 +77,7 @@ def is_code_file(rel_path: str | Path) -> bool:
 # @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_shell_audit_inspector_and_single_pass_repo_gate_commit()`
 def normalize_commit_message(message: str | None) -> str:
 	return dfh_normalize_commit_message(message)
+# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._record_oc_denied_write()`
 # @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_set_local_hooks_path()`
 # @used-by :func:`agent_tools.git_gate.run_git_read()`
 # @used-by :func:`agent_tools.git_ignore.resolve_global_git_ignore_path()`
@@ -89,16 +90,24 @@ def normalize_commit_message(message: str | None) -> str:
 # @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.check()`
 # @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.resolve_target()`
 # @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.resolve_target()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__record_denied_write()`
+# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__cmd_matches_main()`
+# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__cmd_target_matches()`
 # @used-by :meth:`Df.Harness.Tdd.CodeClassifier.CodeClassifier.__resolve_code_scope_uncached()`
 # @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__resolve_shell_target()`
 # @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_pre_write()`
 # @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__resolve_worktree_git_dirs()`
 # @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__resolve_event_target_scopes()`
 # @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.git_main_repo_root()`
+# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__record_denied_call()`
 # @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__safe_commit_repo()`
 # @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_file_write_event()`
+# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.record_tool_write_event()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__resolve_repo_binding()`
+# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.match_worktree_violations()`
 # @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.resolve_command_scope_key()`
+# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.scope_matches_worktree()`
+# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__extract_target_and_cwd()`
 # @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_git_blob_size_gates_cygwin_paths_and_stale_credential_locks()`
 def normalize_host_path(value: str | Path) -> Path:
 	return HostPathNormalizer(value).normalize()

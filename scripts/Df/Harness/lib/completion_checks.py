@@ -324,6 +324,7 @@ def dfh_similar_projects_metadata(root: str | Path) -> tuple[list[str], list[str
 # @used-by :func:`dfh_call_turn_status()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
 # @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
+# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_06_causal_window_1s_ties_denied_write_barriers_and_heuristic_override()`
 def dfh_tdd_status(root: str | Path, turn: dict[str, Any], *, conversation_id: str | None=None, turn_key: str | None=None) -> dict[str, Any]:
 	from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 	from agent_tools.tdd_gate import evaluate_tdd_events
@@ -332,7 +333,8 @@ def dfh_tdd_status(root: str | Path, turn: dict[str, Any], *, conversation_id: s
 	tk = turn_key or str(turn.get('turn_key') or '').strip() or None
 	receipts = ReceiptEventAdapter.load_tdd_receipts(target_path=Path(root), conversation_id=cid, turn_key=tk, start_ts=turn.get('request_timestamp'), end_ts=turn.get('response_timestamp'))
 	if receipts:
-		events = ReceiptEventAdapter.merge_tdd_events(events, receipts, step_timestamps=turn.get('step_timestamps'), default_step=int(turn.get('start_step') or 0))
+		# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+		events = ReceiptEventAdapter.merge_tdd_events(events, receipts, step_timestamps=turn.get('step_timestamps'), default_step=int(turn.get('start_step') or 0), denied_writes=turn.get('denied_writes'))
 	return evaluate_tdd_events(events, require_final_full_green=True, project_root=root)
 # @used-by :func:`agent_tools.completion._violation_recovery()`
 # @used-by :func:`dfh_recoverable_step_status()`

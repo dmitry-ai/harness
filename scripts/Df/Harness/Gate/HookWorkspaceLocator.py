@@ -99,6 +99,7 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__primary_binding()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__find_parent_open_binding()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__resolve_child_parent_cid()`
+	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_antigravity_parent()`
 	@staticmethod
 	def active_backend(t_path: Path | None, backend_override: Path | None) -> Path | None:
 		return Path(backend_override).resolve() if None is not backend_override else (t_path.parents[4].resolve() if None is not t_path and 5 <= len(t_path.parents) and 'brain' == t_path.parents[3].name else None)
@@ -205,6 +206,7 @@ class HookWorkspaceLocator:
 						r = ('primary', real_id, int(u_row[0]) if u_row and None is not u_row[0] else None)
 		return r
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_write_telemetry()`
+	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_payload_identity()`
 	@classmethod
 	def resolve_payload_workspace(cls, payload: Mapping[str, Any]) -> tuple[str, Path | None, Path | None, tuple[Path, Path] | None]:
 		cid, raw_root, t_path = cls.extract_payload_context(payload)
@@ -213,6 +215,7 @@ class HookWorkspaceLocator:
 	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__bootstrap_open_binding()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__resolve_child_parent_cid()`
+	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_antigravity_parent()`
 	@staticmethod
 	def summary_parent_cid(backend: Path, cid: str) -> str | None:
 		db_p, cur, r = (backend / 'conversation_summaries.db', cid.strip().lower(), None)

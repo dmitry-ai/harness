@@ -27,12 +27,12 @@ class EventsExtractor:
 	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_parallel_test_edit_and_run_command_rejected_while_next_step_verifies_red()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_12_r4_subagent_anchor_step_and_events_extractor_skips_generic_timestamps()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_14_r6_local_subagent_actor_nontest_guard_and_watchdog_single_file_promotion()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_02_post_green_comment_edit_and_new_test_file_survive_retroactive_used_by_commit()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_04_write_only_turn_merges_write_classification_receipts()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_06_causal_window_1s_ties_denied_write_barriers_and_heuristic_override()`
 	def __init__(self, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None) -> None:
-		self.__transcript_path = transcript_path
-		self.__cwd = cwd
-		self.__payload = payload
-		self.__turn_key = turn_key
-		self.__turns_dir = turns_dir
+		self.__transcript_path, self.__cwd, self.__payload = (transcript_path, cwd, payload)
+		self.__turn_key, self.__turns_dir = (turn_key, turns_dir)
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :func:`agent_tools.tdd.events.extract_antigravity_tdd_events()`
@@ -43,14 +43,14 @@ class EventsExtractor:
 	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_parallel_test_edit_and_run_command_rejected_while_next_step_verifies_red()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_12_r4_subagent_anchor_step_and_events_extractor_skips_generic_timestamps()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_14_r6_local_subagent_actor_nontest_guard_and_watchdog_single_file_promotion()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_02_post_green_comment_edit_and_new_test_file_survive_retroactive_used_by_commit()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_04_write_only_turn_merges_write_classification_receipts()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_06_causal_window_1s_ties_denied_write_barriers_and_heuristic_override()`
 	def extract(self) -> list[dict]:
 		rows = EventsExtractor.__load_transcript_rows(self.__transcript_path, cwd=self.__cwd)
 		segment, start_ts = EventsExtractor.__select_active_segment(rows) if rows else ([], None)
-		events: list[dict] = []
-		bg_task_index: dict[str, int] = {}
-		step_ts: dict[int, str] = {}
-		sub_steps: set[int] = set()
-		has_cmd = False
+		events, bg_task_index, step_ts = ([], {}, {})
+		sub_steps, denied_writes, has_cmd = (set(), [], False)
 		for pos, row in enumerate(segment):
 			if isinstance(row, Mapping):
 				step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos
@@ -59,8 +59,8 @@ class EventsExtractor:
 				if isinstance(ts_v, str) and ts_v.strip() and row.get('type') not in ('EPHEMERAL_MESSAGE', 'GENERIC', 'SYSTEM_MESSAGE'):
 					step_ts[step_idx] = ts_v.strip()
 				EventsExtractor.__record_bg_task_completion(row, events, bg_task_index)
-				has_cmd = EventsExtractor.__process_segment_calls(segment, pos, step_idx, row, self.__cwd, events, bg_task_index, sub_steps) or has_cmd
-		return self.__merge_receipts(events, step_ts, has_cmd, start_ts, sub_steps)
+				has_cmd = EventsExtractor.__process_segment_calls(segment, pos, step_idx, row, self.__cwd, events, bg_task_index, sub_steps, denied_writes) or has_cmd
+		return self.__merge_receipts(events, step_ts, has_cmd, start_ts, sub_steps, denied_writes)
 	# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`
@@ -81,8 +81,10 @@ class EventsExtractor:
 	def __append_write_tool_event(step_idx: int, c_pos: int, cname: str, cargs: dict, cwd: Path | None, events: list[dict]) -> None:
 		raw_p = str(cargs.get('Path') or cargs.get('TargetFile') or cargs.get('AbsolutePath') or cargs.get('path') or '').strip()
 		if raw_p:
-			content_hint = cargs.get('Content') if 'write_file' == cname else None
-			ev = EventsExtractor.build_file_write_event(step_idx, raw_p, cwd=cwd, content=content_hint if isinstance(content_hint, str) else None, sub_step=0)
+			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+			content_hint = cargs.get('CodeContent') if 'write_to_file' == cname and isinstance(cargs.get('CodeContent'), str) else (cargs.get('Content') if cname in ('write_file', 'write_to_file') else None)
+			non_exec = False if cname in ('write_file', 'write_to_file') and (not bool(cargs.get('Overwrite'))) and (not bool(cargs.get('Append'))) and isinstance(content_hint, str) else None
+			ev = EventsExtractor.build_file_write_event(step_idx, raw_p, cwd=cwd, content=content_hint if isinstance(content_hint, str) else None, sub_step=0, non_executable=non_exec, non_executable_source='heuristic' if False is non_exec else None, tool=cname)
 			if 'non_code' != ev['classification']:
 				events.append(ev)
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
@@ -105,13 +107,14 @@ class EventsExtractor:
 		return r
 	# @used-by :meth:`EventsExtractor.__process_segment_calls()`
 	@staticmethod
-	def __extract_row_call_events(step_idx: int, calls: list[dict], outputs: list[str], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int]) -> None:
+	def __extract_row_call_events(step_idx: int, calls: list[dict], outputs: list[str], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int], denied_writes: list[tuple[int, str, str]] | None=None) -> None:
 		for c_pos, call in enumerate(calls):
-			cname = str(call.get('name') or '')
-			cargs = EventsExtractor.normalize_args_dict(call.get('args', {}))
+			cname, cargs = (str(call.get('name') or ''), EventsExtractor.normalize_args_dict(call.get('args', {})))
 			if cname in EventsExtractor.__WRITE_TOOL_NAMES:
 				matched = [outputs[c_pos]] if c_pos < len(outputs) else outputs
-				if not EventsExtractor.is_denied_write_output(matched):
+				if EventsExtractor.is_denied_write_output(matched):
+					EventsExtractor.__record_denied_call(step_idx, cargs, cwd, denied_writes)
+				else:
 					EventsExtractor.__append_write_tool_event(step_idx, c_pos, cname, cargs, cwd, events)
 			elif 'run_command' == cname:
 				EventsExtractor.__append_command_tool_event(step_idx, c_pos, cargs, outputs, cwd, events, bg_task_index)
@@ -123,21 +126,32 @@ class EventsExtractor:
 		return load_transcript_rows_cached(transcript_path, cwd=cwd)
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :meth:`EventsExtractor.extract()`
-	def __merge_receipts(self, events: list[dict], step_ts: dict[int, str], has_cmd: bool, start_ts: str | None, sub_steps: set[int] | None=None) -> list[dict]:
+	def __merge_receipts(self, events: list[dict], step_ts: dict[int, str], has_cmd: bool, start_ts: str | None, sub_steps: set[int] | None=None, denied_writes: Sequence[tuple[int, str, str]] | None=None) -> list[dict]:
 		r = events
 		cid = str((self.__payload or {}).get('conversationId') or (self.__payload or {}).get('conversation_id') or '').strip() or next((p for p in reversed(self.__transcript_path.parts[:-1]) if 36 == len(p) and 4 == p.count('-')), '')
 		eff_tk = self.__turn_key or (str((self.__payload or {}).get('turn_key') or (self.__payload or {}).get('turnKey') or '').strip() or None)
-		if has_cmd and (cid or eff_tk):
+		# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+		if (has_cmd or any(('file_write' == e.get('kind') for e in events))) and (cid or eff_tk):
 			from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 			recs = ReceiptEventAdapter.load_tdd_receipts(target_path=self.__cwd, turns_dir=self.__turns_dir, conversation_id=cid or None, turn_key=eff_tk, start_ts=start_ts)
 			if recs:
 				# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
-				r = ReceiptEventAdapter.merge_tdd_events(events, recs, step_timestamps=step_ts, has_run_command=has_cmd, self_actor_id=cid or None, subagent_steps=sub_steps)
+				r = ReceiptEventAdapter.merge_tdd_events(events, recs, step_timestamps=step_ts, has_run_command=has_cmd, self_actor_id=cid or None, subagent_steps=sub_steps, denied_writes=denied_writes)
 		return r
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`EventsExtractor.build_file_write_event()`
+	@staticmethod
+	def __optional_write_fields(sub_step: int | None, subagent_id: str | None, non_executable: bool | None, non_executable_source: str | None, tool: str | None) -> dict[str, Any]:
+		out: dict[str, Any] = {k: str(v) for k, v in (('subagent_id', subagent_id), ('non_executable_source', non_executable_source), ('tool', tool)) if v}
+		if None is not sub_step:
+			out['sub_step'] = int(sub_step)
+		if None is not non_executable:
+			out['non_executable'] = bool(non_executable)
+		return out
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`EventsExtractor.extract()`
 	@staticmethod
-	def __process_segment_calls(segment: Sequence[Mapping[str, Any]], pos: int, step_idx: int, row: Mapping[str, Any], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int], sub_steps: set[int] | None=None) -> bool:
+	def __process_segment_calls(segment: Sequence[Mapping[str, Any]], pos: int, step_idx: int, row: Mapping[str, Any], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int], sub_steps: set[int] | None=None, denied_writes: list[tuple[int, str, str]] | None=None) -> bool:
 		calls = [c for c in (row.get('tool_calls') or ()) if isinstance(c, dict)]
 		has_sub = any(('invoke_subagent' == c.get('name') for c in calls))
 		if has_sub and None is not sub_steps:
@@ -145,7 +159,7 @@ class EventsExtractor:
 		has_cmd = has_sub or any(('run_command' == c.get('name') for c in calls))
 		if calls and any((c.get('name') in EventsExtractor.__WRITE_TOOL_NAMES or 'run_command' == c.get('name') for c in calls)):
 			outputs = EventsExtractor.__collect_following_outputs(segment, pos)
-			EventsExtractor.__extract_row_call_events(step_idx, calls, outputs, cwd, events, bg_task_index)
+			EventsExtractor.__extract_row_call_events(step_idx, calls, outputs, cwd, events, bg_task_index, denied_writes)
 		return has_cmd
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`EventsExtractor.extract()`
@@ -157,6 +171,15 @@ class EventsExtractor:
 				fin_tid = m_fin.group(1).strip()
 				if fin_tid in bg_task_index:
 					events[bg_task_index[fin_tid]]['outcome'] = OutcomeParser(m_fin.group(2)).parse()
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`
+	@staticmethod
+	def __record_denied_call(step_idx: int, cargs: dict, cwd: Path | None, denied_writes: list[tuple[int, str, str]] | None) -> None:
+		raw_p = str(cargs.get('Path') or cargs.get('TargetFile') or cargs.get('AbsolutePath') or cargs.get('path') or '').strip()
+		if None is not denied_writes and raw_p:
+			cand = normalize_host_path(raw_p)
+			full = cand.resolve() if cand.is_absolute() else ((Path(cwd).resolve() / cand).resolve() if None is not cwd else cand.resolve())
+			denied_writes.append((int(step_idx), full.as_posix().lower(), ''))
 	# @used-by :meth:`EventsExtractor.antigravity_segment_is_interrupted()`
 	@staticmethod
 	def __scan_segment_calls(calls: list[dict], outs: list[str], active_bg: set[str]) -> tuple[int, bool]:
@@ -265,6 +288,8 @@ class EventsExtractor:
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_deleted_worktree_set_location_red_run_remains_verified()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_runner_script_worktree_ignored_while_var_assignment_and_cd_extracted()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_evaluator_worktree_land_green_and_compound_soundness()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_05_live_worktree_land_suppresses_cleanup_receipt_and_retire_resets_scope_and_main_repo()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_09_r2_f1_f2_f3_denied_steal_cleanup_future_and_handoff_turns_dir()`
 	@staticmethod
 	def build_command_event(step: int, cmd: str, outputs: list[str] | tuple[str, ...] | str, *, cwd: Path | None=None, scope_hint: Path | None=None, sub_step: int | None=None, subagent_id: str | None=None) -> dict:
 		eff_cwd = Path(cwd).resolve() if None is not cwd else None
@@ -281,6 +306,7 @@ class EventsExtractor:
 		if subagent_id:
 			ev['subagent_id'] = str(subagent_id)
 		return ev
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 	# @used-by :func:`agent_tools.tdd.events.build_file_write_tdd_event()`
 	# @used-by :meth:`EventsExtractor.__append_write_tool_event()`
 	# @used-by :meth:`EventsExtractor.record_tool_write_event()`
@@ -307,18 +333,20 @@ class EventsExtractor:
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_18_r9_standard_runners_compound_wrapper_and_classify_invocation()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_deleted_worktree_set_location_red_run_remains_verified()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_evaluator_worktree_land_green_and_compound_soundness()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_03_worktree_cleanup_retires_unmerged_scope_while_merged_land_does_not_retire()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_05_live_worktree_land_suppresses_cleanup_receipt_and_retire_resets_scope_and_main_repo()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_06_causal_window_1s_ties_denied_write_barriers_and_heuristic_override()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_07_opencode_write_only_cleanup_anchor_mixed_case_subagent_and_skip_lookup()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_09_r2_f1_f2_f3_denied_steal_cleanup_future_and_handoff_turns_dir()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_10_r3_f1_f2_opencode_failed_cleanup_exit_and_unmapped_future_denied()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_11_r5_f1_f2_long_earlier_denied_step_and_write_only_cleanup_fallback()`
 	@staticmethod
-	def build_file_write_event(step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, sub_step: int | None=None, subagent_id: str | None=None) -> dict:
+	def build_file_write_event(step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, sub_step: int | None=None, subagent_id: str | None=None, non_executable: bool | None=None, non_executable_source: str | None=None, tool: str | None=None) -> dict:
 		cand = normalize_host_path(raw_path)
 		full = cand.resolve() if cand.is_absolute() else ((Path(cwd).resolve() / cand).resolve() if None is not cwd else cand.resolve())
 		cls = CodeClassifier(full, content=content).classify()
 		scope = CodeClassifier.resolve_code_scope(full) if 'non_code' != cls else full.parent
-		ev = {'classification': cls, 'kind': 'file_write', 'path': str(full), 'scope': str(scope), 'step': int(step)}
-		if None is not sub_step:
-			ev['sub_step'] = int(sub_step)
-		if subagent_id:
-			ev['subagent_id'] = str(subagent_id)
-		return ev
+		return {'classification': cls, 'kind': 'file_write', 'path': str(full), 'scope': str(scope), 'step': int(step), **EventsExtractor.__optional_write_fields(sub_step, subagent_id, non_executable, non_executable_source, tool)}
 	# @used-by :func:`agent_tools.tdd.events.is_denied_write_output()`
 	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`
 	# @used-by :meth:`EventsExtractor.record_tool_write_event()`
@@ -390,16 +418,25 @@ class EventsExtractor:
 			except ValueError:
 				parsed = None
 		return {k: EventsExtractor.unwrap_arg_value(v) for k, v in parsed.items()} if isinstance(parsed, dict) else {}
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :func:`Df.Harness.lib.trace_effects._record_file_tool_effects()`
+	# @used-by :func:`Df.Harness.lib.trace_effects._record_patch_effects()`
+	# @used-by :func:`Df.Harness.lib.trace_effects._record_shell_tdd()`
 	# @used-by :func:`agent_tools.tdd.events.record_tdd_tool_write_event()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_enforcement_evaluator_events_and_worktree()`
 	@staticmethod
-	def record_tool_write_event(acc: dict, step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, cmd_outputs=None, sub_step: int | None=None, subagent_id: str | None=None) -> dict | None:
+	def record_tool_write_event(acc: dict, step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, cmd_outputs=None, sub_step: int | None=None, subagent_id: str | None=None, non_executable: bool | None=None, non_executable_source: str | None=None, tool: str | None=None) -> dict | None:
 		r = None
-		if 'tdd_events' in acc and (not EventsExtractor.is_denied_write_output(cmd_outputs)):
-			wev = EventsExtractor.build_file_write_event(step, raw_path, cwd=cwd, content=content, sub_step=sub_step, subagent_id=subagent_id)
-			if 'non_code' != wev['classification']:
-				acc['tdd_events'].append(wev)
-				r = wev
+		if 'tdd_events' in acc:
+			if EventsExtractor.is_denied_write_output(cmd_outputs):
+				cand = normalize_host_path(raw_path)
+				full = cand.resolve() if cand.is_absolute() else ((Path(cwd).resolve() / cand).resolve() if None is not cwd else cand.resolve())
+				acc.setdefault('denied_writes', []).append((int(step), full.as_posix().lower(), str(subagent_id or '').strip().lower()))
+			else:
+				wev = EventsExtractor.build_file_write_event(step, raw_path, cwd=cwd, content=content, sub_step=sub_step, subagent_id=subagent_id, non_executable=non_executable, non_executable_source=non_executable_source, tool=tool)
+				if 'non_code' != wev['classification']:
+					acc['tdd_events'].append(wev)
+					r = wev
 		return r
 	# @used-by :func:`agent_tools.tdd.events._unwrap_arg_value()`
 	# @used-by :meth:`EventsExtractor.normalize_args_dict()`

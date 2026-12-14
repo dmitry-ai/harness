@@ -46,11 +46,17 @@ class Evaluator:
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_18_r9_standard_runners_compound_wrapper_and_classify_invocation()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_deleted_worktree_set_location_red_run_remains_verified()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_evaluator_worktree_land_green_and_compound_soundness()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_02_post_green_comment_edit_and_new_test_file_survive_retroactive_used_by_commit()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_03_worktree_cleanup_retires_unmerged_scope_while_merged_land_does_not_retire()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_05_live_worktree_land_suppresses_cleanup_receipt_and_retire_resets_scope_and_main_repo()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_06_causal_window_1s_ties_denied_write_barriers_and_heuristic_override()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_07_opencode_write_only_cleanup_anchor_mixed_case_subagent_and_skip_lookup()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_09_r2_f1_f2_f3_denied_steal_cleanup_future_and_handoff_turns_dir()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_10_r3_f1_f2_opencode_failed_cleanup_exit_and_unmapped_future_denied()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_11_r5_f1_f2_long_earlier_denied_step_and_write_only_cleanup_fallback()`
 	def __init__(self, events: list[dict], *, require_final_full_green: bool=True, project_root: Path | None=None, is_exempt_fn: Callable | None=None) -> None:
-		self.__events = events
-		self.__require_final_full_green = require_final_full_green
-		self.__project_root = project_root
-		self.__is_exempt_fn = is_exempt_fn if None is not is_exempt_fn else Exemption.is_write_event_exempt
+		self.__events, self.__require_final_full_green = (events, require_final_full_green)
+		self.__project_root, self.__is_exempt_fn = (project_root, is_exempt_fn if None is not is_exempt_fn else Exemption.is_write_event_exempt)
 	# @used-by :func:`agent_tools.tdd.evaluator.evaluate_tdd_events()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.verify()`
@@ -86,62 +92,71 @@ class Evaluator:
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_18_r9_standard_runners_compound_wrapper_and_classify_invocation()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_deleted_worktree_set_location_red_run_remains_verified()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_evaluator_worktree_land_green_and_compound_soundness()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_02_post_green_comment_edit_and_new_test_file_survive_retroactive_used_by_commit()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_03_worktree_cleanup_retires_unmerged_scope_while_merged_land_does_not_retire()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_05_live_worktree_land_suppresses_cleanup_receipt_and_retire_resets_scope_and_main_repo()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_06_causal_window_1s_ties_denied_write_barriers_and_heuristic_override()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_07_opencode_write_only_cleanup_anchor_mixed_case_subagent_and_skip_lookup()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_09_r2_f1_f2_f3_denied_steal_cleanup_future_and_handoff_turns_dir()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_10_r3_f1_f2_opencode_failed_cleanup_exit_and_unmapped_future_denied()`
+	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_11_r5_f1_f2_long_earlier_denied_step_and_write_only_cleanup_fallback()`
 	def evaluate(self) -> dict:
-		scopes: dict[str, dict] = {}
-		orders: dict[str, dict] = {}
-		violations: list[str] = []
-		failfast_warnings: list[str] = []
-		exempt_cache: dict[tuple[str, str], bool] = {}
+		scopes, orders, violations, failfast_warnings, exempt_cache = ({}, {}, [], [], {})
 		for order, _, ev in Evaluator.__order_tdd_events(self.__events):
-			kind = ev.get('kind')
-			step = order[0]
+			kind, step = (ev.get('kind'), order[0])
 			if 'file_write' == kind:
 				self.__apply_file_write_event(ev, step, order, scopes, orders, violations, exempt_cache)
 			elif 'command' == kind:
 				Evaluator.__apply_command_event(ev, step, order, scopes, orders, failfast_warnings)
+			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+			elif 'worktree_cleanup' == kind:
+				Evaluator.__retire_worktree_scope(ev, scopes, orders, violations)
 		if self.__require_final_full_green:
 			violations.extend(self.__collect_final_green_violations(scopes, orders, exempt_cache))
-		r = {'scopes': scopes, 'verified': not violations, 'violations': violations}
-		if failfast_warnings:
-			r['failfast_warnings'] = failfast_warnings
+		r = {'scopes': scopes, 'verified': not violations, 'violations': violations, **({'failfast_warnings': failfast_warnings} if failfast_warnings else {})}
 		return r
 	# @used-by :meth:`Evaluator.evaluate()`
 	def __apply_file_write_event(self, ev: dict, step: int, order: tuple[int, int, int], scopes: dict[str, dict], orders: dict[str, dict], violations: list[str], exempt_cache: dict[tuple[str, str], bool]) -> None:
 		cls = ev.get('classification')
 		fpath = str(ev.get('path') or '')
 		scope_str = WorktreeScope.resolve_key(fpath, str(ev.get('scope') or ''))
+		# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+		non_exec = ev.get('non_executable') if isinstance(ev.get('non_executable'), bool) else None
 		if 'test' == cls and scope_str:
-			self.__apply_test_file_event(fpath, scope_str, step, order, scopes, orders, exempt_cache)
+			self.__apply_test_file_event(fpath, scope_str, step, order, scopes, orders, exempt_cache, non_exec)
 		elif 'production' == cls and scope_str:
-			self.__apply_prod_file_event(fpath, scope_str, step, order, scopes, orders, violations, exempt_cache)
+			self.__apply_prod_file_event(fpath, scope_str, step, order, scopes, orders, violations, exempt_cache, non_exec)
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 	# @used-by :meth:`Evaluator.__apply_file_write_event()`
-	def __apply_prod_file_event(self, fpath: str, scope_str: str, step: int, order: tuple[int, int, int], scopes: dict[str, dict], orders: dict[str, dict], violations: list[str], exempt_cache: dict[tuple[str, str], bool]) -> None:
+	def __apply_prod_file_event(self, fpath: str, scope_str: str, step: int, order: tuple[int, int, int], scopes: dict[str, dict], orders: dict[str, dict], violations: list[str], exempt_cache: dict[tuple[str, str], bool], non_exec: bool | None=None) -> None:
 		existing = scopes.get(scope_str)
-		if None is not existing and existing['state'] in ('RED_VERIFIED', 'GREEN_IMPLEMENTING', 'REBASE_CONFLICT'):
+		if True is non_exec:
+			Evaluator.__record_exempt_edit(scopes, orders, scope_str, fpath, step, 'production')
+		elif None is not existing and existing['state'] in ('RED_VERIFIED', 'GREEN_IMPLEMENTING', 'REBASE_CONFLICT'):
 			st, st_ord = (existing, orders[scope_str])
-			st_ord['unverified_prod_writes'].append((fpath, order))
+			if False is non_exec:
+				st_ord['last_non_exempt_prod'] = order
+			else:
+				st_ord['unverified_prod_writes'].append((fpath, order))
 			Evaluator.__apply_prod_write(st, st_ord, fpath, step, order, violations)
-		elif self.__is_exempt_cached(fpath, scope_str, exempt_cache):
+		elif None is non_exec and self.__is_exempt_cached(fpath, scope_str, exempt_cache):
 			Evaluator.__record_exempt_edit(scopes, orders, scope_str, fpath, step, 'production')
 		else:
 			st, st_ord = Evaluator.__ensure_scope(scopes, orders, scope_str)
 			st_ord['last_non_exempt_prod'] = order
 			Evaluator.__apply_prod_write(st, st_ord, fpath, step, order, violations)
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 	# @used-by :meth:`Evaluator.__apply_file_write_event()`
-	def __apply_test_file_event(self, fpath: str, scope_str: str, step: int, order: tuple[int, int, int], scopes: dict[str, dict], orders: dict[str, dict], exempt_cache: dict[tuple[str, str], bool]) -> None:
-		if self.__require_final_full_green and self.__is_exempt_cached(fpath, scope_str, exempt_cache):
+	def __apply_test_file_event(self, fpath: str, scope_str: str, step: int, order: tuple[int, int, int], scopes: dict[str, dict], orders: dict[str, dict], exempt_cache: dict[tuple[str, str], bool], non_exec: bool | None=None) -> None:
+		if True is non_exec or (self.__require_final_full_green and None is non_exec and self.__is_exempt_cached(fpath, scope_str, exempt_cache)):
 			Evaluator.__record_exempt_edit(scopes, orders, scope_str, fpath, step, 'test')
 		else:
 			st, st_ord = Evaluator.__ensure_scope(scopes, orders, scope_str)
 			Evaluator.__apply_test_write(st, st_ord, fpath, step, order)
 	# @used-by :meth:`Evaluator.evaluate()`
 	def __collect_final_green_violations(self, scopes: dict[str, dict], orders: dict[str, dict], exempt_cache: dict[tuple[str, str], bool]) -> list[str]:
-		r: list[str] = []
-		for sk, st in sorted(scopes.items()):
-			if self.__scope_needs_final_full_green(sk, st, orders[sk], exempt_cache):
-				r.append(f"EXEC-2 TDD-FULL-GATE: Repository \"{sk}\" has production code edits (last edit at step {st['last_code_edit_step']}) without a subsequent passing (GREEN) full test suite run. Run the full test suite and verify all tests pass.")
-		return r
+		return [f"EXEC-2 TDD-FULL-GATE: Repository \"{sk}\" has production code edits (last edit at step {st['last_code_edit_step']}) without a subsequent passing (GREEN) full test suite run. Run the full test suite and verify all tests pass." for sk, st in sorted(scopes.items()) if self.__scope_needs_final_full_green(sk, st, orders[sk], exempt_cache)]
 	# @used-by :meth:`Evaluator.__scope_needs_final_full_green()`
 	def __has_non_exempt_prod(self, sk: str, st_ord: dict, exempt_cache: dict[tuple[str, str], bool], *, min_order: tuple[int, int, int] | None=None) -> bool:
 		known = st_ord['last_non_exempt_prod']
@@ -158,10 +173,11 @@ class Evaluator:
 		if key not in cache:
 			cache[key] = self.__is_exempt_fn(fpath, str(WorktreeScope.canonical_scope_path(scope_str)), project_root=self.__project_root)
 		return cache[key]
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 	# @used-by :meth:`Evaluator.__collect_final_green_violations()`
 	def __scope_needs_final_full_green(self, sk: str, st: dict, st_ord: dict, exempt_cache: dict[tuple[str, str], bool]) -> bool:
 		last_edit_ord, full_green_ord = (st_ord['last_code_edit'], st_ord['last_full_green'])
-		if (not st['any_prod_edit']) or (None is not full_green_ord and (None is last_edit_ord or full_green_ord > last_edit_ord)):
+		if 'RETIRED' == st['state'] or (not st['any_prod_edit']) or (None is not full_green_ord and (None is last_edit_ord or full_green_ord > last_edit_ord)):
 			r = False
 		elif None is full_green_ord or (None is not st_ord['last_test_edit'] and st_ord['last_test_edit'] >= full_green_ord):
 			r = self.__has_non_exempt_prod(sk, st_ord, exempt_cache)
@@ -184,17 +200,13 @@ class Evaluator:
 			for sk, st in scopes.items():
 				if Evaluator.command_matches_scope(ev, sk, set(st['written_tests'])):
 					Evaluator.__update_scope_from_test_cmd(sk, st, orders[sk], ev, step, order, outcome, t_info)
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 	# @used-by :meth:`Evaluator.__apply_command_event()`
 	@staticmethod
 	def __apply_commit_reset(c_scope: str | None, scopes: dict[str, dict], orders: dict[str, dict], *, ev: dict | None=None) -> None:
 		for sk, st in scopes.items():
-			if WorktreeScope.scope_matches_commit(sk, c_scope, ev):
-				st['state'] = 'IDLE'
-				st['written_test_step'] = None
-				st['red_step'] = None
-				st['red_cmd'] = None
-				st['cycle_had_prod_edit'] = False
-				st['cycle_green_step'] = None
+			if 'RETIRED' != st['state'] and WorktreeScope.scope_matches_commit(sk, c_scope, ev):
+				st.update({'cycle_green_step': None, 'cycle_had_prod_edit': False, 'red_cmd': None, 'red_step': None, 'state': 'IDLE', 'written_test_step': None})
 				orders[sk]['written_test'] = None
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
 	# @used-by :meth:`Evaluator.__apply_prod_file_event()`
@@ -207,11 +219,11 @@ class Evaluator:
 			st['state'] = 'GREEN_IMPLEMENTING'
 		elif 'REBASE_CONFLICT' != st['state']:
 			msg = f'EXEC-2 TDD-RED-GATE: Production code "{fpath}" edited at step {step} after writing test(s), but no failing (RED) test run was observed after the test edit. Run the new test and observe it fail before writing production code.' if 'TEST_WRITTEN' == st['state'] else f'EXEC-2 TDD-RED-GATE: Production code "{fpath}" edited at step {step} without first writing a test and observing it fail (RED).'
+			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+			if 'RETIRED' == st['state']:
+				st['state'] = 'IDLE'
 			violations.append(msg)
-		st['cycle_had_prod_edit'] = True
-		st['last_prod_edit_step'] = step
-		st['last_code_edit_step'] = step
-		st_ord['last_code_edit'] = order
+		st['cycle_had_prod_edit'], st['last_prod_edit_step'], st['last_code_edit_step'], st_ord['last_code_edit'] = (True, step, step, order)
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
 	# 2026-12-14 "Detect git rebase conflicts in compound PowerShell commands with exit code 0 in OutcomeParser": https://github.com/dmitry-ai/harness/issues/727
 	# @used-by :meth:`Evaluator.__apply_command_event()`
@@ -227,13 +239,11 @@ class Evaluator:
 	def __apply_test_write(st: dict, st_ord: dict, fpath: str, step: int, order: tuple[int, int, int]) -> None:
 		if fpath not in st['written_tests']:
 			st['written_tests'].append(fpath)
-		if st['state'] in ('IDLE', 'TEST_WRITTEN'):
+		if st['state'] in ('IDLE', 'RETIRED', 'TEST_WRITTEN'):
 			st['state'] = 'TEST_WRITTEN'
 			st['written_test_step'] = step
 			st_ord['written_test'] = order
-		st['last_code_edit_step'] = step
-		st_ord['last_code_edit'] = order
-		st_ord['last_test_edit'] = order
+		st['last_code_edit_step'], st_ord['last_code_edit'], st_ord['last_test_edit'] = (step, order, order)
 	# @used-by :meth:`Evaluator.__apply_command_event()`
 	@staticmethod
 	def __collect_failfast_warnings(cmd_text: str, step: int, failfast_warnings: list[str]) -> None:
@@ -259,18 +269,13 @@ class Evaluator:
 	# @used-by :meth:`Evaluator.__record_exempt_edit()`
 	@staticmethod
 	def __ensure_scope(scopes: dict[str, dict], orders: dict[str, dict], scope_str: str) -> tuple[dict, dict]:
-		st = scopes.setdefault(scope_str, {
-			'any_prod_edit': False, 'cycle_green_step': None, 'cycle_had_prod_edit': False, 'exempt_edits': [],
-			'last_code_edit_step': None, 'last_full_green_step': None, 'last_prod_edit_step': None, 'red_cmd': None,
-			'red_step': None, 'state': 'IDLE', 'touched_prod_files': [], 'written_test_step': None, 'written_tests': [],
-		})
-		st_ord = orders.setdefault(scope_str, {'last_code_edit': None, 'last_full_green': None, 'last_non_exempt_prod': None, 'last_test_edit': None, 'unverified_prod_writes': [], 'written_test': None})
-		return (st, st_ord)
+		return (scopes.setdefault(scope_str, Evaluator.__fresh_scope_state()), orders.setdefault(scope_str, Evaluator.__fresh_order_state()))
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 	# @used-by :meth:`Evaluator.__apply_rebase_event()`
 	@staticmethod
 	def __enter_rebase_conflict(ev: dict, r_scope: str | None, scopes: dict[str, dict], orders: dict[str, dict]) -> None:
-		matched = [st for sk, st in scopes.items() if WorktreeScope.scope_matches_commit(sk, r_scope, ev)]
+		matched = [st for sk, st in scopes.items() if 'RETIRED' != st['state'] and WorktreeScope.scope_matches_commit(sk, r_scope, ev)]
 		if not matched:
 			sk = WorktreeScope.resolve_command_scope_key(r_scope, ev)
 			if sk:
@@ -284,6 +289,18 @@ class Evaluator:
 		for sk, st in scopes.items():
 			if 'REBASE_CONFLICT' == st['state'] and WorktreeScope.scope_matches_commit(sk, r_scope, ev):
 				st['state'] = 'IDLE'
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`Evaluator.__ensure_scope()`
+	# @used-by :meth:`Evaluator.__retire_worktree_scope()`
+	@staticmethod
+	def __fresh_order_state() -> dict:
+		return {'last_code_edit': None, 'last_full_green': None, 'last_non_exempt_prod': None, 'last_test_edit': None, 'unverified_prod_writes': [], 'written_test': None}
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`Evaluator.__ensure_scope()`
+	# @used-by :meth:`Evaluator.__retire_worktree_scope()`
+	@staticmethod
+	def __fresh_scope_state(state: str='IDLE') -> dict:
+		return {'any_prod_edit': False, 'cycle_green_step': None, 'cycle_had_prod_edit': False, 'exempt_edits': [], 'last_code_edit_step': None, 'last_full_green_step': None, 'last_prod_edit_step': None, 'red_cmd': None, 'red_step': None, 'state': state, 'touched_prod_files': [], 'written_test_step': None, 'written_tests': []}
 	# @used-by :meth:`Evaluator.evaluate()`
 	@staticmethod
 	def __order_tdd_events(events: list[dict] | tuple[dict, ...] | None) -> list[tuple[tuple[int, int, int], int, dict]]:
@@ -293,7 +310,8 @@ class Evaluator:
 			step = int(ev.get('step', 0))
 			raw_sub = ev.get('sub_step')
 			sub_step = int(raw_sub) if isinstance(raw_sub, int) and (not isinstance(raw_sub, bool)) else -1
-			cid = str(ev.get('subagent_id') or '').strip()
+			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+			cid = str(ev.get('subagent_id') or '').strip().lower()
 			# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
 			# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 			sub_seq = sub_ids.setdefault(cid, len(sub_ids) + 1) if cid else 0
@@ -322,6 +340,18 @@ class Evaluator:
 			except OSError:
 				continue
 		return r
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`Evaluator.evaluate()`
+	@staticmethod
+	def __retire_worktree_scope(ev: dict, scopes: dict[str, dict], orders: dict[str, dict], violations: list[str]) -> None:
+		wt_raw, main_raw, ev_sk = (str(ev.get('worktree_path') or '').strip(), str(ev.get('main_repo') or '').strip(), str(ev.get('scope_key') or '').strip())
+		wt_id = WorktreeScope.extract_worktree_scope_id(wt_raw) or (WorktreeScope.split_key(ev_sk)[1] if ev_sk else None)
+		if None is not wt_id:
+			for sk in list(scopes):
+				if WorktreeScope.scope_matches_worktree(sk, wt_id, wt_path=wt_raw or None, main_repo=main_raw or None):
+					scopes[sk], orders[sk] = (Evaluator.__fresh_scope_state('RETIRED'), Evaluator.__fresh_order_state())
+			matched = set(WorktreeScope.match_worktree_violations(violations, wt_raw or None, wt_id=wt_id, main_repo=main_raw or None))
+			violations[:] = [msg for msg in violations if msg not in matched]
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 	# @used-by :meth:`Evaluator.__update_scope_from_test_cmd()`
 	@staticmethod
@@ -345,9 +375,7 @@ class Evaluator:
 		wt_green = has_land and bool(outcome.get('worktree_land_full_green'))
 		red_blocked = bool(t_info.get('worktree_land_only')) or bool(outcome.get('worktree_land_failed')) or (has_land and (not outcome.get('has_fail_log')))
 		if (not red_blocked) and outcome.get('is_failure') and 'TEST_WRITTEN' == st['state'] and None is not st_ord['written_test'] and order > st_ord['written_test']:
-			st['state'] = 'RED_VERIFIED'
-			st['red_step'] = step
-			st['red_cmd'] = ev.get('cmd')
+			st['state'], st['red_step'], st['red_cmd'] = ('RED_VERIFIED', step, ev.get('cmd'))
 		elif (wt_green or ((not t_info.get('worktree_land_only')) and outcome.get('is_pass'))) and None is not st_ord['last_code_edit'] and order > st_ord['last_code_edit']:
 			st['cycle_green_step'] = step
 			if wt_green or Evaluator.__scope_is_ordinary_full(sk, ev, t_info):

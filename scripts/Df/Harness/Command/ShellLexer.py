@@ -22,6 +22,7 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__evaluate_answer_cmd()`
 	# @used-by :meth:`Df.Harness.Git.ShellSegmenter.ShellSegmenter.split()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__auto_node_spec()`
+	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__cmd_worktree_roots()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__embedded_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.extract_cmd_paths()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.mask_quoted()`
@@ -289,6 +290,7 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Gate.RecoveryExemptionPolicy.RecoveryExemptionPolicy.is_recovery_command()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__evaluate_answer_cmd()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__auto_node_spec()`
+	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__cmd_worktree_roots()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__embedded_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.extract_cmd_paths()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.mask_quoted()`
