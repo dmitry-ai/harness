@@ -55,6 +55,7 @@ class PreToolRegistry:
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
 	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_04_registry_priority_and_non_waivable_policy_under_lite_lease()`
+	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_03_post_green_comment_edit_versus_multiline_string_hash_line_classification()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_01_all_five_write_tools_full_file_classification_and_multiline_string_guard()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_08_chunk_allow_multiple_fail_closed_window_and_cmakelists_guard()`
 	# @used-by :meth:`test_worktree_logical_budget.WorktreeLogicalBudgetTests.test_04_pre_disk_write_record_and_malformed_sources_fail_closed()`
@@ -261,6 +262,7 @@ class PreToolRegistry:
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
 	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_04_registry_priority_and_non_waivable_policy_under_lite_lease()`
+	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_03_post_green_comment_edit_versus_multiline_string_hash_line_classification()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_01_all_five_write_tools_full_file_classification_and_multiline_string_guard()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_08_chunk_allow_multiple_fail_closed_window_and_cmakelists_guard()`
 	# @used-by :meth:`test_worktree_logical_budget.WorktreeLogicalBudgetTests.test_04_pre_disk_write_record_and_malformed_sources_fail_closed()`

@@ -27,6 +27,8 @@ class Enforcement:
 	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_05_tdd_enforcement_pre_tool_opencode_red_first_gate()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
+	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_01_subsecond_red_watchdog_boundary_keeps_order_in_turn_scanner_events_and_pretool()`
+	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_02_parallel_same_step_test_write_and_run_command_rejected_in_pretool_and_evaluator()`
 	def __init__(self, *, event_extractor: Callable | None=None, diff_non_exec_fn: Callable | None=None) -> None:
 		self.__event_extractor, self.__diff_non_exec_fn = (event_extractor, diff_non_exec_fn)
 	# @used-by :func:`agent_tools.tdd.enforcement.evaluate_pre_tool_use_tdd()`
@@ -37,6 +39,8 @@ class Enforcement:
 	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_05_tdd_enforcement_pre_tool_opencode_red_first_gate()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
+	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_01_subsecond_red_watchdog_boundary_keeps_order_in_turn_scanner_events_and_pretool()`
+	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_02_parallel_same_step_test_write_and_run_command_rejected_in_pretool_and_evaluator()`
 	def evaluate_pre_tool_use(self, name: str, args: dict, payload: dict) -> str | None:
 		r = None
 		if not ServiceExempt().is_exempt(name, args, payload):

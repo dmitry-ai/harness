@@ -322,6 +322,7 @@ def dfh_similar_projects_metadata(root: str | Path) -> tuple[list[str], list[str
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_active_turn_checks()`
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :func:`dfh_call_turn_status()`
+# @used-by :func:`test_tdd_same_step_and_retired_worktree._scan_both_paths()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
 # @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
 # @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_06_causal_window_1s_ties_denied_write_barriers_and_heuristic_override()`

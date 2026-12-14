@@ -33,6 +33,7 @@ def _reserve_foreign(backend: Path, proj: Path, cid: str, req_text: str, resp_te
 	return beg
 # @used-by :func:`_reserve_foreign()`
 # @used-by :func:`test_df_harness_s11_final_338._seed_saved_turns()`
+# @used-by :func:`test_tdd_same_step_and_retired_worktree._scan_both_paths()`
 # @used-by :meth:`StopEmergencyCaptureAndForeignSyncTests.test_begin_syncs_idle_open_foreign_reservation_and_skips_conflict_failed_and_running()`
 # @used-by :meth:`StopEmergencyCaptureAndForeignSyncTests.test_stop_gate_fail_open_persists_emergency_capture_and_sync_avoids_duplicate()`
 # @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`

@@ -12,6 +12,7 @@ from agent_tools.shell_audit import _split_shell_segments, normalize_host_path
 # @used-by :mod:`agent_tools.tdd.evaluator`
 class Evaluator:
 	# @used-by :func:`agent_tools.tdd.evaluator.evaluate_tdd_events()`
+	# @used-by :func:`test_tdd_same_step_and_retired_worktree._scan_both_paths()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.verify()`
 	# @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_antigravity_ps_deleted_worktree_commit_rebase_and_land_green()`
@@ -58,6 +59,7 @@ class Evaluator:
 		self.__events, self.__require_final_full_green = (events, require_final_full_green)
 		self.__project_root, self.__is_exempt_fn = (project_root, is_exempt_fn if None is not is_exempt_fn else Exemption.is_write_event_exempt)
 	# @used-by :func:`agent_tools.tdd.evaluator.evaluate_tdd_events()`
+	# @used-by :func:`test_tdd_same_step_and_retired_worktree._scan_both_paths()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.verify()`
 	# @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_antigravity_ps_deleted_worktree_commit_rebase_and_land_green()`
