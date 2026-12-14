@@ -28,6 +28,7 @@ class DesignIssueScopeResolver:
 				cand_cids.append(p_cid.lower())
 		except Exception:
 			pass
+	# 2026-12-14 "Isolate unified worktree design proxy scoping across sibling subtasks": https://github.com/dmitry-ai/harness/issues/738
 	# @used-by :meth:`DesignIssueScopeResolver.scan_turn_file()`
 	@staticmethod
 	def __extract_active_gh_urls(raw_gh: Any) -> list[str]:
@@ -36,7 +37,7 @@ class DesignIssueScopeResolver:
 		for item in items:
 			if isinstance(item, dict):
 				raw_u = str(item.get('url') or item.get('html_url') or '').strip()
-				if raw_u and str(item.get('mode') or '').strip().lower() not in ('triage_only', 'design_draft'):
+				if raw_u and 'closed' != str(item.get('state') or '').strip().lower() and str(item.get('mode') or '').strip().lower() not in ('triage_only', 'design_draft'):
 					urls.append(raw_u)
 			elif isinstance(item, str) and item.strip():
 				urls.append(item.strip())
@@ -60,6 +61,7 @@ class DesignIssueScopeResolver:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.evaluate_pre_tool_write()`
 	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_01_design_issue_scope_resolver_extracts_resolves_and_filters_turns()`
+	# @used-by :meth:`test_design_proxy_worktree_sibling_isolation.DesignProxyWorktreeSiblingIsolationTests.test_01_active_turn_issue_urls_excludes_closed_issues()`
 	@staticmethod
 	def active_turn_issue_urls(roots: Sequence[Path], repo: Path | None, conversation_id: str | None) -> list[str]:
 		cid = str(conversation_id or '').strip().lower()

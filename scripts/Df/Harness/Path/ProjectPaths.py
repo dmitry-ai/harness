@@ -634,6 +634,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_cross_repo_issue_urls`
 	# @used-by :mod:`test_cross_repo_null_issue_and_problem_metadata_cli`
 	# @used-by :mod:`test_cross_turn_issue_provenance`
+	# @used-by :mod:`test_design_proxy_worktree_sibling_isolation`
 	# @used-by :mod:`test_df_analysis_companion_tracks`
 	# @used-by :mod:`test_df_analysis_rules_contract`
 	# @used-by :mod:`test_df_analysis`

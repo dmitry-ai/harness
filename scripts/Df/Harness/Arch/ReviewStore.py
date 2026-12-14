@@ -50,6 +50,7 @@ class ReviewStore:
 	# @used-by :func:`test_convergence_unlimited_rounds._record()`
 	# @used-by :func:`test_cross_project_worktree_arch_index._record()`
 	# @used-by :func:`test_cross_repo_arch_audit._record()`
+	# @used-by :func:`test_design_proxy_worktree_sibling_isolation._record_approved()`
 	# @used-by :func:`test_review_package_state._record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
 	# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`
@@ -373,6 +374,8 @@ class ReviewStore:
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_and_verify_staged_scope_receipts_and_findings_by_slug()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_pre_tool_use_isolates_foreign_cwd_and_null_issue_receipts()`
 	# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_review_store_scopes_cross_repo_module_cache_and_finding_clearing()`
+	# @used-by :meth:`test_design_proxy_worktree_sibling_isolation.DesignProxyWorktreeSiblingIsolationTests.test_02_untracked_r2_edit_and_disjoint_worktree_unified_design_isolation()`
+	# @used-by :meth:`test_design_proxy_worktree_sibling_isolation.DesignProxyWorktreeSiblingIsolationTests.test_03_empty_turn_urls_after_sibling_close_preserves_worktree_policy_and_main_guard()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_enforcement_preserves_gates_and_395_participants()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_evaluator_checks_response_receipts_and_runner()`
 	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_02_memento_hydrator_filters_code_spans_caps_payload_and_fails_closed()`
@@ -443,6 +446,7 @@ class ReviewStore:
 	# @used-by :func:`test_convergence_unlimited_rounds._record()`
 	# @used-by :func:`test_cross_project_worktree_arch_index._record()`
 	# @used-by :func:`test_cross_repo_arch_audit._record()`
+	# @used-by :func:`test_design_proxy_worktree_sibling_isolation._record_approved()`
 	# @used-by :func:`test_review_package_state._record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
 	# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`

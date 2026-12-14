@@ -88,6 +88,12 @@ class DesignProxyEvaluator:
 		precs = index.get('accepted_adr_precedents')
 		from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
 		return any((isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in ('critical', 'significant') and str(f.get('issue_url') or '').strip().lower() == norm and (not (precs and AdrPrecedentStore.is_covered_by_precedent(index, f))) for f in (index.get('open_findings') or ())))
+	# 2026-12-14 "Isolate unified worktree design proxy scoping across sibling subtasks": https://github.com/dmitry-ai/harness/issues/738
+	# @used-by :meth:`DesignProxyEvaluator.verify_code_entries()`
+	@staticmethod
+	def __has_matching_code_diff(index: Mapping[str, Any], repo: Path | None) -> bool:
+		is_wt = None is not repo and (Path(repo).resolve() / '.git').is_file()
+		return (not is_wt) and any((isinstance(v, Mapping) and 'code_diff' == v.get('kind') and DesignProxyEvaluator.__unified_repo_matches(v, repo) for v in (index.get('approved_subjects') or {}).values()))
 	# @used-by :meth:`DesignProxyEvaluator.__entries_mismatch()`
 	# @used-by :meth:`DesignProxyEvaluator.__unit_matches_design_entry()`
 	@staticmethod
@@ -122,11 +128,12 @@ class DesignProxyEvaluator:
 		DesignIssueScopeResolver.scan_turn_file(tf, cand_cids, out)
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
+	# 2026-12-14 "Isolate unified worktree design proxy scoping across sibling subtasks": https://github.com/dmitry-ai/harness/issues/738
 	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
 	# @used-by :meth:`DesignProxyEvaluator.verify_code_entries()`
 	@staticmethod
 	def __select_designs(index: Mapping[str, Any], roots: Sequence[Path], repo: Path | None, diff_urls: Sequence[str], turn_urls: Sequence[str]) -> list[dict[str, Any]]:
-		designs = [v for v in (index.get('approved_subjects') or {}).values() if isinstance(v, dict) and ('design' == v.get('kind') or ('code_diff' == v.get('kind') and True is v.get('unified_design')))]
+		designs = [v for v in (index.get('approved_subjects') or {}).values() if isinstance(v, dict) and ('design' == v.get('kind') or ('code_diff' == v.get('kind') and True is v.get('unified_design'))) and DesignProxyEvaluator.__unified_repo_matches(v, repo)]
 		if diff_urls:
 			scoped = DesignIssueScopeResolver.scoped_urls(diff_urls, roots, repo)
 			r = [d for d in designs if str(d.get('issue_url') or '').strip().lower() in scoped]
@@ -165,6 +172,17 @@ class DesignProxyEvaluator:
 		else:
 			new_edges = set(ce.get('new_cross_imports') or ()) - set(ce.get('head_cross_imports') or ())
 			r = sorted((e for e in new_edges if not DesignProxyEvaluator.__edge_allowed(e, allowed)))
+		return r
+	# 2026-12-14 "Isolate unified worktree design proxy scoping across sibling subtasks": https://github.com/dmitry-ai/harness/issues/738
+	# @used-by :meth:`DesignProxyEvaluator.__has_matching_code_diff()`
+	# @used-by :meth:`DesignProxyEvaluator.__select_designs()`
+	@staticmethod
+	def __unified_repo_matches(entry: Mapping[str, Any], repo: Path | None) -> bool:
+		t_repo = str(entry.get('target_repo') or '').strip()
+		if 'design' == entry.get('kind') or (not t_repo) or None is repo:
+			r = True
+		else:
+			r = Path(t_repo).resolve().as_posix().rstrip('/').casefold() == Path(repo).resolve().as_posix().rstrip('/').casefold()
 		return r
 	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`
@@ -226,7 +244,8 @@ class DesignProxyEvaluator:
 	def verify_code_entries(code_entries: Sequence[Mapping[str, Any]], index: Mapping[str, Any], roots: Sequence[Path], *, repo: Path | None, diff_urls: Sequence[str]=(), turn_urls: Sequence[str]=(), allow_code_diff_fallback: bool=False, require_symbol_on_unscoped: bool=True) -> list[str]:
 		designs = DesignProxyEvaluator.__select_designs(index, roots, repo, diff_urls, turn_urls)
 		if not designs:
-			has_cd = allow_code_diff_fallback and (not diff_urls) and (not turn_urls) and any((isinstance(v, Mapping) and 'code_diff' == v.get('kind') for v in (index.get('approved_subjects') or {}).values()))
+			# 2026-12-14 "Isolate unified worktree design proxy scoping across sibling subtasks": https://github.com/dmitry-ai/harness/issues/738
+			has_cd = allow_code_diff_fallback and (not diff_urls) and (not turn_urls) and DesignProxyEvaluator.__has_matching_code_diff(index, repo)
 			files_s = ', '.join((str(e.get('rel') or '') for e in code_entries[:6]))
 			r: list[str] = [] if has_cd else [f'ARCH-AUDIT-GATE: Staged architectural diff ({files_s}) lacks a matching approved arch-auditor receipt; run arch-prepare, invoke arch-auditor, and record with arch-record-review.']
 		else:
@@ -234,16 +253,21 @@ class DesignProxyEvaluator:
 		return r
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
+	# 2026-12-14 "Isolate unified worktree design proxy scoping across sibling subtasks": https://github.com/dmitry-ai/harness/issues/738
 	# @used-by :meth:`DesignProxyEvaluator.verify_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_with_design_or_worktree()`
 	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_03_design_proxy_evaluator_pre_tool_and_code_entries_parity()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02b_worktree_policy_never_shadows_design_and_tracks_post_allow()`
+	# @used-by :meth:`test_design_proxy_worktree_sibling_isolation.DesignProxyWorktreeSiblingIsolationTests.test_02_untracked_r2_edit_and_disjoint_worktree_unified_design_isolation()`
+	# @used-by :meth:`test_design_proxy_worktree_sibling_isolation.DesignProxyWorktreeSiblingIsolationTests.test_03_empty_turn_urls_after_sibling_close_preserves_worktree_policy_and_main_guard()`
 	@staticmethod
 	def evaluate_pre_tool_write(rel: str, old_text: str | None, new_text: str, trig: Mapping[str, Any], index: Mapping[str, Any], roots: Sequence[Path], *, repo: Path | None, conversation_id: str | None) -> tuple[str, str | None]:
 		from agent_tools.tdd.enforcement import _git_head_text
 		has_gh = 'github.com/' in new_text
-		head_txt = _git_head_text(repo, rel) if has_gh and None is not repo else None
-		diff_urls = DesignIssueScopeResolver.extract_added_issue_urls(head_txt if None is not head_txt else old_text, new_text) if has_gh else []
+		is_git_repo = None is not repo and (Path(repo) / '.git').exists()
+		head_txt = _git_head_text(repo, rel) if has_gh and is_git_repo else None
+		base_txt = head_txt if is_git_repo else old_text
+		diff_urls = DesignIssueScopeResolver.extract_added_issue_urls(base_txt, new_text) if has_gh else []
 		turn_urls = [] if diff_urls else DesignIssueScopeResolver.active_turn_issue_urls(roots, repo, conversation_id)
 		entry = DesignProxyEvaluator.__build_pre_tool_entry(rel, old_text, new_text)
 		errs = DesignProxyEvaluator.verify_code_entries([entry], index, roots, repo=repo, diff_urls=diff_urls, turn_urls=turn_urls, allow_code_diff_fallback=True, require_symbol_on_unscoped=False)
