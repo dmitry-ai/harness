@@ -19,6 +19,7 @@ from Df.Harness.Arch.ReviewStore import ReviewStore
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 from Df.Harness.Gate.RepoLinkResolver import RepoLinkResolver
 from Df.Harness.Issue.DiagnosticRepoScopeSpecification import DiagnosticRepoScopeSpecification
+from Df.Harness.Issue.ProblemBlockTargetResolver import ProblemBlockTargetResolver
 from Df.Harness.Issue.Linter import Linter
 from Df.Harness.Issue.Service import Service
 from Df.Harness.Issue.TurnAuditor import TurnAuditor
@@ -315,7 +316,11 @@ class NonCodeAuditFalsePositivesTests(unittest.TestCase):
 			)
 			aud_ok = TurnAuditor(ws, fake_turn, turn_state={}, response=doc5_a).audit()
 			self.assertTrue(aud_ok['verified'], aud_ok['violations'])
-			doc5_both = doc5_a.replace('#### 1.3.1. H-1-1: \u041f\u0440\u0438\u0447\u0438\u043d\u0430 1\n\u0421\u0443\u0442\u044c.  \n', '#### 1.3.1. H-1-1: \u041f\u0440\u0438\u0447\u0438\u043d\u0430 1\n\u0421\u0443\u0442\u044c \u0432 `repos/repo_b/scripts/worker.py`.  \n')
+			# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
+			doc5_scoped = doc5_a.replace('#### 1.3.1. H-1-1: \u041f\u0440\u0438\u0447\u0438\u043d\u0430 1\n\u0421\u0443\u0442\u044c.  \n', '#### 1.3.1. H-1-1: \u041f\u0440\u0438\u0447\u0438\u043d\u0430 1\n\u0421\u0443\u0442\u044c \u0432 `worker.py`.  \n')
+			aud_scoped = TurnAuditor(ws, fake_turn, turn_state={}, response=doc5_scoped).audit()
+			self.assertTrue(aud_scoped['verified'], aud_scoped['violations'])
+			doc5_both = doc5_a.replace('## 1. \u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\n\u0421\u043e\u0437\u0434\u0430\u043d https://github.com/acme/repo-a/issues/1.  \n', '## 1. \u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\n\u0421\u043e\u0437\u0434\u0430\u043d https://github.com/acme/repo-a/issues/1.  \n### 1.1. H-2: \u0421\u0431\u043e\u0439 \u0432 `repos/repo_b/scripts/worker.py`\n\u041f\u0440\u0438\u0447\u0438\u043d\u0430.  \n### 1.2. M-2: \u041f\u0430\u0442\u0447 `repos/repo_b/scripts/worker.py`\n\u041c\u0435\u0442\u043e\u0434.  \n')
 			aud_b = TurnAuditor(ws, fake_turn, turn_state={}, response=doc5_both).audit()
 			self.assertFalse(aud_b['verified'], aud_b)
 			self.assertTrue(any(('acme/repo-b' in v for v in aud_b['violations'])), aud_b['violations'])
@@ -332,10 +337,13 @@ class NonCodeAuditFalsePositivesTests(unittest.TestCase):
 			meta_a = json.dumps({'Issue': 'https://github.com/org-a/shared/issues/1', 'Source Project': {'Name': 'shared', 'Path': str(leaf_a)}}, indent='\t')
 			quoted_b = json.dumps({'Issue': 'https://github.com/org-b/shared/issues/9', 'Source Project': {'Name': 'shared', 'Path': str(leaf_b)}}, indent='\t')
 			resp = f'# \u2160\u2160. \u041d\u043e\u0432\u044b\u0435 \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b\n\n## 1. \u0421\u0431\u043e\u0439\n### 1.1. \u041c\u0435\u0442\u0430\u0434\u0430\u043d\u043d\u044b\u0435\n```json\n{meta_a}\n```\n### 1.2. \u041e\u043f\u0438\u0441\u0430\u043d\u0438\u0435\n```json\n{quoted_b}\n```\n'
-			self.assertTrue(DiagnosticRepoScopeSpecification(leaf_a, 'org-a/shared', ws_root=ws).matches_structured_metadata(resp))
-			self.assertFalse(DiagnosticRepoScopeSpecification(leaf_b, 'org-b/shared', ws_root=ws).matches_structured_metadata(resp))
+			self.assertTrue(ProblemBlockTargetResolver(resp, {leaf_a: 'org-a/shared', leaf_b: 'org-b/shared'}, ws_root=ws).matches_structured_metadata(leaf_a))
+			self.assertFalse(ProblemBlockTargetResolver(resp, {leaf_a: 'org-a/shared', leaf_b: 'org-b/shared'}, ws_root=ws).matches_structured_metadata(leaf_b))
+			# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
 			meta_only_name = '# \u2160\u2160. \u041d\u043e\u0432\u044b\u0435 \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b\n\n## 1. \u0421\u0431\u043e\u0439\n### 1.1. \u041c\u0435\u0442\u0430\u0434\u0430\u043d\u043d\u044b\u0435\n```json\n{"Source Project": {"Name": "shared"}}\n```\n'
-			self.assertTrue(DiagnosticRepoScopeSpecification(leaf_b, 'org-b/shared', ws_root=ws).matches_structured_metadata(meta_only_name))
+			self.assertFalse(ProblemBlockTargetResolver(meta_only_name, {leaf_a: 'org-a/shared', leaf_b: 'org-b/shared'}, ws_root=ws).matches_structured_metadata(leaf_b))
+			meta_exact_slug = '# \u2160\u2160. \u041d\u043e\u0432\u044b\u0435 \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b\n\n## 1. \u0421\u0431\u043e\u0439\n### 1.1. \u041c\u0435\u0442\u0430\u0434\u0430\u043d\u043d\u044b\u0435\n```json\n{"Source Project": {"Name": "org-b/shared"}}\n```\n'
+			self.assertTrue(ProblemBlockTargetResolver(meta_exact_slug, {leaf_a: 'org-a/shared', leaf_b: 'org-b/shared'}, ws_root=ws).matches_structured_metadata(leaf_b))
 	# 2026-12-13 "Scope TurnAuditor DOC-5 diagnostic filing to implicated workspace repositories": https://github.com/dmitry-ai/harness/issues/704
 	# @used-by :mod:`unittest`
 	def test_diagnostic_repo_scope_matches_subdir_worktree_and_v2_root_source_paths(self) -> None:
@@ -361,8 +369,8 @@ class NonCodeAuditFalsePositivesTests(unittest.TestCase):
 			for sp in (sub_dir, wt_dir, ws_v2):
 				meta = json.dumps({'Issue': None, 'Source Project': {'Name': 'v2repo', 'Path': str(sp)}}, indent='\t')
 				resp = f'# \u2160\u2160. \u041d\u043e\u0432\u044b\u0435 \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b\n\n## 1. \u0421\u0431\u043e\u0439\n### 1.1. \u041c\u0435\u0442\u0430\u0434\u0430\u043d\u043d\u044b\u0435\n```json\n{meta}\n```\n'
-				self.assertTrue(DiagnosticRepoScopeSpecification(v2_code, 'org-a/v2repo', ws_root=ws_v2).matches_structured_metadata(resp), sp)
-				self.assertFalse(DiagnosticRepoScopeSpecification(sib, 'org-b/v2repo', ws_root=base).matches_structured_metadata(resp), sp)
+				self.assertTrue(ProblemBlockTargetResolver(resp, {v2_code: 'org-a/v2repo'}, ws_root=ws_v2).matches_structured_metadata(v2_code), sp)
+				self.assertFalse(ProblemBlockTargetResolver(resp, {sib: 'org-b/v2repo'}, ws_root=base).matches_structured_metadata(sib), sp)
 	# 2026-12-13 "Scope TurnAuditor DOC-5 diagnostic filing to implicated workspace repositories": https://github.com/dmitry-ai/harness/issues/704
 	# @used-by :mod:`unittest`
 	def test_diagnostic_repo_scope_reuses_canonical_doc5_ast_and_fences(self) -> None:
@@ -376,15 +384,15 @@ class NonCodeAuditFalsePositivesTests(unittest.TestCase):
 			meta_a = json.dumps({'Issue': 'https://github.com/org-a/ra/issues/1', 'Source Project': {'Name': 'ra', 'Path': str(repo_a)}}, indent='\t')
 			quoted_b = json.dumps({'Issue': 'https://github.com/org-b/rb/issues/2', 'Source Project': {'Name': 'rb', 'Path': str(repo_b)}}, indent='\t')
 			standalone = f'# 1. \u041f\u0440\u043e\u0431\u043b\u0435\u043c\u0430\n## 1.0. \u041c\u0435\u0442\u0430\u0434\u0430\u043d\u043d\u044b\u0435\n```json\n{meta_a}\n```\n## 1.1. \u041e\u043f\u0438\u0441\u0430\u043d\u0438\u0435\n```json\n{quoted_b}\n```\n'
-			self.assertTrue(DiagnosticRepoScopeSpecification(repo_a, 'org-a/ra', ws_root=ws).matches_structured_metadata(standalone))
-			self.assertFalse(DiagnosticRepoScopeSpecification(repo_b, 'org-b/rb', ws_root=ws).matches_structured_metadata(standalone))
+			self.assertTrue(ProblemBlockTargetResolver(standalone, {repo_a: 'org-a/ra', repo_b: 'org-b/rb'}, ws_root=ws).matches_structured_metadata(repo_a))
+			self.assertFalse(ProblemBlockTargetResolver(standalone, {repo_a: 'org-a/ra', repo_b: 'org-b/rb'}, ws_root=ws).matches_structured_metadata(repo_b))
 			mixed = (
 				f'# \u2160. \u0427\u0442\u043e \u0441\u0434\u0435\u043b\u0430\u043d\u043e\n## 1. \u041e\u0442\u0447\u0451\u0442\n### 1.1. \u041f\u0440\u0438\u043c\u0435\u0440\n```json\n{quoted_b}\n```\n'
 				f'# \u2160\u2160. \u041d\u043e\u0432\u044b\u0435 \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b\n## 2.1. \u0421\u0431\u043e\u0439\n### 2.1.1. \u041c\u0435\u0442\u0430\u0434\u0430\u043d\u043d\u044b\u0435\n~~~json\n{meta_a}\n~~~\n'
 			)
-			self.assertTrue(DiagnosticRepoScopeSpecification(repo_a, 'org-a/ra', ws_root=ws).matches_structured_metadata(mixed))
-			self.assertFalse(DiagnosticRepoScopeSpecification(repo_b, 'org-b/rb', ws_root=ws).matches_structured_metadata(mixed))
+			self.assertTrue(ProblemBlockTargetResolver(mixed, {repo_a: 'org-a/ra', repo_b: 'org-b/rb'}, ws_root=ws).matches_structured_metadata(repo_a))
+			self.assertFalse(ProblemBlockTargetResolver(mixed, {repo_a: 'org-a/ra', repo_b: 'org-b/rb'}, ws_root=ws).matches_structured_metadata(repo_b))
 			unnumbered = f'# \u2160\u2160. \u041d\u043e\u0432\u044b\u0435 \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b\n## 1. Failure\n### Metadata\n````json\n{meta_a}\n````\n'
-			self.assertTrue(DiagnosticRepoScopeSpecification(repo_a, 'org-a/ra', ws_root=ws).matches_structured_metadata(unnumbered))
+			self.assertTrue(ProblemBlockTargetResolver(unnumbered, {repo_a: 'org-a/ra', repo_b: 'org-b/rb'}, ws_root=ws).matches_structured_metadata(repo_a))
 if '__main__' == __name__:
 	unittest.main()

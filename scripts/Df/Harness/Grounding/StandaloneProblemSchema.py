@@ -20,7 +20,7 @@ class StandaloneProblemSchema:
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemTrackAuditor.ProblemTrackAuditor.extract_blocks()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
-	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__extract_meta_bodies()`
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__extract_standalone_blocks()`
 	# @used-by :meth:`StandaloneProblemSchema.has_any_problem_block()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	def __init__(self, roots: list[HeadingNode]) -> None:
@@ -119,7 +119,6 @@ class StandaloneProblemSchema:
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemTrackAuditor.ProblemTrackAuditor.extract_blocks()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
-	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__extract_meta_bodies()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	def extract(self) -> dict:
 		blocks: list[dict] = []
@@ -135,6 +134,7 @@ class StandaloneProblemSchema:
 	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__build_doc5_context()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__problem_root_ids()`
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__extract_standalone_blocks()`
 	def extract_node_map(self) -> dict:
 		node_map = {'block_by_node': {}, 'containers': set(), 'sol_containers': set()}
 		blocks: list[dict] = []

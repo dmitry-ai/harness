@@ -23,7 +23,7 @@ class MixedTurnProblemSchema:
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__dispatch_mode()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
-	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__extract_meta_bodies()`
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__extract_mixed_blocks()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_mixed_schema_edge_cases_and_tempdir_isolation()`
 	def __init__(self, roots: list[HeadingNode], *, allow_triage_only: bool=False) -> None:
@@ -149,6 +149,7 @@ class MixedTurnProblemSchema:
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__build_doc5_context()`
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__extract_mixed_blocks()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	def extract_node_map(self) -> dict:
 		state = {'block_by_node': {}, 'containers': set(), 'sol_containers': set(), 'triage_nodes': set()}
@@ -167,14 +168,13 @@ class MixedTurnProblemSchema:
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ContextDetector.Doc5ContextDetector.detect()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__is_problem_response()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.has_problem_sections()`
-	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__extract_meta_bodies()`
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__extract_blocks()`
 	@staticmethod
 	def has_mixed_sections(roots: list[HeadingNode]) -> bool:
 		return any((1 == n.level and 2 == HeadingNumberingSpecification.classify_part_heading(n.title) for n in roots))
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__dispatch_mode()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
-	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__extract_meta_bodies()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_mixed_schema_edge_cases_and_tempdir_isolation()`
 	def extract(self) -> dict:

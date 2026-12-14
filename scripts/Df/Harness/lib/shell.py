@@ -37,8 +37,8 @@ def dfh_normalize_commit_message(message: str | None) -> str:
 # @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.validate_problem_mode()`
 # @used-by :meth:`Df.Harness.Git.CommitMessagePolicySpecification.CommitMessagePolicySpecification.is_satisfied_by()`
 # @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_single_url()`
-# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__structured_meta_targets()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__extract_request_refs()`
+# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__classify_block()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__committed_parent_numbers()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__has_workspace_parent_issue()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__parent_linked_committed_urls()`

@@ -792,6 +792,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_primary_inspection_counter`
 	# @used-by :mod:`test_probe_error_claim_and_grounding`
 	# @used-by :mod:`test_probe_error_observation_strategy`
+	# @used-by :mod:`test_problem_block_target_resolver`
 	# @used-by :mod:`test_problem_metadata`
 	# @used-by :mod:`test_problem_report_governance`
 	# @used-by :mod:`test_project_domain_drift`

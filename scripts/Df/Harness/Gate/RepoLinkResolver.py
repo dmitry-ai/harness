@@ -103,6 +103,8 @@ class RepoLinkResolver:
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_relative_cross_repo()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.check_file()`
 	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__path_targets_repo()`
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__match_source_path()`
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__normalize_touched_repos()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_repo_link_resolver_survives_winerror_1920_on_reparse_point()`
 	@staticmethod
 	def enclosing_github_repo(target: Path) -> tuple[Path | None, str | None]:

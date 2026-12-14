@@ -5,13 +5,12 @@ from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.WorktreePathResolver import WorktreePathResolver
 from Df.Harness.Grounding.LocalSourceAuditor import LocalSourceAuditor
 from Df.Harness.Grounding.ProblemIssueSpecification import ProblemIssueSpecification
-from Df.Harness.Grounding.ProblemReportEvaluator import ProblemReportEvaluator
 from Df.Harness.Issue.CompetingTurnChecker import CompetingTurnChecker
-# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-from Df.Harness.Issue.DiagnosticRepoScopeSpecification import DiagnosticRepoScopeSpecification
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.Linter import Linter
 from Df.Harness.Issue.ParityAuditor import ParityAuditor
+# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
+from Df.Harness.Issue.ProblemBlockTargetResolver import ProblemBlockTargetResolver
 from Df.Harness.Issue.ReadCache import ReadCache
 from Df.Harness.Issue.RepoLocator import V2_CODE_RELS
 from Df.Harness.Issue.ScopeCompletenessChecker import ScopeCompletenessChecker
@@ -36,6 +35,11 @@ class TurnAuditor:
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_turn_auditor_scopes_doc5_problem_filing_to_implicated_repos_in_multirepo_workspace()`
 	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
+	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_01_case_a_single_repo_external_and_host_os_doc5_blocks()`
+	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_02_case_b_multirepo_bare_py_subtraction_and_hidden_part1_catch()`
+	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_03_gap5_benign_m1_in_part1_and_ambiguous_bare_py_collision()`
+	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_04_unresolved_legacy_retention_exact_owner_repo_and_single_ast_parse()`
+	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_07_r1_f2_f3_f4_worktree_touched_normalization_legacy_description_and_acyclic_spec()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_turn_auditor_enforces_mixed_turn_problem_filing_without_false_positive_on_plain_code_turn()`
 	# @used-by :meth:`test_turn_auditor_not_planned_close.TurnAuditorNotPlannedCloseTests.test_completed_close_without_commit_still_fails_audit()`
 	# @used-by :meth:`test_turn_auditor_not_planned_close.TurnAuditorNotPlannedCloseTests.test_not_planned_close_without_commit_passes_audit()`
@@ -95,17 +99,16 @@ class TurnAuditor:
 						self.violations.append(f'GitHub comment {issue_url}#issuecomment-{cid} grounding error: {g_err}')
 	# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-	# 2026-12-13 "Scope TurnAuditor DOC-5 diagnostic filing to implicated workspace repositories": https://github.com/dmitry-ai/harness/issues/704
+	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
 	# @used-by :meth:`TurnAuditor.audit()`
 	def __check_diagnostic_audit_filing(self) -> None:
 		resp = self.response
 		if isinstance(resp, str) and resp.strip() and self.workspace_code_repos:
-			has_struct = ProblemReportEvaluator.has_problem_sections(resp)
-			if has_struct or ((not self.repo_touched) and DiagnosticRepoScopeSpecification.has_unstructured_diag_markers(resp)):
-				for ws_repo in sorted(self.workspace_code_repos, key=str):
-					ws_slug = self.workspace.origin_repo_slug(ws_repo)
-					if ws_slug and DiagnosticRepoScopeSpecification.is_audit_target(ws_repo, ws_slug, resp, ws_root=self.root, has_struct=has_struct, single_repo=1 == len(self.workspace_code_repos)) and (not self.__has_workspace_parent_issue(ws_slug, resp)):
-						self.violations.append(f'EXEC-5 / SCOPE-2: Diagnostic audit of {ws_slug} identifies repository defects (C-/H-) and remediation methods (M-) without recording a corresponding parent problem GitHub Issue via df_github_issue.py')
+			ws_map = {r: s for r in sorted(self.workspace_code_repos, key=str) if (s := self.workspace.origin_repo_slug(r))}
+			for ws_repo in ProblemBlockTargetResolver(resp, ws_map, ws_root=self.root).audit_target_repos(touched_repos=self.repo_touched):
+				ws_slug = ws_map[ws_repo]
+				if not self.__has_workspace_parent_issue(ws_slug, resp):
+					self.violations.append(f'EXEC-5 / SCOPE-2: Diagnostic audit of {ws_slug} identifies repository defects (C-/H-) and remediation methods (M-) without recording a corresponding parent problem GitHub Issue via df_github_issue.py')
 	# @used-by :meth:`TurnAuditor.__check_turn_issue_evidence()`
 	def __check_issue_file_evidence(self, issue_url: str, slug: str, num: int, info: dict, mutated: bool) -> str | None:
 		iss_files = self.workspace.evidence_issue_files(self.root, slug, f'issue-{num}.json', self.candidate_repos)
@@ -282,6 +285,11 @@ class TurnAuditor:
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_turn_auditor_scopes_doc5_problem_filing_to_implicated_repos_in_multirepo_workspace()`
 	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
+	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_01_case_a_single_repo_external_and_host_os_doc5_blocks()`
+	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_02_case_b_multirepo_bare_py_subtraction_and_hidden_part1_catch()`
+	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_03_gap5_benign_m1_in_part1_and_ambiguous_bare_py_collision()`
+	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_04_unresolved_legacy_retention_exact_owner_repo_and_single_ast_parse()`
+	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_07_r1_f2_f3_f4_worktree_touched_normalization_legacy_description_and_acyclic_spec()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_turn_auditor_enforces_mixed_turn_problem_filing_without_false_positive_on_plain_code_turn()`
 	# @used-by :meth:`test_turn_auditor_not_planned_close.TurnAuditorNotPlannedCloseTests.test_completed_close_without_commit_still_fails_audit()`
 	# @used-by :meth:`test_turn_auditor_not_planned_close.TurnAuditorNotPlannedCloseTests.test_not_planned_close_without_commit_passes_audit()`

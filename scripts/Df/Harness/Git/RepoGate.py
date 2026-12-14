@@ -75,6 +75,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Issue.DirtyIssueFirstScanner.DirtyIssueFirstScanner.scan()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.resolve_target()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.peer_code_repo_candidates()`
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__normalize_touched_repos()`
 	# @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.origin_repo_slug()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__check_close_commit_readiness()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__bind_issue_repos()`
@@ -216,6 +217,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.cleanup()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.begin()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeStatusInspector.WorktreeStatusInspector.inspect()`
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__normalize_touched_repos()`
 	# @used-by :meth:`RepoGate.is_issue_tracked()`
 	# @used-by :meth:`RepoGate.tdd_project_root()`
 	def main_repo(self) -> Path:
