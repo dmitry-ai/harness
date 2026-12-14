@@ -57,6 +57,7 @@ class Later(datetime):
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitState.StallCircuitState.__apply_denial()`
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitState.StallCircuitState.__write_state()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBudgetCounter.TurnBudgetCounter.__update_sidecar()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
 	# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__mark_one_turn_abandoned()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
 	# @used-by :meth:`Df.Harness.Meta.TimestampFormatter.TimestampFormatter.format_local()`
@@ -71,6 +72,7 @@ class Later(datetime):
 	# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__activate_release()`
 	# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__promote_locked()`
 	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.record_exemption()`
+	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.run()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__capture_record()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.collect()`

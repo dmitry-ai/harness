@@ -27,10 +27,23 @@ class Evaluator:
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_02_evaluator_enters_rebase_conflict_on_compound_ps_rebase_exit_zero_and_clears_on_continue()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_03_compound_abort_clears_or_prevents_rebase_conflict_and_preserves_red_gate()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_04_readonly_rebase_inspection_and_unresolved_continue_keep_rebase_conflict()`
-	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_test_edit_then_failing_run_command_verifies_red()`
-	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_02_turn_scanner_child_trace_and_subagent_same_step_parity()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_parallel_test_edit_and_run_command_rejected_while_next_step_verifies_red()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_02_turn_scanner_child_trace_and_subagent_same_step_race_rejection_parity()`
 	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_03_evaluator_keeps_primary_sub_seq_zero_distinct_from_subagent_one()`
-	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_04_subagent_cpos_ge_1_and_merged_receipt_ordering()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_04_subagent_distinct_rows_and_merged_receipt_ordering()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_02_receipt_adapter_preserves_subsecond_step_boundary_and_blocks_same_step_race()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_06_f2_f3_f4_wrapper_opencode_subagent_race_and_same_second_tie_break()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_07_r2_opencode_pretool_start_ts_subagent_multirow_and_dirty_tail()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_08_r2_same_second_attribute_matching_without_blind_bijection()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_09_r3_opencode_creation_ts_consumed_cmds_worktree_land_anchor_and_scoring()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_11_r4_generic_rows_full_suite_targets_and_multi_receipt_land_dirty_tail()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_12_r4_subagent_anchor_step_and_events_extractor_skips_generic_timestamps()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_13_r5_pretool_subagent_spawn_run_tests_argv_and_custom_wrapper_penalty()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_14_r6_local_subagent_actor_nontest_guard_and_watchdog_single_file_promotion()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_15_r7_dir_argv_opencode_primary_subagent_and_custom_wrapper_compat()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_16_r8_command_parser_wrappers_and_receipt_enrichment()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_17_r8_subagent_steps_opencode_isolation_and_child_trace_generic_skip()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_18_r9_standard_runners_compound_wrapper_and_classify_invocation()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_deleted_worktree_set_location_red_run_remains_verified()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_evaluator_worktree_land_green_and_compound_soundness()`
 	def __init__(self, events: list[dict], *, require_final_full_green: bool=True, project_root: Path | None=None, is_exempt_fn: Callable | None=None) -> None:
@@ -54,10 +67,23 @@ class Evaluator:
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_02_evaluator_enters_rebase_conflict_on_compound_ps_rebase_exit_zero_and_clears_on_continue()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_03_compound_abort_clears_or_prevents_rebase_conflict_and_preserves_red_gate()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_04_readonly_rebase_inspection_and_unresolved_continue_keep_rebase_conflict()`
-	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_test_edit_then_failing_run_command_verifies_red()`
-	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_02_turn_scanner_child_trace_and_subagent_same_step_parity()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_parallel_test_edit_and_run_command_rejected_while_next_step_verifies_red()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_02_turn_scanner_child_trace_and_subagent_same_step_race_rejection_parity()`
 	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_03_evaluator_keeps_primary_sub_seq_zero_distinct_from_subagent_one()`
-	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_04_subagent_cpos_ge_1_and_merged_receipt_ordering()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_04_subagent_distinct_rows_and_merged_receipt_ordering()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_02_receipt_adapter_preserves_subsecond_step_boundary_and_blocks_same_step_race()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_06_f2_f3_f4_wrapper_opencode_subagent_race_and_same_second_tie_break()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_07_r2_opencode_pretool_start_ts_subagent_multirow_and_dirty_tail()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_08_r2_same_second_attribute_matching_without_blind_bijection()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_09_r3_opencode_creation_ts_consumed_cmds_worktree_land_anchor_and_scoring()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_11_r4_generic_rows_full_suite_targets_and_multi_receipt_land_dirty_tail()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_12_r4_subagent_anchor_step_and_events_extractor_skips_generic_timestamps()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_13_r5_pretool_subagent_spawn_run_tests_argv_and_custom_wrapper_penalty()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_14_r6_local_subagent_actor_nontest_guard_and_watchdog_single_file_promotion()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_15_r7_dir_argv_opencode_primary_subagent_and_custom_wrapper_compat()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_16_r8_command_parser_wrappers_and_receipt_enrichment()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_17_r8_subagent_steps_opencode_isolation_and_child_trace_generic_skip()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_18_r9_standard_runners_compound_wrapper_and_classify_invocation()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_deleted_worktree_set_location_red_run_remains_verified()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_evaluator_worktree_land_green_and_compound_soundness()`
 	def evaluate(self) -> dict:
@@ -269,8 +295,9 @@ class Evaluator:
 			sub_step = int(raw_sub) if isinstance(raw_sub, int) and (not isinstance(raw_sub, bool)) else -1
 			cid = str(ev.get('subagent_id') or '').strip()
 			# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
+			# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 			sub_seq = sub_ids.setdefault(cid, len(sub_ids) + 1) if cid else 0
-			tagged.append(((step, sub_seq, sub_step + 1_000_000 if ev.get('from_receipt') else sub_step), idx, ev))
+			tagged.append(((step, sub_seq, sub_step + 1_000_000 if ev.get('from_receipt') and (not ev.get('same_step_concurrent')) else sub_step), idx, ev))
 		tagged.sort(key=lambda item: (item[0], item[1]))
 		return tagged
 	# @used-by :meth:`Evaluator.__apply_prod_file_event()`

@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from Df.Harness.Receipt.AtomicJsonlAppender import AtomicJsonlAppender
@@ -16,6 +16,22 @@ class ExecutionReceiptRepository:
 	# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
 	__SCOPED_READ_CACHE: ContextVar[dict[str, tuple[tuple[tuple[int, int] | None, tuple[int, int] | None], list[dict[str, Any]]]] | None] = ContextVar('df_harness_execution_receipt_read_cache', default=None)
 	__SUPPRESS: ContextVar[bool] = ContextVar('df_harness_execution_receipt_suppress', default=False)
+	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+	# @used-by :meth:`ExecutionReceiptRepository.record()`
+	@staticmethod
+	def __enrich_test_started_ts(kind: str, data: dict[str, Any], env: Mapping[str, str], now_dt: datetime) -> dict[str, Any]:
+		r = dict(data)
+		if kind in ('test_run', 'worktree_land') and (not str(r.get('started_ts') or '').strip()):
+			env_ts = str(env.get('HARNESS_RECEIPT_STARTED_TS') or '').strip()
+			if env_ts:
+				r['started_ts'] = env_ts
+			else:
+				dur = r.get('elapsed') if None is not r.get('elapsed') else r.get('duration_seconds')
+				if isinstance(dur, (int, float)) and (not isinstance(dur, bool)) and 0 <= float(dur):
+					r['started_ts'] = (now_dt - timedelta(seconds=float(dur))).isoformat()
+		if 'test_run' == kind and (not str(r.get('command_text') or '').strip()) and str(env.get('HARNESS_RECEIPT_COMMAND_TEXT') or '').strip():
+			r['command_text'] = str(env['HARNESS_RECEIPT_COMMAND_TEXT']).strip()
+		return r
 	# @used-by :meth:`ExecutionReceiptRepository.record_issue_action()`
 	@staticmethod
 	def __extract_issue_number(fetched: Mapping[str, Any], kind: str) -> int | None:
@@ -150,11 +166,13 @@ class ExecutionReceiptRepository:
 			in_test_mod = (not from_runner) and ('unittest' in sys.modules)
 			r = bool(cls.__SUPPRESS.get() or '1' == str(eff_env.get('HARNESS_RECEIPT_SUPPRESS') or '').strip() or '1' == str(eff_env.get('HARNESS_TEST_IN_WORKER') or '').strip() or str(eff_env.get('PYTEST_CURRENT_TEST') or '').strip() or str(eff_env.get('PYTEST_XDIST_WORKER') or '').strip() or in_test_mod)
 		return r
+	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__resolve_subagent_step()`
+	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__resolve_tdd_step()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__sorted_step_ts()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.merge_issue_first_events()`
-	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.merge_tdd_events()`
 	# @used-by :meth:`ExecutionReceiptRepository.__matches_filters()`
 	# @used-by :meth:`ExecutionReceiptRepository.query()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_05_f1_f5_receipt_started_ts_propagation_and_flag_relative_wt_root()`
 	@staticmethod
 	def parse_iso_ts(raw: Any) -> float | None:
 		r: float | None = None
@@ -177,6 +195,7 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_fetcher_and_service_emit_receipts_and_satisfy_issue_first()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_pytest_receipt_plugin_emits_receipt_and_suppresses_in_test_items()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_16_r8_command_parser_wrappers_and_receipt_enrichment()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_02_sibling_violation_and_non_agent_cli_do_not_block_and_receipt_recorded()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_03_no_tests_override_on_executable_diff_does_not_forge_worktree_land_receipt()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_04_merge_base_ignores_newer_main_commits_and_sibling_prefix_does_not_collide()`
@@ -204,6 +223,8 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
 	# @used-by :meth:`ExecutionReceiptRepository.record_issue_action()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_05_f1_f5_receipt_started_ts_propagation_and_flag_relative_wt_root()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_16_r8_command_parser_wrappers_and_receipt_enrichment()`
 	@classmethod
 	def record(cls, kind: str, data: dict[str, Any], *, target_path: str | Path | None=None, turns_dir: str | Path | None=None, conversation_id: str | None=None, turn_key: str | None=None, env: Mapping[str, str] | None=None, from_runner: bool=False) -> dict[str, Any] | None:
 		eff_env = os.environ if None is env else env
@@ -213,7 +234,10 @@ class ExecutionReceiptRepository:
 			if None is not tdir and tdir.is_dir():
 				plat, primary_cid, actor_cid = cls.__resolve_session_identity(conversation_id, eff_env)
 				eff_tk = str(turn_key).strip() if turn_key else (cls.__find_open_turn_key(tdir, primary_cid) or '')
-				rec: dict[str, Any] = {'ts': datetime.now(timezone.utc).isoformat(), 'kind': kind, 'platform': plat, 'conversation_id': primary_cid, 'actor_conversation_id': actor_cid, 'turn_key': eff_tk or None, 'pid': os.getpid(), 'argv': list(sys.argv), 'orig_argv': list(getattr(sys, 'orig_argv', ())), 'xoptions': {str(k): v for k, v in getattr(sys, '_xoptions', {}).items()}, **data}
+				now_dt = datetime.now(timezone.utc)
+				# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+				eff_data = cls.__enrich_test_started_ts(kind, data, eff_env, now_dt)
+				rec: dict[str, Any] = {'ts': now_dt.isoformat(), 'kind': kind, 'platform': plat, 'conversation_id': primary_cid, 'actor_conversation_id': actor_cid, 'turn_key': eff_tk or None, 'pid': os.getpid(), 'argv': list(sys.argv), 'orig_argv': list(getattr(sys, 'orig_argv', ())), 'xoptions': {str(k): v for k, v in getattr(sys, '_xoptions', {}).items()}, **eff_data}
 				if AtomicJsonlAppender(tdir / cls.RECEIPT_FILENAME).append_line(rec):
 					r = rec
 		return r

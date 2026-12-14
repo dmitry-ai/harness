@@ -1,5 +1,7 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+from datetime import datetime, timezone
 from pathlib import Path
 from Df.Harness.Git.DirtyMainChecker import DirtyMainChecker
 from Df.Harness.Git.LandingLease import LandingLease
@@ -88,8 +90,9 @@ class WorktreeLander:
 				LandingLease(self.__main_repo, owner=lease['owner'], leases_dir=cfg['leases_dir']).release()
 		return r
 	# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
+	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`WorktreeLander.land()`
-	def __record_land_receipt(self, res: dict) -> None:
+	def __record_land_receipt(self, res: dict, *, started_ts: str | None=None) -> None:
 		ok_land = isinstance(res, dict) and (bool(res.get('ok')) or (bool(res.get('valid')) and bool(res.get('landed'))))
 		test_runs = int(res.get('test_runs') or 0) if isinstance(res, dict) else 0
 		tr = res.get('test_result') if isinstance(res, dict) else None
@@ -97,7 +100,7 @@ class WorktreeLander:
 		tr_ok = isinstance(tr, dict) and True is tr.get('ok') and (None is total or (int is type(total) and 0 < total))
 		if ok_land and 0 < test_runs and tr_ok:
 			target_p = self.__wt_path if None is not ExecutionReceiptRepository.resolve_turns_dir(self.__wt_path) else self.__main_repo
-			ExecutionReceiptRepository.record('worktree_land', {'main_repo': str(self.__main_repo), 'worktree_path': str(self.__wt_path), 'branch': self.__branch, 'ok': True, 'test_runs': test_runs, 'exit_code': 0}, target_path=target_p, from_runner=True)
+			ExecutionReceiptRepository.record('worktree_land', {'main_repo': str(self.__main_repo), 'worktree_path': str(self.__wt_path), 'branch': self.__branch, 'ok': True, 'test_runs': test_runs, 'exit_code': 0, **({'started_ts': started_ts} if started_ts else {})}, target_path=target_p, from_runner=True)
 	# @used-by :meth:`WorktreeLander.land()`
 	def __run_optimistic_loop(self) -> dict:
 		total_runs, r, last_plan = (0, None, None)
@@ -123,6 +126,8 @@ class WorktreeLander:
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_03_no_tests_override_on_executable_diff_does_not_forge_worktree_land_receipt()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_04_merge_base_ignores_newer_main_commits_and_sibling_prefix_does_not_collide()`
 	def land(self) -> dict:
+		# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+		started_ts = datetime.now(timezone.utc).isoformat()
 		if RepoGate(self.__wt_path).git('status', '--porcelain').strip():
 			r = self.__annotate(dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'dirty_worktree', 'Worktree has uncommitted changes'), land_mode='optimistic', optimistic_retries=0, total_test_runs=0)
 		else:
@@ -134,5 +139,5 @@ class WorktreeLander:
 				r = self.__run_optimistic_loop()
 		# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 		# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
-		self.__record_land_receipt(r)
+		self.__record_land_receipt(r, started_ts=started_ts)
 		return r

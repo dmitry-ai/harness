@@ -27,6 +27,7 @@ class CommandInspector:
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :func:`agent_tools.tdd.commands.classify_test_command()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.evaluate()`
+	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__is_std_runner()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__scope_is_ordinary_full()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
@@ -317,6 +318,7 @@ class CommandInspector:
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :func:`agent_tools.tdd.commands.classify_test_command()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.evaluate()`
+	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__is_std_runner()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__scope_is_ordinary_full()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`

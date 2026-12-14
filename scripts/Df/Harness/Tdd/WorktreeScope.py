@@ -39,7 +39,7 @@ class WorktreeScope:
 				rhs = tok.split('=', 1)[1]
 				if '/' in rhs or '\\' in rhs:
 					tok = rhs
-			if tok and Path(tok).name.lower() not in WorktreeScope.__RUNNER_SCRIPT_NAMES:
+			if tok and (not WorktreeScope.is_runner_script(tok)):
 				wt = WorktreeScope.extract_worktree_scope_id(tok)
 				if None is not wt:
 					found.add(wt.lower())
@@ -107,16 +107,40 @@ class WorktreeScope:
 		if None is not cwd_wt:
 			found.add(cwd_wt.lower())
 		for tp in (event.get('test_info') or {}).get('target_paths') or ():
-			if Path(str(tp)).name.lower() in WorktreeScope.__RUNNER_SCRIPT_NAMES:
+			if WorktreeScope.is_runner_script(str(tp)):
 				continue
 			tp_wt = WorktreeScope.extract_worktree_scope_id(tp)
 			if None is not tp_wt:
 				found.add(tp_wt.lower())
 		found.update(WorktreeScope.__extract_cmd_worktree_ids(str(event.get('cmd') or '')))
 		return found
+	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__resolve_receipt_cwd()`
+	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__resolve_scope_root()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_05_f1_f5_receipt_started_ts_propagation_and_flag_relative_wt_root()`
+	@staticmethod
+	def extract_worktree_root(path: str | Path | None, *, cwd: str | Path | None=None) -> Path | None:
+		r: Path | None = None
+		raw_s = str(path or '').strip()
+		if '=' in raw_s:
+			rhs = raw_s.split('=', 1)[1].strip()
+			if '/' in rhs or '\\' in rhs:
+				raw_s = rhs
+		if raw_s:
+			cand = Path(raw_s)
+			if (not cand.is_absolute()) and None is not cwd and str(cwd).strip():
+				cand = Path(str(cwd)) / cand
+			parts = cand.parts
+			for idx in range(len(parts) - 3):
+				if ('\ua616', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()) and parts[idx + 3].strip():
+					r = Path(*parts[:idx + 4]).resolve()
+					break
+		return r
 	# @used-by :func:`agent_tools.tdd.worktree_scope.extract_worktree_scope_id()`
+	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__resolve_receipt_cwd()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__resolve_event_target_scopes()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__match_worktree_violations()`
+	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__resolve_scope_root()`
 	# @used-by :meth:`WorktreeScope.__commit_worktree_id()`
 	# @used-by :meth:`WorktreeScope.__extract_cmd_worktree_ids()`
 	# @used-by :meth:`WorktreeScope.__first_git_flag_wt()`
@@ -134,6 +158,14 @@ class WorktreeScope:
 					r = parts[idx + 3].strip()
 					break
 		return r
+	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__resolve_receipt_cwd()`
+	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__resolve_scope_root()`
+	# @used-by :meth:`WorktreeScope.__extract_cmd_worktree_ids()`
+	# @used-by :meth:`WorktreeScope.extract_command_worktree_ids()`
+	@staticmethod
+	def is_runner_script(path: str | Path | None) -> bool:
+		return bool(path) and Path(str(path)).name.lower() in WorktreeScope.__RUNNER_SCRIPT_NAMES
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__enter_rebase_conflict()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_variable_wt_commit_resets_scope_and_blocks_untested_second_commit()`
@@ -206,6 +238,7 @@ class WorktreeScope:
 	# @used-by :func:`agent_tools.tdd.worktree_scope.worktree_command_matches()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.command_matches_scope()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_outcome_service_substantive_and_worktree_scope()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_03_worktree_command_matches_is_symmetric_live_vs_deleted()`
 	@staticmethod
 	def worktree_command_matches(event: dict, scope_key: str, is_full_cmd: bool) -> bool | None:
 		_, sk_wt = WorktreeScope.split_key(scope_key)
@@ -215,5 +248,6 @@ class WorktreeScope:
 		elif cmd_wts:
 			r = None if sk_wt.lower() in cmd_wts else False
 		else:
-			r = False if WorktreeScope.__WT_KEY_SEP in scope_key and (not is_full_cmd) else None
+			# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+			r = False if not is_full_cmd else None
 		return r

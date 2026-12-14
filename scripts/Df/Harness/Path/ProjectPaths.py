@@ -883,6 +883,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_tdd_receipts_and_command_consumers`
 	# @used-by :mod:`test_tdd_rules_contract`
 	# @used-by :mod:`test_tdd_same_step_ordering`
+	# @used-by :mod:`test_tdd_watchdog_receipt_and_wt_scope`
 	# @used-by :mod:`test_tdd_worktree_and_subagent_trace`
 	# @used-by :mod:`test_tdd_worktree_cmd_scope`
 	# @used-by :mod:`test_tdd_worktree_land_green`

@@ -83,22 +83,25 @@ def _append_oc_issue_first_writes(seq: int, ordinal: int | None, name: str, args
 			if None is not ev:
 				events.append(ev)
 # 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 # @used-by :func:`_append_oc_tdd_shell()`
+# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_17_r8_subagent_steps_opencode_isolation_and_child_trace_generic_skip()`
+# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_18_r9_standard_runners_compound_wrapper_and_classify_invocation()`
 def _build_oc_tdd_cmd_event(seq: int, ordinal: int | None, cmd: str, outs: list[str], eff_cwd: Path) -> dict[str, Any] | None:
+	from Df.Harness.Command.CommandParser import CommandParser
 	from Df.Harness.Tdd.CommandInspector import CommandInspector
 	from Df.Harness.Tdd.EventsExtractor import EventsExtractor
 	from Df.Harness.Tdd.OutcomeParser import OutcomeParser
-	r: dict[str, Any] | None = None
-	res_cwd = Path(eff_cwd).resolve()
+	r, res_cwd = (None, Path(eff_cwd).resolve())
 	is_commit, commit_repo = EventsExtractor.is_git_commit_command(cmd, cwd=res_cwd)
 	rebase_act, rebase_repo = EventsExtractor.is_git_rebase_command(cmd, cwd=res_cwd)
 	test_info = CommandInspector(cmd).classify_test_command()
-	if is_commit or None is not rebase_act or test_info.get('is_test_cmd'):
-		r = {'cmd': cmd, 'commit_scope': str(commit_repo) if None is not commit_repo else None, 'cwd': str(res_cwd), 'is_git_commit': is_commit, 'kind': 'command', 'outcome': OutcomeParser(outs).parse(), 'step': int(seq), 'test_info': test_info}
-		if None is not rebase_act:
-			r['git_rebase_action'], r['rebase_scope'] = (rebase_act, str(rebase_repo) if None is not rebase_repo else None)
-		if None is not ordinal:
-			r['sub_step'] = int(ordinal)
+	is_heavy = is_commit or None is not rebase_act or bool(test_info.get('is_test_cmd'))
+	invs = () if is_heavy else CommandParser.parse_all(cmd)
+	keep_light = bool(invs) and any(('git' != inv.executable and 'harness' != (CommandParser.classify_invocation(inv) or ('', ''))[0] for inv in invs))
+	if is_heavy or keep_light:
+		out_d = OutcomeParser(outs).parse() if is_heavy else {'exit_code': None, 'has_fail_log': False, 'is_failure': False, 'is_pass': False, 'status': 'unknown'}
+		r = {'cmd': cmd, 'commit_scope': str(commit_repo) if None is not commit_repo else None, 'cwd': str(res_cwd), 'is_git_commit': is_commit, 'kind': 'command', 'outcome': out_d, 'step': int(seq), 'test_info': test_info, **({'git_rebase_action': rebase_act, 'rebase_scope': str(rebase_repo) if None is not rebase_repo else None} if None is not rebase_act else {}), **({'sub_step': int(ordinal)} if None is not ordinal else {})}
 	return r
 # @used-by :func:`_collect_oc_tdd_from_parts()`
 def _append_oc_tdd_shell(seq: int, ordinal: int | None, name: str, args: dict[str, Any], pdata: dict[str, Any], eff_root: Path, acc: dict[str, list[dict[str, Any]]], shell_writes: dict[tuple[str, str], list[Path]]) -> None:
@@ -138,40 +141,39 @@ def _collect_oc_issue_first_from_parts(parts: list[tuple[int, int | None, dict[s
 		else:
 			_append_oc_issue_first_writes(seq, ordinal, name, args, eff_root, events, write_cache)
 	return (events, step_ts, has_shell, has_sub)
+# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 # @used-by :func:`dfh_oc_extract_tdd_events()`
-def _collect_oc_tdd_from_parts(parts: list[tuple[int, int | None, dict[str, Any], Any]], eff_root: Path, shell_writes: dict[tuple[str, str], list[Path]] | None=None) -> tuple[list[dict[str, Any]], dict[int, str], bool, bool]:
+def _collect_oc_tdd_from_parts(parts: list[tuple[int, int | None, dict[str, Any], Any]], eff_root: Path, shell_writes: dict[tuple[str, str], list[Path]] | None=None, *, sub_steps: set[int] | None=None) -> tuple[list[dict[str, Any]], dict[int, str], bool, bool]:
 	acc: dict[str, list[dict[str, Any]]] = {'tdd_events': []}
-	step_ts: dict[int, str] = {}
-	sw_cache = {} if None is shell_writes else shell_writes
-	has_shell, has_sub = (False, False)
+	step_ts, sw_cache, has_shell, has_sub = ({}, {} if None is shell_writes else shell_writes, False, False)
 	for seq, ordinal, pdata, m_ts in parts:
 		if seq not in step_ts and None is not (iso := _ms_to_iso(m_ts)):
 			step_ts[seq] = iso
-		unpacked = _unpack_oc_tool_part(pdata)
-		if None is unpacked:
-			continue
-		name, args = unpacked
-		if name in _SHELL_TOOLS or name.endswith(('exec_command', 'run_command')):
-			has_shell = True
-			_append_oc_tdd_shell(seq, ordinal, name, args, pdata, eff_root, acc, sw_cache)
-		elif name in _SUBAGENT_TOOLS or name.endswith(('invoke_subagent', 'spawn_agent')):
-			has_sub = True
-		else:
-			_append_oc_tdd_writes(seq, ordinal, name, args, eff_root, acc)
+		if None is not (unpacked := _unpack_oc_tool_part(pdata)):
+			name, args = unpacked
+			if name in _SHELL_TOOLS or name.endswith(('exec_command', 'run_command')):
+				has_shell = True
+				_append_oc_tdd_shell(seq, ordinal, name, args, pdata, eff_root, acc, sw_cache)
+			elif name in _SUBAGENT_TOOLS or name.endswith(('invoke_subagent', 'spawn_agent')):
+				has_sub = True
+				if None is not sub_steps:
+					sub_steps.add(seq)
+			else:
+				_append_oc_tdd_writes(seq, ordinal, name, args, eff_root, acc)
 	return (acc['tdd_events'], step_ts, has_shell, has_sub)
+# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 # @used-by :func:`dfh_oc_extract_issue_first_events()`
 # @used-by :func:`dfh_oc_extract_tdd_events()`
-def _merge_oc_receipts(kind: str, events: list[dict], payload: Mapping[str, Any], cwd: Path | None, root_p: str | None, real_id: str, parent_ts: str | None, start_iso: str | None, step_ts: dict[int, str]) -> list[dict]:
+def _merge_oc_receipts(kind: str, events: list[dict], payload: Mapping[str, Any], cwd: Path | None, root_p: str | None, real_id: str, parent_ts: str | None, start_iso: str | None, step_ts: dict[int, str], *, subagent_steps: set[int] | None=None) -> list[dict]:
 	from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 	eff_tk = str(payload.get('turn_key') or payload.get('turnKey') or '').strip() or None
-	start_ts = parent_ts if None is not root_p else start_iso
-	cid = root_p or real_id
 	if 'issue' == kind:
-		recs = ReceiptEventAdapter.load_issue_receipts(target_path=cwd, conversation_id=cid, turn_key=eff_tk, start_ts=start_ts)
+		recs = ReceiptEventAdapter.load_issue_receipts(target_path=cwd, conversation_id=root_p or real_id, turn_key=eff_tk, start_ts=parent_ts if None is not root_p else start_iso)
 		r = ReceiptEventAdapter.merge_issue_first_events(events, recs, step_timestamps=step_ts, has_run_command=True) if recs else events
 	else:
-		recs = ReceiptEventAdapter.load_tdd_receipts(target_path=cwd, conversation_id=cid, turn_key=eff_tk, start_ts=start_ts)
-		r = ReceiptEventAdapter.merge_tdd_events(events, recs, step_timestamps=step_ts, has_run_command=True) if recs else events
+		q_kw = {'actor_conversation_id': real_id, 'start_ts': start_iso} if None is not root_p else {'conversation_id': real_id, 'start_ts': start_iso}
+		recs = ReceiptEventAdapter.load_tdd_receipts(target_path=cwd, turn_key=eff_tk, **q_kw)
+		r = ReceiptEventAdapter.merge_tdd_events(events, recs, step_timestamps=step_ts, has_run_command=True, self_actor_id=real_id, subagent_steps=subagent_steps) if recs else events
 	return r
 # @used-by :func:`_append_oc_issue_first_writes()`
 # @used-by :func:`_append_oc_tdd_writes()`
@@ -258,10 +260,11 @@ def dfh_oc_extract_tdd_events(payload: Mapping[str, Any], cwd: Path | None) -> l
 		snap = PreToolSnapshotCache.load(payload)
 		if None is not snap and snap['loaded_ok']:
 			eff_root = _resolve_scanner_root(snap['sess_dir'], cwd, snap['data_dir'])
+			sub_steps: set[int] = set()
 			with CodeClassifier.scoped_scope_cache():
-				events, step_ts, has_shell, has_sub = dfh_oc_collect_or_empty(lambda p, r: _collect_oc_tdd_from_parts(p, r, snap.setdefault('shell_writes', {})), snap['parts'], eff_root)
+				events, step_ts, has_shell, has_sub = dfh_oc_collect_or_empty(lambda p, r: _collect_oc_tdd_from_parts(p, r, snap.setdefault('shell_writes', {}), sub_steps=sub_steps), snap['parts'], eff_root)
 			if has_shell or has_sub:
-				events = _merge_oc_receipts('tdd', events, payload, cwd, snap['root_parent'], snap['real_id'], snap['parent_ts'], snap['start_iso'], step_ts)
+				events = _merge_oc_receipts('tdd', events, payload, cwd, snap['root_parent'], snap['real_id'], snap['parent_ts'], snap['start_iso'], step_ts, subagent_steps=sub_steps)
 			r = events
 	return r
 # @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fallback()`

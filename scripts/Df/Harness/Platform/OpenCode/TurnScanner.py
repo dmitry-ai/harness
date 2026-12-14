@@ -16,6 +16,7 @@ class TurnScanner:
 	# @used-by :func:`agent_tools.platforms.opencode.native_answers()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_01_turn_scanner_propagates_part_ordinal_as_sub_step_for_same_message_tdd_ordering()`
 	# @used-by :meth:`test_primary_inspection_counter.PrimaryInspectionCounterTests.test_03_codex_and_opencode_turn_scanners_publish_primary_inspection_step_count()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_09_r3_opencode_creation_ts_consumed_cmds_worktree_land_anchor_and_scoring()`
 	def __init__(self, root, conversation_id: str, *, backend=None, instance=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops = _ops or {}
 		self.__root = root
@@ -244,8 +245,10 @@ class TurnScanner:
 		cur['effort'] = e_str or cur['effort']
 		t_info = data.get('time') if isinstance(data.get('time'), dict) else {}
 		ts = dfh_ms_to_iso(t_info.get('completed') or msg.get('time_updated') or msg.get('time_created'))
-		if ts:
-			acc['step_timestamps'][seq] = ts
+		# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+		step_ts = dfh_ms_to_iso(msg.get('time_created') or t_info.get('created')) or ts
+		if step_ts:
+			acc['step_timestamps'][seq] = step_ts
 		joined, has_tool = self.__collect_assistant_parts(seq, str(msg['id']), cur, acc)
 		finish = str(data.get('finish') or '').strip().lower()
 		if joined.strip() and finish in _FINAL_FINISH_VALUES and (not has_tool or 'stop' == finish):
@@ -305,6 +308,7 @@ class TurnScanner:
 	# @used-by :func:`agent_tools.platforms.opencode.native_answers()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_01_turn_scanner_propagates_part_ordinal_as_sub_step_for_same_message_tdd_ordering()`
 	# @used-by :meth:`test_primary_inspection_counter.PrimaryInspectionCounterTests.test_03_codex_and_opencode_turn_scanners_publish_primary_inspection_step_count()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_09_r3_opencode_creation_ts_consumed_cmds_worktree_land_anchor_and_scoring()`
 	def scan(self) -> dict[str, Any]:
 		self.__load_context()
 		self.__scan_messages()

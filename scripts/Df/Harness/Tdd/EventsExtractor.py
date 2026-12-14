@@ -24,7 +24,9 @@ class EventsExtractor:
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_evaluator_and_events_extractor_with_bg_tasks()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
-	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_test_edit_then_failing_run_command_verifies_red()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_parallel_test_edit_and_run_command_rejected_while_next_step_verifies_red()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_12_r4_subagent_anchor_step_and_events_extractor_skips_generic_timestamps()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_14_r6_local_subagent_actor_nontest_guard_and_watchdog_single_file_promotion()`
 	def __init__(self, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None) -> None:
 		self.__transcript_path = transcript_path
 		self.__cwd = cwd
@@ -38,43 +40,49 @@ class EventsExtractor:
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_evaluator_and_events_extractor_with_bg_tasks()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
-	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_test_edit_then_failing_run_command_verifies_red()`
+	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_parallel_test_edit_and_run_command_rejected_while_next_step_verifies_red()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_12_r4_subagent_anchor_step_and_events_extractor_skips_generic_timestamps()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_14_r6_local_subagent_actor_nontest_guard_and_watchdog_single_file_promotion()`
 	def extract(self) -> list[dict]:
 		rows = EventsExtractor.__load_transcript_rows(self.__transcript_path, cwd=self.__cwd)
 		segment, start_ts = EventsExtractor.__select_active_segment(rows) if rows else ([], None)
 		events: list[dict] = []
 		bg_task_index: dict[str, int] = {}
 		step_ts: dict[int, str] = {}
+		sub_steps: set[int] = set()
 		has_cmd = False
 		for pos, row in enumerate(segment):
 			if isinstance(row, Mapping):
 				step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos
 				ts_v = row.get('created_at') or row.get('timestamp')
-				if isinstance(ts_v, str) and ts_v.strip():
+				# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+				if isinstance(ts_v, str) and ts_v.strip() and row.get('type') not in ('EPHEMERAL_MESSAGE', 'GENERIC', 'SYSTEM_MESSAGE'):
 					step_ts[step_idx] = ts_v.strip()
 				EventsExtractor.__record_bg_task_completion(row, events, bg_task_index)
-				has_cmd = EventsExtractor.__process_segment_calls(segment, pos, step_idx, row, self.__cwd, events, bg_task_index) or has_cmd
-		return self.__merge_receipts(events, step_ts, has_cmd, start_ts)
+				has_cmd = EventsExtractor.__process_segment_calls(segment, pos, step_idx, row, self.__cwd, events, bg_task_index, sub_steps) or has_cmd
+		return self.__merge_receipts(events, step_ts, has_cmd, start_ts, sub_steps)
 	# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
+	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`
 	@staticmethod
 	def __append_command_tool_event(step_idx: int, c_pos: int, cargs: dict, outputs: list[str], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int]) -> None:
 		cmd = str(cargs.get('CommandLine') or '').strip()
 		if cmd:
 			matched = [outputs[c_pos]] if c_pos < len(outputs) else outputs
-			ev = EventsExtractor.build_command_event(step_idx, cmd, matched, cwd=cwd, sub_step=c_pos)
+			ev = EventsExtractor.build_command_event(step_idx, cmd, matched, cwd=cwd, sub_step=0)
 			bg_tid = ev['outcome'].get('background_task_id')
 			if bg_tid:
 				bg_task_index[bg_tid] = len(events)
 			events.append(ev)
 	# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
+	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`
 	@staticmethod
 	def __append_write_tool_event(step_idx: int, c_pos: int, cname: str, cargs: dict, cwd: Path | None, events: list[dict]) -> None:
 		raw_p = str(cargs.get('Path') or cargs.get('TargetFile') or cargs.get('AbsolutePath') or cargs.get('path') or '').strip()
 		if raw_p:
 			content_hint = cargs.get('Content') if 'write_file' == cname else None
-			ev = EventsExtractor.build_file_write_event(step_idx, raw_p, cwd=cwd, content=content_hint if isinstance(content_hint, str) else None, sub_step=c_pos)
+			ev = EventsExtractor.build_file_write_event(step_idx, raw_p, cwd=cwd, content=content_hint if isinstance(content_hint, str) else None, sub_step=0)
 			if 'non_code' != ev['classification']:
 				events.append(ev)
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
@@ -115,7 +123,7 @@ class EventsExtractor:
 		return load_transcript_rows_cached(transcript_path, cwd=cwd)
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :meth:`EventsExtractor.extract()`
-	def __merge_receipts(self, events: list[dict], step_ts: dict[int, str], has_cmd: bool, start_ts: str | None) -> list[dict]:
+	def __merge_receipts(self, events: list[dict], step_ts: dict[int, str], has_cmd: bool, start_ts: str | None, sub_steps: set[int] | None=None) -> list[dict]:
 		r = events
 		cid = str((self.__payload or {}).get('conversationId') or (self.__payload or {}).get('conversation_id') or '').strip() or next((p for p in reversed(self.__transcript_path.parts[:-1]) if 36 == len(p) and 4 == p.count('-')), '')
 		eff_tk = self.__turn_key or (str((self.__payload or {}).get('turn_key') or (self.__payload or {}).get('turnKey') or '').strip() or None)
@@ -123,14 +131,18 @@ class EventsExtractor:
 			from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 			recs = ReceiptEventAdapter.load_tdd_receipts(target_path=self.__cwd, turns_dir=self.__turns_dir, conversation_id=cid or None, turn_key=eff_tk, start_ts=start_ts)
 			if recs:
-				r = ReceiptEventAdapter.merge_tdd_events(events, recs, step_timestamps=step_ts, has_run_command=has_cmd)
+				# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+				r = ReceiptEventAdapter.merge_tdd_events(events, recs, step_timestamps=step_ts, has_run_command=has_cmd, self_actor_id=cid or None, subagent_steps=sub_steps)
 		return r
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`EventsExtractor.extract()`
 	@staticmethod
-	def __process_segment_calls(segment: Sequence[Mapping[str, Any]], pos: int, step_idx: int, row: Mapping[str, Any], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int]) -> bool:
+	def __process_segment_calls(segment: Sequence[Mapping[str, Any]], pos: int, step_idx: int, row: Mapping[str, Any], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int], sub_steps: set[int] | None=None) -> bool:
 		calls = [c for c in (row.get('tool_calls') or ()) if isinstance(c, dict)]
-		has_cmd = any((c.get('name') in ('run_command', 'invoke_subagent') for c in calls))
+		has_sub = any(('invoke_subagent' == c.get('name') for c in calls))
+		if has_sub and None is not sub_steps:
+			sub_steps.add(step_idx)
+		has_cmd = has_sub or any(('run_command' == c.get('name') for c in calls))
 		if calls and any((c.get('name') in EventsExtractor.__WRITE_TOOL_NAMES or 'run_command' == c.get('name') for c in calls)):
 			outputs = EventsExtractor.__collect_following_outputs(segment, pos)
 			EventsExtractor.__extract_row_call_events(step_idx, calls, outputs, cwd, events, bg_task_index)
@@ -235,6 +247,21 @@ class EventsExtractor:
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_02_evaluator_enters_rebase_conflict_on_compound_ps_rebase_exit_zero_and_clears_on_continue()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_03_compound_abort_clears_or_prevents_rebase_conflict_and_preserves_red_gate()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_04_readonly_rebase_inspection_and_unresolved_continue_keep_rebase_conflict()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_02_receipt_adapter_preserves_subsecond_step_boundary_and_blocks_same_step_race()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_04_same_second_non_test_command_does_not_capture_test_receipt()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_06_f2_f3_f4_wrapper_opencode_subagent_race_and_same_second_tie_break()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_07_r2_opencode_pretool_start_ts_subagent_multirow_and_dirty_tail()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_08_r2_same_second_attribute_matching_without_blind_bijection()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_09_r3_opencode_creation_ts_consumed_cmds_worktree_land_anchor_and_scoring()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_10_r3_target_stem_and_exit_code_contradiction_scoring()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_11_r4_generic_rows_full_suite_targets_and_multi_receipt_land_dirty_tail()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_12_r4_subagent_anchor_step_and_events_extractor_skips_generic_timestamps()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_13_r5_pretool_subagent_spawn_run_tests_argv_and_custom_wrapper_penalty()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_14_r6_local_subagent_actor_nontest_guard_and_watchdog_single_file_promotion()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_15_r7_dir_argv_opencode_primary_subagent_and_custom_wrapper_compat()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_16_r8_command_parser_wrappers_and_receipt_enrichment()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_17_r8_subagent_steps_opencode_isolation_and_child_trace_generic_skip()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_18_r9_standard_runners_compound_wrapper_and_classify_invocation()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_deleted_worktree_set_location_red_run_remains_verified()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_runner_script_worktree_ignored_while_var_assignment_and_cd_extracted()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_evaluator_worktree_land_green_and_compound_soundness()`
@@ -263,6 +290,21 @@ class EventsExtractor:
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_02_evaluator_enters_rebase_conflict_on_compound_ps_rebase_exit_zero_and_clears_on_continue()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_03_compound_abort_clears_or_prevents_rebase_conflict_and_preserves_red_gate()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_04_readonly_rebase_inspection_and_unresolved_continue_keep_rebase_conflict()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_02_receipt_adapter_preserves_subsecond_step_boundary_and_blocks_same_step_race()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_04_same_second_non_test_command_does_not_capture_test_receipt()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_06_f2_f3_f4_wrapper_opencode_subagent_race_and_same_second_tie_break()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_07_r2_opencode_pretool_start_ts_subagent_multirow_and_dirty_tail()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_08_r2_same_second_attribute_matching_without_blind_bijection()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_09_r3_opencode_creation_ts_consumed_cmds_worktree_land_anchor_and_scoring()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_10_r3_target_stem_and_exit_code_contradiction_scoring()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_11_r4_generic_rows_full_suite_targets_and_multi_receipt_land_dirty_tail()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_12_r4_subagent_anchor_step_and_events_extractor_skips_generic_timestamps()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_13_r5_pretool_subagent_spawn_run_tests_argv_and_custom_wrapper_penalty()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_14_r6_local_subagent_actor_nontest_guard_and_watchdog_single_file_promotion()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_15_r7_dir_argv_opencode_primary_subagent_and_custom_wrapper_compat()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_16_r8_command_parser_wrappers_and_receipt_enrichment()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_17_r8_subagent_steps_opencode_isolation_and_child_trace_generic_skip()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_18_r9_standard_runners_compound_wrapper_and_classify_invocation()`
 	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_deleted_worktree_set_location_red_run_remains_verified()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_evaluator_worktree_land_green_and_compound_soundness()`
 	@staticmethod

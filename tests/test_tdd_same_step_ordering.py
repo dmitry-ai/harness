@@ -11,8 +11,9 @@ SCRIPTS = WT_ROOT / 'scripts'
 if str(SCRIPTS) not in sys.path:
 	sys.path.insert(0, str(SCRIPTS))
 class TddSameStepOrderingTests(unittest.TestCase):
+	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :mod:`unittest`
-	def test_01_same_step_test_edit_then_failing_run_command_verifies_red(self) -> None:
+	def test_01_same_step_parallel_test_edit_and_run_command_rejected_while_next_step_verifies_red(self) -> None:
 		from Df.Harness.Tdd.Evaluator import Evaluator
 		from Df.Harness.Tdd.EventsExtractor import EventsExtractor
 		with tempfile.TemporaryDirectory() as td:
@@ -25,24 +26,34 @@ class TddSameStepOrderingTests(unittest.TestCase):
 			prod_f.parent.mkdir(parents=True)
 			test_f.write_text('pass\n', encoding='utf-8')
 			prod_f.write_text('pass\n', encoding='utf-8')
-			tx = base / 'transcript_full.jsonl'
-			rows = [
+			tx_race = base / 'transcript_race.jsonl'
+			rows_race = [
 				{'step_index': 0, 'type': 'USER_INPUT', 'content': 'fix bug'},
-				{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [
-					{'name': 'edit_file', 'args': {'Path': str(test_f)}},
-					{'name': 'run_command', 'args': {'CommandLine': f'python -m unittest -f {test_f}'}},
-				]},
+				{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'edit_file', 'args': {'Path': str(test_f)}}, {'name': 'run_command', 'args': {'CommandLine': f'python -m unittest -f {test_f}'}}]},
 				{'step_index': 2, 'type': 'GENERIC', 'content': f'Made 1 replacement in {test_f}.'},
 				{'step_index': 3, 'type': 'GENERIC', 'content': 'Command exited with code 1.\nCommand output:\nFAIL: test_demo\nFAILED (failures=1)'},
 				{'step_index': 4, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'edit_file', 'args': {'Path': str(prod_f)}}]},
 				{'step_index': 5, 'type': 'GENERIC', 'content': f'Made 1 replacement in {prod_f}.'},
 			]
-			tx.write_text('\n'.join((json.dumps(r) for r in rows)) + '\n', encoding='utf-8')
-			evs = EventsExtractor(tx, cwd=repo).extract()
-			res = Evaluator(evs, require_final_full_green=False, project_root=repo).evaluate()
-			self.assertTrue(res['verified'], res['violations'])
+			tx_race.write_text('\n'.join((json.dumps(r) for r in rows_race)) + '\n', encoding='utf-8')
+			res_race = Evaluator(EventsExtractor(tx_race, cwd=repo).extract(), require_final_full_green=False, project_root=repo).evaluate()
+			self.assertFalse(res_race['verified'], 'Parallel same-step test edit and run_command must be rejected')
+			tx_seq = base / 'transcript_seq.jsonl'
+			rows_seq = [
+				{'step_index': 0, 'type': 'USER_INPUT', 'content': 'fix bug'},
+				{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'edit_file', 'args': {'Path': str(test_f)}}]},
+				{'step_index': 2, 'type': 'GENERIC', 'content': f'Made 1 replacement in {test_f}.'},
+				{'step_index': 3, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': f'python -m unittest -f {test_f}'}}]},
+				{'step_index': 4, 'type': 'GENERIC', 'content': 'Command exited with code 1.\nCommand output:\nFAIL: test_demo\nFAILED (failures=1)'},
+				{'step_index': 5, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'edit_file', 'args': {'Path': str(prod_f)}}]},
+				{'step_index': 6, 'type': 'GENERIC', 'content': f'Made 1 replacement in {prod_f}.'},
+			]
+			tx_seq.write_text('\n'.join((json.dumps(r) for r in rows_seq)) + '\n', encoding='utf-8')
+			res_seq = Evaluator(EventsExtractor(tx_seq, cwd=repo).extract(), require_final_full_green=False, project_root=repo).evaluate()
+			self.assertTrue(res_seq['verified'], res_seq['violations'])
+	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :mod:`unittest`
-	def test_02_turn_scanner_child_trace_and_subagent_same_step_parity(self) -> None:
+	def test_02_turn_scanner_child_trace_and_subagent_same_step_race_rejection_parity(self) -> None:
 		from Df.Harness.Platform.Antigravity.TurnScanner import TurnScanner
 		from Df.Harness.Tdd.Evaluator import Evaluator
 		from Df.Harness.lib.completion_child_trace import _process_tool_calls_row
@@ -61,16 +72,16 @@ class TddSameStepOrderingTests(unittest.TestCase):
 			seg_c = dfh_init_turn_accumulator(extra={'issue_actions': [], 'tool_records': [], 'tool_steps': []})
 			_process_tool_calls_row(repo, rows, 0, 1, calls, seg_c, {})
 			_process_tool_calls_row(repo, [], 0, 4, [{'name': 'edit_file', 'args': {'Path': str(prod_f)}}], seg_c, {})
-			self.assertTrue(Evaluator(seg_c['tdd_events'], require_final_full_green=False, project_root=repo).evaluate()['verified'])
+			self.assertFalse(Evaluator(seg_c['tdd_events'], require_final_full_green=False, project_root=repo).evaluate()['verified'])
 			sc = object.__new__(TurnScanner)
 			sc._TurnScanner__root_p, sc._TurnScanner__ops = (repo, {})
 			seg_p = dfh_init_turn_accumulator(extra={'bg_tasks': [], 'bg_tdd_index': {}, 'issue_actions': [], 'tool_records': [], 'tool_steps': []})
 			sc._TurnScanner__record_tool_calls(1, calls, outs, seg_p)
 			sc._TurnScanner__record_tool_calls(4, [{'name': 'edit_file', 'args': {'Path': str(prod_f)}}], [f'Made 1 replacement in {prod_f}.'], seg_p)
-			self.assertTrue(Evaluator(seg_p['tdd_events'], require_final_full_green=False, project_root=repo).evaluate()['verified'])
+			self.assertFalse(Evaluator(seg_p['tdd_events'], require_final_full_green=False, project_root=repo).evaluate()['verified'])
 			seg_s = dfh_init_turn_accumulator(extra={'issue_actions': []})
 			sc._TurnScanner__record_subagent_tool_calls('sub-1', rows, 0, calls, 10, seg_s, {})
-			self.assertEqual([0, 1], [e['sub_step'] for e in seg_s['tdd_events']])
+			self.assertEqual([0, 0], [e['sub_step'] for e in seg_s['tdd_events']])
 	# @used-by :mod:`unittest`
 	def test_03_evaluator_keeps_primary_sub_seq_zero_distinct_from_subagent_one(self) -> None:
 		from Df.Harness.Tdd.Evaluator import Evaluator
@@ -89,8 +100,9 @@ class TddSameStepOrderingTests(unittest.TestCase):
 			]
 			res = Evaluator(evs, require_final_full_green=False, project_root=repo).evaluate()
 			self.assertTrue(res['verified'], res['violations'])
+	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :mod:`unittest`
-	def test_04_subagent_cpos_ge_1_and_merged_receipt_ordering(self) -> None:
+	def test_04_subagent_distinct_rows_and_merged_receipt_ordering(self) -> None:
 		from Df.Harness.Platform.Antigravity.TurnScanner import TurnScanner
 		from Df.Harness.Tdd.Evaluator import Evaluator
 		from Df.Harness.lib.trace_effects import dfh_init_turn_accumulator
@@ -104,11 +116,12 @@ class TddSameStepOrderingTests(unittest.TestCase):
 			prod_f.write_text('pass\n', encoding='utf-8')
 			c_rows = [
 				{'step_index': 0, 'type': 'USER_INPUT', 'content': 'do task'},
-				{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'edit_file', 'args': {'Path': str(test_f)}}, {'name': 'run_command', 'args': {'CommandLine': f'python -m unittest -f {test_f}'}}]},
+				{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'edit_file', 'args': {'Path': str(test_f)}}]},
 				{'step_index': 2, 'type': 'GENERIC', 'content': f'Made 1 replacement in {test_f}.'},
-				{'step_index': 3, 'type': 'GENERIC', 'content': 'Command exited with code 1.\nFAIL: test_sub\nFAILED (failures=1)'},
-				{'step_index': 4, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'edit_file', 'args': {'Path': str(prod_f)}}]},
-				{'step_index': 5, 'type': 'GENERIC', 'content': f'Made 1 replacement in {prod_f}.'},
+				{'step_index': 3, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': f'python -m unittest -f {test_f}'}}]},
+				{'step_index': 4, 'type': 'GENERIC', 'content': 'Command exited with code 1.\nFAIL: test_sub\nFAILED (failures=1)'},
+				{'step_index': 5, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'edit_file', 'args': {'Path': str(prod_f)}}]},
+				{'step_index': 6, 'type': 'GENERIC', 'content': f'Made 1 replacement in {prod_f}.'},
 			]
 			sc = object.__new__(TurnScanner)
 			sc._TurnScanner__root_p, sc._TurnScanner__ops = (repo, {})

@@ -210,15 +210,16 @@ class TurnScanner:
 		c_outs = self.__collect_outputs(c_rows, c_pos)
 		for act_item in extract_issue_actions_from_outputs(c_outs):
 			seg['issue_actions'].append({**act_item, 'step': anchor_step, 'subagent_id': child_cid})
+		cur_sub = sub_ord[0] if None is not sub_ord else 0
 		for c_idx, c_call in enumerate(c_calls):
 			matched = [c_outs[c_idx]] if c_idx < len(c_outs) else c_outs
 			# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
-			cur_sub = sub_ord[0] if None is not sub_ord else c_idx
-			if None is not sub_ord:
-				sub_ord[0] += 1
+			# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 			cev = dfh_record_normalized_tool_effects(self.__root_p, anchor_step, c_call.get('name', ''), c_call.get('args', {}), '', seg, extra_violation={'subagent_id': child_cid}, cmd_outputs=matched, sub_step=cur_sub, shell_violations_fn=self.__ops.get('shell_violations_fn'))
 			if cev and cev.get('outcome', {}).get('background_task_id'):
 				sub_bg[cev['outcome']['background_task_id']] = cev
+		if None is not sub_ord and c_calls:
+			sub_ord[0] += 1
 	# @used-by :meth:`TurnScanner.__scan_segment_row()`
 	def __record_tool_calls(self, step_idx: int, calls: list[dict], outputs: list[str], seg: dict) -> None:
 		seg['tool_steps'].append(step_idx)
@@ -229,7 +230,8 @@ class TurnScanner:
 		for c_idx, call in enumerate(calls):
 			matched = [outputs[c_idx]] if c_idx < len(outputs) else outputs
 			# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
-			self.__record_one_tool_call(step_idx, call, matched, seg, sub_step=c_idx)
+			# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+			self.__record_one_tool_call(step_idx, call, matched, seg, sub_step=0)
 	# @used-by :meth:`TurnScanner.__finalize_segment()`
 	def __resolve_segment_completion(self, start: int, end, last: dict, seg: dict) -> tuple[bool, str | None]:
 		final, idle = self.__is_final_idle(start, last)
@@ -277,7 +279,8 @@ class TurnScanner:
 	def __scan_segment_row(self, segment: list, pos: int, row: dict, seg: dict, seg_models: list[str]) -> None:
 		step_idx = row.get('step_index')
 		ts_val = row.get('created_at')
-		if isinstance(step_idx, int) and isinstance(ts_val, str) and ts_val.strip():
+		# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+		if isinstance(step_idx, int) and isinstance(ts_val, str) and ts_val.strip() and row.get('type') not in ('EPHEMERAL_MESSAGE', 'GENERIC', 'SYSTEM_MESSAGE'):
 			seg['step_timestamps'][step_idx] = ts_val.strip()
 		if 'PLANNER_RESPONSE' == row.get('type') and isinstance(row.get('model'), str) and row['model'].strip():
 			seg_models.append(row['model'].strip())
