@@ -62,6 +62,7 @@ def _seed_issue_ev(proj: Path, number: int, *, parent_number: int | None=None, s
 # @used-by :meth:`ConvergenceSiblingAndNotPlannedTests.test_04_not_planned_ignores_open_approved_ledger_and_refuses_linked_index()`
 # @used-by :meth:`ConvergenceSiblingAndNotPlannedTests.test_05_open_sibling_cleaned_not_superseded_and_real_junction_repo_root_refused()`
 # @used-by :meth:`ConvergenceSiblingAndNotPlannedTests.test_06_r4_unlinked_parent_resolution_junction_root_and_linked_dot_git_refused()`
+# @used-by :meth:`ConvergenceSiblingAndNotPlannedTests.test_07_not_planned_checks_dirty_main_repo_via_repo_is_dirty()`
 def _seed_wt_pair(base: Path) -> tuple[Path, Path, Path, Path]:
 	proj = base / 'proj'
 	repo = proj / 'code'
@@ -267,5 +268,14 @@ class ConvergenceSiblingAndNotPlannedTests(unittest.TestCase):
 			self.assertEqual(f'https://github.com/{_REPO_SLUG}/issues/700', SiblingSupersessionSpecification.resolve_unlinked_parent_url(u702, [proj]))
 			self.assertTrue(NotPlannedArchiver.has_unclean_worktree({str(fake_repo)}))
 			self.assertTrue(NotPlannedArchiver.has_unclean_worktree({str(junc_proj)}))
+	# @used-by :mod:`unittest`
+	def test_07_not_planned_checks_dirty_main_repo_via_repo_is_dirty(self) -> None:
+		from Df.Harness.Arch.NotPlannedArchiver import NotPlannedArchiver
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			_, repo, _, _ = _seed_wt_pair(base)
+			self.assertFalse(NotPlannedArchiver.has_unclean_worktree({str(repo)}))
+			(repo / 'dirty.txt').write_text('x\n', encoding='utf-8')
+			self.assertTrue(NotPlannedArchiver.has_unclean_worktree({str(repo)}))
 if '__main__' == __name__:
 	unittest.main()

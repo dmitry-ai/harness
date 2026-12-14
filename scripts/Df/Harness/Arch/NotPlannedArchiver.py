@@ -197,6 +197,7 @@ class NotPlannedArchiver:
 	# @used-by :meth:`NotPlannedArchiver.__mutate_index()`
 	# @used-by :meth:`NotPlannedArchiver.check_close_preflight()`
 	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_06_r4_unlinked_parent_resolution_junction_root_and_linked_dot_git_refused()`
+	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_07_not_planned_checks_dirty_main_repo_via_repo_is_dirty()`
 	@staticmethod
 	def has_unclean_worktree(target_repos: set[str]) -> bool:
 		r = False
