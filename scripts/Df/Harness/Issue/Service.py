@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Core.lib.array.clean.main import df_clean_null
+# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
+from Df.Harness.Arch.NotPlannedArchiver import NotPlannedArchiver
 # 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
 from Df.Harness.Git.RepoGate import RepoGate
@@ -29,6 +31,7 @@ class Service:
 	__dump_fn = None
 	__verify_fn = None
 	# @used-by :func:`agent_tools.github_issue._service()`
+	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_03_not_planned_preflight_blocks_worktree_and_enforces_cap()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_acceptance_gate_and_batch_runner_close_and_subparsers()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_batch_runner_repo_auditor_and_transfer_runner()`
@@ -128,11 +131,11 @@ class Service:
 			# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 			ExecutionReceiptRepository.record_issue_action('close', repo, fetched, project_root=project_root, conversation_id=getattr(args, 'conversation', None) or self.__conversation_id)
 			removed = consume_unchanged_files(consumable) if args.consume_input else []
-			close_repo = code_repo if 'completed' == getattr(args, 'reason', 'completed') else self.workspace.find_local_code_repo(repo, project_root=project_root, source_files=consumable)
+			close_repo = code_repo if None is not code_repo else self.workspace.find_local_code_repo(repo, project_root=project_root, source_files=consumable, repo_root=getattr(args, 'repo_root', None))
 			pending = PendingPeerFinder(self.workspace, close_repo, repo=repo, project_root=project_root, source_files=consumable).find()
-			out: dict[str, Any] = {'ok': True, 'action': 'close', 'repo': repo, 'number': number, 'state': fetched.get('state'), 'state_reason': fetched.get('state_reason'), 'comment_id': comment_id, 'html_url': fetched.get('html_url'), 'verified': True, 'consumed_files': removed}
-			if pending:
-				out['similar_projects_pending'] = pending
+			out: dict[str, Any] = {'ok': True, 'action': 'close', 'repo': repo, 'number': number, 'state': fetched.get('state'), 'state_reason': fetched.get('state_reason'), 'comment_id': comment_id, 'html_url': fetched.get('html_url'), 'verified': True, 'consumed_files': removed, **({'similar_projects_pending': pending} if pending else {})}
+			# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
+			NotPlannedArchiver.apply_close_outcome(out, args, repo, number, fetched, close_repo, project_root)
 			self.__dump(out)
 			r = 0
 		return r
@@ -192,7 +195,8 @@ class Service:
 	# @used-by :meth:`Service.cmd_close()`
 	def __verify_close_prereqs(self, args: argparse.Namespace, repo: str, number: int, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, project_root: str | Path | None) -> tuple[str | None, Path | None, int | None]:
 		comment_body, err_rc = CloseCommentValidator(self, args, repo, number, consumable, target_locale, container_text, project_root).validate()
-		code_repo, commit_err, err_stage = self.__check_close_commit_readiness(args, repo, number, consumable, project_root) if None is err_rc and 'completed' == getattr(args, 'reason', 'completed') else (None, None, 'pre_flight_commit_check')
+		# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
+		code_repo, commit_err, err_stage = (None, None, 'pre_flight_commit_check') if None is not err_rc else (self.__check_close_commit_readiness(args, repo, number, consumable, project_root) if 'completed' == getattr(args, 'reason', 'completed') else NotPlannedArchiver.check_close_preflight(self.workspace, args, repo, number, consumable, project_root))
 		if None is err_rc and commit_err:
 			self.__dump({'ok': False, 'action': 'close', 'stage': err_stage, 'repo': repo, 'number': number, 'error': commit_err})
 			err_rc = 2
@@ -244,6 +248,7 @@ class Service:
 			self.verify_and_persist_parent_issue(consumable, repo, active_parent, self_number=number, project_root=project_root, require_design_ready=True)
 		self.__api(f'repos/{repo}/issues/{number}', method='PATCH', payload=payload)
 		return number
+	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_03_not_planned_preflight_blocks_worktree_and_enforces_cap()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	# @used-by :mod:`agent_tools.issues.service`
 	@classmethod
@@ -259,6 +264,7 @@ class Service:
 		return RepoAuditor(self.__api, self.linter, args).audit()
 	# @used-by :func:`agent_tools.github_issue.cmd_close()`
 	# @used-by :meth:`test_addon_observability.AddonObservabilityTests.test_close_blocks_antigravity_addons_when_companion_unhealthy()`
+	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_03_not_planned_preflight_blocks_worktree_and_enforces_cap()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	# @used-by :meth:`test_issue_decomposition.IssueDecompositionTests.test_service_cmd_close_routes_through_module_gh_api_and_checks_readback()`
 	# @used-by :meth:`test_polyglot_land.PolyglotLandTests.test_close_blocks_on_unhealthy_repo_health_command()`

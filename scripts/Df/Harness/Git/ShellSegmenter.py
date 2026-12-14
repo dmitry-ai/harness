@@ -62,7 +62,6 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.__declarative_sentences()`
 	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.__split_paragraph_sentences()`
 	# @used-by :meth:`Df.Harness.Arch.Catalog.Catalog.__candidate_pattern_keys()`
-	# @used-by :meth:`Df.Harness.Arch.ConvergenceMetricsEvaluator.ConvergenceMetricsEvaluator.__artifact_hash_and_text()`
 	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.__sanitize_entry()`
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__dotted_candidates()`
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__is_dotted_python_target()`

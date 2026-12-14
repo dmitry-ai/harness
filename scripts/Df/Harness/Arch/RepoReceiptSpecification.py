@@ -181,6 +181,7 @@ class RepoReceiptSpecification:
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__unified_design_supersedes()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.module_scope()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__select_default_or_slug()`
+	# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.supersedes()`
 	# @used-by :meth:`RepoReceiptSpecification.__matches_entry()`
 	@staticmethod
 	def issue_slug(issue_url: Any) -> str | None:

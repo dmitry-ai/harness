@@ -290,6 +290,7 @@ class ProjectPaths:
 	# @used-by :func:`test_df_harness_s11_wave2a_workflow._seed_project()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.ManifestPrimaryVerifier.ManifestPrimaryVerifier.__load_state()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.ManifestPrimaryVerifier.ManifestPrimaryVerifier.verify()`
+	# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.__evidence_candidates()`
 	# @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.__load_raw()`
 	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__write_run()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__evidence_dirs()`
@@ -633,6 +634,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_conflict_reservation_adopt`
 	# @used-by :mod:`test_context_and_storage_determinism`
 	# @used-by :mod:`test_contract_invariants`
+	# @used-by :mod:`test_convergence_sibling_supersession_and_not_planned`
 	# @used-by :mod:`test_convergence_unlimited_rounds`
 	# @used-by :mod:`test_core_and_harness_codecs`
 	# @used-by :mod:`test_cross_gate_readonly_and_lite_regressions`

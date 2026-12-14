@@ -183,6 +183,8 @@ class Linter:
 					out.append({'code': 'REGRESSION_IDIOM_BYPASS_FORBIDDEN', 'message': 'ARCH-1 / RegressionGenealogySpecification: Module or sibling cluster has repeat defect regressions; idiom_exception alone is forbidden — declare a canonical Software Design Pattern and pass arch-auditor.'})
 	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_issue_parent_num()`
 	# @used-by :func:`agent_tools.github_issue.extract_parent_issue_number()`
+	# @used-by :meth:`Df.Harness.Arch.NotPlannedArchiver.NotPlannedArchiver.__resolve_parent_key()`
+	# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.resolve_unlinked_parent_url()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__load_evidence_state_parent()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__extract_parent()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__build_issue_record()`

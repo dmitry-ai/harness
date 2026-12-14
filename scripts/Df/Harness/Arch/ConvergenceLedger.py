@@ -86,11 +86,14 @@ class ConvergenceLedger:
 			entry.update({'state': decision['state'], 'remediation': decision, 'rotation_pending': False})
 	# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 	# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
+	# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
 	# @used-by :meth:`ConvergenceLedger.check_prepare_allowed()`
 	@staticmethod
-	def __evaluate_entry_prepare(entry: Any) -> dict[str, Any]:
+	def __evaluate_entry_prepare(entry: Any, *, artifact_hash: str | None=None) -> dict[str, Any]:
 		if not isinstance(entry, Mapping):
 			r: dict[str, Any] = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.OPEN, 'unblock': None}
+		elif None is not artifact_hash and artifact_hash in (entry.get('seen_artifact_hashes') or ()):
+			r = {'allowed': False, 'reason': 'Identical rejected artifact hash already failed arch-auditor (ping-pong resubmission blocked); modify code or spec, decompose into bounded child tasks, or delegate remediation to a self subagent before re-running arch-prepare (never exit via --blocked-report).', 'state': ConvergenceLedger.CONVERGING, 'unblock': None}
 		elif entry.get('state') in ConvergenceLedger.__LEGACY_RETIRED_STATES:
 			r = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.CONVERGING, 'unblock': None}
 		else:
@@ -126,6 +129,7 @@ class ConvergenceLedger:
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
+	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_01_anti_ping_pong_hash_block_and_dead_post_adr_bonus_removed()`
 	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_01_rounds_1_to_5_and_normative_disagreement_stay_converging()`
 	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_02_legacy_retired_lock_states_unblocked_while_single_flight_enforced()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
@@ -161,7 +165,7 @@ class ConvergenceLedger:
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_04_design_split_and_compaction_guard()`
 	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_02_legacy_retired_lock_states_unblocked_while_single_flight_enforced()`
 	@staticmethod
-	def check_prepare_allowed(index: Mapping[str, Any], *, issue_url: str | None, kind: str, parent_id: str | None=None, target_repo: str | None=None, repo: Path | None=None, participant_count: int=0, cached_approval: bool=False, compaction_count: int=0) -> dict[str, Any]:
+	def check_prepare_allowed(index: Mapping[str, Any], *, issue_url: str | None, kind: str, parent_id: str | None=None, target_repo: str | None=None, repo: Path | None=None, participant_count: int=0, cached_approval: bool=False, compaction_count: int=0, artifact_hash: str | None=None) -> dict[str, Any]:
 		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 		if cached_approval:
 			r: dict[str, Any] = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.OPEN, 'unblock': 'cached_approval'}
@@ -169,7 +173,8 @@ class ConvergenceLedger:
 			key = ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)
 			ledgers = index.get('convergence_ledgers') or {}
 			entry = ledgers.get(key) if isinstance(ledgers, Mapping) else None
-			r = ConvergenceLedger.__evaluate_entry_prepare(entry)
+			# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
+			r = ConvergenceLedger.__evaluate_entry_prepare(entry, artifact_hash=artifact_hash)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.register_package_index()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates()`
@@ -226,7 +231,9 @@ class ConvergenceLedger:
 			if precedent_key not in keys:
 				keys.append(precedent_key)
 			eff_r = int(entry.get('effective_rounds') or 0)
-			entry.update({'state': ConvergenceLedger.CONVERGING, 'remediation': None, 'rotation_pending': False, 'adr_escalated': True, 'repeat_streak': 0, 'post_adr_precedent_keys': keys, 'post_adr_bonus_rounds': int(entry.get('post_adr_bonus_rounds') or 0) + 1, 'max_rounds': max(int(entry.get('max_rounds') or ConvergenceLedger.MAX_ROUNDS), eff_r + 1)})
+			# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
+			entry.pop('post_adr_bonus_rounds', None)
+			entry.update({'state': ConvergenceLedger.CONVERGING, 'remediation': None, 'rotation_pending': False, 'adr_escalated': True, 'repeat_streak': 0, 'post_adr_precedent_keys': keys, 'max_rounds': max(int(entry.get('max_rounds') or ConvergenceLedger.MAX_ROUNDS), eff_r + 1)})
 			r = dict(entry)
 		else:
 			r = {}

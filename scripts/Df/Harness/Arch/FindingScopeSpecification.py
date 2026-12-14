@@ -371,6 +371,7 @@ class FindingScopeSpecification:
 	# @used-by :meth:`FindingScopeSpecification.__is_strictly_owned()`
 	# @used-by :meth:`FindingScopeSpecification.__same_code_diff_round()`
 	# @used-by :meth:`FindingScopeSpecification.__same_round()`
+	# @used-by :meth:`FindingScopeSpecification.is_superseded_by_approval()`
 	@staticmethod
 	def finding_owner(finding: Mapping[str, Any], owners: Mapping[str, Any]) -> str:
 		return FindingScopeSpecification.__norm(finding.get('parent_id') or owners.get(str(finding.get('review_id') or '')))
@@ -389,9 +390,13 @@ class FindingScopeSpecification:
 		same_scope = FindingScopeSpecification.__same_repo_scope(finding, pkg)
 		has_covered = any((FindingScopeSpecification.__norm_rel(rel) for rel in covered_rels))
 		repo_root = pkg.get('target_repo') or finding.get('target_repo')
-		by_module = 'code_diff' == kind and same_kind and same_scope and same_issue and FindingScopeSpecification.__is_module_target(finding.get('target')) and FindingScopeSpecification.__target_modules_covered(finding.get('target'), covered_rels, repo_root=repo_root)
+		target_cov = FindingScopeSpecification.__is_module_target(finding.get('target')) and FindingScopeSpecification.__target_modules_covered(finding.get('target'), covered_rels, repo_root=repo_root)
+		by_module = 'code_diff' == kind and same_kind and same_scope and same_issue and target_cov
 		by_issue = bool(issue) and same_issue and same_kind and ('code_diff' != kind or (has_covered and same_scope and (not FindingScopeSpecification.__is_module_target(finding.get('target')))))
-		return finding.get('subject_sha256') == pkg.get('subject_sha256') or by_module or by_issue or FindingScopeSpecification.__same_round(finding, pkg, parent_id, owners) or FindingScopeSpecification.__same_code_diff_round(finding, pkg, parent_id, owners, covered_rels) or FindingScopeSpecification.__unified_design_supersedes(finding, pkg, covered_rels, roots)
+		# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
+		from Df.Harness.Arch.SiblingSupersessionSpecification import SiblingSupersessionSpecification
+		by_sibling = SiblingSupersessionSpecification.supersedes(finding, pkg, parent_id, finding_owner=FindingScopeSpecification.finding_owner(finding, owners), target_covered=target_cov, roots=roots)
+		return finding.get('subject_sha256') == pkg.get('subject_sha256') or by_module or by_issue or by_sibling or FindingScopeSpecification.__same_round(finding, pkg, parent_id, owners) or FindingScopeSpecification.__same_code_diff_round(finding, pkg, parent_id, owners, covered_rels) or FindingScopeSpecification.__unified_design_supersedes(finding, pkg, covered_rels, roots)
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__update_rejected_state()`
 	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_02_design_finding_isolation_across_null_repo_and_disjoint_worktrees()`

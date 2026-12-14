@@ -136,9 +136,11 @@ class ReviewPackageStateTests(unittest.TestCase):
 			self.assertEqual(created_1, idx_after['packages'][p1['package_sha256']]['created_at'])
 			self.assertEqual(disp_1, idx_after['packages'][p1['package_sha256']]['dispatched_at'])
 			rec_nc = _record_verdict(proj, p1, CONV_A, result='needs_changes', fid='F-REC')
-			p1_rec = ReviewStore.prepare_package(proj, CONV_A, kind='design', spec_text=SPEC_TEXT, issue_url=ISSUE_A)
-			self.assertEqual(ReviewPackageState.RECORDED, p1_rec['package_state'])
+			# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
+			with self.assertRaisesRegex(ValueError, 'ping-pong'):
+				ReviewStore.prepare_package(proj, CONV_A, kind='design', spec_text=SPEC_TEXT, issue_url=ISSUE_A)
 			idx_rec = json.loads(idx_f.read_text(encoding='utf-8'))
+			self.assertEqual(ReviewPackageState.RECORDED, idx_rec['packages'][p1['package_sha256']]['state'])
 			self.assertEqual(rec_nc['review_id'], idx_rec['packages'][p1['package_sha256']]['review_id'])
 			p_mod = ReviewStore.prepare_package(proj, CONV_A, kind='code_diff', spec_text=SPEC_TEXT, repo=proj, files=['src/mod.py'], issue_url=ISSUE_B)
 			idx_m = json.loads(idx_f.read_text(encoding='utf-8'))

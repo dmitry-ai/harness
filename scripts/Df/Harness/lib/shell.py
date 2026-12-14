@@ -38,6 +38,8 @@ def dfh_normalize_commit_message(message: str | None) -> str:
 # @used-by :func:`Df.Harness.lib.issue_turn.dfh_merge_turn_issue_item()`
 # @used-by :func:`Df.Harness.lib.problem_issue_urls.dfh_parse_github_issue_url()`
 # @used-by :func:`agent_tools.shell_audit.parse_issue_url()`
+# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.__load_unlinked_issue()`
+# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.resolve_unlinked_parent_url()`
 # @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.validate_problem_mode()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__issue_state_and_parent()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__match_local_request_issue()`
