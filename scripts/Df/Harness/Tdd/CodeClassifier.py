@@ -144,6 +144,20 @@ class CodeClassifier:
 		if None is r:
 			r = start_dir.parent if start_dir.name.lower() in CodeClassifier.SCOPE_SUBDIR_SEGMENTS and start_dir.parent != start_dir else start_dir
 		return r
+	# 2026-12-16 "Resolve deleted worktree files via unique surviving ancestor in CodeClassifier": https://github.com/dmitry-ai/harness/issues/757
+	# @used-by :meth:`CodeClassifier.__resolve_deleted_worktree_scope()`
+	@staticmethod
+	def __match_deleted_repo(uniq: list[Path], rel: str) -> Path | None:
+		r = next((cr for cr in uniq if (cr / rel).exists()), uniq[0] if 1 == len(uniq) else None)
+		if None is r and uniq:
+			cur = Path(rel).parent
+			while '.' != cur.as_posix():
+				hits = [cr for cr in uniq if (cr / cur).is_dir()]
+				if 1 == len(hits):
+					r = hits[0]
+					break
+				cur = cur.parent
+		return r
 	# @used-by :meth:`CodeClassifier.__resolve_code_scope_uncached()`
 	@staticmethod
 	def __resolve_deleted_worktree_scope(p: Path) -> Path | None:
@@ -153,7 +167,7 @@ class CodeClassifier:
 				proj_root = Path(*parts[:idx]).resolve()
 				rel = Path(*parts[idx + 4:]).as_posix()
 				uniq = CodeClassifier.__deleted_worktree_repos(proj_root)
-				r = next((cr for cr in uniq if (cr / rel).exists()), uniq[0] if 1 == len(uniq) else None)
+				r = CodeClassifier.__match_deleted_repo(uniq, rel)
 				break
 		return r
 	# @used-by :func:`agent_tools.tdd.classifier.count_repo_test_files()`
@@ -251,6 +265,7 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.canonical_scope_path()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.resolve_command_scope_key()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.classify_write()`
+	# @used-by :meth:`test_deleted_worktree_ancestor_scope.DeletedWorktreeAncestorScopeTests.test_deleted_worktree_file_resolves_to_unique_owning_repo_via_ancestor()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_diff_contract_executability_and_coverage_end_to_end()`
 	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_04_code_classifier_scoped_scope_cache_deduplicates_deleted_worktree_resolution()`
 	@staticmethod
@@ -267,6 +282,7 @@ class CodeClassifier:
 		return r
 	# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_extract_tdd_events()`
+	# @used-by :meth:`test_deleted_worktree_ancestor_scope.DeletedWorktreeAncestorScopeTests.test_deleted_worktree_file_resolves_to_unique_owning_repo_via_ancestor()`
 	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_04_code_classifier_scoped_scope_cache_deduplicates_deleted_worktree_resolution()`
 	@classmethod
 	@contextmanager
