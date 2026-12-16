@@ -100,6 +100,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Git.CommitArgsParser.CommitArgsParser.__consume_msg_or_file()`
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.__commit_sha_and_day()`
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.__read_tag_refs()`
+	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.__branch_touched()`
 	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.__porcelain_paths()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.main_repo()`
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__plan()`
