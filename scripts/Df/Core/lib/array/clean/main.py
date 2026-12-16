@@ -39,7 +39,6 @@ def df_clean_keys(a: dict[Any, Any], *remove: Any) -> dict[Any, Any]:
 # @used-by :func:`agent_tools.diagnostics.problem()`
 # @used-by :func:`agent_tools.meta.blocks._build_journal_trace()`
 # @used-by :func:`agent_tools.meta.blocks._build_turn_trace()`
-# @used-by :meth:`Df.Harness.Issue.Service.Service.__execute_edit()`
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_journal_trace()`
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_turn_trace()`
 # @used-by :meth:`Df.Harness.Project.Diagnostics.Diagnostics.__init__()`

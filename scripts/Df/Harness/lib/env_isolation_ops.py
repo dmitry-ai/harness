@@ -241,6 +241,9 @@ def dfh_audit_worktree_land_gate_contracts(scripts_dir: Path, tests_dir: Path, *
 # @used-by :meth:`test_env_isolation_and_worktree_gate_contracts.EnvIsolationAndWorktreeGateContractsTests.test_harness_metadata_tests_pass_host_env_isolation_contract_and_negative_detection()`
 # @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_create_and_consume_input_with_readback_verification()`
 # @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_create_prepends_tab_indented_json_metadata_header_and_supports_opt_out()`
+# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_01_cli_and_service_support_edit_labels()`
+# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_03_edit_labels_readback_mismatch_fails()`
+# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_04_handles_string_label_entries_on_readback()`
 def dfh_isolated_host_env(**overrides: str) -> dict[str, str]:
 	r = {k: '' for k in HOST_PROFILE_ENV_VARS}
 	r.update(overrides)

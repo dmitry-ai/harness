@@ -29,7 +29,6 @@ class ShellSegmenter:
 	# @used-by :func:`Df.Harness.lib.hook_budget_ops.dfh_parse_importtime()`
 	# @used-by :func:`Df.Harness.lib.hook_runtime_ops.dfh_scan_doc4_sentence_issues()`
 	# @used-by :func:`Df.Harness.lib.hook_subagent_ops._process_row_message()`
-	# @used-by :func:`Df.Harness.lib.issue.dfh_build_create_payload()`
 	# @used-by :func:`Df.Harness.lib.issue.dfh_is_excluded_meta_rel()`
 	# @used-by :func:`Df.Harness.lib.path_template.dfh_glob_parent_stat()`
 	# @used-by :func:`Df.Harness.lib.path_template.dfh_normalize_path_str()`

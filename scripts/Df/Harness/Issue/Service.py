@@ -2,7 +2,6 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
-from Df.Core.lib.array.clean.main import df_clean_null
 # 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
 from Df.Harness.Arch.NotPlannedArchiver import NotPlannedArchiver
 # 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
@@ -21,7 +20,7 @@ from Df.Harness.Issue.RepoAuditor import RepoAuditor
 from Df.Harness.Issue.RepoTransferRunner import RepoTransferRunner
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
-from Df.Harness.lib.issue import dfh_build_create_payload, dfh_gh_api_call, dfh_resolve_title
+from Df.Harness.lib.issue import dfh_build_create_payload, dfh_build_edit_payload, dfh_extract_issue_fields, dfh_gh_api_call, dfh_labels_match, dfh_parse_csv_args, dfh_resolve_title
 from agent_tools.cli_common import consume_unchanged_files, dump_json
 import argparse
 import json
@@ -40,6 +39,10 @@ class Service:
 	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_02_create_blocks_active_not_planned_slot_overlap_and_admits_root_problem_or_closed_parent()`
 	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_05_r1_f1_f2_f5_github_issues_closed_parent_fence_and_linked_refusal()`
 	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_07_r2_f6_f2_no_local_clone_and_consumable_backed_parent_without_project_root()`
+	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_01_cli_and_service_support_edit_labels()`
+	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_02_requires_at_least_one_edit_field()`
+	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_03_edit_labels_readback_mismatch_fails()`
+	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_04_handles_string_label_entries_on_readback()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03a_triage_locks_issue_first_seeding_child_and_inheritance_while_preserving_fetch()`
@@ -60,8 +63,7 @@ class Service:
 	def __build_mutation_success_payload(self, action: str, repo: str, id_key: str, ident: Any, kind: str, fetched: dict[str, Any], remote_body: str, removed: list[str], parent_number: int | None, extra_out: Any) -> dict[str, Any]:
 		out: dict[str, Any] = {'ok': True, 'action': action, 'repo': repo, id_key: ident, 'html_url': fetched.get('html_url'), 'verified': True, 'body_chars': len(remote_body), 'consumed_files': removed}
 		if 'issue' == kind:
-			if fetched.get('state'):
-				out['state'] = fetched.get('state')
+			out.update(dfh_extract_issue_fields(fetched))
 			eff_parent = parent_number if None is not parent_number else self.linter.extract_parent_number(remote_body, repo)
 			if None is not eff_parent and eff_parent != ident:
 				out.update(parent_number=int(eff_parent), parent_url=f'https://github.com/{repo}/issues/{int(eff_parent)}')
@@ -109,8 +111,9 @@ class Service:
 		state: dict[str, Any] = {'body': body, 'prepended': False}
 		no_meta = bool(getattr(args, 'no_metadata', False))
 		return self.run_verified_mutation(action='create', repo=repo, consumable=consumable, target_locale=target_locale, container_text=None, expected_title=title, expected_body=body, expected_body_fn=lambda _i: state['body'], write_fn=lambda: self.__write_created_issue(repo, payload, body, eff_parent, no_meta, consumable, project_root, state), read_fn=lambda num: self.__api(f'repos/{repo}/issues/{num}', method='GET'), kind='issue', id_key='number', consume_input=args.consume_input, project_root=project_root, parent_number=eff_parent, post_write_fn=lambda _i, fetched: self.__after_create(repo, eff_parent, state, fetched))
+	# 2026-12-16 "Add --label support to df_github_issue.py edit": https://github.com/dmitry-ai/harness/issues/762
 	# @used-by :meth:`Service.cmd_edit()`
-	def __execute_edit(self, args: argparse.Namespace, repo: str, number: int, title: str | None, body: str | None, parent_num: int | None, active_parent: int | None, eff_parent: int | None, consumable: list[tuple[Path, bytes]], target_locale: str, project_root: str | Path | None) -> int:
+	def __execute_edit(self, args: argparse.Namespace, repo: str, number: int, title: str | None, body: str | None, parent_num: int | None, active_parent: int | None, eff_parent: int | None, consumable: list[tuple[Path, bytes]], target_locale: str, project_root: str | Path | None, *, labels: list[str] | None=None) -> int:
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 		b_errs = self.__lint_remote_body_for_parent(repo, number, parent_num, target_locale, project_root=project_root) if None is not parent_num and None is body else []
 		if b_errs:
@@ -118,9 +121,9 @@ class Service:
 			r = 2
 		else:
 			container_text = self.workspace.load_saved_issue_container_text(consumable, repo, number, project_root=project_root)
-			payload = df_clean_null(dict((('title', title), ('body', body), ('state', args.state))))
+			payload = dfh_build_edit_payload(title, body, args.state, labels)
 			after = (lambda _i, fetched: {'sub_issue_linked': self.try_link_sub_issue(repo, active_parent, fetched.get('id'))}) if None is not active_parent else None
-			r = self.run_verified_mutation(action='edit', repo=repo, consumable=consumable, target_locale=target_locale, container_text=container_text, expected_title=title, expected_body=body, write_fn=lambda: self.__write_edited_issue(repo, number, active_parent, payload, consumable, project_root), read_fn=lambda num: self.__api(f'repos/{repo}/issues/{num}', method='GET'), kind='issue', id_key='number', consume_input=args.consume_input, project_root=project_root, parent_number=eff_parent, self_number=number, post_write_fn=after)
+			r = self.run_verified_mutation(action='edit', repo=repo, consumable=consumable, target_locale=target_locale, container_text=container_text, expected_title=title, expected_body=body, write_fn=lambda: self.__write_edited_issue(repo, number, active_parent, payload, consumable, project_root), read_fn=lambda num: self.__api(f'repos/{repo}/issues/{num}', method='GET'), kind='issue', id_key='number', consume_input=args.consume_input, project_root=project_root, parent_number=eff_parent, self_number=number, post_write_fn=after, expected_labels=labels if labels else None)
 		return r
 	# @used-by :meth:`Service.cmd_close()`
 	def __finalize_close(self, args: argparse.Namespace, repo: str, number: int, comment_id: int | None, code_repo: Path | None, consumable: list[tuple[Path, bytes]], project_root: str | Path | None) -> int:
@@ -165,22 +168,22 @@ class Service:
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Service.__verify_mutation_readback()`
-	def __mutation_readback_check(self, remote_title: str, remote_body: str, expected_title: str | None, eff_expected_body: str | None, target_locale: str, container_text: str | None, eff_struct: bool, parent_number: int | None, repo: str, eff_self: int | None, workspace_root: Path | None=None, *, lint_policy: dict[str, bool] | None=None) -> tuple[bool, list, list]:
+	def __mutation_readback_check(self, remote_title: str, remote_body: str, expected_title: str | None, eff_expected_body: str | None, target_locale: str, container_text: str | None, eff_struct: bool, parent_number: int | None, repo: str, eff_self: int | None, workspace_root: Path | None=None, *, lint_policy: dict[str, bool] | None=None, labels_ok: bool=True) -> tuple[bool, list, list]:
 		pt_errs = self.linter.lint(remote_title, is_title=True, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct) if None is not expected_title else []
 		pb_errs = self.linter.lint(remote_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=eff_self, workspace_root=workspace_root, **(lint_policy or {})) if None is not eff_expected_body else []
-		exact = (None is expected_title or self.linter.normalize_newlines(remote_title) == self.linter.normalize_newlines(expected_title)) and (None is eff_expected_body or self.linter.normalize_newlines(remote_body) == self.linter.normalize_newlines(eff_expected_body))
+		exact = labels_ok and (None is expected_title or self.linter.normalize_newlines(remote_title) == self.linter.normalize_newlines(expected_title)) and (None is eff_expected_body or self.linter.normalize_newlines(remote_body) == self.linter.normalize_newlines(eff_expected_body))
 		return (exact, pt_errs, pb_errs)
 	# @used-by :meth:`Service.cmd_edit()`
-	def __parse_edit_inputs(self, args: argparse.Namespace, repo: str, number: int, parent_num: int | None, consumable: list[tuple[Path, bytes]]) -> tuple[str | None, str | None]:
+	def __parse_edit_inputs(self, args: argparse.Namespace, repo: str, number: int, parent_num: int | None, consumable: list[tuple[Path, bytes]]) -> tuple[str | None, str | None, list[str]]:
 		if None is not parent_num and int(parent_num) == int(number):
 			raise ValueError(f'Issue #{number} cannot reference itself as --parent')
-		title, body = (dfh_resolve_title(args, consumable), None)
+		title, body, labels = (dfh_resolve_title(args, consumable), None, dfh_parse_csv_args(getattr(args, 'label', None)))
 		if args.body_file:
 			b_path, b_raw, body = self.linter.read_utf8_no_bom_file(args.body_file)
 			consumable.append((b_path, b_raw))
-		if None is title and None is body and (None is args.state) and (None is parent_num):
-			raise ValueError('At least one of --title/--title-file, --body-file, --state, or --parent must be provided')
-		return (title, body)
+		if None is title and None is body and (None is args.state) and (None is parent_num) and (not labels):
+			raise ValueError('At least one of --title/--title-file, --body-file, --state, --label, or --parent must be provided')
+		return (title, body, labels)
 	# @used-by :meth:`Service.cmd_close()`
 	def __post_close_comment(self, repo: str, number: int, comment_body: str, target_locale: str, container_text: str | None, consumable: list[tuple[Path, bytes]], project_root: str | Path | None) -> tuple[bool, int | None]:
 		created = self.__api(f'repos/{repo}/issues/{number}/comments', method='POST', payload={'body': comment_body})
@@ -207,11 +210,11 @@ class Service:
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Service.run_verified_mutation()`
-	def __verify_mutation_readback(self, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, eff_expected_body: str | None, kind: str, id_key: str, ident: Any, fetched: dict[str, Any], consume_input: bool, project_root: str | Path | None, parent_number: int | None, self_number: int | None, eff_struct: bool, post_write_fn, *, lint_policy: dict[str, bool] | None=None) -> int:
+	def __verify_mutation_readback(self, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, eff_expected_body: str | None, kind: str, id_key: str, ident: Any, fetched: dict[str, Any], consume_input: bool, project_root: str | Path | None, parent_number: int | None, self_number: int | None, eff_struct: bool, post_write_fn, *, lint_policy: dict[str, bool] | None=None, expected_labels: list[str] | None=None) -> int:
 		remote_title, remote_body = (fetched.get('title') or '', fetched.get('body') or '')
 		eff_self = self_number if None is not self_number else ident if 'issue' == kind and isinstance(ident, int) else None
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-		exact, pt_errs, pb_errs = self.__mutation_readback_check(remote_title, remote_body, expected_title, eff_expected_body, target_locale, container_text, eff_struct, parent_number, repo, eff_self, Path(project_root).resolve() if project_root else None, lint_policy=lint_policy)
+		exact, pt_errs, pb_errs = self.__mutation_readback_check(remote_title, remote_body, expected_title, eff_expected_body, target_locale, container_text, eff_struct, parent_number, repo, eff_self, Path(project_root).resolve() if project_root else None, lint_policy=lint_policy, labels_ok=dfh_labels_match(expected_labels, fetched))
 		if exact and (not pt_errs) and (not pb_errs):
 			extra = post_write_fn(ident, fetched) if None is not post_write_fn else None
 			self.workspace.persist_issue_evidence(consumable, repo, fetched, kind=kind, action=action, project_root=project_root, parent_number=parent_number, conversation_id=self.__conversation_id)
@@ -252,6 +255,9 @@ class Service:
 		self.__api(f'repos/{repo}/issues/{number}', method='PATCH', payload=payload)
 		return number
 	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_03_not_planned_preflight_blocks_worktree_and_enforces_cap()`
+	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_01_cli_and_service_support_edit_labels()`
+	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_03_edit_labels_readback_mismatch_fails()`
+	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_04_handles_string_label_entries_on_readback()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	# @used-by :mod:`agent_tools.issues.service`
 	@classmethod
@@ -323,20 +329,24 @@ class Service:
 		return r
 	# @used-by :func:`agent_tools.github_issue.cmd_edit()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
+	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_01_cli_and_service_support_edit_labels()`
+	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_02_requires_at_least_one_edit_field()`
+	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_03_edit_labels_readback_mismatch_fails()`
+	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_04_handles_string_label_entries_on_readback()`
 	def cmd_edit(self, args: argparse.Namespace) -> int:
 		repo, number, consumable = (self.linter.validate_repo(args.repo), args.issue, [])
 		target_locale, project_root = (getattr(args, 'target_locale', 'en-US') or 'en-US', getattr(args, 'project_root', None))
 		parent_num = self.linter.parse_parent_arg(getattr(args, 'parent', None), repo)
-		title, body = self.__parse_edit_inputs(args, repo, number, parent_num, consumable)
+		title, body, labels = self.__parse_edit_inputs(args, repo, number, parent_num, consumable)
 		body_parent = self.linter.extract_parent_number(body, repo) if None is not body else None
 		if None is not body_parent and int(body_parent) == int(number):
 			raise ValueError(f'Issue #{number} cannot reference itself as --parent')
 		active_parent = parent_num if None is not parent_num else body_parent
 		eff_parent = active_parent if None is not active_parent else self.workspace.saved_issue_parent_number(consumable, repo, number, project_root=project_root)
-		if None is title and None is body and (None is args.state) and (None is not parent_num):
+		if None is title and None is body and (None is args.state) and (None is not parent_num) and (not labels):
 			r = self.__edit_parent_only(repo, number, parent_num, target_locale, consumable, project_root)
 		else:
-			r = self.__execute_edit(args, repo, number, title, body, parent_num, active_parent, eff_parent, consumable, target_locale, project_root)
+			r = self.__execute_edit(args, repo, number, title, body, parent_num, active_parent, eff_parent, consumable, target_locale, project_root, labels=labels)
 		return r
 	# @used-by :func:`agent_tools.github_issue.cmd_fetch()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
@@ -356,7 +366,7 @@ class Service:
 	# @used-by :meth:`Service.cmd_comment()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
-	def run_verified_mutation(self, *, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, expected_body: str | None, write_fn, read_fn, kind: str, id_key: str, consume_input: bool, project_root: str | Path | None, parent_number: int | None=None, self_number: int | None=None, check_structure_policy: bool=True, post_write_fn=None, expected_body_fn=None) -> int:
+	def run_verified_mutation(self, *, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, expected_body: str | None, write_fn, read_fn, kind: str, id_key: str, consume_input: bool, project_root: str | Path | None, parent_number: int | None=None, self_number: int | None=None, check_structure_policy: bool=True, post_write_fn=None, expected_body_fn=None, expected_labels: list[str] | None=None) -> int:
 		eff_struct = check_structure_policy and ('comment' != kind)
 		# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 		# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
@@ -370,7 +380,7 @@ class Service:
 			r = 2
 		else:
 			ident = write_fn()
-			r = self.__verify_mutation_readback(action, repo, consumable, target_locale, container_text, expected_title, expected_body_fn(ident) if None is not expected_body_fn else expected_body, kind, id_key, ident, read_fn(ident), consume_input, project_root, parent_number, self_number, eff_struct, post_write_fn, lint_policy=lint_policy)
+			r = self.__verify_mutation_readback(action, repo, consumable, target_locale, container_text, expected_title, expected_body_fn(ident) if None is not expected_body_fn else expected_body, kind, id_key, ident, read_fn(ident), consume_input, project_root, parent_number, self_number, eff_struct, post_write_fn, lint_policy=lint_policy, expected_labels=expected_labels)
 		return r
 	# @used-by :meth:`Service.__after_create()`
 	# @used-by :meth:`Service.__edit_parent_only()`

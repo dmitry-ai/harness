@@ -53,17 +53,30 @@ def _extract_single_action(obj: dict[str, Any]) -> dict[str, Any] | None:
 # @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 def dfh_build_create_payload(args: argparse.Namespace, title: str, body: str) -> dict[str, Any]:
 	payload: dict[str, Any] = {'title': title, 'body': body}
-	if getattr(args, 'label', None):
-		labels = [lbl.strip() for item in args.label for lbl in item.split(',') if lbl.strip()]
-		if labels:
-			payload['labels'] = labels
-	if getattr(args, 'assignee', None):
-		assignees = [a.strip() for item in args.assignee for a in item.split(',') if a.strip()]
-		if assignees:
-			payload['assignees'] = assignees
+	labels = dfh_parse_csv_args(getattr(args, 'label', None))
+	if labels:
+		payload['labels'] = labels
+	assignees = dfh_parse_csv_args(getattr(args, 'assignee', None))
+	if assignees:
+		payload['assignees'] = assignees
 	if None is not getattr(args, 'milestone', None):
 		payload['milestone'] = args.milestone
 	return payload
+# 2026-12-16 "Add --label support to df_github_issue.py edit": https://github.com/dmitry-ai/harness/issues/762
+# @used-by :meth:`Df.Harness.Issue.Service.Service.__execute_edit()`
+def dfh_build_edit_payload(title: str | None, body: str | None, state: str | None, labels: list[str] | None) -> dict[str, Any]:
+	raw = (('title', title), ('body', body), ('state', state), ('labels', labels if labels else None))
+	return {k: v for k, v in raw if None is not v}
+# @used-by :func:`dfh_labels_match()`
+# @used-by :meth:`Df.Harness.Issue.Service.Service.__build_mutation_success_payload()`
+def dfh_extract_issue_fields(fetched: dict[str, Any]) -> dict[str, Any]:
+	out: dict[str, Any] = {}
+	if fetched.get('state'):
+		out['state'] = fetched.get('state')
+	lbl_names = [val for lbl in (fetched.get('labels') or ()) for val in (str((lbl.get('name') if isinstance(lbl, dict) else lbl) or '').strip(),) if val]
+	if lbl_names:
+		out['labels'] = lbl_names
+	return out
 # @used-by :func:`agent_tools.issues.comment_grounding.emit_grounding_failure()`
 # @used-by :meth:`Df.Harness.Issue.CloseCommentValidator.CloseCommentValidator.validate()`
 # @used-by :meth:`Df.Harness.Issue.CommentGrounder.CommentGrounder.check_preflight()`
@@ -145,6 +158,20 @@ def dfh_is_excluded_meta_rel(rel_posix: str, *, starts_with_fn=None) -> bool:
 	else:
 		r = any((part in _EXCLUDED_META_PARTS for part in low.split('/')[:-1]))
 	return r
+# @used-by :meth:`Df.Harness.Issue.Service.Service.__verify_mutation_readback()`
+def dfh_labels_match(expected: list[str] | None, fetched: dict[str, Any]) -> bool:
+	if None is expected:
+		r = True
+	else:
+		exp_set = {lbl.casefold() for lbl in expected if lbl}
+		got_set = {lbl.casefold() for lbl in dfh_extract_issue_fields(fetched).get('labels', ())}
+		r = exp_set == got_set
+	return r
+# @used-by :func:`dfh_build_create_payload()`
+# @used-by :meth:`Df.Harness.Issue.Service.Service.__parse_edit_inputs()`
+def dfh_parse_csv_args(raw: Any) -> list[str]:
+	items = [raw] if isinstance(raw, str) else (raw or ())
+	return list(dict.fromkeys([part.strip() for item in items for part in str(item).split(',') if part.strip()]))
 # @used-by :func:`agent_tools.issues.service_helpers.resolve_title()`
 # @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
 # @used-by :meth:`Df.Harness.Issue.Service.Service.__parse_edit_inputs()`
