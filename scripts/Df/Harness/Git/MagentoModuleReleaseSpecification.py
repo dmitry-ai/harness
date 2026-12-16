@@ -20,6 +20,7 @@ class MagentoModuleReleaseSpecification:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_repo_commits_and_files()`
 	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_01_discover_modules_finds_direct_and_vendor_composer_magento2_modules()`
 	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_02_evaluate_repo_rejects_unbumped_dirty_untagged_unpushed_and_draft_releases()`
+	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_07_gh_release_lookup_and_ls_remote_parser_coverage()`
 	def __init__(self, *, release_lookup_fn: Callable[[str, str], dict[str, Any] | None] | None=None, remote_tags_fn: Callable[[Path], dict[str, str]] | None=None) -> None:
 		self.__instance_release_lookup = release_lookup_fn
 		self.__remote_tags_fn = remote_tags_fn
@@ -252,6 +253,7 @@ class MagentoModuleReleaseSpecification:
 	# @used-by :meth:`MagentoModuleReleaseSpecification.evaluate_target()`
 	# @used-by :meth:`MagentoModuleReleaseSpecification.verify_release_error()`
 	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_02_evaluate_repo_rejects_unbumped_dirty_untagged_unpushed_and_draft_releases()`
+	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_07_gh_release_lookup_and_ls_remote_parser_coverage()`
 	def evaluate_repo(self, repo: Path, *, offline: bool=False) -> dict[str, Any]:
 		resolved, errors, warnings = (Path(repo).resolve(), [], [])
 		pkg_name, version, parsed = self.__validate_descriptor(resolved, errors)
@@ -296,7 +298,7 @@ class MagentoModuleReleaseSpecification:
 	@staticmethod
 	def is_programming_path(rel_path: str) -> bool:
 		return MagentoComposerLocator.is_programming_path(rel_path)
-	# @used-by unused
+	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_07_gh_release_lookup_and_ls_remote_parser_coverage()`
 	@staticmethod
 	def read_composer_manifest(repo: Path) -> dict[str, Any] | None:
 		return MagentoComposerLocator.read_manifest(repo)
