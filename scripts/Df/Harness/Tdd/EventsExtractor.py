@@ -272,6 +272,7 @@ class EventsExtractor:
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_02_evaluator_enters_rebase_conflict_on_compound_ps_rebase_exit_zero_and_clears_on_continue()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_03_compound_abort_clears_or_prevents_rebase_conflict_and_preserves_red_gate()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_04_readonly_rebase_inspection_and_unresolved_continue_keep_rebase_conflict()`
+	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_evaluator_full_green_after_php_vendor_bin_phpunit()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_02_receipt_adapter_preserves_subsecond_step_boundary_and_blocks_same_step_race()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_04_same_second_non_test_command_does_not_capture_test_receipt()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_06_f2_f3_f4_wrapper_opencode_subagent_race_and_same_second_tie_break()`
@@ -319,6 +320,7 @@ class EventsExtractor:
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_02_evaluator_enters_rebase_conflict_on_compound_ps_rebase_exit_zero_and_clears_on_continue()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_03_compound_abort_clears_or_prevents_rebase_conflict_and_preserves_red_gate()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_04_readonly_rebase_inspection_and_unresolved_continue_keep_rebase_conflict()`
+	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_evaluator_full_green_after_php_vendor_bin_phpunit()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_02_receipt_adapter_preserves_subsecond_step_boundary_and_blocks_same_step_race()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_04_same_second_non_test_command_does_not_capture_test_receipt()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_06_f2_f3_f4_wrapper_opencode_subagent_race_and_same_second_tie_break()`

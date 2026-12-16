@@ -882,6 +882,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_tdd_gate`
 	# @used-by :mod:`test_tdd_git_gate`
 	# @used-by :mod:`test_tdd_mechanical_exemption`
+	# @used-by :mod:`test_tdd_php_runner`
 	# @used-by :mod:`test_tdd_pre_tool_use_perf`
 	# @used-by :mod:`test_tdd_pre_tool_use`
 	# @used-by :mod:`test_tdd_receipts_and_command_consumers`

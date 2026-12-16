@@ -6,6 +6,7 @@ from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Command.ParsedInvocation import ParsedInvocation
 from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
+from Df.Harness.Tdd.PhpRunnerResolver import PhpRunnerResolver
 from agent_tools.shell_audit import normalize_host_path
 import ast
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
@@ -37,6 +38,8 @@ class CommandInspector:
 	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_with_skip_tests_is_not_classified_as_test()`
 	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_without_skip_tests_is_full_suite()`
 	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_non_executing_powershell_commands_mentioning_build_ps1_are_rejected()`
+	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_php_inline_or_non_runner_scripts_stay_unmatched()`
+	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_php_wrapper_phpunit_directory_is_full_suite()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_command_inspector_and_service_exempt_with_cpython_x_and_w_flags()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_command_inspector_classifies_worktree_land_variants()`
 	def __init__(self, cmd: str, *, scope_root: Path | None=None, unique_fn=None) -> None:
@@ -197,10 +200,11 @@ class CommandInspector:
 		elif exe in CommandInspector.__JS_RUNNERS or ('playwright' == exe and args and 'test' == args[0].lower()) or ('cypress' == exe and args and 'run' == args[0].lower()):
 			r = (not CommandInspector.__has_flag(args, ('-t', '--grep', '-g'))) and (not CommandInspector.__has_single_test(args))
 		return r
+	# 2026-12-16 "Support php vendor/bin/phpunit in CommandInspector and FailfastGate": https://github.com/dmitry-ai/harness/issues/755
 	# @used-by :meth:`CommandInspector.__classify_inv()`
 	@staticmethod
 	def __match_other_runner(inv: ParsedInvocation) -> bool | None:
-		exe, args, r = (CommandInspector.__norm_exe(inv.raw_executable), inv.args, None)
+		(exe, args), r = (PhpRunnerResolver.resolve(CommandInspector.__norm_exe(inv.raw_executable), inv.args, CommandInspector.__norm_exe, CommandInspector.__PHP_RUNNERS), None)
 		if exe in CommandInspector.__PHP_RUNNERS:
 			r = (not CommandInspector.__has_flag(args, ('--filter',))) and (not CommandInspector.__has_single_test(args))
 		elif 'dotnet' == exe and args and 'test' == args[0].lower():
@@ -328,6 +332,8 @@ class CommandInspector:
 	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_with_skip_tests_is_not_classified_as_test()`
 	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_without_skip_tests_is_full_suite()`
 	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_non_executing_powershell_commands_mentioning_build_ps1_are_rejected()`
+	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_php_inline_or_non_runner_scripts_stay_unmatched()`
+	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_php_wrapper_phpunit_directory_is_full_suite()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_command_inspector_and_service_exempt_with_cpython_x_and_w_flags()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_command_inspector_classifies_worktree_land_variants()`
 	def classify_test_command(self) -> dict:

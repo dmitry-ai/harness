@@ -6,6 +6,7 @@ from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Command.ParsedInvocation import ParsedInvocation
 from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Tdd.CommandInspector import CommandInspector
+from Df.Harness.Tdd.PhpRunnerResolver import PhpRunnerResolver
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 class FailfastGate:
@@ -106,10 +107,11 @@ class FailfastGate:
 					r = False
 					break
 		return r
+	# 2026-12-16 "Support php vendor/bin/phpunit in CommandInspector and FailfastGate": https://github.com/dmitry-ai/harness/issues/755
 	# @used-by :meth:`FailfastGate.__runner_anchor_and_check()`
 	@staticmethod
 	def __match_other_runner(inv: ParsedInvocation, exe: str) -> tuple[str, str, AnchorSpan] | None:
-		args, r = (inv.args, None)
+		(exe, args), r = (PhpRunnerResolver.resolve(exe, inv.args, FailfastGate.__norm_exe, FailfastGate.__PHP_RUNNERS), None)
 		if 'go' == exe and args and 'test' == args[0].lower():
 			r = ('go-test', '-failfast', FailfastGate.__anchor_token_span(inv, 'go', include_next='test'))
 		elif exe in FailfastGate.__PHP_RUNNERS:
@@ -132,6 +134,7 @@ class FailfastGate:
 			r = ('js-test', '--bail', FailfastGate.__anchor_token_span(inv, exe, include_next=args[0].lower()))
 		return r
 	# @used-by :meth:`FailfastGate.__anchor_token_span()`
+	# @used-by :meth:`FailfastGate.__match_other_runner()`
 	# @used-by :meth:`FailfastGate.__runner_anchor_and_check()`
 	# @used-by :meth:`FailfastGate.missing_timeout_guard()`
 	@staticmethod
@@ -179,6 +182,7 @@ class FailfastGate:
 		return f'python "{FailfastGate.__HARNESS_SCRIPT}" test-watchdog --timeout {FailfastGate.__DEFAULT_WATCHDOG_TIMEOUT} {cmd.strip()}'
 	# @used-by :func:`agent_tools.failfast_gate.evaluate_pre_tool_use_test_failfast()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_analyzers_and_checkers()`
+	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_failfast_gate_detects_missing_stop_on_failure_on_php_phpunit()`
 	def evaluate(self, name: str, args: dict) -> tuple[str | None, dict | None]:
 		r: tuple[str | None, dict | None] = (None, None)
 		if 'run_command' == name:
@@ -189,6 +193,7 @@ class FailfastGate:
 	# @used-by :func:`agent_tools.failfast_gate.missing_failfast_flag()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__collect_failfast_warnings()`
 	# @used-by :meth:`FailfastGate.__inject_missing_failfast()`
+	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_failfast_gate_detects_missing_stop_on_failure_on_php_phpunit()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 	@staticmethod
 	def missing_failfast_flag(seg: str) -> tuple[str, str, AnchorSpan] | None:
