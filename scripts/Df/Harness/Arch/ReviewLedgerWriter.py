@@ -109,7 +109,9 @@ class ReviewLedgerWriter:
 			cached.append(mod_key)
 			covered_rels.add(rel)
 		# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
-		index['open_findings'] = [f for f in index.get('open_findings') or () if not FindingScopeSpecification.is_superseded_by_approval(f, pkg, owner, covered_rels, {}, roots=(root,))]
+		# 2026-12-17 "Supersede resolved findings on approved verdicts and auto-collect code_diff files in arch-prepare": https://github.com/dmitry-ai/harness/issues/771
+		resolved_f = [f for f in verdict.get('findings') or () if isinstance(f, Mapping) and 'resolved' == f.get('status')]
+		index['open_findings'] = [f for f in index.get('open_findings') or () if not FindingScopeSpecification.is_superseded_by_approval(f, pkg, owner, covered_rels, {}, roots=(root,), resolved_findings=resolved_f)]
 		return sorted(cached)
 	# @used-by :meth:`ReviewLedgerWriter.persist_review_index()`
 	@staticmethod

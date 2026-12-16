@@ -32,6 +32,7 @@ _REVIEWER = 'cccccccc-3333-4333-8333-333333333333'
 def index_data(root: Path) -> dict:
 	return json.loads((root / '\ua616/data/arch-reviews/index.json').read_text(encoding='utf-8'))
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_clears_covered_module_findings_only_in_same_repo_scope()`
+# @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_clears_explicitly_resolved_findings_without_files_preserving_unrelated()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_clears_test_file_finding_while_preserving_unreviewed_prod_module()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_does_not_clear_foreign_response_finding_targeting_module()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_preserves_issue_response_and_other_issue_design()`
@@ -50,6 +51,7 @@ def index_data(root: Path) -> dict:
 def open_ids(root: Path) -> set[str]:
 	return {f['id'] for f in index_data(root)['open_findings']}
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_clears_covered_module_findings_only_in_same_repo_scope()`
+# @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_clears_explicitly_resolved_findings_without_files_preserving_unrelated()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_clears_test_file_finding_while_preserving_unreviewed_prod_module()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_does_not_clear_foreign_response_finding_targeting_module()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_preserves_issue_response_and_other_issue_design()`
@@ -455,5 +457,41 @@ class FindingSupersessionTests(unittest.TestCase):
 			(proj / 'src/a.py').write_text('class ModA:\n\tdef ok(self) -> int:\n\t\treturn 1\n', encoding='utf-8')
 			record(proj, CONV_A, kind='code_diff', text=SPEC + 'Fixed test isolation.\n', issue=issue_767, repo=proj, files=['src/a.py'])
 			self.assertEqual({'M-PROD'}, open_ids(proj))
+	# 2026-12-17 "Supersede resolved findings on approved verdicts and auto-collect code_diff files in arch-prepare": https://github.com/dmitry-ai/harness/issues/771
+	# @used-by :mod:`unittest`
+	def test_approved_code_diff_clears_explicitly_resolved_findings_without_files_preserving_unrelated(self) -> None:
+		from Df.Harness.Arch.ReviewStore import ReviewStore
+		issue_771 = 'https://github.com/dmitry-ai/harness/issues/771'
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			(proj / 'src').mkdir()
+			(proj / 'src/a.py').write_text('class ModA:\n\tpass\n', encoding='utf-8')
+			(proj / 'src/b.py').write_text('class ModB:\n\tpass\n', encoding='utf-8')
+			(proj / 'src/c.py').write_text('class ModC:\n\tpass\n', encoding='utf-8')
+			r1_items = [
+				{'id': 'F-1', 'violation_class': 'pattern_washing', 'severity': 'significant', 'target': 'src/a.py', 'symbol': 'ModA', 'description': 'Fix A.', 'status': 'open'},
+				{'id': 'F-2', 'violation_class': 'pattern_washing', 'severity': 'significant', 'target': 'src/b.py', 'symbol': 'ModB', 'description': 'Fix B.', 'status': 'open'},
+				{'id': 'F-UNRESOLVED', 'violation_class': 'pattern_washing', 'severity': 'significant', 'target': 'src/c.py', 'symbol': 'ModC', 'description': 'Still open.', 'status': 'open'},
+			]
+			record(proj, CONV_A, kind='code_diff', text=SPEC, issue=issue_771, repo=proj, findings=r1_items)
+			record(proj, CONV_B, 'F-FOREIGN', kind='code_diff', text=SPEC + 'Foreign.\n', issue=issue_771, target='src/a.py', repo=proj)
+			self.assertEqual({'F-1', 'F-2', 'F-UNRESOLVED', 'F-FOREIGN'}, open_ids(proj))
+			prep2 = ReviewStore.prepare_package(proj, CONV_A, kind='code_diff', spec_text=SPEC + 'Round 2.\n', repo=proj, files=None, issue_url=issue_771)
+			r2_verdict = {
+				'schema_version': 1,
+				'review_mode': 'falsifier',
+				'package': prep2['package'],
+				'package_sha256': prep2['package_sha256'],
+				'result': 'approved',
+				'summary': 'Round 2 resolved F-1 and F-2.',
+				'pattern_checks': [{'pattern': 'Strategy', 'category': 'Behavioral', 'participants_verified': True, 'overengineering_risk': 'low', 'outcome': 'grounded', 'evidence': 'Checked.'}],
+				'findings': [
+					{'id': 'F-1', 'violation_class': 'pattern_washing', 'severity': 'significant', 'target': 'src/a.py', 'symbol': 'ModA', 'description': 'Resolved A.', 'status': 'resolved'},
+					{'id': 'F-2', 'violation_class': 'pattern_washing', 'severity': 'significant', 'target': 'src/b.py', 'symbol': 'ModB', 'description': 'Resolved B.', 'status': 'resolved'},
+				],
+			}
+			raw2 = json.dumps(r2_verdict).encode('utf-8')
+			ReviewStore(proj, auth_fn=lambda *a, **kw: {'final_response_sha256': hashlib.sha256(raw2).hexdigest(), 'proof': 'ok'}).record_review(raw2, parent_id=CONV_A, reviewer_id=_REVIEWER)
+			self.assertEqual({'F-UNRESOLVED', 'F-FOREIGN'}, open_ids(proj))
 if '__main__' == __name__:
 	unittest.main()

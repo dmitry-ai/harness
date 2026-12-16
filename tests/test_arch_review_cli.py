@@ -31,6 +31,7 @@ def _init_text_workspace(proj: Path) -> None:
 	pp.text_project_json.write_text(json.dumps({'schema_version': 1, 'kind': 'client_text_workspace', 'project_root': str(pp.root), 'id': text_project_id(pp.root)}), encoding='utf-8')
 # 2026-11-26 "Add arch-auditor subagent role and content-addressed review CLI": https://github.com/dmitry-ai/harness/issues/361
 # @used-by :meth:`ArchReviewCliTests.test_antigravity_arch_record_review_works_on_bare_code_workspace_without_text_marker()`
+# @used-by :meth:`ArchReviewCliTests.test_arch_prepare_code_diff_auto_collects_changed_production_files_when_file_omitted()`
 # @used-by :meth:`ArchReviewCliTests.test_cli_prepare_input_record_needs_changes_and_check_text_roundtrip()`
 def _run_arch_cli(argv: list[str]) -> tuple[int, str]:
 	from agent_tools.cli_registry import add_registered_parsers, dispatch_registered
@@ -380,5 +381,28 @@ class ArchReviewCliTests(unittest.TestCase):
 		self.assertTrue(bool(validator.validate(bad_nc, pkg, package_rel=pkg_rel, package_sha256=pkg_sha)))
 		good_nc = _sample_verdict(pkg_rel, pkg_sha, result='needs_changes', outcome='pattern_washing', participants_ok=False, findings=[{'id': 'F-1', 'violation_class': 'pattern_washing', 'severity': 'significant', 'target': 'src/engine.py', 'description': 'Declared Strategy participant missing.', 'status': 'open'}])
 		self.assertEqual([], validator.validate(good_nc, pkg, package_rel=pkg_rel, package_sha256=pkg_sha))
+	# 2026-12-17 "Supersede resolved findings on approved verdicts and auto-collect code_diff files in arch-prepare": https://github.com/dmitry-ai/harness/issues/771
+	# @used-by :mod:`unittest`
+	def test_arch_prepare_code_diff_auto_collects_changed_production_files_when_file_omitted(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			proj, scratch = (base / 'proj', base / 'proj/\ua616/data/scratch')
+			scratch.mkdir(parents=True)
+			(proj / 'src').mkdir(parents=True)
+			(proj / 'tests').mkdir(parents=True)
+			(proj / 'src/engine.py').write_text('class Engine:\n\tdef run(self) -> int:\n\t\treturn 1\n', encoding='utf-8')
+			(proj / 'tests/test_engine.py').write_text('import unittest\nclass EngineTests(unittest.TestCase):\n\tpass\n', encoding='utf-8')
+			for args in (('init', '-b', 'main'), ('config', 'user.email', 't@example.com'), ('config', 'user.name', 'Test'), ('add', '.'), ('commit', '--no-verify', '-m', 'init')):
+				subprocess.run(['git', '--no-optional-locks', '-C', str(proj), *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
+			(proj / 'src/engine.py').write_text('class Engine:\n\tdef run(self) -> int:\n\t\treturn 2\n', encoding='utf-8')
+			(proj / 'src/new_mod.py').write_text('class NewMod:\n\tdef run(self) -> int:\n\t\treturn 3\n', encoding='utf-8')
+			(proj / 'tests/test_engine.py').write_text('import unittest\nclass EngineTests(unittest.TestCase):\n\tdef test_ok(self) -> None:\n\t\tpass\n', encoding='utf-8')
+			(proj / 'notes.md').write_text('# Notes\n', encoding='utf-8')
+			spec_f = scratch / 'spec.md'
+			spec_f.write_text('- **Pattern:** Strategy  \n- **Category:** Behavioral  \n- **Intent:** Run engine.  \n- **Participants:** `src/engine.py` (`Engine`), `src/new_mod.py` (`NewMod`)  \n- **Collaboration:** Engine delegates to NewMod.  \n- **Consequences:** Auto-collected modules.  \n', encoding='utf-8')
+			code_p, out_p = _run_arch_cli(['arch-prepare', str(proj), '--parent', _PARENT_ID, '--kind', 'code_diff', '--repo', str(proj), '--spec-file', str(spec_f), '--consume-input'])
+			self.assertEqual(0, code_p, out_p)
+			prep = json.loads(out_p)
+			self.assertEqual(['src/engine.py', 'src/new_mod.py'], sorted(prep.get('module_hashes', {})))
 if '__main__' == __name__:
 	unittest.main()

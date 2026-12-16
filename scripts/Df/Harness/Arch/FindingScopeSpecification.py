@@ -388,11 +388,12 @@ class FindingScopeSpecification:
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
+	# 2026-12-17 "Supersede resolved findings on approved verdicts and auto-collect code_diff files in arch-prepare": https://github.com/dmitry-ai/harness/issues/771
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__update_approved_state()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_case_insensitive_module_matching_and_basename_coverage()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_dotfile_entrypoints_and_dockerfile_match_code_classifier()`
 	@staticmethod
-	def is_superseded_by_approval(finding: Mapping[str, Any], pkg: Mapping[str, Any], parent_id: str | None, covered_rels: Collection[str], owners: Mapping[str, Any], *, roots: Sequence[Path] | None=None) -> bool:
+	def is_superseded_by_approval(finding: Mapping[str, Any], pkg: Mapping[str, Any], parent_id: str | None, covered_rels: Collection[str], owners: Mapping[str, Any], *, roots: Sequence[Path] | None=None, resolved_findings: Sequence[Mapping[str, Any]] | None=None) -> bool:
 		kind = pkg.get('subject_kind')
 		issue = FindingScopeSpecification.__norm(pkg.get('issue_url'))
 		same_issue = FindingScopeSpecification.__norm(finding.get('issue_url')) == issue
@@ -404,9 +405,11 @@ class FindingScopeSpecification:
 		by_module = 'code_diff' == kind and same_kind and same_scope and same_issue and target_cov
 		by_issue = bool(issue) and same_issue and same_kind and ('code_diff' != kind or (has_covered and same_scope and ((not FindingScopeSpecification.__is_module_target(finding.get('target'))) or FindingScopeSpecification.__is_test_target(finding.get('target')))))
 		# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
+		from Df.Harness.Arch.ResolvedFindingSpecification import ResolvedFindingSpecification
 		from Df.Harness.Arch.SiblingSupersessionSpecification import SiblingSupersessionSpecification
-		by_sibling = SiblingSupersessionSpecification.supersedes(finding, pkg, parent_id, finding_owner=FindingScopeSpecification.finding_owner(finding, owners), target_covered=target_cov, roots=roots)
-		return finding.get('subject_sha256') == pkg.get('subject_sha256') or by_module or by_issue or by_sibling or FindingScopeSpecification.__same_round(finding, pkg, parent_id, owners) or FindingScopeSpecification.__same_code_diff_round(finding, pkg, parent_id, owners, covered_rels) or FindingScopeSpecification.__unified_design_supersedes(finding, pkg, covered_rels, roots)
+		f_owner = FindingScopeSpecification.finding_owner(finding, owners)
+		by_sibling = SiblingSupersessionSpecification.supersedes(finding, pkg, parent_id, finding_owner=f_owner, target_covered=target_cov, roots=roots)
+		return finding.get('subject_sha256') == pkg.get('subject_sha256') or by_module or by_issue or by_sibling or (bool(resolved_findings) and same_kind and same_scope and same_issue and ResolvedFindingSpecification.matches(finding, resolved_findings, same_owner=bool(f_owner) and FindingScopeSpecification.__norm(parent_id) == f_owner, target_matches_fn=FindingScopeSpecification.target_matches)) or FindingScopeSpecification.__same_round(finding, pkg, parent_id, owners) or FindingScopeSpecification.__same_code_diff_round(finding, pkg, parent_id, owners, covered_rels) or FindingScopeSpecification.__unified_design_supersedes(finding, pkg, covered_rels, roots)
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__update_rejected_state()`
 	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_02_design_finding_isolation_across_null_repo_and_disjoint_worktrees()`
@@ -425,6 +428,7 @@ class FindingScopeSpecification:
 	# @used-by :meth:`FindingScopeSpecification.__is_rotation_remediating()`
 	# @used-by :meth:`FindingScopeSpecification.__target_matches_any()`
 	# @used-by :meth:`FindingScopeSpecification.applies_to_write()`
+	# @used-by :meth:`FindingScopeSpecification.is_superseded_by_approval()`
 	# @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_01_finding_scope_prefix_worktree_config_and_dotted_target_parsing()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_dotfile_entrypoints_and_dockerfile_match_code_classifier()`
 	@staticmethod

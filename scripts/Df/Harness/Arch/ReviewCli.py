@@ -5,14 +5,47 @@ from pathlib import Path
 import json
 # 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 import os
+import subprocess
 # 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
 from Df.Harness.Arch.FactualClaimVerifier import FactualClaimVerifier
 from Df.Harness.Arch.ReviewStore import ReviewStore
+from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 # 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 from agent_tools.cli_common import consume_scratch_input, load_operation_input, read_input_text
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class ReviewCli:
+	# 2026-12-17 "Supersede resolved findings on approved verdicts and auto-collect code_diff files in arch-prepare": https://github.com/dmitry-ai/harness/issues/771
+	# @used-by :meth:`ReviewCli.__changed_code_diff_files()`
+	@staticmethod
+	def __git_lines(repo_p: Path, *args: str) -> list[str]:
+		cp = subprocess.run(['git', '--no-optional-locks', '-C', str(repo_p), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+		return cp.stdout.splitlines() if 0 == cp.returncode else []
+	# 2026-12-17 "Supersede resolved findings on approved verdicts and auto-collect code_diff files in arch-prepare": https://github.com/dmitry-ai/harness/issues/771
+	# @used-by :meth:`ReviewCli.__changed_code_diff_files()`
+	@staticmethod
+	def __is_prod_candidate(repo_p: Path, norm: str) -> bool:
+		skip = CodeClassifier.SKIP_SCAN_DIRS | frozenset({'.agents'})
+		in_skip = any((part.lower() in skip for part in Path(norm).parts))
+		return bool(norm) and (not in_skip) and (repo_p / norm).is_file() and ('production' == CodeClassifier(norm).classify())
+	# 2026-12-17 "Supersede resolved findings on approved verdicts and auto-collect code_diff files in arch-prepare": https://github.com/dmitry-ai/harness/issues/771
+	# @used-by :meth:`ReviewCli.__exec_arch_prepare()`
+	@staticmethod
+	def __changed_code_diff_files(repo: Path | None, kind: str) -> list[str] | None:
+		r: list[str] | None = None
+		if 'code_diff' == kind and None is not repo:
+			repo_p = Path(repo).resolve()
+			if (repo_p / '.git').exists():
+				diff_h = ReviewCli.__git_lines(repo_p, 'diff', '--name-only', 'HEAD')
+				raw = diff_h if diff_h else ReviewCli.__git_lines(repo_p, 'diff', '--cached', '--name-only')
+				raw.extend(ReviewCli.__git_lines(repo_p, 'ls-files', '--others', '--exclude-standard'))
+				head_sha = ReviewCli.__git_lines(repo_p, 'rev-parse', '--verify', '--quiet', 'HEAD')
+				main_sha = ReviewCli.__git_lines(repo_p, 'rev-parse', '--verify', '--quiet', 'main')
+				if head_sha != main_sha and bool(main_sha):
+					raw.extend(ReviewCli.__git_lines(repo_p, 'diff', '--name-only', 'main...HEAD'))
+				picked = sorted({norm for item in raw if ReviewCli.__is_prod_candidate(repo_p, norm := item.strip().replace('\\', '/').lstrip('./'))})
+				r = picked if picked else None
+		return r
 	# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
 	# @used-by :meth:`ReviewCli.register()`
 	@staticmethod
@@ -38,7 +71,8 @@ class ReviewCli:
 		rem_entries = ReviewCli.__load_remediation_entries(rem_bytes, getattr(args, 'remediation', None))
 		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 		# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
-		res = ReviewStore.prepare_package(args.project, args.parent, kind=args.kind, response_text=resp_bytes.decode('utf-8') if None is not resp_bytes else None, spec_text=spec_bytes.decode('utf-8') if None is not spec_bytes else None, repo=args.repo, files=args.file or None, issue_url=args.issue, platform=getattr(args, 'platform', None), instance=getattr(args, 'instance', None), remediation_log=rem_entries or None)
+		# 2026-12-17 "Supersede resolved findings on approved verdicts and auto-collect code_diff files in arch-prepare": https://github.com/dmitry-ai/harness/issues/771
+		res = ReviewStore.prepare_package(args.project, args.parent, kind=args.kind, response_text=resp_bytes.decode('utf-8') if None is not resp_bytes else None, spec_text=spec_bytes.decode('utf-8') if None is not spec_bytes else None, repo=args.repo, files=args.file or ReviewCli.__changed_code_diff_files(args.repo, args.kind), issue_url=args.issue, platform=getattr(args, 'platform', None), instance=getattr(args, 'instance', None), remediation_log=rem_entries or None)
 		for path_arg, raw_b in ((args.response_file, resp_bytes), (args.spec_file, spec_bytes), (rem_path, rem_bytes)):
 			if None is not raw_b:
 				res = consume_scratch_input(args, path_arg, raw_b, res)
