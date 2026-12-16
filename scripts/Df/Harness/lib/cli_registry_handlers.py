@@ -48,6 +48,11 @@ def dfh_exec_land_release(args: Any) -> dict:
 def dfh_exec_land_status(args: Any) -> dict:
 	from agent_tools.landing_lease import lease_status
 	return lease_status(args.repo)
+# 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
+# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_06_cli_handler_and_formatter_contract()`
+def dfh_exec_magento_module_release_check(args: Any) -> dict:
+	from Df.Harness.Git.MagentoModuleReleaseSpecification import MagentoModuleReleaseSpecification
+	return MagentoModuleReleaseSpecification().evaluate_target(args.target, module_filters=args.module or (), offline=bool(args.offline))
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 def dfh_exec_perf_profile_tests(args: Any) -> dict:
 	from agent_tools.perf.suite_profiler import run_perf_profile_cli
@@ -146,6 +151,15 @@ def dfh_exec_xref_check(args: Any) -> dict:
 def dfh_exec_xref_sync(args: Any) -> dict:
 	from agent_tools.xref import run_xref_sync
 	return run_xref_sync(args.repo, lang=args.lang, apply=not bool(args.dry_run), files=args.file or None)
+# 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
+# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_06_cli_handler_and_formatter_contract()`
+def dfh_format_magento_module_release_check(res: dict, args: Any) -> str | None:
+	if 'json' == args.format:
+		r = None
+	else:
+		from Df.Harness.Git.MagentoModuleReleaseSpecification import MagentoModuleReleaseSpecification
+		r = MagentoModuleReleaseSpecification.format_text(res)
+	return r
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 def dfh_format_perf_profile_tests(res: dict, args: Any) -> str | None:
 	if 'json' == args.format:

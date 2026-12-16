@@ -29,6 +29,8 @@ class TurnAuditor:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_issue_build_write_event_parent_linked_urls_and_dense_range()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cross_wave.DfHarnessS11Wave2CCrossWaveTests.test_turn_auditor_preserves_auditor_module_close_verify_patch_hook()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_parity_and_scope_completeness()`
+	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_03_turn_auditor_and_issue_close_verifier_enforce_release_lifecycle()`
+	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_05_doc_only_turn_does_not_require_release()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_handles_plain_abs_and_backslash_paths()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_handles_workspace_relative_and_v2_prefixes()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_host_os_audit_does_not_trigger_arch_or_turn_auditor_while_real_repo_defects_still_do()`
@@ -127,6 +129,7 @@ class TurnAuditor:
 		return container_text
 	# @used-by :meth:`TurnAuditor.audit()`
 	def __check_repo_commits_and_files(self, code_repo: Path, rel_paths: list[str], required_issues: set[str]) -> set[str]:
+		from Df.Harness.Git.MagentoModuleReleaseSpecification import MagentoModuleReleaseSpecification
 		from agent_tools.python_integrity import verify_touched_python_files
 		from agent_tools.tdd.diff_executability import check_touched_mixed_commit_warning
 		committed_urls: set[str] = set()
@@ -143,6 +146,8 @@ class TurnAuditor:
 			mixed_warn = check_touched_mixed_commit_warning(code_repo, rel_paths, project_root=self.root)
 			if None is not mixed_warn:
 				self.warnings.append(str(mixed_warn['message']))
+			# 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
+			self.violations.extend(MagentoModuleReleaseSpecification().audit_turn_repo(code_repo, rel_paths))
 		return committed_urls
 	# @used-by :meth:`TurnAuditor.audit()`
 	def __check_turn_issue_evidence(self, repo_by_issue_url: dict[str, Path]) -> None:
@@ -279,6 +284,8 @@ class TurnAuditor:
 					self.violations.append(f'GitHub issue {issue_url} remains {eff_state}; close it via df_github_issue.py close after git push before answer-prepare')
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_turn_auditor_scope_completeness_and_turn_scope_resolver()`
+	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_03_turn_auditor_and_issue_close_verifier_enforce_release_lifecycle()`
+	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_05_doc_only_turn_does_not_require_release()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_handles_plain_abs_and_backslash_paths()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_handles_workspace_relative_and_v2_prefixes()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_host_os_audit_does_not_trigger_arch_or_turn_auditor_while_real_repo_defects_still_do()`

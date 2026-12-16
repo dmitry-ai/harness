@@ -18,6 +18,14 @@ class IssueCloseVerifier:
 			joined = ', '.join(dirty)
 			raise ValueError(f'EXEC-5 violation: uncommitted file(s) in {self.__gate.root} still reference {issue_url}: {joined}; commit and push before closing the issue')
 	# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
+	# 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
+	# @used-by :meth:`IssueCloseVerifier.verify()`
+	def __verify_magento_module_release(self, commit_sha: str | None) -> None:
+		from Df.Harness.Git.MagentoModuleReleaseSpecification import MagentoModuleReleaseSpecification
+		if commit_sha and MagentoModuleReleaseSpecification.is_magento_composer_module(self.__gate.root) and MagentoModuleReleaseSpecification.commit_touches_programming(self.__gate.root, commit_sha):
+			err = MagentoModuleReleaseSpecification().verify_release_error(self.__gate.root)
+			if None is not err:
+				raise ValueError(err)
 	# @used-by :meth:`IssueCloseVerifier.verify()`
 	def __verify_parent_children(self, repo: str, issue_url: str, commit_sha: str | None, children: list[dict], *, project_root: str | Path | None, visiting: set[int], cache) -> dict:
 		from agent_tools.repo_tag_gate import finalize_commit_close_check
@@ -50,4 +58,5 @@ class IssueCloseVerifier:
 			raise ValueError(f'EXEC-5 violation: no commit in {self.__gate.root} references {issue_url}; commit and push changes before closing the issue as completed')
 		else:
 			r = finalize_commit_close_check(self.__gate.root, commit_sha, issue_url, cache)
+		self.__verify_magento_module_release(r.get('commit_sha') or commit_sha)
 		return r

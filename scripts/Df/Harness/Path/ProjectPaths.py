@@ -518,6 +518,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_file_uri()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_relative_cross_repo()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.enclosing_github_repo()`
+	# @used-by :meth:`Df.Harness.Git.MagentoComposerLocator.MagentoComposerLocator.__scan_vendor_modules()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__expand_token()`
 	# @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__append_v2_code_roots()`
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__check_similar_groups()`
@@ -782,6 +783,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_lite_gate_enforcement_policy`
 	# @used-by :mod:`test_lite_override_store_and_cli`
 	# @used-by :mod:`test_liveness_tail_and_abandoned_turns`
+	# @used-by :mod:`test_magento_module_release_gate`
 	# @used-by :mod:`test_markdown_ratchet`
 	# @used-by :mod:`test_metadata_decomposition`
 	# @used-by :mod:`test_metadata_rules_contract`
