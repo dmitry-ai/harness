@@ -16,7 +16,7 @@ from Df.Harness.Issue.RepoLocator import V2_CODE_RELS
 from Df.Harness.Issue.ScopeCompletenessChecker import ScopeCompletenessChecker
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 from Df.Harness.Issue.TurnIssueDisclosureSpecification import TurnIssueDisclosureSpecification
-from Df.Harness.lib.issue_turn import dfh_extract_implemented_m_roots, dfh_filter_turn_state_items, dfh_load_issue_record, dfh_merge_turn_issue_item, dfh_verify_multi_subtask_counts
+from Df.Harness.lib.issue_turn import dfh_extract_implemented_m_roots, dfh_filter_turn_state_items, dfh_is_external_standalone_defects, dfh_load_issue_record, dfh_merge_turn_issue_item, dfh_verify_multi_subtask_counts
 from Df.Harness.lib.shell import ISSUE_LINKED_CODE_SUFFIXES, dfh_extract_comment_issue_urls, dfh_extract_issue_urls, dfh_parse_issue_url
 import json
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
@@ -25,6 +25,7 @@ class TurnAuditor:
 	__verify_fn = None
 	# @used-by :func:`agent_tools.issue_lifecycle._check_multi_subtask_decomposition()`
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
+	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_external_standalone_defects_exempt_only_outside_workspace()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_turn_auditor_scope_completeness_and_turn_scope_resolver()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_issue_build_write_event_parent_linked_urls_and_dense_range()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cross_wave.DfHarnessS11Wave2CCrossWaveTests.test_turn_auditor_preserves_auditor_module_close_verify_patch_hook()`
@@ -321,8 +322,10 @@ class TurnAuditor:
 	@classmethod
 	def bind_runtime_hooks(cls, *, verify_fn=None) -> None:
 		cls.__verify_fn = verify_fn
+	# 2026-12-16 "Exempt external closed standalone repairs from TurnAuditor multi-commit check": https://github.com/dmitry-ai/harness/issues/770
 	# @used-by :meth:`TurnAuditor.__getattr__()`
 	# @used-by :meth:`TurnAuditor.audit()`
+	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_external_standalone_defects_exempt_only_outside_workspace()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_turn_auditor_scope_completeness_and_turn_scope_resolver()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_issue_build_write_event_parent_linked_urls_and_dense_range()`
 	def check_multi_subtask_decomposition(self, committed_by_repo: dict[Path, set[str]], required_by_repo: dict[Path, set[str]]) -> None:
@@ -340,7 +343,7 @@ class TurnAuditor:
 					c_urls = self.__parent_linked_committed_urls(slug, sorted(required_by_repo.get(code_repo) or ()), committed_urls)
 					total_child_urls += len(c_urls)
 					per_repo.append((code_repo, slug, c_urls))
-				elif 2 <= len(committed_urls):
+				elif 2 <= len(committed_urls) and (not dfh_is_external_standalone_defects(self.root, self.workspace, self.workspace_code_repos, self.candidate_repos, self.turn_issues, self.resolve_parent_number, code_repo, slug, committed_urls, parent_nums)):
 					self.__flag_unparented_multi_commits(slug, committed_urls)
 				ScopeCompletenessChecker(self, slug).check(code_repo, parent_nums)
 			dfh_verify_multi_subtask_counts(impl_m_roots, per_repo, total_child_urls, self.violations)
@@ -349,6 +352,7 @@ class TurnAuditor:
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__candidate_turn_issues()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_issues()`
 	# @used-by :meth:`TurnAuditor.__collect_repos_and_issues()`
+	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_external_standalone_defects_exempt_only_outside_workspace()`
 	@staticmethod
 	def collect_turn_issues(turn: dict, turn_state: dict | None, *, has_competing_open_turns: bool=False) -> dict[str, dict]:
 		turn_issues: dict[str, dict] = {}
@@ -382,6 +386,7 @@ class TurnAuditor:
 	# @used-by :meth:`TurnAuditor.__flag_unparented_multi_commits()`
 	# @used-by :meth:`TurnAuditor.__getattr__()`
 	# @used-by :meth:`TurnAuditor.__parent_linked_committed_urls()`
+	# @used-by :meth:`TurnAuditor.check_multi_subtask_decomposition()`
 	def resolve_parent_number(self, slug: str, num: int, *, require_parent_evidence: bool=True) -> int | None:
 		pnum = self.turn_issues.get(f'https://github.com/{slug}/issues/{int(num)}', {}).get('parent_number')
 		if not isinstance(pnum, int) or isinstance(pnum, bool):

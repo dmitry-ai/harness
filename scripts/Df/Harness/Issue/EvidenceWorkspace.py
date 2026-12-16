@@ -136,6 +136,7 @@ class EvidenceWorkspace:
 		if isinstance(parent_num, int) and parent_num != issue_num:
 			entry.update(parent_number=parent_num, parent_url=f'https://github.com/{repo}/issues/{parent_num}')
 		gh_issues[issue_url] = entry
+	# @used-by :func:`Df.Harness.lib.issue_turn._is_closed_standalone_issue()`
 	# @used-by :func:`agent_tools.issue_lifecycle.evidence_issue_files()`
 	# @used-by :meth:`Df.Harness.Arch.DesignIssueScopeResolver.DesignIssueScopeResolver.__lookup_parent_num()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_evidence()`
@@ -164,6 +165,7 @@ class EvidenceWorkspace:
 		if hm.is_file() and hm not in ev_files:
 			ev_files.append(hm)
 		return ev_files
+	# @used-by :func:`Df.Harness.lib.issue_turn._is_closed_standalone_issue()`
 	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_resolve_issue_state()`
 	# @used-by :func:`agent_tools.issue_lifecycle.evidence_issue_state()`
 	# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.__flag_unclosed_parent()`

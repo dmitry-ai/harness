@@ -10,6 +10,8 @@ from .issues.parity import check_similar_project_parity, extract_implemented_m_r
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 _check_similar_project_parity = check_similar_project_parity
 _extract_implemented_m_roots_from_response = dfh_extract_implemented_m_roots
+# 2026-12-16 "Exempt external closed standalone repairs from TurnAuditor multi-commit check": https://github.com/dmitry-ai/harness/issues/770
+# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_external_standalone_defects_exempt_only_outside_workspace()`
 # @used-by :meth:`test_issue_decomposition.IssueDecompositionTests.test_issue_lifecycle_exports_multi_subtask_decomposition_helper()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_multi_subtask_decomposition_aggregates_across_repositories()`
 # @used-by :mod:`agent_tools.issue_lifecycle`
@@ -19,6 +21,7 @@ def _check_multi_subtask_decomposition(root: Path, response, repo_touched: dict,
 	auditor.repo_touched = repo_touched
 	auditor.turn_issues = turn_issues
 	auditor.candidate_repos = candidate_repos
+	auditor.workspace_code_repos = {Path(c).resolve() for c in candidate_repos}
 	auditor.violations = violations
 	auditor._check_multi_subtask_decomposition(committed_by_repo, required_issues_by_repo)
 # @used-by :mod:`agent_tools.issue_lifecycle`

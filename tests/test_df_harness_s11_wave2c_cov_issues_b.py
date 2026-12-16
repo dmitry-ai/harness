@@ -123,5 +123,44 @@ class DfHarnessS11Wave2CCovIssuesBTests(unittest.TestCase):
 			with patch('agent_tools.meta.builders._collect_ag_issue_ctx', return_value={'primary_cid': 'parent-cid'}):
 				targs, _, _ = TurnScopeResolver([(root / 't1.json', 'antigravity', '')], 'antigravity', 'child-cid').select()
 			self.assertEqual([root / 't1.json'], targs)
+	# 2026-12-16 "Exempt external closed standalone repairs from TurnAuditor multi-commit check": https://github.com/dmitry-ai/harness/issues/770
+	# @used-by :mod:`unittest`
+	def test_external_standalone_defects_exempt_only_outside_workspace(self) -> None:
+		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
+		from Df.Harness.Issue.TurnAuditor import TurnAuditor
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			proj, ext_repo = (base / 'client_proj', base / 'harness_tool')
+			(proj / 'ꘖ').mkdir(parents=True)
+			ev = proj / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__harness'
+			ev.mkdir(parents=True)
+			u1, u2 = ('https://github.com/dmitry-ai/harness/issues/762', 'https://github.com/dmitry-ai/harness/issues/767')
+			(ev / 'issue-762.json').write_text(json.dumps({'issue': {'number': 762, 'state': 'closed', 'title': 'Fix A', 'body': '## Problem\nA'}}), encoding='utf-8')
+			(ev / 'issue-767.json').write_text(json.dumps({'issue': {'number': 767, 'state': 'closed', 'title': 'Fix B', 'body': '## Cause\nB'}}), encoding='utf-8')
+			turn_acts = [{'url': u1, 'repo': 'dmitry-ai/harness', 'number': 762, 'state': 'closed', 'action': 'create'}, {'url': u2, 'repo': 'dmitry-ai/harness', 'number': 767, 'state': 'closed', 'action': 'create'}]
+			with patch.object(EvidenceWorkspace, 'origin_repo_slug', return_value='dmitry-ai/harness'):
+				aud_ext = TurnAuditor(proj, {'touched_files': [], 'issue_actions': turn_acts}, None, 'Done.')
+				aud_ext.turn_issues = TurnAuditor.collect_turn_issues({'issue_actions': turn_acts}, None)
+				aud_ext.repo_touched[ext_repo] = {'a.py'}
+				aud_ext.check_multi_subtask_decomposition({ext_repo: {u1, u2}}, {ext_repo: set()})
+				self.assertEqual([], [v for v in aud_ext.violations if 'lacks a --parent link' in v])
+				aud_ws = TurnAuditor(proj, {'touched_files': [], 'issue_actions': turn_acts}, None, 'Done.')
+				aud_ws.turn_issues = dict(aud_ext.turn_issues)
+				aud_ws.workspace_code_repos = {ext_repo.parent}
+				aud_ws.repo_touched[ext_repo] = {'a.py'}
+				aud_ws.check_multi_subtask_decomposition({ext_repo: {u1, u2}}, {ext_repo: set()})
+				self.assertTrue(any(('lacks a --parent link' in v for v in aud_ws.violations)))
+				from agent_tools.issue_lifecycle import _check_multi_subtask_decomposition
+				lc_viols: list[str] = []
+				_check_multi_subtask_decomposition(proj, 'Done.', {ext_repo: {'a.py'}}, {ext_repo: {u1, u2}}, dict(aud_ext.turn_issues), {ext_repo: set()}, [ext_repo], lc_viols)
+				self.assertTrue(any(('lacks a --parent link' in v for v in lc_viols)))
+				u_child = 'https://github.com/dmitry-ai/harness/issues/768'
+				(ev / 'issue-768.json').write_text(json.dumps({'issue': {'number': 768, 'parent_number': 760, 'state': 'closed', 'title': 'Subtask', 'body': 'Parent: #760'}}), encoding='utf-8')
+				child_acts = [*turn_acts, {'url': u_child, 'repo': 'dmitry-ai/harness', 'number': 768, 'state': 'closed', 'action': 'create'}]
+				aud_child = TurnAuditor(proj, {'touched_files': [], 'issue_actions': child_acts}, None, 'Done.')
+				aud_child.turn_issues = TurnAuditor.collect_turn_issues({'issue_actions': child_acts}, None)
+				aud_child.repo_touched[ext_repo] = {'a.py'}
+				aud_child.check_multi_subtask_decomposition({ext_repo: {u1, u_child}}, {ext_repo: set()})
+				self.assertTrue(any(('lacks a --parent link' in v for v in aud_child.violations)))
 if '__main__' == __name__:
 	unittest.main()

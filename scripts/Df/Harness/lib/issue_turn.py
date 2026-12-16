@@ -260,6 +260,24 @@ def dfh_issue_trace_meta(iss_obj: dict[str, Any] | None) -> tuple[str, int | Non
 		if int is type(raw_s):
 			step = raw_s
 	return (cid, step)
+# 2026-12-16 "Exempt external closed standalone repairs from TurnAuditor multi-commit check": https://github.com/dmitry-ai/harness/issues/770
+# @used-by :func:`dfh_is_external_standalone_defects()`
+def _is_closed_standalone_issue(root: Path, workspace: Any, candidate_repos: list[Path], resolve_parent_fn: Any, slug: str, c_info: dict[str, Any]) -> bool:
+	num = int(c_info['number'])
+	ev_ok = bool(workspace.evidence_issue_files(root, slug, f'issue-{num}.json', candidate_repos))
+	st = workspace.evidence_issue_state(root, slug, num, candidate_repos) or str(c_info.get('state') or '').strip().lower()
+	return None is resolve_parent_fn(slug, num, require_parent_evidence=False) and ev_ok and ('closed' == st)
+# 2026-12-16 "Exempt external closed standalone repairs from TurnAuditor multi-commit check": https://github.com/dmitry-ai/harness/issues/770
+# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.check_multi_subtask_decomposition()`
+def dfh_is_external_standalone_defects(root: Path, workspace: Any, workspace_code_repos: set[Path], candidate_repos: list[Path], turn_issues: dict[str, dict], resolve_parent_fn: Any, code_repo: Path, slug: str, committed_urls: set[str], parent_nums: set[int]) -> bool:
+	cr_res, rt_res, slug_low = (code_repo.resolve(), root.resolve(), slug.lower())
+	in_ws = cr_res == rt_res or cr_res.is_relative_to(rt_res) or any((cr_res == Path(w).resolve() or cr_res.is_relative_to(Path(w).resolve()) for w in workspace_code_repos)) or slug_low in dfh_workspace_repo_slugs(root)
+	if parent_nums or in_ws:
+		r = False
+	else:
+		created = [turn_issues.get(u) or {} for u in sorted(committed_urls) if 'create' in set((turn_issues.get(u) or {}).get('actions') or ()) and (turn_issues.get(u) or {}).get('repo', '').lower() == slug_low]
+		r = bool(created) and all((_is_closed_standalone_issue(root, workspace, candidate_repos, resolve_parent_fn, slug, it) for it in created))
+	return r
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 # @used-by :func:`_file_matches_parent()`
 # @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.validate_problem_mode()`
@@ -329,6 +347,7 @@ def dfh_verify_multi_subtask_counts(impl_m_roots: list[str], per_repo: list[tupl
 				violations.append(f'EXEC-5 violation: response implements {len(impl_m_roots)} autonomous M-* subtasks ({joined_m}) across {len(per_repo)} repositories, which requires at least {len(impl_m_roots)} parent-linked committed child subtask issues in total, found {total_child_urls}')
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 # 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
+# @used-by :func:`dfh_is_external_standalone_defects()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__candidate_turn_issues()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.is_required()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.workspace_repo_slugs()`
