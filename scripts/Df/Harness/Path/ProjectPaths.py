@@ -829,6 +829,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_python_integrity_gate`
 	# @used-by :mod:`test_python_xref`
 	# @used-by :mod:`test_r2_harness_docs_contract`
+	# @used-by :mod:`test_readcache_verify_commit_pushed`
 	# @used-by :mod:`test_readonly_arch_triggers_and_provenance`
 	# @used-by :mod:`test_readonly_triage_and_blocked_tier0_arch`
 	# @used-by :mod:`test_recovery_exemption_policy`

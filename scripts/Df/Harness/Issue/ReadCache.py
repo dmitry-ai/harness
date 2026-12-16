@@ -15,6 +15,7 @@ class ReadCache:
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
 	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_close_rejects_unpushed_and_no_upstream_parent_commit_when_children_exist()`
 	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
+	# @used-by :meth:`test_readcache_verify_commit_pushed.ReadCacheVerifyCommitPushedTests.test_pushed_commit_passes_when_newer_local_commit_is_ahead_of_upstream()`
 	def __init__(self) -> None:
 		self.__diff_cache: dict[tuple[Path, str, tuple[str, ...]], dict[str, set[str]]] = {}
 		self.__log_cache: dict[tuple[Path, str], tuple[dict[str, str], dict[str, list[str]], bool]] = {}
@@ -246,6 +247,7 @@ class ReadCache:
 		return any((d == n or (d.endswith('/') and n.startswith(d)) for d in dirty for n in norms))
 	# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_parent_children()`
+	# @used-by :meth:`ReadCache.verify_commit_pushed()`
 	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_close_rejects_unpushed_and_no_upstream_parent_commit_when_children_exist()`
 	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
 	def is_commit_on_upstream(self, repo: Path, commit_sha: str) -> bool:
@@ -315,10 +317,12 @@ class ReadCache:
 				cached = (True, int(raw_cnt) if raw_cnt.isdigit() else 0)
 			self.__upstream_cache[key] = cached
 		return cached
+	# 2026-12-16 "ReadCache.verify_commit_pushed false-positives when parallel session adds local commit ahead of origin/main": https://github.com/dmitry-ai/harness/issues/758
 	# @used-by :meth:`Df.Harness.Gate.RepoTagGate.RepoTagGate.finalize_close_check()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
+	# @used-by :meth:`test_readcache_verify_commit_pushed.ReadCacheVerifyCommitPushedTests.test_pushed_commit_passes_when_newer_local_commit_is_ahead_of_upstream()`
 	def verify_commit_pushed(self, repo: Path, commit_sha: str, issue_url: str) -> bool:
 		has_upstream, unpushed = self.upstream_unpushed(repo)
-		if has_upstream and 0 < unpushed:
+		if has_upstream and 0 < unpushed and (not (commit_sha and self.is_commit_on_upstream(repo, commit_sha))):
 			raise ValueError(f'EXEC-5 violation: commit {commit_sha[:12]} referencing {issue_url} in {Path(repo).resolve()} has not been pushed to upstream (run git push before df_github_issue.py close)')
 		return True
