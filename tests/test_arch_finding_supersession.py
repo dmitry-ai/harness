@@ -32,6 +32,7 @@ _REVIEWER = 'cccccccc-3333-4333-8333-333333333333'
 def index_data(root: Path) -> dict:
 	return json.loads((root / '\ua616/data/arch-reviews/index.json').read_text(encoding='utf-8'))
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_clears_covered_module_findings_only_in_same_repo_scope()`
+# @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_clears_test_file_finding_while_preserving_unreviewed_prod_module()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_does_not_clear_foreign_response_finding_targeting_module()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_preserves_issue_response_and_other_issue_design()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_revision_supersedes_only_own_findings_of_same_kind()`
@@ -49,6 +50,7 @@ def index_data(root: Path) -> dict:
 def open_ids(root: Path) -> set[str]:
 	return {f['id'] for f in index_data(root)['open_findings']}
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_clears_covered_module_findings_only_in_same_repo_scope()`
+# @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_clears_test_file_finding_while_preserving_unreviewed_prod_module()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_does_not_clear_foreign_response_finding_targeting_module()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_code_diff_preserves_issue_response_and_other_issue_design()`
 # @used-by :meth:`FindingSupersessionTests.test_approved_revision_supersedes_only_own_findings_of_same_kind()`
@@ -434,5 +436,24 @@ class FindingSupersessionTests(unittest.TestCase):
 			(proj / 'src/a.py').write_text('class ModA:\n\tdef ok(self):\n\t\treturn 1\n', encoding='utf-8')
 			record(proj, CONV_A, kind='code_diff', text=SPEC + 'Review A.\n', issue=issue_459, repo=proj, files=['src/a.py'])
 			self.assertEqual(set(), open_ids(proj))
+	# 2026-12-16 "FindingScopeSpecification.is_superseded_by_approval leaves code_diff test-file findings open": https://github.com/dmitry-ai/harness/issues/767
+	# @used-by :mod:`unittest`
+	def test_approved_code_diff_clears_test_file_finding_while_preserving_unreviewed_prod_module(self) -> None:
+		issue_767 = 'https://github.com/dmitry-ai/harness/issues/767'
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			(proj / 'src').mkdir()
+			(proj / 'tests').mkdir()
+			(proj / 'src/a.py').write_text('class ModA:\n\tpass\n', encoding='utf-8')
+			(proj / 'src/b.py').write_text('class ModB:\n\tpass\n', encoding='utf-8')
+			(proj / 'tests/test_sample.py').write_text('import unittest\nclass SampleTests(unittest.TestCase):\n\tdef test_ok(self) -> None:\n\t\tself.assertTrue(True)\n', encoding='utf-8')
+			record(proj, CONV_A, 'F-TEST', kind='code_diff', text=SPEC, issue=issue_767, target='tests/test_sample.py', repo=proj, files=['src/a.py'])
+			record(proj, CONV_B, 'M-PROD', kind='code_diff', text=SPEC, issue=issue_767, target='src/b.py', repo=proj, files=['src/b.py'])
+			self.assertEqual({'F-TEST', 'M-PROD'}, open_ids(proj))
+			record(proj, CONV_A, kind='code_diff', text=SPEC + 'Zero files review.\n', issue=issue_767, repo=proj, files=[])
+			self.assertEqual({'F-TEST', 'M-PROD'}, open_ids(proj))
+			(proj / 'src/a.py').write_text('class ModA:\n\tdef ok(self) -> int:\n\t\treturn 1\n', encoding='utf-8')
+			record(proj, CONV_A, kind='code_diff', text=SPEC + 'Fixed test isolation.\n', issue=issue_767, repo=proj, files=['src/a.py'])
+			self.assertEqual({'M-PROD'}, open_ids(proj))
 if '__main__' == __name__:
 	unittest.main()

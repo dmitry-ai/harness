@@ -40,6 +40,7 @@ class FindingScopeSpecification:
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`FindingScopeSpecification.__is_module_target()`
+	# @used-by :meth:`FindingScopeSpecification.__is_test_target()`
 	# @used-by :meth:`FindingScopeSpecification.__target_modules_covered()`
 	# @used-by :meth:`FindingScopeSpecification.target_matches()`
 	@staticmethod
@@ -155,6 +156,13 @@ class FindingScopeSpecification:
 		owner = FindingScopeSpecification.finding_owner(finding, owners)
 		cid = FindingScopeSpecification.__norm(conversation_id)
 		return bool(cid) and bool(owner) and cid == owner
+	# 2026-12-16 "FindingScopeSpecification.is_superseded_by_approval leaves code_diff test-file findings open": https://github.com/dmitry-ai/harness/issues/767
+	# @used-by :meth:`FindingScopeSpecification.__same_code_diff_round()`
+	# @used-by :meth:`FindingScopeSpecification.is_superseded_by_approval()`
+	@staticmethod
+	def __is_test_target(target: Any) -> bool:
+		groups = FindingScopeSpecification.__extract_target_groups(target)
+		return bool(groups) and all((any((CodeClassifier.is_test_file(cand[0]) for cand in grp)) for grp in groups))
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`FindingScopeSpecification.__target_modules_covered()`
@@ -192,6 +200,7 @@ class FindingScopeSpecification:
 		return str(value or '').strip().lower()
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`FindingScopeSpecification.__extract_target_groups()`
+	# @used-by :meth:`FindingScopeSpecification.__same_code_diff_round()`
 	# @used-by :meth:`FindingScopeSpecification.__strip_code_prefixes()`
 	# @used-by :meth:`FindingScopeSpecification.__target_modules_covered()`
 	# @used-by :meth:`FindingScopeSpecification.is_superseded_by_approval()`
@@ -242,7 +251,8 @@ class FindingScopeSpecification:
 		same_issue = FindingScopeSpecification.__norm(finding.get('issue_url')) == FindingScopeSpecification.__norm(pkg.get('issue_url'))
 		same_repo = FindingScopeSpecification.__norm_repo(finding.get('target_repo')) == FindingScopeSpecification.__norm_repo(pkg.get('target_repo'))
 		rels = set((pkg.get('module_hashes') or {}).keys()) if None is covered_rels else covered_rels
-		covered = FindingScopeSpecification.__target_modules_covered(finding.get('target'), rels, repo_root=pkg.get('target_repo') or finding.get('target_repo'))
+		has_covered = any((FindingScopeSpecification.__norm_rel(item) for item in rels))
+		covered = FindingScopeSpecification.__target_modules_covered(finding.get('target'), rels, repo_root=pkg.get('target_repo') or finding.get('target_repo')) or (has_covered and FindingScopeSpecification.__is_test_target(finding.get('target')))
 		return 'code_diff' == kind and kind == finding.get('subject_kind') and same_owner and same_issue and same_repo and covered
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`FindingScopeSpecification.is_superseded_by_approval()`
@@ -392,7 +402,7 @@ class FindingScopeSpecification:
 		repo_root = pkg.get('target_repo') or finding.get('target_repo')
 		target_cov = FindingScopeSpecification.__is_module_target(finding.get('target')) and FindingScopeSpecification.__target_modules_covered(finding.get('target'), covered_rels, repo_root=repo_root)
 		by_module = 'code_diff' == kind and same_kind and same_scope and same_issue and target_cov
-		by_issue = bool(issue) and same_issue and same_kind and ('code_diff' != kind or (has_covered and same_scope and (not FindingScopeSpecification.__is_module_target(finding.get('target')))))
+		by_issue = bool(issue) and same_issue and same_kind and ('code_diff' != kind or (has_covered and same_scope and ((not FindingScopeSpecification.__is_module_target(finding.get('target'))) or FindingScopeSpecification.__is_test_target(finding.get('target')))))
 		# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
 		from Df.Harness.Arch.SiblingSupersessionSpecification import SiblingSupersessionSpecification
 		by_sibling = SiblingSupersessionSpecification.supersedes(finding, pkg, parent_id, finding_owner=FindingScopeSpecification.finding_owner(finding, owners), target_covered=target_cov, roots=roots)
