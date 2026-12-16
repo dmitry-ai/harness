@@ -568,6 +568,7 @@ class ProjectPaths:
 	# @used-by :mod:`split_project_rules`
 	# @used-by :mod:`test_active_turn_pointer`
 	# @used-by :mod:`test_addon_observability`
+	# @used-by :mod:`test_ag_review_sqlite_fallback`
 	# @used-by :mod:`test_agent_tools`
 	# @used-by :mod:`test_anchor_extension_junction`
 	# @used-by :mod:`test_anchor_junction_diagnostics`

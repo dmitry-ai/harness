@@ -14,6 +14,7 @@ class PageDecoder:
 	# @used-by :func:`Df.Harness.lib.ag_wire._decode_media_lines()`
 	# @used-by :func:`Df.Harness.lib.ag_wire._decode_message_payload()`
 	# @used-by :func:`Df.Harness.lib.ag_wire._extract_cmd_names()`
+	# @used-by :func:`Df.Harness.lib.ag_wire._first_planner_text()`
 	# @used-by :func:`Df.Harness.lib.ag_wire._parse_structured_item()`
 	# @used-by :func:`Df.Harness.lib.ag_wire.dfh_wire_path()`
 	# @used-by :func:`Df.Harness.lib.cleanup_audit_ops.dfh_run_cleanup_report_cli()`

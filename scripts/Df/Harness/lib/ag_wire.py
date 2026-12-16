@@ -77,6 +77,17 @@ def _extract_item_slash_cmds(sv: bytes, seen_non_ws: bool) -> list[dict]:
 	except (ValueError, IndexError, TypeError):
 		pass
 	return r
+# 2026-12-16 "Implement SQLite PLANNER_RESPONSE fallback for Antigravity review proof": https://github.com/dmitry-ai/harness/issues/753
+# @used-by :func:`dfh_decode_planner_step_text()`
+def _first_planner_text(fields: list[tuple]) -> str | None:
+	r: str | None = None
+	for target in (8, 1):
+		vals = [bytes.decode(val, 'utf-8', 'replace') for field, kind, val in fields if target == field and 2 == kind]
+		non_empty = [txt for txt in vals if txt.strip()]
+		if non_empty:
+			r = non_empty[0]
+			break
+	return r
 # @used-by :func:`dfh_extract_user_step_meta()`
 def _parse_structured_item(val: bytes, seen_non_ws: bool, slash_commands: list[dict]) -> bool:
 	try:
@@ -113,6 +124,18 @@ def dfh_configuration(value) -> dict:
 	else:
 		match = re.fullmatch('(.+)-(minimal|low|medium|high|xhigh|max|ultra)', value)
 		r = {'model': match[1], 'effort': match[2]} if match else {'model': value, 'effort': None}
+	return r
+# 2026-12-16 "Implement SQLite PLANNER_RESPONSE fallback for Antigravity review proof": https://github.com/dmitry-ai/harness/issues/753
+# @used-by :func:`Df.Harness.lib.ag_review_wait._sqlite_planner_final()`
+def dfh_decode_planner_step_text(payload: bytes | None) -> str | None:
+	r: str | None = None
+	try:
+		p20 = [val for field, kind, val in dfh_wire_fields(payload or b'') if 20 == field and 2 == kind]
+		fields = list(dfh_wire_fields(p20[0])) if p20 else []
+	except (ValueError, IndexError, TypeError):
+		fields = []
+	if fields and (not any((7 == field and 2 == kind for field, kind, _ in fields))):
+		r = _first_planner_text(fields)
 	return r
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_native_inputs()`
 # @used-by :func:`agent_tools.platforms.antigravity._decode_user_step()`
@@ -180,6 +203,7 @@ def dfh_generation_matches_executor(generation_model, executor_model) -> bool:
 # @used-by :func:`_extract_item_slash_cmds()`
 # @used-by :func:`_parse_structured_item()`
 # @used-by :func:`_wire_step_values()`
+# @used-by :func:`dfh_decode_planner_step_text()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.wire_fields()`
 # @used-by :meth:`Df.Harness.Perf.AntigravitySqliteTimelineAdapter.AntigravitySqliteTimelineAdapter.__decode_hook_decision()`
 # @used-by :meth:`Df.Harness.Perf.AntigravitySqliteTimelineAdapter.AntigravitySqliteTimelineAdapter.__decode_metadata()`

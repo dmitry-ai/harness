@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Platform.Antigravity.RetryableProofError import RetryableProofError
+from Df.Harness.lib.ag_wire import dfh_decode_planner_step_text
 from Df.Harness.lib.trace_common import dfh_open_readonly_sqlite, dfh_read_jsonl_objects
 import sqlite3
 import time
@@ -33,21 +34,39 @@ def _is_reviewer_in_flight(conversations_db: Path, reviewer_id: str) -> bool:
 		except sqlite3.Error:
 			r = False
 	return r
+# 2026-12-16 "Implement SQLite PLANNER_RESPONSE fallback for Antigravity review proof": https://github.com/dmitry-ai/harness/issues/753
 # @used-by :func:`dfh_wait_for_reviewer_final_step()`
 def _probe_reviewer_final(paths: dict, backend: Path, reviewer_id: str, *, transcript_path_fn, db_path_fn, completed_statuses) -> tuple[tuple | None, str, bool]:
 	log = transcript_path_fn(paths['brain_dir'], reviewer_id)
 	raw = log.read_bytes()
 	rows = dfh_read_jsonl_objects(raw)
 	last = rows[-1] if rows else {}
-	if 'PLANNER_RESPONSE' != last.get('type') or last.get('tool_calls') or (not str(last.get('content') or '').strip()):
-		r = (None, 'Reviewer has no successful final response in the native trace', True)
-	else:
-		with dfh_open_readonly_sqlite(db_path_fn(backend, reviewer_id, paths=paths)) as conn:
-			final = conn.execute('SELECT idx,step_type,status FROM steps ORDER BY idx DESC LIMIT 1').fetchone()
-		if not final or final[0] != last['step_index'] or 15 != final[1] or final[2] not in completed_statuses:
-			r = (None, 'Native database reports an unfinished/failed later reviewer step', True)
+	tx_ok = 'PLANNER_RESPONSE' == last.get('type') and (not last.get('tool_calls')) and bool(str(last.get('content') or '').strip())
+	with dfh_open_readonly_sqlite(db_path_fn(backend, reviewer_id, paths=paths)) as conn:
+		final = conn.execute('SELECT idx,step_type,status FROM steps ORDER BY idx DESC LIMIT 1').fetchone()
+		db_ok = bool(final and 15 == final[1] and final[2] in completed_statuses)
+		last_idx = last.get('step_index') if isinstance(last.get('step_index'), int) else -1
+		if tx_ok and db_ok and final[0] == last_idx:
+			r: tuple[tuple | None, str, bool] = ((log, raw, rows, last), '', False)
+		elif db_ok and final[0] > last_idx:
+			synth = _sqlite_planner_final(conn, final[0], rows)
+			r = ((log, raw, rows, synth), '', False) if synth else (None, 'Reviewer has no successful final response in the native trace', True)
 		else:
-			r = ((log, raw, rows, last), '', False)
+			err = 'Native database reports an unfinished/failed later reviewer step' if tx_ok else 'Reviewer has no successful final response in the native trace'
+			r = (None, err, True)
+	return r
+# 2026-12-16 "Implement SQLite PLANNER_RESPONSE fallback for Antigravity review proof": https://github.com/dmitry-ai/harness/issues/753
+# @used-by :func:`_probe_reviewer_final()`
+def _sqlite_planner_final(conn: sqlite3.Connection, idx: int, rows: list) -> dict | None:
+	r: dict | None = None
+	cols = {row[1] for row in conn.execute('PRAGMA table_info(steps)')}
+	if {'step_format', 'step_payload'}.issubset(cols):
+		payload_row = conn.execute('SELECT step_format,step_payload FROM steps WHERE idx=?', (idx,)).fetchone()
+		if payload_row and 0 == (payload_row[0] or 0):
+			text = dfh_decode_planner_step_text(payload_row[1])
+			if None is not text:
+				r = {'step_index': idx, 'type': 'PLANNER_RESPONSE', 'status': 'DONE', 'content': text}
+				rows.append(r)
 	return r
 # 2026-12-05 "Allow child subagent parent binding in Antigravity ReviewProver": https://github.com/dmitry-ai/harness/issues/549
 # @used-by :func:`dfh_reviewer_assigned_package()`
@@ -107,6 +126,9 @@ def dfh_reviewer_incoming_prompts(rows: list, *, parent_id: str | None=None, par
 		_extend_unique_prompts(out, (*(m[1].get('Prompt') for m in matches if isinstance(m[1], dict)), *extra))
 	return out
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.run()`
+# @used-by :meth:`test_ag_review_sqlite_fallback.AgReviewSqliteFallbackTests.test_01_sqlite_planner_fallback_recovers_lagging_transcript()`
+# @used-by :meth:`test_ag_review_sqlite_fallback.AgReviewSqliteFallbackTests.test_02_sqlite_planner_ignores_step_with_tool_calls()`
+# @used-by :meth:`test_ag_review_sqlite_fallback.AgReviewSqliteFallbackTests.test_03_sqlite_planner_rejects_later_non_planner_step()`
 def dfh_wait_for_reviewer_final_step(paths: dict, backend: Path, reviewer_id: str, *, wait_timeout: float=0.0, poll_interval: float=0.2, transcript_path_fn, db_path_fn, completed_statuses) -> tuple:
 	budget = min(max(0.0, float(wait_timeout or 0.0)), MAX_REVIEW_WAIT_SECONDS)
 	deadline = time.monotonic() + budget
