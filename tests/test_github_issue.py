@@ -463,5 +463,12 @@ class TestGitHubIssueTool(unittest.TestCase):
 				self.assertEqual(rc3, 0, buf3.getvalue())
 				self.assertEqual(issues_db[12]['body'].count('```json'), 1)
 				self.assertFalse(any(('PATCH' == m for m, _ in calls)))
+	# 2026-12-16 "Linter rejects verbatim Mage2.PRO log stack traces in bare fenced blocks": https://github.com/dmitry-ai/harness/issues/768
+	# @used-by :mod:`unittest`
+	def test_verbatim_mage2pro_log_in_bare_fenced_block_passes(self):
+		log_md = '### Problem\n`Df\\Sentry\\Client` trace:\n```\n{\n\t"mage2pro/core": "11.5.8"\n}\n1\tDf\\Sentry\\Client::send_http\n\tformattedTagsChunk: ((^|,)cat_p_1836(,|$))\n```\n'
+		self.assertEqual(lint_issue_markdown(log_md), [])
+		php_md = '### Problem\n`Foo` calls:\n```php\n$x->updateCache(, );\n```\n'
+		self.assertIn('EATEN_VARIABLE_ARG', {e['code'] for e in lint_issue_markdown(php_md)})
 if '__main__' == __name__:
 	unittest.main()

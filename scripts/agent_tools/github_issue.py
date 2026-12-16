@@ -165,6 +165,7 @@ def has_enumerated_slop_title(title: str) -> bool:
 # @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_enumerated_slop_titles_rejected_and_clean_titles_accepted()`
 # @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_parent_child_issue_linking_bundled_subtasks_and_parent_closure()`
 # @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_universal_locale_gate_blocks_cyrillic_and_greek_prose_while_allowing_fenced_logs()`
+# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_verbatim_mage2pro_log_in_bare_fenced_block_passes()`
 # @used-by :meth:`test_issue_decomposition.IssueDecompositionTests.test_issue_markdown_linter_and_service_classes_exist()`
 # @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 # @used-by :mod:`agent_tools.github_issue`
