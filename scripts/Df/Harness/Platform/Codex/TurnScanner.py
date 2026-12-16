@@ -2,11 +2,11 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 from Df.Harness.lib.codex_trace import SUBAGENT_PARENT_CACHE, dfh_actual_user_input, dfh_codex_paths, dfh_codex_request_scope, dfh_codex_trace, dfh_extract_codex_spawn_output_uuids, dfh_extract_codex_target_subagents, dfh_state_db_files
 from Df.Harness.lib.request_binding import dfh_completion_project_id
 from Df.Harness.lib.trace_common import dfh_local_uri_to_path, dfh_open_readonly_sqlite, dfh_parse_tool_args
 from Df.Harness.lib.trace_effects import dfh_collect_subagent_bfs, dfh_init_turn_accumulator, dfh_record_normalized_tool_effects, dfh_summarize_turn_activity
-from agent_tools.shell_audit import extract_issue_actions_from_outputs
 import json
 import re
 import sqlite3
@@ -55,16 +55,18 @@ class TurnScanner:
 			current['completed'] = bool(current['response'] and None is not current['final_step'])
 			if current['completed'] and None is current['response_timestamp'] and ts:
 				current['response_timestamp'] = ts
+	# 2026-12-16 "Filter non-shell tool outputs from TurnScanner issue action extraction": https://github.com/dmitry-ai/harness/issues/769
 	# @used-by :meth:`TurnScanner.scan()`
 	def __finalize_turn(self, t_idx: int, turn: dict, acc: dict) -> None:
 		turn['owned'] = bool(turn['requests']) and len(turn['requests']) == len(acc['all_request_steps'])
-		turn['issue_actions'] = [{**act, 'step': rec['step']} for rec in acc['tool_records'] for act in extract_issue_actions_from_outputs(rec.get('outputs', []))]
+		turn['issue_actions'] = [{**act, 'step': rec['step']} for rec in acc['tool_records'] for act in IssueActionExtractor.extract_for_calls(rec.get('_calls', ()), rec.get('outputs', ()))]
 		self.__collect_subagent_bfs(t_idx, turn, acc)
 		# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 		from agent_tools.issue_first_gate import resolve_unmapped_code_writes
 		resolve_unmapped_code_writes(acc)
 		for rec in acc['tool_records']:
 			rec.pop('target_subagents', None)
+			rec.pop('_calls', None)
 		# 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
 		turn['compaction'], turn['delegation'] = dfh_summarize_turn_activity(acc['checkpoint_steps'], acc['tool_steps'], acc['subagent_steps'], acc['aa_subagent_steps'], acc['af_subagent_steps'], acc['kb_persistence_steps'], acc['transcript_read_steps'], acc['tool_records'], acc['file_reads'], acc['file_writes'], svc_steps=acc['completion_service_steps'], aa_part_errs=acc['aa_partial_read_violations'], inspection_steps=acc['inspection_steps'])
 	# @used-by :meth:`TurnScanner.__handle_message_row()`
@@ -125,13 +127,13 @@ class TurnScanner:
 		out = s_pay.get('output')
 		out_full = out if isinstance(out, str) else json.dumps(out, ensure_ascii=False)
 		out_s = out_full[:4000]
-		sub_outputs.append(out_s)
 		s_cid = s_pay.get('call_id')
 		if s_cid in sub_spawn_ids:
 			r.extend(dfh_extract_codex_spawn_output_uuids(out_s))
 		if s_cid in sub_pending_tdd:
 			from agent_tools.tdd_gate import parse_command_outcome
 			sub_pending_tdd[s_cid]['outcome'] = parse_command_outcome(out_full)
+			sub_outputs.append((sub_pending_tdd[s_cid].get('cmd') or '', out_s))
 		if s_cid in sub_pending_issue:
 			# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
 			from agent_tools.issue_first_gate import build_turn_shell_issue_events
@@ -144,7 +146,7 @@ class TurnScanner:
 		raw_in = payload.get('input', payload.get('arguments', ''))
 		raw_cmd = raw_in if isinstance(raw_in, str) else json.dumps(raw_in, ensure_ascii=False)
 		acc['tool_steps'].append(index)
-		rec = {'step': index, 'tools': [name], 'outputs': [], 'target_subagents': dfh_extract_codex_target_subagents(raw_args) if name.endswith(('send_input', 'send_message', 'wait', 'wait_agent')) else []}
+		rec = {'step': index, 'tools': [name], 'outputs': [], '_calls': [{'name': name, 'args': raw_args}], 'target_subagents': dfh_extract_codex_target_subagents(raw_args) if name.endswith(('send_input', 'send_message', 'wait', 'wait_agent')) else []}
 		acc['tool_records'].append(rec)
 		if payload.get('call_id'):
 			acc['pending_calls'][payload['call_id']] = rec
@@ -316,10 +318,11 @@ class TurnScanner:
 				self.__handle_subagent_output(anchor, s_pay, acc, sub_outputs, sub_spawn_ids, sub_pending_tdd, sub_pending_issue, r)
 			elif 'response_item' == s_kind and s_pay.get('type') in ('function_call', 'custom_tool_call'):
 				self.__handle_subagent_call(sub_id, anchor, s_pos, s_pay, acc, sub_spawn_ids, sub_pending_tdd, sub_pending_issue, r)
-		for act in extract_issue_actions_from_outputs(sub_outputs):
-			act_with_sub = {**act, 'step': anchor, 'subagent_id': sub_id}
-			if act_with_sub not in turn['issue_actions']:
-				turn['issue_actions'].append(act_with_sub)
+		for scmd, sout in sub_outputs:
+			for act in IssueActionExtractor.extract_for_calls([{'name': 'shell', 'args': {'cmd': scmd}}], [sout]):
+				act_with_sub = {**act, 'step': anchor, 'subagent_id': sub_id}
+				if act_with_sub not in turn['issue_actions']:
+					turn['issue_actions'].append(act_with_sub)
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`agent_tools.platforms.codex.native_answers()`

@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Codec.PathUriCodec import PathUriCodec
+from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 from Df.Harness.lib.ag_inputs import dfh_antigravity_paths, dfh_conversation_db_path, dfh_extract_subagent_uuids, dfh_native_inputs, dfh_request_scope, dfh_transcript_path, dfh_workspace_context
 from Df.Harness.lib.ag_wire import dfh_configuration
 from Df.Harness.lib.clarifications_ops import dfh_build_segment_metadata, dfh_merge_segment_metadata
@@ -11,7 +12,6 @@ from Df.Harness.lib.journal_records import dfh_completed_request_group_index
 from Df.Harness.lib.request_binding import dfh_completion_project_id
 from Df.Harness.lib.trace_common import dfh_is_waiting_status_stub, dfh_open_readonly_sqlite, dfh_parse_tool_args, dfh_read_jsonl_objects
 from Df.Harness.lib.trace_effects import dfh_collect_subagent_bfs, dfh_init_turn_accumulator, dfh_merge_turn_accumulators, dfh_record_normalized_tool_effects
-from agent_tools.shell_audit import extract_issue_actions_from_outputs
 import json
 import re
 import sqlite3
@@ -27,6 +27,7 @@ class TurnScanner:
 	# @used-by :func:`test_tdd_same_step_and_retired_worktree._scan_both_paths()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_platform_turn_scanner_and_ag_tail()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_antigravity_scanners_forward_untruncated_output_to_tdd_while_capping_tool_records()`
+	# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_turn_scanner_filters_non_shell_and_unittest_issue_actions()`
 	# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_turn_scanner_multi_request_returns_real_native_bytes_not_disk_fallback()`
 	def __init__(self, root, conversation_id: str, *, backend=None, instance=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops = _ops or {}
@@ -206,11 +207,10 @@ class TurnScanner:
 			if isinstance(c_ev, dict):
 				self.__visit_subagent_row(child_cid, c_rows, c_pos, c_ev, anchor_step, seg, sub_bg, sub_ord)
 		return ()
+	# 2026-12-16 "Filter non-shell tool outputs from TurnScanner issue action extraction": https://github.com/dmitry-ai/harness/issues/769
 	# @used-by :meth:`TurnScanner.__visit_subagent_row()`
 	def __record_subagent_tool_calls(self, child_cid: str, c_rows: list, c_pos: int, c_calls: list[dict], anchor_step: int, seg: dict, sub_bg: dict[str, dict], sub_ord: list[int] | None=None) -> None:
 		c_outs = self.__collect_outputs(c_rows, c_pos)
-		for act_item in extract_issue_actions_from_outputs(c_outs):
-			seg['issue_actions'].append({**act_item, 'step': anchor_step, 'subagent_id': child_cid})
 		cur_sub = sub_ord[0] if None is not sub_ord else 0
 		for c_idx, c_call in enumerate(c_calls):
 			matched = [c_outs[c_idx]] if c_idx < len(c_outs) else c_outs
@@ -219,6 +219,8 @@ class TurnScanner:
 			cev = dfh_record_normalized_tool_effects(self.__root_p, anchor_step, c_call.get('name', ''), c_call.get('args', {}), '', seg, extra_violation={'subagent_id': child_cid}, cmd_outputs=matched, sub_step=cur_sub, shell_violations_fn=self.__ops.get('shell_violations_fn'))
 			if cev and cev.get('outcome', {}).get('background_task_id'):
 				sub_bg[cev['outcome']['background_task_id']] = cev
+		for act_item in IssueActionExtractor.extract_for_calls(c_calls, c_outs, bg_index=sub_bg):
+			seg['issue_actions'].append({**act_item, 'step': anchor_step, 'subagent_id': child_cid})
 		if None is not sub_ord and c_calls:
 			sub_ord[0] += 1
 	# @used-by :meth:`TurnScanner.__scan_segment_row()`
@@ -226,13 +228,13 @@ class TurnScanner:
 		seg['tool_steps'].append(step_idx)
 		# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 		seg['tool_records'].append({'step': step_idx, 'tools': [c.get('name', '') for c in calls], 'outputs': [o[:4000] for o in outputs]})
-		for act_item in extract_issue_actions_from_outputs(outputs):
-			seg['issue_actions'].append({**act_item, 'step': step_idx})
 		for c_idx, call in enumerate(calls):
 			matched = [outputs[c_idx]] if c_idx < len(outputs) else outputs
 			# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
 			# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 			self.__record_one_tool_call(step_idx, call, matched, seg, sub_step=0)
+		for act_item in IssueActionExtractor.extract_for_calls(calls, outputs, bg_index=seg.get('bg_tdd_index')):
+			seg['issue_actions'].append({**act_item, 'step': step_idx})
 	# @used-by :meth:`TurnScanner.__finalize_segment()`
 	def __resolve_segment_completion(self, start: int, end, last: dict, seg: dict) -> tuple[bool, str | None]:
 		final, idle = self.__is_final_idle(start, last)
@@ -329,6 +331,7 @@ class TurnScanner:
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_begin_live_window_mutation_invalidates_cached_native_and_blocks_superseded_prepare()`
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_prepare_once_reuses_begin_native_scan_and_invalidates_on_mutation()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_antigravity_scanners_forward_untruncated_output_to_tdd_while_capping_tool_records()`
+	# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_turn_scanner_filters_non_shell_and_unittest_issue_actions()`
 	# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_turn_scanner_multi_request_returns_real_native_bytes_not_disk_fallback()`
 	def scan(self) -> dict[str, Any]:
 		self.__load_context()

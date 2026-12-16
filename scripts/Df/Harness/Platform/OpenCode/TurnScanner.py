@@ -2,10 +2,11 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
+from Df.Harness.lib.issue import dfh_is_df_issue_command_text
 from Df.Harness.lib.oc_db import dfh_ms_to_iso, dfh_oc_append_exit_code, dfh_oc_child_sessions, dfh_oc_extract_subagent_session_ids, dfh_oc_format_model, dfh_oc_part_output_text, dfh_oc_paths, dfh_oc_request_scope, dfh_oc_session_messages_and_parts
 from Df.Harness.lib.request_binding import dfh_completion_project_id
 from Df.Harness.lib.trace_effects import dfh_collect_subagent_bfs, dfh_init_turn_accumulator, dfh_record_normalized_tool_effects, dfh_summarize_turn_activity
-from agent_tools.shell_audit import extract_issue_actions_from_outputs
 import json
 import re
 # 2026-12-12 "Implement OpenCode SQLite TurnScanner and platform adapter core": https://github.com/dmitry-ai/harness/issues/688
@@ -87,12 +88,14 @@ class TurnScanner:
 		resolve_unmapped_code_writes(acc)
 		# 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
 		turn['compaction'], turn['delegation'] = dfh_summarize_turn_activity(acc['checkpoint_steps'], acc['tool_steps'], acc['subagent_steps'], acc['aa_subagent_steps'], acc['af_subagent_steps'], acc['kb_persistence_steps'], acc['transcript_read_steps'], acc['tool_records'], acc['file_reads'], acc['file_writes'], svc_steps=acc['completion_service_steps'], aa_part_errs=acc['aa_partial_read_violations'], inspection_steps=acc['inspection_steps'])
+	# 2026-12-16 "Filter non-shell tool outputs from TurnScanner issue action extraction": https://github.com/dmitry-ai/harness/issues/769
 	# @used-by :meth:`TurnScanner.__handle_synthetic_msg()`
 	def __handle_bg_shell_synthetic(self, seq: int, stxt: str, meta: dict[str, Any], cur: dict[str, Any], acc: dict[str, Any]) -> None:
 		out_full = dfh_oc_append_exit_code(stxt, meta)
-		cur['issue_actions'].extend(({**act, 'step': seq} for act in extract_issue_actions_from_outputs([out_full])))
 		sh_id = str(meta.get('shellID') or meta.get('jobID') or '').strip()
 		pending = acc['bg_shell_index'].pop(sh_id, None) if sh_id else None
+		if None is pending or dfh_is_df_issue_command_text(pending[1]):
+			cur['issue_actions'].extend(({**act, 'step': seq} for act in IssueActionExtractor([out_full]).extract()))
 		if None is not pending:
 			c_step, c_cmd, c_cwd, tdd_ev = pending
 			if None is not tdd_ev:
@@ -210,7 +213,7 @@ class TurnScanner:
 			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 			self.__record_denied_write(seq, name, raw_args, acc)
 		else:
-			cur['issue_actions'].extend(({**act, 'step': seq} for act in extract_issue_actions_from_outputs(outs)))
+			cur['issue_actions'].extend(({**act, 'step': seq} for act in IssueActionExtractor.extract_for_calls([{'name': name, 'args': raw_args}], outs)))
 			self.__record_subagent_spawns(name, raw_args, state, out_full, acc)
 			# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
 			tdd_ev = dfh_record_normalized_tool_effects(self.__root_p, seq, name, raw_args, json.dumps(raw_args, ensure_ascii=False), acc, extra_violation={'call_id': part.get('call_id')}, track_turn_steps=True, cmd_outputs=outs, sub_step=self.__part_ordinal(part), shell_violations_fn=self.__ops.get('shell_violations_fn'))
@@ -306,7 +309,7 @@ class TurnScanner:
 		else:
 			out_full = dfh_oc_part_output_text(pdata)
 			outs = [out_full] if out_full else []
-			for act in extract_issue_actions_from_outputs(outs):
+			for act in IssueActionExtractor.extract_for_calls([{'name': s_name, 'args': s_args}], outs):
 				act_sub = {**act, 'step': anchor, 'subagent_id': sub_id}
 				if act_sub not in turn['issue_actions']:
 					turn['issue_actions'].append(act_sub)

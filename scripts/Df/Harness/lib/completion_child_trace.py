@@ -77,14 +77,13 @@ def _process_response_item_row(root_p: Path, step_idx: int, row: dict, seg: dict
 # @used-by :func:`_process_child_row()`
 # @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_02_turn_scanner_child_trace_and_subagent_same_step_race_rejection_parity()`
 # @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_antigravity_scanners_forward_untruncated_output_to_tdd_while_capping_tool_records()`
+# 2026-12-16 "Filter non-shell tool outputs from TurnScanner issue action extraction": https://github.com/dmitry-ai/harness/issues/769
 def _process_tool_calls_row(root_p: Path, rows: list, pos: int, step_idx: int, calls: list[dict], seg: dict, child_bg: dict) -> None:
-	from agent_tools.shell_audit import extract_issue_actions_from_outputs
+	from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 	outs = _collect_following_outputs(rows, pos, step_idx, seg)
 	seg['tool_steps'].append(step_idx)
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 	seg['tool_records'].append({'step': step_idx, 'tools': [c.get('name', '') for c in calls], 'outputs': [o[:4000] for o in outs]})
-	for act_item in extract_issue_actions_from_outputs(outs):
-		seg['issue_actions'].append({**act_item, 'step': step_idx})
 	for c_idx, call in enumerate(calls):
 		raw_args = call.get('args', {})
 		args = dfh_parse_tool_args(raw_args)
@@ -95,6 +94,8 @@ def _process_tool_calls_row(root_p: Path, rows: list, pos: int, step_idx: int, c
 		cev = dfh_record_normalized_tool_effects(root_p, step_idx, call.get('name', ''), raw_args, args_text, seg, track_turn_steps=True, cmd_outputs=matched, sub_step=0)
 		if cev and cev.get('outcome', {}).get('background_task_id'):
 			child_bg[cev['outcome']['background_task_id']] = cev
+	for act_item in IssueActionExtractor.extract_for_calls(calls, outs, bg_index=child_bg):
+		seg['issue_actions'].append({**act_item, 'step': step_idx})
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # @used-by :func:`_process_child_row()`
 # @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_17_r8_subagent_steps_opencode_isolation_and_child_trace_generic_skip()`

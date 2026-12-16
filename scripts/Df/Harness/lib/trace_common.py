@@ -162,6 +162,7 @@ def dfh_open_readonly_sqlite(db_path, *, guard=None, query_only: bool=False, row
 # @used-by :func:`dfh_iter_antigravity_subagents()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__codex_plaintext_prompts()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__codex_spawn_by_call_id()`
+# @used-by :meth:`Df.Harness.Git.IssueActionExtractor.IssueActionExtractor.__is_call_eligible()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__record_ag_tool_calls()`
 # @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__record_tool_call()`
 # @used-by :meth:`Df.Harness.Perf.CodexTimesheetAnalyzer.CodexTimesheetAnalyzer.__record_codex_call()`
