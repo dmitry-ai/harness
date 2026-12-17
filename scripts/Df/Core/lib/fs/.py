@@ -23,6 +23,8 @@ def df_path_posix(path: str | Path) -> str:
 # @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.check()`
 # @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.resolve_target()`
 # @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
+# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__init__()`
+# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.is_supported_rel()`
 # @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.__iter_repo_source_files()`
 # @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.lang_for_rel()`
 # @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.resolve_target()`

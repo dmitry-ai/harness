@@ -352,7 +352,7 @@ class Enforcement:
 		return r
 	# @used-by :func:`agent_tools.tdd.enforcement._git_index_text()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeStagedGate.CodeSizeStagedGate.verify()`
-	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
+	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.__read_staged_text()`
 	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanSpecification.CommandRegexBanSpecification.__read_target_text()`
 	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.verify_staged()`
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__read_repo_text()`

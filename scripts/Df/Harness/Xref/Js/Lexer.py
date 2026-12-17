@@ -9,12 +9,14 @@ class Lexer:
 	__OPEN_FOR_CLOSE = {')': '(', '>': '<', ']': '[', '}': '{'}
 	__WORD_RE = re.compile(r'[A-Za-z_$][A-Za-z0-9_$]*')
 	# @used-by :func:`agent_tools.xref.js_lex.tokenize_js()`
+	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__collect_js_decls()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.index_file()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_tdd_and_xref_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_js_xref_classes_tokenize_imports_graph_and_sync()`
 	def __init__(self, source: str) -> None:
 		self.__source = source
 	# @used-by :func:`agent_tools.xref.js_lex.tokenize_js()`
+	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__collect_js_decls()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.index_file()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_tdd_and_xref_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_js_xref_classes_tokenize_imports_graph_and_sync()`
@@ -157,6 +159,8 @@ class Lexer:
 			r = i
 		return r
 	# @used-by :func:`agent_tools.xref.js_lex.find_arrow_after_eq()`
+	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__match_member_fn()`
+	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__match_var_fn()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__finish_class_member()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_top_global_fn()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_var_fn_rhs()`
@@ -175,6 +179,7 @@ class Lexer:
 				r = j
 		return r
 	# @used-by :func:`agent_tools.xref.js_lex.match_delim()`
+	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__match_member_fn()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Imports.Imports.parse_destruct_require()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Imports.Imports.parse_esm_export_list()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Imports.Imports.parse_module_exports_rhs()`

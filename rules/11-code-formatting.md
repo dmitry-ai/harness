@@ -5,7 +5,7 @@ description: "Read before creating or editing source code, markup, or structured
 # Code Formatting
 ## CODE-1
 Never add unrequested or explanatory comments of your own in code, and never delete or alter existing comments ([FILE-1](01-file-boundaries.md#file-1)).  
-Never write completely blank lines in source code or structured markup/config files; indent new code with tab characters (`\t`, `indent_size = 4`) wherever syntax permits, preserving pre-existing indentation outside edit scope.  
+Never write completely blank lines in source code or structured markup/config files, and never leave a trailing blank line or trailing newline (`\n`/`\r\n`) at EOF in Magento repositories (`.php`, `.phtml`, `.less`, `.xml`, `.html`, `.json`, `.js`, `.mjs` checked by `NonPyCodeStyleSpecification`); indent new code with tab characters (`\t`, `indent_size = 4`) wherever syntax permits, preserving pre-existing indentation outside edit scope.  
 Allow at most one single return point per function or method; name the accumulated return variable `r` (`$r` in PHP) and omit it when `return <expression>` directly suffices.  
 Place the constant on the left in comparisons with variables (Yoda comparisons, e.g., `'Enter' === e.key`, `null === $v`, `None is x`, `200 != status`).  
 In `if` / `else` branching, place the shorter block (fewer lines) above the longer block, never create an empty branch, and place `else` on a new line after `}` (`}\nelse {`) in brace-delimited languages.  
@@ -13,7 +13,7 @@ Use single quotes (`'...'`) for string literals by default, switching to double 
 Keep imports, constants, XML/HTML attributes, CLI options, non-ordered maps, and same-scope functions/methods alphabetically ordered.  
 Never rewrite an entire user file unnecessarily ([FILE-1](01-file-boundaries.md#file-1)); when presenting edits in chat, provide numbered targeted edits each headed by `#`.  
 ## CODE-2
-Before creating or editing a file in a supported language, markup language, or structured format, read and apply its format-specific specification under `references/code-formatting/`:  
+Before creating or editing a file in a supported language, markup language, or structured format, read and apply the canonical `mage2pro` Coding Conventions (`Ⰿ/≻/♙/Coding Conventions/mage2pro/readme.md`, `General.md`, `Markup/PHTML.md`, `Markup/LESS.md`, `Programming/PHP.md`, `Programming/JavaScript.md`) together with its specification under `references/code-formatting/`:  
 1. Programming languages:  
    - [Bash](../references/code-formatting/programming/bash.md)  
    - [Java](../references/code-formatting/programming/java.md)  
@@ -29,6 +29,7 @@ Before creating or editing a file in a supported language, markup language, or s
    - [LESS](../references/code-formatting/other/less.md)  
 1. Cross-language comments:  
    - [Issue Comments](../references/code-formatting/issue-comments.md)  
+Use meaningful hierarchical subdirectories (`view/frontend/templates/partition/style/carousel.phtml`, `web/css/partition/style/_carousel.less`, `web/js/partition/style/carousel.js`) and one unified entity name across templates, LESS partials, CSS root selectors, JS modules, and tests; type PHP/PHTML local variables with `/** @var Type $v */` and short uppercase `use` aliases (`use Magento\Framework\UrlInterface as U;`), and mark JS private methods/functions with `@private`, a leading `_`, and separate alphabetical ordering after public symbols.  
 ## CODE-3
 [CODE-1](#code-1) applies across all code and structured files unless a format guide or language syntax requires an exception (e.g., double quotes in JSON or spaces in YAML).  
 Prose Markdown documents (`.md`) follow [DOC-4](04-statement-structure.md#doc-4) rather than zero-blank-line code rules; required GitHub Issue URL references in issue-tracked `code` repositories follow [EXEC-5](08-execution-and-tools.md#exec-5) and [Issue Comments](../references/code-formatting/issue-comments.md) (author header once per file with creation date; issue comments placed right before the modified block or function/method/class header, never dumped into file headers on partial edits) and are exempt from the no-agent-comments rule in [CODE-1](#code-1).  

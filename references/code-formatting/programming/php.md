@@ -7,10 +7,11 @@ Derived from `mage2pro/core` (`765` `.php` files).
 ## File Framing, Namespaces, and Imports
 
 1. Start line 1 with `<?php`, omit the closing `?>` tag in pure PHP files, and omit `declare(strict_types=1);` unless the target codebase explicitly requires it.  
-1. Use UTF-8 encoding, LF line endings, and tab indentation (`\t`).  
+1. Use UTF-8 encoding, LF line endings, zero trailing newline/blank line at EOF, and tab indentation (`\t`).  
 1. Place `namespace ...;` directly below `<?php` and `use ...;` imports directly below `namespace` without blank lines.  
 1. Keep `use` imports sorted alphabetically (case-insensitive).  
-1. Use short uppercase aliases for frequently referenced classes (for example, `use Throwable as Th;`, `use Magento\Sales\Model\Order as O;`), and alias an extended parent class as `_P` (`use Magento\Framework\View\Element\AbstractBlock as _P;`).  
+1. Always assign short uppercase aliases for imported classes and interfaces (for example, `use Throwable as Th;`, `use Magento\Framework\UrlInterface as U;`, `use Magento\Sales\Model\Order as O;`), and alias an extended parent class as `_P` (`use Magento\Framework\View\Element\AbstractBlock as _P;`).  
+1. Explicitly document the type of local and template variables when not obvious from syntax using trailing `/** @var Type $var */` PHPDoc (`$store = df_store(); /** @var S $store */`), in both `.php` and `.phtml`.  
 
 ## Classes, Visibility, and Members
 

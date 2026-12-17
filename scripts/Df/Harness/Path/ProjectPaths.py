@@ -797,6 +797,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_nested_workspace_canary_spec`
 	# @used-by :mod:`test_nested_workspace_tracking`
 	# @used-by :mod:`test_noncode_audit_false_positives`
+	# @used-by :mod:`test_nonpy_code_style_gate`
 	# @used-by :mod:`test_observability_diagnostics`
 	# @used-by :mod:`test_open_child_deferral_gate`
 	# @used-by :mod:`test_opencode_addons_registry`
