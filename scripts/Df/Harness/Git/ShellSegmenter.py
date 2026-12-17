@@ -43,6 +43,7 @@ class ShellSegmenter:
 	# @used-by :func:`agent_tools.shell_audit._split_shell_segments()`
 	# @used-by :func:`test_df_harness_s11_wave2c_cov_browser._make_broker_sess()`
 	# @used-by :func:`test_df_harness_s11_wave2c_cov_issues_a._make_issue_api()`
+	# @used-by :func:`test_github_release_service._make_fake_gh()`
 	# @used-by :func:`test_hook_lazy_imports._parse_importtime()`
 	# @used-by :func:`test_issue_preflight_and_batch._make_fake_gh()`
 	# @used-by :meth:`Df.Core.Git.SystemGitResolver.SystemGitResolver.__scan_path()`
@@ -101,6 +102,8 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.__read_tag_refs()`
 	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.__branch_touched()`
 	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.__porcelain_paths()`
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__parse_refs()`
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__resolve_target()`
 	# @used-by :meth:`Df.Harness.Git.MagentoModuleReleaseSpecification.MagentoModuleReleaseSpecification.__read_local_tag_shas()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.main_repo()`
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__plan()`

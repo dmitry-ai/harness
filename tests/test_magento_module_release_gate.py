@@ -118,7 +118,8 @@ class MagentoModuleReleaseGateTests(unittest.TestCase):
 			tmp, core = (Path(td).resolve(), Path(td).resolve() / 'core')
 			_init_module_repo(core, tmp / 'core.git', 'national-glass-partitions/core', 'ngp/core', '0.1.2')
 			_tag_and_push(core, '0.1.2')
-			rel_db: dict[tuple[str, str], dict] = {('national-glass-partitions/core', '0.1.2'): {'tag_name': '0.1.2', 'draft': False}}
+			# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
+			rel_db: dict[tuple[str, str], dict] = {('national-glass-partitions/core', '0.1.2'): {'tag_name': '0.1.2', 'draft': False, 'prerelease': False, 'name': '', 'body': ''}}
 			spec = MagentoModuleReleaseSpecification(release_lookup_fn=lambda slug, tag: rel_db.get((slug, tag)))
 			self.assertTrue(spec.evaluate_repo(core)['released'])
 			_commit_file(core, 'Plugin/Fix.php', '<?php // change\n', 'https://github.com/national-glass-partitions/core/issues/25')
@@ -134,7 +135,7 @@ class MagentoModuleReleaseGateTests(unittest.TestCase):
 			self.assertFalse(spec.evaluate_repo(core)['github_release_verified'])
 			rel_db[('national-glass-partitions/core', '0.1.3')] = {'tag_name': '0.1.3', 'draft': True}
 			self.assertFalse(spec.evaluate_repo(core)['github_release_verified'])
-			rel_db[('national-glass-partitions/core', '0.1.3')] = {'tag_name': '0.1.3', 'draft': False}
+			rel_db[('national-glass-partitions/core', '0.1.3')] = {'tag_name': '0.1.3', 'draft': False, 'prerelease': False, 'name': '', 'body': ''}
 			self.assertTrue(spec.evaluate_repo(core)['released'])
 	# @used-by :mod:`unittest`
 	def test_03_turn_auditor_and_issue_close_verifier_enforce_release_lifecycle(self) -> None:
@@ -145,7 +146,7 @@ class MagentoModuleReleaseGateTests(unittest.TestCase):
 			_init_module_repo(core, tmp / 'core.git', slug, 'ngp/core', '0.1.2')
 			_write_overlay(proj, [core])
 			_tag_and_push(core, '0.1.2')
-			rel_db: dict[tuple[str, str], dict] = {(slug, '0.1.2'): {'tag_name': '0.1.2', 'draft': False}}
+			rel_db: dict[tuple[str, str], dict] = {(slug, '0.1.2'): {'tag_name': '0.1.2', 'draft': False, 'prerelease': False, 'name': '', 'body': ''}}
 			MagentoModuleReleaseSpecification.bind_runtime_hooks(release_lookup_fn=lambda s, t: rel_db.get((s, t)))
 			try:
 				_commit_file(core, 'Plugin/Fix.php', '<?php\n// fix\n', f'https://github.com/{slug}/issues/25')
@@ -157,7 +158,7 @@ class MagentoModuleReleaseGateTests(unittest.TestCase):
 					RepoGate(core, strict=True).verify_issue_ready_for_close(slug, 25, project_root=proj)
 				_commit_file(core, 'composer.json', json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '0.1.3'}) + '\n', f'https://github.com/{slug}/issues/25')
 				_tag_and_push(core, '0.1.3', annotated=True)
-				rel_db[(slug, '0.1.3')] = {'tag_name': '0.1.3', 'draft': False}
+				rel_db[(slug, '0.1.3')] = {'tag_name': '0.1.3', 'draft': False, 'prerelease': False, 'name': '', 'body': ''}
 				self.assertTrue(RepoGate(core, strict=True).verify_issue_ready_for_close(slug, 25, project_root=proj)['verified'])
 				self.assertTrue(TurnAuditor(proj, turn).audit()['verified'])
 			finally:
@@ -215,7 +216,7 @@ class MagentoModuleReleaseGateTests(unittest.TestCase):
 			head_sha = _git(core, 'rev-parse', 'HEAD')
 			self.assertEqual('ngp/core', (MagentoModuleReleaseSpecification.read_composer_manifest(core) or {}).get('name'))
 			(core / '.git/config').write_text('[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/national-glass-partitions/core.git\n', encoding='utf-8')
-			ok_fn = _fake_net_subprocess(real_run, head_sha, json.dumps({'tag_name': '0.1.2', 'draft': False}))
+			ok_fn = _fake_net_subprocess(real_run, head_sha, json.dumps({'tag_name': '0.1.2', 'draft': False, 'prerelease': False, 'name': '', 'body': ''}))
 			with patch('Df.Harness.Git.MagentoModuleReleaseSpecification.subprocess.run', side_effect=ok_fn):
 				self.assertTrue(MagentoModuleReleaseSpecification().evaluate_repo(core)['released'])
 			err_fn = _fake_net_subprocess(real_run, head_sha, '', release_rc=1, release_err='HTTP 404 Not Found')

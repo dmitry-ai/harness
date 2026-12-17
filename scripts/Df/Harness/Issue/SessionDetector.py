@@ -5,6 +5,7 @@ import os
 class SessionDetector:
 	# @used-by :func:`agent_tools.issues.turn_scope.detect_active_session()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__resolve_commit_cids()`
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__persist_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.record_issue_in_open_turns()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__resolve_session_cids()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__resolve_session_identity()`
@@ -30,6 +31,7 @@ class SessionDetector:
 		return r
 	# @used-by :func:`agent_tools.issues.turn_scope.detect_active_session()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__resolve_commit_cids()`
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__persist_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.record_issue_in_open_turns()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__resolve_session_cids()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__resolve_session_identity()`

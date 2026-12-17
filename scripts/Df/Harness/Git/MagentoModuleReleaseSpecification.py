@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 import configparser
 import json
 import os
@@ -16,8 +17,12 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 class MagentoModuleReleaseSpecification:
 	__release_lookup_fn: Callable[[str, str], dict[str, Any] | None] | None = None
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_module_release_check()`
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__validate_magento_policy()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_repo_commits_and_files()`
+	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_05_release_specification_rejects_corrupt_metadata_and_prescribes_cli()`
+	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_10_strict_spec_identity_edit_hint_consume_and_mutual_exclusion()`
+	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_11_allowlist_upwork_entrypoint_var_path_and_intent_precision()`
 	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_01_discover_modules_finds_direct_and_vendor_composer_magento2_modules()`
 	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_02_evaluate_repo_rejects_unbumped_dirty_untagged_unpushed_and_draft_releases()`
 	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_07_gh_release_lookup_and_ls_remote_parser_coverage()`
@@ -36,7 +41,9 @@ class MagentoModuleReleaseSpecification:
 			except RuntimeError as exc:
 				r = (False, f'GitHub release lookup failed for {slug} tag {tag}: {exc}')
 			else:
-				r = (True, None) if cls.__release_matches(rel, tag, version) else (False, f'GitHub Release {tag} does not exist or is draft on https://github.com/{slug}/releases')
+				# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
+				meta_err = cls.release_metadata_error(rel, version)
+				r = (True, None) if None is meta_err else (False, f'{meta_err} on https://github.com/{slug}/releases')
 		return r
 	# @used-by :meth:`MagentoModuleReleaseSpecification.__evaluate_git_state()`
 	@classmethod
@@ -71,7 +78,8 @@ class MagentoModuleReleaseSpecification:
 	@staticmethod
 	def __gh_release_lookup(slug: str, tag: str) -> dict[str, Any] | None:
 		env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0'}
-		proc = subprocess.run(['gh', 'api', f'repos/{slug}/releases/tags/{tag}'], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, check=False, timeout=20, creationflags=_NO_WINDOW)
+		# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
+		proc = subprocess.run(['gh', 'api', f'repos/{slug}/releases/tags/' + quote(tag, safe='')], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, check=False, timeout=20, creationflags=_NO_WINDOW)
 		if 0 == proc.returncode:
 			try:
 				data = json.loads(proc.stdout)
@@ -134,16 +142,11 @@ class MagentoModuleReleaseSpecification:
 				else:
 					direct[ref] = parts[0].strip()
 		return {name: peeled.get(name, sha) for name, sha in direct.items()}
+	# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
 	# @used-by :meth:`MagentoModuleReleaseSpecification.__evaluate_git_state()`
 	@staticmethod
 	def __pick_head_matching_tag(head_tags: list[str], version: str) -> tuple[str, bool]:
-		for cand in (version, f'v{version}'):
-			if cand and cand in head_tags:
-				r = (cand, True)
-				break
-		else:
-			r = (version, False)
-		return r
+		return (version, bool(version and version in head_tags))
 	# @used-by :meth:`MagentoModuleReleaseSpecification.__evaluate_git_state()`
 	@classmethod
 	def __read_ancestor_commits(cls, repo: Path) -> set[str]:
@@ -199,14 +202,27 @@ class MagentoModuleReleaseSpecification:
 			proc = cls.__git_read(repo, 'ls-remote', '--tags', 'origin')
 			r = (cls.__parse_ls_remote_tag_shas(proc.stdout), True) if 0 == proc.returncode else ({}, False)
 		return r
+	# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__validate_magento_policy()`
 	# @used-by :meth:`MagentoModuleReleaseSpecification.__check_github_release()`
-	@staticmethod
-	def __release_matches(rel: dict[str, Any] | None, tag: str, version: str) -> bool:
-		if not isinstance(rel, dict) or bool(rel.get('draft')):
-			r = False
+	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_05_release_specification_rejects_corrupt_metadata_and_prescribes_cli()`
+	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_10_strict_spec_identity_edit_hint_consume_and_mutual_exclusion()`
+	@classmethod
+	def release_metadata_error(cls, rel: dict[str, Any] | None, version: str) -> str | None:
+		if not isinstance(rel, dict):
+			r: str | None = f'GitHub Release {version} does not exist'
+		elif False is not rel.get('draft'):
+			r = f'GitHub Release {version} has invalid draft flag'
+		elif False is not rel.get('prerelease'):
+			r = f'GitHub Release {version} has invalid prerelease flag'
+		elif version != rel.get('tag_name'):
+			r = f'GitHub Release tag_name does not match {version!r}'
+		elif '' != rel.get('name'):
+			r = f'GitHub Release {version} has invalid name (expected empty string)'
+		elif '' != rel.get('body'):
+			r = f'GitHub Release {version} has invalid body (expected empty string)'
 		else:
-			t_name = str(rel.get('tag_name') or '').strip()
-			r = t_name in (tag, version, f'v{version}')
+			r = None
 		return r
 	# @used-by :meth:`MagentoModuleReleaseSpecification.evaluate_repo()`
 	@staticmethod
@@ -229,13 +245,19 @@ class MagentoModuleReleaseSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
 	# @used-by :meth:`MagentoModuleReleaseSpecification.audit_turn_repo()`
+	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_05_release_specification_rejects_corrupt_metadata_and_prescribes_cli()`
+	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_10_strict_spec_identity_edit_hint_consume_and_mutual_exclusion()`
+	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_11_allowlist_upwork_entrypoint_var_path_and_intent_precision()`
 	def verify_release_error(self, repo: Path, *, offline: bool=False) -> str | None:
 		res = self.evaluate_repo(repo, offline=offline)
 		if res['released']:
 			r: str | None = None
 		else:
-			name, prev, errs, slug = (res['name'] or str(repo), res['previous_release_tag'] or '0.0.0', '; '.join(res['errors']), res['slug'] or '<owner>/<repo>')
-			r = f'EXEC-5 violation: Composer Magento module {name} requires a new semantic release before completion ({errs}). Bump "version" in composer.json above {prev}, commit and push to origin, tag <X.Y.Z>, push refs/tags/<X.Y.Z>, and run gh release create <X.Y.Z> --repo {slug} --title "" --notes "".'
+			name, prev, errs, repo_str = (res['name'] or str(repo), res['previous_release_tag'] or '0.0.0', '; '.join(res['errors']), res['repo'])
+			# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
+			cli_path = (Path(__file__).resolve().parents[3] / 'harness.py').as_posix()
+			is_edit = any((e.startswith('GitHub Release ') and 'does not exist' not in e and 'lookup failed' not in e for e in res['errors']))
+			r = f'EXEC-5 violation: Composer Magento module {name} has invalid release metadata ({errs}). Run python "{cli_path}" github-release edit --repo-root "{repo_str}".' if is_edit else f'EXEC-5 violation: Composer Magento module {name} requires a new semantic release before completion ({errs}). Bump "version" in composer.json above {prev}, commit and push to origin, tag <X.Y.Z>, push refs/tags/<X.Y.Z>, and run python "{cli_path}" github-release create --repo-root "{repo_str}".'
 		return r
 	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_03_turn_auditor_and_issue_close_verifier_enforce_release_lifecycle()`
 	@classmethod
@@ -250,6 +272,7 @@ class MagentoModuleReleaseSpecification:
 	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_01_discover_modules_finds_direct_and_vendor_composer_magento2_modules()`
 	def discover_modules(self, target: Path, *, module_filters: Sequence[str]=()) -> list[Path]:
 		return MagentoComposerLocator.discover(target, module_filters=module_filters)
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__validate_magento_policy()`
 	# @used-by :meth:`MagentoModuleReleaseSpecification.evaluate_target()`
 	# @used-by :meth:`MagentoModuleReleaseSpecification.verify_release_error()`
 	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_02_evaluate_repo_rejects_unbumped_dirty_untagged_unpushed_and_draft_releases()`
@@ -288,6 +311,7 @@ class MagentoModuleReleaseSpecification:
 		for warn in res.get('warnings') or ():
 			lines.append(f'WARNING: {warn}')
 		return '\n'.join(lines) + '\n'
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__inspect_repo()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
 	# @used-by :meth:`MagentoModuleReleaseSpecification.audit_turn_repo()`
 	@staticmethod
@@ -298,6 +322,8 @@ class MagentoModuleReleaseSpecification:
 	@staticmethod
 	def is_programming_path(rel_path: str) -> bool:
 		return MagentoComposerLocator.is_programming_path(rel_path)
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__inspect_repo()`
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.create()`
 	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_07_gh_release_lookup_and_ls_remote_parser_coverage()`
 	@staticmethod
 	def read_composer_manifest(repo: Path) -> dict[str, Any] | None:

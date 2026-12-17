@@ -209,6 +209,7 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Gate.RulesManifest.RulesManifest.parse_frontmatter()`
 	# @used-by :meth:`Df.Harness.Gate.SendMessageGate.SendMessageGate.__is_duplicate_verdict_payload()`
 	# @used-by :meth:`Df.Harness.Git.BlobSizeValidator.BlobSizeValidator.__collect_push_revs()`
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__resolve_target()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_technical_spans()`
 	# @used-by :meth:`Df.Harness.Grounding.CandidateItemParser.CandidateItemParser.__extract_proposal_slice()`
 	# @used-by :meth:`Df.Harness.Grounding.CandidateItemParser.CandidateItemParser.__match_field_header()`

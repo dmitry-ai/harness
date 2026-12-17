@@ -62,6 +62,7 @@ def dfh_consume_scratch_input(args: Any, path: Any, payload: bytes, result: dict
 				result['consumed_input'] = str(target)
 			r = result
 	return r
+# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.execute_cli()`
 # @used-by :meth:`Df.Harness.Issue.BatchRunner.BatchRunner.run()`
 # @used-by :meth:`Df.Harness.Issue.Service.Service.__finalize_close()`
 # @used-by :meth:`Df.Harness.Issue.Service.Service.__verify_mutation_readback()`
@@ -164,6 +165,7 @@ def dfh_result_exit_code(result: dict, *, extra_failures: tuple=()) -> int:
 # @used-by :func:`Df.Harness.lib.cleanup_audit_ops.dfh_run_cleanup_report_cli()`
 # @used-by :func:`dfh_consume_scratch_input()`
 # @used-by :func:`dfh_load_operation_input()`
+# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__read_text_arg()`
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_input_guards_and_error_payloads()`
 def dfh_verify_scratch_input_path(project: Any, path: Any) -> Path:
 	r = Path(path).resolve()

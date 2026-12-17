@@ -74,10 +74,10 @@ def _process_response_item_row(root_p: Path, step_idx: int, row: dict, seg: dict
 		_handle_child_output_item(pay, seg, pending_tdd, pending_issue, parse_outcome_fn)
 	elif pay.get('type') in ('function_call', 'custom_tool_call'):
 		_handle_child_call_item(root_p, step_idx, pay, seg, pending_tdd, pending_issue)
+# 2026-12-16 "Filter non-shell tool outputs from TurnScanner issue action extraction": https://github.com/dmitry-ai/harness/issues/769
 # @used-by :func:`_process_child_row()`
 # @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_02_turn_scanner_child_trace_and_subagent_same_step_race_rejection_parity()`
 # @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_antigravity_scanners_forward_untruncated_output_to_tdd_while_capping_tool_records()`
-# 2026-12-16 "Filter non-shell tool outputs from TurnScanner issue action extraction": https://github.com/dmitry-ai/harness/issues/769
 def _process_tool_calls_row(root_p: Path, rows: list, pos: int, step_idx: int, calls: list[dict], seg: dict, child_bg: dict) -> None:
 	from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 	outs = _collect_following_outputs(rows, pos, step_idx, seg)

@@ -743,6 +743,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_git_lifecycle_memoization`
 	# @used-by :mod:`test_github_issue_edit_labels`
 	# @used-by :mod:`test_github_issue`
+	# @used-by :mod:`test_github_release_service`
 	# @used-by :mod:`test_grounding_corpus_cache_m9`
 	# @used-by :mod:`test_harness_xref_compliance`
 	# @used-by :mod:`test_heading_numbering_gates`

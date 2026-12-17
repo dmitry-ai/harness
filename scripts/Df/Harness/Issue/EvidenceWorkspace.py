@@ -285,6 +285,7 @@ class EvidenceWorkspace:
 		return r
 	# @used-by :func:`agent_tools.issue_lifecycle.origin_repo_slug()`
 	# @used-by :meth:`Df.Harness.Git.BlobUrlBuilder.BlobUrlBuilder.build()`
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__inspect_repo()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_tracked_evidence()`
 	# @used-by :meth:`Df.Harness.Git.MagentoModuleReleaseSpecification.MagentoModuleReleaseSpecification.evaluate_repo()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.resolve()`
@@ -341,6 +342,7 @@ class EvidenceWorkspace:
 	def repo_matches_slug(code_repo: Path, repo: str) -> bool:
 		return RepoLocator.repo_matches_slug(code_repo, repo)
 	# @used-by :func:`agent_tools.github_issue._resolve_issue_targets()`
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__persist_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__check_replacement_refs()`
 	# @used-by :meth:`EvidenceWorkspace.find_existing_issue_comments()`
 	# @used-by :meth:`EvidenceWorkspace.find_tracked_child_issues()`

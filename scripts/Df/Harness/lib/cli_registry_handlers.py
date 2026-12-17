@@ -36,6 +36,11 @@ def dfh_exec_analysis_check(args: Any) -> dict:
 def dfh_exec_chrome_install_ext(args: Any) -> dict:
 	from Df.Harness.Text.Browser.ChromeExtensionInstaller import ChromeExtensionInstaller
 	return ChromeExtensionInstaller(user_data_dir=getattr(args, 'user_data_dir', None), chrome_exe=getattr(args, 'chrome', None), profiles=getattr(args, 'profile', None), extensions=getattr(args, 'extension', None)).install(check=bool(getattr(args, 'check', False)))
+# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
+# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_03_edit_and_readback_mismatch_failure()`
+def dfh_exec_github_release(args: Any) -> dict:
+	from Df.Harness.Git.GitHubReleaseService import GitHubReleaseService
+	return GitHubReleaseService.execute_cli(args)
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 def dfh_exec_land_acquire(args: Any) -> dict:
 	from agent_tools.landing_lease import acquire_lease
