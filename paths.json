@@ -73,6 +73,8 @@
     "CHROME_HEADLESS_GLOB": "${CHROME_HEADLESS_ROOT}/*/chrome-headless-shell.exe",
     "POPPLER_BIN": "${TOOLS_ROOT}/poppler/Library/bin",
     "PHP_ROOT": "${SERVER_ROOT}/php",
+    "PHP_TOOLS_DIR": "${TOOLS_ROOT}/php",
+    "COMPOSER_PHAR": "${PHP_TOOLS_DIR}/composer",
     "PHP_CURRENT_DIR": "${PHP_ROOT}/current",
     "PHP_EXE": "${PHP_CURRENT_DIR}/php.exe",
     "APACHE_SITES_DIR": "${SERVER_ROOT}/apache/conf/sites",
@@ -96,6 +98,7 @@
     "HARNESS_JOURNAL_DIR": "${HARNESS_META}/${JOURNAL_DIR_NAME}"
   },
   "tools": {
+    "composer": "${COMPOSER_PHAR}",
     "node": "${NODE_EXE}",
     "php": "${PHP_EXE}",
     "bash": "${CYGWIN_BASH}",

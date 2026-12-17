@@ -222,6 +222,7 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__append_project_paths()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__index_discovery_roots()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
+# @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.load()`
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__turn_state_platform()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__find_issue_state_pair()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
@@ -427,6 +428,8 @@ def tool_list(name: str, *, project_root: str | Path | None=None, registry: Path
 	return dfh_tool_list(name, project_root=project_root, registry=registry)
 # @used-by :meth:`Df.Harness.Git.HookInstaller.HookInstaller.install()`
 # @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__resolve_node_exe()`
+# @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.__resolve_tool()`
+# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_07_cli_commands_registration_help_dry_run_and_exit_codes()`
 # @used-by :mod:`agent_tools.git_gate`
 def tool_path(name: str, *, project_root: str | Path | None=None, registry: PathRegistry | None=None) -> Path:
 	return dfh_tool_path(name, project_root=project_root, registry=registry)

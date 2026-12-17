@@ -360,6 +360,7 @@ class Builders:
 	# @used-by :meth:`Builders.build_github_issue()`
 	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.is_zero_code_writes_for_workspace()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_fatigued_for_workspace()`
+	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.__resolve_open_turns()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__detect_conversation_platform()`
 	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_02_builders_detect_env_github_issue_and_blocks_env_with_conversation()`
 	@staticmethod

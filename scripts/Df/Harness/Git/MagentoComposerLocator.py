@@ -85,6 +85,7 @@ class MagentoComposerLocator:
 				except OSError:
 					continue
 	# @used-by :meth:`Df.Harness.Git.MagentoModuleReleaseSpecification.MagentoModuleReleaseSpecification.discover_modules()`
+	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.inspect_git_state()`
 	@classmethod
 	def discover(cls, target: Path, *, module_filters: Sequence[str]=()) -> list[Path]:
 		return cls.__filter_modules(cls.__collect_candidates(target), module_filters)
@@ -119,6 +120,7 @@ class MagentoComposerLocator:
 		return r
 	# @used-by :meth:`Df.Harness.Git.MagentoModuleReleaseSpecification.MagentoModuleReleaseSpecification.__validate_descriptor()`
 	# @used-by :meth:`Df.Harness.Git.MagentoModuleReleaseSpecification.MagentoModuleReleaseSpecification.read_composer_manifest()`
+	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.inspect_git_state()`
 	# @used-by :meth:`MagentoComposerLocator.__filter_single()`
 	# @used-by :meth:`MagentoComposerLocator.is_magento_composer_module()`
 	@staticmethod

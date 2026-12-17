@@ -73,6 +73,9 @@ def journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__unqueue()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.release()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__update_single_turn_locked()`
+# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.__clear_hold_file()`
+# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.__write_json()`
+# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.release_hold()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__append_executor_receipt()`
 # @used-by :meth:`Df.Harness.Project.CardSyncer.CardSyncer.sync()`
 # @used-by :meth:`Df.Harness.Project.Context.ContextGenerator.ContextGenerator.generate()`
@@ -135,6 +138,7 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__update_single_turn_locked()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.persist_issue_evidence()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.persist_repo_transfer_evidence()`
+# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.__write_json()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__append_executor_receipt()`
 # @used-by :meth:`Df.Harness.Project.AttachmentKbSyncer.AttachmentKbSyncer.sync()`
 # @used-by :meth:`Df.Harness.Project.CardSyncer.CardSyncer.__write_files()`

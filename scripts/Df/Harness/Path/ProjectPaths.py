@@ -178,6 +178,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.path_state._fast_sig()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.issue_target_for_path()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.meta_dir_for_project_root()`
+	# @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.__load_json_config()`
 	# @used-by :meth:`Df.Harness.Review.MerkleCacheUpdater.MerkleCacheUpdater.update()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
@@ -189,6 +190,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.config_codex.dfh_configure_codex_project()`
 	# @used-by :func:`Df.Harness.lib.config_codex.dfh_project_rule_paths()`
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__prepare_codex_outputs()`
+	# @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.__load_json_config()`
 	# @used-by :meth:`Df.Harness.Text.DiagnosticsScanner.DiagnosticsScanner.__scan_ancestry_scope()`
 	# @used-by :meth:`Df.Harness.Upwork.ConfigurationChecker.ConfigurationChecker.check()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__prepare_agents_dirs()`
@@ -257,6 +259,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 	# @used-by :meth:`Df.Harness.Git.PolyglotTestRunner.PolyglotTestRunner.__sandbox_root()`
+	# @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.load()`
 	# @used-by :meth:`Df.Harness.Project.CardSyncer.CardSyncer.sync()`
 	# @used-by :meth:`Df.Harness.Project.ExtraSourceBuilder.ExtraSourceBuilder.build()`
 	# @used-by :meth:`Df.Harness.Project.ExtraSourceBuilder.ExtraSourceBuilder.load_media_descriptions()`
@@ -784,6 +787,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_lite_gate_enforcement_policy`
 	# @used-by :mod:`test_lite_override_store_and_cli`
 	# @used-by :mod:`test_liveness_tail_and_abandoned_turns`
+	# @used-by :mod:`test_magento_deploy_orchestrator`
 	# @used-by :mod:`test_magento_module_release_gate`
 	# @used-by :mod:`test_markdown_ratchet`
 	# @used-by :mod:`test_metadata_decomposition`
@@ -1108,6 +1112,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.issue_target_for_path()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.__load_exemptions()`
 	# @used-by :meth:`Df.Harness.Issue.PendingPeerFinder.PendingPeerFinder.find()`
+	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.__open_turn_files()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__turn_state_platform()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__find_issue_state_pair()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`

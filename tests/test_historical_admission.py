@@ -60,6 +60,9 @@ class Later(datetime):
 	# @used-by :meth:`Df.Harness.Gate.TurnBudgetCounter.TurnBudgetCounter.__update_sidecar()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
 	# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__mark_one_turn_abandoned()`
+	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.record_hold()`
+	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.save_local_verify_receipt()`
+	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.save_remote_deploy_receipt()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
 	# @used-by :meth:`Df.Harness.Meta.TimestampFormatter.TimestampFormatter.format_local()`
 	# @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.assemble()`

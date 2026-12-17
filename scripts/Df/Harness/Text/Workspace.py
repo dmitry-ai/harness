@@ -298,6 +298,7 @@ class Workspace:
 	# @used-by :meth:`test_df_qa.TestDfQa.test_dump_and_dumper()`
 	# @used-by :meth:`test_gate_registry.GateRegistryTests.test_builtin_pre_tool_gates_discovered_in_strict_priority_order()`
 	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_04_headless_dom_collector_applies_cdp_override_before_navigation()`
+	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_05_plan_builder_generates_upgrade_md_remote_script_and_cygwin_ssh_argv()`
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_07_review_prover_recovers_truncated_shell_receipt_file_and_header_fallback()`
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_08_review_prover_truncated_midline_prefixed_and_correspondence_guards()`
 	# @used-by :meth:`test_red_flags.RedFlagTests.test_both_risks_precede_technical_analysis_and_are_duplicated_in_card()`

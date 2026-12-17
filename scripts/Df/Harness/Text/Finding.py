@@ -9,6 +9,7 @@ class Finding:
 	line: int
 	message: str
 	excerpt: str = ''
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_deploy()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_module_release_check()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_perf_profile_tests()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_perf_timesheet()`
