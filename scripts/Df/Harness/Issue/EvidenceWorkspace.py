@@ -144,6 +144,7 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__load_evidence_info()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__evidence_files()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.__find_peer_issue()`
+	# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.__parent_is_not_planned()`
 	# @used-by :meth:`EvidenceWorkspace.evidence_issue_state()`
 	@staticmethod
 	def evidence_issue_files(root: Path, repo_slug: str, fname: str, candidate_repos=()) -> list[Path]:
@@ -209,6 +210,7 @@ class EvidenceWorkspace:
 	# @used-by :func:`agent_tools.github_issue.find_tracked_child_issues()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.verify()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`
+	# @used-by :meth:`Df.Harness.Issue.AcceptanceGate.AcceptanceGate.check_readiness()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__is_blocking_sibling()`
 	# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.__flag_unclosed_parent()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`

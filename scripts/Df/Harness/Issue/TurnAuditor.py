@@ -44,6 +44,8 @@ class TurnAuditor:
 	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_04_unresolved_legacy_retention_exact_owner_repo_and_single_ast_parse()`
 	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_07_r1_f2_f3_f4_worktree_touched_normalization_legacy_description_and_acyclic_spec()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_turn_auditor_enforces_mixed_turn_problem_filing_without_false_positive_on_plain_code_turn()`
+	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_exempts_not_planned_parent_closure()`
+	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_flags_single_child_created_and_closed_in_same_turn()`
 	# @used-by :meth:`test_turn_auditor_not_planned_close.TurnAuditorNotPlannedCloseTests.test_completed_close_without_commit_still_fails_audit()`
 	# @used-by :meth:`test_turn_auditor_not_planned_close.TurnAuditorNotPlannedCloseTests.test_not_planned_close_without_commit_passes_audit()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
@@ -328,6 +330,8 @@ class TurnAuditor:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_external_standalone_defects_exempt_only_outside_workspace()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_turn_auditor_scope_completeness_and_turn_scope_resolver()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_issue_build_write_event_parent_linked_urls_and_dense_range()`
+	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_exempts_not_planned_parent_closure()`
+	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_flags_single_child_created_and_closed_in_same_turn()`
 	def check_multi_subtask_decomposition(self, committed_by_repo: dict[Path, set[str]], required_by_repo: dict[Path, set[str]]) -> None:
 		active_repos = [cr for cr, rels in sorted(self.repo_touched.items(), key=lambda x: str(x[0])) if rels or committed_by_repo.get(cr)]
 		if active_repos:
@@ -353,6 +357,8 @@ class TurnAuditor:
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_issues()`
 	# @used-by :meth:`TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_external_standalone_defects_exempt_only_outside_workspace()`
+	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_exempts_not_planned_parent_closure()`
+	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_flags_single_child_created_and_closed_in_same_turn()`
 	@staticmethod
 	def collect_turn_issues(turn: dict, turn_state: dict | None, *, has_competing_open_turns: bool=False) -> dict[str, dict]:
 		turn_issues: dict[str, dict] = {}

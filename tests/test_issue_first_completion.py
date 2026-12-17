@@ -166,9 +166,9 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 	def test_antigravity_issue_first_gate_blocks_retroactive_and_passes_parent_then_tdd(self) -> None:
 		with tempfile.TemporaryDirectory() as tmp:
 			base = Path(tmp).resolve()
-			proj, code, _ = _init_github_project(base, slug='acme/demo', commit_issue=51)
+			# 2026-12-17 "Block single-child sub-issue decomposition and multi-task bundling in Harness": https://github.com/dmitry-ai/harness/issues/773
+			proj, code, _ = _init_github_project(base, slug='acme/demo', commit_issue=50)
 			_write_issue_ev(proj, 'acme/demo', 50, state='closed')
-			_write_issue_ev(proj, 'acme/demo', 51, state='closed', parent_number=50)
 			prod = code / 'app.py'
 			test_f = code / 'tests/test_app.py'
 
@@ -208,7 +208,7 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 			with self.assertRaisesRegex(ValueError, 'ISSUE-FIRST-GATE'):
 				completion.prepare(proj, 'Implemented feature.  \n', cid_bad, platform='antigravity', backend=backend)
 
-			# Case 2: Parent issue created FIRST -> test (Red) -> prod (Full Green) -> child #51 -> close child & parent -> PASS
+			# Case 2: Parent issue created FIRST -> test (Red) -> prod (Full Green) -> close #50 -> PASS
 			_, _, cid_ok, t_ok, rows_ok = _setup_antigravity_conv(base, proj, 'Implement feature properly with Issue-First and TDD.')
 			rows_ok.extend([
 				{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': 'python scripts/df_github_issue.py create --repo acme/demo --title "Problem report" --body-file p.md'}}]},
@@ -221,26 +221,22 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 				{'step_index': 8, 'type': 'GENERIC', 'content': 'Created file.'},
 				{'step_index': 9, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': f'python -m unittest discover -s "{code / "tests"}" -p "test_*.py"'}}]},
 				{'step_index': 10, 'type': 'GENERIC', 'content': 'Command exited with code 0.\n\nCommand output:\nRan 2 tests in 0.02s\nOK\n'},
-				{'step_index': 11, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': 'python scripts/df_github_issue.py create --repo acme/demo --parent 50 --title "Subtask 1" --body-file c1.md'}}]},
-				{'step_index': 12, 'type': 'GENERIC', 'content': 'Command exited with code 0.\n\nCommand output:\n' + json.dumps({'ok': True, 'action': 'create', 'repo': 'acme/demo', 'number': 51, 'state': 'open', 'parent_number': 50, 'html_url': 'https://github.com/acme/demo/issues/51', 'verified': True}) + '\n'},
-				{'step_index': 13, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': 'python scripts/df_github_issue.py close --repo acme/demo --issue 51'}}]},
-				{'step_index': 14, 'type': 'GENERIC', 'content': 'Command exited with code 0.\n\nCommand output:\n' + json.dumps({'ok': True, 'action': 'close', 'repo': 'acme/demo', 'number': 51, 'state': 'closed', 'html_url': 'https://github.com/acme/demo/issues/51', 'verified': True}) + '\n'},
-				{'step_index': 15, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': 'python scripts/df_github_issue.py close --repo acme/demo --issue 50'}}]},
-				{'step_index': 16, 'type': 'GENERIC', 'content': 'Command exited with code 0.\n\nCommand output:\n' + json.dumps({'ok': True, 'action': 'close', 'repo': 'acme/demo', 'number': 50, 'state': 'closed', 'html_url': 'https://github.com/acme/demo/issues/50', 'verified': True}) + '\n'},
+				{'step_index': 11, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': 'python scripts/df_github_issue.py close --repo acme/demo --issue 50'}}]},
+				{'step_index': 12, 'type': 'GENERIC', 'content': 'Command exited with code 0.\n\nCommand output:\n' + json.dumps({'ok': True, 'action': 'close', 'repo': 'acme/demo', 'number': 50, 'state': 'closed', 'html_url': 'https://github.com/acme/demo/issues/50', 'verified': True}) + '\n'},
 			])
 			t_ok.write_text(''.join(json.dumps(r) + '\n' for r in rows_ok), encoding='utf-8')
 
 			# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
-			chk_ok = completion.check_answer(proj, 'Implemented feature with Issue-First and TDD (acme/demo#50, acme/demo#51).  \n', cid_ok, platform='antigravity', backend=backend)
+			chk_ok = completion.check_answer(proj, 'Implemented feature with Issue-First and TDD (acme/demo#50).  \n', cid_ok, platform='antigravity', backend=backend)
 			self.assertTrue(chk_ok['valid'], chk_ok)
 			self.assertTrue(chk_ok['checks']['issue_first'])
 			self.assertTrue(chk_ok['checks']['tdd'])
 
-			prep_ok = completion.prepare(proj, 'Implemented feature with Issue-First and TDD (acme/demo#50, acme/demo#51).  \n', cid_ok, platform='antigravity', backend=backend)
+			prep_ok = completion.prepare(proj, 'Implemented feature with Issue-First and TDD (acme/demo#50).  \n', cid_ok, platform='antigravity', backend=backend)
 			self.assertTrue(prep_ok['ready'])
 			self.assertTrue(prep_ok['issue_first_check']['verified'])
 
-			rows_ok.append({'step_index': 17, 'type': 'PLANNER_RESPONSE', 'content': 'Implemented feature with Issue-First and TDD (acme/demo#50, acme/demo#51).  \n'})
+			rows_ok.append({'step_index': 13, 'type': 'PLANNER_RESPONSE', 'content': 'Implemented feature with Issue-First and TDD (acme/demo#50).  \n'})
 			t_ok.write_text(''.join(json.dumps(r) + '\n' for r in rows_ok), encoding='utf-8')
 			stop_ok = check_stop_gate.evaluate_stop_payload(
 				{'terminationReason': 'NO_TOOL_CALL', 'sessionId': cid_ok, 'cwd': str(proj), 'transcriptPath': str(t_ok)},

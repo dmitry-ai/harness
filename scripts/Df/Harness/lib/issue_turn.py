@@ -286,6 +286,7 @@ def dfh_is_external_standalone_defects(root: Path, workspace: Any, workspace_cod
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_evidence()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__omitted_defect_url()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.is_valid_open_parent_issue()`
+# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.__parent_is_not_planned()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__requires_close_commit()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__intrinsic_issue_mode()`
 def dfh_load_issue_record(paths: list[Path]) -> dict[str, Any] | None:

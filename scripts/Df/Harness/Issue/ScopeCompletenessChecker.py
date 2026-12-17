@@ -10,6 +10,29 @@ class ScopeCompletenessChecker:
 	def __init__(self, auditor, slug: str) -> None:
 		self.__auditor = auditor
 		self.__slug = slug
+	# 2026-12-17 "Block single-child sub-issue decomposition and multi-task bundling in Harness": https://github.com/dmitry-ai/harness/issues/773
+	# @used-by :meth:`ScopeCompletenessChecker.__check_single_child_turn()`
+	def __parent_is_not_planned(self, pnum: int, p_url: str) -> bool:
+		from Df.Harness.lib.issue_turn import dfh_load_issue_record
+		rec = dfh_load_issue_record(self.__auditor.workspace.evidence_issue_files(self.__auditor.root, self.__slug, f'issue-{int(pnum)}.json', self.__auditor.candidate_repos))
+		r = 'not_planned' == str((rec or {}).get('state_reason') or '').strip().lower()
+		if not r:
+			gh_raw = (self.__auditor.turn_state or {}).get('github_issues') or {}
+			items = list((self.__auditor.turn or {}).get('issue_actions') or ()) + (list(gh_raw.values()) if isinstance(gh_raw, dict) else list(gh_raw))
+			r = any(('not_planned' == str(it.get('state_reason') or '').strip().lower() for it in items if isinstance(it, dict) and p_url == str(it.get('url') or '').strip()))
+		return r
+	# 2026-12-17 "Block single-child sub-issue decomposition and multi-task bundling in Harness": https://github.com/dmitry-ai/harness/issues/773
+	# @used-by :meth:`ScopeCompletenessChecker.__flag_unclosed_parent()`
+	def __check_single_child_turn(self, pnum: int, p_url: str, children: list[dict]) -> None:
+		from Df.Harness.Issue.SingleChildSubIssueSpecification import SingleChildSubIssueSpecification
+		p_info = self.__auditor.turn_issues.get(p_url) or {}
+		c_urls = [f"https://github.com/{self.__slug}/issues/{int(c['number'])}" for c in children if None is not c.get('number')]
+		multi_repo = 2 <= len({str(it.get('repo') or '').lower() for it in self.__auditor.turn_issues.values() if it.get('repo')})
+		if (not multi_repo) and (not self.__parent_is_not_planned(pnum, p_url)) and (ScopeCompletenessChecker.__issue_created_in_turn(p_info) or any((ScopeCompletenessChecker.__issue_created_in_turn(self.__auditor.turn_issues.get(u) or {}) for u in c_urls))):
+			sc_err = SingleChildSubIssueSpecification.violation(self.__slug, pnum, children)
+			if None is not sc_err:
+				self.__auditor.violations.append(sc_err)
+	# 2026-12-17 "Block single-child sub-issue decomposition and multi-task bundling in Harness": https://github.com/dmitry-ai/harness/issues/773
 	# @used-by :meth:`ScopeCompletenessChecker.check()`
 	def __flag_unclosed_parent(self, code_repo: Path, pnum: int) -> None:
 		children = self.__auditor.workspace.find_tracked_child_issues(self.__slug, pnum, project_root=self.__auditor.root, code_repo=code_repo)
@@ -18,6 +41,8 @@ class ScopeCompletenessChecker:
 			p_state = self.__auditor.workspace.evidence_issue_state(self.__auditor.root, self.__slug, pnum, self.__auditor.candidate_repos) or (self.__auditor.turn_issues.get(p_url) or {}).get('state') or 'open'
 			if 'closed' != p_state:
 				self.__auditor.violations.append(f'EXEC-5 violation: parent issue {p_url} in {self.__slug} remains {p_state} after all tracked child subtask issues are closed; close it via df_github_issue.py close')
+			self.__check_single_child_turn(pnum, p_url, children)
+	# @used-by :meth:`ScopeCompletenessChecker.__check_single_child_turn()`
 	# @used-by :meth:`ScopeCompletenessChecker.find_open_deferred_children()`
 	@staticmethod
 	def __issue_created_in_turn(info: dict) -> bool:

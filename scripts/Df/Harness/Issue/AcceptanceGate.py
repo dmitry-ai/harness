@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Git.RepoGate import RepoGate
+from Df.Harness.Issue.SingleChildSubIssueSpecification import SingleChildSubIssueSpecification
 from agent_tools.path_registry import project_paths
 import json
 import re
@@ -17,6 +18,7 @@ class AcceptanceGate:
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__check_close_commit_readiness()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_acceptance_gate_and_batch_runner_close_and_subparsers()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
+	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_acceptance_gate_blocks_completed_close_for_single_child_parent_but_allows_not_planned_or_two_children()`
 	def __init__(self, code_repo: Path | None, repo: str, number: int, *, project_root: str | Path | None=None) -> None:
 		self.__code_repo = code_repo
 		self.__repo = repo
@@ -85,15 +87,21 @@ class AcceptanceGate:
 				if None is not acc_err:
 					err, stage = (acc_err, 'pre_flight_acceptance_check')
 		return (err, stage)
+	# 2026-12-17 "Block single-child sub-issue decomposition and multi-task bundling in Harness": https://github.com/dmitry-ai/harness/issues/773
 	# @used-by :func:`agent_tools.issues.acceptance_gate.check_close_readiness()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__check_close_commit_readiness()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_acceptance_gate_and_batch_runner_close_and_subparsers()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
+	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_acceptance_gate_blocks_completed_close_for_single_child_parent_but_allows_not_planned_or_two_children()`
 	def check_readiness(self, workspace, args, consumable: list[tuple[Path, bytes]], *, verify_fn=None, is_tracked_fn=None) -> tuple[Path | None, str | None, str]:
 		from agent_tools.addon_observability import check_close_companion_health
 		code_repo = self.__code_repo if None is not self.__code_repo else workspace.find_local_code_repo(self.__repo, project_root=self.__project_root, source_files=consumable, repo_root=getattr(args, 'repo_root', None))
 		tracked = None is not code_repo and (is_tracked_fn(code_repo) if None is not is_tracked_fn else RepoGate(code_repo).is_issue_tracked())
 		err, stage = self.__verify_repo_close(code_repo, verify_fn) if tracked else (None, 'pre_flight_commit_check')
+		if None is err and tracked and 'completed' == getattr(args, 'reason', 'completed'):
+			sc_err = SingleChildSubIssueSpecification.violation(self.__repo, self.__number, workspace.find_tracked_child_issues(self.__repo, self.__number, project_root=self.__project_root, code_repo=code_repo))
+			if None is not sc_err:
+				err, stage = (sc_err, 'pre_flight_commit_check')
 		if None is err:
 			comp_err = check_close_companion_health(self.__repo, code_repo)
 			if None is not comp_err:
