@@ -26,6 +26,7 @@ class TurnAuditor:
 	# @used-by :func:`agent_tools.issue_lifecycle._check_multi_subtask_decomposition()`
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_external_standalone_defects_exempt_only_outside_workspace()`
+	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_external_standalone_defects_ignores_historical_parented_commits()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_turn_auditor_scope_completeness_and_turn_scope_resolver()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_issue_build_write_event_parent_linked_urls_and_dense_range()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cross_wave.DfHarnessS11Wave2CCrossWaveTests.test_turn_auditor_preserves_auditor_module_close_verify_patch_hook()`
@@ -328,6 +329,7 @@ class TurnAuditor:
 	# @used-by :meth:`TurnAuditor.__getattr__()`
 	# @used-by :meth:`TurnAuditor.audit()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_external_standalone_defects_exempt_only_outside_workspace()`
+	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_external_standalone_defects_ignores_historical_parented_commits()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_turn_auditor_scope_completeness_and_turn_scope_resolver()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_issue_build_write_event_parent_linked_urls_and_dense_range()`
 	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_exempts_not_planned_parent_closure()`
@@ -347,7 +349,8 @@ class TurnAuditor:
 					c_urls = self.__parent_linked_committed_urls(slug, sorted(required_by_repo.get(code_repo) or ()), committed_urls)
 					total_child_urls += len(c_urls)
 					per_repo.append((code_repo, slug, c_urls))
-				elif 2 <= len(committed_urls) and (not dfh_is_external_standalone_defects(self.root, self.workspace, self.workspace_code_repos, self.candidate_repos, self.turn_issues, self.resolve_parent_number, code_repo, slug, committed_urls, parent_nums)):
+				# 2026-12-18 "Scope external standalone parent check in TurnAuditor to active turn issues": https://github.com/dmitry-ai/harness/issues/785
+				elif 2 <= len(committed_urls) and (not dfh_is_external_standalone_defects(self.root, self.workspace, self.workspace_code_repos, self.candidate_repos, self.turn_issues, self.resolve_parent_number, code_repo, slug, committed_urls, self.__committed_parent_numbers(slug, committed_urls & set(self.turn_issues)))):
 					self.__flag_unparented_multi_commits(slug, committed_urls)
 				ScopeCompletenessChecker(self, slug).check(code_repo, parent_nums)
 			dfh_verify_multi_subtask_counts(impl_m_roots, per_repo, total_child_urls, self.violations)
@@ -357,6 +360,7 @@ class TurnAuditor:
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_issues()`
 	# @used-by :meth:`TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_external_standalone_defects_exempt_only_outside_workspace()`
+	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_external_standalone_defects_ignores_historical_parented_commits()`
 	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_exempts_not_planned_parent_closure()`
 	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_flags_single_child_created_and_closed_in_same_turn()`
 	@staticmethod

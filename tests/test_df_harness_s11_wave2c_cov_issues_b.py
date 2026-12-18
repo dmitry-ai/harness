@@ -162,5 +162,28 @@ class DfHarnessS11Wave2CCovIssuesBTests(unittest.TestCase):
 				aud_child.repo_touched[ext_repo] = {'a.py'}
 				aud_child.check_multi_subtask_decomposition({ext_repo: {u1, u_child}}, {ext_repo: set()})
 				self.assertTrue(any(('lacks a --parent link' in v for v in aud_child.violations)))
+	# 2026-12-18 "Scope external standalone parent check in TurnAuditor to active turn issues": https://github.com/dmitry-ai/harness/issues/785
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def test_external_standalone_defects_ignores_historical_parented_commits(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td) / 'proj'
+			ext_repo = (Path(td) / 'ext').resolve()
+			(proj / '.git').mkdir(parents=True)
+			(proj / '.git/config').write_text('[remote "origin"]\n\turl = https://github.com/o/client.git\n', encoding='utf-8')
+			(ext_repo / '.git').mkdir(parents=True)
+			(ext_repo / '.git/config').write_text('[remote "origin"]\n\turl = https://github.com/dmitry-ai/harness.git\n', encoding='utf-8')
+			ev = proj / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__harness'
+			ev.mkdir(parents=True)
+			u1 = 'https://github.com/dmitry-ai/harness/issues/784'
+			u_hist = 'https://github.com/dmitry-ai/harness/issues/749'
+			(ev / 'issue-784.json').write_text(json.dumps({'issue': {'number': 784, 'state': 'closed', 'title': 'Fix', 'body': 'Standalone'}}), encoding='utf-8')
+			(ev / 'issue-749.json').write_text(json.dumps({'issue': {'number': 749, 'parent_number': 661, 'state': 'closed', 'title': 'Historical', 'body': 'Parent: #661'}}), encoding='utf-8')
+			turn_acts = [{'url': u1, 'repo': 'dmitry-ai/harness', 'number': 784, 'state': 'closed', 'action': 'create'}]
+			aud = TurnAuditor(proj, {'touched_files': [], 'issue_actions': turn_acts}, None, 'Done.')
+			aud.turn_issues = TurnAuditor.collect_turn_issues({'issue_actions': turn_acts}, None)
+			aud.repo_touched[ext_repo] = {'a.py'}
+			aud.check_multi_subtask_decomposition({ext_repo: {u1, u_hist}}, {ext_repo: set()})
+			self.assertEqual([], [v for v in aud.violations if 'lacks a --parent link' in v])
 if '__main__' == __name__:
 	unittest.main()
