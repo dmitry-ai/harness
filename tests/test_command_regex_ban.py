@@ -80,7 +80,9 @@ class TestCommandRegexBanAndCliLazyImports(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def test_whole_scripts_tree_has_zero_shlex_or_command_regex_violations(self) -> None:
 		from Df.Harness.Gate.CommandRegexBanSpecification import CommandRegexBanSpecification
-		self.assertEqual(10, len(CommandRegexBanSpecification.PROSE_REGEX_ALLOWLIST))
+		# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
+		self.assertEqual(9, len(CommandRegexBanSpecification.PROSE_REGEX_ALLOWLIST))
+		self.assertNotIn(('scripts/Df/Harness/Gate/ExternalWriteGate.py', 'EXTERNAL_WRITE_INTENT_RE'), CommandRegexBanSpecification.PROSE_REGEX_ALLOWLIST)
 		self.assertEqual([], CommandRegexBanSpecification.scan_tree(WT_ROOT))
 if '__main__' == __name__:
 	unittest.main()

@@ -31,8 +31,10 @@ def _git(repo: Path, *args: str) -> str:
 # @used-by :meth:`GitHubReleaseServiceTests.test_02_create_rejects_dirty_tree_or_remote_tag_sha_mismatch()`
 # @used-by :meth:`GitHubReleaseServiceTests.test_05_release_specification_rejects_corrupt_metadata_and_prescribes_cli()`
 # @used-by :meth:`GitHubReleaseServiceTests.test_08_non_magento_override_draft_encoding_and_evidence_raw()`
+# @used-by :meth:`GitHubReleaseServiceTests.test_09_gate_persistent_flags_delete_asset_bindings_and_intent_liveness()`
 # @used-by :meth:`GitHubReleaseServiceTests.test_10_strict_spec_identity_edit_hint_consume_and_mutual_exclusion()`
 # @used-by :meth:`GitHubReleaseServiceTests.test_11_allowlist_upwork_entrypoint_var_path_and_intent_precision()`
+# @used-by :meth:`GitHubReleaseServiceTests.test_13_v2_turns_dir_non_git_root_and_batch_spec_file_ownership()`
 def _init_repo(mod_dir: Path, bare_dir: Path | None, slug: str, version: str, *, push_tag: bool=True, magento: bool=True) -> str:
 	mod_dir.mkdir(parents=True, exist_ok=True)
 	subprocess.run(['git', 'init', '-b', 'main', str(mod_dir)], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=30)
@@ -203,8 +205,14 @@ class GitHubReleaseServiceTests(unittest.TestCase):
 			up = Path(td).resolve()
 			(up / '\ua616/data/turns').mkdir(parents=True)
 			(up / '\ua616/project.json').write_text('{"name":"demo"}', encoding='utf-8')
-			(up / '\ua616/data/turns/t1.json').write_text(json.dumps({'status': 'open', 'requests': [{'text': 'Please review only.'}]}), encoding='utf-8')
+			# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
+			tfile = up / '\ua616/data/turns/t1.json'
+			tfile.write_text(json.dumps({'status': 'open', 'requests': [{'text': 'Please review only.'}]}), encoding='utf-8')
 			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --repo national-glass-partitions/core --tag 0.1.7 --project-root "{up.as_posix()}"'}))
+			tfile.write_text(json.dumps({'status': 'open', 'github_issues': {'https://github.com/dmitry-ai/harness/issues/1': {'repo': 'dmitry-ai/harness', 'state': 'open'}}, 'requests': [{'text': 'Please review only.'}]}), encoding='utf-8')
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --repo national-glass-partitions/core --tag 0.1.7 --project-root "{up.as_posix()}"'}))
+			tfile.write_text(json.dumps({'status': 'open', 'github_issues': {'https://github.com/national-glass-partitions/core/issues/1': {'repo': 'national-glass-partitions/core', 'state': 'open'}}, 'requests': [{'text': 'Please review only.'}]}), encoding='utf-8')
+			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --repo national-glass-partitions/core --tag 0.1.7 --project-root "{up.as_posix()}"'}))
 	# @used-by :mod:`unittest`
 	def test_05_release_specification_rejects_corrupt_metadata_and_prescribes_cli(self) -> None:
 		for bad in (
@@ -294,13 +302,23 @@ class GitHubReleaseServiceTests(unittest.TestCase):
 			up = Path(td).resolve()
 			(up / '\ua616/data/turns').mkdir(parents=True)
 			(up / '\ua616/project.json').write_text('{"name":"demo"}', encoding='utf-8')
+			from Df.Harness.Path.Registry import Registry
+			self.assertFalse(hasattr(ExternalWriteGate, 'EXTERNAL_WRITE_INTENT_RE'))
+			raw_paths = json.loads((WT_ROOT / 'paths.json').read_text(encoding='utf-8'))
+			self.assertIn('dmitry-ai', Registry(WT_ROOT / 'paths.json', raw_paths).owned_github_owners)
+			self.assertIn('national-glass-partitions', Registry(WT_ROOT / 'paths.json', raw_paths).owned_github_owners)
+			core_repo = up / 'core_repo'
+			_init_repo(core_repo, up / 'core.git', 'national-glass-partitions/core', '0.1.7', push_tag=True)
 			tfile = up / '\ua616/data/turns/t1.json'
-			tfile.write_text(json.dumps({'status': 'open', 'requests': [{'text': 'Please review only.'}]}), encoding='utf-8')
-			err = gate.check('run_command', {'CommandLine': f'$h = "C:/x/harness.py"; python $h github-release create --repo-root "{up.as_posix()}"'}) or ''
-			self.assertIn('harness.py github-release', err)
-			for prompt in ('Fix the broken release 0.1.4', 'Repair release metadata for 0.1.4', 'Publish release 0.1.7', 'Fix the CSS bug in ngp/core', 'Deploy the updated module', '\u0412\u044b\u043f\u0443\u0441\u0442\u0438 \u0440\u0435\u043b\u0438\u0437 0.1.7', '\u041f\u043e\u0447\u0438\u043d\u0438 \u0440\u0435\u043b\u0438\u0437 0.1.4'):
-				tfile.write_text(json.dumps({'status': 'open', 'requests': [{'text': prompt}]}), encoding='utf-8')
-				self.assertIsNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --repo-root "{up.as_posix()}"'}), prompt)
+			tfile.write_text(json.dumps({'status': 'open', 'requests': [{'text': '\u041a\u0430\u043a \u0443\u0431\u0440\u0430\u0442\u044c PowerShell 5.1?'}]}), encoding='utf-8')
+			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py create --repo dmitry-ai/harness --project-root "{up.as_posix()}"'}))
+			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py edit --repo national-glass-partitions/core 1 --project-root "{up.as_posix()}"'}))
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py create --repo someone-else/repo --project-root "{up.as_posix()}"'}))
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py create --project-root "{up.as_posix()}"'}))
+			err = gate.check('run_command', {'CommandLine': f'$h = "C:/x/harness.py"; python $h github-release create --repo-root "{core_repo.as_posix()}" --project-root "{up.as_posix()}"'}) or ''
+			self.assertIn('github-release', err)
+			tfile.write_text(json.dumps({'status': 'open', 'github_issues': {'https://github.com/national-glass-partitions/core/issues/9': {'repo': 'national-glass-partitions/core', 'state': 'open'}}, 'requests': [{'text': '\u041a\u0430\u043a \u0443\u0431\u0440\u0430\u0442\u044c PowerShell 5.1?'}]}), encoding='utf-8')
+			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --repo-root "{core_repo.as_posix()}" --project-root "{up.as_posix()}"'}))
 	# @used-by :mod:`unittest`
 	def test_10_strict_spec_identity_edit_hint_consume_and_mutual_exclusion(self) -> None:
 		for bad in (
@@ -350,15 +368,19 @@ class GitHubReleaseServiceTests(unittest.TestCase):
 			up = tmp / 'up'
 			(up / '\ua616/data/turns').mkdir(parents=True)
 			(up / '\ua616/project.json').write_text('{"name":"demo"}', encoding='utf-8')
+			# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
 			tfile = up / '\ua616/data/turns/t1.json'
-			for ro_prompt in ('Review the latest release notes and do not change anything.', 'Check the published article for typos.', 'Inspect the HTML tag structure on the page.', 'Read the bug fix PR and summarize it.', 'Analyze why the deploy failed without making edits.', '\u041f\u0440\u043e\u0432\u0435\u0440\u044c \u0440\u0435\u043b\u0438\u0437 0.1.7, \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u043c\u0435\u043d\u044f\u0439.'):
-				tfile.write_text(json.dumps({'conversation_id': 'c1', 'status': 'open', 'requests': [{'text': ro_prompt}]}), encoding='utf-8')
-				self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python upwork_project.py github-release create --project-root "{up.as_posix()}"'}, {'conversationId': 'c1'}), ro_prompt)
-				self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'$p = "{up.as_posix()}"; python harness.py github-release create --project-root $p'}, {'conversationId': 'c1'}), ro_prompt)
-			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --project-root "{up.as_posix()}"'}, {'conversationId': 'c2'}))
-			for rw_prompt in ('Add a button to the checkout page', 'Change the footer CSS in ngp/core', 'Implement the new widget', 'Modify the config in ngp/core', '\u041f\u043e\u043f\u0440\u0430\u0432\u044c \u0432\u0435\u0440\u0441\u0442\u043a\u0443'):
-				tfile.write_text(json.dumps({'conversation_id': 'c1', 'status': 'open', 'requests': [{'text': rw_prompt}]}), encoding='utf-8')
-				self.assertIsNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --project-root "{up.as_posix()}"'}, {'conversationId': 'c1'}), rw_prompt)
+			ro_prompt = 'Review the latest release notes and do not change anything.'
+			tfile.write_text(json.dumps({'conversation_id': 'c1', 'status': 'open', 'requests': [{'text': ro_prompt}]}), encoding='utf-8')
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python upwork_project.py github-release create --repo national-glass-partitions/core --project-root "{up.as_posix()}"'}, {'conversationId': 'c1'}))
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'$p = "{up.as_posix()}"; python harness.py github-release create --repo someone-else/repo --project-root $p'}, {'conversationId': 'c1'}))
+			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --repo national-glass-partitions/core --project-root "{up.as_posix()}"'}, {'conversationId': 'c2'}))
+			tfile.write_text(json.dumps({'conversation_id': 'c1', 'status': 'open', 'github_release_authorized': True, 'requests': [{'text': ro_prompt}]}), encoding='utf-8')
+			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --repo national-glass-partitions/core --project-root "{up.as_posix()}"'}, {'conversationId': 'c1'}))
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --repo someone-else/repo --project-root "{up.as_posix()}"'}, {'conversationId': 'c1'}))
+			tfile.write_text(json.dumps({'conversation_id': 'c1', 'status': 'open', 'external_write_authorized_repos': ['someone-else/repo'], 'requests': [{'text': ro_prompt}]}), encoding='utf-8')
+			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --repo someone-else/repo --project-root "{up.as_posix()}"'}, {'conversationId': 'c1'}))
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --repo someone-else/other --project-root "{up.as_posix()}"'}, {'conversationId': 'c1'}))
 			svc = GitHubReleaseService(gh_runner=_make_fake_gh({}, []))
 			for bad_slug in ('../..', 'a/..', './b'):
 				with self.assertRaises(ValueError):
@@ -385,26 +407,39 @@ class GitHubReleaseServiceTests(unittest.TestCase):
 			note.write_text('x', encoding='utf-8')
 			tfile = up / '\ua616/data/turns/t1.json'
 			tfile.write_text(json.dumps({'conversation_id': 'abc-123', 'status': 'open', 'requests': [{'text': 'Please review only.'}]}), encoding='utf-8')
-			self.assertIsNotNone(gate.check('run_command', {'CommandLine': 'python harness.py github-release create --project-root ./up'}, {'cwd': str(base), 'conversationId': 'abc-123'}))
-			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --project-root "{up.as_posix()}"'}, {'conversationId': 'ABC-123'}))
-			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --notes-file "{note.as_posix()}" --project-root "{up.as_posix()}"'}, {'sessionId': 'abc-123'}))
-			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --project-root "{up.as_posix()}"'}, {'session_id': 'other-session'}))
-			for rw in (
-				'Please fix the CSS bug and do not change the layout.',
-				'Fix the footer padding, do not edit any Smartwave theme files.',
-				'Create release 0.1.7, do not edit existing tags.',
-				'Add a read-only mode to the API endpoint in ngp/core.',
-				'Create an issue for the CSS bug and do not change any files yet.',
-				'Can you fix the broken release 0.1.4?',
-				'Can you create a new release for 0.1.7?',
-				'Can you fix the CSS bug in ngp/core?',
-				'Tag 0.1.7 and publish it.',
-				'\u0418\u0441\u043f\u0440\u0430\u0432\u044c \u0431\u0430\u0433, \u043d\u043e \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u043c\u0435\u043d\u044f\u0439 \u0432 \u0442\u0435\u043c\u0435.',
-				'\u041e\u0431\u043d\u043e\u0432\u0438 \u043c\u043e\u0434\u0443\u043b\u044c ngp/core.',
-				'\u0414\u043e\u0431\u0430\u0432\u044c \u043a\u043d\u043e\u043f\u043a\u0443 \u0432 ngp/core.',
-				'\u041f\u043e\u0447\u0438\u043d\u0438 CSS \u0432 ngp/core.',
-			):
-				tfile.write_text(json.dumps({'conversation_id': 'abc-123', 'status': 'open', 'requests': [{'text': rw}]}), encoding='utf-8')
-				self.assertIsNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --project-root "{up.as_posix()}"'}, {'conversationId': 'abc-123'}), rw)
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': 'python harness.py github-release create --repo national-glass-partitions/core --project-root ./up'}, {'cwd': str(base), 'conversationId': 'abc-123'}))
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --repo national-glass-partitions/core --project-root "{up.as_posix()}"'}, {'conversationId': 'ABC-123'}))
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --repo national-glass-partitions/core --notes-file "{note.as_posix()}" --project-root "{up.as_posix()}"'}, {'sessionId': 'abc-123'}))
+			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --repo national-glass-partitions/core --project-root "{up.as_posix()}"'}, {'session_id': 'other-session'}))
+			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py create --repo national-glass-partitions/core --project-root "{up.as_posix()}"'}, {'conversationId': 'abc-123'}))
+			tfile.write_text(json.dumps({'conversation_id': 'abc-123', 'status': 'open', 'external_write_authorized': True, 'requests': [{'text': 'Analyze without edits.'}]}), encoding='utf-8')
+			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python harness.py github-release create --repo national-glass-partitions/core --project-root "{up.as_posix()}"'}, {'conversationId': 'abc-123'}))
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py create --repo foreign/repo --project-root "{up.as_posix()}"'}, {'conversationId': 'abc-123'}))
+	# @used-by :mod:`unittest`
+	def test_13_v2_turns_dir_non_git_root_and_batch_spec_file_ownership(self) -> None:
+		gate = ExternalWriteGate()
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			v2 = base / 'v2_ws'
+			v2_turns = v2 / '\ua616/data/turns'
+			v2_turns.mkdir(parents=True)
+			owned_git = v2 / 'owned_checkout'
+			_init_repo(owned_git, base / 'owned.git', 'dmitry-ai/harness', '0.1.0', push_tag=False)
+			(v2_turns / 't_v2.json').write_text(json.dumps({'conversation_id': 'v2-cid', 'status': 'open', 'external_write_authorized_repos': ['foreign/ok'], 'requests': [{'text': 'Diagnose.'}]}), encoding='utf-8')
+			self.assertIsNone(gate.check('run_command', {'CommandLine': 'python df_github_issue.py create --repo foreign/ok'}, {'cwd': str(owned_git), 'conversationId': 'v2-cid'}))
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': 'python harness.py github-release create --repo dmitry-ai/harness'}, {'cwd': str(owned_git), 'conversationId': 'v2-cid'}))
+			non_git = base / 'plain_dir'
+			non_git.mkdir()
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py create --repo-root "{non_git.as_posix()}"'}, {'cwd': str(owned_git), 'conversationId': 'v2-cid'}))
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': 'python df_github_issue.py create --notes=https://github.com/dmitry-ai/harness'}, {'cwd': str(non_git), 'conversationId': 'v2-cid'}))
+			batch_mixed = v2 / 'batch_mixed.json'
+			batch_mixed.write_text(json.dumps([{'repo': 'dmitry-ai/harness', 'title': 'A'}, {'repo': 'foreign/denied', 'title': 'B'}]), encoding='utf-8')
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py batch-create --spec-file "{batch_mixed.as_posix()}"'}, {'cwd': str(owned_git), 'conversationId': 'v2-cid'}))
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py batch-create --repo dmitry-ai/harness --spec-file "{batch_mixed.as_posix()}"'}, {'cwd': str(owned_git), 'conversationId': 'v2-cid'}))
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py batch-create --repo dmitry-ai/harness -S{batch_mixed.as_posix()}'}, {'cwd': str(owned_git), 'conversationId': 'v2-cid'}))
+			self.assertIsNotNone(gate.check('run_command', {'CommandLine': 'python df_github_issue.py create --repo dmitry-ai/harness --repo foreign/denied'}, {'cwd': str(owned_git), 'conversationId': 'v2-cid'}))
+			batch_owned = v2 / 'batch_owned.json'
+			batch_owned.write_text(json.dumps([{'repo': 'dmitry-ai/harness', 'title': 'A'}, {'repo': 'national-glass-partitions/core', 'title': 'B'}]), encoding='utf-8')
+			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py batch-create --spec-file "{batch_owned.as_posix()}"'}, {'cwd': str(non_git), 'conversationId': 'v2-cid'}))
 if '__main__' == __name__:
 	unittest.main()

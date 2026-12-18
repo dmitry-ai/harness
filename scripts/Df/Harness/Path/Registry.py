@@ -13,6 +13,7 @@ class Registry:
 	# @used-by :func:`Df.Harness.lib.path_resolve.dfh_load_registry()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_07_real_registry_overlay_discovery_roots_and_no_issue_artifact_key()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_path_subsystem_classes()`
+	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_09_gate_persistent_flags_delete_asset_bindings_and_intent_liveness()`
 	def __init__(self, source_path: Path, raw: dict[str, Any], *, primary: Path | None=None, env: dict[str, str] | None=None) -> None:
 		self.source_path = Path(source_path).resolve()
 		self.env = dict(env) if None is not env else None
@@ -52,6 +53,9 @@ class Registry:
 		if not isinstance(raw.get('harness_stores'), dict):
 			raise ValueError('paths.json requires a harness_stores object')
 		self.harness_stores = dfh_expand_structure(raw['harness_stores'], v, env=self.env)
+		# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
+		raw_owners = dfh_validate_string_list(raw.get('owned_github_owners'), 'paths.json owned_github_owners')
+		self.owned_github_owners: frozenset[str] = frozenset((o.strip().lower() for o in raw_owners if o.strip()))
 		self.workspace_overrides = self.__parse_workspace_overrides(raw.get('workspace_overrides') or {})
 		raw_untracked = dfh_validate_string_list(raw.get('untracked_workspaces'), 'paths.json untracked_workspaces')
 		self.untracked_workspaces: frozenset[str] = frozenset((dfh_path_key(Path(os.path.abspath(dfh_expand_template(item, v, env=self.env, normalize=True)))) for item in raw_untracked))

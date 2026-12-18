@@ -6,8 +6,8 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from Df.Harness.Hook.JsonRunner import JsonRunner
 from Df.Harness.Hook.RulesServerGate import RulesServerGate
+# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
 _LAZY_EXPORTS = {
-	'EXTERNAL_WRITE_INTENT_RE': ('agent_tools.gates.external_write', 'EXTERNAL_WRITE_INTENT_RE'),
 	'MAX_UNPERSISTED_SOURCE_READS': ('agent_tools.gates.bulk_source_read', 'MAX_UNPERSISTED_SOURCE_READS'),
 	'_is_inside_harness_code': ('agent_tools.gates.cdp_bypass', '_is_inside_harness_code'),
 	'_is_inside_sanctioned_code': ('agent_tools.gates.cdp_bypass', '_is_inside_sanctioned_code'),

@@ -5,16 +5,13 @@ from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Command.ParsedInvocation import ParsedInvocation
 from Df.Harness.Command.ShellLexer import ShellLexer
 from agent_tools.hook_runtime import iter_turn_state_files
-import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 class ExternalWriteGate:
-	# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
-	EXTERNAL_WRITE_INTENT_RE = re.compile('(?i)(?:\\b(?:github|gh\\s+issue|df_github_issue|df-github-issue|issue\\s*#?\\d+|(?:create|open|close|edit|publish|repair|fix|update)\\s+(?:(?:a|an|the)\\s+)?(?:(?:new|broken|existing|latest|corrupt|invalid|draft)\\s+)?(?:issue|release)s?|comment\\s+on\\s+(?:the\\s+)?issue|git\\s+push|commit|pull\\s+request|\\u0438\\u0441\\u043f\\u0440\\u0430\\u0432\\w+|\\u0441\\u0434\\u0435\\u043b\\u0430\\u0439\\w*|\\u0440\\u0435\\u0430\\u043b\\u0438\\u0437\\u0443\\u0439\\w*|\\u043f\\u0435\\u0440\\u0435\\u0434\\u0435\\u043b\\u0430\\u0439\\w*|\\u0437\\u0430\\u043a\\u043e\\u043c\\u043c\\u0438\\u0442\\w+|\\u043e\\u043f\\u0443\\u0431\\u043b\\u0438\\u043a\\u0443\\u0439\\w*|\\u0432\\u044b\\u043f\\u0443\\u0441\\u0442\\u0438\\w*|\\u043f\\u043e\\u0447\\u0438\\u043d\\u0438\\w*|\\u043f\\u043e\\u043f\\u0440\\u0430\\u0432\\u044c\\w*|\\u043e\\u0431\\u043d\\u043e\\u0432\\u0438\\w*|\\u0434\\u043e\\u0431\\u0430\\u0432\\w+|\\u0441\\u043e\\u0437\\u0434\\u0430\\u0439\\w*|\\u0437\\u0430\\u043a\\u0440\\u043e\\u0439\\w*)\\b|(?:^|[\\n.!?]\\s*|\\b(?:please|(?:can|could|would|will)\\s+you(?:\\s+please)?)\\s+)(?:add|change|create|deploy|edit|fix|implement|modify|publish|refactor|remove|repair|replace|tag|update)\\b)')
 	NAME = 'SCOPE-2-EXTERNAL-WRITE-GATE'
 	PRIORITY = 40
 	TOOLS = frozenset({'run_command'})
-	__DF_WRITE_SUBS = frozenset({'batch-close', 'batch-create', 'close', 'comment', 'create', 'edit'})
+	__DF_WRITE_SUBS = frozenset({'batch-close', 'batch-create', 'close', 'comment', 'create', 'edit', 'transfer-repo'})
 	__GH_API_FIELD_FLAGS = ('--field', '--input', '--raw-field', '-F', '-f')
 	__GH_ISSUE_WRITES = frozenset({'close', 'comment', 'create', 'delete', 'edit', 'reopen'})
 	__GH_MUTATING_METHODS = frozenset({'DELETE', 'PATCH', 'POST', 'PUT'})
@@ -29,13 +26,14 @@ class ExternalWriteGate:
 	__HARNESS_WRITE_SUBS = frozenset({'github-release'})
 	__PATH_FLAGS = frozenset({'--body-file', '--comment-file', '--notes-file', '--project-root', '--repo-root', '--spec-file', '--title-file', '-F', '-S'})
 	# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
-	# @used-by :meth:`ExternalWriteGate.__check_df_issue_turn_intent()`
+	# @used-by :meth:`ExternalWriteGate.__matching_open_turns()`
 	@staticmethod
 	def __active_conversation_id(payload: dict | None) -> str:
 		src = payload or {}
 		return next((val for k in ('conversationId', 'conversation_id', 'sessionId', 'session_id') if (val := str(src.get(k) or '').strip().lower())), '')
 	# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
 	# @used-by :meth:`ExternalWriteGate.__cand_paths_from_cmd()`
+	# @used-by :meth:`ExternalWriteGate.__turn_dirs_for_cmd()`
 	@staticmethod
 	def __append_resolved_path(cands: list[Path], raw_p: str, base_dir: Path | None=None) -> None:
 		if raw_p:
@@ -44,31 +42,30 @@ class ExternalWriteGate:
 				cands.append((base_dir / path_obj if None is not base_dir and (not path_obj.is_absolute()) else path_obj).resolve())
 			except OSError:
 				pass
+	# @used-by :meth:`ExternalWriteGate.__turn_dirs_for_cmd()`
 	# @used-by :meth:`ExternalWriteGate.__upwork_project_roots()`
 	@staticmethod
-	def __cand_paths_from_cmd(cmd: str, extra_words: tuple[str, ...]=(), payload: dict | None=None) -> list[Path]:
+	def __cand_paths_from_cmd(cmd: str, extra_words: tuple[str, ...]=(), payload: dict | None=None, *, include_cwd: bool=True) -> list[Path]:
 		cands: list[Path] = []
 		cwd_raw = str((payload or {}).get('cwd') or '').strip()
 		base_dir = Path(cwd_raw) if cwd_raw else None
 		words = [*extra_words, *(t.value for t in ShellLexer(cmd).tokenize() if 'word' == t.kind)]
 		for idx, tok in enumerate(words):
-			raw_p = words[idx + 1] if tok in ExternalWriteGate.__PATH_FLAGS and idx + 1 < len(words) else (tok.split('=', 1)[1] if '=' in tok and tok.split('=', 1)[0] in ExternalWriteGate.__PATH_FLAGS else '')
+			raw_p = words[idx + 1] if tok in ExternalWriteGate.__PATH_FLAGS and idx + 1 < len(words) else (tok.split('=', 1)[1] if '=' in tok and tok.split('=', 1)[0] in ExternalWriteGate.__PATH_FLAGS else (tok[2:] if tok.startswith(('-F', '-S')) and 2 < len(tok) else ''))
 			ExternalWriteGate.__append_resolved_path(cands, raw_p, base_dir)
 		ExternalWriteGate.__append_resolved_path(cands, cwd_raw)
-		ExternalWriteGate.__append_resolved_path(cands, str(Path.cwd()))
+		if include_cwd:
+			ExternalWriteGate.__append_resolved_path(cands, str(Path.cwd()))
 		return cands
-	# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
+	# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
 	# @used-by :meth:`ExternalWriteGate.__check_inv()`
 	@staticmethod
-	def __check_df_issue_turn_intent(cmd: str, tool_label: str='df_github_issue.py create/edit/comment/close', *, extra_words: tuple[str, ...]=(), payload: dict | None=None) -> str | None:
-		from agent_tools.path_registry import project_paths
+	def __check_facade_write(facade_kind: str, tool_label: str, inv: ParsedInvocation, cmd: str, payload: dict | None=None) -> str | None:
 		r = None
-		active_cid = ExternalWriteGate.__active_conversation_id(payload)
-		for proj_root in ExternalWriteGate.__upwork_project_roots(cmd, extra_words=extra_words, payload=payload):
-			hit = ExternalWriteGate.__root_turn_denial(project_paths(proj_root).turns_dir, active_cid, tool_label)
-			if None is not hit:
-				r = hit
-				break
+		if '-h' not in inv.args and '--help' not in inv.args:
+			from Df.Harness.Gate.RepoOwnershipSpecification import RepoOwnershipSpecification
+			turn_records = ExternalWriteGate.__matching_open_turns(cmd, extra_words=inv.args, payload=payload)
+			r = RepoOwnershipSpecification.evaluate(facade_kind, tool_label, inv.args, turn_records, payload=payload)
 		return r
 	# @used-by :meth:`ExternalWriteGate.__check_gh()`
 	@staticmethod
@@ -123,9 +120,9 @@ class ExternalWriteGate:
 			# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
 			hit = CommandParser.classify_invocation(inv)
 			if None is not hit and 'df_github_issue' == hit[0] and hit[1] in ExternalWriteGate.__DF_WRITE_SUBS:
-				r = ExternalWriteGate.__check_df_issue_turn_intent(cmd, extra_words=inv.args, payload=payload)
+				r = ExternalWriteGate.__check_facade_write('issue', f'df_github_issue.py {hit[1]}', inv, cmd, payload=payload)
 			elif None is not hit and hit[0] in ExternalWriteGate.__HARNESS_ENTRYPOINTS and hit[1] in ExternalWriteGate.__HARNESS_WRITE_SUBS:
-				r = ExternalWriteGate.__check_df_issue_turn_intent(cmd, 'harness.py github-release', extra_words=inv.args, payload=payload)
+				r = ExternalWriteGate.__check_facade_write('release', 'harness.py github-release', inv, cmd, payload=payload)
 		return r
 	# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
 	# @used-by :meth:`ExternalWriteGate.__check_gh()`
@@ -181,14 +178,48 @@ class ExternalWriteGate:
 	@staticmethod
 	def __is_skipped_gh_flag(tok: str, strict_flags: bool, allow_flags: frozenset[str]) -> bool:
 		return tok in allow_flags or (tok.startswith(('--hostname=', '--repo=', '-R')) and 2 < len(tok)) or (tok.startswith('-') and (not strict_flags))
-	# @used-by :meth:`ExternalWriteGate.__root_turn_denial()`
+	# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
+	# @used-by :meth:`ExternalWriteGate.__turn_dirs_for_cmd()`
 	@staticmethod
-	def __is_uninstructed_open_turn(tdata: dict) -> bool:
-		r = False
-		if 'open' == tdata.get('status') and (True is not tdata.get('external_write_authorized')):
-			req_text = '\n'.join((item.get('text', '') if isinstance(item, dict) else str(item) for item in tdata.get('requests') or []))
-			r = bool(req_text.strip()) and (not ExternalWriteGate.EXTERNAL_WRITE_INTENT_RE.search(req_text))
-		return r
+	def __match_turns_dir(cand: Path) -> Path | None:
+		from agent_tools.path_registry import project_paths
+		tdir = None
+		try:
+			pp = project_paths(cand)
+			if pp.turns_dir.is_dir():
+				tdir = pp.turns_dir.resolve()
+		except (OSError, ValueError):
+			pass
+		if None is tdir:
+			hit = next((anc / '\ua616/data/turns' for anc in (cand, *cand.parents) if (anc / '\ua616/data/turns').is_dir()), None)
+			tdir = hit.resolve() if None is not hit else None
+		return tdir
+	# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
+	# @used-by :meth:`ExternalWriteGate.__matching_open_turns()`
+	@staticmethod
+	def __turn_dirs_for_cmd(cmd: str, extra_words: tuple[str, ...]=(), payload: dict | None=None) -> list[Path]:
+		cands = ExternalWriteGate.__cand_paths_from_cmd(cmd, extra_words=extra_words, payload=payload, include_cwd=False)
+		if not cands:
+			ExternalWriteGate.__append_resolved_path(cands, str(Path.cwd()))
+		tdirs: list[Path] = []
+		for cand in cands:
+			tdir = ExternalWriteGate.__match_turns_dir(cand)
+			if None is not tdir and tdir not in tdirs:
+				tdirs.append(tdir)
+		return tdirs
+	# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
+	# @used-by :meth:`ExternalWriteGate.__check_facade_write()`
+	@staticmethod
+	def __matching_open_turns(cmd: str, extra_words: tuple[str, ...]=(), payload: dict | None=None) -> list[dict]:
+		active_cid = ExternalWriteGate.__active_conversation_id(payload)
+		turns: list[dict] = []
+		for turns_dir in ExternalWriteGate.__turn_dirs_for_cmd(cmd, extra_words=extra_words, payload=payload):
+			for _, tdata in iter_turn_state_files(turns_dir):
+				if active_cid and str(tdata.get('conversation_id') or '').strip().lower() not in ('', active_cid):
+					continue
+				if 'open' == tdata.get('status'):
+					turns.append(tdata)
+		return turns
 	# @used-by :meth:`ExternalWriteGate.__upwork_project_roots()`
 	@staticmethod
 	def __match_upwork_root(cand: Path) -> Path | None:
@@ -204,19 +235,6 @@ class ExternalWriteGate:
 			r = next((anc for anc in (cand, *cand.parents) if (anc / '\ua616/project.json').is_file()), None)
 		return r
 	# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
-	# @used-by :meth:`ExternalWriteGate.__check_df_issue_turn_intent()`
-	@staticmethod
-	def __root_turn_denial(turns_dir: Path, active_cid: str, tool_label: str) -> str | None:
-		r = None
-		for _, tdata in iter_turn_state_files(turns_dir):
-			if active_cid and str(tdata.get('conversation_id') or '').strip().lower() not in ('', active_cid):
-				continue
-			if ExternalWriteGate.__is_uninstructed_open_turn(tdata):
-				r = f'SCOPE-2 / EXEC-5: Uninstructed external GitHub write ({tool_label}) during a read-only analysis turn is prohibited without an explicit user instruction.'
-				break
-		return r
-	# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
-	# @used-by :meth:`ExternalWriteGate.__check_df_issue_turn_intent()`
 	# @used-by :meth:`ExternalWriteGate.upwork_project_root_for_command()`
 	@staticmethod
 	def __upwork_project_roots(cmd: str, extra_words: tuple[str, ...]=(), payload: dict | None=None) -> list[Path]:
@@ -234,6 +252,7 @@ class ExternalWriteGate:
 	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_09_gate_persistent_flags_delete_asset_bindings_and_intent_liveness()`
 	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_11_allowlist_upwork_entrypoint_var_path_and_intent_precision()`
 	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_12_hoisted_gh_flags_cwd_multi_root_and_scoped_write_liveness()`
+	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_13_v2_turns_dir_non_git_root_and_batch_spec_file_ownership()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r = None

@@ -8,7 +8,7 @@ import ast
 class CommandRegexBanSpecification:
 	PROSE_REGEX_ALLOWLIST = frozenset({
 		('scripts/Df/Harness/Gate/BatchSynthesisGate.py', '__WRITE_CALL_RE'),
-		('scripts/Df/Harness/Gate/ExternalWriteGate.py', 'EXTERNAL_WRITE_INTENT_RE'),
+		# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
 		('scripts/Df/Harness/Gate/RulesAuditChecker.py', '__CODEX_LEAK_RE'),
 		('scripts/Df/Harness/Git/GitReadAudit.py', '_ARGV_LIST_RE'),
 		('scripts/Df/Harness/Git/GitReadAudit.py', '_EXEC_CMD_RE'),

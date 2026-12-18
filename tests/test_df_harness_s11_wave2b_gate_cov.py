@@ -56,9 +56,12 @@ class DfHarnessS11Wave2bGateCovTests(unittest.TestCase):
 			turns = upw / '\ua616/data/turns'
 			turns.mkdir(parents=True)
 			(turns / 't1.json').write_text(json.dumps({'status': 'open', 'request_text': 'Analyze only'}), encoding='utf-8')
-			cmd = f'python df_github_issue.py create --repo o/r --body-file "{upw}/b.md"'
-			self.assertIsNone(ExternalWriteGate.upwork_project_root_for_command(cmd))
-			self.assertIsNone(ExternalWriteGate().check('run_command', {'CommandLine': cmd}, {'cwd': str(upw)}))
+			# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
+			foreign_cmd = f'python df_github_issue.py create --repo o/r --body-file "{upw}/b.md"'
+			self.assertIsNone(ExternalWriteGate.upwork_project_root_for_command(foreign_cmd))
+			self.assertIsNotNone(ExternalWriteGate().check('run_command', {'CommandLine': foreign_cmd}, {'cwd': str(upw)}))
+			owned_cmd = f'python df_github_issue.py create --repo dmitry-ai/harness --body-file "{upw}/b.md"'
+			self.assertIsNone(ExternalWriteGate().check('run_command', {'CommandLine': owned_cmd}, {'cwd': str(upw)}))
 	# @used-by :mod:`unittest`
 	def test_issue_comment_checker_and_scanner_cover_py_js_and_xml(self) -> None:
 		from Df.Harness.Gate.IssueCommentChecker import IssueCommentChecker

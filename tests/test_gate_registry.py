@@ -42,8 +42,10 @@ class GateRegistryTests(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def test_backward_compatible_exports_on_rules_gate_script(self):
 		import check_rules_and_server_gate as mod
-		for sym in ('check_rules_budget', 'check_server_hygiene', 'check_git_write_gate', 'check_external_write_gate', 'check_journal_write_gate', 'check_batch_analysis_generator', 'check_bulk_source_read_streak', 'check_cdp_bypass_gate', 'check_browser_mcp_gate', 'check_schedule_gate', 'check_issue_first_gate', 'check_tdd_gate', 'check_code_size_gate', 'MAX_UNPERSISTED_SOURCE_READS', 'EXTERNAL_WRITE_INTENT_RE'):
+		# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
+		for sym in ('check_rules_budget', 'check_server_hygiene', 'check_git_write_gate', 'check_external_write_gate', 'check_journal_write_gate', 'check_batch_analysis_generator', 'check_bulk_source_read_streak', 'check_cdp_bypass_gate', 'check_browser_mcp_gate', 'check_schedule_gate', 'check_issue_first_gate', 'check_tdd_gate', 'check_code_size_gate', 'MAX_UNPERSISTED_SOURCE_READS'):
 			self.assertTrue(hasattr(mod, sym), f'Missing export {sym}')
+		self.assertFalse(hasattr(mod, 'EXTERNAL_WRITE_INTENT_RE'))
 	# @used-by :mod:`unittest`
 	def test_builtin_pre_tool_gates_discovered_in_strict_priority_order(self):
 		from agent_tools.gates import discover_pre_tool_gates

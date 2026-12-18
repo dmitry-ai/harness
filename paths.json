@@ -158,6 +158,13 @@
       "${P_ROOT}"
     ]
   },
+  "owned_github_owners": [
+    "dmitry-ai",
+    "dmitrii-fediuk",
+    "df-upwork",
+    "mage2pro",
+    "national-glass-partitions"
+  ],
   "workspace_overrides": {
     "${UPWORK_ROOT}": {
       "data_dir": "${HARNESS_DATA_DIR}/workspaces/upwork",
