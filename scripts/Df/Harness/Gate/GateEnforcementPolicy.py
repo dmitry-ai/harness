@@ -27,8 +27,9 @@ class GateEnforcementPolicy:
 	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
 	# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
 	# 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
+	# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
 	NON_WAIVABLE_PRE_TOOL_MODULES = frozenset({
-		'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'command_regex_ban', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'review_prompt', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subprocess_hygiene', 'worktree_isolation',
+		'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'command_regex_ban', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'legacy_powershell', 'review_prompt', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subprocess_hygiene', 'worktree_isolation',
 	})
 	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
 	@classmethod

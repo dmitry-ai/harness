@@ -66,7 +66,7 @@
     "NODE_DIR": "${TOOLS_ROOT}/nodejs",
     "NODE_EXE": "${NODE_DIR}/node.exe",
     "GIT_EXE": "${TOOLS_ROOT}/git/cmd/git.exe",
-    "PWSH_EXE": "${LOCALAPPDATA}/Microsoft/WindowsApps/pwsh.exe",
+    "PWSH_EXE": "${PROGRAM_FILES}/PowerShell/7/pwsh.exe",
     "CHROME_HEADLESS_ROOT": "${TOOLS_ROOT}/chrome-headless-shell",
     "CHROME_HEADLESS_VERSION": "159.0.8154.59",
     "CHROME_HEADLESS_SHELL": "${CHROME_HEADLESS_ROOT}/${CHROME_HEADLESS_VERSION}/chrome-headless-shell.exe",
@@ -110,7 +110,7 @@
     "pwsh": "${PWSH_EXE}",
     "pwsh_candidates": [
       "${PWSH_EXE}",
-      "${PROGRAM_FILES}/PowerShell/7/pwsh.exe"
+      "${LOCALAPPDATA}/Microsoft/WindowsApps/pwsh.exe"
     ],
     "ssh": "${CYGWIN_SSH}",
     "git_candidates": [

@@ -21,6 +21,8 @@ class Text:
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.resolve_tokens()`
 	# @used-by :meth:`Df.Harness.Command.WrapperUnwrapper.WrapperUnwrapper.__peel_once()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__is_safe_watchdog_wrap()`
+	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.__check_cmd_tokens()`
+	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.__check_start_tokens()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.mask_quoted()`
 	# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part1()`
 	def quote(self, s: str | list[str] | dict[str, str], t: str=QUOTE__RUSSIAN) -> str | list[str] | dict[str, str]:

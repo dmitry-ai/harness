@@ -77,12 +77,13 @@ class NativeGitShimAndPwshLockFinderTests(unittest.TestCase):
 	def test_04_paths_json_resolves_pwsh_and_candidates(self) -> None:
 		reg = dfh_load_registry(WT_ROOT / 'paths.json')
 		self.assertIn('PWSH_EXE', reg.resolved_variables)
-		self.assertTrue(reg.resolved_variables['PWSH_EXE'].endswith('/Microsoft/WindowsApps/pwsh.exe'))
+		# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
+		self.assertTrue(reg.resolved_variables['PWSH_EXE'].endswith('/PowerShell/7/pwsh.exe'))
 		self.assertEqual(Path(reg.resolved_variables['PWSH_EXE']), dfh_tool_path('pwsh', registry=reg))
 		cands = dfh_tool_list('pwsh_candidates', registry=reg)
 		self.assertGreaterEqual(len(cands), 2)
 		self.assertEqual(reg.resolved_variables['PWSH_EXE'], cands[0])
-		self.assertTrue(cands[1].endswith('/PowerShell/7/pwsh.exe'))
+		self.assertTrue(cands[1].endswith('/Microsoft/WindowsApps/pwsh.exe'))
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def test_05_worktree_lock_finder_invokes_pwsh_never_legacy_powershell(self) -> None:

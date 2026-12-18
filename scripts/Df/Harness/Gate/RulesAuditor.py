@@ -37,6 +37,9 @@ class RulesAuditor:
 			r: str | None = f'RULES-BUDGET-GATE (PER_FILE_BUDGET): Shared rule {target.name} ({byte_len:,} bytes) exceeds the {RulesAuditChecker.MAX_RULE_FILE_BYTES:,}-byte per-file limit.'
 		elif RulesAuditChecker.HTML_COMMENT_RE.search(RulesAuditChecker.FENCE_RE.sub('', new_text)):
 			r = f'RULES-BUDGET-GATE (NON_STRIPPED_HTML_COMMENT): Shared rule {target.name} contains HTML comment(s) outside code fences; strip HTML comments from rules/*.md.'
+		# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
+		elif (unsafe := RulesAuditChecker.find_unsafe_templates(new_text)):
+			r = f'RULES-BUDGET-GATE (UNSAFE_RULE_TEMPLATE): Shared rule {target.name}: {unsafe[0]}'
 		else:
 			agg_bytes, agg_tokens = RulesAuditor.__prospective_always_on_totals(target, new_text)
 			if RulesAuditChecker.MAX_ALWAYS_ON_BYTES < agg_bytes:
@@ -147,6 +150,7 @@ class RulesAuditor:
 	# @used-by :meth:`Df.Harness.Gate.RulesBudgetGate.RulesBudgetGate.check()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_rules_auditor_subprocess_and_xref_checker()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_gate_registry_repo_tag_and_rules_auditor()`
+	# @used-by :meth:`test_legacy_powershell_gate.LegacyPowerShellGateTests.test_04_rules_audit_rejects_unsafe_release_and_legacy_powershell_templates()`
 	@staticmethod
 	def check_shared_rule_edit(name: str, args: dict) -> str | None:
 		r = None

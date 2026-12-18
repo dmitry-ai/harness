@@ -17,8 +17,12 @@ class RulesAuditChecker:
 	__CONTEXT_HINT_RE = re.compile(r'\b(?:when|before|after|only|for\s+(?:the|a|any|all|turning|creating|editing|handling|resolving|validating|checking|running)|unless|whenever|during|per|via|defined\s+in|documented\s+in|configured\s+in)\b', re.I)
 	__FENCE_BLOCK_RE = re.compile(r'```[^\n]*\n([\s\S]*?)```')
 	__MD_DOC_LINK_RE = re.compile(r'\[[^\]]+\]\(\s*<?\.\./[^)>\s]+>?\s*\)')
+	# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
+	__PROHIBITIVE_PROSE_RE = re.compile(r"\b(?:avoid|ban(?:ned)?|disallow(?:ed)?|do\s+not|don't|forbid(?:den)?|instead\s+of|never|not\s+use|prohibit(?:ed)?|reject(?:s|ed)?)\b", re.I)
 	__STALE_ALL_ALWAYS_RE = re.compile(r'all\s+shared\s+rules\s+remain\s+`?always_on`?', re.I)
 	__STALE_ANSWER_MD_RE = re.compile(r'scratch/answer\.md\b')
+	# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
+	__UNSAFE_GH_RELEASE_RE = re.compile(r'gh\s+release\s+(?:create|edit)[^\n]*--title\s+""', re.I)
 	__VAGUE_TAIL_RE = re.compile(r'\bfor\s+(?:details|more\s+info(?:rmation)?|reference)\b', re.I)
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.audit()`
 	def __init__(self, entries: list[dict], workspace_files: list[dict], primary: Path, *, max_file_bytes: int=MAX_RULE_FILE_BYTES, max_always_on_bytes: int=MAX_ALWAYS_ON_BYTES, max_always_on_tokens: int=MAX_ALWAYS_ON_TOKENS) -> None:
@@ -139,9 +143,65 @@ class RulesAuditChecker:
 				r.append(RulesAuditChecker.__issue('INSTRUCTION_DRIFT', f"rules/{entry['name']}", 'Rule still claims all shared rules remain always_on while model_decision rules exist'))
 			if RulesAuditChecker.__STALE_ANSWER_MD_RE.search(entry['text']):
 				r.append(RulesAuditChecker.__issue('INSTRUCTION_DRIFT', f"rules/{entry['name']}", 'Stale scratch/answer.md reference; use answer-<turn_key>.md'))
+			# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
+			for detail in RulesAuditChecker.find_unsafe_templates(entry['text']):
+				r.append(RulesAuditChecker.__issue('UNSAFE_RULE_TEMPLATE', f"rules/{entry['name']}", detail))
 		codex_md = Path(primary) / 'platforms/codex.md'
 		if codex_md.is_file() and RulesAuditChecker.__STALE_ANSWER_MD_RE.search(codex_md.read_text(encoding='utf-8-sig', errors='replace')):
 			r.append(RulesAuditChecker.__issue('INSTRUCTION_DRIFT', 'platforms/codex.md', 'Stale scratch/answer.md reference in Codex adapter; use answer-<turn_key>.md'))
+		return r
+	# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
+	# @used-by :meth:`RulesAuditChecker.find_unsafe_templates()`
+	@staticmethod
+	def __check_code_snippet(snippet: str, out: list[str]) -> None:
+		low = snippet.lower()
+		if RulesAuditChecker.__UNSAFE_GH_RELEASE_RE.search(snippet):
+			out.append('Unsafe raw gh release create/edit template with empty --title/--notes; use harness.py github-release instead.')
+		elif 'powershell' in low or 'windowspowershell' in low:
+			from Df.Harness.Gate.LegacyPowerShellGate import LegacyPowerShellGate
+			if None is not LegacyPowerShellGate.check_command(snippet):
+				out.append('Legacy WindowsPowerShell\\v1.0 / powershell.exe command inside rule code template; use Cygwin bash.exe or PowerShell 7 (pwsh.exe).')
+	# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
+	# @used-by :meth:`RulesAuditChecker.find_unsafe_templates()`
+	@staticmethod
+	def __split_paired_inline_spans(line: str) -> tuple[list[str], str]:
+		spans, prose, idx, n = ([], [], 0, len(line))
+		while idx < n:
+			if '`' != line[idx]:
+				prose.append(line[idx])
+				idx += 1
+			else:
+				end_open = idx
+				while end_open < n and '`' == line[end_open]:
+					end_open += 1
+				ticks = line[idx:end_open]
+				close = line.find(ticks, end_open)
+				if 0 <= close:
+					spans.append(line[end_open:close])
+					prose.append(' ')
+					idx = close + len(ticks)
+				else:
+					prose.append(line[idx:])
+					break
+		return (spans, ''.join(prose))
+	# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
+	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__check_shared_rule_content()`
+	# @used-by :meth:`RulesAuditChecker.check_instruction_drift()`
+	# @used-by :meth:`test_legacy_powershell_gate.LegacyPowerShellGateTests.test_04_rules_audit_rejects_unsafe_release_and_legacy_powershell_templates()`
+	# @used-by :meth:`test_legacy_powershell_gate.LegacyPowerShellGateTests.test_05_no_hardcoded_legacy_powershell_paths_in_governed_dirs()`
+	@staticmethod
+	def find_unsafe_templates(text: str) -> list[str]:
+		r: list[str] = []
+		body = text or ''
+		for blk in RulesAuditChecker.__FENCE_BLOCK_RE.findall(body):
+			for ln in blk.splitlines():
+				RulesAuditChecker.__check_code_snippet(ln.strip(), r)
+		outside = RulesAuditChecker.FENCE_RE.sub('', body)
+		for ln in outside.splitlines():
+			spans, prose = RulesAuditChecker.__split_paired_inline_spans(ln)
+			if spans and (not RulesAuditChecker.__PROHIBITIVE_PROSE_RE.search(prose)):
+				for span in spans:
+					RulesAuditChecker.__check_code_snippet(span.strip(), r)
 		return r
 	# @used-by :func:`agent_tools.rules_audit_checks.check_links_and_blind_references()`
 	# @used-by :meth:`RulesAuditChecker.check()`

@@ -785,6 +785,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_js_xref`
 	# @used-by :mod:`test_landing_lease`
 	# @used-by :mod:`test_lazy_startup_and_native_reuse`
+	# @used-by :mod:`test_legacy_powershell_gate`
 	# @used-by :mod:`test_lite_gate_enforcement_policy`
 	# @used-by :mod:`test_lite_override_store_and_cli`
 	# @used-by :mod:`test_liveness_tail_and_abandoned_turns`

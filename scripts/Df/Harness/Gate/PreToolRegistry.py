@@ -25,6 +25,8 @@ class PreToolRegistry:
 		'issue_comment': frozenset({'write_file', 'edit_file'}),
 		'issue_first': frozenset({'run_command', 'write_file', 'edit_file'}),
 		'journal_write': frozenset({'run_command', 'write_file', 'edit_file'}),
+		# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
+		'legacy_powershell': frozenset({'run_command'}),
 		# 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
 		'review_prompt': frozenset({'invoke_subagent'}),
 		'rules_budget': frozenset({'write_file', 'edit_file'}),
@@ -110,6 +112,7 @@ class PreToolRegistry:
 	# @uses :func:`agent_tools.gates.issue_comment.check()`
 	# @uses :func:`agent_tools.gates.issue_first.check()`
 	# @uses :func:`agent_tools.gates.journal_write.check()`
+	# @uses :func:`agent_tools.gates.legacy_powershell.check()`
 	# @uses :func:`agent_tools.gates.review_prompt.check()`
 	# @uses :func:`agent_tools.gates.rules_budget.check()`
 	# @uses :func:`agent_tools.gates.schedule_gate.check()`
