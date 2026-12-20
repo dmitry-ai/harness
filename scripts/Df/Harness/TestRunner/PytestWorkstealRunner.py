@@ -103,6 +103,22 @@ class PytestWorkstealRunner:
 		else:
 			r = 'pytest-xdist'
 		return r
+	# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
+	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
+	@staticmethod
+	def __extract_failure_output(output: str) -> str:
+		text = output or ''
+		m_dur = re.search(r'^=+ slowest .*?=+\s*$', text, re.M)
+		if None is not m_dur:
+			dur_s, dur_e = m_dur.span()
+			m_sum = re.search(r'^=+ short test summary info =+\s*$', text[dur_e:], re.M)
+			tail = text[dur_e + m_sum.span()[0]:] if None is not m_sum else ''
+			head = text[:dur_s].rstrip()
+			keep = max(500, 4000 - len(tail) - 2)
+			r = (f'{head[-keep:]}\n{tail}' if tail else head)[-4000:]
+		else:
+			r = text[-4000:]
+		return r
 	# @used-by :meth:`PytestWorkstealRunner.__parse_pytest_counts()`
 	@staticmethod
 	def __last_count(pattern: re.Pattern, text: str) -> int:
@@ -206,7 +222,7 @@ class PytestWorkstealRunner:
 		mod_durs = dict(raw.get('module_durations') or {})
 		slowest = sorted(({'duration': dur, 'module': mod} for mod, dur in mod_durs.items()), key=lambda x: -x['duration'])[:10]
 		status_line = f"Ran {raw['total_tests']} tests in {raw['elapsed']:.3f}s\n" + ('OK' if ok else 'FAILED')
-		return {'duration_seconds': raw['elapsed'], 'exit_code': 0 if ok else 1, 'failed_module': raw.get('failed_module'), 'failure_output': '' if ok else raw['output'][-4000:], 'module_durations': mod_durs, 'ok': ok, 'passed_modules': len(modules) if ok else 0, 'runner': 'pytest', 'slowest_modules': slowest, 'summary': status_line, 'timed_out': raw['timed_out'], 'total_modules': len(modules), 'total_tests': raw['total_tests'], 'valid': ok, 'workers': workers}
+		return {'duration_seconds': raw['elapsed'], 'exit_code': 0 if ok else 1, 'failed_module': raw.get('failed_module'), 'failure_output': '' if ok else PytestWorkstealRunner.__extract_failure_output(raw['output']), 'module_durations': mod_durs, 'ok': ok, 'passed_modules': len(modules) if ok else 0, 'runner': 'pytest', 'slowest_modules': slowest, 'summary': status_line, 'timed_out': raw['timed_out'], 'total_modules': len(modules), 'total_tests': raw['total_tests'], 'valid': ok, 'workers': workers}
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_for_suite()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
