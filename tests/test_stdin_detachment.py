@@ -52,7 +52,8 @@ def _run_with_open_stdin(cmd: list[str], *, cwd: Path, timeout: float=4.0, env: 
 def _write_stdin_probe_module(tests_dir: Path) -> Path:
 	tests_dir.mkdir(parents=True, exist_ok=True)
 	mod = tests_dir / 'test_probe_stdin.py'
-	mod.write_text('import sys\nimport unittest\nclass ProbeTests(unittest.TestCase):\n\tdef test_reads_stdin_eof(self):\n\t\tself.assertEqual("", sys.stdin.read())\n', encoding='utf-8')
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	mod.write_text('import os\nimport unittest\nclass ProbeTests(unittest.TestCase):\n\tdef test_reads_stdin_eof(self):\n\t\tself.assertEqual(b"", os.read(0, 1))\n', encoding='utf-8')
 	return mod
 # 2026-11-24
 # "Detach inherited stdin pipes in Harness test runners and Git hook helpers":
