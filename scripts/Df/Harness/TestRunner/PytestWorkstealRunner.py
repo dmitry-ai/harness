@@ -37,8 +37,9 @@ class PytestWorkstealRunner:
 	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
 	def run(self) -> dict:
-		cmd = PytestWorkstealRunner.__build_pytest_cmd(self.__modules, workers=self.__workers, failfast=self.__failfast)
+		# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
 		run_cwd = self.__tests_dir.parent if 'tests' == self.__tests_dir.name else self.__tests_dir
+		cmd = PytestWorkstealRunner.__build_pytest_cmd(self.__modules, workers=self.__workers, failfast=self.__failfast, tests_dir=self.__tests_dir, run_cwd=run_cwd)
 		# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
 		env = {'HARNESS_TEST_NO_FSYNC': '1', **PytestWorkstealRunner.strip_host_env(os.environ), 'HARNESS_TEST_IN_WORKER': '1', 'PYTHONUNBUFFERED': '1', 'PYTHONUTF8': '1', 'GIT_OPTIONAL_LOCKS': '0', **(self.__env_extra or {})}
 		started = time.monotonic()
@@ -65,7 +66,7 @@ class PytestWorkstealRunner:
 		return killed_ff
 	# @used-by :meth:`PytestWorkstealRunner.run()`
 	@staticmethod
-	def __build_pytest_cmd(modules: list[Path], *, workers: int, failfast: bool) -> list[str]:
+	def __build_pytest_cmd(modules: list[Path], *, workers: int, failfast: bool, tests_dir: Path | None=None, run_cwd: Path | None=None) -> list[str]:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 		use_xdist = 1 < int(workers) and 1 < len(modules)
 		verb = '-v' if failfast and use_xdist else '-q'
@@ -76,7 +77,8 @@ class PytestWorkstealRunner:
 				cmd.append('--max-worker-restart=0')
 		if failfast:
 			cmd.append('-x')
-		cmd.extend((str(m) for m in modules))
+		# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
+		cmd.extend(PytestWorkstealRunner.__target_args(modules, tests_dir, run_cwd))
 		return cmd
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# @used-by :meth:`PytestWorkstealRunner.run()`
@@ -146,6 +148,22 @@ class PytestWorkstealRunner:
 	def __suite_timeout(module_timeout: float, module_count: int) -> float:
 		base = float(module_timeout)
 		return base if 1 >= module_count else max(base, min(900.0, base * 3.0))
+	# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
+	# @used-by :meth:`PytestWorkstealRunner.__build_pytest_cmd()`
+	@staticmethod
+	def __target_args(modules: list[Path], tests_dir: Path | None, run_cwd: Path | None) -> list[str]:
+		rel_mods = [m.relative_to(run_cwd).as_posix() if None is not run_cwd and m.is_relative_to(run_cwd) else str(m) for m in modules]
+		if None is not tests_dir and tests_dir.is_dir():
+			skip = frozenset({'.git', '__pycache__', 'node_modules', 'venv', '.venv', '\ua616', '\ua66e', '\U0001f56e'})
+			std = {p.resolve() for p in tests_dir.rglob('test_*.py') if p.is_file() and (not any((pt in skip for pt in p.relative_to(tests_dir).parts[:-1])))}
+			has_alt = any((p.is_file() and (not any((pt in skip for pt in p.relative_to(tests_dir).parts[:-1]))) for p in tests_dir.rglob('*_test.py')))
+			if std and (not has_alt) and std == {m.resolve() for m in modules}:
+				r = [tests_dir.relative_to(run_cwd).as_posix() if None is not run_cwd and tests_dir.is_relative_to(run_cwd) else str(tests_dir)]
+			else:
+				r = rel_mods
+		else:
+			r = rel_mods
+		return r
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# @used-by :meth:`PytestWorkstealRunner.__execute_pytest()`
 	@staticmethod

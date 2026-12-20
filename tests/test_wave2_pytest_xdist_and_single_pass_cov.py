@@ -111,5 +111,23 @@ class Wave2PytestXdistAndSinglePassCovTests(unittest.TestCase):
 		self.assertEqual([201, 300, 200], killed)
 		with patch.object(pt_mod, 'df_is_windows', return_value=False), patch.object(pt_mod.subprocess, 'run', side_effect=FileNotFoundError('pgrep')):
 			ProcessTree(proc).kill_children()
+	# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
+	# @used-by :mod:`unittest`
+	def test_05_pytest_cmd_avoids_windows_cmdline_overflow_with_directory_and_relative_targets(self) -> None:
+		from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir = root / 'tests'
+			tdir.mkdir()
+			mods: list[Path] = []
+			for i in range(450):
+				p = tdir / f"test_mod_{i:03d}_{'x' * 40}.py"
+				p.write_text('import unittest\n', encoding='utf-8')
+				mods.append(p)
+			cmd_full = PytestWorkstealRunner._PytestWorkstealRunner__build_pytest_cmd(mods, workers=4, failfast=True, tests_dir=tdir, run_cwd=root)
+			self.assertLess(len(' '.join(cmd_full)), 2000)
+			self.assertIn('tests', cmd_full)
+			cmd_sub = PytestWorkstealRunner._PytestWorkstealRunner__build_pytest_cmd(mods[:2], workers=2, failfast=True, tests_dir=tdir, run_cwd=root)
+			self.assertTrue(all((arg.startswith('tests/') for arg in cmd_sub[-2:])))
 if '__main__' == __name__:
 	unittest.main()
