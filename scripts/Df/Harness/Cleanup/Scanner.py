@@ -7,10 +7,9 @@ from typing import Any
 from Df.Core.lib.array.first import df_first
 from Df.Harness.Cleanup.StoreResolver import StoreResolver
 from Df.Harness.Runtime.SettingsLoader import SettingsLoader
-from Df.Harness.lib.cleanup_audit_ops import dfh_maybe_write_cleanup_manifest
+from Df.Harness.lib.cleanup_audit_ops import dfh_maybe_write_cleanup_manifest, dfh_resolve_cleanup_lock_path
 from Df.Harness.lib.cleanup_mutation_ops import dfh_finish_pending, dfh_remove_antigravity, dfh_restore_antigravity
 from Df.Harness.lib.cleanup_store_ops import STATUS_NAMES, dfh_antigravity_projects, dfh_candidates, dfh_catalog_projects, dfh_codex_glob_scope, dfh_conversations, dfh_count_indexed_conversations, dfh_linked, dfh_load_conversation_index, dfh_read_store_json
-from Df.Harness.lib.path_resolve import dfh_store_path
 from Df.Harness.lib.runtime_context import dfh_platform_name
 from Df.Harness.lib.storage import dfh_locked
 import sqlite3
@@ -253,7 +252,8 @@ class Scanner:
 		return preserved
 	# @used-by :func:`agent_tools.cleanup.cleanup_projects()`
 	def run(self) -> dict[str, Any]:
-		with dfh_locked(dfh_store_path('cleanup_lock')) if self.__apply else nullcontext(), dfh_codex_glob_scope(self.__home_globs, self.__readonly_history):
+		# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
+		with dfh_locked(dfh_resolve_cleanup_lock_path(self.__config)) if self.__apply else nullcontext(), dfh_codex_glob_scope(self.__home_globs, self.__readonly_history):
 			found, issues = self.__op('candidates', dfh_candidates)(self.__daily, self.__config, self.__now)
 			self.__result['discovery'] = {'verified_projects': len(found), 'modern_projects': sum(('project.json' == p['initialization_basis'] for p in found)), 'legacy_projects': sum(('project.json' != p['initialization_basis'] for p in found)), 'excluded_with_conversations': 0, 'unresolved_entries': len(issues)}
 			if self.__prepare_stores(issues):

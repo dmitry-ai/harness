@@ -1,11 +1,13 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 # 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
 from Df.Core.Git.SystemGitResolver import SystemGitResolver
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 import json
+import os
 import subprocess
 import sys
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
@@ -202,7 +204,7 @@ CANARY_PROBE = (
 	'\t\t\teval_fn(pay)\n'
 	'\t\t\tif calls[0] > max_subs:\n'
 	"\t\t\t\traise SystemExit(f'PreToolUse canary exceeded subprocess budget: {calls[0]} > {max_subs}')\n"
-	'\t\t\tif (time.perf_counter() - t0) > max_secs:\n'
+	'\t\t\tif 0.0 < max_secs and (time.perf_counter() - t0) > max_secs:\n'
 	"\t\t\t\traise SystemExit(f'PreToolUse canary exceeded latency budget: {time.perf_counter() - t0:.3f}s > {max_secs:.2f}s')\n"
 	'\tfinally:\n'
 	'\t\tsubprocess.run = orig_run\n'
@@ -316,6 +318,17 @@ def _parse_iso_ts(raw: str | None) -> datetime | None:
 		except ValueError:
 			r = None
 	return r
+# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
+# @used-by :func:`dfh_run_large_transcript_latency_canary()`
+# @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.__run_pre_tool_probe()`
+# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_03_canary_probe_separates_wall_clock_and_uses_worker_barrier()`
+def dfh_canary_barrier_ctx():
+	if not dfh_is_parallel_worker_env():
+		r = nullcontext()
+	else:
+		from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
+		r = WorkerSemaphore.exclusive_barrier()
+	return r
 # @used-by :func:`dfh_finalize_snapshot_promotion()`
 # @used-by :meth:`test_snapshot_latency_and_delegation_policy.SnapshotLatencyAndDelegationPolicyTests.test_inspect_fallback_timeout_spike_filters_timestamps_and_check_before_promote()`
 # @used-by :mod:`agent_tools.snapshot_latency_canary`
@@ -350,6 +363,12 @@ def dfh_inspect_fallback_timeout_spike(store: Path, *, since_iso: str | None=Non
 				if None is since_dt or (None is not line_dt and line_dt > since_dt):
 					count += 1
 	return {'new_timeout_count': count, 'since': since_iso, 'spike_detected': count >= threshold, 'threshold': threshold}
+# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
+# @used-by :func:`dfh_canary_barrier_ctx()`
+# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
+# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_03_canary_probe_separates_wall_clock_and_uses_worker_barrier()`
+def dfh_is_parallel_worker_env() -> bool:
+	return '1' == os.environ.get('HARNESS_TEST_IN_WORKER')
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 # @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.run()`
 # @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
@@ -377,7 +396,9 @@ def dfh_run_large_transcript_latency_canary(staging: Path, *, max_median_seconds
 	timeout_s = max(45.0, float(max_median_seconds) * max(1, int(runs)) * 6.0)
 	real_git = SystemGitResolver.resolve() or 'git'
 	try:
-		proc = subprocess.run([sys.executable, '-I', '-c', LARGE_CANARY_PROBE, str(Path(staging).resolve()), str(max_median_seconds), str(runs), str(target_bytes), real_git], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout_s, check=False, creationflags=NO_WINDOW)
+		# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
+		with dfh_canary_barrier_ctx():
+			proc = subprocess.run([sys.executable, '-I', '-c', LARGE_CANARY_PROBE, str(Path(staging).resolve()), str(max_median_seconds), str(runs), str(target_bytes), real_git], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout_s, check=False, creationflags=NO_WINDOW)
 		detail = (proc.stderr or proc.stdout or '').strip()
 		r = (0 == proc.returncode, detail)
 	except subprocess.TimeoutExpired:

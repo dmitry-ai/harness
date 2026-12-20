@@ -278,6 +278,7 @@ def dfh_normalize_path_str(raw: str, *, preserve_trailing_slash: bool=False) -> 
 		joined = _collapse_path_parts([seg for seg in rest.split('/') if seg and '.' != seg], is_abs)
 		r = _format_normalized_path(joined, is_unc, drive, is_abs, preserve_trailing_slash and raw.endswith(('/', '\\')))
 	return r
+# @used-by :func:`Df.Harness.lib.cleanup_audit_ops.dfh_resolve_cleanup_lock_path()`
 # @used-by :func:`Df.Harness.lib.path_discovery._collect_candidate_dirs()`
 # @used-by :func:`Df.Harness.lib.path_discovery._match_journal_fallback()`
 # @used-by :func:`Df.Harness.lib.path_discovery._match_primary_marker()`

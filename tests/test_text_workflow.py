@@ -135,6 +135,7 @@ class TextWorkspaceCase(TemporaryCase):
 	# @used-by :meth:`Df.Harness.Tdd.MarkupCommentLexer.MarkupCommentLexer.lex_sfc()`
 	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__consume_partial_match()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__iter_top_level_json_dicts()`
+	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__start_heartbeat()`
 	# @used-by :meth:`Df.Harness.Text.Article.LinkStyleAuditor.LinkStyleAuditor.__check_bare_urls()`
 	# @used-by :meth:`Df.Harness.Text.Article.StructureAuditor.StructureAuditor.__check_line_references()`
 	# @used-by :meth:`Df.Harness.Text.Article.StructureAuditor.StructureAuditor.__check_section_link()`
@@ -175,6 +176,7 @@ class TextWorkspaceCase(TemporaryCase):
 	# @used-by :meth:`test_text_integration.TextBoundaryTests.test_missing_map_is_an_invalid_result_instead_of_a_crash()`
 	# @used-by :meth:`test_text_integration.TextReviewTests.setUp()`
 	# @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_antigravity_journal_conversation_auto_titling_and_comma_append()`
+	# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_02_worker_semaphore_fair_share_heartbeat_and_barrier()`
 	def start(self, base='1. The captured page contains the concern.\n', **overrides):
 		relative = overrides.get('target', 'result/EN/proposal.md')
 		target = self.project_file(relative, base)

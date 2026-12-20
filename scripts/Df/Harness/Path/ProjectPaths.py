@@ -535,7 +535,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Research.UserUrlPolicy.UserUrlPolicy.classify_observation()`
 	# @used-by :meth:`Df.Harness.Research.UserUrlPolicy.UserUrlPolicy.format_card_url()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.__find_uncovered()`
-	# @used-by :meth:`Df.Harness.Tdd.DiffCoverageHook.DiffCoverageHook.prepare_env()`
+	# @used-by :meth:`Df.Harness.Tdd.DiffCoverageHook.DiffCoverageHook.prepare_env_overlay()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorExtensionJunction.AnchorExtensionJunction.__state()`
 	# @used-by :meth:`Df.Harness.Upwork.AttachmentDownloader.AttachmentDownloader.__build_headers()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_init()`
@@ -940,6 +940,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_user_url_policy`
 	# @used-by :mod:`test_verification_observability`
 	# @used-by :mod:`test_watchdog_and_timeout_gate`
+	# @used-by :mod:`test_wave1_worker_isolation`
 	# @used-by :mod:`test_worker_semaphore_and_xdist`
 	# @used-by :mod:`test_workspace_context_facade`
 	# @used-by :mod:`test_worktree_cleanup_guard`

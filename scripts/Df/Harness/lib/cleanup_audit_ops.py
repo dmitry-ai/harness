@@ -8,7 +8,8 @@ from Df.Core.lib.array.first import df_first
 from Df.Core.lib.array.other.unique_fast import dfa_unique_fast
 from Df.Core.lib.text.n.normalize import df_normalize
 from Df.Harness.Runtime.SettingsLoader import SettingsLoader
-from Df.Harness.lib.path_resolve import dfh_store_value, dfh_workspace_override
+from Df.Harness.lib.path_resolve import dfh_store_path, dfh_store_value, dfh_var_value, dfh_workspace_override
+from Df.Harness.lib.path_template import dfh_path_key
 from Df.Harness.lib.storage import dfh_create_bytes
 from agent_tools.meta.formatting import posix_path
 from agent_tools.meta.headers import render_metadata_header, strip_leading_metadata_header
@@ -125,6 +126,21 @@ def dfh_record_cleanup_answer_log(body, *, now=None, log_root=None, config=None,
 	target = dfh_create_unique_log_file(directory, local, 'md', payload, linked_fn or (lambda _p: False))
 	m_str = posix_path(eff_manifest) if None is not eff_manifest else None
 	return {'path': str(target), 'timestamp': timestamp, 'metadata': meta, 'manifest': m_str, 'answer': clean_body, 'log_sha256': hashlib.sha256(payload).hexdigest(), 'body_sha256': hashlib.sha256(clean_body.encode('utf-8')).hexdigest()}
+# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
+# @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.run()`
+# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_01_cleanup_lock_scoped_per_workspace_and_preserves_live_upwork()`
+def dfh_resolve_cleanup_lock_path(config: dict | None=None) -> Path:
+	ws_raw = config.get('workspace_root') if isinstance(config, dict) else None
+	ws = Path(ws_raw).resolve() if ws_raw else None
+	try:
+		live_root = Path(dfh_var_value('UPWORK_ROOT')).resolve()
+	except KeyError:
+		live_root = None
+	if None is ws or (None is not live_root and dfh_path_key(ws) == dfh_path_key(live_root)):
+		r = dfh_store_path('cleanup_lock')
+	else:
+		r = ws / '\ua616/data/cleanup.lock'
+	return r
 # @used-by :func:`agent_tools.cleanup_audit.resolve_cleanup_log_root()`
 # @used-by :func:`dfh_record_cleanup_answer_log()`
 # @used-by :func:`dfh_write_cleanup_manifest()`

@@ -209,13 +209,14 @@ class HookStartupAndManifestSpecsTests(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions(self) -> None:
 		from Df.Harness.Runtime.CanaryProbe import CanaryProbe
-		from Df.Harness.lib.snapshot_canary_ops import dfh_run_hook_spec_canary
+		from Df.Harness.lib.snapshot_canary_ops import dfh_is_parallel_worker_env, dfh_run_hook_spec_canary
 		from agent_tools.runtime_snapshot import promote_runtime_snapshot
 		ok_spec, detail_spec = dfh_run_hook_spec_canary(WT_ROOT)
 		self.assertTrue(ok_spec, detail_spec)
 		meta = json.loads(detail_spec)
 		self.assertEqual(['check_markdown_slop.py', 'check_pre_invocation.py', 'check_rules_and_server_gate.py', 'check_stop_gate.py'], sorted(meta['hook_module_counts'].keys()))
-		ok_all, detail_all = CanaryProbe(WT_ROOT).run()
+		# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
+		ok_all, detail_all = CanaryProbe(WT_ROOT, enforce_wall_clock=not dfh_is_parallel_worker_env()).run()
 		self.assertTrue(ok_all, detail_all)
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()

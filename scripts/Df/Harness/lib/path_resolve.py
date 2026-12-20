@@ -307,9 +307,10 @@ def dfh_same_project_root(first: str | Path | None, second: str | Path | None, *
 	from agent_tools.project_rename_state import same_project_root_check
 	reg = registry or dfh_load_registry()
 	return same_project_root_check(first, second, lambda s: dfh_canonicalize_root_dir(s, reg), dfh_path_key)
+# @used-by :func:`Df.Harness.lib.cleanup_audit_ops.dfh_resolve_cleanup_lock_path()`
 # @used-by :func:`Df.Harness.lib.cleanup_store_ops._check_legacy_manifests()`
 # @used-by :func:`agent_tools.path_registry.store_path()`
-# @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.run()`
+# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_01_cleanup_lock_scoped_per_workspace_and_preserves_live_upwork()`
 def dfh_store_path(name: str, *, registry: Any=None) -> Path:
 	val = dfh_store_value(name, registry=registry)
 	if not isinstance(val, str):
@@ -362,6 +363,7 @@ def dfh_tool_value(name: str, *, project_root: str | Path | None=None, registry:
 	else:
 		raise KeyError(f'Unknown tool entry in paths.json: {name}')
 	return r
+# @used-by :func:`Df.Harness.lib.cleanup_audit_ops.dfh_resolve_cleanup_lock_path()`
 # @used-by :func:`Df.Harness.lib.cleanup_store_ops._check_legacy_manifests()`
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_rules_audit()`
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_runtime_promote()`
@@ -382,6 +384,7 @@ def dfh_tool_value(name: str, *, project_root: str | Path | None=None, registry:
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.run()`
 # @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__resolve_store()`
 # @used-by :meth:`Df.Harness.Runtime.SettingsLoader.SettingsLoader.__resolve_file()`
+# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_01_cleanup_lock_scoped_per_workspace_and_preserves_live_upwork()`
 def dfh_var_value(name: str, *, registry: Any=None) -> str:
 	reg = registry or dfh_load_registry()
 	if name not in reg.resolved_variables:

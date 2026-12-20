@@ -3,6 +3,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Tdd.DiffCoverageHook import DiffCoverageHook
+# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
+from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
+from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
 from agent_tools.git_gate import _NO_WINDOW
 import ast
 import importlib.util
@@ -96,8 +99,11 @@ class DiffCoverage:
 		return low.startswith('tests/') or '/tests/' in low or name.startswith('test_') or 'conftest.py' == name
 	# @used-by :meth:`DiffCoverage.run_trace()`
 	@staticmethod
-	def __pytest_argv(test_modules: list[Path]) -> list[str]:
-		extra = ['-n', 'auto', '--dist', 'worksteal'] if 1 < len(test_modules) and None is not importlib.util.find_spec('xdist') else []
+	def __pytest_argv(test_modules: list[Path], *, workers: int | None=None) -> list[str]:
+		# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
+		use_xdist = 1 < len(test_modules) and None is not importlib.util.find_spec('xdist') and (None is workers or 1 < workers)
+		w_arg = str(workers) if None is not workers else 'auto'
+		extra = ['-n', w_arg, '--dist', 'worksteal'] if use_xdist else []
 		return [sys.executable, '-m', 'pytest', '-q', '--no-header', '-o', 'addopts=', '-p', 'no:cacheprovider', *extra, *(str(m) for m in test_modules)]
 	# @used-by :meth:`DiffCoverage.enrich_tdd_check_report()`
 	@staticmethod
@@ -183,16 +189,22 @@ class DiffCoverage:
 	# @used-by :func:`agent_tools.tdd.diff_coverage.run_trace_diff_coverage()`
 	# @used-by :meth:`DiffCoverage.verify_repo()`
 	# @used-by :meth:`DiffCoverage.verify_worktree()`
+	# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_04_diff_coverage_hook_overlay_strips_host_env_and_bounds_run_trace()`
 	@staticmethod
 	def run_trace(repo_root: Path, added_funcs: dict[str, list[dict[str, Any]]], test_modules: list[Path], *, timeout: float=240.0, trace_backend: str='auto') -> dict[str, Any]:
 		timed_out = False
 		with tempfile.TemporaryDirectory() as td:
-			env, cov_dir = DiffCoverageHook(repo_root, added_funcs, Path(td), trace_backend=trace_backend).prepare_env()
-			try:
-				exit_code = subprocess.run(DiffCoverage.__pytest_argv(test_modules), cwd=str(repo_root), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, creationflags=_NO_WINDOW, check=False).returncode
-			except subprocess.TimeoutExpired:
-				timed_out = True
-				exit_code = -1
+			# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
+			base_env = PytestWorkstealRunner.strip_host_env(os.environ)
+			overlay, cov_dir = DiffCoverageHook(repo_root, added_funcs, Path(td), trace_backend=trace_backend).prepare_env_overlay(base_pythonpath=base_env.get('PYTHONPATH', ''))
+			env = {**base_env, **overlay}
+			req_w = max(1, min(len(test_modules), WorkerSemaphore.default_max_slots()))
+			with WorkerSemaphore.slot_budget(req_w) as lease:
+				try:
+					exit_code = subprocess.run(DiffCoverage.__pytest_argv(test_modules, workers=int(lease.get('granted') or 1)), cwd=str(repo_root), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, creationflags=_NO_WINDOW, check=False).returncode
+				except subprocess.TimeoutExpired:
+					timed_out = True
+					exit_code = -1
 			r = DiffCoverage.evaluate_collected(repo_root, added_funcs, cov_dir, exit_code=exit_code, timed_out=timed_out, trace_backend=trace_backend, targeted_modules=[m.name for m in test_modules])
 		return r
 	# @used-by :func:`agent_tools.tdd.diff_coverage.select_targeted_test_modules()`

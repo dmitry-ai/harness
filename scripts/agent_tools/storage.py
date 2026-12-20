@@ -89,6 +89,9 @@ def journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Research.Collector.Collector.collect()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.record_exemption()`
 # @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__try_reserve_once()`
+# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.exclusive_barrier()`
+# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.release()`
+# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.renew()`
 # @used-by :meth:`Df.Harness.Text.ClaimRegistryStore.ClaimRegistryStore.save()`
 # @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.verify()`
 # @used-by :meth:`Df.Harness.Text.ReviewRecorder.ReviewRecorder.record()`
@@ -164,6 +167,7 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.record_exemption()`
 # @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__save_timings()`
 # @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__try_reserve_once()`
+# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.renew()`
 # @used-by :meth:`Df.Harness.Text.ClaimRegistryStore.ClaimRegistryStore.__persist()`
 # @used-by :meth:`Df.Harness.Text.ReviewRecorder.ReviewRecorder.record()`
 # @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__write_applied_target()`
