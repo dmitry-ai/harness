@@ -22,6 +22,12 @@ class HeaderRenderer:
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	def render(self) -> str:
 		return '```json\n' + json.dumps(self.__data, ensure_ascii=False, indent='\t') + '\n```\n\n'
+	# @used-by :func:`Df.Harness.lib.completion_record._group_payload_matches()`
+	# @used-by :func:`Df.Harness.lib.completion_record._resolve_existing_group_payload()`
+	# @used-by :func:`Df.Harness.lib.completion_record.dfh_matches_recorded_response()`
+	# @used-by :func:`Df.Harness.lib.completion_record.dfh_record()`
+	# @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_evaluate_prepared_match()`
+	# @used-by :func:`Df.Harness.lib.journal_core.dfh_norm_journal_response_text()`
 	# @used-by :func:`agent_tools.meta.headers.extract_leading_metadata_header()`
 	# @used-by :meth:`Df.Harness.Grounding.DeliveredIssueTracker.DeliveredIssueTracker.__extract_response_body_urls()`
 	# @used-by :meth:`HeaderRenderer.strip_leading()`
@@ -53,6 +59,7 @@ class HeaderRenderer:
 		has_proj = isinstance(proj, dict) and isinstance(proj.get('Path'), str) and bool(proj['Path'].strip())
 		return bool(obj) and isinstance(obj, dict) and set(obj).issubset(HeaderRenderer.HARNESS_TOP_KEYS) and has_proj and any((k in obj for k in ('Time', 'Issue', 'Journal', 'Agent', 'Trace')))
 	# @used-by :func:`agent_tools.meta.headers.prepend_metadata_header()`
+	# @used-by :func:`test_deliverable_reconciliation_parity._build_sample_composite()`
 	# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_admits_unreported_same_conversation_issue_from_earlier_turn()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
 	# @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_builders_build_journal_emits_optional_issues_block_and_preserves_body_sha256()`
@@ -63,6 +70,7 @@ class HeaderRenderer:
 	@staticmethod
 	def prepend(body: str, data: dict[str, Any]) -> str:
 		return HeaderRenderer(data).render() + HeaderRenderer.strip_leading(body)
+	# @used-by :func:`Df.Harness.lib.completion_record.dfh_matches_recorded_response()`
 	# @used-by :func:`agent_tools.meta.headers.strip_leading_metadata_header()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__active_proposal_text()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.extract_units()`

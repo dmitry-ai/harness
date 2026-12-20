@@ -157,6 +157,7 @@ def dfh_conflict(root: str | Path, path: Path, value: dict, native: dict, turn: 
 # @used-by :func:`dfh_persist_turn_recovery()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__init__()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_turn()`
+# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_03_journal_reconciler_transitions_prepared_composite_to_delivered_and_detects_tamper()`
 # @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_04_abandoned_turn_terminal_in_budget_and_reopenable_on_live_begin()`
 def dfh_load_turn_state(root: str | Path, native: dict, turn: dict, *, recovered: bool=False, allow_extended: bool=False, journal_directory: Any=None, strict_journal: bool=False, ops: dict[str, Any] | None=None) -> tuple[Path, dict[str, Any]]:
 	eff_ops = ops or {}

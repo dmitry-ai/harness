@@ -3,7 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Journal.Publisher import Publisher
+# 2026-12-20 "Wire composite deliverable envelope parity across delivery reconcilers": https://github.com/dmitry-ai/harness/issues/789
+from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
 from Df.Harness.lib.admission_ops import dfh_admission_binding, dfh_capture_admission, dfh_verify_admission
+from Df.Harness.lib.artifact_envelope_ops import dfh_comparable_journal_body, dfh_response_bodies_match
 from Df.Harness.lib.completion_checks import dfh_intermediate_or_language_issues
 from Df.Harness.lib.completion_core import dfh_conversation_journal_steps, dfh_hash, dfh_journal_dir, dfh_now, dfh_read_meta, dfh_turn_key, dfh_turns_folder
 from Df.Harness.lib.journal_core import dfh_journal_pair_dirs, dfh_norm_journal_response_text, dfh_norm_journal_text, dfh_parse_step_file_path, dfh_resolve_migrated_step_file, dfh_same_journal_identity, dfh_state_dir, dfh_step_file
@@ -75,7 +78,7 @@ def _group_payload_matches(old: dict, turn: dict, response: str, directory: Path
 		if res_p.is_file():
 			try:
 				disk_r = res_p.read_bytes().decode('utf-8')
-				resp_ok = hash_fn(disk_r.encode('utf-8')) == old.get('response_sha256') and dfh_norm_journal_response_text(disk_r) == norm_turn_resp
+				resp_ok = hash_fn(disk_r.encode('utf-8')) == old.get('response_sha256') and dfh_response_bodies_match(disk_r, response, header_extractor=HeaderRenderer.extract_leading, norm_fn=dfh_norm_journal_text)
 			except (OSError, UnicodeDecodeError):
 				pass
 	return bool(reqs_ok and (resp_ok or allow_reprepare))
@@ -110,7 +113,7 @@ def _resolve_existing_group_payload(directory: Path, res_dir: Path, group_file: 
 		if res_p.is_file():
 			try:
 				disk_r = res_p.read_bytes().decode('utf-8')
-				if hash_fn(disk_r.encode('utf-8')) == g_data.get('response_sha256') and dfh_norm_journal_response_text(disk_r) == dfh_norm_journal_response_text(effective_response):
+				if hash_fn(disk_r.encode('utf-8')) == g_data.get('response_sha256') and dfh_response_bodies_match(disk_r, effective_response, header_extractor=HeaderRenderer.extract_leading, norm_fn=dfh_norm_journal_text):
 					effective_response = disk_r
 			except (OSError, UnicodeDecodeError):
 				pass
@@ -177,6 +180,8 @@ def dfh_group(root: str | Path, native: dict, turn: dict, response: str, directo
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__active_lite_lease()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__resolve_reprepare_and_conflict()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__verify_delivered_fast_path()`
+# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_02_completion_record_and_orphan_matching_preserve_raw_body_sha256()`
+# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_06_reprepare_updates_embedded_artifact_and_matches_headerless_composite()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_completion_checks_and_admission_guard()`
 def dfh_matches_recorded_response(recorded: Any, raw_response: str, raw_sha: str, *, ops: dict[str, Any] | None=None) -> bool:
 	hash_fn = (ops or {}).get('hash') or dfh_hash
@@ -193,8 +198,8 @@ def dfh_matches_recorded_response(recorded: Any, raw_response: str, raw_sha: str
 				try:
 					prep_text = prep_file.read_bytes().decode('utf-8')
 					if hash_fn(prep_text.encode('utf-8')) == recorded.get('response_sha256'):
-						from agent_tools.metadata import strip_leading_metadata_header
-						r = hash_fn(strip_leading_metadata_header(prep_text).encode('utf-8')) == raw_sha
+						# 2026-12-20 "Wire composite deliverable envelope parity across delivery reconcilers": https://github.com/dmitry-ai/harness/issues/789
+						r = hash_fn(HeaderRenderer.strip_leading(prep_text).encode('utf-8')) == raw_sha or hash_fn(dfh_comparable_journal_body(prep_text, header_extractor=HeaderRenderer.extract_leading).encode('utf-8')) == raw_sha
 				except (OSError, UnicodeDecodeError):
 					r = False
 	return r
@@ -203,15 +208,17 @@ def dfh_matches_recorded_response(recorded: Any, raw_response: str, raw_sha: str
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__verify_delivered_fast_path()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._record_journal_entry()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__try_record_turn()`
+# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_02_completion_record_and_orphan_matching_preserve_raw_body_sha256()`
+# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_03_journal_reconciler_transitions_prepared_composite_to_delivered_and_detects_tamper()`
+# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_06_reprepare_updates_embedded_artifact_and_matches_headerless_composite()`
 # @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_builders_build_journal_emits_optional_issues_block_and_preserves_body_sha256()`
 def dfh_record(root: str | Path, native: dict, turn: dict, response: str, directory: Any, *, existing: dict | None=None, purpose: str='publication', allow_reprepare: bool=False, adopt_conflict: bool=False, ops: dict[str, Any] | None=None) -> tuple[dict, dict]:
-	from agent_tools.metadata import strip_leading_metadata_header
 	eff_ops = ops or {}
 	if purpose not in ('publication', 'observation'):
 		raise ValueError('Choose publication admission or historical observation')
 	jdir = (eff_ops.get('directory') or dfh_journal_dir)(root, directory)
 	req_dir, res_dir = dfh_journal_pair_dirs(jdir)
-	clean_body_sha = (eff_ops.get('hash') or dfh_hash)(strip_leading_metadata_header(response).encode('utf-8'))
+	clean_body_sha = (eff_ops.get('hash') or dfh_hash)(dfh_comparable_journal_body(response, header_extractor=HeaderRenderer.extract_leading).encode('utf-8'))
 	token, request_ids = (eff_ops.get('group') or (lambda r, n, t, resp, d, **kw: dfh_group(r, n, t, resp, d, ops=eff_ops, **kw)))(root, native, turn, response, jdir, allow_reprepare=allow_reprepare)
 	group_file = dfh_state_dir(jdir) / 'answer-groups' / (token + '.json')
 	already_complete = group_file.exists() and 'complete' == (eff_ops.get('read') or dfh_read_meta)(group_file).get('status')

@@ -7,7 +7,7 @@ from Df.Core.lib.sha256 import df_sha256_file, df_sha256_text
 from Df.Harness.Journal.Publisher import Publisher
 from Df.Harness.lib import journal as dfh_journal
 from Df.Harness.lib.admission_ops import dfh_admission_binding, dfh_capture_admission
-from Df.Harness.lib.journal_core import dfh_journal_pair_dirs, dfh_state_dir, dfh_step_file
+from Df.Harness.lib.journal_core import dfh_journal_pair_dirs, dfh_norm_journal_text, dfh_state_dir, dfh_step_file
 from Df.Harness.lib.journal_reservations import dfh_release_turn_steps, dfh_reserve_turn_steps
 from Df.Harness.lib.journal_upgrade import dfh_ensure_project_journal_upgraded
 from Df.Harness.lib.path_discovery import dfh_default_platform_paths
@@ -92,6 +92,19 @@ def _persist_emergency_state(path: Path, value: dict[str, Any], recorded: dict[s
 	dfh_persist(path, value)
 	dfh_release_turn_steps(jdir, value['key'], request_ids=request_ids)
 	return {'captured': True, 'journal_steps': list(recorded['journal_steps']), 'turn_key': value['key']}
+# 2026-12-20 "Wire composite deliverable envelope parity across delivery reconcilers": https://github.com/dmitry-ai/harness/issues/789
+# @used-by :func:`dfh_evaluate_prepared_match()`
+def _prepared_disk_state(prep: dict) -> tuple[bool, str]:
+	raw_file = str(prep.get('response_file') or '').strip()
+	if not raw_file:
+		r = (True, '')
+	else:
+		res_file = Path(raw_file)
+		raw_bytes = res_file.read_bytes() if res_file.is_file() else b''
+		exp_sha = str(prep.get('response_sha256') or '').strip().lower()
+		sha_ok = bool(raw_bytes) and (64 != len(exp_sha) or hashlib.sha256(raw_bytes).hexdigest() == exp_sha)
+		r = (sha_ok, raw_bytes.decode('utf-8', errors='replace') if raw_bytes else '')
+	return r
 # @used-by :func:`dfh_record_emergency_locked()`
 def _record_emergency_files(root: Path, native: dict[str, Any], turn: dict[str, Any], raw_text: str, reason: str, *, jdir: Path, turn_key: str, state_path: Path) -> tuple[dict[str, Any], list[str]] | None:
 	from Df.Harness.lib.completion_core import dfh_conversation_journal_steps, dfh_now, dfh_read_meta
@@ -138,24 +151,24 @@ def dfh_evaluate_continuation_reentry(gfile: Path, fp: str, last_user_step: int,
 		dfh_save_guard(gfile, {'fingerprint': fp, 'last_step': last_step, 'last_user_step': last_user_step, 'total_count': prev_total + 1, 'unchanged_count': 1})
 		r = decision
 	return r
+# 2026-12-20 "Wire composite deliverable envelope parity across delivery reconcilers": https://github.com/dmitry-ai/harness/issues/789
 # @used-by :func:`check_stop_gate._evaluate_prepared_match()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_matched_state()`
+# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_01_journal_core_norm_and_stop_gate_prepared_match_on_composite_envelope()`
+# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_05_stop_gate_real_body_sha_tamper_and_runtime_eval_import_budget()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
 def dfh_evaluate_prepared_match(matched_state: dict, last_planner_text: str) -> dict:
+	from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
+	from Df.Harness.lib.artifact_envelope_ops import dfh_response_bodies_match
 	r = {'decision': 'allow'}
 	prep = matched_state.get('prepared')
 	if last_planner_text and isinstance(prep, dict):
+		disk_ok, prep_text = _prepared_disk_state(prep)
 		sha = hashlib.sha256(last_planner_text.encode('utf-8')).hexdigest()
-		if sha != prep.get('response_sha256') and sha != prep.get('body_sha256'):
-			res_file = Path(prep.get('response_file') or '')
-			prep_text = res_file.read_text(encoding='utf-8', errors='replace') if res_file.is_file() else ''
-			try:
-				from agent_tools.metadata import strip_leading_metadata_header
-				prep_body = strip_leading_metadata_header(prep_text)
-			except Exception:
-				prep_body = prep_text
-			if not prep_text or (dfh_journal.dfh_strip_local_file_scheme(prep_text) != dfh_journal.dfh_strip_local_file_scheme(last_planner_text) and dfh_journal.dfh_strip_local_file_scheme(prep_body) != dfh_journal.dfh_strip_local_file_scheme(last_planner_text)):
-				r = {'decision': 'continue', 'reason': 'FILE-3 Stop Gate: Final response text does not match the prepared response in \u227a/<range>/<N>.md (or legacy res/<N>.md). Read back the prepared response file and output its exact bytes without post-prepare edits.'}
+		direct_ok = disk_ok and (sha == prep.get('response_sha256') or sha == prep.get('body_sha256'))
+		norm_ok = disk_ok and bool(prep_text) and (dfh_norm_journal_text(prep_text) == dfh_norm_journal_text(last_planner_text) or dfh_response_bodies_match(prep_text, last_planner_text, header_extractor=HeaderRenderer.extract_leading, norm_fn=dfh_norm_journal_text))
+		if not (direct_ok or norm_ok):
+			r = {'decision': 'continue', 'reason': 'FILE-3 Stop Gate: Final response text does not match the prepared response in \u227a/<range>/<N>.md (or legacy res/<N>.md). Read back the prepared response file and output its exact bytes without post-prepare edits.'}
 	return r
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.resolve_hook_context()`
 # @used-by :mod:`agent_tools.stop_hook_guard`

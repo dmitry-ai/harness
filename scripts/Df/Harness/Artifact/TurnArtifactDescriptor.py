@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 import hashlib
 class TurnArtifactDescriptor:
+	# @used-by :func:`test_deliverable_reconciliation_parity._build_sample_composite()`
 	# @used-by :meth:`TurnArtifactDescriptor.from_dict()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_01_arabic_topology_shifts_headings_and_rewrites_root_and_sub_anchors()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_02_roman_part_and_zero_heading_topologies_preserve_numbering()`
@@ -13,6 +14,7 @@ class TurnArtifactDescriptor:
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_06_span_safe_crlf_inline_code_frontmatter_and_explicit_heading_ids()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_07_multiline_yaml_frontmatter_and_commonmark_backtick_spans()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_08_unmatched_multi_backtick_run_follows_commonmark_6_1()`
+	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_06_reprepare_updates_embedded_artifact_and_matches_headerless_composite()`
 	def __init__(self, artifact_id: str, content: str, *, title: str='', source_uri: str='', source_path: str='', platform: str='antigravity', sha256: str='', start_step: int | None=None, end_step: int | None=None, user_facing: bool=True, request_feedback: bool=False, already_inline: bool=False, backfilled: bool=False, summary: str='') -> None:
 		self.artifact_id = artifact_id
 		self.content = content

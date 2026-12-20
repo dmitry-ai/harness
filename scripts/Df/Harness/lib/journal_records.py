@@ -36,6 +36,7 @@ def _check_overwritten_conflict(cand_steps: list[int], disk_reqs: list[str], dis
 				break
 	return r
 # @used-by :func:`_scan_orphan_candidates()`
+# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_02_completion_record_and_orphan_matching_preserve_raw_body_sha256()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def _match_orphan_window(cand_steps: list[int], req_map: dict[int, Path], res_map: dict[int, Path], norm_reqs: list[str], norm_resp: str) -> tuple[list[str], list[str]] | None:
 	r: tuple[list[str], list[str]] | None = None
@@ -200,6 +201,7 @@ def dfh_iter_answer_group_records(directory: Path, *, ignore_errors: bool=False)
 			r.append((path, val))
 	return r
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_effective_response()`
+# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_02_completion_record_and_orphan_matching_preserve_raw_body_sha256()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 # @used-by :meth:`test_turn_completion.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
 def dfh_matching_group_response(directory: Path, req_ids: list[str], response: str) -> str | None:

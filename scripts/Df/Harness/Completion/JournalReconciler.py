@@ -22,6 +22,7 @@ class JournalReconciler:
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_11_r2_same_step_handoff_invalidates_stale_launcher_pointer_and_cleans_on_delivery()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_12_r3_handed_off_delivered_no_resurrect_and_missing_target_pointer_backfill()`
 	# @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
+	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_03_journal_reconciler_transitions_prepared_composite_to_delivered_and_detects_tamper()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_05_journal_reconciler_records_delivery_timing_without_mutating_journal_markdown()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_07_journal_reconciler_omits_none_delivery_timing_keys_when_timestamps_absent()`
@@ -167,10 +168,13 @@ class JournalReconciler:
 			if None is not matched:
 				effective_response = matched
 		elif value['prepared']['response_sha256'] != sha:
+			# 2026-12-20 "Wire composite deliverable envelope parity across delivery reconcilers": https://github.com/dmitry-ai/harness/issues/789
+			hash_fn = self.__ops.get('hash') or dfh_hash
 			raw_prep = value['prepared'].get('response_file') or ''
 			prep_file = dfh_resolve_migrated_step_file(raw_prep) if raw_prep else Path()
 			prep_text = prep_file.read_bytes().decode('utf-8') if prep_file.is_file() else ''
-			if prep_text and dfh_norm_journal_response_text(prep_text) == dfh_norm_journal_response_text(response):
+			prep_sha_ok = bool(prep_text) and hash_fn(prep_text.encode('utf-8')) == value['prepared']['response_sha256']
+			if prep_sha_ok and dfh_norm_journal_response_text(prep_text) == dfh_norm_journal_response_text(response):
 				effective_response = prep_text
 			elif not self.adopt_conflict:
 				conflict_detail = 'Prepared and delivered response bytes differ'
@@ -228,6 +232,7 @@ class JournalReconciler:
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
 	# @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
+	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_03_journal_reconciler_transitions_prepared_composite_to_delivered_and_detects_tamper()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_05_journal_reconciler_records_delivery_timing_without_mutating_journal_markdown()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_07_journal_reconciler_omits_none_delivery_timing_keys_when_timestamps_absent()`
 	# @used-by :meth:`test_turn_completion.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`

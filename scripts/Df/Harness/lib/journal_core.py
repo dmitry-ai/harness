@@ -209,6 +209,7 @@ def dfh_journal_bucket_name(step: int, bucket_size: int=JOURNAL_BUCKET_SIZE) -> 
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.__load_latest_reply()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
+# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_02_completion_record_and_orphan_matching_preserve_raw_body_sha256()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_journal_tail()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
@@ -237,23 +238,27 @@ def dfh_journal_pair_names(directory: Path) -> tuple[str, str]:
 		except (OSError, ValueError):
 			r = V1_PAIR
 	return r
-# @used-by :func:`Df.Harness.lib.completion_record._group_payload_matches()`
-# @used-by :func:`Df.Harness.lib.completion_record._resolve_existing_group_payload()`
+# 2026-12-20 "Wire composite deliverable envelope parity across delivery reconcilers": https://github.com/dmitry-ai/harness/issues/789
 # @used-by :func:`Df.Harness.lib.completion_record.dfh_group()`
 # @used-by :func:`Df.Harness.lib.journal_records._match_orphan_window()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_find_orphan_or_overwritten_steps()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_matching_group_response()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_effective_response()`
+# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_01_journal_core_norm_and_stop_gate_prepared_match_on_composite_envelope()`
+# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_02_completion_record_and_orphan_matching_preserve_raw_body_sha256()`
 # @used-by :mod:`agent_tools.completion`
 def dfh_norm_journal_response_text(text: str) -> str:
-	from agent_tools.metadata import strip_leading_metadata_header
-	return dfh_norm_journal_text(strip_leading_metadata_header(text or ''))
+	from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
+	from Df.Harness.lib.artifact_envelope_ops import dfh_comparable_journal_body
+	return dfh_norm_journal_text(dfh_comparable_journal_body(text, header_extractor=HeaderRenderer.extract_leading))
 # @used-by :func:`Df.Harness.lib.completion_record._group_payload_matches()`
 # @used-by :func:`Df.Harness.lib.completion_record._resolve_existing_group_payload()`
 # @used-by :func:`Df.Harness.lib.completion_record.dfh_group()`
+# @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_evaluate_prepared_match()`
 # @used-by :func:`Df.Harness.lib.journal_records._match_orphan_window()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_find_orphan_or_overwritten_steps()`
 # @used-by :func:`dfh_norm_journal_response_text()`
+# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_02_completion_record_and_orphan_matching_preserve_raw_body_sha256()`
 # @used-by :mod:`agent_tools.completion`
 def dfh_norm_journal_text(text: str) -> str:
 	return dfh_strip_local_file_scheme((text or '').replace('\r\n', '\n'))

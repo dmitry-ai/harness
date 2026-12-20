@@ -124,6 +124,21 @@ def _step_fence(stripped: str, fence: tuple[str, int] | None) -> tuple[tuple[str
 		opened = (m.group(1)[0], len(m.group(1))) if None is not m and ('~' == m.group(1)[0] or '`' not in m.group(2)) else None
 		r = (opened, None is not opened)
 	return r
+# 2026-12-20 "Wire composite deliverable envelope parity across delivery reconcilers": https://github.com/dmitry-ai/harness/issues/789
+# @used-by :func:`Df.Harness.lib.completion_record.dfh_matches_recorded_response()`
+# @used-by :func:`Df.Harness.lib.completion_record.dfh_record()`
+# @used-by :func:`Df.Harness.lib.journal_core.dfh_norm_journal_response_text()`
+def dfh_comparable_journal_body(text: str, *, header_extractor: Any=None) -> str:
+	raw = text or ''
+	if None is header_extractor:
+		hdr, body = (None, raw)
+	else:
+		try:
+			hdr, body = header_extractor(raw)
+		except Exception:
+			hdr, body = (None, raw)
+	hdr_arts = hdr.get('Artifacts') if isinstance(hdr, dict) else None
+	return dfh_extract_comparable_chat_body(body, header_artifacts=hdr_arts)
 # @used-by :func:`_close_or_open_block()`
 def dfh_decode_begin_marker(raw_json: str) -> dict[str, Any] | None:
 	r: dict[str, Any] | None = None
@@ -141,6 +156,8 @@ def dfh_encode_begin_marker(meta: dict[str, Any]) -> str:
 # @used-by :meth:`Df.Harness.Artifact.DeliverableEnvelopeCodec.DeliverableEnvelopeCodec.parse_descriptors()`
 def dfh_extract_artifact_blocks(text: str) -> list[dict[str, Any]]:
 	return [b['meta'] for b in _scan_envelope_blocks(text)]
+# @used-by :func:`dfh_comparable_journal_body()`
+# @used-by :func:`dfh_response_bodies_match()`
 # @used-by :meth:`Df.Harness.Artifact.DeliverableEnvelopeCodec.DeliverableEnvelopeCodec.extract_comparable_chat_body()`
 # @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
 # @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_05_fenced_markers_and_prose_marker_mentions_preserve_roundtrip()`
@@ -170,11 +187,27 @@ def dfh_format_artifact_header_entry(item: dict[str, Any]) -> dict[str, Any]:
 			rewrites.append(entry)
 	pairs = (('ID', str(item.get('artifact_id') or item.get('id') or item.get('ID') or '').strip() or None), ('Title', str(item.get('title') or item.get('Title') or '').strip() or None), ('Anchor', str(item.get('anchor') or item.get('Anchor') or '').strip() or None), ('SHA-256', str(item.get('sha256') or item.get('SHA-256') or '').strip() or None), ('Source URI', str(item.get('source_uri') or item.get('Source URI') or '').strip() or None), ('Rewritten URIs', rewrites or None), ('Backfilled', True if item.get('backfilled') or item.get('Backfilled') else None))
 	return {k: v for k, v in pairs if None is not v}
+# @used-by :func:`dfh_response_bodies_match()`
 # @used-by :meth:`Df.Harness.Artifact.DeliverableEnvelopeCodec.DeliverableEnvelopeCodec.has_envelope()`
 # @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
 # @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_05_fenced_markers_and_prose_marker_mentions_preserve_roundtrip()`
 def dfh_has_artifact_envelope(text: str) -> bool:
 	return bool(_scan_envelope_blocks(text))
+# 2026-12-20 "Wire composite deliverable envelope parity across delivery reconcilers": https://github.com/dmitry-ai/harness/issues/789
+# @used-by :func:`Df.Harness.lib.completion_record._group_payload_matches()`
+# @used-by :func:`Df.Harness.lib.completion_record._resolve_existing_group_payload()`
+# @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_evaluate_prepared_match()`
+def dfh_response_bodies_match(disk_text: str, incoming_text: str, *, header_extractor: Any=None, norm_fn: Any=None) -> bool:
+	ext = header_extractor if None is not header_extractor else (lambda s: (None, s))
+	norm = norm_fn if None is not norm_fn else (lambda s: s)
+	hdr_d, body_d = ext(disk_text or '')
+	_, body_i = ext(incoming_text or '')
+	if dfh_has_artifact_envelope(body_i):
+		r = norm(body_d) == norm(body_i)
+	else:
+		hdr_arts = hdr_d.get('Artifacts') if isinstance(hdr_d, dict) else None
+		r = norm(dfh_extract_comparable_chat_body(body_d, header_artifacts=hdr_arts)) == norm(body_i)
+	return r
 # @used-by :func:`_replace_outside_code()`
 # @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__rewrite_internal_anchors()`
 # @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__rewrite_line_segments()`
