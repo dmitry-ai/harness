@@ -13,6 +13,7 @@ class FileUriCodec:
 	# @used-by :func:`Df.Harness.lib.markdown.dfh_decode_file_uri()`
 	# @used-by :func:`Df.Harness.lib.research.dfh_readable_reference()`
 	# @used-by :func:`Df.Harness.lib.trace_common.dfh_local_uri_to_path()`
+	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__norm_match_path()`
 	# @used-by :meth:`Df.Harness.Codec.PathUriCodec.PathUriCodec.local_uri_to_path()`
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.__resolve_local_path_text()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.uri_to_local_path()`

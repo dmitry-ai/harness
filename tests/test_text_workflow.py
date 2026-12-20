@@ -99,6 +99,8 @@ class TextWorkspaceCase(TemporaryCase):
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__slice_heading_match()`
 	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.__split_paragraph_sentences()`
 	# @used-by :meth:`Df.Harness.Arch.MarkdownArchProposalSpecification.MarkdownArchProposalSpecification.__has_affirmative_match()`
+	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__rewrite_plain_segment()`
+	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__shift_heading_line()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_segment()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.mask_inline_code()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.unwrap_watchdog()`

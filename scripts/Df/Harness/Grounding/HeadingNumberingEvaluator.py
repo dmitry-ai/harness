@@ -10,6 +10,9 @@ class HeadingNumberingEvaluator:
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__heading_numbering_messages()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_heading_numbering()`
 	# @used-by :meth:`HeadingNumberingEvaluator.check_runner()`
+	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_01_arabic_topology_shifts_headings_and_rewrites_root_and_sub_anchors()`
+	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_02_roman_part_and_zero_heading_topologies_preserve_numbering()`
+	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_07_multiline_yaml_frontmatter_and_commonmark_backtick_spans()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_06_evaluator_strips_metadata_and_persists_runner_check()`
 	def __init__(self, response: str | None) -> None:
 		self.__response = response or ''
@@ -25,6 +28,9 @@ class HeadingNumberingEvaluator:
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__heading_numbering_messages()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_heading_numbering()`
 	# @used-by :meth:`HeadingNumberingEvaluator.check_runner()`
+	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_01_arabic_topology_shifts_headings_and_rewrites_root_and_sub_anchors()`
+	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_02_roman_part_and_zero_heading_topologies_preserve_numbering()`
+	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_07_multiline_yaml_frontmatter_and_commonmark_backtick_spans()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_06_evaluator_strips_metadata_and_persists_runner_check()`
 	def evaluate(self) -> dict[str, Any]:
 		body = HeaderRenderer.strip_leading(self.__response)

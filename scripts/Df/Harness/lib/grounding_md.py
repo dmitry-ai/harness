@@ -242,6 +242,9 @@ def dfh_markdown_table_issues(text: str) -> list[str]:
 # @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__strip_lines()`
 # @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.has_solution_or_plan_body()`
 # @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.normalize_markdown_prose()`
+# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__rewrite_chat_links()`
+# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__rewrite_internal_anchors()`
+# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__shift_artifact_body()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__strip_fenced()`
 # @used-by :meth:`Df.Harness.Grounding.CandidateAdmissibilitySpecification.CandidateAdmissibilitySpecification.__extract_prohibitions()`
 # @used-by :meth:`Df.Harness.Grounding.CandidateAdmissibilitySpecification.CandidateAdmissibilitySpecification.evaluate_aux_sections()`

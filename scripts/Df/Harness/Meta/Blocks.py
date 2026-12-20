@@ -184,6 +184,14 @@ class Blocks:
 		elif effort:
 			r['Effort'] = effort
 		return r
+	# 2026-12-20 "Implement composite deliverable envelope codec and journal artifact header metadata": https://github.com/dmitry-ai/harness/issues/788
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
+	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
+	@staticmethod
+	def build_artifacts(turn: dict[str, Any] | None, *, artifacts: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None=None) -> list[dict[str, Any]] | None:
+		from Df.Harness.lib.artifact_envelope_ops import dfh_format_artifact_header_entry
+		raw = artifacts if None is not artifacts else (turn.get('embedded_artifacts') if isinstance(turn, dict) else None)
+		return [e for item in (raw or ()) if isinstance(item, dict) and (e := dfh_format_artifact_header_entry(item))] or None
 	# @used-by :func:`agent_tools.meta.blocks._build_clarifications_block()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_blocks_clarifications_builders_problem_codex_and_turn_state()`

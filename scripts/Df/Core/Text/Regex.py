@@ -119,6 +119,7 @@ class Regex(O):
 	# @used-by :func:`Df.Core.lib.text.is_.guid.df_is_guid()`
 	# @used-by :func:`Df.Core.lib.text.regex.df_preg_match()`
 	# @used-by :func:`Df.Harness.lib.ag_inputs._extract_event_direct_uuids()`
+	# @used-by :func:`Df.Harness.lib.artifact_envelope_ops._step_fence()`
 	# @used-by :func:`Df.Harness.lib.clarifications_ops._parse_answers()`
 	# @used-by :func:`Df.Harness.lib.clarifications_ops._parse_output_envelope()`
 	# @used-by :func:`Df.Harness.lib.completion_links._validate_single_href()`
@@ -194,6 +195,9 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_solution_or_plan_heading()`
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__extract_m_sections()`
 	# @used-by :meth:`Df.Harness.Arch.VerdictDecoder.VerdictDecoder.strip_fence_if_present()`
+	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__base_heading_level()`
+	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__extract_frontmatter()`
+	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__shift_artifact_body()`
 	# @used-by :meth:`Df.Harness.Codec.PathUriCodec.PathUriCodec.normalize_host_path()`
 	# @used-by :meth:`Df.Harness.Experiment.CallChainParser.CallChainParser.__tokenize()`
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__matched_tools()`
