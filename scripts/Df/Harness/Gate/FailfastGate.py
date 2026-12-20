@@ -230,12 +230,13 @@ class FailfastGate:
 		r = False
 		if None is not raw and str(raw).strip():
 			cand = Path(str(raw).strip())
-			resolved = cand.resolve() if cand.is_absolute() else ((base_cwd / cand).resolve() if None is not base_cwd else cand.resolve())
-			for anc in (resolved, *resolved.parents):
-				git_entry = anc / '.git'
-				if git_entry.exists():
-					r = git_entry.is_file()
-					break
+			resolved = cand.resolve() if cand.is_absolute() else ((base_cwd / cand).resolve() if None is not base_cwd else None)
+			if None is not resolved:
+				for anc in (resolved, *resolved.parents):
+					git_entry = anc / '.git'
+					if git_entry.exists():
+						r = git_entry.is_file()
+						break
 		return r
 	# @used-by :func:`agent_tools.failfast_gate.missing_failfast_flag()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__collect_failfast_warnings()`

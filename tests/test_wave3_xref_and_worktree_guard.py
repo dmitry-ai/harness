@@ -184,6 +184,12 @@ class Wave3XrefAndWorktreeGuardTests(unittest.TestCase):
 					self.assertIsNone(FailfastGate().evaluate('run_command', {'CommandLine': 'python -m pytest tests -x --timeout=60', 'WaitMsBeforeAsync': 10000}, cwd=main_repo)[0])
 					self.assertIsNone(FailfastGate().evaluate('run_command', {'CommandLine': f'python "{h_py}" run-tests "{wt_t}" --force-full-suite', 'WaitMsBeforeAsync': 10000}, cwd=wt_repo)[0])
 					self.assertIsNone(FailfastGate().evaluate('run_command', {'CommandLine': 'HARNESS_LAND_VERIFIER=1 python -m pytest tests -x --timeout=60', 'WaitMsBeforeAsync': 10000}, cwd=wt_repo)[0])
+					old_cwd = os.getcwd()
+					os.chdir(wt_repo)
+					try:
+						self.assertIsNone(FailfastGate().evaluate('run_command', {'CommandLine': 'php vendor/bin/phpunit tests', 'WaitMsBeforeAsync': 500})[0])
+					finally:
+						os.chdir(old_cwd)
 					dec = RulesServerGate({'cwd': str(wt_repo), 'toolCall': {'name': 'run_command', 'args': {'CommandLine': 'python -m pytest tests -x --timeout=60', 'WaitMsBeforeAsync': 10000}}}).run()
 					self.assertEqual('deny', dec['decision'])
 					dec_land = RulesServerGate({'cwd': str(main_repo), 'toolCall': {'name': 'run_command', 'args': {'CommandLine': f'python "{h_py}" worktree-land "{wt_repo}" --push --tag', 'WaitMsBeforeAsync': 10000}}}).run()
