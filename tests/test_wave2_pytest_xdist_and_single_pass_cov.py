@@ -98,5 +98,18 @@ class Wave2PytestXdistAndSinglePassCovTests(unittest.TestCase):
 			self.assertIsNotNone(err2)
 			self.assertEqual('diff_coverage', err2['stage'])
 			self.assertEqual(1, runs2)
+	# @used-by :mod:`unittest`
+	def test_04_process_tree_posix_recursive_child_pids_and_error_guards(self) -> None:
+		from types import SimpleNamespace
+		from Df.Harness.TestRunner import ProcessTree as pt_mod
+		from Df.Harness.TestRunner.ProcessTree import ProcessTree
+		killed: list[int] = []
+		tree_map = {'100': '200\n201\n', '200': '300\n', '201': '', '300': ''}
+		proc = SimpleNamespace(pid=100, poll=lambda: None)
+		with patch.object(pt_mod, 'df_is_windows', return_value=False), patch.object(pt_mod.subprocess, 'run', side_effect=lambda cmd, **_kw: SimpleNamespace(returncode=0, stdout=tree_map.get(cmd[-1], ''))), patch.object(pt_mod.os, 'kill', side_effect=lambda p, _s: killed.append(p)), patch.object(pt_mod.signal, 'SIGKILL', 9, create=True):
+			ProcessTree(proc).kill_children()
+		self.assertEqual([201, 300, 200], killed)
+		with patch.object(pt_mod, 'df_is_windows', return_value=False), patch.object(pt_mod.subprocess, 'run', side_effect=FileNotFoundError('pgrep')):
+			ProcessTree(proc).kill_children()
 if '__main__' == __name__:
 	unittest.main()

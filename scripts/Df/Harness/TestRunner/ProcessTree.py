@@ -20,6 +20,7 @@ class ProcessTree:
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__terminate_active()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__poll_until_exit()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
+	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_04_process_tree_posix_recursive_child_pids_and_error_guards()`
 	def __init__(self, proc: subprocess.Popen, *, wait_timeout: float=5.0) -> None:
 		self.__proc = proc
 		self.__wait_timeout = wait_timeout
@@ -57,6 +58,7 @@ class ProcessTree:
 			ProcessTree.__finish_kill(self.__proc, self.__wait_timeout)
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__advance_failfast()`
+	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_04_process_tree_posix_recursive_child_pids_and_error_guards()`
 	def kill_children(self) -> int:
 		r = 0
 		if None is self.__proc.poll():
