@@ -1,4 +1,5 @@
 # 2026-11-24 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -51,13 +52,16 @@ def _write_fake_ag_backend(tmp: Path, root: Path, cid: str) -> Path:
 	(backend / 'conversations').mkdir(parents=True, exist_ok=True)
 	logs = backend / 'brain' / cid / '.system_generated/logs'
 	logs.mkdir(parents=True, exist_ok=True)
-	with sqlite3.connect(backend / 'conversation_summaries.db') as conn:
+	# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
+	with closing(sqlite3.connect(backend / 'conversation_summaries.db')) as conn:
 		conn.execute('CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, parent_conversation_id TEXT, agent_name TEXT, status TEXT, not_fully_idle INTEGER, killed INTEGER, last_user_input_step_index INTEGER, workspace_uris TEXT, project_id TEXT)')
 		conn.execute('INSERT INTO conversation_summaries VALUES (?,?,?,?,?,?,?,?,?)', (cid, '', 'primary', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, 0, json.dumps([root.as_uri()]), ''))
-	with sqlite3.connect(backend / 'conversations' / f'{cid}.db') as conn:
+		conn.commit()
+	with closing(sqlite3.connect(backend / 'conversations' / f'{cid}.db')) as conn:
 		conn.execute('CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, step_format INTEGER, step_payload BLOB)')
 		conn.execute('INSERT INTO steps VALUES (0, 14, 5, 0, ?)', (b'',))
 		conn.execute('INSERT INTO steps VALUES (1, 15, 3, 0, ?)', (b'',))
+		conn.commit()
 	rows = [
 		{'step_index': 0, 'type': 'USER_INPUT', 'content': '<USER_REQUEST>\nCheck status\n</USER_REQUEST>', 'created_at': '2026-11-24T05:00:00Z'},
 		{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': 'echo ok'}}], 'created_at': '2026-11-24T05:00:01Z'},
