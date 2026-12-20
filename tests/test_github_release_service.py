@@ -306,12 +306,15 @@ class GitHubReleaseServiceTests(unittest.TestCase):
 			self.assertFalse(hasattr(ExternalWriteGate, 'EXTERNAL_WRITE_INTENT_RE'))
 			raw_paths = json.loads((WT_ROOT / 'paths.json').read_text(encoding='utf-8'))
 			self.assertIn('dmitry-ai', Registry(WT_ROOT / 'paths.json', raw_paths).owned_github_owners)
+			# 2026-12-20 "Add df-windows to owned_github_owners in paths.json": https://github.com/dmitry-ai/harness/issues/786
+			self.assertIn('df-windows', Registry(WT_ROOT / 'paths.json', raw_paths).owned_github_owners)
 			self.assertIn('national-glass-partitions', Registry(WT_ROOT / 'paths.json', raw_paths).owned_github_owners)
 			core_repo = up / 'core_repo'
 			_init_repo(core_repo, up / 'core.git', 'national-glass-partitions/core', '0.1.7', push_tag=True)
 			tfile = up / '\ua616/data/turns/t1.json'
 			tfile.write_text(json.dumps({'status': 'open', 'requests': [{'text': '\u041a\u0430\u043a \u0443\u0431\u0440\u0430\u0442\u044c PowerShell 5.1?'}]}), encoding='utf-8')
 			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py create --repo dmitry-ai/harness --project-root "{up.as_posix()}"'}))
+			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py create --repo df-windows/tools --project-root "{up.as_posix()}"'}))
 			self.assertIsNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py edit --repo national-glass-partitions/core 1 --project-root "{up.as_posix()}"'}))
 			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py create --repo someone-else/repo --project-root "{up.as_posix()}"'}))
 			self.assertIsNotNone(gate.check('run_command', {'CommandLine': f'python df_github_issue.py create --project-root "{up.as_posix()}"'}))
