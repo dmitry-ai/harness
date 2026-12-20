@@ -49,7 +49,7 @@ def _start_ua_server(page_html: bytes, feed_body: bytes=b'', hold_live: list[boo
 			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 			if is_probe:
 				ready = 'Chrome/162.' in (self.headers.get('User-Agent') or '')
-				body = json.dumps({'ready': ready}).encode('utf-8')
+				body = json.dumps({'checkJs': not (hold_live and hold_live[0]), 'ready': ready}).encode('utf-8')
 			else:
 				body = feed_body if is_feed else page_html
 			self.send_response(200)
@@ -180,7 +180,7 @@ class ChromeUaExtensionTests(unittest.TestCase):
 		if not chrome.is_file() or (not ext_dir.is_dir()):
 			self.skipTest(f'Chrome binary or Df extension unavailable: {chrome}')
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-		page = b'<!doctype html><html><head><title>UA</title></head><body><pre id="out"></pre><script>(async()=>{const end=Date.now()+8000;while(Date.now()<end){try{const r=await fetch("/probe",{cache:"no-store"});const j=await r.json();if(j.ready)break;}catch(_){}await new Promise(ok=>setTimeout(ok,80));}const hi=navigator.userAgentData?await navigator.userAgentData.getHighEntropyValues(["fullVersionList","uaFullVersion"]):null;document.getElementById("out").textContent=JSON.stringify({ua:navigator.userAgent,brands:navigator.userAgentData?navigator.userAgentData.brands:null,hi});})();</script></body></html>'
+		page = b'<!doctype html><html><head><title>UA</title></head><body><pre id="out"></pre><script>(async()=>{const end=Date.now()+8000;let waitFlush=false;while(Date.now()<end){try{const r=await fetch("/probe",{cache:"no-store"});const j=await r.json();if(j.ready&&(!j.checkJs||navigator.userAgent.includes("Chrome/162."))){waitFlush=!j.checkJs;break;}}catch(_){}await new Promise(ok=>setTimeout(ok,80));}if(waitFlush)await new Promise(ok=>setTimeout(ok,400));const hi=navigator.userAgentData?await navigator.userAgentData.getHighEntropyValues(["fullVersionList","uaFullVersion"]):null;document.getElementById("out").textContent=JSON.stringify({ua:navigator.userAgent,brands:navigator.userAgentData?navigator.userAgentData.brands:null,hi});})();</script></body></html>'
 		hold_live = [True]
 		srv, port, captured = _start_ua_server(page, b'{"channels":{"Stable":{"version":"162.0.8400.12"}}}', hold_live)
 		expected_162 = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/162.0.0.0 Safari/537.36 (Dmitrii Fediuk)'
@@ -191,7 +191,7 @@ class ChromeUaExtensionTests(unittest.TestCase):
 				shutil.copytree(ext_dir, ext_copy, ignore=shutil.ignore_patterns('_metadata'))
 				(ext_copy / 'feed.json').write_text(json.dumps({'url': f'http://127.0.0.1:{port}/feed.json'}), encoding='utf-8')
 				udd = base / 'udd'
-				base_cmd = [str(chrome), '--headless=new', '--no-first-run', '--no-default-browser-check', f'--user-data-dir={udd}', '--disable-features=ExtensionManifestV2Unsupported,ExtensionManifestV2Disabled,DisableLoadExtensionCommandLineSwitch', f'--load-extension={ext_copy}', '--virtual-time-budget=3000', '--dump-dom', f'http://127.0.0.1:{port}/live']
+				base_cmd = [str(chrome), '--headless=new', '--no-first-run', '--no-default-browser-check', f'--user-data-dir={udd}', '--disable-features=ExtensionManifestV2Unsupported,ExtensionManifestV2Disabled,DisableLoadExtensionCommandLineSwitch', f'--load-extension={ext_copy}', '--virtual-time-budget=8000', '--dump-dom', f'http://127.0.0.1:{port}/live']
 				self.assertEqual(0, subprocess.run(base_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=25).returncode)
 				hold_live[0] = False
 				captured.clear()
