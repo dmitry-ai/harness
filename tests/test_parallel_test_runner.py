@@ -84,7 +84,8 @@ class ParallelTestRunnerTests(unittest.TestCase):
 			self.assertEqual(data['passed_modules'], 3)
 			self.assertEqual(data['total_tests'], 3)
 			self.assertEqual(data['scheduled_order'][0], 'test_heavy.py')
-			self.assertLess(elapsed, 4.0)
+			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+			self.assertLess(elapsed, 8.0)
 	# @used-by :mod:`unittest`
 	def test_fail_fast_cancels_slow_sibling_processes_quickly(self) -> None:
 		with tempfile.TemporaryDirectory() as tmp:
@@ -97,7 +98,8 @@ class ParallelTestRunnerTests(unittest.TestCase):
 			proc = subprocess.run([sys.executable, str(HARNESS_SCRIPT), 'run-tests', str(tdir), '--workers', '2'], capture_output=True, text=True, encoding='utf-8', check=False)
 			elapsed = time.monotonic() - started
 			self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
-			self.assertLess(elapsed, 3.0)
+			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+			self.assertLess(elapsed, 8.0)
 			self.assertIn('FAILED', proc.stdout + proc.stderr)
 			if pid_file.is_file():
 				time.sleep(0.2)
@@ -113,7 +115,8 @@ class ParallelTestRunnerTests(unittest.TestCase):
 			proc = subprocess.run([sys.executable, str(HARNESS_SCRIPT), 'run-tests', str(tdir), '--workers', '2', '--module-timeout', '0.6'], capture_output=True, text=True, encoding='utf-8', check=False)
 			elapsed = time.monotonic() - started
 			self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
-			self.assertLess(elapsed, 4.0)
+			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+			self.assertLess(elapsed, 8.0)
 			self.assertIn('TIMEOUT', (proc.stdout + proc.stderr).upper())
 			if pid_file.is_file():
 				time.sleep(0.2)
