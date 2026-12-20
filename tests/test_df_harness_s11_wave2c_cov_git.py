@@ -104,8 +104,10 @@ class DfHarnessS11Wave2CCovGitTests(unittest.TestCase):
 				holders = WorktreeLockFinder(root).find()
 			self.assertEqual(999999, holders[0]['pid'])
 			ok_proc = lambda *a, **k: SimpleNamespace(returncode=0, stdout='', stderr='')
-			with patch('agent_tools.python_integrity.verify_worktree_python_changes', return_value=[]), patch('agent_tools.xref_gate.verify_worktree_xref_changes', return_value=[]), patch('agent_tools.tdd.diff_executability.resolve_land_test_plan', return_value={'blocked_error': None, 'should_run_tests': True}), patch('agent_tools.tdd.diff_coverage.verify_worktree_diff_coverage', return_value={'valid': False, 'uncovered': ['x.py:f']}):
-				err, _, _, _ = WorktreeRebaseVerifier(root, root, 'b', 'main', run_tests=True, workers=1, git_exec_fn=ok_proc, polyglot_test_fn=lambda *a, **k: (True, {'ok': True})).verify()
+			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+			(root / 'tests').mkdir(exist_ok=True)
+			with patch('agent_tools.python_integrity.verify_worktree_python_changes', return_value=[]), patch('agent_tools.xref_gate.verify_worktree_xref_changes', return_value=[]), patch('agent_tools.tdd.diff_executability.resolve_land_test_plan', return_value={'blocked_error': None, 'should_run_tests': True}), patch('agent_tools.parallel_runner.run_parallel_tests', return_value={'ok': True, 'valid': True, 'total_tests': 1}), patch('Df.Harness.Tdd.DiffCoverage.DiffCoverage.find_added_production_functions', return_value={'x.py': [{'name': 'f', 'lineno': 1}]}), patch('Df.Harness.Tdd.DiffCoverage.DiffCoverage.evaluate_collected', return_value={'valid': False, 'uncovered': ['x.py:f']}):
+				err, _, _, _ = WorktreeRebaseVerifier(root, root, 'b', 'main', run_tests=True, workers=1, git_exec_fn=ok_proc, polyglot_test_fn=lambda *a, **k: (False, None)).verify()
 			self.assertEqual('diff_coverage', err['stage'])
 			res_dir = root / 'res'
 			(res_dir / 'sub').mkdir(parents=True)
