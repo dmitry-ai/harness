@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
+from Df.Harness.Platform.OpenCode.TurnArtifactAdapter import TurnArtifactAdapter
 from Df.Harness.lib.issue import dfh_is_df_issue_command_text
 from Df.Harness.lib.oc_db import dfh_ms_to_iso, dfh_oc_append_exit_code, dfh_oc_child_sessions, dfh_oc_extract_subagent_session_ids, dfh_oc_format_model, dfh_oc_part_output_text, dfh_oc_paths, dfh_oc_request_scope, dfh_oc_session_messages_and_parts
 from Df.Harness.lib.request_binding import dfh_completion_project_id
@@ -338,7 +339,8 @@ class TurnScanner:
 		for t_idx, (turn, acc) in enumerate(self.__turn_entries):
 			turn['turn_index'] = t_idx + 1
 			self.__finalize_turn(t_idx, turn, acc)
-		out: dict[str, Any] = {'active_turn_id': self.__current_turn['turn_id'] if self.__current_turn and (None is self.__current_turn['completion_step']) else None, 'binding_diagnostic': {'active': self.__scope_active, 'binding': self.__scope_binding, 'expected_job_id': self.__expected_job_id, 'expected_root': str(self.__root_p)}, 'conversation_id': self.__conversation_id, 'has_subagent_threads': bool(self.__completed_turn_sub_ids or self.__db_children), 'native_backend': str(self.__paths['data_dir']), 'platform': 'opencode', 'primary': not self.__child, 'source_file': str(self.__db_path), 'turns': [turn for turn, _ in self.__turn_entries]}
+		# 2026-12-20 "Implement platform turn artifact replay adapters across Antigravity Codex and OpenCode": https://github.com/dmitry-ai/harness/issues/790
+		out: dict[str, Any] = {'active_turn_id': self.__current_turn['turn_id'] if self.__current_turn and (None is self.__current_turn['completion_step']) else None, 'binding_diagnostic': {'active': self.__scope_active, 'binding': self.__scope_binding, 'expected_job_id': self.__expected_job_id, 'expected_root': str(self.__root_p)}, 'conversation_id': self.__conversation_id, 'has_subagent_threads': bool(self.__completed_turn_sub_ids or self.__db_children), 'native_backend': str(self.__paths['data_dir']), 'platform': 'opencode', 'primary': not self.__child, 'source_file': str(self.__db_path), 'turns': TurnArtifactAdapter.attach_turns([turn for turn, _ in self.__turn_entries], self.__messages, self.__parts_by_msg, conversation_id=self.__conversation_id, session_dir=self.__session.get('directory') or self.__root_p)}
 		if self.__paths.get('instance'):
 			out['instance'] = self.__paths['instance']
 		return out

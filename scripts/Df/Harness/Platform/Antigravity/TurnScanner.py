@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Codec.PathUriCodec import PathUriCodec
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
+from Df.Harness.Platform.Antigravity.TurnArtifactAdapter import TurnArtifactAdapter
 from Df.Harness.lib.ag_inputs import dfh_antigravity_paths, dfh_conversation_db_path, dfh_extract_subagent_uuids, dfh_native_inputs, dfh_request_scope, dfh_transcript_path, dfh_workspace_context
 from Df.Harness.lib.ag_wire import dfh_configuration
 from Df.Harness.lib.clarifications_ops import dfh_build_segment_metadata, dfh_merge_segment_metadata
@@ -98,7 +99,8 @@ class TurnScanner:
 			grouped.append(self.__merge_pending(pending))
 		for idx, item in enumerate(grouped, 1):
 			item['turn_index'] = idx
-		return grouped
+		# 2026-12-20 "Implement platform turn artifact replay adapters across Antigravity Codex and OpenCode": https://github.com/dmitry-ai/harness/issues/790
+		return TurnArtifactAdapter.attach_turns(grouped, self.__rows, brain_dir=self.__paths['brain_dir'], conversation_id=self.__conversation_id)
 	# @used-by :meth:`TurnScanner.__scan_segment_row()`
 	def __handle_system_message(self, c_str: str, step_idx, seg: dict) -> None:
 		from agent_tools.issue_first_bg import handle_antigravity_bg_task_message

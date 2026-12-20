@@ -6,6 +6,9 @@ from typing import Any
 import hashlib
 class TurnArtifactDescriptor:
 	# @used-by :func:`test_deliverable_reconciliation_parity._build_sample_composite()`
+	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
+	# @used-by :meth:`Df.Harness.Platform.Codex.TurnArtifactAdapter.TurnArtifactAdapter.extract_turn_artifacts()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
 	# @used-by :meth:`TurnArtifactDescriptor.from_dict()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_01_arabic_topology_shifts_headings_and_rewrites_root_and_sub_anchors()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_02_roman_part_and_zero_heading_topologies_preserve_numbering()`
@@ -61,6 +64,9 @@ class TurnArtifactDescriptor:
 			title=str(data.get('title') or '').strip(),
 			user_facing=bool(data.get('user_facing', True)),
 		)
+	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
+	# @used-by :meth:`Df.Harness.Platform.Codex.TurnArtifactAdapter.TurnArtifactAdapter.extract_turn_artifacts()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
 	def to_dict(self) -> dict[str, Any]:
 		return {

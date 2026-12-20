@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
+from Df.Harness.Platform.Codex.TurnArtifactAdapter import TurnArtifactAdapter
 from Df.Harness.lib.codex_trace import SUBAGENT_PARENT_CACHE, dfh_actual_user_input, dfh_codex_paths, dfh_codex_request_scope, dfh_codex_trace, dfh_extract_codex_spawn_output_uuids, dfh_extract_codex_target_subagents, dfh_state_db_files
 from Df.Harness.lib.request_binding import dfh_completion_project_id
 from Df.Harness.lib.trace_common import dfh_local_uri_to_path, dfh_open_readonly_sqlite, dfh_parse_tool_args
@@ -337,7 +338,8 @@ class TurnScanner:
 			turn['turn_index'] = t_idx + 1
 			self.__finalize_turn(t_idx, turn, acc)
 		# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
-		out: dict[str, Any] = {'platform': 'codex', 'conversation_id': self.__conversation_id, 'native_backend': str(self.__home or (self.__paths.get('sessions_dir') or '')), 'source_file': str(self.__path), 'primary': not self.__child, 'has_subagent_threads': bool(self.__completed_turn_sub_ids or self.__child_parent_map.get(self.__conversation_id)), 'turns': [turn for turn, _ in self.__turn_entries], 'active_turn_id': self.__current_turn['turn_id'] if self.__current_turn and (not self.__current_turn['completion_step']) else None, 'binding_diagnostic': {'active': self.__scope_active, 'binding': self.__scope_binding, 'expected_root': str(self.__root_p), 'expected_job_id': self.__expected_job_id}}
+		# 2026-12-20 "Implement platform turn artifact replay adapters across Antigravity Codex and OpenCode": https://github.com/dmitry-ai/harness/issues/790
+		out: dict[str, Any] = {'platform': 'codex', 'conversation_id': self.__conversation_id, 'native_backend': str(self.__home or (self.__paths.get('sessions_dir') or '')), 'source_file': str(self.__path), 'primary': not self.__child, 'has_subagent_threads': bool(self.__completed_turn_sub_ids or self.__child_parent_map.get(self.__conversation_id)), 'turns': TurnArtifactAdapter.attach_turns([turn for turn, _ in self.__turn_entries], self.__rows, conversation_id=self.__conversation_id), 'active_turn_id': self.__current_turn['turn_id'] if self.__current_turn and (not self.__current_turn['completion_step']) else None, 'binding_diagnostic': {'active': self.__scope_active, 'binding': self.__scope_binding, 'expected_root': str(self.__root_p), 'expected_job_id': self.__expected_job_id}}
 		if self.__paths.get('instance'):
 			out['instance'] = self.__paths['instance']
 		return out

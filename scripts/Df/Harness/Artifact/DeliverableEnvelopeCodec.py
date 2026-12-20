@@ -25,6 +25,7 @@ class DeliverableEnvelopeCodec:
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_07_multiline_yaml_frontmatter_and_commonmark_backtick_spans()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_08_unmatched_multi_backtick_run_follows_commonmark_6_1()`
 	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_06_reprepare_updates_embedded_artifact_and_matches_headerless_composite()`
+	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_04_codex_inline_dedup_and_opencode_step_bounded_replay()`
 	@classmethod
 	def build(cls, chat_body: str, artifacts: Sequence[TurnArtifactDescriptor | dict[str, Any]], *, backfilled: bool=False) -> dict[str, Any]:
 		from Df.Harness.Artifact.CompositeDeliverableBuilder import CompositeDeliverableBuilder
