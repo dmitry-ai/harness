@@ -366,6 +366,9 @@ def dfh_inspect_fallback_timeout_spike(store: Path, *, since_iso: str | None=Non
 # 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
 # @used-by :func:`dfh_canary_barrier_ctx()`
 # @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
+# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_14_canary_probe_succeeds_even_with_shim_dir_on_path()`
+# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_15_system_git_resolver_and_canary_probe_from_shim_cwd()`
+# @used-by :meth:`test_snapshot_canary_and_hook_crash_audit.SnapshotCanaryAndHookCrashAuditTests.test_live_worktree_passes_pre_tool_use_canary()`
 # @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_03_canary_probe_separates_wall_clock_and_uses_worker_barrier()`
 def dfh_is_parallel_worker_env() -> bool:
 	return '1' == os.environ.get('HARNESS_TEST_IN_WORKER')

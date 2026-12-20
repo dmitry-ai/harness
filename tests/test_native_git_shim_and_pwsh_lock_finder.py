@@ -212,8 +212,10 @@ class NativeGitShimAndPwshLockFinderTests(unittest.TestCase):
 	# @used-by pytest
 	def test_14_canary_probe_succeeds_even_with_shim_dir_on_path(self) -> None:
 		from Df.Harness.Runtime.CanaryProbe import CanaryProbe
+		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+		from Df.Harness.lib.snapshot_canary_ops import dfh_is_parallel_worker_env
 		with patch.dict(os.environ, {'PATH': str(SHIM_DIR) + os.pathsep + os.environ.get('PATH', ''), 'ANTIGRAVITY_AGENT': '1'}, clear=False):
-			ok, detail = CanaryProbe(WT_ROOT).run()
+			ok, detail = CanaryProbe(WT_ROOT, enforce_wall_clock=not dfh_is_parallel_worker_env()).run()
 		self.assertTrue(ok, detail)
 	# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
 	# @used-by :mod:`unittest`
@@ -221,7 +223,8 @@ class NativeGitShimAndPwshLockFinderTests(unittest.TestCase):
 	def test_15_system_git_resolver_and_canary_probe_from_shim_cwd(self) -> None:
 		from Df.Core.Git.SystemGitResolver import SystemGitResolver
 		from Df.Harness.Runtime.CanaryProbe import CanaryProbe
-		from Df.Harness.lib.snapshot_canary_ops import CANARY_PROBE, LARGE_CANARY_PROBE
+		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+		from Df.Harness.lib.snapshot_canary_ops import CANARY_PROBE, LARGE_CANARY_PROBE, dfh_is_parallel_worker_env
 		self.assertNotIn("os.environ['PATH']", CANARY_PROBE)
 		self.assertNotIn("os.environ['PATH']", LARGE_CANARY_PROBE)
 		old_cwd = os.getcwd()
@@ -233,7 +236,7 @@ class NativeGitShimAndPwshLockFinderTests(unittest.TestCase):
 				self.assertNotEqual(SHIM_DIR.resolve(), Path(str(resolved)).resolve().parent)
 				with patch.dict(os.environ, {'PATH': str(SHIM_DIR)}, clear=False):
 					self.assertEqual(str(Path(str(resolved)).resolve()), SystemGitResolver.resolve(candidates=[str(GIT_EXE), str(resolved)]))
-				ok, detail = CanaryProbe(WT_ROOT).run()
+				ok, detail = CanaryProbe(WT_ROOT, enforce_wall_clock=not dfh_is_parallel_worker_env()).run()
 		finally:
 			os.chdir(old_cwd)
 		self.assertTrue(ok, detail)

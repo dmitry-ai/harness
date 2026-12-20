@@ -131,8 +131,10 @@ class SnapshotCanaryAndHookCrashAuditTests(unittest.TestCase):
 			self.assertTrue(evaluate_hook_crash_check(root, native_err, turn_err, {'key': 'tk1'}, 'Completed task.')['verified'])
 	# @used-by :mod:`unittest`
 	def test_live_worktree_passes_pre_tool_use_canary(self) -> None:
-		from agent_tools.snapshot_canary import run_pre_tool_use_canary
-		ok, detail = run_pre_tool_use_canary(WT_ROOT)
+		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+		from Df.Harness.lib.snapshot_canary_ops import dfh_is_parallel_worker_env
+		from agent_tools.snapshot_canary import CANARY_MAX_SECONDS, run_pre_tool_use_canary
+		ok, detail = run_pre_tool_use_canary(WT_ROOT, max_seconds=0.0 if dfh_is_parallel_worker_env() else CANARY_MAX_SECONDS)
 		self.assertTrue(ok, detail)
 	# @used-by :mod:`unittest`
 	def test_promote_rejects_chatty_pre_tool_use_snapshot_and_keeps_current(self) -> None:
