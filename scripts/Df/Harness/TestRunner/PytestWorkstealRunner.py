@@ -114,8 +114,10 @@ class PytestWorkstealRunner:
 			m_sum = re.search(r'^=+ short test summary info =+\s*$', text[dur_e:], re.M)
 			tail = text[dur_e + m_sum.span()[0]:] if None is not m_sum else ''
 			head = text[:dur_s].rstrip()
+			m_fail = re.search(r'^=+ (?:FAILURES|ERRORS) =+\s*$', head, re.M)
 			keep = max(500, 4000 - len(tail) - 2)
-			r = (f'{head[-keep:]}\n{tail}' if tail else head)[-4000:]
+			body = head[m_fail.span()[0]:][:keep] if None is not m_fail else head[-keep:]
+			r = (f'{body}\n{tail}' if tail else body)[:4000]
 		else:
 			r = text[-4000:]
 		return r

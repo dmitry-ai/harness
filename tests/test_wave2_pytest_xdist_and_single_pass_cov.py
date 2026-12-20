@@ -129,7 +129,7 @@ class Wave2PytestXdistAndSinglePassCovTests(unittest.TestCase):
 			self.assertIn('tests', cmd_full)
 			cmd_sub = PytestWorkstealRunner._PytestWorkstealRunner__build_pytest_cmd(mods[:2], workers=2, failfast=True, tests_dir=tdir, run_cwd=root)
 			self.assertTrue(all((arg.startswith('tests/') for arg in cmd_sub[-2:])))
-			fake_out = '=== FAILURES ===\nAssertionError: boom_marker\n=== slowest durations ===\n' + ('0.01s call tests/test_x.py::T::test_a\n' * 300) + '=== short test summary info ===\nFAILED tests/test_x.py::T::test_a\n'
+			fake_out = '=== FAILURES ===\nAssertionError: boom_marker\n' + ('x' * 5000) + '\nworker gw2 crashed\n=== slowest durations ===\n' + ('0.01s call tests/test_x.py::T::test_a\n' * 300) + '=== short test summary info ===\nFAILED tests/test_x.py::T::test_a\n'
 			clipped = PytestWorkstealRunner._PytestWorkstealRunner__extract_failure_output(fake_out)
 			self.assertIn('AssertionError: boom_marker', clipped)
 			self.assertIn('FAILED tests/test_x.py::T::test_a', clipped)
