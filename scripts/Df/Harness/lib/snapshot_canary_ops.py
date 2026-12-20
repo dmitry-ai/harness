@@ -365,6 +365,8 @@ def dfh_inspect_fallback_timeout_spike(store: Path, *, since_iso: str | None=Non
 	return {'new_timeout_count': count, 'since': since_iso, 'spike_detected': count >= threshold, 'threshold': threshold}
 # 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
 # @used-by :func:`dfh_canary_barrier_ctx()`
+# @used-by :meth:`test_hook_runner_e2e_budget.HookRunnerE2EBudgetTests.test_all_four_hooks_cold_start_budget_and_single_write_dispatch()`
+# @used-by :meth:`test_hook_runner_e2e_budget.HookRunnerE2EBudgetTests.test_cold_start_runner_stays_within_25_percent_of_hooks_json_timeout()`
 # @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
 # @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_14_canary_probe_succeeds_even_with_shim_dir_on_path()`
 # @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_15_system_git_resolver_and_canary_probe_from_shim_cwd()`

@@ -123,11 +123,14 @@ class HookRunnerE2EBudgetTests(unittest.TestCase):
 				('markdown_slop_scratch_md', 'check_markdown_slop.py', specs['check_rules_and_server_gate.py'], {'toolCall': {'name': 'write_file', 'args': {'Path': str(scratch_md), 'Content': 'Answer.  \n'}}}, {'decision': 'allow'}),
 				('stop_gate_empty', 'check_stop_gate.py', specs['check_stop_gate.py'], {}, {'decision': 'allow'}),
 			)
+			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+			from Df.Harness.lib.snapshot_canary_ops import dfh_is_parallel_worker_env
+			scale = 2.0 if dfh_is_parallel_worker_env() else 1.0
 			total_elapsed = 0.0
 			for label, script, spec, payload, exp_json in cases:
 				flags = _python_flags_for_command(spec['command'])
 				timeout_s = float(spec['timeout'])
-				budget_s = min(0.2 * timeout_s, 2.0)
+				budget_s = min(0.2 * timeout_s, 2.0) * scale
 				t0 = time.perf_counter()
 				proc = subprocess.run([sys.executable, *flags, str(runner), script], input=json.dumps(payload, ensure_ascii=False), text=True, encoding='utf-8', capture_output=True, env=env, timeout=timeout_s, check=False)
 				elapsed = time.perf_counter() - t0
@@ -135,11 +138,13 @@ class HookRunnerE2EBudgetTests(unittest.TestCase):
 				self.assertEqual(0, proc.returncode, f'{label}: stderr={proc.stderr}')
 				self.assertEqual(exp_json, json.loads(proc.stdout), f'{label}: {proc.stdout}')
 				self.assertLessEqual(elapsed, budget_s, f'{label}: cold start {elapsed:.3f}s exceeded budget {budget_s:.2f}s')
-			self.assertLessEqual(total_elapsed, 5.0, f'Cumulative cold start across 4 hooks ({total_elapsed:.3f}s) exceeded 5.00s')
+			self.assertLessEqual(total_elapsed, 5.0 * scale, f'Cumulative cold start across 4 hooks ({total_elapsed:.3f}s) exceeded {5.0 * scale:.2f}s')
 	# @used-by :mod:`unittest`
 	def test_cold_start_runner_stays_within_25_percent_of_hooks_json_timeout(self) -> None:
+		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+		from Df.Harness.lib.snapshot_canary_ops import dfh_is_parallel_worker_env
 		timeout_s = _configured_rules_gate_timeout()
-		budget_s = 0.25 * timeout_s
+		budget_s = 0.25 * timeout_s * (2.0 if dfh_is_parallel_worker_env() else 1.0)
 		self.assertGreater(timeout_s, 0.0)
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
