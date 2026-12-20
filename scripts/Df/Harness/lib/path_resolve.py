@@ -136,6 +136,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__init__()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__init__()`
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
 # @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__init__()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init__()`

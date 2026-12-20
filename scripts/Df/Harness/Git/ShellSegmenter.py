@@ -143,6 +143,8 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.parse_porcelain_z_entries()`
 	# @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.__parse_gh_create_args()`
 	# @used-by :meth:`Df.Harness.Issue.RepoTransferRunner.RepoTransferRunner.transfer()`
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__fallback_disk_artifacts()`
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__infer_brain_dir()`
 	# @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.parse_module_spec()`
 	# @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.parse_safe_rel_path()`
 	# @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.parse_theme_spec()`

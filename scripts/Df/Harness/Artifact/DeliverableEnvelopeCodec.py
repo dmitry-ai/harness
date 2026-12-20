@@ -18,6 +18,7 @@ class DeliverableEnvelopeCodec:
 		return out
 	# @used-by :func:`test_deliverable_reconciliation_parity._build_sample_composite()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.assemble_for_turn()`
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__process_step()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_01_arabic_topology_shifts_headings_and_rewrites_root_and_sub_anchors()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_02_roman_part_and_zero_heading_topologies_preserve_numbering()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`

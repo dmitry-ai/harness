@@ -96,6 +96,7 @@ class PlanDeliverableSpecification:
 		return '; '.join(cls.annotate_artifact_violations(composite_text, parts, embedded_artifacts))
 	# @used-by :func:`Df.Harness.lib.hook_stop_ops._build_emergency_response()`
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__init_composite()`
+	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_unprepared_response()`
 	# @used-by :meth:`PlanDeliverableSpecification.collect_check_payload()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_10_assemble_filters_private_dedups_active_inline_and_is_idempotent()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_11_diagnostic_attribution_chat_body_non_misattribution_multi_detail_and_ephemeral_bypasses()`
@@ -138,6 +139,7 @@ class PlanDeliverableSpecification:
 			payload.update({'embedded_artifacts': emb_arts, 'raw_chat_response': response})
 		return payload
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__plan_deliverable_messages()`
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__step_matches_all()`
 	# @used-by :meth:`PlanDeliverableSpecification.check_runner()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_02_plan_deliverable_spec_blocks_missing_artifact_and_empty_plan_turn()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_10_assemble_filters_private_dedups_active_inline_and_is_idempotent()`
@@ -154,6 +156,7 @@ class PlanDeliverableSpecification:
 			violations.append('PLAN-DELIVERABLE: /plan turn has neither an embedded user-facing plan artifact nor a structured inline plan')
 		return {'verified': not violations, 'violations': violations}
 	# @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 	# @used-by :meth:`PlanDeliverableSpecification.check_runner()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_11_diagnostic_attribution_chat_body_non_misattribution_multi_detail_and_ephemeral_bypasses()`
 	@classmethod

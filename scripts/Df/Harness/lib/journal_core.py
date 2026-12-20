@@ -102,6 +102,7 @@ def dfh_detect_journal_version(directory: Path) -> int:
 # @used-by :func:`Df.Harness.lib.journal_records._validate_answer_group_meta()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_recover_step()`
 # @used-by :func:`dfh_raw_state_dir()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__update_turn_state()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__create_new_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__load_existing_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__write_pending_step()`
@@ -199,7 +200,12 @@ def dfh_journal_bucket_name(step: int, bucket_size: int=JOURNAL_BUCKET_SIZE) -> 
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_record_step()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_step_errors()`
 # @used-by :func:`dfh_resolve_migrated_step_file()`
+# @used-by :func:`test_artifact_backfill_reconciler._seed_prepared_journal()`
 # @used-by :func:`test_turn_scanner_and_stop_gate_prose._setup_multi_request_scan()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__apply_backfill_writes()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__commit_locked()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_target_steps()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.step_paths()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__resolve_segment_completion()`
@@ -209,6 +215,7 @@ def dfh_journal_bucket_name(step: int, bucket_size: int=JOURNAL_BUCKET_SIZE) -> 
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.__load_latest_reply()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
+# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_06_multistep_backfill_preserves_canonical_first_step_response_file()`
 # @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_02_completion_record_and_orphan_matching_preserve_raw_body_sha256()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_journal_tail()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
@@ -376,10 +383,13 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_write_turn_reservations()`
 # @used-by :func:`Df.Harness.lib.shadow_clone.dfh_remap_shadow_state()`
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_stage_command_shadow_copies()`
+# @used-by :func:`test_artifact_backfill_reconciler._seed_prepared_journal()`
 # @used-by :func:`test_conflict_reservation_adopt._patch_reservation_steps()`
 # @used-by :func:`test_project_rename._assert_renamed_journal_and_state()`
 # @used-by :func:`test_project_rename._seed_project_artifacts()`
 # @used-by :func:`test_turn_scanner_and_stop_gate_prose._setup_multi_request_scan()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__commit_step()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__resolve_issue_group_file()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__prepare_stage()`
@@ -389,6 +399,7 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :meth:`test_agent_tools.JournalTests.test_process_crash_releases_lock_and_reservation_is_recoverable()`
 # @used-by :meth:`test_agent_tools.JournalTests.test_recovery_does_not_overwrite_conflict()`
 # @used-by :meth:`test_agent_tools.UpworkProjectTests.test_agent_data_dir_prefers_vai_directory()`
+# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_06_multistep_backfill_preserves_canonical_first_step_response_file()`
 # @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_stale_released_conflict_pruning_and_acknowledged_gap_rejection()`
 # @used-by :meth:`test_journal_idle_sync_and_liveness.JournalIdleSyncAndLivenessTests.test_live_running_parallel_reservation_not_orphaned_while_idle_stuck_is_orphaned()`
 # @used-by :meth:`test_journal_integrity.JournalIntegrityM4Tests.test_finalize_stage_blocks_step_gap_dangling_reservation_and_reconciliation_error()`
@@ -416,7 +427,12 @@ def dfh_state_dir(directory: Path) -> Path:
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_matching_group_response()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_publish_step()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_step_errors()`
+# @used-by :func:`test_artifact_backfill_reconciler._seed_prepared_journal()`
 # @used-by :func:`test_turn_scanner_and_stop_gate_prose._setup_multi_request_scan()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__apply_backfill_writes()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__commit_locked()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__step_matches_all()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__load_existing_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__sync_step()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__write_pending_step()`
@@ -426,6 +442,7 @@ def dfh_state_dir(directory: Path) -> Path:
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__find_reply_path()`
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.__load_latest_reply()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
+# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_06_multistep_backfill_preserves_canonical_first_step_response_file()`
 # @used-by :meth:`test_journal_metadata.JournalMetadataIntegrationTests.test_codex_prepare_reprepare_and_unprepared_recovery_prepend_metadata()`
 # @used-by :meth:`test_turn_completion.CompletionCase.saved()`
 def dfh_step_file(side_dir: Path, step: int, *, directory: Path | None=None) -> Path:

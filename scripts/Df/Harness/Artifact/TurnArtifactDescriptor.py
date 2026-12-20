@@ -7,10 +7,12 @@ import hashlib
 class TurnArtifactDescriptor:
 	# @used-by :func:`test_deliverable_reconciliation_parity._build_sample_composite()`
 	# @used-by :func:`test_plan_deliverable_pipeline._make_turn()`
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__fallback_disk_artifacts()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.TurnArtifactAdapter.TurnArtifactAdapter.extract_turn_artifacts()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
 	# @used-by :meth:`TurnArtifactDescriptor.from_dict()`
+	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_03_unprepared_journal_reconciler_packages_turn_artifacts_policy_and_cli_registry()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_01_arabic_topology_shifts_headings_and_rewrites_root_and_sub_anchors()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_02_roman_part_and_zero_heading_topologies_preserve_numbering()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
@@ -67,9 +69,11 @@ class TurnArtifactDescriptor:
 			user_facing=bool(data.get('user_facing', True)),
 		)
 	# @used-by :func:`test_plan_deliverable_pipeline._make_turn()`
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__fallback_disk_artifacts()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.TurnArtifactAdapter.TurnArtifactAdapter.extract_turn_artifacts()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
+	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_03_unprepared_journal_reconciler_packages_turn_artifacts_policy_and_cli_registry()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_10_assemble_filters_private_dedups_active_inline_and_is_idempotent()`
 	def to_dict(self) -> dict[str, Any]:

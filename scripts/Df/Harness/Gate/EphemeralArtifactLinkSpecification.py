@@ -28,7 +28,7 @@ class EphemeralArtifactLinkSpecification:
 		parts = [p for p in norm.split('/') if p and '.' != p]
 		name_low = parts[-1].lower() if parts else ''
 		return bool(parts) and name_low.endswith('.md') and name_low not in _IGNORED_NAMES and '.resolved' not in name_low and all((seg.lower() not in _IGNORED_SEGMENTS for seg in parts[:-1]))
-	# @used-by :meth:`EphemeralArtifactLinkSpecification.violations()`
+	# @used-by :meth:`EphemeralArtifactLinkSpecification.extract_ephemeral_uris()`
 	@classmethod
 	def __iter_unmasked_uris(cls, text: str) -> list[str]:
 		body = HeaderRenderer.strip_leading(text or '')
@@ -49,7 +49,21 @@ class EphemeralArtifactLinkSpecification:
 		runner.value['ephemeral_artifact_link_check'] = {'verified': not viols, 'violations': viols}
 		if viols:
 			runner._fail_gate('ephemeral_artifact_link', '; '.join(viols))
+	# 2026-12-20 "Implement transactional ArtifactBackfillReconciler and journal-backfill-artifacts CLI": https://github.com/dmitry-ai/harness/issues/792
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__fallback_disk_artifacts()`
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__infer_brain_dir()`
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__step_matches_all()`
 	# @used-by :meth:`EphemeralArtifactLinkSpecification.violations()`
+	@classmethod
+	def extract_ephemeral_uris(cls, content: str) -> list[str]:
+		r: list[str] = []
+		seen: set[str] = set()
+		for uri in cls.__iter_unmasked_uris(content):
+			if uri not in seen and cls.is_ephemeral_user_doc_uri(uri):
+				seen.add(uri)
+				r.append(uri)
+		return r
+	# @used-by :meth:`EphemeralArtifactLinkSpecification.extract_ephemeral_uris()`
 	@classmethod
 	def is_ephemeral_user_doc_uri(cls, uri: str) -> bool:
 		raw = str(uri or '').strip()
@@ -68,6 +82,7 @@ class EphemeralArtifactLinkSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__ephemeral_artifact_link_messages()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_ephemeral_links()`
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.chat_reply_link_issues()`
 	# @used-by :meth:`EphemeralArtifactLinkSpecification.check_runner()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_01_ephemeral_artifact_link_spec_blocks_brain_user_docs_and_allows_diagnostic_logs()`
@@ -75,10 +90,4 @@ class EphemeralArtifactLinkSpecification:
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_11_diagnostic_attribution_chat_body_non_misattribution_multi_detail_and_ephemeral_bypasses()`
 	@classmethod
 	def violations(cls, content: str) -> list[str]:
-		r: list[str] = []
-		seen: set[str] = set()
-		for uri in cls.__iter_unmasked_uris(content):
-			if uri not in seen and cls.is_ephemeral_user_doc_uri(uri):
-				seen.add(uri)
-				r.append(f'LINK-EPHEMERAL: Ephemeral user artifact link must be ingested into the composite deliverable envelope instead of linking outside the journal: {uri}')
-		return r
+		return [f'LINK-EPHEMERAL: Ephemeral user artifact link must be ingested into the composite deliverable envelope instead of linking outside the journal: {uri}' for uri in cls.extract_ephemeral_uris(content)]

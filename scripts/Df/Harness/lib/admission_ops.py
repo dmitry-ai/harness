@@ -13,8 +13,12 @@ import json
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # @used-by :func:`Df.Harness.lib.completion_record._commit_or_verify_journal_group()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
+# @used-by :func:`test_artifact_backfill_reconciler._seed_prepared_journal()`
 # @used-by :func:`test_project_rename._assert_renamed_journal_and_state()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
+# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_01_dry_run_and_live_backfill_prepared_turn_then_journal_sync_delivers()`
+# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_06_multistep_backfill_preserves_canonical_first_step_response_file()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_admission_one_way_facade_behavior()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_journal_tail()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
@@ -32,17 +36,23 @@ def dfh_admission_same_binding(saved: dict | None, current: dict) -> bool:
 	else:
 		r = dfh_same_journal_identity(saved.get('journal'), current.get('journal')) and all((saved.get(k) == current.get(k) for k in current if 'journal' != k))
 	return r
+# 2026-12-20 "Implement transactional ArtifactBackfillReconciler and journal-backfill-artifacts CLI": https://github.com/dmitry-ai/harness/issues/792
 # @used-by :func:`Df.Harness.lib.completion_record._commit_or_verify_journal_group()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
+# @used-by :func:`test_artifact_backfill_reconciler._seed_prepared_journal()`
 # @used-by :meth:`Df.Harness.Completion.AdmissionGuard.AdmissionGuard.run()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
+# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_06_multistep_backfill_preserves_canonical_first_step_response_file()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_journal_tail()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
 # @used-by :mod:`agent_tools.admission`
-def dfh_capture_admission(paths, requests, response: str, identity: dict) -> PublicationAdmission:
+def dfh_capture_admission(paths, requests, response: str, identity: dict, *, extra_fields: dict | None=None) -> PublicationAdmission:
 	from agent_tools.text_workflow import gate_requests
 	results = gate_requests(paths, requests, response, capture=True)
 	proof = {'schema_version': 1, 'kind': 'publication_admission', 'binding': identity, 'integrity': [item['integrity'] for item in results]}
+	if isinstance(extra_fields, dict):
+		proof.update({k: v for k, v in extra_fields.items() if k not in ('binding', 'integrity', 'kind', 'schema_version')})
 	raw = df_json_bytes(proof)
 	path = dfh_data_dir_for(Path(identity['journal'])) / 'publication-admissions' / (df_sha256(raw) + '.json')
 	path.parent.mkdir(parents=True, exist_ok=True)
@@ -83,6 +93,8 @@ def dfh_resolve_admission_proof_file(raw_file: str, journal_dir: str) -> Path:
 # @used-by :func:`dfh_require_current_admission()`
 # @used-by :func:`test_project_rename._assert_renamed_journal_and_state()`
 # @used-by :meth:`Df.Harness.Completion.AdmissionGuard.AdmissionGuard.run()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
+# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_01_dry_run_and_live_backfill_prepared_turn_then_journal_sync_delivers()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_admission_one_way_facade_behavior()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
 # @used-by :mod:`agent_tools.admission`

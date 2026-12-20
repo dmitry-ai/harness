@@ -191,6 +191,7 @@ def dfh_parse_tool_args(raw) -> dict:
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__codex_proof_spawn_args()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__trace_response_texts()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__load_ag_rows()`
 # @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.read_ag_rows()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__ancestor_inputs()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.validate_if_present()`

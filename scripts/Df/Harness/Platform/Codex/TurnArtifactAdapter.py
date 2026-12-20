@@ -62,6 +62,7 @@ class TurnArtifactAdapter:
 			resp = str(turn.get('response') or '')
 			turn['turn_artifacts'] = cls.extract_turn_artifacts(resp, chat_body=resp, conversation_id=conversation_id, end_step=end_bound, rows=rows, start_step=turn.get('start_step'))
 		return turns
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__codex_jsonl_artifacts()`
 	# @used-by :meth:`TurnArtifactAdapter.attach_turns()`
 	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_04_codex_inline_dedup_and_opencode_step_bounded_replay()`
 	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_08_codex_masks_fenced_and_inline_proposed_plan_and_numbers_after_dedup()`

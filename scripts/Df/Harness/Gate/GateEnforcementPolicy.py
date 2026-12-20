@@ -20,8 +20,9 @@ class GateEnforcementPolicy:
 	DEFERRABLE_PRE_TOOL_MODULES = frozenset({
 		'arch_audit', 'bulk_source_read', 'code_size', 'code_style', 'issue_comment', 'issue_first', 'rules_budget', 'stall_circuit', 'tdd', 'xref',
 	})
+	# 2026-12-20 "Implement transactional ArtifactBackfillReconciler and journal-backfill-artifacts CLI": https://github.com/dmitry-ai/harness/issues/792
 	NON_WAIVABLE_ANSWER_GATES = frozenset({
-		'blocked_report', 'factual_kb_note', 'journal_admission', 'language_and_stub', 'prepared', 'review_authorize', 'scatter_banner', 'turn_unchanged', 'workflow', 'workflow_adoption',
+		'blocked_report', 'ephemeral_artifact_link', 'factual_kb_note', 'journal_admission', 'language_and_stub', 'plan_deliverable', 'prepared', 'review_authorize', 'scatter_banner', 'turn_unchanged', 'workflow', 'workflow_adoption',
 	})
 	NON_WAIVABLE_HOOK_GATES = frozenset({'test_failfast'})
 	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573

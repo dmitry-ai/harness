@@ -601,6 +601,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_unified_supersession_and_delta_checklist`
 	# @used-by :mod:`test_arch_verdict_and_abort`
 	# @used-by :mod:`test_arch_worktree_claims_and_adr_precedents`
+	# @used-by :mod:`test_artifact_backfill_reconciler`
 	# @used-by :mod:`test_ask_question_clarifications_m8`
 	# @used-by :mod:`test_ask_question_pre_tool_gate`
 	# @used-by :mod:`test_atomic_prepare_and_narrowed_reconcile_m7`

@@ -21,6 +21,8 @@ class JournalReconciler:
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_08_turn_budget_counter_lazy_trace_event_cache_and_reconciler_cleanup()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_11_r2_same_step_handoff_invalidates_stale_launcher_pointer_and_cleans_on_delivery()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_12_r3_handed_off_delivered_no_resurrect_and_missing_target_pointer_backfill()`
+	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_01_dry_run_and_live_backfill_prepared_turn_then_journal_sync_delivers()`
+	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_03_unprepared_journal_reconciler_packages_turn_artifacts_policy_and_cli_registry()`
 	# @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
 	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_03_journal_reconciler_transitions_prepared_composite_to_delivered_and_detects_tamper()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
@@ -162,11 +164,8 @@ class JournalReconciler:
 	# @used-by :meth:`JournalReconciler.__try_record_turn()`
 	def __resolve_effective_response(self, value: dict, turn: dict, response: str, sha: str) -> tuple[str, str | None]:
 		effective_response, conflict_detail = (response, None)
-		dir_fn = self.__ops.get('directory') or dfh_journal_dir
 		if not value['prepared']:
-			matched = dfh_matching_group_response(dir_fn(self.root, value['journal']), [req['id'] for req in turn['requests']], response)
-			if None is not matched:
-				effective_response = matched
+			effective_response = self.__resolve_unprepared_response(value, turn, response)
 		elif value['prepared']['response_sha256'] != sha:
 			# 2026-12-20 "Wire composite deliverable envelope parity across delivery reconcilers": https://github.com/dmitry-ai/harness/issues/789
 			hash_fn = self.__ops.get('hash') or dfh_hash
@@ -190,6 +189,21 @@ class JournalReconciler:
 			bounds = AntigravitySqliteTimelineAdapter(conv_db).turn_bounds(s_step, c_step) if None is not conv_db else None
 			if None is not bounds:
 				r = (bounds.get('completed_utc'), bounds.get('duration_s'))
+		return r
+	# 2026-12-20 "Implement transactional ArtifactBackfillReconciler and journal-backfill-artifacts CLI": https://github.com/dmitry-ai/harness/issues/792
+	# @used-by :meth:`JournalReconciler.__resolve_effective_response()`
+	def __resolve_unprepared_response(self, value: dict, turn: dict, response: str) -> str:
+		dir_fn = self.__ops.get('directory') or dfh_journal_dir
+		matched = dfh_matching_group_response(dir_fn(self.root, value['journal']), [req['id'] for req in turn['requests']], response)
+		if None is not matched:
+			r = matched
+		elif turn.get('turn_artifacts'):
+			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+			r, emb = PlanDeliverableSpecification.assemble_for_turn(response, turn)
+			if emb:
+				turn['embedded_artifacts'] = emb
+		else:
+			r = response
 		return r
 	# @used-by :meth:`JournalReconciler.run()`
 	def __sync_delivered_title(self, results: list[dict]) -> None:
@@ -231,6 +245,8 @@ class JournalReconciler:
 			r = self.__complete_turn_delivery(path, value, turn, recorded, sha, admission_check)
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
+	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_01_dry_run_and_live_backfill_prepared_turn_then_journal_sync_delivers()`
+	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_03_unprepared_journal_reconciler_packages_turn_artifacts_policy_and_cli_registry()`
 	# @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
 	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_03_journal_reconciler_transitions_prepared_composite_to_delivered_and_detects_tamper()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_05_journal_reconciler_records_delivery_timing_without_mutating_journal_markdown()`

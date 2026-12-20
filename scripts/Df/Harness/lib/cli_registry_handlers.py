@@ -41,6 +41,11 @@ def dfh_exec_chrome_install_ext(args: Any) -> dict:
 def dfh_exec_github_release(args: Any) -> dict:
 	from Df.Harness.Git.GitHubReleaseService import GitHubReleaseService
 	return GitHubReleaseService.execute_cli(args)
+# 2026-12-20 "Implement transactional ArtifactBackfillReconciler and journal-backfill-artifacts CLI": https://github.com/dmitry-ai/harness/issues/792
+# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_04_idempotence_rollback_on_failure_and_cli_handler()`
+def dfh_exec_journal_backfill_artifacts(args: Any) -> dict:
+	from Df.Harness.Journal.ArtifactBackfillReconciler import ArtifactBackfillReconciler
+	return ArtifactBackfillReconciler(args.project, all_steps=bool(getattr(args, 'all', False)), backend=getattr(args, 'backend', None), conversation=getattr(args, 'conversation', None), dry_run=bool(getattr(args, 'dry_run', False)), journal_directory=getattr(args, 'journal', None), platform=getattr(args, 'platform', None), step=getattr(args, 'step', None)).run()
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 def dfh_exec_land_acquire(args: Any) -> dict:
 	from agent_tools.landing_lease import acquire_lease

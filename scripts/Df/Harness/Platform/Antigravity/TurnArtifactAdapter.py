@@ -232,6 +232,7 @@ class TurnArtifactAdapter:
 			end_bound = final_s if None is not final_s else (next_start - 1 if None is not next_start else None)
 			turn['turn_artifacts'] = cls.extract_turn_artifacts(rows, brain_dir=brain_dir, chat_body=str(turn.get('response') or ''), conversation_id=conversation_id, end_step=end_bound, start_step=int(turn.get('start_step') or 0))
 		return turns
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__reconstruct_artifacts()`
 	# @used-by :meth:`TurnArtifactAdapter.attach_turns()`
 	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_01_antigravity_replay_write_append_single_edit_atomic_batch_and_denied_skip()`
 	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_02_antigravity_multi_turn_prevents_time_travel_and_replays_turn2_from_step_zero()`
