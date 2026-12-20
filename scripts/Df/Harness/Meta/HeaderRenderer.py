@@ -78,6 +78,8 @@ class HeaderRenderer:
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__clean_body_sha()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_lite_lease()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scatter_banner_messages()`
+	# @used-by :meth:`Df.Harness.Gate.EphemeralArtifactLinkSpecification.EphemeralArtifactLinkSpecification.__iter_unmasked_uris()`
+	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.__has_structured_inline_plan()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_scatter_banner()`
 	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.evaluate()`
 	# @used-by :meth:`Df.Harness.Grounding.HypothesisCoverageSpecification.HypothesisCoverageSpecification.__load_issue_corpus()`

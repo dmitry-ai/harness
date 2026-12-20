@@ -140,6 +140,9 @@ def dfh_comparable_journal_body(text: str, *, header_extractor: Any=None) -> str
 	hdr_arts = hdr.get('Artifacts') if isinstance(hdr, dict) else None
 	return dfh_extract_comparable_chat_body(body, header_artifacts=hdr_arts)
 # @used-by :func:`_close_or_open_block()`
+# @used-by :meth:`Df.Harness.Gate.EphemeralArtifactLinkSpecification.EphemeralArtifactLinkSpecification.__is_envelope_marker_line()`
+# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.__block_line_spans()`
+# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.__is_valid_begin_line()`
 def dfh_decode_begin_marker(raw_json: str) -> dict[str, Any] | None:
 	r: dict[str, Any] | None = None
 	try:
@@ -154,6 +157,8 @@ def dfh_encode_begin_marker(meta: dict[str, Any]) -> str:
 	payload = json.dumps(meta, ensure_ascii=False, separators=_JSON_SEPS, sort_keys=True)
 	return f'{ARTIFACT_BEGIN_PREFIX}{payload} -->'
 # @used-by :meth:`Df.Harness.Artifact.DeliverableEnvelopeCodec.DeliverableEnvelopeCodec.parse_descriptors()`
+# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.assemble_for_turn()`
+# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.evaluate()`
 def dfh_extract_artifact_blocks(text: str) -> list[dict[str, Any]]:
 	return [b['meta'] for b in _scan_envelope_blocks(text)]
 # @used-by :func:`dfh_comparable_journal_body()`
@@ -189,6 +194,7 @@ def dfh_format_artifact_header_entry(item: dict[str, Any]) -> dict[str, Any]:
 	return {k: v for k, v in pairs if None is not v}
 # @used-by :func:`dfh_response_bodies_match()`
 # @used-by :meth:`Df.Harness.Artifact.DeliverableEnvelopeCodec.DeliverableEnvelopeCodec.has_envelope()`
+# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.assemble_for_turn()`
 # @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
 # @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_05_fenced_markers_and_prose_marker_mentions_preserve_roundtrip()`
 def dfh_has_artifact_envelope(text: str) -> bool:
@@ -211,6 +217,7 @@ def dfh_response_bodies_match(disk_text: str, incoming_text: str, *, header_extr
 # @used-by :func:`_replace_outside_code()`
 # @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__rewrite_internal_anchors()`
 # @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__rewrite_line_segments()`
+# @used-by :meth:`Df.Harness.Gate.EphemeralArtifactLinkSpecification.EphemeralArtifactLinkSpecification.__iter_unmasked_uris()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnArtifactAdapter.TurnArtifactAdapter.__mask_code_preserving_offsets()`
 def dfh_split_inline_code(line: str) -> list[tuple[str, bool]]:
 	segs, i, n, last = ([], 0, len(line), 0)

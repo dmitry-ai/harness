@@ -124,10 +124,13 @@ class LinkAuditor:
 		return r
 	# @used-by :func:`agent_tools.links.chat_reply_link_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__init__()`
+	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_01_ephemeral_artifact_link_spec_blocks_brain_user_docs_and_allows_diagnostic_logs()`
 	@classmethod
 	def chat_reply_link_issues(cls, content: str, *, root: Path | None=None) -> list[str]:
+		# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+		from Df.Harness.Gate.EphemeralArtifactLinkSpecification import EphemeralArtifactLinkSpecification
 		from agent_tools.repo_link_gate import chat_repo_link_issues
-		return cls.readable_link_issues(content, allow_unencoded_file_uri=True) + chat_repo_link_issues(content, root=root)
+		return cls.readable_link_issues(content, allow_unencoded_file_uri=True) + chat_repo_link_issues(content, root=root) + EphemeralArtifactLinkSpecification.violations(content)
 	# @used-by :meth:`LinkAuditor.chat_reply_link_issues()`
 	# @used-by :meth:`LinkAuditor.validate_content()`
 	# @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_chat_reply_link_issues_allows_unencoded_file_uri_and_rejects_encoded()`

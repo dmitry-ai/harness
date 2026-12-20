@@ -82,8 +82,8 @@ def dfh_is_request_journal_file(norm_p: str) -> bool:
 # @used-by :func:`dfh_check_markdown_content()`
 def dfh_is_scratch_draft_file(norm_p: str) -> bool:
 	return '/data/scratch/' in norm_p
-# @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 # @used-by :func:`_slop_violation()`
+# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.markdown_slop_issues()`
 # @used-by :meth:`test_arch_audit_gates.ArchAuditGatesTests.test_stage4_docs_document_arch_audit_gate_and_lint_cleanly()`
 # @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_05_cli_remediation_flags_parser_and_protocol()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_native_profiles_generates_arch_auditor_for_antigravity_and_codex()`

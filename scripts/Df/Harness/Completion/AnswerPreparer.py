@@ -3,8 +3,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 # 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+from Df.Harness.Gate.EphemeralArtifactLinkSpecification import EphemeralArtifactLinkSpecification
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
+# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
 from Df.Harness.lib.blocked_report_ops import dfh_audit_runner_workflow_scope, dfh_evaluate_runner_code_hygiene, dfh_prepare_and_sync_authorized_workflow, dfh_record_blocked_report_entry
 from Df.Harness.lib.completion_checks import dfh_factual_kb_note_issues, dfh_intermediate_or_language_issues, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_tdd_status
 from Df.Harness.lib.completion_compaction import dfh_compact_compaction_check, dfh_find_evicted_cited_files, dfh_write_compaction_index_file
@@ -19,25 +22,23 @@ class AnswerPreparer:
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
 	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
+	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_04_answer_preparer_builds_composite_preserves_raw_body_sha_and_writes_artifacts_header()`
+	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_07_arch1_inside_embedded_plan_and_preparer_doc4_block()`
+	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_09_lite_mode_cross_gate_non_waivable_parity_prevents_stop_gate_self_lock()`
 	# @used-by :meth:`test_turn_completion.AnswerPreparationRunnerTests.test_gate_id_auto_clearing_and_resolve_journal_dir()`
 	def __init__(self, root: str | Path, response: str, result: dict, native: dict, turn: dict, *, blocked_report: bool=False, response_path: Path | str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops = _ops or {}
 		self.pp = dfh_project_paths(root, exact_root=True)
-		self.root, self.response, self.blocked_report = (self.pp.root, response, bool(blocked_report))
-		self.response_path = response_path
-		self.sha = (self.__ops.get('hash') or dfh_hash)(response.encode('utf-8'))
-		self.result = result
-		self.native = native
-		self.turn = turn
+		self.root, self.blocked_report, self.response_path = (self.pp.root, bool(blocked_report), response_path)
+		self.result, self.native, self.turn = (result, native, turn)
+		self.__init_composite(response)
 		state_fn = self.__ops.get('state') or (lambda r, n, t: dfh_load_turn_state(r, n, t, ops=self.__ops))
 		self.path, self.value = state_fn(self.root, native, turn)
-		self.allow_reprepare = False
-		self.workflow_path = self.pp.workflow_json
+		self.allow_reprepare, self.workflow_path = (False, self.pp.workflow_json)
 		self.wf_state: dict | None = None
 		self.wf_identifiers: set = set()
 		self.wf_covered: set = set()
-		self.is_finalized = False
-		self.has_substantive_hm = False
+		self.is_finalized, self.has_substantive_hm = (False, False)
 		self.admission_check: dict | None = None
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 		self.__lite_deferred: dict[str, list[str]] = {}
@@ -127,6 +128,9 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __check_turn_hygiene(self) -> None:
 		from agent_tools.issue_lifecycle import code_and_issue_lifecycle_status
+		# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+		EphemeralArtifactLinkSpecification.check_runner(self)
+		PlanDeliverableSpecification.check_runner(self)
 		self.__check_violation_gates()
 		self.__check_evicted_citations()
 		if not self.value['delegation_check']['verified']:
@@ -157,8 +161,20 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.__mark_lite_prepared()`
 	def __clean_body_sha(self) -> str:
 		from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
-		clean = HeaderRenderer.strip_leading(self.response or '')
+		clean = HeaderRenderer.strip_leading(self.raw_chat_response or '')
 		return (self.__ops.get('hash') or dfh_hash)(clean.encode('utf-8'))
+	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+	# @used-by :meth:`AnswerPreparer.__init__()`
+	def __init_composite(self, response: str) -> None:
+		self.raw_chat_response = response
+		eff_resp, self.embedded_artifacts = PlanDeliverableSpecification.assemble_for_turn(response, self.turn)
+		self.response = eff_resp
+		if isinstance(self.turn, dict):
+			if self.embedded_artifacts:
+				self.turn['embedded_artifacts'] = self.embedded_artifacts
+			else:
+				self.turn.pop('embedded_artifacts', None)
+		self.sha = (self.__ops.get('hash') or dfh_hash)(eff_resp.encode('utf-8'))
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __finalize_prepared_state(self) -> dict[str, Any]:
 		now_fn = self.__ops.get('now') or dfh_now
@@ -273,16 +289,19 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer._record_journal_entry()`
 	# @used-by :meth:`AnswerPreparer.run()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.check_runner()`
+	# @used-by :meth:`Df.Harness.Gate.EphemeralArtifactLinkSpecification.EphemeralArtifactLinkSpecification.check_runner()`
+	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.check_runner()`
 	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.check_runner()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.check_runner()`
 	# @used-by :meth:`Df.Harness.Grounding.ScopeDeferralEvaluator.ScopeDeferralEvaluator.check_runner()`
 	def _fail_gate(self, gate_id: str, detail: str, *, admission_failed: bool=False, status: str | None=None, extra: dict | None=None, cause: BaseException | None=None) -> None:
+		eff_detail = PlanDeliverableSpecification.annotate_detail(self.response, detail, self.embedded_artifacts) if self.embedded_artifacts else detail
 		if not (GateEnforcementPolicy.can_defer_answer_gate(gate_id) and None is not self.__active_lite_lease()):
-			self.__record_and_raise_gate_failure(gate_id, detail, admission_failed=admission_failed, status=status, extra=extra, cause=cause)
+			self.__record_and_raise_gate_failure(gate_id, eff_detail, admission_failed=admission_failed, status=status, extra=extra, cause=cause)
 		else:
 			bucket = self.__lite_deferred.setdefault(gate_id, [])
-			if detail not in bucket:
-				bucket.append(detail)
+			if eff_detail not in bucket:
+				bucket.append(eff_detail)
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_prepare_and_sync_authorized_workflow()`
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_record_blocked_report_entry()`
 	# @used-by :meth:`AnswerPreparer.__authorize_and_sync_workflow()`
@@ -297,6 +316,9 @@ class AnswerPreparer:
 			self._fail_gate('journal_admission', str(exc), admission_failed=True, cause=exc)
 		self.value.pop('admission_failure', None)
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_04_answer_preparer_builds_composite_preserves_raw_body_sha_and_writes_artifacts_header()`
+	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_07_arch1_inside_embedded_plan_and_preparer_doc4_block()`
+	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_09_lite_mode_cross_gate_non_waivable_parity_prevents_stop_gate_self_lock()`
 	# @used-by :meth:`test_turn_completion.AnswerPreparationRunnerTests.test_gate_id_auto_clearing_and_resolve_journal_dir()`
 	def run(self) -> dict[str, Any]:
 		delivered = self.__verify_delivered_fast_path()

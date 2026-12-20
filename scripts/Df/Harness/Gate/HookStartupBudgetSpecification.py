@@ -25,6 +25,7 @@ class HookStartupBudgetSpecification:
 	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_05_stop_gate_real_body_sha_tamper_and_runtime_eval_import_budget()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_02_startup_budget_spec_importtime_parser_and_hook_budgets()`
 	# @used-by :meth:`test_opencode_pre_invocation_fast_exit.OpenCodePreInvocationFastExitTests.test_04_subprocess_importtime_stays_within_stdlib_budget_for_opencode()`
+	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_05_stop_checks_gate_rejects_unrewritten_brain_link_and_preserves_startup_budget()`
 	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_02_multi_instance_terminate_fast_path_and_startup_budget()`
 	@classmethod
 	def evaluate_importtime(cls, hook_name: str, imported_modules: Collection[str]) -> list[str]:
@@ -55,6 +56,7 @@ class HookStartupBudgetSpecification:
 	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_05_stop_gate_real_body_sha_tamper_and_runtime_eval_import_budget()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_02_startup_budget_spec_importtime_parser_and_hook_budgets()`
 	# @used-by :meth:`test_opencode_pre_invocation_fast_exit.OpenCodePreInvocationFastExitTests.test_04_subprocess_importtime_stays_within_stdlib_budget_for_opencode()`
+	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_05_stop_checks_gate_rejects_unrewritten_brain_link_and_preserves_startup_budget()`
 	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_02_multi_instance_terminate_fast_path_and_startup_budget()`
 	@staticmethod
 	def parse_importtime(stderr_text: str) -> tuple[str, ...]:

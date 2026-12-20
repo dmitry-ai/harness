@@ -20,7 +20,6 @@ from Df.Harness.lib.completion_core import dfh_active_native_capture, dfh_active
 from Df.Harness.lib.completion_links import dfh_response_link_issues
 from Df.Harness.lib.completion_recovery import dfh_handoff_launcher_turn, dfh_issue_first_check_turn, dfh_ratchet_ok, dfh_recover_checkpoint, dfh_recover_turn_violation, dfh_similar_project_exempt, dfh_sync_conversation_title, dfh_tdd_check_turn
 from Df.Harness.lib.completion_state import dfh_load_turn_state
-from Df.Harness.lib.hook_markdown_ops import dfh_markdown_slop_issues
 from Df.Harness.lib.journal_integrity_ops import dfh_sync_begin_turn_state
 from Df.Harness.lib.journal_reservations import dfh_reserve_turn_steps
 from Df.Harness.lib.journal_sync_ops import dfh_reconcile_before_begin
@@ -126,6 +125,7 @@ def _child_check_value(root_p: Path, native: dict[str, Any], turn_key: str, turn
 # 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :func:`dfh_check_answer()`
 def _collect_check_payload(root_p: Path, pp: Any, role: str, turn_key: str | None, native: dict | None, turn_obj: dict[str, Any], value_obj: dict[str, Any], response: str, response_path: Any, journal_directory: Any, blocked_report: bool, ops: dict[str, Any]) -> dict[str, Any]:
+	from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
 	from Df.Harness.Grounding.ProblemReportEvaluator import ProblemReportEvaluator
 	from agent_tools.causal_checks import unsupported_probability_claims
 	from agent_tools.issue_lifecycle import code_and_issue_lifecycle_status
@@ -143,7 +143,7 @@ def _collect_check_payload(root_p: Path, pp: Any, role: str, turn_key: str | Non
 	prob_rep_chk = ProblemReportEvaluator(root_p, turn_obj, value_obj, response, requests=requests_list, native=native, blocked_report=bool(blocked_report)).evaluate()
 	cid = native.get('conversation_id') if isinstance(native, dict) else value_obj.get('conversation_id')
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
-	return {'root': root_p, 'native': native, 'turn': turn_obj, 'value': value_obj, 'response': response, 'role': role, 'blocked_report': bool(blocked_report), 'doc4_errs': dfh_markdown_slop_issues(response), 'heading_numbering_chk': _eval_heading_numbering(response), 'link_errs': dfh_response_link_issues(root_p, response, response_path=response_path, scratch_dir=pp.scratch_dir), 'prob_errs': [f'DOC-2: Unsupported causal probability basis: {item}' for item in unsupported_probability_claims(response)], 'source_errs': response_source_and_kb_issues(root_p, response, requests_list, touched_files=turn_obj.get('touched_files'), turn=turn_obj, native=native, turn_state=value_obj, skip_df_analysis=True), 'problem_report_chk': prob_rep_chk, 'lang_errs': lang_fn(requests_list, response), 'exec5_chk': value_obj['exec5_check'], 'hook_crash_chk': dfh_hook_crash_status(root_p, native, turn_obj, value_obj, response), 'http_chk': value_obj['http_fetch_check'], 'comp_chk': comp_chk, 'evicted_cited': dfh_find_evicted_cited_files(root_p, pp, turn_key, comp_chk, response) if has_trace else [], 'del_chk': del_chk, 'issue_first_chk': dfh_call_turn_status(if_fn, root_p, turn_obj, conversation_id=cid, turn_key=turn_key) if has_trace else {'verified': True, 'repos': {}, 'violations': []}, 'lifecycle_chk': lc_fn(root_p, turn_obj, value_obj if 'primary' == role else None, response=response), 'tdd_chk': dfh_call_turn_status(tdd_fn, root_p, turn_obj, conversation_id=cid, turn_key=turn_key) if has_trace else {'verified': True, 'scopes': {}, 'violations': []}, 'wf_errs': wf_errs}
+	return {'root': root_p, 'native': native, 'turn': turn_obj, 'value': value_obj, 'response': response, 'role': role, 'blocked_report': bool(blocked_report), 'doc4_errs': PlanDeliverableSpecification.markdown_slop_issues(response), 'heading_numbering_chk': _eval_heading_numbering(response), 'link_errs': dfh_response_link_issues(root_p, response, response_path=response_path, scratch_dir=pp.scratch_dir), 'prob_errs': [f'DOC-2: Unsupported causal probability basis: {item}' for item in unsupported_probability_claims(response)], 'source_errs': response_source_and_kb_issues(root_p, response, requests_list, touched_files=turn_obj.get('touched_files'), turn=turn_obj, native=native, turn_state=value_obj, skip_df_analysis=True), 'problem_report_chk': prob_rep_chk, 'lang_errs': lang_fn(requests_list, response), 'exec5_chk': value_obj['exec5_check'], 'hook_crash_chk': dfh_hook_crash_status(root_p, native, turn_obj, value_obj, response), 'http_chk': value_obj['http_fetch_check'], 'comp_chk': comp_chk, 'evicted_cited': dfh_find_evicted_cited_files(root_p, pp, turn_key, comp_chk, response) if has_trace else [], 'del_chk': del_chk, 'issue_first_chk': dfh_call_turn_status(if_fn, root_p, turn_obj, conversation_id=cid, turn_key=turn_key) if has_trace else {'verified': True, 'repos': {}, 'violations': []}, 'lifecycle_chk': lc_fn(root_p, turn_obj, value_obj if 'primary' == role else None, response=response), 'tdd_chk': dfh_call_turn_status(tdd_fn, root_p, turn_obj, conversation_id=cid, turn_key=turn_key) if has_trace else {'verified': True, 'scopes': {}, 'violations': []}, 'wf_errs': wf_errs}
 # @used-by :func:`dfh_execute_completion()`
 def _dispatch_completion_table(args: Any, ops: dict[str, Any]) -> dict[str, Any]:
 	begin_fn = ops.get('begin') or (lambda r, c=None, **kw: dfh_begin(r, c, ops=ops, **kw))
@@ -295,6 +295,8 @@ def dfh_begin(root: Any, conversation: Any=None, *, platform: Any=None, backend:
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_answer_check()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
 # @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_06_env_session_check_answer_readonly_turn_and_journal_sync()`
+# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_03_answer_check_assembles_composite_and_catches_arch1_doc4_file6_with_artifact_diagnostics()`
+# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_07_arch1_inside_embedded_plan_and_preparer_doc4_block()`
 def dfh_check_answer(root: Any, response: Any, conversation: Any=None, *, response_path: Any=None, platform: Any=None, backend: Any=None, journal_directory: Any=None, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	if not isinstance(response, str) or (not response.strip()):
 		raise ValueError('An exact nonempty UTF-8 candidate response is required')
@@ -309,7 +311,9 @@ def dfh_check_answer(root: Any, response: Any, conversation: Any=None, *, respon
 	with read_only_grounding():
 		role, turn_key, native, turn_obj, value_obj = _load_check_context(root_p, eff_conv, eff_plat, backend, journal_directory, eff_ops)
 		_assert_expected_turn_key(expected_turn_key, turn_key)
-		payload = _collect_check_payload(root_p, pp, role, turn_key, native, turn_obj, value_obj, response, response_path, journal_directory, blocked_report, eff_ops)
+		# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+		from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+		payload = PlanDeliverableSpecification.collect_check_payload(lambda text: _collect_check_payload(root_p, pp, role, turn_key, native, turn_obj, value_obj, text, response_path, journal_directory, blocked_report, eff_ops), response, turn_obj)
 		all_issues, checks = run_answer_gates(payload)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	r: dict[str, Any] = {'valid': not all_issues, 'read_only': True, 'role': role, 'turn_key': turn_key, 'response_sha256': sha, 'issue_count': len(all_issues), 'issues': all_issues, 'checks': checks}

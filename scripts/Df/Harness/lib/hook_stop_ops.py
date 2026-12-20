@@ -26,13 +26,17 @@ _TRANSCRIPT_UUID_RE = re.compile(r'(?:^|[/\\])brain[/\\]([a-f0-9-]{36})(?:[/\\]|
 _UUID_RE = re.compile(r'[a-f0-9-]{36}')
 # @used-by :func:`_record_emergency_files()`
 def _build_emergency_response(root: Path, native: dict[str, Any], turn: dict[str, Any], raw_text: str, reason: str, *, jdir: Path, steps: list[int], turn_key: str, state_path: Path, group_file: Path, conv_steps: list[int]) -> str:
+	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+	from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
 	from agent_tools.metadata import build_journal_metadata, prepend_metadata_header
-	meta = build_journal_metadata(root, native, turn, journal_dir=jdir, steps=steps, turn_key=turn_key, turn_state_path=state_path, group_file=group_file, conversation_steps=conv_steps)
+	body_text, embedded = PlanDeliverableSpecification.assemble_for_turn(raw_text, turn)
+	eff_turn = {**turn, 'embedded_artifacts': embedded} if embedded else turn
+	meta = build_journal_metadata(root, native, eff_turn, journal_dir=jdir, steps=steps, turn_key=turn_key, turn_state_path=state_path, group_file=group_file, conversation_steps=conv_steps)
 	j_sec = meta.setdefault('Journal', {})
 	j_sec['Provenance'] = 'stop_gate_emergency_capture'
 	j_sec['Preparation Verified'] = False
 	j_sec['FILE-3 Warning'] = reason
-	return prepend_metadata_header(raw_text, meta)
+	return prepend_metadata_header(body_text, meta)
 # @used-by :func:`dfh_resolve_ag_hook_paths()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
 def _fallback_ag_hook_paths(t_path: Path | None, backend_override: Path | None, *, swallow_errors: bool) -> tuple[Path, Path, Path, Path, Path]:
@@ -290,6 +294,7 @@ def dfh_max_segment_step(segment: list[dict] | None, last_user_step: int) -> int
 	return r
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_hook_emergency_and_path_tail()`
+# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_06_emergency_capture_packages_turn_artifacts_with_raw_body_sha()`
 # @used-by :mod:`agent_tools.stop_emergency_capture`
 def dfh_record_emergency_locked(root: Path, native: dict[str, Any], turn: dict[str, Any], raw_text: str, reason: str) -> dict[str, Any] | None:
 	from Df.Harness.lib.completion_core import dfh_journal_dir, dfh_recorded

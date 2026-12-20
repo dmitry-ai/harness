@@ -42,13 +42,13 @@ class AnswerChecksGate:
 			'addon_observability': bool((ctx.get('addon_obs_chk') or {}).get('verified', True)), 'architecture': bool((ctx.get('arch_chk') or {}).get('verified', True)),
 			'causal_probability': not ctx['prob_errs'], 'code_lifecycle': bool(ctx['lifecycle_chk'].get('verified', True)),
 			'compaction': bool(ctx['comp_chk'].get('verified', True) and (not ctx['evicted_cited'])), 'delegation': bool(ctx['del_chk'].get('verified', True) and (not ctx['del_chk'].get('aa_partial_read_violations'))),
-			'doc4': not ctx['doc4_errs'], 'exec5': bool(ctx['exec5_chk'].get('verified', True)),
+			'doc4': not ctx['doc4_errs'], 'ephemeral_artifact_link': bool((ctx.get('ephemeral_artifact_link_chk') or {}).get('verified', True)), 'exec5': bool(ctx['exec5_chk'].get('verified', True)),
 			# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 			'heading_numbering': bool((ctx.get('heading_numbering_chk') or {}).get('verified', True)),
 			'hook_crash': bool((ctx.get('hook_crash_chk') or {}).get('verified', True)), 'http_fetch': bool(ctx['http_chk'].get('verified', True)),
 			'issue_first': bool(ctx['issue_first_chk'].get('verified', True)), 'language_and_stub': not ctx['lang_errs'],
 			# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
-			'links': not ctx['link_errs'], 'problem_report': bool((ctx.get('problem_report_chk') or {}).get('verified', True)),
+			'links': not ctx['link_errs'], 'plan_deliverable': bool((ctx.get('plan_deliverable_chk') or {}).get('verified', True)), 'problem_report': bool((ctx.get('problem_report_chk') or {}).get('verified', True)),
 			# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 			'scatter_banner': bool((ctx.get('scatter_banner_chk') or {}).get('valid', True)),
 			'scope_deferral': bool((ctx.get('scope_deferral_chk') or {}).get('verified', True)),
@@ -72,6 +72,17 @@ class AnswerChecksGate:
 		if 'primary' == ctx['role'] and (not del_chk.get('verified', True)):
 			msgs.append(f"REVIEW-1 / KB-3 violation in active turn: bulk primary-agent research (tool_steps={del_chk.get('tool_step_count', 0)}, max_streak={del_chk.get('max_unpersisted_step_streak', 0)} > {del_chk.get('max_unpersisted_steps', 40)}) executed without A.F/A.A subagent delegation or incremental \ua616/KB persistence")
 		return msgs
+	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+	# @used-by :meth:`AnswerChecksGate.run()`
+	@staticmethod
+	def __ephemeral_artifact_link_messages(ctx: dict) -> list[str]:
+		chk = ctx.get('ephemeral_artifact_link_chk')
+		if None is chk and None is not ctx.get('response'):
+			from Df.Harness.Gate.EphemeralArtifactLinkSpecification import EphemeralArtifactLinkSpecification
+			viols = EphemeralArtifactLinkSpecification.violations(str(ctx.get('response') or ''))
+			chk = {'verified': not viols, 'violations': viols}
+			ctx['ephemeral_artifact_link_chk'] = chk
+		return [] if (chk or {}).get('verified', True) else list((chk or {}).get('violations') or [])
 	# @used-by :meth:`AnswerChecksGate.run()`
 	@staticmethod
 	def __evicted_messages(ctx: dict) -> list[str]:
@@ -124,6 +135,16 @@ class AnswerChecksGate:
 	def __partial_read_messages(ctx: dict) -> list[str]:
 		p_viols = ctx['del_chk'].get('aa_partial_read_violations') or []
 		return ['REVIEW-3 / REVIEW-4: Independent A.A reviewer subagent performed a partial/truncated read of the candidate response: ' + '; '.join(p_viols)] if p_viols else []
+	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+	# @used-by :meth:`AnswerChecksGate.run()`
+	@staticmethod
+	def __plan_deliverable_messages(ctx: dict) -> list[str]:
+		chk = ctx.get('plan_deliverable_chk')
+		if None is chk and (not ctx.get('blocked_report')) and None is not ctx.get('response'):
+			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+			chk = PlanDeliverableSpecification.evaluate(ctx.get('turn'), str(ctx.get('response') or ''), embedded_artifacts=ctx.get('embedded_artifacts'))
+			ctx['plan_deliverable_chk'] = chk
+		return [] if (chk or {}).get('verified', True) else list((chk or {}).get('violations') or [])
 	# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 	# @used-by :meth:`AnswerChecksGate.run()`
 	@staticmethod
@@ -164,7 +185,7 @@ class AnswerChecksGate:
 		nat = ctx.get('native') if isinstance(ctx.get('native'), dict) else {}
 		cid = str(nat.get('conversation_id') or val.get('conversation_id') or ctx.get('conversation_id') or '').strip()
 		tk = str(val.get('key') or ctx.get('turn_key') or '').strip()
-		raw_resp = ctx.get('response')
+		raw_resp = ctx.get('raw_chat_response') if None is not ctx.get('raw_chat_response') else ctx.get('response')
 		body_sha = dfh_hash(HeaderRenderer.strip_leading(str(raw_resp)).encode('utf-8')) if None is not raw_resp else str(ctx.get('body_sha256') or '').strip()
 		return GateEnforcementPolicy.load_active_lease(turns_dir, cid, tk, allow_prepared=bool(body_sha), response_sha256=body_sha or None) if None is not turns_dir and cid and tk else None
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
@@ -204,6 +225,9 @@ class AnswerChecksGate:
 		# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 		('heading_numbering', 'response.heading_numbering', __heading_numbering_messages),
 		('links', 'response.links', lambda c: list(c['link_errs'])),
+		# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+		('ephemeral_artifact_link', 'response.ephemeral_artifact_link', __ephemeral_artifact_link_messages),
+		('plan_deliverable', 'response.plan_deliverable', __plan_deliverable_messages),
 		('causal_probability', 'response.doc2', lambda c: list(c['prob_errs'])),
 		('source_grounding', 'response.grounding', lambda c: list(c['source_errs'])),
 		('problem_report', 'response.problem_report', __problem_report_messages),
@@ -235,12 +259,14 @@ class AnswerChecksGate:
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_04_answer_checks_gate_defers_deferrable_honors_prepared_sha_and_blocks_non_waivable()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_11_r1_header_body_sha_binding_and_stale_diagnostics_cleanup()`
+	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_09_lite_mode_cross_gate_non_waivable_parity_prevents_stop_gate_self_lock()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_cli_description_exclusion_blocker_detection_and_lazy_answer_gate()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__addon_observability_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__architecture_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__compaction_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__delegation_messages()`
+	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__ephemeral_artifact_link_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__evicted_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__exec5_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__heading_numbering_messages()`
@@ -248,6 +274,7 @@ class AnswerChecksGate:
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__http_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__lifecycle_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__partial_read_messages()`
+	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__plan_deliverable_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__problem_report_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scatter_banner_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scope_deferral_messages()`
@@ -262,6 +289,9 @@ class AnswerChecksGate:
 		for gate_id, code, fn in AnswerChecksGate.ANSWER_GATES:
 			# 2026-12-14 "Block escaped blocked-report exits and enforce scoped blocked hygiene": https://github.com/dmitry-ai/harness/issues/734
 			msgs = AnswerChecksGate.__blocked_hygiene_messages(ctx, gate_id) if gate_id in deferred else fn(ctx)
+			if msgs and ctx.get('embedded_artifacts'):
+				from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+				msgs = PlanDeliverableSpecification.annotate_artifact_violations(str(ctx.get('response') or ''), msgs, ctx['embedded_artifacts'])
 			defer_lite = None is not lite_lease and GateEnforcementPolicy.can_defer_answer_gate(gate_id)
 			AnswerChecksGate.__record_gate_messages(gate_id, code, msgs, defer_lite, issues, seen, lite_deferred)
 		if lite_deferred:

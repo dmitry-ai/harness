@@ -4,6 +4,22 @@ from __future__ import annotations
 from pathlib import Path
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class StopChecksGate:
+	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+	# @used-by :meth:`StopChecksGate.__check_ephemeral_artifact_links()`
+	@staticmethod
+	def __audit_prepared_ephemeral_links(state: dict) -> list[str]:
+		prep = state.get('prepared')
+		raw_file = str(prep.get('response_file') or '').strip() if isinstance(prep, dict) else ''
+		r: list[str] = []
+		if raw_file:
+			rf = Path(raw_file)
+			if rf.is_file():
+				try:
+					from Df.Harness.Gate.EphemeralArtifactLinkSpecification import EphemeralArtifactLinkSpecification
+					r = EphemeralArtifactLinkSpecification.violations(rf.read_text(encoding='utf-8', errors='replace'))
+				except OSError:
+					r = []
+		return r
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 	# @used-by :meth:`StopChecksGate.__check_heading_numbering()`
 	@staticmethod
@@ -57,6 +73,15 @@ class StopChecksGate:
 			detail = '; '.join((str(v) for v in (clc.get('violations') or ()))) or 'code/issue or similar_projects parity lifecycle incomplete'
 			r = {'decision': 'continue', 'reason': f'EXEC-5 Stop Gate: {detail}. Resolve pending code/issue or similar_projects parity checks and re-run harness.py answer-prepare.'}
 		return r
+	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+	# @used-by :meth:`StopChecksGate.run()`
+	@staticmethod
+	def __check_ephemeral_artifact_links(state: dict) -> dict | None:
+		issues = StopChecksGate.__audit_prepared_ephemeral_links(state)
+		pdc = state.get('plan_deliverable_check') if isinstance(state.get('plan_deliverable_check'), dict) else {}
+		if False is pdc.get('verified') and (not StopChecksGate.__is_blocked_report(state)):
+			issues.extend([str(v) for v in (pdc.get('violations') or ())] or ['PLAN-DELIVERABLE check failed'])
+		return None if not issues else {'decision': 'continue', 'reason': f"LINK-EPHEMERAL / PLAN-DELIVERABLE Stop Gate: {'; '.join(issues)}. Re-run harness.py answer-prepare to ingest user-facing artifacts into the composite journal envelope."}
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 	# @used-by :meth:`StopChecksGate.run()`
 	@staticmethod
@@ -122,6 +147,7 @@ class StopChecksGate:
 		return r
 	# 2026-12-02 "Defer StopChecksGate hygiene checks on blocked_report turns": https://github.com/dmitry-ai/harness/issues/530
 	# @used-by :meth:`StopChecksGate.__check_code_lifecycle()`
+	# @used-by :meth:`StopChecksGate.__check_ephemeral_artifact_links()`
 	# @used-by :meth:`StopChecksGate.__check_issue_first()`
 	# @used-by :meth:`StopChecksGate.__check_tdd()`
 	@staticmethod
@@ -152,6 +178,8 @@ class StopChecksGate:
 		(37, 'problem_report', __check_problem_report),
 		# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 		(38, 'heading_numbering', __check_heading_numbering),
+		# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+		(39, 'ephemeral_artifact_link', __check_ephemeral_artifact_links),
 		(40, 'tdd', __check_tdd),
 	)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
@@ -169,10 +197,13 @@ class StopChecksGate:
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_06_stop_gate_handoff_reconciler_consume_and_next_turn_strict()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_11_r1_header_body_sha_binding_and_stale_diagnostics_cleanup()`
+	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_05_stop_checks_gate_rejects_unrewritten_brain_link_and_preserves_startup_budget()`
+	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_08_angle_bracket_space_uri_spoofed_marker_prefix_and_stop_gate_plan_check()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_problem_report_evaluator_answer_gates_preparer_and_stop_gate_pipeline()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_arch_audit()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_code_lifecycle()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_ephemeral_artifact_links()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_heading_numbering()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_issue_first()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_prepared()`
