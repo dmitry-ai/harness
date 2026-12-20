@@ -17,8 +17,9 @@ def format_text_report(report: dict) -> str:
 # 2026-11-23
 # "Add parallel fail-fast run-tests runner with module timeouts and TDD gate registration":
 # https://github.com/dmitry-ai/harness/issues/160
+# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_run_tests()`
 # @used-by :meth:`test_worker_semaphore_and_xdist.WorkerSemaphoreAndXdistTests.test_nested_worker_slot_budget_skips_self_throttling_against_parent_lease()`
 # @used-by :meth:`test_worker_semaphore_and_xdist.WorkerSemaphoreAndXdistTests.test_pytest_worksteal_runner_and_cli_runner_option()`
-def run_test_suite(tests_dir: Path | str | None=None, *, workers: int | None=None, module_timeout: float=300.0, failfast: bool=True, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, runner: str='auto') -> dict:
-	return SuiteRunner(tests_dir, workers=workers, module_timeout=module_timeout, failfast=failfast, pattern=pattern, modules=modules, runner=runner, slot_budget_fn=worker_slot_budget).run()
+def run_test_suite(tests_dir: Path | str | None=None, *, workers: int | None=None, module_timeout: float=300.0, failfast: bool=True, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, runner: str='auto', timings_file: Path | None=None) -> dict:
+	return SuiteRunner(tests_dir, workers=workers, module_timeout=module_timeout, failfast=failfast, pattern=pattern, modules=modules, runner=runner, slot_budget_fn=worker_slot_budget, timings_file=timings_file).run()

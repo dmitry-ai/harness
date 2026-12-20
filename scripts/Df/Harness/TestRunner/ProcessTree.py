@@ -1,6 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from Df.Core.lib.state import df_is_windows
+# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+import ctypes
 import os
 import signal
 import subprocess
@@ -12,7 +14,8 @@ class ProcessTree:
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__poll_proc()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__read_proc_output()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__stop_siblings()`
-	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.run()`
+	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__advance_failfast()`
+	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__wait_proc()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__poll_module_proc()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__terminate_active()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__poll_until_exit()`
@@ -35,13 +38,15 @@ class ProcessTree:
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__poll_proc()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__read_proc_output()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__stop_siblings()`
-	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.run()`
+	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__advance_failfast()`
+	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__wait_proc()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__poll_module_proc()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__terminate_active()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__poll_until_exit()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpSession.CdpSession.close()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessShell.HeadlessShell.__stop_process()`
 	# @used-by :meth:`ProcessTree.__finish_kill()`
+	# @used-by :meth:`ProcessTree.kill_children()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	def kill(self) -> None:
 		if None is self.__proc.poll():
@@ -50,6 +55,22 @@ class ProcessTree:
 			else:
 				ProcessTree.__kill_posix_group(self.__proc.pid)
 			ProcessTree.__finish_kill(self.__proc, self.__wait_timeout)
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__advance_failfast()`
+	def kill_children(self) -> int:
+		r = 0
+		if None is self.__proc.poll():
+			pids = ProcessTree.__win_child_pids(self.__proc.pid) if df_is_windows() else ProcessTree.__posix_child_pids(self.__proc.pid)
+			for cpid in pids:
+				if df_is_windows():
+					subprocess.run(['taskkill', '/F', '/T', '/PID', str(cpid)], stdin=subprocess.DEVNULL, capture_output=True, check=False, timeout=15, creationflags=ProcessTree.NO_WINDOW)
+				else:
+					try:
+						os.kill(cpid, signal.SIGKILL)
+					except OSError:
+						pass
+				r += 1
+		return r
 	# @used-by :meth:`ProcessTree.kill()`
 	@staticmethod
 	def __finish_kill(proc: subprocess.Popen, wait_timeout: float) -> None:
@@ -68,3 +89,66 @@ class ProcessTree:
 			os.killpg(os.getpgid(pid), signal.SIGKILL)
 		except OSError:
 			pass
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`ProcessTree.__posix_child_pids()`
+	@staticmethod
+	def __posix_direct_children(pid: int) -> list[int]:
+		try:
+			proc = subprocess.run(['pgrep', '-P', str(pid)], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, timeout=5)
+			r = [int(tok) for tok in (proc.stdout or '').split() if tok.isdigit()]
+		except (OSError, subprocess.TimeoutExpired):
+			r = []
+		return r
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`ProcessTree.kill_children()`
+	@staticmethod
+	def __posix_child_pids(parent_pid: int) -> list[int]:
+		order, seen, stack = ([], {parent_pid}, [(parent_pid, False)])
+		while stack:
+			cur, expanded = stack.pop()
+			if expanded:
+				if cur != parent_pid:
+					order.append(cur)
+			else:
+				stack.append((cur, True))
+				for ch in ProcessTree.__posix_direct_children(cur):
+					if ch not in seen:
+						seen.add(ch)
+						stack.append((ch, False))
+		return order
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`ProcessTree.kill_children()`
+	@staticmethod
+	def __win_child_pids(parent_pid: int) -> list[int]:
+		class _Entry(ctypes.Structure):
+			_fields_ = [('dwSize', ctypes.c_uint32), ('cntUsage', ctypes.c_uint32), ('th32ProcessID', ctypes.c_uint32), ('th32DefaultHeapID', ctypes.c_size_t), ('th32ModuleID', ctypes.c_uint32), ('cntThreads', ctypes.c_uint32), ('th32ParentProcessID', ctypes.c_uint32), ('pcPriClassBase', ctypes.c_long), ('dwFlags', ctypes.c_uint32), ('szExeFile', ctypes.c_wchar * 260)]
+		k32 = ProcessTree.__win_kernel32(_Entry)
+		snap = k32.CreateToolhelp32Snapshot(0x2, 0)
+		invalid = ctypes.c_void_p(-1).value
+		r: list[int] = []
+		if snap not in (None, 0, invalid):
+			try:
+				ent = _Entry()
+				ent.dwSize = ctypes.sizeof(_Entry)
+				ok = k32.Process32FirstW(snap, ctypes.byref(ent))
+				while ok:
+					if int(ent.th32ParentProcessID) == parent_pid and int(ent.th32ProcessID) != parent_pid:
+						r.append(int(ent.th32ProcessID))
+					ok = k32.Process32NextW(snap, ctypes.byref(ent))
+			finally:
+				k32.CloseHandle(snap)
+		return r
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`ProcessTree.__win_child_pids()`
+	@staticmethod
+	def __win_kernel32(entry_cls):
+		k32 = ctypes.WinDLL('kernel32')
+		k32.CreateToolhelp32Snapshot.argtypes = (ctypes.c_uint32, ctypes.c_uint32)
+		k32.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+		k32.Process32FirstW.argtypes = (ctypes.c_void_p, ctypes.POINTER(entry_cls))
+		k32.Process32FirstW.restype = ctypes.c_int
+		k32.Process32NextW.argtypes = (ctypes.c_void_p, ctypes.POINTER(entry_cls))
+		k32.Process32NextW.restype = ctypes.c_int
+		k32.CloseHandle.argtypes = (ctypes.c_void_p,)
+		k32.CloseHandle.restype = ctypes.c_int
+		return k32

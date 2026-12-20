@@ -24,6 +24,7 @@ class ParallelRunner:
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_perf_ag_timesheet_and_parallel_runner_timeout()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
+	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_02_pytest_runner_parses_durations_failed_module_and_persists_timings_file()`
 	def __init__(self, tests_dir: Path | str, *, workers: int | None=None, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, failfast: bool=True, buffer_output: bool=True, module_timeout: float=300.0, timings_file: Path | None=None, runner: str='auto', env_extra: dict[str, str] | None=None, slot_budget_fn=None, emit_receipt: bool=True) -> None:
 		self.__tests_dir = tests_dir
 		self.__workers = workers
@@ -43,9 +44,11 @@ class ParallelRunner:
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_perf_ag_timesheet_and_parallel_runner_timeout()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
+	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_02_pytest_runner_parses_durations_failed_module_and_persists_timings_file()`
 	def run(self) -> dict:
 		root = Path(self.__tests_dir).resolve()
-		mod_list = ParallelRunner.discover_modules(root, pattern=self.__pattern, modules=self.__modules, timings=ParallelRunner.__load_timings(self.__timings_file))
+		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+		mod_list = ParallelRunner.discover_modules(root, pattern=self.__pattern, modules=self.__modules, timings=ParallelRunner.load_timings(self.__timings_file))
 		if not mod_list:
 			raise ValueError(f'No test modules matched {self.__pattern!r} in {root}')
 		req_workers = max(1, int(self.__workers)) if None is not self.__workers else ParallelRunner.default_worker_count(len(mod_list))
@@ -53,16 +56,21 @@ class ParallelRunner:
 		budget_fn = self.__slot_budget_fn if None is not self.__slot_budget_fn else WorkerSemaphore.slot_budget
 		with budget_fn(req_workers) as lease:
 			eff_workers = min(max(1, int(lease['granted'])), len(mod_list))
-			if 'pytest' == PytestWorkstealRunner.resolve_runner_mode(self.__runner):
-				summary = PytestWorkstealRunner.run_for_parallel(root, mod_list, workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra=self.__env_extra)
-			else:
-				results = ParallelRunner.__run_unittest_modules(root, mod_list, eff_workers=eff_workers, failfast=self.__failfast, buffer_output=self.__buffer_output, module_timeout=self.__module_timeout, env_extra=self.__env_extra)
-				summary = ParallelRunner.__summarize_results(results, total_modules=len(mod_list), workers=eff_workers, elapsed=time.monotonic() - started)
-				if summary['ok']:
-					ParallelRunner.__save_timings(self.__timings_file, results)
+			summary = self.__execute_selected_runner(root, mod_list, eff_workers, started)
 		# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 		if self.__emit_receipt:
 			ParallelRunner.__emit_test_receipt(root, summary, modules=self.__modules, pattern=self.__pattern)
+		return summary
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`ParallelRunner.run()`
+	def __execute_selected_runner(self, root: Path, mod_list: list[Path], eff_workers: int, started: float) -> dict:
+		if 'pytest' == PytestWorkstealRunner.resolve_runner_mode(self.__runner):
+			summary = PytestWorkstealRunner.run_for_parallel(root, mod_list, workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra=self.__env_extra)
+		else:
+			results = ParallelRunner.__run_unittest_modules(root, mod_list, eff_workers=eff_workers, failfast=self.__failfast, buffer_output=self.__buffer_output, module_timeout=self.__module_timeout, env_extra=self.__env_extra)
+			summary = ParallelRunner.__summarize_results(results, total_modules=len(mod_list), workers=eff_workers, elapsed=time.monotonic() - started)
+		if summary['ok']:
+			ParallelRunner.save_timings_map(self.__timings_file, summary.get('module_durations') or {})
 		return summary
 	# @used-by :meth:`ParallelRunner.__spawn_and_wait_module()`
 	@staticmethod
@@ -92,19 +100,6 @@ class ParallelRunner:
 		run_id = str(os.environ.get('HARNESS_RECEIPT_RUN_ID') or '').strip() or uuid.uuid4().hex
 		ok = bool(summary.get('ok'))
 		ExecutionReceiptRepository.record('test_run', {'runner': str(summary.get('runner') or 'unittest'), 'scope_root': str(scope), 'is_full_suite': not narrow, 'exit_code': int(summary.get('exit_code', 1)), 'passed': int(summary.get('total_tests') or 0) if ok else 0, 'failed': 0 if ok else 1, 'skipped': 0, 'targets': [str(root)], 'run_id': run_id, 'elapsed': float(summary.get('duration_seconds') or 0.0)}, target_path=scope, from_runner=True)
-	# @used-by :meth:`ParallelRunner.__save_timings()`
-	# @used-by :meth:`ParallelRunner.run()`
-	@staticmethod
-	def __load_timings(cache_path: Path | None) -> dict[str, float]:
-		r: dict[str, float] = {}
-		if None is not cache_path and cache_path.is_file():
-			try:
-				raw = json.loads(cache_path.read_text(encoding='utf-8'))
-				if isinstance(raw, dict):
-					r = {str(k): float(v) for k, v in raw.items() if isinstance(v, (int, float))}
-			except (OSError, ValueError):
-				r = {}
-		return r
 	# @used-by :meth:`ParallelRunner.__spawn_and_wait_module()`
 	@staticmethod
 	def __parse_ran_count(output: str) -> int:
@@ -143,7 +138,7 @@ class ParallelRunner:
 		else:
 			r = ParallelRunner.__spawn_and_wait_module(module, tests_dir, failfast=failfast, buffer_output=buffer_output, timeout=timeout, stop_event=stop_event, active_procs=active_procs, active_lock=active_lock, env_extra=env_extra)
 		return r
-	# @used-by :meth:`ParallelRunner.run()`
+	# @used-by :meth:`ParallelRunner.__execute_selected_runner()`
 	@staticmethod
 	def __run_unittest_modules(root: Path, mod_list: list[Path], *, eff_workers: int, failfast: bool, buffer_output: bool, module_timeout: float, env_extra: dict[str, str] | None) -> list[dict]:
 		stop_event, active_procs, active_lock, results = (threading.Event(), set(), threading.Lock(), [])
@@ -159,18 +154,6 @@ class ParallelRunner:
 		finally:
 			pool.shutdown(wait=True, cancel_futures=True)
 		return results
-	# @used-by :meth:`ParallelRunner.run()`
-	@staticmethod
-	def __save_timings(cache_path: Path | None, results: list[dict]) -> None:
-		if None is not cache_path:
-			existing = ParallelRunner.__load_timings(cache_path)
-			for item in results:
-				if item.get('ok'):
-					existing[item['module']] = float(item['duration'])
-			try:
-				replace_bytes(cache_path, (json.dumps(existing, ensure_ascii=False, indent=2, sort_keys=True) + '\n').encode('utf-8'))
-			except OSError:
-				pass
 	# @used-by :meth:`ParallelRunner.__run_single_module()`
 	@staticmethod
 	def __spawn_and_wait_module(module: Path, tests_dir: Path, *, failfast: bool, buffer_output: bool, timeout: float, stop_event: threading.Event, active_procs: set, active_lock: threading.Lock, env_extra: dict[str, str] | None) -> dict:
@@ -197,22 +180,24 @@ class ParallelRunner:
 			procs = list(active_procs)
 		for proc in procs:
 			ProcessTree(proc).kill()
-	# @used-by :meth:`ParallelRunner.run()`
+	# @used-by :meth:`ParallelRunner.__execute_selected_runner()`
 	@staticmethod
 	def __summarize_results(results: list[dict], *, total_modules: int, workers: int, elapsed: float) -> dict:
-		passed = sum((1 for item in results if item['ok']))
+		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+		mod_durs = {it['module']: float(it['duration']) for it in results if it.get('ok')}
 		total_tests = sum((int(item['tests']) for item in results))
 		first_fail = next((item for item in results if (not item['ok']) and (not item['aborted'])), None)
-		ok = (None is first_fail) and (passed == total_modules)
+		ok = (None is first_fail) and (len(mod_durs) == total_modules)
 		slowest = sorted(({'module': it['module'], 'duration': it['duration'], 'tests': it['tests']} for it in results if not it['aborted']), key=lambda x: -x['duration'])[:10]
 		status_line = f'Ran {total_tests} tests in {elapsed:.3f}s\n' + ('OK' if ok else 'FAILED')
-		return {'ok': ok, 'valid': ok, 'exit_code': 0 if ok else 1, 'runner': 'unittest', 'workers': workers, 'total_modules': total_modules, 'passed_modules': passed, 'total_tests': total_tests, 'duration_seconds': round(elapsed, 3), 'failed_module': first_fail['module'] if first_fail else None, 'timed_out': bool(first_fail and first_fail['timed_out']), 'failure_output': (first_fail['output'][-4000:] if first_fail else ''), 'slowest_modules': slowest, 'summary': status_line}
+		return {'ok': ok, 'valid': ok, 'exit_code': 0 if ok else 1, 'runner': 'unittest', 'workers': workers, 'total_modules': total_modules, 'passed_modules': len(mod_durs), 'total_tests': total_tests, 'duration_seconds': round(elapsed, 3), 'failed_module': first_fail['module'] if first_fail else None, 'timed_out': bool(first_fail and first_fail['timed_out']), 'failure_output': (first_fail['output'][-4000:] if first_fail else ''), 'module_durations': mod_durs, 'slowest_modules': slowest, 'summary': status_line}
 	# @used-by :func:`agent_tools.parallel_runner.default_worker_count()`
 	# @used-by :meth:`ParallelRunner.run()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	@staticmethod
 	def default_worker_count(module_count: int) -> int:
-		return max(1, min(max(1, int(module_count)), min(8, os.cpu_count() or 4)))
+		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+		return max(1, min(max(1, int(module_count)), WorkerSemaphore.default_max_slots()))
 	# @used-by :func:`agent_tools.parallel_runner.discover_test_modules()`
 	# @used-by :meth:`ParallelRunner.run()`
 	@staticmethod
@@ -233,3 +218,31 @@ class ParallelRunner:
 				size = 0
 			return (-float(t_map.get(path.stem, -1.0)), -size, path.stem)
 		return sorted(found, key=_sort_key)
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
+	# @used-by :meth:`ParallelRunner.run()`
+	# @used-by :meth:`ParallelRunner.save_timings_map()`
+	@staticmethod
+	def load_timings(cache_path: Path | None) -> dict[str, float]:
+		r: dict[str, float] = {}
+		if None is not cache_path and cache_path.is_file():
+			try:
+				raw = json.loads(cache_path.read_text(encoding='utf-8'))
+				if isinstance(raw, dict):
+					r = {str(k): float(v) for k, v in raw.items() if isinstance(v, (int, float))}
+			except (OSError, ValueError):
+				r = {}
+		return r
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
+	# @used-by :meth:`ParallelRunner.__execute_selected_runner()`
+	@staticmethod
+	def save_timings_map(cache_path: Path | None, durations: dict[str, float]) -> None:
+		if None is not cache_path and durations:
+			existing = ParallelRunner.load_timings(cache_path)
+			for mod, dur in durations.items():
+				existing[str(mod)] = float(dur)
+			try:
+				replace_bytes(cache_path, (json.dumps(existing, ensure_ascii=False, indent=2, sort_keys=True) + '\n').encode('utf-8'))
+			except OSError:
+				pass

@@ -193,13 +193,10 @@ class DiffCoverageGateTests(unittest.TestCase):
 				(wt / f'tests/test_cross_{idx}.py').write_text(f'# touch {idx}\nimport unittest\nclass C{idx}(unittest.TestCase):\n\tdef test_ok(self) -> None:\n\t\tself.assertTrue(True)\n', encoding='utf-8')
 			_git(wt, 'add', '.')
 			_git(wt, 'commit', '--no-verify', '-m', 'cross cutting covered')
-			real_run = subprocess.run
-			# @used-by :meth:`DiffCoverageGateTests.test_worktree_land_handles_cross_cutting_commit_and_diff_coverage_timeout()`
-			def _timeout_pytest(cmd, *args, **kwargs):
-				if isinstance(cmd, (list, tuple)) and 'pytest' in cmd:
-					raise subprocess.TimeoutExpired(cmd=cmd, timeout=1.0)
-				return real_run(cmd, *args, **kwargs)
-			with patch.object(diff_coverage.subprocess, 'run', side_effect=_timeout_pytest):
+			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+			from Df.Harness.Tdd.DiffCoverage import DiffCoverage
+			timed_cov = {'valid': False, 'exit_code': -1, 'timed_out': True, 'backend': 'sys.monitoring', 'checked_functions': 1, 'uncovered': ['pkg/xref/calc.py:x_added (L3)'], 'targeted_modules': []}
+			with patch.object(DiffCoverage, 'evaluate_collected', return_value=timed_cov):
 				timed = worktree_land(wt, run_tests=True, remove=False, leases_dir=root / 'leases', promote_snapshot=False)
 			self.assertFalse(timed['valid'], timed)
 			self.assertEqual('diff_coverage', timed['stage'])

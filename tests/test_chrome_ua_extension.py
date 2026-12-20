@@ -39,16 +39,21 @@ def _start_ua_server(page_html: bytes, feed_body: bytes=b'', hold_live: list[boo
 		def do_GET(self) -> None:
 			captured.append((self.path, {k.lower(): v for k, v in self.headers.items()}))
 			is_feed = '/feed.json' == self.path and bool(feed_body)
+			is_probe = '/probe' == self.path
 			if is_feed:
 				feed_seen[0] = True
 			elif hold_live and hold_live[0] and ('/live' == self.path):
 				deadline = time.monotonic() + 5.0
 				while not feed_seen[0] and deadline > time.monotonic():
 					time.sleep(0.05)
-				time.sleep(0.4)
-			body = feed_body if is_feed else page_html
+			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+			if is_probe:
+				ready = 'Chrome/162.' in (self.headers.get('User-Agent') or '')
+				body = json.dumps({'ready': ready}).encode('utf-8')
+			else:
+				body = feed_body if is_feed else page_html
 			self.send_response(200)
-			self.send_header('Content-Type', 'application/json; charset=utf-8' if is_feed else 'text/html; charset=utf-8')
+			self.send_header('Content-Type', 'application/json; charset=utf-8' if is_feed or is_probe else 'text/html; charset=utf-8')
 			self.send_header('Content-Length', str(len(body)))
 			self.end_headers()
 			self.wfile.write(body)
@@ -174,7 +179,8 @@ class ChromeUaExtensionTests(unittest.TestCase):
 		chrome = Path(r'C:\Users\dfedi\AppData\Local\Google\Chrome\Application\chrome.exe')
 		if not chrome.is_file() or (not ext_dir.is_dir()):
 			self.skipTest(f'Chrome binary or Df extension unavailable: {chrome}')
-		page = b'<!doctype html><html><head><title>UA</title></head><body><pre id="out"></pre><script>setTimeout(async()=>{const hi=navigator.userAgentData?await navigator.userAgentData.getHighEntropyValues(["fullVersionList","uaFullVersion"]):null;document.getElementById("out").textContent=JSON.stringify({ua:navigator.userAgent,brands:navigator.userAgentData?navigator.userAgentData.brands:null,hi});},400);</script></body></html>'
+		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+		page = b'<!doctype html><html><head><title>UA</title></head><body><pre id="out"></pre><script>(async()=>{const end=Date.now()+8000;while(Date.now()<end){try{const r=await fetch("/probe",{cache:"no-store"});const j=await r.json();if(j.ready)break;}catch(_){}await new Promise(ok=>setTimeout(ok,80));}const hi=navigator.userAgentData?await navigator.userAgentData.getHighEntropyValues(["fullVersionList","uaFullVersion"]):null;document.getElementById("out").textContent=JSON.stringify({ua:navigator.userAgent,brands:navigator.userAgentData?navigator.userAgentData.brands:null,hi});})();</script></body></html>'
 		hold_live = [True]
 		srv, port, captured = _start_ua_server(page, b'{"channels":{"Stable":{"version":"162.0.8400.12"}}}', hold_live)
 		expected_162 = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/162.0.0.0 Safari/537.36 (Dmitrii Fediuk)'

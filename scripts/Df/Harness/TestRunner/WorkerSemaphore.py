@@ -104,6 +104,7 @@ class WorkerSemaphore:
 		return r
 	# @used-by :func:`agent_tools.worker_semaphore.default_max_slots()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.run_trace()`
+	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.default_worker_count()`
 	# @used-by :meth:`WorkerSemaphore.acquire()`
 	# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_02_worker_semaphore_fair_share_heartbeat_and_barrier()`
 	@staticmethod

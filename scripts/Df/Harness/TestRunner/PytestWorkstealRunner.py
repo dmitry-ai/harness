@@ -15,6 +15,9 @@ class PytestWorkstealRunner:
 	# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
 	HOST_ENV_STRIP = frozenset({'OPENCODE', 'OPENCODE_ACCOUNT', 'OPENCODE_CLIENT', 'OPENCODE_DESKTOP_TEST_ROOT', 'OPENCODE_INSTANCE', 'OPENCODE_SESSION_ID', 'OPENCODE_TERMINAL'})
 	HOST_XDG_STRIP = frozenset({'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME'})
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	__DURATION_RE = re.compile(r'^\s*(\d+(?:\.\d+)?)s\s+(?:call|setup|teardown)\s+([^\s:]+?\.py)(?:::|$)')
+	__FAILED_MOD_RE = re.compile(r'(?:^|\s)(?:FAILED|ERROR)\s+([^\s:]+?\.py)(?:::|\s|$)', re.M)
 	__FAILED_RE = re.compile(r'\b(\d+)\s+(?:failed|errors?)\b')
 	__PASSED_RE = re.compile(r'\b(\d+)\s+passed\b')
 	__SKIPPED_RE = re.compile(r'\b(\d+)\s+skipped\b')
@@ -37,68 +40,170 @@ class PytestWorkstealRunner:
 		cmd = PytestWorkstealRunner.__build_pytest_cmd(self.__modules, workers=self.__workers, failfast=self.__failfast)
 		run_cwd = self.__tests_dir.parent if 'tests' == self.__tests_dir.name else self.__tests_dir
 		# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
-		env = {'HARNESS_TEST_NO_FSYNC': '1', **PytestWorkstealRunner.strip_host_env(os.environ), 'HARNESS_TEST_IN_WORKER': '1', 'PYTHONUTF8': '1', 'GIT_OPTIONAL_LOCKS': '0', **(self.__env_extra or {})}
-		started, timed_out = (time.monotonic(), False)
-		with tempfile.TemporaryFile() as out_file:
-			proc = subprocess.Popen(cmd, cwd=str(run_cwd), stdin=subprocess.DEVNULL, stdout=out_file, stderr=subprocess.STDOUT, env=env, **ProcessTree.POPEN_TREE_KWARGS)
-			try:
-				rc = proc.wait(timeout=max(0.1, float(self.__timeout)))
-			except subprocess.TimeoutExpired:
-				timed_out = True
-				ProcessTree(proc).kill()
-				rc = proc.returncode if None is not proc.returncode else -1
-			out_file.seek(0)
-			output = out_file.read().decode('utf-8', errors='replace')
+		env = {'HARNESS_TEST_NO_FSYNC': '1', **PytestWorkstealRunner.strip_host_env(os.environ), 'HARNESS_TEST_IN_WORKER': '1', 'PYTHONUNBUFFERED': '1', 'PYTHONUTF8': '1', 'GIT_OPTIONAL_LOCKS': '0', **(self.__env_extra or {})}
+		started = time.monotonic()
+		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+		rc, timed_out, output = PytestWorkstealRunner.__execute_pytest(cmd, run_cwd, env, timeout=self.__timeout, failfast=self.__failfast and 1 < int(self.__workers) and 1 < len(self.__modules))
 		passed, failed, skipped = PytestWorkstealRunner.__parse_pytest_counts(output)
 		total = passed + failed + skipped
-		return {'elapsed': round(time.monotonic() - started, 3), 'failed_tests': failed, 'ok': (0 == rc) and (not timed_out) and (0 < total), 'output': output, 'passed_tests': passed, 'returncode': rc, 'runner': 'pytest', 'skipped_tests': skipped, 'timed_out': timed_out, 'total_tests': total}
+		ok = (0 == rc) and (not timed_out) and (0 < total)
+		return {'elapsed': round(time.monotonic() - started, 3), 'failed_module': None if ok else PytestWorkstealRunner.__extract_failed_module(output, self.__modules, timed_out), 'failed_tests': failed, 'module_durations': PytestWorkstealRunner.__parse_module_durations(output), 'ok': ok, 'output': output, 'passed_tests': passed, 'returncode': rc, 'runner': 'pytest', 'skipped_tests': skipped, 'timed_out': timed_out, 'total_tests': total}
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`PytestWorkstealRunner.__wait_proc()`
+	@staticmethod
+	def __advance_failfast(proc: subprocess.Popen, log_path: Path, now: float, state: list) -> bool:
+		killed_ff = False
+		if None is state[2]:
+			state[0], state[1], hit = PytestWorkstealRunner.__read_new_log_chunk(log_path, state[0], state[1])
+			state[2] = now + 0.5 if hit else None
+		elif None is state[3] and now >= state[2]:
+			ProcessTree(proc).kill_children()
+			state[3] = now + 3.0
+		elif None is not state[3] and now >= state[3]:
+			ProcessTree(proc).kill()
+			killed_ff = True
+		return killed_ff
 	# @used-by :meth:`PytestWorkstealRunner.run()`
 	@staticmethod
 	def __build_pytest_cmd(modules: list[Path], *, workers: int, failfast: bool) -> list[str]:
-		cmd = [sys.executable, '-m', 'pytest', '-q', '--no-header', '-o', 'addopts=', '-p', 'no:cacheprovider']
-		if 1 < int(workers) and 1 < len(modules):
+		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+		use_xdist = 1 < int(workers) and 1 < len(modules)
+		verb = '-v' if failfast and use_xdist else '-q'
+		cmd = [sys.executable, '-m', 'pytest', verb, '--no-header', '--durations=0', '--durations-min=0.0', '-o', 'addopts=', '-p', 'no:cacheprovider']
+		if use_xdist:
 			cmd.extend(['-n', str(int(workers)), '--dist', 'worksteal'])
+			if failfast:
+				cmd.append('--max-worker-restart=0')
 		if failfast:
 			cmd.append('-x')
 		cmd.extend((str(m) for m in modules))
 		return cmd
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`PytestWorkstealRunner.run()`
+	@staticmethod
+	def __execute_pytest(cmd: list[str], run_cwd: Path, env: dict[str, str], *, timeout: float, failfast: bool) -> tuple[int, bool, str]:
+		with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+			log_path = Path(td) / 'pytest.log'
+			with open(log_path, 'wb') as out_file:
+				proc = subprocess.Popen(cmd, cwd=str(run_cwd), stdin=subprocess.DEVNULL, stdout=out_file, stderr=subprocess.STDOUT, env=env, **ProcessTree.POPEN_TREE_KWARGS)
+				rc, timed_out = PytestWorkstealRunner.__wait_proc(proc, log_path, timeout=timeout, failfast=failfast)
+			output = log_path.read_text(encoding='utf-8', errors='replace') if log_path.is_file() else ''
+		return (rc, timed_out, output)
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`PytestWorkstealRunner.run()`
+	@staticmethod
+	def __extract_failed_module(output: str, modules: list[Path], timed_out: bool) -> str:
+		m = PytestWorkstealRunner.__FAILED_MOD_RE.search(output or '')
+		if None is not m:
+			r = Path(m.group(1)).stem
+		elif timed_out and 1 == len(modules):
+			r = modules[0].stem
+		else:
+			r = 'pytest-xdist'
+		return r
 	# @used-by :meth:`PytestWorkstealRunner.__parse_pytest_counts()`
 	@staticmethod
 	def __last_count(pattern: re.Pattern, text: str) -> int:
 		matches = list(pattern.finditer(text or ''))
 		return int(matches[-1].group(1)) if matches else 0
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`PytestWorkstealRunner.run()`
+	@staticmethod
+	def __parse_module_durations(output: str) -> dict[str, float]:
+		totals: dict[str, float] = {}
+		for line in (output or '').splitlines():
+			m = PytestWorkstealRunner.__DURATION_RE.match(line)
+			if None is not m:
+				stem = Path(m.group(2)).stem
+				totals[stem] = round(totals.get(stem, 0.0) + float(m.group(1)), 3)
+		return totals
 	# @used-by :meth:`PytestWorkstealRunner.run()`
 	@staticmethod
 	def __parse_pytest_counts(output: str) -> tuple[int, int, int]:
 		return (PytestWorkstealRunner.__last_count(PytestWorkstealRunner.__PASSED_RE, output), PytestWorkstealRunner.__last_count(PytestWorkstealRunner.__FAILED_RE, output), PytestWorkstealRunner.__last_count(PytestWorkstealRunner.__SKIPPED_RE, output))
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`PytestWorkstealRunner.__advance_failfast()`
+	@staticmethod
+	def __read_new_log_chunk(log_path: Path, offset: int, carry: str) -> tuple[int, str, bool]:
+		matched = False
+		if log_path.is_file():
+			try:
+				with open(log_path, 'rb') as rf:
+					rf.seek(offset)
+					chunk = rf.read()
+				if chunk:
+					offset += len(chunk)
+					text = carry + chunk.decode('utf-8', errors='replace')
+					matched = None is not PytestWorkstealRunner.__FAILED_MOD_RE.search(text)
+					carry = text[-256:]
+			except OSError:
+				pass
+		return (offset, carry, matched)
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
+	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
+	@staticmethod
+	def __suite_timeout(module_timeout: float, module_count: int) -> float:
+		base = float(module_timeout)
+		return base if 1 >= module_count else max(base, min(900.0, base * 3.0))
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`PytestWorkstealRunner.__execute_pytest()`
+	@staticmethod
+	def __wait_proc(proc: subprocess.Popen, log_path: Path, *, timeout: float, failfast: bool) -> tuple[int, bool]:
+		deadline = time.monotonic() + max(0.1, float(timeout))
+		state: list = [0, '', None, None]
+		timed_out, killed_ff = (False, False)
+		while None is proc.poll():
+			now = time.monotonic()
+			if now >= deadline:
+				timed_out = True
+				ProcessTree(proc).kill()
+				break
+			if failfast and PytestWorkstealRunner.__advance_failfast(proc, log_path, now, state):
+				killed_ff = True
+				break
+			time.sleep(0.05)
+		if timed_out or killed_ff or None is not state[3]:
+			time.sleep(0.25)
+		return (1 if killed_ff else (proc.returncode if None is not proc.returncode else -1), timed_out)
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.resolve_runner_mode()`
-	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.run()`
+	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__execute_selected_runner()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
+	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_01_resolve_runner_mode_auto_defaults_to_pytest_and_preserves_unittest()`
 	@staticmethod
 	def resolve_runner_mode(runner: str='auto') -> str:
 		req = str(runner or 'auto').strip().lower()
-		return 'pytest' if 'pytest' == req and PytestWorkstealRunner.xdist_available() else 'unittest'
+		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+		return 'pytest' if req in ('auto', 'pytest') and PytestWorkstealRunner.xdist_available() else 'unittest'
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_for_parallel()`
-	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.run()`
+	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__execute_selected_runner()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	@staticmethod
 	def run_for_parallel(tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None) -> dict:
-		raw = PytestWorkstealRunner(tests_dir, modules, workers=workers, failfast=failfast, timeout=module_timeout, env_extra=env_extra).run()
+		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+		eff_timeout = PytestWorkstealRunner.__suite_timeout(module_timeout, len(modules))
+		raw = PytestWorkstealRunner(tests_dir, modules, workers=workers, failfast=failfast, timeout=eff_timeout, env_extra=env_extra).run()
 		ok = bool(raw['ok'])
+		mod_durs = dict(raw.get('module_durations') or {})
+		slowest = sorted(({'duration': dur, 'module': mod} for mod, dur in mod_durs.items()), key=lambda x: -x['duration'])[:10]
 		status_line = f"Ran {raw['total_tests']} tests in {raw['elapsed']:.3f}s\n" + ('OK' if ok else 'FAILED')
-		return {'duration_seconds': raw['elapsed'], 'exit_code': 0 if ok else 1, 'failed_module': None if ok else 'pytest-xdist', 'failure_output': '' if ok else raw['output'][-4000:], 'ok': ok, 'passed_modules': len(modules) if ok else 0, 'runner': 'pytest', 'slowest_modules': [], 'summary': status_line, 'timed_out': raw['timed_out'], 'total_modules': len(modules), 'total_tests': raw['total_tests'], 'valid': ok, 'workers': workers}
+		return {'duration_seconds': raw['elapsed'], 'exit_code': 0 if ok else 1, 'failed_module': raw.get('failed_module'), 'failure_output': '' if ok else raw['output'][-4000:], 'module_durations': mod_durs, 'ok': ok, 'passed_modules': len(modules) if ok else 0, 'runner': 'pytest', 'slowest_modules': slowest, 'summary': status_line, 'timed_out': raw['timed_out'], 'total_modules': len(modules), 'total_tests': raw['total_tests'], 'valid': ok, 'workers': workers}
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_for_suite()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	@staticmethod
 	def run_for_suite(base: Path, ordered: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None) -> dict:
-		raw = PytestWorkstealRunner(base, ordered, workers=workers, failfast=failfast, timeout=module_timeout, env_extra=env_extra).run()
+		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+		eff_timeout = PytestWorkstealRunner.__suite_timeout(module_timeout, len(ordered))
+		raw = PytestWorkstealRunner(base, ordered, workers=workers, failfast=failfast, timeout=eff_timeout, env_extra=env_extra).run()
 		ok = bool(raw['ok'])
+		mod_durs = dict(raw.get('module_durations') or {})
 		st = 'timeout' if raw['timed_out'] else ('passed' if ok else 'failed')
-		res = [{'elapsed': raw['elapsed'], 'module': 'pytest-xdist', 'output': raw['output'], 'returncode': raw['returncode'], 'skipped': raw['skipped_tests'], 'status': st, 'tests': raw['total_tests']}]
-		return {'cancelled_modules': 0, 'elapsed': raw['elapsed'], 'exit_code': 0 if ok else 1, 'failed_modules': 0 if ok or raw['timed_out'] else 1, 'failfast': bool(failfast), 'module_timeout': float(module_timeout), 'ok': ok, 'passed_modules': len(ordered) if ok else 0, 'results': res, 'runner': 'pytest', 'scheduled_order': [m.relative_to(base).as_posix() for m in ordered], 'skipped_tests': raw['skipped_tests'], 'tests_dir': base.as_posix(), 'timed_out_modules': 1 if raw['timed_out'] else 0, 'total_modules': len(ordered), 'total_tests': raw['total_tests'], 'workers': workers}
+		res = [{'elapsed': raw['elapsed'], 'module': raw.get('failed_module') or 'pytest-xdist', 'output': raw['output'], 'returncode': raw['returncode'], 'skipped': raw['skipped_tests'], 'status': st, 'tests': raw['total_tests']}]
+		return {'cancelled_modules': 0, 'elapsed': raw['elapsed'], 'exit_code': 0 if ok else 1, 'failed_modules': 0 if ok or raw['timed_out'] else 1, 'failfast': bool(failfast), 'module_durations': mod_durs, 'module_timeout': float(module_timeout), 'ok': ok, 'passed_modules': len(ordered) if ok else 0, 'results': res, 'runner': 'pytest', 'scheduled_order': [m.relative_to(base).as_posix() for m in ordered], 'skipped_tests': raw['skipped_tests'], 'tests_dir': base.as_posix(), 'timed_out_modules': 1 if raw['timed_out'] else 0, 'total_modules': len(ordered), 'total_tests': raw['total_tests'], 'workers': workers}
 	# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_python_suite_with_cov()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.run_trace()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__spawn_and_wait_module()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_module_proc()`

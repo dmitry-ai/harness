@@ -2,8 +2,14 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Git.PolyglotTestRunner import PolyglotTestRunner
+# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+from Df.Harness.Tdd.DiffCoverage import DiffCoverage
+from Df.Harness.Tdd.DiffCoverageHook import DiffCoverageHook
+from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.lib.worktree import dfh_fail_land, dfh_git_exec
 from agent_tools.path_registry import project_paths
+import os
+import tempfile
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorktreeRebaseVerifier:
 	# @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
@@ -11,6 +17,7 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__run_optimistic_loop()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_worktree_lock_finder_rebase_and_removal_guard()`
 	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_03_pre_commit_and_worktree_land_block_unparented_multi_issue_turn_commit()`
+	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_03_worktree_rebase_verifier_single_pass_diff_coverage_and_timings()`
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool, workers: int | None, no_tests_reason: str | None=None, git_exec_fn=None, polyglot_test_fn=None) -> None:
 		self.__main_repo = main_repo
 		self.__wt_path = wt_path
@@ -22,11 +29,10 @@ class WorktreeRebaseVerifier:
 		self.__git_exec = git_exec_fn if None is not git_exec_fn else dfh_git_exec
 		self.__polyglot_test = polyglot_test_fn
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
-	def __check_diff_coverage(self, test_runs: int, test_res: dict | None, plan: dict | None) -> dict | None:
+	def __check_diff_coverage(self, test_runs: int, test_res: dict | None, plan: dict | None, *, cov: dict | None=None) -> dict | None:
 		from agent_tools.doc5_replay_audit import verify_worktree_answer_gate_corpus
-		from agent_tools.tdd.diff_coverage import verify_worktree_diff_coverage
-		cov = verify_worktree_diff_coverage(self.__wt_path, self.__target_branch)
-		if not cov.get('valid'):
+		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+		if None is not cov and (not cov.get('valid')):
 			joined = ', '.join(cov.get('uncovered', ())[:8])
 			cov_msg = f'Diff coverage timed out with uncovered functions: {joined}' if cov.get('timed_out') else f'Uncovered newly added production functions: {joined}'
 			r: dict | None = self.__fail_land('diff_coverage', cov_msg, test_runs=test_runs, test_result=test_res, plan=plan)
@@ -67,34 +73,53 @@ class WorktreeRebaseVerifier:
 			r = (self.__fail_land('no_tests_blocked', str(plan['blocked_error']), plan=plan), 0, None, plan)
 		else:
 			eff_run = bool(plan['should_run_tests'])
-			ok_tests, test_runs, test_res = self.__run_tests_suite(eff_run)
+			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+			ok_tests, test_runs, test_res, cov_res = self.__run_tests_suite(eff_run)
 			if not ok_tests:
 				stage = str((test_res or {}).get('failure_stage') or 'tests')
 				msg = 'Host state mutated during sandboxed tests' if 'host_mutation' == stage else ('Sandboxed land tests timed out' if (test_res or {}).get('timed_out') else 'Full test suite failed on rebased worktree')
 				err = self.__fail_land(stage, msg, test_runs=test_runs, test_result=test_res, plan=plan)
 			else:
-				err = self.__check_diff_coverage(test_runs, test_res, plan) if eff_run else None
+				err = self.__check_diff_coverage(test_runs, test_res, plan, cov=cov_res) if eff_run else None
 			r = (err, test_runs, test_res, plan)
 		return r
+	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_tests_suite()`
+	def __run_python_suite_with_cov(self, tests_dir: Path) -> tuple[bool, int, dict | None, dict]:
+		from agent_tools.parallel_runner import run_parallel_tests
+		data_dir = project_paths(self.__main_repo).data_dir
+		timings_path = data_dir / 'test-timings.json' if data_dir.is_dir() else None
+		added = DiffCoverage.find_added_production_functions(self.__wt_path, base_ref=self.__target_branch, include_working_tree=False)
+		if not added:
+			res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, emit_receipt=False)
+			r: tuple[bool, int, dict | None, dict] = (bool(res.get('ok')), 1, res, {'valid': True, 'checked_functions': 0, 'uncovered': []})
+		else:
+			base_pp = PytestWorkstealRunner.strip_host_env(os.environ).get('PYTHONPATH', '')
+			with tempfile.TemporaryDirectory() as td:
+				overlay, cov_dir = DiffCoverageHook(self.__wt_path, added, Path(td)).prepare_env_overlay(base_pythonpath=base_pp)
+				res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, env_extra=overlay, emit_receipt=False)
+				ok = bool(res.get('ok'))
+				cov = DiffCoverage.evaluate_collected(self.__wt_path, added, cov_dir, exit_code=0 if ok else 1, timed_out=bool(res.get('timed_out')))
+			r = (ok, 1, res, cov)
+		return r
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
-	def __run_tests_suite(self, eff_run: bool) -> tuple[bool, int, dict | None]:
+	def __run_tests_suite(self, eff_run: bool) -> tuple[bool, int, dict | None, dict | None]:
 		tests_dir = self.__wt_path / 'tests'
 		if not eff_run:
-			r: tuple[bool, int, dict | None] = (True, 0, None)
+			r: tuple[bool, int, dict | None, dict | None] = (True, 0, None, None)
 		elif tests_dir.is_dir():
-			from agent_tools.parallel_runner import run_parallel_tests
-			# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
-			res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, emit_receipt=False)
-			r = (bool(res.get('ok')), 1, res)
+			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+			r = self.__run_python_suite_with_cov(tests_dir)
 		else:
 			ok, res = self.__polyglot_test(self.__main_repo, self.__wt_path, base_ref=self.__target_branch) if None is not self.__polyglot_test else PolyglotTestRunner(self.__main_repo, self.__wt_path, base_ref=self.__target_branch).run()
-			r = (ok, 1 if None is not res else 0, res)
+			r = (ok, 1 if None is not res else 0, res, None)
 		return r
 	# @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__run_optimistic_loop()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_worktree_lock_finder_rebase_and_removal_guard()`
 	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_03_pre_commit_and_worktree_land_block_unparented_multi_issue_turn_commit()`
+	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_03_worktree_rebase_verifier_single_pass_diff_coverage_and_timings()`
 	def verify(self) -> tuple[dict | None, int, dict | None, dict | None]:
 		from agent_tools.python_integrity import verify_worktree_python_changes
 		from agent_tools.xref_gate import verify_worktree_xref_changes

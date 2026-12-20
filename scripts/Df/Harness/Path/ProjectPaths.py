@@ -259,6 +259,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 	# @used-by :meth:`Df.Harness.Git.PolyglotTestRunner.PolyglotTestRunner.__sandbox_root()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_python_suite_with_cov()`
 	# @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.load()`
 	# @used-by :meth:`Df.Harness.Project.CardSyncer.CardSyncer.sync()`
 	# @used-by :meth:`Df.Harness.Project.ExtraSourceBuilder.ExtraSourceBuilder.build()`
@@ -941,6 +942,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_verification_observability`
 	# @used-by :mod:`test_watchdog_and_timeout_gate`
 	# @used-by :mod:`test_wave1_worker_isolation`
+	# @used-by :mod:`test_wave2_pytest_xdist_and_single_pass_cov`
 	# @used-by :mod:`test_worker_semaphore_and_xdist`
 	# @used-by :mod:`test_workspace_context_facade`
 	# @used-by :mod:`test_worktree_cleanup_guard`
