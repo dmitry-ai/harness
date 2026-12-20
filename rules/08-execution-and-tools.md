@@ -13,7 +13,7 @@ A local Harness defect is never an external blocker: repair it via worktree and 
 Satisfy `Issue-First` ([EXEC-5](#exec-5)) before tests or code in GitHub repos.  
 Red-First TDD: write a behavioral test (no source-reading/stubs) and observe `Red` before editing code (`Green`).  
 Test Ratchet: never delete, skip, or weaken tests without audited `RATCHET-OK` (`>= 30` chars via `harness.py ratchet-ok` or linked issue).  
-Run narrow fail-fast tests (`-x`/`-f`, `WaitMsBeforeAsync: 10000`) during Red/Green and the full test suite (`harness.py run-tests` or `pytest -x`) after final edits (`harness.py tdd-check`).  
+Run targeted fail-fast tests (`-x`/`-f`, `WaitMsBeforeAsync: 10000`) during Red/Green inside linked worktrees and delegate the full test suite to `worktree-land` (or `harness.py run-tests` on `main`; `harness.py tdd-check`).  
 All 6 gates use `diff_executability` (auto-skipping non-executable tests; requiring `--no-tests-reason` on executable diffs per [worktrees-and-testing.md](../scripts/docs/worktrees-and-testing.md)).  
 Never close CLI/workflow issues or recommend mutating commands without a passing `shadow-replay`/live run (or untested warning).  
 ## EXEC-3

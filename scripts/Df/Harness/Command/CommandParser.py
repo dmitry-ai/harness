@@ -236,6 +236,7 @@ class CommandParser:
 	# @used-by :meth:`CommandParser.unwrap_watchdog()`
 	# @used-by :meth:`Df.Harness.Gate.BatchSynthesisGate.BatchSynthesisGate.__runs_build_analyses()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__worktree_full_suite_deny()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__runs_record_step()`
 	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.__scan_command()`
 	# @used-by :meth:`Df.Harness.Gate.ServerHygieneGate.ServerHygieneGate.__is_remote_cmd()`

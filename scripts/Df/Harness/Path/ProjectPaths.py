@@ -943,6 +943,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_watchdog_and_timeout_gate`
 	# @used-by :mod:`test_wave1_worker_isolation`
 	# @used-by :mod:`test_wave2_pytest_xdist_and_single_pass_cov`
+	# @used-by :mod:`test_wave3_xref_and_worktree_guard`
 	# @used-by :mod:`test_worker_semaphore_and_xdist`
 	# @used-by :mod:`test_workspace_context_facade`
 	# @used-by :mod:`test_worktree_cleanup_guard`

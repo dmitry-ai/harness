@@ -18,16 +18,18 @@ class Syncer:
 		used_by = Graph(repo_index).build()
 		target_rels = sorted(repo_index['files']) if None is files else [Path(f).as_posix() for f in files if Path(f).as_posix() in repo_index['files']]
 		changed: list[str] = []
+		# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+		warnings: list[str] = []
 		for rel in target_rels:
 			finfo = repo_index['files'][rel]
 			if finfo['syntax_error']:
 				continue
-			updated = Syncer.__sync_file_source(finfo, repo_index, used_by)
+			updated = Syncer.__sync_file_source(finfo, repo_index, used_by, warnings)
 			if updated != finfo['source']:
 				changed.append(rel)
 				if apply:
 					(self.__repo_root / rel).write_text(updated, encoding='utf-8', newline='\n')
-		return {'applied': apply, 'changed_count': len(changed), 'changed_files': changed, 'file_count': len(target_rels), 'lang': 'python', 'repo': self.__repo_root.as_posix(), 'valid': True}
+		return {'applied': apply, 'changed_count': len(changed), 'changed_files': changed, 'file_count': len(target_rels), 'lang': 'python', 'repo': self.__repo_root.as_posix(), 'valid': True, 'warnings': warnings}
 	# @used-by :meth:`Syncer.__sync_def_edit()`
 	@staticmethod
 	def __build_def_replacement(dinfo: dict, header: dict, expected_used: list[str], override_see: str | None, need_ov: bool, lines: list[str]) -> tuple[int, int, list[str]]:
@@ -48,9 +50,11 @@ class Syncer:
 	@staticmethod
 	def __check_def_xref(finfo: dict, dinfo: dict, repo_index: dict, used_by: dict[str, set[tuple[str, str]]], errs: list[str]) -> None:
 		rel, mod, qn = (finfo['rel_path'], finfo['module'], dinfo['qualname'])
+		# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+		skey = dinfo.get('symbol_key') or f'{mod}.{qn}'
 		hdr = Tags(finfo['lines'], dinfo['dec_lineno'], rel).parse_header_block()
 		errs.extend(hdr['syntax_errors'])
-		Syncer.__check_used_by_tags(rel, mod, dinfo, hdr, used_by.get(f'{mod}.{qn}', set()), repo_index, errs)
+		Syncer.__check_used_by_tags(rel, mod, dinfo, hdr, used_by.get(skey, set()), repo_index, errs)
 		Syncer.__check_see_tags(rel, mod, hdr, repo_index, errs)
 		Syncer.__check_override_contract(finfo, dinfo, hdr, repo_index, errs)
 	# @used-by :meth:`Syncer.check_repo()`
@@ -88,7 +92,8 @@ class Syncer:
 	# @used-by :meth:`Syncer.__check_def_xref()`
 	@staticmethod
 	def __check_used_by_tags(rel: str, mod: str, dinfo: dict, hdr: dict, computed: set[tuple[str, str]], repo_index: dict, errs: list[str]) -> None:
-		actual_refs, manual_ext = Syncer.__collect_actual_used_by(rel, mod, hdr, repo_index, errs)
+		# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+		actual_refs, manual_ext = Syncer.__collect_actual_used_by(rel, mod, hdr, computed, repo_index, errs)
 		expected = Syncer.__expected_used_by_lines(computed, manual_ext, mod)
 		ln, qn = (dinfo['lineno'], dinfo['qualname'])
 		if not actual_refs:
@@ -99,7 +104,7 @@ class Syncer:
 			errs.append(f'XREF: {rel}:{ln} @used-by drift on {qn} (missing={missing[:3]}, stale={stale[:3]})')
 	# @used-by :meth:`Syncer.__check_used_by_tags()`
 	@staticmethod
-	def __collect_actual_used_by(rel: str, mod: str, hdr: dict, repo_index: dict, errs: list[str]) -> tuple[list[str], list[str]]:
+	def __collect_actual_used_by(rel: str, mod: str, hdr: dict, computed: set[tuple[str, str]], repo_index: dict, errs: list[str]) -> tuple[list[str], list[str]]:
 		actual_refs, manual_ext = ([], [])
 		for entry in hdr['used_by']:
 			rval, eln = (entry['raw_value'], entry['lineno'])
@@ -108,11 +113,25 @@ class Syncer:
 				ok, _ = Tags.resolve_sphinx_target(entry['sphinx_target'], mod, repo_index)
 				if not ok:
 					errs.append(f'XREF: {rel}:{eln} unresolved @used-by target {rval}')
+				elif Syncer.__is_manual_stdlib_sphinx(entry, mod, computed):
+					errs.append(f'XREF: {rel}:{eln} manual stdlib Sphinx @used-by {rval} is not a valid external marker; rely on synthetic Python protocol edges or a plain external runner token')
 			elif Tags.is_valid_external_target(rval, repo_index['repo_root']):
 				manual_ext.append(rval)
 			else:
 				errs.append(f'XREF: {rel}:{eln} invalid external @used-by target {rval}')
 		return (actual_refs, manual_ext)
+	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+	# @used-by :meth:`Syncer.__collect_actual_used_by()`
+	# @used-by :meth:`Syncer.__sync_def_edit()`
+	@staticmethod
+	def __is_manual_stdlib_sphinx(entry: dict, mod: str, computed: set[tuple[str, str]]) -> bool:
+		tgt = entry.get('sphinx_target')
+		r = False
+		if tgt:
+			clean = tgt[:-2] if tgt.endswith('()') else tgt
+			comp_refs = {Tags.format_ref(ck, kd, mod) for ck, kd in computed}
+			r = entry['raw_value'] not in comp_refs and Tags.resolve_stdlib_symbol(clean)
+		return r
 	# @used-by :meth:`Syncer.__check_used_by_tags()`
 	# @used-by :meth:`Syncer.__sync_def_edit()`
 	@staticmethod
@@ -166,11 +185,18 @@ class Syncer:
 		return pos
 	# @used-by :meth:`Syncer.__sync_file_source()`
 	@staticmethod
-	def __sync_def_edit(finfo: dict, dinfo: dict, lines: list[str], repo_index: dict, used_by: dict[str, set[tuple[str, str]]]) -> tuple[tuple[int, int, list[str]], bool]:
+	def __sync_def_edit(finfo: dict, dinfo: dict, lines: list[str], repo_index: dict, used_by: dict[str, set[tuple[str, str]]], warnings: list[str]) -> tuple[tuple[int, int, list[str]], bool]:
 		mod, qn = (finfo['module'], dinfo['qualname'])
+		# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+		skey = dinfo.get('symbol_key') or f'{mod}.{qn}'
+		comp = used_by.get(skey, set())
 		hdr = Tags(lines, dinfo['dec_lineno'], finfo['rel_path']).parse_header_block()
 		manual_ext = [e['raw_value'] for e in hdr['used_by'] if None is e['sphinx_target'] and Tags.is_valid_external_target(e['raw_value'], repo_index['repo_root'])]
-		expected_used = Syncer.__expected_used_by_lines(used_by.get(f'{mod}.{qn}', set()), manual_ext, mod)
+		for entry in hdr['used_by']:
+			if Syncer.__is_manual_stdlib_sphinx(entry, mod, comp):
+				manual_ext.append(entry['raw_value'])
+				warnings.append(f"XREF: {finfo['rel_path']}:{entry['lineno']} preserved manual stdlib Sphinx @used-by {entry['raw_value']} (not a valid external marker)")
+		expected_used = Syncer.__expected_used_by_lines(comp, manual_ext, mod)
 		ov_base = Syncer.__override_base_for_def(finfo, dinfo, repo_index)
 		ov_see = Syncer.__format_override_see(ov_base, mod) if None is not ov_base else None
 		need_ov = None is not ov_base
@@ -178,12 +204,12 @@ class Syncer:
 		return (edit, need_ov and (not dinfo['has_override']))
 	# @used-by :meth:`Syncer.sync()`
 	@staticmethod
-	def __sync_file_source(finfo: dict, repo_index: dict, used_by: dict[str, set[tuple[str, str]]]) -> str:
+	def __sync_file_source(finfo: dict, repo_index: dict, used_by: dict[str, set[tuple[str, str]]], warnings: list[str]) -> str:
 		lines = list(finfo['lines'])
 		edits: list[tuple[int, int, list[str]]] = []
 		added_override = False
 		for dinfo in finfo['defs']:
-			edit, did_ov = Syncer.__sync_def_edit(finfo, dinfo, lines, repo_index, used_by)
+			edit, did_ov = Syncer.__sync_def_edit(finfo, dinfo, lines, repo_index, used_by, warnings)
 			edits.append(edit)
 			added_override = added_override or did_ov
 		for start, end, repl in sorted(edits, key=lambda x: x[0], reverse=True):
@@ -227,6 +253,8 @@ class Syncer:
 	# @used-by :func:`agent_tools.xref.python_sync.check_python_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Engine.Engine.check()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_xref_cov.DfHarnessS11Wave2bXrefCovTests.test_python_xref_covers_all_exports_with_overrides_and_stdlib_tags()`
+	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_01_xref_dataclass_post_init_init_subclass_set_name_and_property_accessors()`
+	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_02_xref_stdlib_sphinx_diagnostic_in_check_and_no_silent_erasure_in_sync()`
 	@staticmethod
 	def check_repo(repo_root: Path, *, files: list[str] | None=None, overrides_map: dict[str, str] | None=None) -> dict:
 		repo_index = Model(repo_root, overrides_map=overrides_map).build_repo_index()

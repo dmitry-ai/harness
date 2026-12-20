@@ -154,6 +154,7 @@ class Tags:
 	# @used-by :func:`agent_tools.xref.python_tags.format_ref()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__expected_used_by_lines()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__format_override_see()`
+	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__is_manual_stdlib_sphinx()`
 	@staticmethod
 	def format_ref(target_key: str, target_kind: str, current_module: str) -> str:
 		if 'external' == target_kind:
@@ -210,6 +211,7 @@ class Tags:
 	# @used-by :func:`agent_tools.xref.python_tags.resolve_stdlib_symbol()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Overrides.Overrides.__resolve_base_target()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Overrides.Overrides.__resolve_stdlib_base()`
+	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__is_manual_stdlib_sphinx()`
 	# @used-by :meth:`Tags.__resolve_module_attr_in_repo()`
 	# @used-by :meth:`Tags.resolve_sphinx_target()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_xref_cov.DfHarnessS11Wave2bXrefCovTests.test_python_xref_covers_all_exports_with_overrides_and_stdlib_tags()`

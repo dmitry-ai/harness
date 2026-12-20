@@ -28,11 +28,23 @@ class Graph:
 		Graph.__add_uses_edges(self.__repo_index, used_by)
 		Graph.__add_override_and_test_edges(self.__repo_index, used_by)
 		return used_by
+	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+	# @used-by :meth:`Graph.__add_method_framework_edges()`
+	@staticmethod
+	def __add_datamodel_edges(finfo: dict, cinfo: dict, dinfo: dict, skey: str, repo_index: dict, used_by: dict[str, set[tuple[str, str]]]) -> None:
+		mod, name = (finfo['module'], dinfo['name'])
+		if '__post_init__' == name and any((d in ('dataclass', 'dataclasses.dataclass') for d in cinfo.get('decorators') or ())):
+			Graph.__add_edge(used_by, skey, 'dataclasses', 'mod')
+		elif '__init_subclass__' == name:
+			Graph.__add_edge(used_by, skey, mod, 'mod')
+		elif '__set_name__' == name:
+			Graph.__link_descriptor_owners(f"{mod}.{dinfo['class_qualname']}", skey, repo_index, used_by)
 	# @used-by :meth:`Graph.__add_override_and_test_edges()`
 	@staticmethod
 	def __add_def_framework_edge(finfo: dict, dinfo: dict, is_test_mod: bool, repo_index: dict, used_by: dict[str, set[tuple[str, str]]]) -> None:
 		mod, qn = (finfo['module'], dinfo['qualname'])
-		skey = f'{mod}.{qn}'
+		# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+		skey = dinfo.get('symbol_key') or f'{mod}.{qn}'
 		if dinfo['is_nested'] and dinfo['parent_resolvable']:
 			pr = dinfo['parent_resolvable']
 			p_key = f'{mod}.{pr}'
@@ -44,10 +56,13 @@ class Graph:
 			Graph.__add_edge(used_by, skey, 'pytest', 'external')
 		elif '__getattr__' == dinfo['name']:
 			Graph.__add_edge(used_by, skey, mod, 'mod')
+	# @used-by :meth:`Graph.__add_datamodel_edges()`
 	# @used-by :meth:`Graph.__add_def_framework_edge()`
 	# @used-by :meth:`Graph.__add_method_framework_edges()`
+	# @used-by :meth:`Graph.__add_override_and_test_edges()`
 	# @used-by :meth:`Graph.__add_uses_edges()`
 	# @used-by :meth:`Graph.__link_class_member()`
+	# @used-by :meth:`Graph.__link_descriptor_owners()`
 	# @used-by :meth:`Graph.__link_unique_or_typed_attr()`
 	# @used-by :meth:`Graph.__record_all_exports()`
 	# @used-by :meth:`Graph.__record_attr_ref()`
@@ -66,6 +81,8 @@ class Graph:
 			ov = Overrides(finfo, cinfo, repo_index).find_overridden_method(dinfo['name'])
 			if None is not ov and ov not in repo_index['symbols'] and (not dinfo['name'].startswith('__')):
 				Graph.__add_edge(used_by, skey, ov, 'meth')
+			# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+			Graph.__add_datamodel_edges(finfo, cinfo, dinfo, skey, repo_index, used_by)
 	# @used-by :meth:`Graph.build()`
 	@staticmethod
 	def __add_override_and_test_edges(repo_index: dict, used_by: dict[str, set[tuple[str, str]]]) -> None:
@@ -73,6 +90,12 @@ class Graph:
 			is_test_mod = finfo['rel_path'].startswith('tests/')
 			for dinfo in finfo['defs']:
 				Graph.__add_def_framework_edge(finfo, dinfo, is_test_mod, repo_index, used_by)
+		# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+		for base_key, acc_keys in (repo_index.get('property_accessors') or {}).items():
+			callers = list(used_by.get(base_key, ()))
+			for acc_key in acc_keys:
+				for ckey, ckind in callers:
+					Graph.__add_edge(used_by, acc_key, ckey, ckind)
 	# @used-by :meth:`Graph.build()`
 	@staticmethod
 	def __add_uses_edges(repo_index: dict, used_by: dict[str, set[tuple[str, str]]]) -> None:
@@ -129,6 +152,15 @@ class Graph:
 				bkey = Graph.__resolve_class_key(b_raw, finfo, finfo['imports'], repo_index)
 				if bkey and bkey != class_key:
 					Graph.__link_class_member(bkey, attr, repo_index, caller, used_by)
+	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+	# @used-by :meth:`Graph.__add_datamodel_edges()`
+	@staticmethod
+	def __link_descriptor_owners(desc_ckey: str, skey: str, repo_index: dict, used_by: dict[str, set[tuple[str, str]]]) -> None:
+		for oc_info in repo_index['classes'].values():
+			ofinfo = repo_index['by_module'][oc_info['module']]
+			for raw_cls in (oc_info.get('desc_attrs') or {}).values():
+				if desc_ckey == Graph.__resolve_class_key(raw_cls, ofinfo, ofinfo['imports'], repo_index):
+					Graph.__add_edge(used_by, skey, oc_info['module'], 'mod')
 	# @used-by :meth:`Graph.__record_attr_ref()`
 	@staticmethod
 	def __link_super_member(finfo: dict, cls_qn: str, attr: str, repo_index: dict, caller: tuple[str, str], used_by: dict[str, set[tuple[str, str]]]) -> None:
@@ -232,6 +264,7 @@ class Graph:
 		return r
 	# @used-by :meth:`Graph.__collect_local_bindings()`
 	# @used-by :meth:`Graph.__link_class_member()`
+	# @used-by :meth:`Graph.__link_descriptor_owners()`
 	# @used-by :meth:`Graph.__link_super_member()`
 	# @used-by :meth:`Graph.__link_unique_or_typed_attr()`
 	# @used-by :meth:`Graph.__record_name_or_call_ref()`

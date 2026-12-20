@@ -7,6 +7,8 @@ from Df.Harness.Command.ParsedInvocation import ParsedInvocation
 from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Tdd.CommandInspector import CommandInspector
 from Df.Harness.Tdd.PhpRunnerResolver import PhpRunnerResolver
+# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+import os
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 class FailfastGate:
@@ -176,6 +178,32 @@ class FailfastGate:
 		exe = FailfastGate.__norm_exe(inv.raw_executable)
 		hit = FailfastGate.__match_py_or_js_runner(inv, exe) or FailfastGate.__match_other_runner(inv, exe)
 		return None if None is hit or FailfastGate.__has_failfast(hit[0], inv.args) else hit
+	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+	# @used-by :meth:`FailfastGate.__worktree_full_suite_deny()`
+	@staticmethod
+	def __inv_arg_targets(invs: list[ParsedInvocation], base_cwd: Path | None) -> list[str]:
+		skip = frozenset({'discover', 'run', 'run-tests', 'test'})
+		out: list[str] = []
+		for inv in invs:
+			for tok in inv.args:
+				if tok and (not tok.startswith('-')) and tok.lower() not in skip and ('/' in tok or '\\' in tok or (None is not base_cwd and (base_cwd / tok).exists())):
+					out.append(tok)
+		return out
+	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+	# @used-by :meth:`FailfastGate.evaluate()`
+	@staticmethod
+	def __worktree_full_suite_deny(cmd: str, info: dict, cwd: str | Path | None) -> str | None:
+		r: str | None = None
+		if info.get('ordinary_full_suite') and '1' != os.environ.get('HARNESS_LAND_VERIFIER'):
+			invs = [inv for inv in CommandParser.parse_all(cmd) if not inv.is_non_exec]
+			opt_out = any(('--force-full-suite' in inv.args or any(('HARNESS_LAND_VERIFIER' == k and '1' == v for k, v in inv.env_overrides)) for inv in invs))
+			if not opt_out:
+				base_cwd = Path(cwd).resolve() if None is not cwd and str(cwd).strip() else None
+				targets = FailfastGate.__inv_arg_targets(invs, base_cwd)
+				in_wt = any((FailfastGate.is_linked_worktree_path(t, base_cwd) for t in targets)) if targets else FailfastGate.is_linked_worktree_path(base_cwd)
+				if in_wt:
+					r = 'Manual full test suite run is blocked inside a linked worktree; run targeted module tests (--module / -k / single test file) and let worktree-land execute the full suite (or pass --force-full-suite).'
+		return r
 	# @used-by :meth:`FailfastGate.__apply_timeout_guard()`
 	@staticmethod
 	def __wrap_watchdog_cmd(cmd: str) -> str:
@@ -183,12 +211,31 @@ class FailfastGate:
 	# @used-by :func:`agent_tools.failfast_gate.evaluate_pre_tool_use_test_failfast()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_analyzers_and_checkers()`
 	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_failfast_gate_detects_missing_stop_on_failure_on_php_phpunit()`
-	def evaluate(self, name: str, args: dict) -> tuple[str | None, dict | None]:
+	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_03b_failfast_and_rules_server_gate_worktree_guard()`
+	def evaluate(self, name: str, args: dict, *, cwd: str | Path | None=None) -> tuple[str | None, dict | None]:
 		r: tuple[str | None, dict | None] = (None, None)
 		if 'run_command' == name:
 			cmd = str(args.get('CommandLine') or '')
-			if CommandInspector(cmd).classify_test_command().get('is_test_cmd'):
-				r = FailfastGate.__normalize_test_cmd(cmd, args)
+			# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+			info = CommandInspector(cmd).classify_test_command()
+			if info.get('is_test_cmd'):
+				wt_deny = FailfastGate.__worktree_full_suite_deny(cmd, info, cwd)
+				r = (wt_deny, None) if None is not wt_deny else FailfastGate.__normalize_test_cmd(cmd, args)
+		return r
+	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_run_tests()`
+	# @used-by :meth:`FailfastGate.__worktree_full_suite_deny()`
+	@staticmethod
+	def is_linked_worktree_path(raw: str | Path | None, base_cwd: Path | None=None) -> bool:
+		r = False
+		if None is not raw and str(raw).strip():
+			cand = Path(str(raw).strip())
+			resolved = cand.resolve() if cand.is_absolute() else ((base_cwd / cand).resolve() if None is not base_cwd else cand.resolve())
+			for anc in (resolved, *resolved.parents):
+				git_entry = anc / '.git'
+				if git_entry.exists():
+					r = git_entry.is_file()
+					break
 		return r
 	# @used-by :func:`agent_tools.failfast_gate.missing_failfast_flag()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__collect_failfast_warnings()`

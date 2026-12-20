@@ -15,15 +15,17 @@ class RulesServerGate:
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_code_autonomy_and_client_blocking()`
 	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_02_rules_server_gate_records_telemetry_only_on_allow_never_on_deny()`
+	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_03b_failfast_and_rules_server_gate_worktree_guard()`
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
+	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
 	# @used-by :meth:`RulesServerGate.run()`
 	@staticmethod
-	def __apply_failfast(name: str, args: dict, decision: dict) -> dict:
+	def __apply_failfast(name: str, args: dict, decision: dict, cwd: str | None=None) -> dict:
 		r = decision
 		if 'run_command' == name and 'allow' == decision.get('decision'):
 			from agent_tools.failfast_gate import evaluate_pre_tool_use_test_failfast
-			ff_err, ff_overwrite = evaluate_pre_tool_use_test_failfast(name, args)
+			ff_err, ff_overwrite = evaluate_pre_tool_use_test_failfast(name, args, cwd=cwd)
 			if ff_err:
 				r = {'decision': 'deny', 'reason': f'REJECTED (EXEC-2-TEST-FAILFAST-GATE): {ff_err}'}
 			elif ff_overwrite:
@@ -69,6 +71,7 @@ class RulesServerGate:
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
 	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_code_autonomy_and_client_blocking()`
 	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_02_rules_server_gate_records_telemetry_only_on_allow_never_on_deny()`
+	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_03b_failfast_and_rules_server_gate_worktree_guard()`
 	def run(self) -> dict:
 		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 		from agent_tools.gates import run_pre_tool_gates
@@ -79,13 +82,14 @@ class RulesServerGate:
 			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 			from Df.Harness.Gate.StallCircuitGate import StallCircuitGate
 			with ActiveTurnPointer.scoped_turn_context():
-				dec = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending))
+				# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+				dec = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending), cwd=self.__payload.get('cwd'))
 				r = self.__apply_markdown_slop(name, args, dec, self.__payload, pending)
 				self.__flush_pending_deferrals(r, pending)
 				self.__flush_telemetry(name, args, r)
 				StallCircuitGate().record_outcome(name, args, self.__payload, r, denied_gate=StallCircuitGate.extract_denied_gate(r.get('reason')), denied_reason=r.get('reason'))
 		else:
-			r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending))
+			r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending), cwd=self.__payload.get('cwd'))
 			self.__flush_pending_deferrals(r, pending)
 			self.__flush_telemetry(name, args, r)
 		return r

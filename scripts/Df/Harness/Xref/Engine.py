@@ -42,23 +42,30 @@ class Engine:
 		return r
 	# @used-by :func:`agent_tools.xref.format_xref_text()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_python_xref_classes_and_engine_roundtrip()`
+	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_02_xref_stdlib_sphinx_diagnostic_in_check_and_no_silent_erasure_in_sync()`
 	@staticmethod
 	def format_text(res: dict) -> str:
 		lines = [f"xref ({res.get('lang', 'all')}): valid={res.get('valid')} files={res.get('file_count', 0)} issues={res.get('issue_count', 0)}"]
 		lines.extend((f'  - {issue}' for issue in (res.get('issues') or ())[:50]))
+		# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+		lines.extend((f'  ! {warn}' for warn in (res.get('warnings') or ())[:50]))
 		lines.extend((f'  * {changed}' for changed in (res.get('changed_files') or ())[:50]))
 		return '\n'.join(lines) + '\n'
 	# @used-by :func:`agent_tools.xref.run_xref_sync()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_xref_cov.DfHarnessS11Wave2bXrefCovTests.test_java_xref_covers_enums_anon_classes_overrides_and_external_tags()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_xref_cov.DfHarnessS11Wave2bXrefCovTests.test_js_xref_covers_classes_arrows_templates_imports_and_sync()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_xref_cov.DfHarnessS11Wave2bXrefCovTests.test_python_xref_covers_all_exports_with_overrides_and_stdlib_tags()`
+	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_01_xref_dataclass_post_init_init_subclass_set_name_and_property_accessors()`
+	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_02_xref_stdlib_sphinx_diagnostic_in_check_and_no_silent_erasure_in_sync()`
 	@staticmethod
 	def sync_repo(repo: Path, *, lang: str='all', apply: bool=True, files: list[str] | None=None) -> dict:
 		runners = {'java': JavaSyncer, 'js': JsSyncer, 'python': PythonSyncer}
 		root = Path(repo).resolve()
-		file_count, changed = (0, [])
+		# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+		file_count, changed, warnings = (0, [], [])
 		for name in Engine.__selected_langs(lang):
 			sub = runners[name](root).sync(apply=apply, files=files)
 			file_count += int(sub.get('file_count', 0))
 			changed.extend(sub.get('changed_files') or ())
-		return {'applied': apply, 'changed_count': len(changed), 'changed_files': changed, 'file_count': file_count, 'lang': lang, 'repo': root.as_posix(), 'valid': True}
+			warnings.extend(sub.get('warnings') or ())
+		return {'applied': apply, 'changed_count': len(changed), 'changed_files': changed, 'file_count': file_count, 'lang': lang, 'repo': root.as_posix(), 'valid': True, 'warnings': warnings}

@@ -4,6 +4,8 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.lib.cli_input import dfh_load_operation_input
 from Df.Harness.lib.path_resolve import dfh_var_value
+# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+import os
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`dfh_exec_runtime_promote()`
 # @used-by :func:`dfh_exec_runtime_status()`
@@ -116,10 +118,20 @@ def dfh_exec_rules_audit(args: Any) -> dict:
 	if args.semantic_brief:
 		rep['semantic_brief'] = build_semantic_audit_brief(prim, workspace=args.workspace)
 	return rep
+# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
+# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_03a_cli_run_tests_worktree_guard_and_verifier_env()`
 def dfh_exec_run_tests(args: Any) -> dict:
-	from agent_tools.suite_runner import run_test_suite
-	return run_test_suite(args.target, workers=args.workers, module_timeout=args.module_timeout, failfast=not args.no_failfast, pattern=args.pattern, modules=args.module, runner=args.runner)
+	from Df.Harness.Gate.FailfastGate import FailfastGate
+	eff_target = Path(args.target).resolve() if None is not args.target else (Path(__file__).resolve().parents[4] / 'tests').resolve()
+	is_full = (not args.module) and ('*' in str(args.pattern or '') or '?' in str(args.pattern or ''))
+	if is_full and '1' != os.environ.get('HARNESS_LAND_VERIFIER') and (not bool(getattr(args, 'force_full_suite', False))) and FailfastGate.is_linked_worktree_path(eff_target):
+		msg = 'Manual full test suite run blocked inside linked worktree; run targeted module tests (--module / -k / single file) and delegate the full suite to worktree-land (or pass --force-full-suite).'
+		r: dict = {'cancelled_modules': 0, 'elapsed': 0.0, 'error': msg, 'exit_code': 2, 'failed_modules': 0, 'failfast': not args.no_failfast, 'module_durations': {}, 'module_timeout': float(args.module_timeout), 'ok': False, 'passed_modules': 0, 'results': [], 'runner': str(args.runner or 'auto'), 'scheduled_order': [], 'skipped_tests': 0, 'tests_dir': eff_target.as_posix(), 'timed_out_modules': 0, 'total_modules': 0, 'total_tests': 0, 'valid': False, 'workers': int(args.workers or 1)}
+	else:
+		from agent_tools.suite_runner import run_test_suite
+		r = run_test_suite(args.target, workers=args.workers, module_timeout=args.module_timeout, failfast=not args.no_failfast, pattern=args.pattern, modules=args.module, runner=args.runner)
+	return r
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 def dfh_exec_runtime_promote(args: Any) -> dict:
@@ -223,10 +235,14 @@ def dfh_format_rules_audit(res: dict, args: Any) -> str | None:
 		from agent_tools.rules_audit import format_rules_audit_text
 		r = format_rules_audit_text(res)
 	return r
+# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
+# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_03a_cli_run_tests_worktree_guard_and_verifier_env()`
 def dfh_format_run_tests(res: dict, args: Any) -> str | None:
 	if 'json' == args.format:
 		r = None
+	elif res.get('error'):
+		r = f"ERROR: {res['error']}\n"
 	else:
 		from agent_tools.suite_runner import format_text_report
 		r = format_text_report(res)

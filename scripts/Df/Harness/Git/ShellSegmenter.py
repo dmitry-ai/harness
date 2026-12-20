@@ -220,6 +220,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Xref.Python.Graph.Graph.__follow_reexport()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Graph.Graph.__resolve_class_key()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Graph.Graph.__resolve_dotted_symbol()`
+	# @used-by :meth:`Df.Harness.Xref.Python.Model.Model.__resolve_decorator()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Model.Model.__resolve_relative_module()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Model.Model.add_import_node()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Overrides.Overrides.__expand_local_alias()`
