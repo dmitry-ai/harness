@@ -83,6 +83,7 @@ def clone_template_bare_repo(dest: Path, *, initial_branch: str='main') -> Path:
 # @used-by :meth:`test_worktree_flow.WorktreeFlowTests._init_repo()`
 # @used-by :meth:`test_worktree_flow.WorktreeFlowTests.test_isolated_temp_project_ignores_unrelated_host_worktree_cwd()`
 # @used-by :meth:`test_worktree_flow.WorktreeFlowTests.test_resolve_code_scope_keeps_active_worktree_for_new_files_and_falls_back_after_cleanup()`
+# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_04_batch_worktree_lander_preserves_main_head_on_canary_failure()`
 def clone_template_git_repo(dest: Path, *, initial_branch: str='main', remote_url: str | None=None, push_url: str | None=None) -> Path:
 	tmpl = _WORK_TEMPLATES.get(initial_branch)
 	if None is tmpl or (not tmpl.is_dir()):

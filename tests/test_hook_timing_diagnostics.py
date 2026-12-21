@@ -111,7 +111,8 @@ class HookTimingDiagnosticsTests(unittest.TestCase):
 			store, runner = _stage_store(base, {'check_pre_invocation.py': _SLEEP_STUB}, prev_scripts={'check_pre_invocation.py': _LKG_REASON_STUB})
 			cid = '11111111-2222-4333-8444-555555555553'
 			proc = _run_hook(runner, store, 'check_pre_invocation.py', {'conversationId': cid, 'workspacePaths': ['C:/work/timeout_proj']}, extra_env={'HARNESS_HOOK_WATCHDOG_SECONDS': '0.15'})
-			self.assertEqual(0, proc.returncode)
+			# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+			self.assertEqual(1, proc.returncode)
 			rows = HookTimingLogRepository(store).query(conversation_id=cid)
 			self.assertEqual(1, len(rows))
 			self.assertEqual('timeout_fallback', rows[0]['decision'])

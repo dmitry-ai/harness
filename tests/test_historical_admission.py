@@ -75,7 +75,7 @@ class Later(datetime):
 	# @used-by :meth:`Df.Harness.Research.Collector.Collector.__persist_fresh()`
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`
 	# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__activate_release()`
-	# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__promote_locked()`
+	# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__stage_and_check()`
 	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.record_exemption()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.run()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`

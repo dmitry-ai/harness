@@ -36,6 +36,7 @@ def _is_pid_alive(pid: int) -> bool:
 # @used-by :meth:`HookRunnerWatchdogTests.test_default_watchdog_falls_back_to_lkg_on_8s_delay_within_10s()`
 # @used-by :meth:`HookRunnerWatchdogTests.test_watchdog_env_override_terminates_hung_child_process_and_keeps_ascii_header()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_single_process_watchdog_and_hung_timeout_lkg_fallback()`
+# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_03_launcher_watchdog_single_10s_budget_no_lkg_spawn_on_timeout()`
 def _seed_two_releases(base: Path) -> tuple[Path, Path, Path, str, str]:
 	from agent_tools.runtime_snapshot import harness_hook_runner_source, promote_runtime_snapshot
 	repo = base / 'proj/\u2c0f/\u227b/\u2655/\u26ef'
@@ -81,18 +82,19 @@ def _seed_two_releases(base: Path) -> tuple[Path, Path, Path, str, str]:
 # "Add soft watchdog timeout with LKG fallback to harness_hook_runner":
 # https://github.com/dmitry-ai/harness/issues/252
 class HookRunnerWatchdogTests(unittest.TestCase):
+	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 	# @used-by :mod:`unittest`
 	def test_default_watchdog_falls_back_to_lkg_on_8s_delay_within_10s(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			_, store, runner, sha1, sha2 = _seed_two_releases(Path(td).resolve())
-			(store / 'releases' / sha2 / 'scripts/check_markdown_slop.py').write_text('import time\ntime.sleep(8.0)\n', encoding='utf-8')
+			(store / 'releases' / sha2 / 'scripts/check_markdown_slop.py').write_text('import time\ntime.sleep(15.0)\n', encoding='utf-8')
 			payload = json.dumps({'toolCall': {'name': 'write_file', 'args': {'Path': 'x.md', 'Content': 'ok'}}})
 			t0 = time.perf_counter()
-			proc = subprocess.run([sys.executable, str(runner), 'check_markdown_slop.py'], input=payload, text=True, encoding='utf-8', capture_output=True, timeout=15, check=False)
+			proc = subprocess.run([sys.executable, str(runner), 'check_markdown_slop.py'], input=payload, text=True, encoding='utf-8', capture_output=True, timeout=20, check=False)
 			elapsed = time.perf_counter() - t0
-			self.assertEqual(0, proc.returncode, proc.stderr)
-			self.assertLess(elapsed, 9.5, f'Watchdog fallback took {elapsed:.2f}s (expected < 9.5s)')
-			self.assertEqual('LKG-PREVIOUS-OK', json.loads(proc.stdout)['reason'])
+			self.assertEqual(1, proc.returncode, proc.stderr)
+			self.assertLess(elapsed, 13.0, f'Watchdog timeout took {elapsed:.2f}s (expected < 13.0s)')
+			self.assertEqual('', proc.stdout.strip())
 			self.assertIn('TimeoutError', proc.stderr)
 			fb_log = (store / 'fallback.log').read_text(encoding='utf-8')
 			self.assertIn('TimeoutError', fb_log)
@@ -113,9 +115,10 @@ class HookRunnerWatchdogTests(unittest.TestCase):
 			t0 = time.perf_counter()
 			proc = subprocess.run([sys.executable, str(runner), 'check_markdown_slop.py'], input='{}', text=True, encoding='utf-8', capture_output=True, env=env, timeout=10, check=False)
 			elapsed = time.perf_counter() - t0
-			self.assertEqual(0, proc.returncode, proc.stderr)
+			# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+			self.assertEqual(1, proc.returncode, proc.stderr)
 			self.assertLess(elapsed, 4.0)
-			self.assertEqual('LKG-PREVIOUS-OK', json.loads(proc.stdout)['reason'])
+			self.assertEqual('', proc.stdout.strip())
 			self.assertTrue(pid_file.is_file())
 			hung_pid = int(pid_file.read_text(encoding='utf-8').strip())
 			time.sleep(0.1)

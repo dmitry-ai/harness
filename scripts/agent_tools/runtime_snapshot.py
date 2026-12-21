@@ -8,6 +8,7 @@ from .runtime_launchers import git_hook_launcher_source, harness_hook_runner_sou
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # @used-by :func:`_validate_staged_release()`
 # @used-by :func:`promote_runtime_snapshot()`
+# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__make_promoter()`
 def _canary_via_facade(staging: Path) -> tuple[bool, str]:
 	from .snapshot_canary import run_pre_tool_use_canary
 	return run_pre_tool_use_canary(staging)
@@ -20,7 +21,6 @@ def finalize_native_install(result: dict, primary: Path, *, check: bool) -> dict
 	return dfh_finalize_native_install(result, primary, check=check, promote_fn=promote_runtime_snapshot)
 # @used-by :func:`finalize_native_install()`
 # @used-by :func:`test_hook_runner_watchdog._seed_two_releases()`
-# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__maybe_promote_snapshot()`
 # @used-by :meth:`test_diff_executability_contract.DiffExecutabilityContractTests.test_all_six_gates_delegate_through_diff_executability()`
 # @used-by :meth:`test_diff_executability_contract.DiffExecutabilityContractTests.test_runtime_snapshot_canary_skips_non_executable_and_runs_for_code_or_config()`
 # @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
@@ -34,6 +34,9 @@ def finalize_native_install(result: dict, primary: Path, *, check: bool) -> dict
 # @used-by :meth:`test_snapshot_canary_and_hook_crash_audit.SnapshotCanaryAndHookCrashAuditTests.test_promote_rejects_slow_pre_tool_use_snapshot_and_keeps_current()`
 # @used-by :meth:`test_snapshot_latency_and_delegation_policy.SnapshotLatencyAndDelegationPolicyTests.test_fallback_spike_blocks_promotion_only_when_strict_and_ignores_historical_lines()`
 # @used-by :meth:`test_snapshot_latency_and_delegation_policy.SnapshotLatencyAndDelegationPolicyTests.test_promote_rejects_large_transcript_slow_snapshot_and_accepts_fast_snapshot()`
+# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_01_worktree_merger_preserves_main_head_on_canary_failure()`
+# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_02_snapshot_excludes_shim_keeps_pyc_and_defaults_keep_two()`
+# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_04_batch_worktree_lander_preserves_main_head_on_canary_failure()`
 # @used-by :mod:`agent_tools.runtime_snapshot`
 def promote_runtime_snapshot(primary: str | Path, *, store_dir: str | Path | None=None, keep: int=DEFAULT_KEEP_RELEASES, entrypoints: tuple[str, ...]=REQUIRED_ENTRYPOINTS, configure_repo_hooks: bool=True, fail_on_fallback_spike: bool=False, base_ref: str | None=None) -> dict:
 	return SnapshotPromoter(primary, store_dir=store_dir, keep=keep, entrypoints=entrypoints, configure_repo_hooks=configure_repo_hooks, fail_on_fallback_spike=fail_on_fallback_spike, base_ref=base_ref, canary_fn=_canary_via_facade).run()

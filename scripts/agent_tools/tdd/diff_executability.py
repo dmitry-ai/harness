@@ -17,6 +17,7 @@ def classify_git_path(repo_root: Path, rel_posix: str, *, disk_text: str | None=
 	return DiffExecutability.classify_git_path(repo_root, rel_posix, disk_text=disk_text, use_index=use_index, message=message, project_root=project_root)
 # @used-by :func:`resolve_land_test_plan()`
 # @used-by :meth:`Df.Harness.Git.PolyglotTestRunner.PolyglotTestRunner.run()`
+# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__stage_and_check()`
 # @used-by :meth:`test_diff_executability_contract.DiffExecutabilityContractTests.test_all_six_gates_delegate_through_diff_executability()`
 # @used-by :mod:`agent_tools.tdd.diff_executability`
 # @used-by :mod:`agent_tools.tdd_gate`

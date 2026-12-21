@@ -8,12 +8,14 @@ from Df.Harness.Git.RepoHealthChecker import RepoHealthChecker
 from Df.Harness.Git.WorktreeCleaner import WorktreeCleaner
 from Df.Harness.lib.worktree import dfh_attach_land_telemetry, dfh_fail_land, dfh_git_exec
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
+# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 class WorktreeMerger:
 	# 2026-12-21 "Implement CommentDiff-aware BatchWorktreeLander for parallel DAG worktrees": https://github.com/dmitry-ai/harness/issues/799
 	# @used-by :func:`agent_tools.worktree_flow._merge_and_finalize()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
+	# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_01_worktree_merger_preserves_main_head_on_canary_failure()`
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool=True, push: bool, remove: bool, test_runs: int, test_res: dict | None, post_merge_fn, promote_snapshot: bool | None=None, snapshot_store: Path | None=None, tag: bool=False, plan: dict | None=None, git_exec_fn=None, cleanup_fn=None, health_fn=None, extra_tag_commits: Sequence[str]=()) -> None:
 		self.__main_repo, self.__wt_path = (main_repo, wt_path)
 		self.__branch, self.__target_branch = (branch, target_branch)
@@ -26,6 +28,17 @@ class WorktreeMerger:
 		self.__cleanup = cleanup_fn
 		self.__health = health_fn
 		self.__extra_tag_commits = tuple((str(c).strip() for c in extra_tag_commits if str(c).strip()))
+	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+	# @used-by :meth:`WorktreeMerger.__post_merge_checks()`
+	# @uses :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.activate_staged()`
+	def __activate_staged_snapshot(self, staged: dict | None, base_ref: str | None) -> dict | None:
+		if None is staged:
+			r: dict | None = None
+		elif staged.get('staged'):
+			r = self.__make_promoter(base_ref).activate_staged(staged)
+		else:
+			r = staged
+		return r
 	# @used-by :meth:`WorktreeMerger.__push_and_finish()`
 	def __cleanup_worktree(self) -> dict | None:
 		if not self.__remove:
@@ -43,14 +56,16 @@ class WorktreeMerger:
 			commits = list(dict.fromkeys((*self.__extra_tag_commits, head)))
 			r = [CommitTagger(self.__main_repo, commit=c, push=self.__push).ensure()['tag'] for c in commits]
 		return r
-	# @used-by :meth:`WorktreeMerger.__post_merge_checks()`
-	def __maybe_promote_snapshot(self, base_ref: str | None) -> dict | None:
-		from agent_tools.runtime_snapshot import is_harness_code_repo, promote_runtime_snapshot
-		should = self.__promote_snapshot if None is not self.__promote_snapshot else is_harness_code_repo(self.__main_repo)
-		return promote_runtime_snapshot(self.__main_repo, store_dir=self.__snapshot_store, base_ref=base_ref) if should else None
+	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+	# @used-by :meth:`WorktreeMerger.__activate_staged_snapshot()`
+	# @used-by :meth:`WorktreeMerger.__stage_snapshot_before_merge()`
+	def __make_promoter(self, base_ref: str | None):
+		from Df.Harness.Runtime.SnapshotPromoter import SnapshotPromoter
+		from agent_tools.runtime_snapshot import _canary_via_facade
+		return SnapshotPromoter(self.__main_repo, store_dir=self.__snapshot_store, base_ref=base_ref, canary_fn=_canary_via_facade)
 	# @used-by :meth:`WorktreeMerger.merge()`
-	def __post_merge_checks(self, base_ref: str | None) -> tuple[dict | None, str | None, str | None]:
-		snap = self.__maybe_promote_snapshot(base_ref)
+	def __post_merge_checks(self, staged: dict | None, base_ref: str | None) -> tuple[dict | None, str | None, str | None]:
+		snap = self.__activate_staged_snapshot(staged, base_ref)
 		if None is not snap and (not snap.get('valid')):
 			r = (snap, 'snapshot_promote', str(snap.get('error') or 'Runtime snapshot promotion failed'))
 		elif self.__run_tests:
@@ -79,21 +94,34 @@ class WorktreeMerger:
 			if (not ok_land) and None is not cleanup:
 				r.update(stage='worktree_cleanup', error=str(cleanup.get('error') or 'Worktree cleanup failed'), cleanup=cleanup)
 		return r
+	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+	# @used-by :meth:`WorktreeMerger.merge()`
+	# @uses :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.stage_and_validate()`
+	def __stage_snapshot_before_merge(self, base_ref: str | None) -> dict | None:
+		from agent_tools.runtime_snapshot import is_harness_code_repo
+		should = self.__promote_snapshot if None is not self.__promote_snapshot else is_harness_code_repo(self.__main_repo)
+		return self.__make_promoter(base_ref).stage_and_validate(self.__branch) if should else None
 	# @used-by :func:`agent_tools.worktree_flow._merge_and_finalize()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
+	# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_01_worktree_merger_preserves_main_head_on_canary_failure()`
 	def merge(self) -> dict:
+		from Df.Harness.Runtime.SnapshotPromoter import SnapshotPromoter
 		prev_head = RepoGate(self.__main_repo).git('rev-parse', 'HEAD').decode('utf-8', errors='replace').strip()
-		ff = self.__git_exec(self.__main_repo, 'merge', '--ff-only', self.__branch)
-		if 0 != ff.returncode:
-			r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'ff_merge', ff.stderr.strip() or ff.stdout.strip(), test_runs=self.__test_runs, test_result=self.__test_res, plan=self.__plan)
+		staged = self.__stage_snapshot_before_merge(prev_head)
+		if None is not staged and (not staged.get('valid')):
+			r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'snapshot_promote', str(staged.get('error') or 'Runtime snapshot promotion failed'), test_runs=self.__test_runs, test_result=self.__test_res, plan=self.__plan)
 		else:
-			if self.__post_merge_fn:
-				self.__post_merge_fn(self.__main_repo)
-			snap, err_stage, err_msg = self.__post_merge_checks(prev_head)
-			if None is not err_stage:
-				r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, err_stage, err_msg or 'Post-merge verification failed', test_runs=self.__test_runs, test_result=self.__test_res, plan=self.__plan)
-			else:
-				r = self.__push_and_finish(snap)
+			try:
+				ff = self.__git_exec(self.__main_repo, 'merge', '--ff-only', self.__branch)
+				if 0 != ff.returncode:
+					r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'ff_merge', ff.stderr.strip() or ff.stdout.strip(), test_runs=self.__test_runs, test_result=self.__test_res, plan=self.__plan)
+				else:
+					if self.__post_merge_fn:
+						self.__post_merge_fn(self.__main_repo)
+					snap, err_stage, err_msg = self.__post_merge_checks(staged, prev_head)
+					r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, err_stage, err_msg or 'Post-merge verification failed', test_runs=self.__test_runs, test_result=self.__test_res, plan=self.__plan) if None is not err_stage else self.__push_and_finish(snap)
+			finally:
+				SnapshotPromoter.cleanup_staged(staged)
 		return r

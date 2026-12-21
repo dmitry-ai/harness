@@ -11,26 +11,12 @@ RUNNER_COMMON = (
 	'import os\n'
 	'from pathlib import Path\n'
 	'import runpy\n'
-	'import subprocess\n'
 	'import sys\n'
 	'import threading\n'
 	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
 	'import time\n'
-	'_CHILD_RUNPY = (\n'
-	'\t"import pathlib, runpy, sys\\n"\n'
-	'\t"sp = pathlib.Path(sys.argv[1]).resolve()\\n"\n'
-	'\t"sd = str(sp.parent)\\n"\n'
-	'\t"sys.path = [sd, *[p for p in sys.path if p != sd]]\\n"\n'
-	'\t"sys.argv = [str(sp), *sys.argv[2:]]\\n"\n'
-	'\t"try:\\n"\n'
-	'\t"\\trunpy.run_path(str(sp), run_name=\'__main__\')\\n"\n'
-	'\t"except SystemExit:\\n"\n'
-	'\t"\\traise\\n"\n'
-	'\t"except Exception as exc:\\n"\n'
-	'\t"\\tsys.stderr.write(f\'HARNESS_HOOK_EXC:{type(exc).__name__}: {exc}\\\\n\')\\n"\n'
-	'\t"\\traise SystemExit(86)\\n"\n'
-	')\n'
-	"_WATCHDOG_DEFAULTS = {'check_markdown_slop.py': 6.0, 'check_pre_invocation.py': 10.0, 'check_rules_and_server_gate.py': 6.0, 'check_stop_gate.py': 10.0}\n"
+	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+	"_WATCHDOG_DEFAULTS = {'check_markdown_slop.py': 8.5, 'check_pre_invocation.py': 10.0, 'check_rules_and_server_gate.py': 8.5, 'check_stop_gate.py': 10.0}\n"
 	'def _watchdog_seconds(script_name: str) -> float | None:\n'
 	"\traw = os.environ.get('HARNESS_HOOK_WATCHDOG_SECONDS', '').strip()\n"
 	'\tif raw:\n'
@@ -39,34 +25,17 @@ RUNNER_COMMON = (
 	'\t\t\treturn val if 0.0 < val else None\n'
 	'\t\texcept ValueError:\n'
 	'\t\t\tpass\n'
-	'\treturn _WATCHDOG_DEFAULTS.get(script_name, 6.0)\n'
+	'\treturn _WATCHDOG_DEFAULTS.get(script_name, 8.5)\n'
 	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
 	# 2026-12-08 "Add conditional diagnostic fields to HookTimingLogRepository and hook runner telemetry": https://github.com/dmitry-ai/harness/issues/597
 	'def _timeout_fallback_exit(store: Path, script_name: str, cur_sha: str, prev_sha: str, extra_argv: list[str], raw_stdin: str, timeout_s: float, orig_out, orig_err, *, t0: float | None=None) -> None:\n'
 	"\ttimeout_msg = f'Hook watchdog timeout after {timeout_s:g}s'\n"
 	'\t_log_fallback(store, script_name, cur_sha, prev_sha, TimeoutError(timeout_msg), err_stream=orig_err)\n'
-	"\trc, lkg_out = (1, '')\n"
-	'\tif prev_sha and prev_sha != cur_sha:\n'
-	"\t\tlkg_path = (store / 'releases' / prev_sha / 'scripts' / script_name).resolve()\n"
-	'\t\tif lkg_path.is_file():\n'
-	"\t\t\tenv = {**os.environ, 'PYTHONIOENCODING': 'utf-8', 'PYTHONUTF8': '1'}\n"
-	'\t\t\ttry:\n'
-	# 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
-	"\t\t\t\tlazy_flags = ('-X', 'lazy_imports=all') if (3, 15) <= sys.version_info[:2] else ()\n"
-	"\t\t\t\tproc = subprocess.run([sys.executable, *lazy_flags, '-c', _CHILD_RUNPY, str(lkg_path), *extra_argv], input=raw_stdin, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=max(10.0, timeout_s), check=False, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))\n"
-	'\t\t\t\tif proc.stdout:\n'
-	'\t\t\t\t\tlkg_out = proc.stdout\n'
-	'\t\t\t\t\torig_out.write(proc.stdout)\n'
-	'\t\t\t\tif proc.stderr:\n'
-	'\t\t\t\t\torig_err.write(proc.stderr)\n'
-	'\t\t\t\trc = int(proc.returncode or 0)\n'
-	'\t\t\texcept (OSError, subprocess.SubprocessError) as exc:\n'
-	'\t\t\t\torig_err.write(f"{type(exc).__name__}: {exc}\\n")\n'
 	"\tif '_append_hook_timing' in globals() and None is not t0:\n"
-	"\t\t_append_hook_timing(store, script_name, raw_stdin, lkg_out, rc, (time.perf_counter() - t0) * 1000.0, prev_sha or cur_sha, decision_override='timeout_fallback', detail_override=timeout_msg)\n"
+	"\t\t_append_hook_timing(store, script_name, raw_stdin, '', 1, (time.perf_counter() - t0) * 1000.0, cur_sha, decision_override='timeout_fallback', detail_override=timeout_msg)\n"
 	'\torig_out.flush()\n'
 	'\torig_err.flush()\n'
-	'\tos._exit(rc)\n'
+	'\tos._exit(1)\n'
 	'def _exec_release_watchdog(store: Path, cur_sha: str, prev_sha: str, script_name: str, extra_argv: list[str], raw_stdin: str, timeout_s: float, *, t0: float | None=None) -> tuple[str, int]:\n'
 	'\torig_out, orig_err = (sys.stdout, sys.stderr)\n'
 	'\tdone = threading.Event()\n'

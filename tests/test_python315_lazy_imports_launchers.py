@@ -40,8 +40,9 @@ class Python315LazyImportsLaunchersTests(unittest.TestCase):
 		wrapper = runtime_launcher_templates.dfh_git_hook_shell_wrapper('pre-commit')
 		self.assertIn(f'{expected_prefix} "$LAUNCHER" --hook pre-commit "$@"', wrapper)
 		runner_src = LauncherRenderer(WT_ROOT, kind='hook_runner').run()
-		self.assertIn('lazy_imports=all', runner_src)
-		self.assertIn('(3, 15)', runner_src)
+		# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+		self.assertNotIn('import subprocess', runner_src)
+		self.assertNotIn('_CHILD_RUNPY', runner_src)
 		# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
 		msg = hook_pre_invocation_ops.dfh_format_turn_begin_message(WT_ROOT, {'turn_key': 'a' * 40, 'conversation_id': '11111111-2222-4333-8444-555555555555'})['injectSteps'][0]['systemMessage']['systemMessage']
 		self.assertIn('answer_prepare_cmd=python ', msg)

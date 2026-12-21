@@ -20,6 +20,9 @@ from git_fixture_cache import clone_template_git_repo
 # @used-by :meth:`RuntimeSnapshotTests.test_lkg_fallback_runs_previous_release_when_current_crashes()`
 # @used-by :meth:`RuntimeSnapshotTests.test_release_rotation_keeps_latest_five_and_retains_lkg()`
 # @used-by :meth:`RuntimeSnapshotTests.test_worktree_land_promotes_runtime_snapshot_after_merge()`
+# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_01_worktree_merger_preserves_main_head_on_canary_failure()`
+# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_02_snapshot_excludes_shim_keeps_pyc_and_defaults_keep_two()`
+# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_04_batch_worktree_lander_preserves_main_head_on_canary_failure()`
 def _git(repo: Path, *args: str) -> str:
 	proc = subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30, check=True)
 	return (proc.stdout or '').strip()
@@ -29,6 +32,8 @@ def _git(repo: Path, *args: str) -> str:
 # @used-by :meth:`RuntimeSnapshotTests.test_promote_exports_snapshot_surviving_live_tree_corruption_and_preserving_anchor()`
 # @used-by :meth:`RuntimeSnapshotTests.test_release_rotation_keeps_latest_five_and_retains_lkg()`
 # @used-by :meth:`RuntimeSnapshotTests.test_worktree_land_promotes_runtime_snapshot_after_merge()`
+# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_01_worktree_merger_preserves_main_head_on_canary_failure()`
+# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_02_snapshot_excludes_shim_keeps_pyc_and_defaults_keep_two()`
 def _seed_harness_git_repo(base: Path) -> Path:
 	repo = base / 'proj/\u2c0f/\u227b/\u2655/\u26ef'
 	# 2026-11-26 "Cache template Git repositories and in-process CLI helpers in slow test fixtures": https://github.com/dmitry-ai/harness/issues/355

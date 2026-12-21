@@ -419,8 +419,9 @@ class HookTraceCacheAndWatchdogTests(unittest.TestCase):
 			(store / 'releases' / sha2 / 'scripts/check_markdown_slop.py').write_text(f'import os, pathlib, time\npathlib.Path({str(hung_file)!r}).write_text(str(os.getpid()), encoding="utf-8")\ntime.sleep(30.0)\n', encoding='utf-8')
 			env = {**os.environ, 'HARNESS_HOOK_WATCHDOG_SECONDS': '0.5'}
 			hproc = subprocess.run([sys.executable, str(runner), 'check_markdown_slop.py'], input='{}', text=True, encoding='utf-8', capture_output=True, env=env, timeout=10, check=False)
-			self.assertEqual(0, hproc.returncode, hproc.stderr)
-			self.assertEqual('LKG-PREVIOUS-OK', json.loads(hproc.stdout)['reason'])
+			# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+			self.assertEqual(1, hproc.returncode, hproc.stderr)
+			self.assertEqual('', hproc.stdout.strip())
 			hung_pid = int(hung_file.read_text(encoding='utf-8').strip())
 			time.sleep(0.1)
 			self.assertFalse(_is_pid_alive(hung_pid))

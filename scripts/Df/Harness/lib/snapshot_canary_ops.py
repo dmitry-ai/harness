@@ -329,7 +329,7 @@ def dfh_canary_barrier_ctx():
 		from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
 		r = WorkerSemaphore.exclusive_barrier()
 	return r
-# @used-by :func:`dfh_finalize_snapshot_promotion()`
+# @used-by :func:`dfh_evaluate_stage_verdict()`
 # @used-by :meth:`test_snapshot_latency_and_delegation_policy.SnapshotLatencyAndDelegationPolicyTests.test_inspect_fallback_timeout_spike_filters_timestamps_and_check_before_promote()`
 # @used-by :mod:`agent_tools.snapshot_latency_canary`
 def dfh_check_fallback_before_promote(store: Path, prior: dict, *, fail_on_fallback_spike: bool=False, spike_threshold: int=DEFAULT_FALLBACK_SPIKE_THRESHOLD) -> tuple[dict, str | None]:
@@ -338,17 +338,23 @@ def dfh_check_fallback_before_promote(store: Path, prior: dict, *, fail_on_fallb
 	audit = dfh_inspect_fallback_timeout_spike(store, since_iso=since_iso, threshold=spike_threshold)
 	err = f"Fallback TimeoutError spike detected ({audit['new_timeout_count']} >= {audit['threshold']} since {since_iso or 'start'})" if fail_on_fallback_spike and audit['spike_detected'] else None
 	return (audit, err)
+# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+# @used-by :func:`dfh_finalize_snapshot_promotion()`
+# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.stage_and_validate()`
+def dfh_evaluate_stage_verdict(store: Path, prior: dict, sha: str, ok: bool, detail: str, *, fail_on_fallback_spike: bool=False) -> tuple[dict, dict | None]:
+	fb_audit, fb_err = dfh_check_fallback_before_promote(store, prior, fail_on_fallback_spike=fail_on_fallback_spike)
+	if not ok:
+		fail: dict | None = {'commit_sha': sha, 'error': detail or 'Snapshot validation failed', 'fallback_audit': fb_audit, 'promoted': False, 'valid': False}
+	elif None is not fb_err:
+		fail = {'commit_sha': sha, 'error': fb_err, 'fallback_audit': fb_audit, 'promoted': False, 'valid': False}
+	else:
+		fail = None
+	return (fb_audit, fail)
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__promote_locked()`
 # @used-by :mod:`agent_tools.snapshot_latency_canary`
 def dfh_finalize_snapshot_promotion(store: Path, prior: dict, sha: str, ok: bool, detail: str, activate_fn, *, fail_on_fallback_spike: bool=False) -> dict:
-	fb_audit, fb_err = dfh_check_fallback_before_promote(store, prior, fail_on_fallback_spike=fail_on_fallback_spike)
-	if not ok:
-		r = {'commit_sha': sha, 'error': detail or 'Snapshot validation failed', 'fallback_audit': fb_audit, 'promoted': False, 'valid': False}
-	elif None is not fb_err:
-		r = {'commit_sha': sha, 'error': fb_err, 'fallback_audit': fb_audit, 'promoted': False, 'valid': False}
-	else:
-		r = {**activate_fn(), 'fallback_audit': fb_audit}
-	return r
+	fb_audit, fail = dfh_evaluate_stage_verdict(store, prior, sha, ok, detail, fail_on_fallback_spike=fail_on_fallback_spike)
+	return fail if None is not fail else {**activate_fn(), 'fallback_audit': fb_audit}
 # @used-by :func:`dfh_check_fallback_before_promote()`
 # @used-by :meth:`test_snapshot_latency_and_delegation_policy.SnapshotLatencyAndDelegationPolicyTests.test_inspect_fallback_timeout_spike_filters_timestamps_and_check_before_promote()`
 # @used-by :mod:`agent_tools.snapshot_latency_canary`

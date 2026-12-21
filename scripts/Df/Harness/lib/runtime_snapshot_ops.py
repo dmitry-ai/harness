@@ -16,7 +16,8 @@ import sys
 import tarfile
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 ARCHIVE_TARGETS = ('scripts', 'paths.json', 'runtime.json')
-DEFAULT_KEEP_RELEASES = 5
+# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+DEFAULT_KEEP_RELEASES = 2
 GIT_HOOK_NAMES = ('pre-commit', 'commit-msg', 'pre-push')
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 REQUIRED_ENTRYPOINTS = ('check_markdown_slop.py', 'check_rules_and_server_gate.py', 'check_pre_invocation.py', 'check_stop_gate.py', 'git_shim.py')
@@ -52,6 +53,11 @@ VALIDATION_PROBE = (
 	'\tif pi_errs:\n'
 	"\t\traise SystemExit('; '.join(pi_errs[:5]))\n"
 )
+# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+# @used-by :func:`dfh_safe_extract_tar()`
+def _is_excluded_archive_member(name: str) -> bool:
+	norm = str(name or '').replace('\\', '/').lstrip('./')
+	return 'scripts/shim' == norm or norm.startswith('scripts/shim/')
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.__getattr__()`
 # @used-by :func:`dfh_finalize_native_install()`
 # @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_runtime_cache_context_and_resolve()`
@@ -112,13 +118,15 @@ def dfh_ensure_repo_git_hooks(repo_root: Path, main_repo: Path, fallback_dir: Pa
 		except OSError:
 			r = None
 	return r
-# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__promote_locked()`
-def dfh_export_git_archive(repo: Path, staging: Path) -> str:
-	sha = dfh_git_read(repo, 'rev-parse', '--verify', 'HEAD').stdout.decode('utf-8', errors='replace').strip()
-	present = [t for t in ARCHIVE_TARGETS if t in set(dfh_git_read(repo, 'ls-tree', '--name-only', 'HEAD').stdout.decode('utf-8', errors='replace').splitlines())]
+# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__stage_and_check()`
+def dfh_export_git_archive(repo: Path, staging: Path, *, commit_ref: str='HEAD') -> str:
+	ref = str(commit_ref or 'HEAD').strip() or 'HEAD'
+	sha = dfh_git_read(repo, 'rev-parse', '--verify', ref).stdout.decode('utf-8', errors='replace').strip()
+	present = [t for t in ARCHIVE_TARGETS if t in set(dfh_git_read(repo, 'ls-tree', '--name-only', ref).stdout.decode('utf-8', errors='replace').splitlines())]
 	if 'scripts' not in present:
-		raise ValueError(f'HEAD in {repo} has no tracked scripts/ directory')
-	arc_proc = dfh_git_read(repo, 'archive', '--format=tar', 'HEAD', '--', *present)
+		raise ValueError(f'{ref} in {repo} has no tracked scripts/ directory')
+	arc_proc = dfh_git_read(repo, 'archive', '--format=tar', ref, '--', *present)
 	staging.mkdir(parents=True, exist_ok=True)
 	with tarfile.open(fileobj=io.BytesIO(arc_proc.stdout), mode='r:') as tf:
 		dfh_safe_extract_tar(tf, staging)
@@ -152,6 +160,7 @@ def dfh_git_read(repo: Path, *args: str) -> subprocess.CompletedProcess:
 	return proc
 # @used-by :func:`dfh_check_runtime_snapshot()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.run()`
+# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.stage_and_validate()`
 def dfh_has_git_head(repo: Path) -> bool:
 	r = False
 	if (repo / '.git').exists():
@@ -163,7 +172,7 @@ def dfh_has_git_head(repo: Path) -> bool:
 	return r
 # @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__evaluate_main_checkout()`
 # @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__is_intermediary_rel()`
-# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__maybe_promote_snapshot()`
+# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__stage_snapshot_before_merge()`
 # @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_runtime_cache_context_and_resolve()`
 # @used-by :mod:`agent_tools.runtime_snapshot`
 def dfh_is_harness_code_repo(repo: str | Path) -> bool:
@@ -172,6 +181,7 @@ def dfh_is_harness_code_repo(repo: str | Path) -> bool:
 # @used-by :func:`dfh_check_runtime_snapshot()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__activate_release()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__promote_locked()`
+# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.stage_and_validate()`
 def dfh_read_pointer(store: Path) -> dict:
 	ptr_file = store / 'current.json'
 	r: dict = {}
@@ -200,6 +210,7 @@ def dfh_rotate_releases(releases_dir: Path, keep: int, protected: set[str]) -> l
 # @used-by :func:`dfh_check_runtime_snapshot()`
 # @used-by :func:`dfh_effective_git_hooks_dir()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.run()`
+# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.stage_and_validate()`
 # @used-by :mod:`agent_tools.runtime_snapshot`
 def dfh_runtime_store_dir(primary: str | Path | None=None, *, store_dir: str | Path | None=None) -> Path:
 	if None is not store_dir:
@@ -212,6 +223,9 @@ def dfh_runtime_store_dir(primary: str | Path | None=None, *, store_dir: str | P
 def dfh_safe_extract_tar(tf: tarfile.TarFile, dest: Path) -> None:
 	base = dest.resolve()
 	for member in tf.getmembers():
+		# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+		if _is_excluded_archive_member(member.name):
+			continue
 		target = (base / member.name).resolve()
 		if not target.is_relative_to(base):
 			raise ValueError(f'Unsafe archive member path: {member.name}')
@@ -231,7 +245,7 @@ def dfh_set_local_hooks_path(main_repo: Path, hooks_dir: Path) -> None:
 	if (not current) or normalize_host_path(current).resolve() != hooks_dir.resolve():
 		subprocess.run(['git', '-C', str(main_repo), 'config', '--local', 'core.hooksPath', str(hooks_dir)], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=False, creationflags=NO_WINDOW)
 # @used-by :func:`agent_tools.runtime_snapshot._validate_staged_release()`
-# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__promote_locked()`
+# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__stage_and_check()`
 def dfh_validate_staged_release(staging: Path, canonical_primary: Path, entrypoints: tuple[str, ...], *, run_canary: bool=True, canary_fn: Any=None) -> tuple[bool, str]:
 	proc = subprocess.run([sys.executable, '-I', '-c', VALIDATION_PROBE, str(staging), canonical_primary.as_posix(), json.dumps(list(entrypoints))], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60, check=False, creationflags=NO_WINDOW)
 	detail = (proc.stderr or proc.stdout or '').strip()
