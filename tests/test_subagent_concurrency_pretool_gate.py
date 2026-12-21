@@ -105,6 +105,9 @@ class SubagentConcurrencyPreToolGateTests(unittest.TestCase):
 			self.assertEqual(2, calls[0])
 			gate_none = SubagentConcurrencyPreToolGate(now_fn=lambda: now_box[0] + 20.0, quota_fn=lambda: None, running_fn=lambda _p, _c: 0)
 			self.assertIsNone(gate_none.check('invoke_subagent', worker, payload))
+			with patch('Df.Harness.Platform.Antigravity.DaemonQuotaClient.DaemonQuotaClient.run', return_value=None):
+				gate_def = SubagentConcurrencyPreToolGate(now_fn=lambda: now_box[0] + 90.0, running_fn=lambda _p, _c: 0)
+				self.assertIsNone(gate_def.check('invoke_subagent', worker, payload))
 			from Df.Harness.lib.hook_runtime_ops import dfh_iter_turn_state_files
 			self.assertEqual([], list(dfh_iter_turn_state_files(Path(td) / 'proj/\ua616/data/turns')))
 	# @used-by :mod:`unittest`
