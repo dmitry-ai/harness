@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
+from Df.Harness.Completion.TurnSidecarCleaner import TurnSidecarCleaner
 from Df.Harness.lib.completion_core import dfh_hash, dfh_journal_dir, dfh_journal_lock, dfh_native_scan, dfh_now, dfh_persist, dfh_read_meta, dfh_recorded, dfh_sync_antigravity_conversation_title, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
 from Df.Harness.lib.completion_record import dfh_record
 from Df.Harness.lib.completion_state import dfh_conflict, dfh_load_turn_state
@@ -13,8 +15,6 @@ from Df.Harness.lib.journal_upgrade import dfh_ensure_project_journal_upgraded
 from Df.Harness.lib.path_resolve import dfh_load_registry
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
 from Df.Harness.lib.storage import dfh_locked
-import os
-import shutil
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class JournalReconciler:
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
@@ -28,6 +28,8 @@ class JournalReconciler:
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_05_journal_reconciler_records_delivery_timing_without_mutating_journal_markdown()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_07_journal_reconciler_omits_none_delivery_timing_keys_when_timestamps_absent()`
+	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_04_journal_reconciler_delivery_cleans_recovery_checkpoint_and_tmp_sidecars()`
+	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_10_daemon_quota_client_http_exception_and_sidecar_cleaner_delimiter_and_reconciler_ttl()`
 	# @used-by :meth:`test_turn_completion.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
 	def __init__(self, root: str | Path, conversation: str | None=None, *, platform: str | None=None, backend: Any=None, from_step: int=0, journal_directory: Any=None, adopt_conflict: bool=False, preloaded_native: dict | None=None, _ops: dict[str, Any] | None=None) -> None:
 		if int is not type(from_step) or 0 > from_step:
@@ -118,18 +120,12 @@ class JournalReconciler:
 			if has_lease:
 				LiteOverrideStore.mark_consumed(folder, cid, tk)
 			ActiveTurnPointer.clear_if_turn_key(folder, cid, tk)
+	# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 	# @used-by :meth:`JournalReconciler.__finalize_delivered_sidecars()`
 	def __prune_delivered_checkpoint_recovery(self, key: str) -> None:
 		folder = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
-		rec_dir = folder / f'{key}-recovery'
-		if rec_dir.is_dir() and (not os.path.islink(rec_dir)):
-			shutil.rmtree(rec_dir, ignore_errors=True)
-		rec_file = folder / f'{key}-checkpoint-recovery.json'
-		if rec_file.is_file() and (not os.path.islink(rec_file)):
-			try:
-				rec_file.unlink()
-			except OSError:
-				pass
+		TurnSidecarCleaner.cleanup_turn_sidecars(folder, key)
+		TurnSidecarCleaner.prune_expired_sidecars(folder)
 	# @used-by :meth:`JournalReconciler.run()`
 	def __reconcile_turn(self, turn: dict) -> dict[str, Any]:
 		state_fn = self.__ops.get('state') or (lambda r, n, t, **kw: dfh_load_turn_state(r, n, t, ops=self.__ops, **kw))

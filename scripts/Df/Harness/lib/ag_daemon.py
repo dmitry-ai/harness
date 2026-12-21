@@ -84,6 +84,7 @@ def dfh_default_folders_json(*, settings_fn=None, instances_fn=None) -> Path:
 		raise ValueError('Antigravity folders_json is not configured in runtime.json')
 	return r
 # @used-by :func:`agent_tools.platforms.antigravity.discover_live_daemon()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.DaemonQuotaClient.DaemonQuotaClient.__discover_daemon()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TitleSyncer.TitleSyncer.run()`
 def dfh_discover_live_daemon(backend=None, *, instance=None, conversation_id=None, paths=None, settings_fn=None, is_live_pid_fn=None) -> dict | None:
 	resolved = paths or dfh_antigravity_paths(backend=backend, instance=instance, conversation_id=conversation_id, settings_fn=settings_fn)

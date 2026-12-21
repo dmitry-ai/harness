@@ -92,6 +92,7 @@ class TextWorkspaceCase(TemporaryCase):
 	# @used-by :func:`Df.Harness.lib.text_core.dfh_reference_document()`
 	# @used-by :func:`Df.Harness.lib.text_core.dfh_sentences()`
 	# @used-by :func:`Df.Harness.lib.text_sections.dfh_content_blocks()`
+	# @used-by :func:`test_sidecar_gc_and_quota_client._start_quota_server()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.QuantityMatcher.QuantityMatcher.__check_excerpt()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.QuantityMatcher.QuantityMatcher.__collect_unit_cands()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.QuantityMatcher.QuantityMatcher.__sign_before()`

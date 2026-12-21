@@ -15,7 +15,9 @@ MEM_CACHE: dict[tuple[str, int, int], list[Mapping[str, Any]]] = {}
 MEM_LOCK = threading.RLock()
 _INDEX_VERSION = 2
 _META_KEYS = ('step_index', 'tool_calls', 'type')
-_OPT_TS_KEYS = ('created_at', 'timestamp')
+# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
+_OPT_STR_KEYS = ('created_at', 'model', 'timestamp')
+_OPT_TOKEN_KEYS = ('cache_read_tokens', 'input_tokens', 'output_tokens', 'thinking_tokens')
 _PREFIX_BYTES = 4096
 _SAFE_CID_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 _TAIL_BYTES = 256
@@ -33,15 +35,20 @@ def _conversation_id_for(t_path: Path) -> str:
 		r = hashlib.sha256(str(t_path).casefold().encode('utf-8')).hexdigest()[:16]
 	return r
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
+# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 # @used-by :func:`_hydrate_index_rows()`
 # @used-by :func:`_parse_line_proxy()`
 # @used-by :func:`_to_index_entry()`
 def _extract_meta(src: Mapping[str, Any]) -> dict[str, Any]:
 	meta = {k: src[k] for k in _META_KEYS if k in src}
-	for tk in _OPT_TS_KEYS:
-		val = src.get(tk)
+	for sk in _OPT_STR_KEYS:
+		val = src.get(sk)
 		if isinstance(val, str) and val.strip():
-			meta[tk] = val
+			meta[sk] = val
+	for nk in _OPT_TOKEN_KEYS:
+		val = src.get(nk)
+		if int is type(val):
+			meta[nk] = val
 	return meta
 # @used-by :func:`dfh_resolve_index_path()`
 def _find_turns_dir(cwd: Path | None) -> Path | None:
@@ -59,9 +66,10 @@ def _find_turns_dir(cwd: Path | None) -> Path | None:
 				break
 	return r
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 # @used-by :func:`_validate_disk_index()`
 def _hydrate_index_rows(raw_rows: list, offset: int, t_path: Path) -> list[LazyTranscriptRowProxy] | None:
-	reader = _make_content_reader(t_path)
+	c_reader, tc_reader = (_make_field_reader(t_path, 'content'), _make_field_reader(t_path, 'tool_calls'))
 	rows: list[LazyTranscriptRowProxy] = []
 	ok = True
 	for item in raw_rows:
@@ -70,8 +78,8 @@ def _hydrate_index_rows(raw_rows: list, offset: int, t_path: Path) -> list[LazyT
 			ok = False
 			break
 		meta = _extract_meta(item)
-		has_c = bool(item.get('has_content'))
-		rows.append(LazyTranscriptRowProxy(meta, line_offset=lo, line_len=ll, has_content=has_c, hydrated=not has_c, content_loader=reader if has_c else None))
+		has_c, has_cc = (bool(item.get('has_content')), bool(item.get('has_compacted_calls')))
+		rows.append(LazyTranscriptRowProxy(meta, line_offset=lo, line_len=ll, has_content=has_c, hydrated=not has_c, content_loader=c_reader if has_c else None, has_compacted_calls=has_cc, calls_loader=tc_reader if has_cc else None))
 	return rows if ok else None
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :func:`_parse_saved_bounds()`
@@ -82,9 +90,10 @@ def _is_valid_saved_header(saved: dict | None, source: str) -> bool:
 def _is_valid_span(lo: Any, ll: Any, offset: int) -> bool:
 	return bool not in (type(lo), type(ll)) and isinstance(lo, int) and isinstance(ll, int) and 0 <= lo and 0 < ll and lo + ll <= offset
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 # @used-by :func:`_hydrate_index_rows()`
-def _make_content_reader(t_path: Path) -> Callable[[int, int], Any]:
-	# @used-by :func:`_make_content_reader()`
+def _make_field_reader(t_path: Path, field: str) -> Callable[[int, int], Any]:
+	# @used-by :func:`_make_field_reader()`
 	def _read(line_offset: int, line_len: int) -> Any:
 		r: Any = None
 		if 0 <= line_offset and 0 < line_len:
@@ -94,8 +103,8 @@ def _make_content_reader(t_path: Path) -> Callable[[int, int], Any]:
 					raw = fh.read(line_len)
 				if len(raw) == line_len:
 					obj = json.loads(raw.decode('utf-8', errors='replace'))
-					if isinstance(obj, dict) and 'content' in obj:
-						r = obj['content']
+					if isinstance(obj, dict) and field in obj:
+						r = obj[field]
 			except (OSError, ValueError):
 				r = None
 		return r
@@ -160,23 +169,34 @@ def _read_slice_sha256(fh, start: int, length: int) -> str:
 	return hashlib.sha256(fh.read(length)).hexdigest() if 0 < length else ''
 # 2026-12-01 "Protect trace-index writes with non-blocking try-lock balking": https://github.com/dmitry-ai/harness/issues/489
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 # @used-by :func:`_read_full_file()`
 # @used-by :func:`_read_incremental_tail()`
 def _save_disk_index(idx_path: Path | None, fh, source: str, total_bytes: int, rows: Sequence[Mapping[str, Any]]) -> None:
 	if None is not idx_path:
+		from Df.Harness.Hook.TracePayloadCompactor import TracePayloadCompactor
+		git_cache, prev_files = (TracePayloadCompactor.new_git_cache(), {})
+		repo_hint = idx_path.parents[3] if 3 < len(idx_path.parents) else idx_path.parent
+		compact = [_to_index_entry(row, git_cache=git_cache, prev_files=prev_files, repo_hint=repo_hint) for row in rows]
 		try:
 			with dfh_locked(idx_path.with_suffix('.lock'), timeout=0):
 				plen = min(total_bytes, _PREFIX_BYTES)
 				tlen = min(total_bytes, _TAIL_BYTES)
-				compact = [_to_index_entry(row) for row in rows]
 				payload = {'has_ts_meta': True, 'offset': total_bytes, 'prefix_len': plen, 'prefix_sha256': _read_slice_sha256(fh, 0, plen), 'rows': compact, 'source': source, 'tail_len': tlen, 'tail_sha256': _read_slice_sha256(fh, total_bytes - tlen, tlen), 'version': _INDEX_VERSION}
 				dfh_replace_bytes(idx_path, (json.dumps(payload, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 		except (OSError, TimeoutError):
 			pass
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 # @used-by :func:`_save_disk_index()`
-def _to_index_entry(row: Mapping[str, Any]) -> dict[str, Any]:
-	return row.index_entry() if isinstance(row, LazyTranscriptRowProxy) else _extract_meta(row)
+def _to_index_entry(row: Mapping[str, Any], *, git_cache: dict[str, Any] | None=None, prev_files: dict[str, str] | None=None, repo_hint: Path | None=None) -> dict[str, Any]:
+	entry = row.index_entry() if isinstance(row, LazyTranscriptRowProxy) else _extract_meta(row)
+	if 'tool_calls' in entry and (not entry.get('has_compacted_calls')):
+		from Df.Harness.Hook.TracePayloadCompactor import TracePayloadCompactor
+		entry['tool_calls'], chg = TracePayloadCompactor.compact_tool_calls(entry['tool_calls'], {'__deadline__': 0.0} if None is git_cache else git_cache, {} if None is prev_files else prev_files, repo_hint)
+		if chg:
+			entry['has_compacted_calls'] = True
+	return entry
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :func:`dfh_read_from_disk()`
 def _validate_disk_index(fh, saved: dict | None, source: str, total_bytes: int, t_path: Path) -> tuple[list[LazyTranscriptRowProxy], int] | None:
@@ -199,6 +219,9 @@ def _validate_disk_index(fh, saved: dict | None, source: str, total_bytes: int, 
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_truncation_safety_and_legacy_v1_invalidation()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_untracked_dir_skips_disk_index_and_stays_in_process_only()`
+# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_05_hook_trace_cache_preserves_model_and_token_meta_without_inflating_plain_rows()`
+# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_06_hook_trace_cache_dedups_only_git_committed_blobs_and_retains_bounded_diff()`
+# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_09_hook_trace_cache_cold_vs_warm_consumer_parity_timeout_fail_open_and_target_dedup()`
 # @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_productive_overnight_run_and_progress_resets_denial_streak()`
 # @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_allows_long_code_runs_and_blocks_client_compaction_ceiling()`
 # @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_latency_stays_fast_on_multi_megabyte_transcript()`

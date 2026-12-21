@@ -4,9 +4,10 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any, override
 class LazyTranscriptRowProxy(Mapping[str, Any]):
+	# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._hydrate_index_rows()`
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._parse_line_proxy()`
-	def __init__(self, meta: dict[str, Any], *, line_offset: int, line_len: int, has_content: bool, content: Any=None, hydrated: bool=False, content_loader: Callable[[int, int], Any] | None=None) -> None:
+	def __init__(self, meta: dict[str, Any], *, line_offset: int, line_len: int, has_content: bool, content: Any=None, hydrated: bool=False, content_loader: Callable[[int, int], Any] | None=None, has_compacted_calls: bool=False, calls_loader: Callable[[int, int], Any] | None=None) -> None:
 		self.__meta = meta
 		self.__line_offset = line_offset
 		self.__line_len = line_len
@@ -14,24 +15,26 @@ class LazyTranscriptRowProxy(Mapping[str, Any]):
 		self.__content = content
 		self.__hydrated = hydrated or (not has_content)
 		self.__content_loader = content_loader
+		self.__has_compacted_calls = has_compacted_calls
+		self.__calls_hydrated = not has_compacted_calls
+		self.__calls_loader = calls_loader
+		self.__calls: Any = None
 	# @used-by python
 	# @see :meth:`collections.abc.Mapping.__contains__()`
 	@override
 	def __contains__(self, key: object) -> bool:
 		return key in self.__meta or ('content' == key and self.__has_content)
+	# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 	# @used-by python
 	# @see :meth:`collections.abc.Mapping.__getitem__()`
 	@override
 	def __getitem__(self, key: str) -> Any:
-		if 'content' != key:
-			r = self.__meta[key]
+		if 'content' == key:
+			r = self.__load_content()
+		elif 'tool_calls' == key and self.__has_compacted_calls:
+			r = self.__load_calls()
 		else:
-			if not self.__has_content:
-				raise KeyError(key)
-			if not self.__hydrated:
-				self.__content = self.__content_loader(self.__line_offset, self.__line_len) if None is not self.__content_loader else None
-				self.__hydrated = True
-			r = self.__content
+			r = self.__meta[key]
 		return r
 	# @used-by python
 	# @see :meth:`collections.abc.Mapping.__iter__()`
@@ -45,11 +48,31 @@ class LazyTranscriptRowProxy(Mapping[str, Any]):
 	@override
 	def __len__(self) -> int:
 		return len(self.__meta) + (1 if self.__has_content else 0)
+	# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
+	# @used-by :meth:`LazyTranscriptRowProxy.__getitem__()`
+	def __load_calls(self) -> Any:
+		if not self.__calls_hydrated:
+			loaded = self.__calls_loader(self.__line_offset, self.__line_len) if None is not self.__calls_loader else None
+			self.__calls = self.__meta['tool_calls'] if None is loaded else loaded
+			self.__calls_hydrated = True
+		return self.__calls
+	# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
+	# @used-by :meth:`LazyTranscriptRowProxy.__getitem__()`
+	def __load_content(self) -> Any:
+		if not self.__has_content:
+			raise KeyError('content')
+		if not self.__hydrated:
+			self.__content = self.__content_loader(self.__line_offset, self.__line_len) if None is not self.__content_loader else None
+			self.__hydrated = True
+		return self.__content
+	# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._to_index_entry()`
 	def index_entry(self) -> dict[str, Any]:
 		r = {**self.__meta, 'line_len': self.__line_len, 'line_offset': self.__line_offset}
 		if self.__has_content:
 			r['has_content'] = True
+		if self.__has_compacted_calls:
+			r['has_compacted_calls'] = True
 		return r
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_clients_accept_mapping_and_skip_read_file_hydration()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`

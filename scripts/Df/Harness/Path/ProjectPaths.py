@@ -514,10 +514,13 @@ class ProjectPaths:
 	# @used-by :func:`conftest.configure_test_environment()`
 	# @used-by :func:`test_chrome_extension_installer._start_probe_server()`
 	# @used-by :func:`test_chrome_ua_extension._start_ua_server()`
+	# @used-by :func:`test_sidecar_gc_and_quota_client._start_quota_server()`
 	# @used-by :meth:`Df.Core.Codec.FileUriCodec.FileUriCodec.decode_file_uri()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationHtmlResolver.ObservationHtmlResolver.resolve()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportInputSpecification.BlockedReportInputSpecification.__canonical_key()`
-	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__prune_delivered_checkpoint_recovery()`
+	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.__open_turn_keys()`
+	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.__remove_entry()`
+	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.__should_prune_entry()`
 	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`
 	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__rollback()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__resolve_path()`
@@ -882,6 +885,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_shadow_replay_m3`
 	# @used-by :mod:`test_shell_herestring_write_targets_m4`
 	# @used-by :mod:`test_shim_subprocess_integration`
+	# @used-by :mod:`test_sidecar_gc_and_quota_client`
 	# @used-by :mod:`test_single_child_sub_issue_gate`
 	# @used-by :mod:`test_single_codec_boundary`
 	# @used-by :mod:`test_snapshot_canary_and_hook_crash_audit`

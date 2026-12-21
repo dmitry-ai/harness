@@ -5,8 +5,8 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-# 2026-12-13 "Clear ActiveTurnPointer on abandoned transitions and fix OpenCode adapter doc path": https://github.com/dmitry-ai/harness/issues/699
-from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
+from Df.Harness.Completion.TurnSidecarCleaner import TurnSidecarCleaner
 # 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
 from Df.Harness.Journal.OpenCodeLiveness import OpenCodeLiveness
 from Df.Harness.lib.journal_records import dfh_completed_request_group_index
@@ -150,8 +150,8 @@ class LivenessProbe:
 					cur.update({'abandoned_at': datetime.now(timezone.utc).isoformat(), 'abandoned_reason': reason, 'status': 'abandoned'})
 					cur.pop('reserved_journal_steps', None)
 					dfh_replace_bytes(fp, (json.dumps(cur, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
-					if (cid := str(cur.get('conversation_id') or '').strip()):
-						ActiveTurnPointer.clear_if_turn_key(turns_dir, cid, tk)
+					# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
+					TurnSidecarCleaner.on_turn_abandoned(turns_dir, str(cur.get('conversation_id') or '').strip(), tk)
 	# @used-by :meth:`LivenessProbe.prune_stale_open_reservations()`
 	@classmethod
 	def __mark_turns_abandoned(cls, turns_dir: Path, abandon_reasons: Mapping[str, str], read_fn: Any) -> None:
@@ -304,6 +304,7 @@ class LivenessProbe:
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_stale_open_reservations()`
 	# @used-by :meth:`test_abandoned_active_turn_pointer_cleanup.AbandonedActiveTurnPointerCleanupTests.test_01_prune_abandoned_clears_matching_pointers_and_preserves_newer_turn()`
 	# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_04_prune_stale_open_reservations_and_mixed_case_run_probe()`
+	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_03_liveness_probe_abandoned_transition_cleans_sidecars_and_keeps_pointer_invariant()`
 	@classmethod
 	def prune_stale_open_reservations(cls, root: Path, jdir: Path, *, folder_fn: Any, read_fn: Any, candidate_skips: Sequence[Mapping[str, Any]] | Mapping[str, str] | None=None, exclude_cids: Iterable[str] | None=None) -> list[str]:
 		turns_dir = Path(folder_fn(root))
