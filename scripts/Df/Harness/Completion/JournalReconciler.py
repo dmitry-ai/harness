@@ -123,9 +123,7 @@ class JournalReconciler:
 	# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 	# @used-by :meth:`JournalReconciler.__finalize_delivered_sidecars()`
 	def __prune_delivered_checkpoint_recovery(self, key: str) -> None:
-		folder = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
-		TurnSidecarCleaner.cleanup_turn_sidecars(folder, key)
-		TurnSidecarCleaner.prune_expired_sidecars(folder)
+		TurnSidecarCleaner.cleanup_turn_sidecars((self.__ops.get('folder') or dfh_turns_folder)(self.root), key)
 	# @used-by :meth:`JournalReconciler.run()`
 	def __reconcile_turn(self, turn: dict) -> dict[str, Any]:
 		state_fn = self.__ops.get('state') or (lambda r, n, t, **kw: dfh_load_turn_state(r, n, t, ops=self.__ops, **kw))
@@ -204,6 +202,8 @@ class JournalReconciler:
 	# @used-by :meth:`JournalReconciler.run()`
 	def __sync_delivered_title(self, results: list[dict]) -> None:
 		if any(('delivered' == item.get('status') for item in results)):
+			# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
+			TurnSidecarCleaner.prune_expired_sidecars((self.__ops.get('folder') or dfh_turns_folder)(self.root))
 			j_hint = self.journal_directory
 			if None is j_hint:
 				folder = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
@@ -247,6 +247,7 @@ class JournalReconciler:
 	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_03_journal_reconciler_transitions_prepared_composite_to_delivered_and_detects_tamper()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_05_journal_reconciler_records_delivery_timing_without_mutating_journal_markdown()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_07_journal_reconciler_omits_none_delivery_timing_keys_when_timestamps_absent()`
+	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_10_daemon_quota_client_http_exception_and_sidecar_cleaner_delimiter_and_reconciler_ttl()`
 	# @used-by :meth:`test_turn_completion.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
 	def run(self) -> dict[str, Any]:
 		if not self.native['primary']:

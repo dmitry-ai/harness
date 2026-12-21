@@ -172,14 +172,15 @@ def _read_slice_sha256(fh, start: int, length: int) -> str:
 # 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 # @used-by :func:`_read_full_file()`
 # @used-by :func:`_read_incremental_tail()`
+# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_10_daemon_quota_client_http_exception_and_sidecar_cleaner_delimiter_and_reconciler_ttl()`
 def _save_disk_index(idx_path: Path | None, fh, source: str, total_bytes: int, rows: Sequence[Mapping[str, Any]]) -> None:
 	if None is not idx_path:
-		from Df.Harness.Hook.TracePayloadCompactor import TracePayloadCompactor
-		git_cache, prev_files = (TracePayloadCompactor.new_git_cache(), {})
-		repo_hint = idx_path.parents[3] if 3 < len(idx_path.parents) else idx_path.parent
-		compact = [_to_index_entry(row, git_cache=git_cache, prev_files=prev_files, repo_hint=repo_hint) for row in rows]
 		try:
 			with dfh_locked(idx_path.with_suffix('.lock'), timeout=0):
+				git_cache: dict[str, Any] = {}
+				prev_files: dict[str, str] = {}
+				repo_hint = idx_path.parents[3] if 3 < len(idx_path.parents) else idx_path.parent
+				compact = [_to_index_entry(row, git_cache=git_cache, prev_files=prev_files, repo_hint=repo_hint) for row in rows]
 				plen = min(total_bytes, _PREFIX_BYTES)
 				tlen = min(total_bytes, _TAIL_BYTES)
 				payload = {'has_ts_meta': True, 'offset': total_bytes, 'prefix_len': plen, 'prefix_sha256': _read_slice_sha256(fh, 0, plen), 'rows': compact, 'source': source, 'tail_len': tlen, 'tail_sha256': _read_slice_sha256(fh, total_bytes - tlen, tlen), 'version': _INDEX_VERSION}
@@ -191,9 +192,10 @@ def _save_disk_index(idx_path: Path | None, fh, source: str, total_bytes: int, r
 # @used-by :func:`_save_disk_index()`
 def _to_index_entry(row: Mapping[str, Any], *, git_cache: dict[str, Any] | None=None, prev_files: dict[str, str] | None=None, repo_hint: Path | None=None) -> dict[str, Any]:
 	entry = row.index_entry() if isinstance(row, LazyTranscriptRowProxy) else _extract_meta(row)
-	if 'tool_calls' in entry and (not entry.get('has_compacted_calls')):
+	tcs = entry.get('tool_calls')
+	if isinstance(tcs, list) and (not entry.get('has_compacted_calls')) and any((isinstance(tc, Mapping) and tc.get('name') in ('edit_file', 'write_file') for tc in tcs)):
 		from Df.Harness.Hook.TracePayloadCompactor import TracePayloadCompactor
-		entry['tool_calls'], chg = TracePayloadCompactor.compact_tool_calls(entry['tool_calls'], {'__deadline__': 0.0} if None is git_cache else git_cache, {} if None is prev_files else prev_files, repo_hint)
+		entry['tool_calls'], chg = TracePayloadCompactor.compact_tool_calls(tcs, {} if None is git_cache else git_cache, {} if None is prev_files else prev_files, repo_hint)
 		if chg:
 			entry['has_compacted_calls'] = True
 	return entry

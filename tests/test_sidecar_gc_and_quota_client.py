@@ -343,9 +343,25 @@ class SidecarGcAndQuotaClientTests(unittest.TestCase):
 			expired.mkdir()
 			old_ts = time.time() - 80.0 * 3600.0
 			os.utime(expired, (old_ts, old_ts))
-			native = {'active_turn_id': None, 'conversation_id': '44444444-4444-4444-8444-444444444444', 'platform': 'antigravity', 'primary': True, 'source_file': str(proj / 'tx.jsonl'), 'turns': []}
+			turn_row = {'aborted': False, 'completed': True, 'completion_step': 2, 'final_step': 2, 'owned': True, 'requests': [{'id': 'r1', 'text': 'hi'}], 'response': 'ok', 'start_step': 1, 'turn_id': 't1'}
+			native = {'active_turn_id': None, 'conversation_id': '44444444-4444-4444-8444-444444444444', 'native_backend': str(proj), 'platform': 'antigravity', 'primary': True, 'source_file': str(proj / 'tx.jsonl'), 'turns': [turn_row]}
 			rec = JournalReconciler(proj, preloaded_native=native, _ops={'folder': lambda _: turns_dir})
-			rec._JournalReconciler__prune_delivered_checkpoint_recovery('f' * 40)
+			with patch.object(JournalReconciler, '_JournalReconciler__reconcile_turn', return_value={'status': 'delivered', 'turn_key': 'f' * 40}), patch('Df.Harness.Completion.JournalReconciler.dfh_sync_antigravity_conversation_title'), patch.object(TurnSidecarCleaner, 'prune_expired_sidecars', wraps=TurnSidecarCleaner.prune_expired_sidecars) as spy_prune:
+				rec.run()
+				self.assertEqual(1, spy_prune.call_count)
 			self.assertFalse(expired.exists())
+			(turns_dir / 'fresh-stall.json').write_text('{"status": "open"}', encoding='utf-8')
+			with patch.object(TurnSidecarCleaner, '_TurnSidecarCleaner__open_turn_keys') as spy_open:
+				self.assertEqual([], TurnSidecarCleaner.prune_expired_sidecars(turns_dir))
+				self.assertEqual(0, spy_open.call_count)
+			from Df.Harness.Hook.TracePayloadCompactor import TracePayloadCompactor
+			from Df.Harness.lib import hook_trace_cache as htc
+			from Df.Harness.lib.storage import dfh_locked
+			idx_p = turns_dir / 'balk-trace-index.json'
+			src_p = proj / 'tx.jsonl'
+			src_p.write_text('{"step_index":1,"type":"PLANNER_RESPONSE","tool_calls":[{"name":"write_file","args":{"Path":"a.py","Content":"' + ('x' * 700) + '"}}]}\n', encoding='utf-8')
+			with dfh_locked(idx_p.with_suffix('.lock'), timeout=1), open(src_p, 'rb') as fh, patch.object(TracePayloadCompactor, 'compact_tool_calls') as spy_cmp:
+				htc._save_disk_index(idx_p, fh, str(src_p), src_p.stat().st_size, [{'step_index': 1, 'tool_calls': [{'args': {'Content': 'x' * 700, 'Path': 'a.py'}, 'name': 'write_file'}], 'type': 'PLANNER_RESPONSE'}])
+				self.assertEqual(0, spy_cmp.call_count)
 if '__main__' == __name__:
 	unittest.main()

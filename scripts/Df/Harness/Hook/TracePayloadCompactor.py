@@ -4,7 +4,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-import difflib
 import hashlib
 import os
 import subprocess
@@ -88,6 +87,7 @@ class TracePayloadCompactor:
 	# @used-by :meth:`TracePayloadCompactor.__compact_payload()`
 	@classmethod
 	def __make_unified_diff(cls, before: str, after: str, path_str: str) -> str:
+		import difflib
 		name = Path(path_str).name or 'after'
 		from_lbl = 'before' if before else '/dev/null'
 		diff = '\n'.join(difflib.unified_diff(before.splitlines(), after.splitlines(), fromfile=from_lbl, tofile=name, lineterm='')) or after
@@ -113,6 +113,8 @@ class TracePayloadCompactor:
 		if not isinstance(tool_calls, list):
 			r, any_chg = (tool_calls, False)
 		else:
+			if '__deadline__' not in git_cache:
+				git_cache['__deadline__'] = time.monotonic() + cls.GIT_BUDGET_S
 			out, any_chg = ([], False)
 			for tc in tool_calls:
 				if isinstance(tc, Mapping) and tc.get('name') in ('edit_file', 'write_file') and isinstance(tc.get('args'), Mapping):
@@ -123,7 +125,3 @@ class TracePayloadCompactor:
 					out.append(tc)
 			r = out
 		return (r, any_chg)
-	# @used-by :func:`Df.Harness.lib.hook_trace_cache._save_disk_index()`
-	@classmethod
-	def new_git_cache(cls) -> dict[str, Any]:
-		return {'__deadline__': time.monotonic() + cls.GIT_BUDGET_S}
