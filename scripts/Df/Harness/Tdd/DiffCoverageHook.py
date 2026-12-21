@@ -14,6 +14,7 @@ _out_d = os.environ.get('HARNESS_DIFF_COV_DIR') or ''
 _req_b = (os.environ.get('HARNESS_DIFF_COV_BACKEND') or 'auto').strip().lower()
 if _raw_t and _out_d:
 	_targets = set(json.loads(_raw_t))
+	_target_names = {os.path.basename(p).lower() for p in _targets}
 	_cache = {}
 	_hits = set()
 	_mon_id = None
@@ -31,7 +32,7 @@ if _raw_t and _out_d:
 		r = None
 		if 'call' == event and '<module>' != frame.f_code.co_name:
 			fn = frame.f_code.co_filename
-			if fn and _norm(fn) in _targets:
+			if fn and os.path.basename(fn).lower() in _target_names and _norm(fn) in _targets:
 				np = _norm(fn)
 				_hits.add((np, frame.f_code.co_firstlineno))
 				_hits.add((np, frame.f_lineno))
@@ -54,7 +55,7 @@ if _raw_t and _out_d:
 				def _on_start(code, _offset):
 					if '<module>' != code.co_name:
 						fn = code.co_filename
-						if fn and _norm(fn) in _targets:
+						if fn and os.path.basename(fn).lower() in _target_names and _norm(fn) in _targets:
 							_hits.add((_norm(fn), code.co_firstlineno))
 					return mon.DISABLE
 				mon.register_callback(_mon_id, mon.events.PY_START, _on_start)
@@ -80,7 +81,8 @@ if _raw_t and _out_d:
 		threading.settrace(_call_tr)
 """
 	# @used-by :func:`agent_tools.tdd.diff_coverage_hook.prepare_single_pass_coverage_env()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_python_suite_with_cov()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_single_pass_cov()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.run_trace()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_diff_executability_and_coverage()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
@@ -98,7 +100,8 @@ if _raw_t and _out_d:
 		overlay, cov_dir = self.prepare_env_overlay(base_pythonpath=os.environ.get('PYTHONPATH', ''))
 		return ({**os.environ, **overlay}, cov_dir)
 	# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
-	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_python_suite_with_cov()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_single_pass_cov()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.run_trace()`
 	# @used-by :meth:`DiffCoverageHook.prepare_env()`
 	# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_04_diff_coverage_hook_overlay_strips_host_env_and_bounds_run_trace()`
@@ -126,3 +129,11 @@ if _raw_t and _out_d:
 		else:
 			r = 'sys.monitoring' if hasattr(sys, 'monitoring') else 'sys.settrace'
 		return r
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_added_cov_suite()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_04_worktree_rebase_verifier_runs_full_suite_without_diff_coverage_overlay_after_preflight_passes()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_07_mod_role_external_runner_tags_and_preflight_fanout_cap()`
+	@staticmethod
+	def should_run_preflight(targeted_count: int, total_count: int) -> bool:
+		cap = min(32, total_count // 4)
+		return 0 < targeted_count <= cap

@@ -9,9 +9,14 @@ from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.lib.worktree import dfh_fail_land, dfh_git_exec
 from agent_tools.path_registry import project_paths
 import os
+import re
 import tempfile
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
+# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 class WorktreeRebaseVerifier:
+	__MAX_XREF_FILES = 64
+	__XREF_LINE_RE = re.compile(r'^\s*#\s*@used-by\s+(.+?)\s*$', re.M)
+	__XREF_ROLE_RE = re.compile(r'^:(class|func|meth|mod):`?([A-Za-z0-9_.]+)')
 	# @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
@@ -20,6 +25,12 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_03_pre_commit_and_worktree_land_block_unparented_multi_issue_turn_commit()`
 	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_03_worktree_rebase_verifier_single_pass_diff_coverage_and_timings()`
 	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_03a_cli_run_tests_worktree_guard_and_verifier_env()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_03_worktree_rebase_verifier_preflight_fails_fast_on_uncovered_diff_without_full_suite()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_04_worktree_rebase_verifier_runs_full_suite_without_diff_coverage_overlay_after_preflight_passes()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_05_preflight_uses_parallel_runner_semaphore_and_unittest_fallback()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_06_transitive_two_hop_xref_and_non_xref_repo_fallback()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_07_mod_role_external_runner_tags_and_preflight_fanout_cap()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_08_multi_seed_self_mod_decorated_local_and_symbol_precise_prod_edges()`
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool, workers: int | None, no_tests_reason: str | None=None, git_exec_fn=None, polyglot_test_fn=None) -> None:
 		self.__main_repo = main_repo
 		self.__wt_path = wt_path
@@ -62,11 +73,136 @@ class WorktreeRebaseVerifier:
 						r = err
 						break
 		return r
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__process_xref_node()`
+	def __collect_node_tags(self, cur: Path, seed_line: int | None, sym: str | None) -> list[str]:
+		lines = cur.read_text(encoding='utf-8', errors='replace').splitlines()
+		if None is not seed_line:
+			r = WorktreeRebaseVerifier.__extract_header_tags(lines, seed_line)
+		elif None is not sym:
+			r = WorktreeRebaseVerifier.__extract_local_symbol_tags(lines, sym)
+		else:
+			r = WorktreeRebaseVerifier.__XREF_LINE_RE.findall('\n'.join(lines))
+		return r
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__process_xref_node()`
+	def __dispatch_xref_tags(self, tests_dir: Path, cur: Path, tags: list[str], hits: dict[Path, Path], queue: list[tuple[Path, int | None, str | None]]) -> bool:
+		closed = bool(tags)
+		for raw in tags:
+			kind, target = self.__resolve_xref_target(tests_dir, raw, cur)
+			if 'test' == kind and isinstance(target, Path):
+				hits[target.resolve()] = target
+			elif 'prod' == kind and isinstance(target, tuple):
+				queue.append((target[0], None, target[1]))
+			elif 'local' == kind and isinstance(target, str):
+				queue.append((cur, None, target))
+			elif 'unresolved' == kind:
+				closed = False
+		return closed
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__collect_node_tags()`
+	# @used-by :meth:`WorktreeRebaseVerifier.__extract_local_symbol_tags()`
+	@staticmethod
+	def __extract_header_tags(lines: list[str], start_line: int) -> list[str]:
+		tags: list[str] = []
+		idx = start_line - 2
+		while 0 <= idx and (not lines[idx].strip() or lines[idx].lstrip().startswith(('#', '@'))):
+			if lines[idx].lstrip().startswith('#'):
+				m = WorktreeRebaseVerifier.__XREF_LINE_RE.match(lines[idx])
+				if None is not m:
+					tags.append(m.group(1))
+			idx -= 1
+		return tags
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__collect_node_tags()`
+	@staticmethod
+	def __extract_local_symbol_tags(lines: list[str], sym: str) -> list[str]:
+		pat = re.compile(rf'^\s*(?:async\s+)?(?:def|class)\s+{re.escape(sym)}\b')
+		tags: list[str] = []
+		for idx, line in enumerate(lines, start=1):
+			if None is not pat.match(line):
+				tags.extend(WorktreeRebaseVerifier.__extract_header_tags(lines, idx))
+		return tags
 	# @used-by :meth:`WorktreeRebaseVerifier.__check_diff_coverage()`
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
 	def __fail_land(self, stage: str, error: str, *, test_runs: int=0, test_result: dict | None=None, plan: dict | None=None) -> dict:
 		return dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, stage, error, test_runs=test_runs, test_result=test_result, plan=plan)
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__resolve_sphinx_target()`
+	def __find_prod_module(self, parts: list[str]) -> Path | None:
+		r: Path | None = None
+		for base in (self.__wt_path / 'scripts', self.__wt_path / 'src', self.__wt_path):
+			hit = next((p for k in range(len(parts), 0, -1) for p in (base / ('/'.join(parts[:k]) + '.py'), base / '/'.join(parts[:k]) / '__init__.py') if p.is_file()), None)
+			if None is not hit:
+				r = hit
+				break
+		return r
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__walk_xref_callers()`
+	def __process_xref_node(self, tests_dir: Path, node: tuple[Path, int | None, str | None], seen_files: set[Path], seen_syms: set[tuple[Path, str]], hits: dict[Path, Path], queue: list[tuple[Path, int | None, str | None]]) -> bool:
+		cur, seed_line, sym = node
+		ok = True
+		if cur.is_file():
+			res_p = cur.resolve()
+			if None is not sym:
+				if (res_p, sym) not in seen_syms:
+					seen_syms.add((res_p, sym))
+					ok = self.__dispatch_xref_tags(tests_dir, cur, self.__collect_node_tags(cur, None, sym), hits, queue)
+			elif None is not seed_line:
+				ok = self.__dispatch_xref_tags(tests_dir, cur, self.__collect_node_tags(cur, seed_line, None), hits, queue)
+			elif res_p not in seen_files:
+				seen_files.add(res_p)
+				ok = self.__dispatch_xref_tags(tests_dir, cur, self.__collect_node_tags(cur, None, None), hits, queue)
+		return ok
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__resolve_xref_target()`
+	def __resolve_sphinx_target(self, tests_dir: Path, role: str, parts: list[str], cur_file: Path) -> tuple[str, str | Path | tuple[Path, str | None] | None]:
+		head = parts[0]
+		if 'unittest' == head:
+			r: tuple[str, str | Path | tuple[Path, str | None] | None] = ('ignore', None)
+		elif head.startswith('test_'):
+			cand = tests_dir / f'{head}.py'
+			r = ('test', cand) if cand.is_file() else ('unresolved', None)
+		elif 'mod' != role and (1 == len(parts) or head == cur_file.stem):
+			r = ('local', parts[-1])
+		else:
+			hit = self.__find_prod_module(parts)
+			if None is hit or ('mod' == role and hit.resolve() == cur_file.resolve()):
+				r = ('unresolved', None)
+			else:
+				r = ('prod', (hit, None if 'mod' == role else parts[-1]))
+		return r
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__dispatch_xref_tags()`
+	def __resolve_xref_target(self, tests_dir: Path, raw_rest: str, cur_file: Path) -> tuple[str, str | Path | tuple[Path, str | None] | None]:
+		if 'unused' == raw_rest:
+			r: tuple[str, str | Path | tuple[Path, str | None] | None] = ('ignore', None)
+		else:
+			m = WorktreeRebaseVerifier.__XREF_ROLE_RE.match(raw_rest)
+			parts = [p for p in m.group(2).split('.') if p] if None is not m else []
+			r = self.__resolve_sphinx_target(tests_dir, m.group(1), parts, cur_file) if None is not m and parts else ('unresolved', None)
+		return r
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_python_suite_with_cov()`
+	def __run_added_cov_suite(self, tests_dir: Path, added: dict, timings_path: Path | None) -> tuple[bool, int, dict | None, dict]:
+		from agent_tools.parallel_runner import run_parallel_tests
+		all_tests = sorted(tests_dir.glob('test_*.py'))
+		targeted, closed = self.__select_preflight_tests(tests_dir, added, len(all_tests))
+		if (not targeted) and all_tests:
+			r: tuple[bool, int, dict | None, dict] = (True, 0, None, self.__uncovered_summary(added)) if closed else self.__run_single_pass_cov(tests_dir, added, timings_path)
+		elif DiffCoverageHook.should_run_preflight(len(targeted), len(all_tests)):
+			pre_ok, pre_res, cov = self.__run_preflight_cov(tests_dir, added, targeted)
+			if not pre_ok:
+				r = (False, 1, pre_res, cov)
+			elif cov.get('valid'):
+				res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, emit_receipt=False)
+				r = (bool(res.get('ok')), 2, res, cov)
+			else:
+				r = (True, 1, pre_res, cov) if closed else self.__run_single_pass_cov(tests_dir, added, timings_path)
+		else:
+			r = self.__run_single_pass_cov(tests_dir, added, timings_path)
+		return r
 	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
 	def __run_land_checks(self) -> tuple[dict | None, int, dict | None, dict]:
 		from agent_tools.tdd.diff_executability import resolve_land_test_plan
@@ -85,7 +221,20 @@ class WorktreeRebaseVerifier:
 				err = self.__check_diff_coverage(test_runs, test_res, plan, cov=cov_res) if eff_run else None
 			r = (err, test_runs, test_res, plan)
 		return r
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
+	def __run_preflight_cov(self, tests_dir: Path, added: dict, targeted: list[Path]) -> tuple[bool, dict, dict]:
+		from Df.Harness.TestRunner.ParallelRunner import ParallelRunner
+		base_pp = PytestWorkstealRunner.strip_host_env(os.environ).get('PYTHONPATH', '')
+		eff_w = max(1, min(len(targeted), int(self.__workers or 4)))
+		with tempfile.TemporaryDirectory() as td:
+			overlay, cov_dir = DiffCoverageHook(self.__wt_path, added, Path(td)).prepare_env_overlay(base_pythonpath=base_pp)
+			res = ParallelRunner(tests_dir, workers=eff_w, modules=[m.name for m in targeted], failfast=True, env_extra=overlay, emit_receipt=False).run()
+			ok = bool(res.get('ok'))
+			cov = DiffCoverage.evaluate_collected(self.__wt_path, added, cov_dir, exit_code=0 if ok else 1, timed_out=bool(res.get('timed_out')), targeted_modules=[m.name for m in targeted])
+		return (ok, res, cov)
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_tests_suite()`
 	def __run_python_suite_with_cov(self, tests_dir: Path) -> tuple[bool, int, dict | None, dict]:
 		from agent_tools.parallel_runner import run_parallel_tests
@@ -96,14 +245,19 @@ class WorktreeRebaseVerifier:
 			res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, emit_receipt=False)
 			r: tuple[bool, int, dict | None, dict] = (bool(res.get('ok')), 1, res, {'valid': True, 'checked_functions': 0, 'uncovered': []})
 		else:
-			base_pp = PytestWorkstealRunner.strip_host_env(os.environ).get('PYTHONPATH', '')
-			with tempfile.TemporaryDirectory() as td:
-				overlay, cov_dir = DiffCoverageHook(self.__wt_path, added, Path(td)).prepare_env_overlay(base_pythonpath=base_pp)
-				res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, env_extra=overlay, emit_receipt=False)
-				ok = bool(res.get('ok'))
-				cov = DiffCoverage.evaluate_collected(self.__wt_path, added, cov_dir, exit_code=0 if ok else 1, timed_out=bool(res.get('timed_out')))
-			r = (ok, 1, res, cov)
+			r = self.__run_added_cov_suite(tests_dir, added, timings_path)
 		return r
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
+	def __run_single_pass_cov(self, tests_dir: Path, added: dict, timings_path: Path | None) -> tuple[bool, int, dict, dict]:
+		from agent_tools.parallel_runner import run_parallel_tests
+		base_pp = PytestWorkstealRunner.strip_host_env(os.environ).get('PYTHONPATH', '')
+		with tempfile.TemporaryDirectory() as td:
+			overlay, cov_dir = DiffCoverageHook(self.__wt_path, added, Path(td)).prepare_env_overlay(base_pythonpath=base_pp)
+			res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, env_extra=overlay, emit_receipt=False)
+			ok = bool(res.get('ok'))
+			cov = DiffCoverage.evaluate_collected(self.__wt_path, added, cov_dir, exit_code=0 if ok else 1, timed_out=bool(res.get('timed_out')))
+		return (ok, 1, res, cov)
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
 	def __run_tests_suite(self, eff_run: bool) -> tuple[bool, int, dict | None, dict | None]:
 		tests_dir = self.__wt_path / 'tests'
@@ -126,6 +280,34 @@ class WorktreeRebaseVerifier:
 				else:
 					os.environ['HARNESS_LAND_VERIFIER'] = prev_land
 		return r
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
+	def __select_preflight_tests(self, tests_dir: Path, added: dict, total_tests: int) -> tuple[list[Path], bool]:
+		found = {p.resolve(): p for p in DiffCoverage.select_targeted_test_modules(self.__wt_path, list(added), base_ref=self.__target_branch, include_working_tree=False)}
+		max_tests = max(1, min(32, total_tests // 4))
+		xref_tests, closed = self.__walk_xref_callers(tests_dir, added, max_tests=max_tests)
+		for cand in xref_tests:
+			found.setdefault(cand.resolve(), cand)
+		return (sorted(found.values()), closed)
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
+	@staticmethod
+	def __uncovered_summary(added: dict) -> dict:
+		uncovered = [f"{rel}:{fn['name']} (L{fn.get('start_line', fn.get('lineno', 1))})" for rel, v in sorted(added.items()) for fn in v]
+		return {'valid': False, 'checked_functions': len(uncovered), 'uncovered': uncovered}
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__select_preflight_tests()`
+	def __walk_xref_callers(self, tests_dir: Path, added: dict, *, max_tests: int) -> tuple[list[Path], bool]:
+		queue: list[tuple[Path, int | None, str | None]] = [(self.__wt_path / rel, int(fn.get('start_line', fn.get('lineno', 1))), None) for rel, funcs in sorted(added.items()) for fn in funcs]
+		seen_files: set[Path] = set()
+		seen_syms: set[tuple[Path, str]] = set()
+		hits: dict[Path, Path] = {}
+		closed = True
+		while queue and len(hits) <= max_tests and len(seen_files) + len(seen_syms) < WorktreeRebaseVerifier.__MAX_XREF_FILES:
+			closed = self.__process_xref_node(tests_dir, queue.pop(0), seen_files, seen_syms, hits, queue) and closed
+		if len(hits) > max_tests or len(seen_files) + len(seen_syms) >= WorktreeRebaseVerifier.__MAX_XREF_FILES:
+			closed = False
+		return (sorted(hits.values()), closed)
 	# @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
@@ -134,6 +316,10 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_03_pre_commit_and_worktree_land_block_unparented_multi_issue_turn_commit()`
 	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_03_worktree_rebase_verifier_single_pass_diff_coverage_and_timings()`
 	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_03a_cli_run_tests_worktree_guard_and_verifier_env()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_03_worktree_rebase_verifier_preflight_fails_fast_on_uncovered_diff_without_full_suite()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_04_worktree_rebase_verifier_runs_full_suite_without_diff_coverage_overlay_after_preflight_passes()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_05_preflight_uses_parallel_runner_semaphore_and_unittest_fallback()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_06_transitive_two_hop_xref_and_non_xref_repo_fallback()`
 	def verify(self) -> tuple[dict | None, int, dict | None, dict | None]:
 		from agent_tools.python_integrity import verify_worktree_python_changes
 		from agent_tools.xref_gate import verify_worktree_xref_changes

@@ -959,6 +959,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_worktree_lifecycle`
 	# @used-by :mod:`test_worktree_logical_budget`
 	# @used-by :mod:`test_wt1_1_atomic_snapshot_and_watchdog`
+	# @used-by :mod:`test_wt1_2_runner_priority_and_preflight_cov`
 	# @used-by :mod:`test_xref_gate`
 	# @used-by :mod:`upwork_project`
 	# @used-by :mod:`validate_anchors`

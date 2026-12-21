@@ -8,6 +8,8 @@ import signal
 import subprocess
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class ProcessTree:
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	BELOW_NORMAL_PRIORITY = getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0x00004000)
 	NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 	POPEN_TREE_KWARGS: dict = {'creationflags': NO_WINDOW} if df_is_windows() else {'start_new_session': True}
 	# @used-by :func:`agent_tools.process_tree.kill_process_tree()`
@@ -73,6 +75,17 @@ class ProcessTree:
 						pass
 				r += 1
 		return r
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__execute_pytest()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_01_process_tree_worker_popen_kwargs_sets_below_normal_priority_on_windows_and_nice_on_posix()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_02_pytest_worksteal_runner_spawns_with_low_priority_worker_kwargs()`
+	@classmethod
+	def worker_popen_kwargs(cls) -> dict:
+		if df_is_windows():
+			r: dict = {'creationflags': cls.NO_WINDOW | cls.BELOW_NORMAL_PRIORITY}
+		else:
+			r = {'start_new_session': True, 'preexec_fn': cls.__posix_nice_worker}
+		return r
 	# @used-by :meth:`ProcessTree.kill()`
 	@staticmethod
 	def __finish_kill(proc: subprocess.Popen, wait_timeout: float) -> None:
@@ -101,6 +114,14 @@ class ProcessTree:
 		except (OSError, subprocess.TimeoutExpired):
 			r = []
 		return r
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`ProcessTree.worker_popen_kwargs()`
+	@staticmethod
+	def __posix_nice_worker() -> None:
+		try:
+			os.nice(10)
+		except OSError:
+			pass
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# @used-by :meth:`ProcessTree.kill_children()`
 	@staticmethod
