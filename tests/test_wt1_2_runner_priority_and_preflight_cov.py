@@ -17,6 +17,7 @@ for _p in (WT_ROOT / 'scripts', WT_ROOT / 'tests'):
 # @used-by :meth:`RunnerPriorityAndPreflightCovTests.test_04_worktree_rebase_verifier_runs_full_suite_without_diff_coverage_overlay_after_preflight_passes()`
 # @used-by :meth:`RunnerPriorityAndPreflightCovTests.test_05_preflight_uses_parallel_runner_semaphore_and_unittest_fallback()`
 # @used-by :meth:`RunnerPriorityAndPreflightCovTests.test_06_transitive_two_hop_xref_and_non_xref_repo_fallback()`
+# @used-by :meth:`RunnerPriorityAndPreflightCovTests.test_08_multi_seed_self_mod_decorated_local_and_symbol_precise_prod_edges()`
 def _git(repo: Path, *args: str) -> None:
 	subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30, check=True)
 # @used-by :meth:`RunnerPriorityAndPreflightCovTests.test_03_worktree_rebase_verifier_preflight_fails_fast_on_uncovered_diff_without_full_suite()`
@@ -210,5 +211,14 @@ class RunnerPriorityAndPreflightCovTests(unittest.TestCase):
 			hits_c, closed_c = verifier._WorktreeRebaseVerifier__walk_xref_callers(repo / 'tests', {'scripts/LeafCross.py': [{'name': 'leaf_cross', 'start_line': 2}]}, max_tests=4)
 			self.assertTrue(closed_c)
 			self.assertEqual(['test_unrelated_caller.py'], [h.name for h in hits_c])
+			(repo / 'src/dead_only.py').write_text('# @used-by unused\ndef dead_fn() -> int:\n\treturn 7\n', encoding='utf-8')
+			_git(repo, 'add', 'src/dead_only.py')
+			_git(repo, 'commit', '--no-verify', '-m', 'unused fn')
+			with patch('agent_tools.doc5_replay_audit.verify_worktree_answer_gate_corpus', return_value={'valid': True}), patch('agent_tools.xref_gate.verify_worktree_xref_changes', return_value=[]):
+				err_u, runs_u, _res_u, _plan_u = WorktreeRebaseVerifier(repo, repo, 'task/preflight', 'main', run_tests=True, workers=1).verify()
+			self.assertIsNotNone(err_u)
+			self.assertEqual('diff_coverage', err_u['stage'])
+			self.assertEqual(0, runs_u)
+			self.assertIn('dead_fn', err_u['error'])
 if '__main__' == __name__:
 	unittest.main()
