@@ -92,6 +92,9 @@ def prioritized_worktree_candidates(repo_root: str | Path | None=None, cwd: Path
 def resolve_touched_repo_file(path: Path, is_tracked_fn) -> tuple[Path, str] | None:
 	return WorktreePathResolver(path, is_tracked_fn).resolve()
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_worktree_begin()`
+# @used-by :meth:`test_active_worktrees_diagnostics.ActiveWorktreesDiagnosticsTests.test_01_list_active_worktrees_parses_linked_worktrees_and_ignores_stale_or_non_worktree_dirs()`
+# @used-by :meth:`test_active_worktrees_diagnostics.ActiveWorktreesDiagnosticsTests.test_02_active_worktrees_included_in_recover_checkpoint_dry_run_live_and_compaction_index()`
+# @used-by :meth:`test_active_worktrees_diagnostics.ActiveWorktreesDiagnosticsTests.test_03_turn_begin_message_and_worktree_isolation_gate_surface_active_worktrees()`
 # @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_01_batch_land_resolves_shared_xref_overlap_runs_single_suite_tags_both_tips_and_passes_close_verifier()`
 # @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
 # @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_03_cli_multi_worktree_dispatch_legacy_namespace_and_dirty_main_multi_branch()`

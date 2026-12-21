@@ -3,8 +3,12 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 from typing import Any
+# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
+from Df.Harness.Completion.CompactionHashVerifier import CompactionHashVerifier
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
 from Df.Harness.Completion.TurnTelemetryRepository import TurnTelemetryRepository
+# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
+from Df.Harness.Git.ActiveWorktreeLocator import ActiveWorktreeLocator
 from Df.Harness.lib.completion_checks import dfh_call_turn_status, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_tdd_status
 from Df.Harness.lib.completion_child_trace import dfh_scan_child_trace_turn
 from Df.Harness.lib.completion_compaction import dfh_build_compaction_file_index, dfh_compact_compaction_check, dfh_compaction_status, dfh_write_compaction_index_file
@@ -48,10 +52,9 @@ def _build_dry_run_checkpoint(root_p: Path, key: str, turn: dict[str, Any], ops:
 	file_index.sort(key=lambda it: (not it['reread_required_if_cited'], not it['evicted_unreread'], it['path']))
 	tool_counts = dict(Counter((t for rec in raw_records for t in (rec.get('tools') or ()))))
 	step_summary = [{'step': rec.get('step'), 'tools': list(rec.get('tools') or []), 'output_chars': sum((len(str(o)) for o in (rec.get('outputs') or [])))} for rec in raw_records[-10:]]
-	return {'turn_key': key, 'dry_run': True, 'covered_checkpoint_step': comp.get('last_checkpoint_step'), 'checkpoint_steps': list(comp.get('checkpoint_steps') or []), 'file_index_count': len(file_index), 'file_index': file_index[:30], 'file_index_truncated': 30 < len(file_index), 'pre_checkpoint_record_count': len(raw_records), 'tool_counts': tool_counts, 'step_summary': step_summary, 'step_summary_truncated': 10 < len(raw_records), 'compaction_check': dfh_compact_compaction_check(comp_check)}
-# @used-by :func:`_execute_checkpoint_recovery()`
-def _checkpoint_receipt(key: str, comp: dict[str, Any], compact_mode: bool, rel_dir: str, now_fn: Any) -> dict[str, Any]:
-	return {'turn_key': key, 'recovered_at': now_fn(), 'compact_mode': compact_mode, 'covered_checkpoint_step': comp.get('last_checkpoint_step'), 'checkpoint_steps': list(comp.get('checkpoint_steps') or []), 'pre_checkpoint_tool_steps': list(comp.get('pre_checkpoint_tool_steps') or []), 'pre_checkpoint_read_files': list(comp.get('pre_checkpoint_read_files') or []), 'post_checkpoint_read_files': list(comp.get('post_checkpoint_read_files') or []), 'evicted_unreread_files': list(comp.get('evicted_unreread_files') or []), 'recovery_dir': rel_dir}
+	# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
+	return {'turn_key': key, 'dry_run': True, 'covered_checkpoint_step': comp.get('last_checkpoint_step'), 'checkpoint_steps': list(comp.get('checkpoint_steps') or []), 'file_index_count': len(file_index), 'file_index': file_index[:30], 'file_index_truncated': 30 < len(file_index), 'pre_checkpoint_record_count': len(raw_records), 'tool_counts': tool_counts, 'step_summary': step_summary, 'step_summary_truncated': 10 < len(raw_records), 'active_worktrees': ActiveWorktreeLocator.list_active_worktrees(root_p), 'compaction_check': dfh_compact_compaction_check(comp_check)}
+# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
 # @used-by :func:`dfh_recover_checkpoint()`
 def _execute_checkpoint_recovery(root_p: Path, native: dict[str, Any], turn: dict[str, Any], key: str, ops: dict[str, Any]) -> dict[str, Any]:
 	comp = dict(turn.get('compaction') or {})
@@ -62,7 +65,7 @@ def _execute_checkpoint_recovery(root_p: Path, native: dict[str, Any], turn: dic
 	with (ops.get('locked') or dfh_locked)(dfh_turn_lock(root_p, key, ops=ops)):
 		rec_dir.mkdir(parents=True, exist_ok=True)
 		indexed_records, inline_records = _write_recovery_records(rec_dir, root_p, raw_records, compact_mode)
-		receipt = _checkpoint_receipt(key, comp, compact_mode, rel_dir, now_fn)
+		receipt = CompactionHashVerifier.build_recovery_receipt(root_p, key, comp, compact_mode, rel_dir, now_fn, receipt_path=receipt_path, read_fn=ops.get('read') or dfh_read_meta, conversation_id=str(native.get('conversation_id') or ''), turns_dir=folder_fn(root_p))
 		dfh_replace_bytes(receipt_path, json_fn(receipt))
 		path, value = (ops.get('state') or (lambda r, n, t: dfh_load_turn_state(r, n, t, ops=ops)))(root_p, native, turn)
 		value.pop('admission_failure', None)
@@ -71,7 +74,7 @@ def _execute_checkpoint_recovery(root_p: Path, native: dict[str, Any], turn: dic
 		(ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=ops)))(path, value)
 	rel_file = receipt_path.relative_to(root_p).as_posix() if receipt_path.is_relative_to(root_p) else str(receipt_path)
 	rec_key, rec_val = ('pre_checkpoint_records_preview', indexed_records[-5:]) if compact_mode else ('pre_checkpoint_records', inline_records)
-	return {'turn_key': key, 'recovered_at': receipt['recovered_at'], 'compact_mode': compact_mode, 'covered_checkpoint_step': receipt['covered_checkpoint_step'], 'checkpoint_steps': receipt['checkpoint_steps'], 'recovery_dir': rel_dir, 'recovery_file': rel_file, 'index_file': idx_rel, 'pre_checkpoint_record_count': len(raw_records), 'compaction_check': dfh_compact_compaction_check(value['compaction_check'], index_file=idx_rel), rec_key: rec_val}
+	return {'turn_key': key, 'recovered_at': receipt['recovered_at'], 'compact_mode': compact_mode, 'covered_checkpoint_step': receipt['covered_checkpoint_step'], 'checkpoint_steps': receipt['checkpoint_steps'], 'recovery_dir': rel_dir, 'recovery_file': rel_file, 'index_file': idx_rel, 'pre_checkpoint_record_count': len(raw_records), 'active_worktrees': ActiveWorktreeLocator.list_active_worktrees(root_p), 'unchanged_verified_files': list(value['compaction_check'].get('unchanged_verified_files') or []), 'compaction_check': dfh_compact_compaction_check(value['compaction_check'], index_file=idx_rel), rec_key: rec_val}
 # @used-by :func:`dfh_handoff_launcher_turn()`
 def _handoff_single_turn(sf: Path, launcher_p: Path, target_p: Path, job_str: str | None, ops: dict[str, Any]) -> dict[str, Any] | None:
 	cur = _safe_read_open_turn(sf, ops.get('read') or dfh_read_meta)
@@ -279,6 +282,11 @@ def dfh_ratchet_ok(root: Any, file_path: Any, reason: Any, conversation: Any=Non
 	return {'turn_key': key, 'file': file_clean, 'reason': reason_clean, 'receipt_file': rel_file, 'approvals': items}
 # @used-by :func:`Df.Harness.lib.completion_commands._dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.recover_checkpoint()`
+# @used-by :meth:`test_active_worktrees_diagnostics.ActiveWorktreesDiagnosticsTests.test_02_active_worktrees_included_in_recover_checkpoint_dry_run_live_and_compaction_index()`
+# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_01_unchanged_pre_checkpoint_file_auto_verified_after_recover_checkpoint()`
+# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_02_modified_or_deleted_file_after_checkpoint_still_blocks_evicted_citations()`
+# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_04_r1_no_circular_self_hash_multi_checkpoint_baseline_unreread_analysis_and_file_uri_decoding()`
+# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_05_r2_post_allow_digest_isolation_subdir_scanner_exclusion_multi_cp_and_v1_root()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_recovery_validation_and_empty_handoff()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_env_isolation_auditor_and_recovery_ops()`
 def dfh_recover_checkpoint(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, dry_run: bool=False, ops: dict[str, Any] | None=None) -> dict[str, Any]:

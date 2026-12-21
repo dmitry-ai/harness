@@ -80,6 +80,7 @@ def dfh_follow_handoff_turns_dir(turns_dir: Path, conversation_id: str | None) -
 		cur = nxt
 	return (cur, latest)
 # @used-by :func:`dfh_follow_handoff_turns_dir()`
+# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_05_r2_post_allow_digest_isolation_subdir_scanner_exclusion_multi_cp_and_v1_root()`
 def dfh_latest_conversation_turn(turns_dir: Path, conversation_id: str | None) -> dict[str, Any] | None:
 	cid_low = str(conversation_id or '').strip().lower()
 	r: dict[str, Any] | None = None

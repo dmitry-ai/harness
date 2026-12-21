@@ -28,6 +28,15 @@ class WorktreeIsolationGate:
 		if isinstance(data, dict) and 'open' == data.get('status') and cutoff <= WorktreeIsolationGate.__turn_timestamp(data, path):
 			r = str(data.get('conversation_id') or data.get('turn_key') or path.stem).strip() or path.stem
 		return r
+	# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
+	# @used-by :meth:`WorktreeIsolationGate.__evaluate_main_checkout()`
+	@staticmethod
+	def __active_worktrees_hint(repo_root: Path, cwd: str | None) -> str:
+		from Df.Harness.Git.ActiveWorktreeLocator import ActiveWorktreeLocator
+		extra = (cwd,) if cwd and str(cwd).strip() else ()
+		wts = ActiveWorktreeLocator.list_active_worktrees(repo_root, extra_roots=extra)
+		paths = [f"{wt['path']} ({wt['branch']})" if wt.get('branch') else wt['path'] for wt in wts]
+		return f" Active worktrees: {', '.join(paths)}." if paths else ''
 	# @used-by :meth:`WorktreeIsolationGate.__evaluate_main_checkout()`
 	@staticmethod
 	def __count_active_open_turns(turns_dir: Path, *, max_age_seconds: int=__ACTIVE_TURN_MAX_AGE_SECONDS) -> int:
@@ -57,6 +66,9 @@ class WorktreeIsolationGate:
 				active = WorktreeIsolationGate.__count_active_open_turns(turns_dir)
 				if 2 <= active:
 					r = f'EXEC-5: Direct {name} inside main checkout ({repo_root.as_posix()}) is blocked while {active} concurrent open turns are active in {turns_dir.as_posix()}; create an isolated linked worktree via harness.py worktree-begin "{repo_root.as_posix()}" --task <task-id>.'
+		# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
+		if None is not r:
+			r = r + WorktreeIsolationGate.__active_worktrees_hint(repo_root, cwd)
 		return r
 	# @used-by :meth:`WorktreeIsolationGate.__evaluate_main_checkout()`
 	@staticmethod
@@ -137,6 +149,7 @@ class WorktreeIsolationGate:
 				r = 0.0
 		return r
 	# @used-by :func:`agent_tools.gates.worktree_isolation.check()`
+	# @used-by :meth:`test_active_worktrees_diagnostics.ActiveWorktreesDiagnosticsTests.test_03_turn_begin_message_and_worktree_isolation_gate_surface_active_worktrees()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_thin_pretool_shims_and_checkers()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_repo_links_tags_and_worktree_isolation()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:

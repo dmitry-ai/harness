@@ -184,6 +184,7 @@ class TurnBeginCommandSpecification:
 				missing = [tok for tok in cls.REQUIRED_SOURCE_TOKENS if tok not in blob]
 				r = [f"TurnBeginCommandSpecification: {cls.ENTRY_FUNCTION} in {rel_path} omits required token(s): {', '.join(missing)}"] if missing else []
 		return r
+	# @used-by :meth:`test_active_worktrees_diagnostics.ActiveWorktreesDiagnosticsTests.test_03_turn_begin_message_and_worktree_isolation_gate_surface_active_worktrees()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_04_turn_begin_command_spec_validates_source_and_runtime_message()`
 	@classmethod
 	def is_message_satisfied(cls, payload: Mapping[str, Any], *, expected_turn_key: str | None=None, expected_conversation_id: str | None=None) -> bool:

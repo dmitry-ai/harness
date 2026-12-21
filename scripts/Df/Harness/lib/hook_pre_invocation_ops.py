@@ -30,6 +30,13 @@ def _diagnose_no_active_turn(msg: str, canon_root: Path, conversation_id: str, b
 	except Exception:
 		r = None
 	return r
+# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
+# @used-by :func:`dfh_format_turn_begin_message()`
+def _format_active_worktrees_part(canon_root: Path) -> str:
+	from Df.Harness.Git.ActiveWorktreeLocator import ActiveWorktreeLocator
+	wts = ActiveWorktreeLocator.list_active_worktrees(canon_root)
+	items = [f"{wt['path']}@{wt['branch']}" if wt.get('branch') else wt['path'] for wt in wts]
+	return f", active_worktrees={'; '.join(items)}" if items else ''
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
 # 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
@@ -96,6 +103,7 @@ def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int, 
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`check_pre_invocation._format_turn_begin_message()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
+# @used-by :meth:`test_active_worktrees_diagnostics.ActiveWorktreesDiagnosticsTests.test_03_turn_begin_message_and_worktree_isolation_gate_surface_active_worktrees()`
 # @used-by :meth:`test_command_regex_ban.TestCommandRegexBanAndCliLazyImports.test_turn_begin_command_specification_rejects_x_flags_and_accepts_plain_python()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_turn_begin_message_answer_prepare_cmd_executes_first_try()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
@@ -115,9 +123,11 @@ def dfh_format_turn_begin_message(canon_root: Path, res: dict, *, conversation_i
 	peer_part = f", similar_peers={','.join(sim_peers)}" if sim_peers else ''
 	def_loc = dfh_default_user_locale()
 	loc_part = f', user_default_locale={def_loc}' if def_loc else ''
+	# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
+	wt_part = _format_active_worktrees_part(canon_root)
 	comp_part = dfh_format_pre_invocation_companion_warning()
 	prep_cmd = _format_answer_prepare_cmd(canon_root, scratch_ans, turn_key, cid, platform=platform)
-	return {'injectSteps': [{'systemMessage': {'systemMessage': f'Harness PreInvocation: turn-begin initialized (turn_key={turn_key}{cid_part}{title_part}{peer_part}{loc_part}{comp_part}, scratch_answer={scratch_ans}, answer_prepare_cmd={prep_cmd}).'}}]}
+	return {'injectSteps': [{'systemMessage': {'systemMessage': f'Harness PreInvocation: turn-begin initialized (turn_key={turn_key}{cid_part}{title_part}{peer_part}{loc_part}{wt_part}{comp_part}, scratch_answer={scratch_ans}, answer_prepare_cmd={prep_cmd}).'}}]}
 # @used-by :func:`check_pre_invocation._latest_completed_user_step()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_step_and_target()`
 def dfh_latest_completed_user_step(conversations_dir: Path, conversation_id: str) -> int | None:

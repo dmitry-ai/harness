@@ -577,6 +577,7 @@ class ProjectPaths:
 	# @used-by :mod:`snapshot_draft`
 	# @used-by :mod:`split_project_rules`
 	# @used-by :mod:`test_active_turn_pointer`
+	# @used-by :mod:`test_active_worktrees_diagnostics`
 	# @used-by :mod:`test_addon_observability`
 	# @used-by :mod:`test_ag_orchestrator_executor_metadata`
 	# @used-by :mod:`test_ag_review_sqlite_fallback`
@@ -647,6 +648,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_command_regex_ban`
 	# @used-by :mod:`test_comment_exemption_and_denied_writes`
 	# @used-by :mod:`test_commit_message_policy_spec`
+	# @used-by :mod:`test_compaction_sha256_recovery`
 	# @used-by :mod:`test_conflict_reservation_adopt`
 	# @used-by :mod:`test_context_and_storage_determinism`
 	# @used-by :mod:`test_contract_invariants`

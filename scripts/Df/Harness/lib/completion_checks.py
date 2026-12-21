@@ -19,7 +19,8 @@ GATE_SPECS = (
 	('hook_crash', ('DOC-5 / EXEC-5 hook_crash_check',), lambda root_p, turn, value, rc: bool(value.get('hook_crash_check', {}).get('verified', True))),
 	('http_fetch', ('KB-3 / EXEC-1 violation',), lambda root_p, turn, value, rc: bool(value.get('http_fetch_check', {}).get('verified'))),
 	('compaction', (), lambda root_p, turn, value, rc: bool(value.get('compaction_check', {}).get('verified'))),
-	('evicted_citations', (), lambda root_p, turn, value, rc: bool(value.get('compaction_check', {}).get('verified')) and (not ((set(rc.get('cited_files') or ()) & set(value.get('compaction_check', {}).get('evicted_unreread_files') or ())) if rc.get('cited_files') else set(value.get('compaction_check', {}).get('evicted_unreread_files') or ())))),
+	# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
+	('evicted_citations', (), lambda root_p, turn, value, rc: _evicted_citations_resolved(value, rc)),
 	('delegation', ('REVIEW-1 / KB-3 violation',), lambda root_p, turn, value, rc: bool(value.get('delegation_check', {}).get('verified'))),
 	('issue_first', ('EXEC-5 ISSUE-FIRST-GATE',), lambda root_p, turn, value, rc: bool(value.get('issue_first_check', {}).get('verified'))),
 	('code_lifecycle', ('EXEC-5 violation in active turn (code/issue',), lambda root_p, turn, value, rc: bool(value.get('code_lifecycle_check', {}).get('verified'))),
@@ -84,6 +85,15 @@ def _collect_peer_repo_slugs(peers: list[Path], reg: Any) -> list[str]:
 				seen_repos.add(slug.lower())
 				peer_repos.append(slug)
 	return peer_repos
+# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
+# @used-by :mod:`Df.Harness.lib.completion_checks`
+def _evicted_citations_resolved(value: dict[str, Any], rc: dict[str, Any]) -> bool:
+	comp = value.get('compaction_check') or {}
+	verified_low = {str(p).replace('\\', '/').lower() for p in (comp.get('unchanged_verified_files') or ())}
+	evicted_low = {str(p).replace('\\', '/').lower() for p in (comp.get('evicted_unreread_files') or ())} - verified_low
+	cited_low = {str(p).replace('\\', '/').lower() for p in (rc.get('cited_files') or ())}
+	blocked = (cited_low & evicted_low) if cited_low else evicted_low
+	return bool(comp.get('verified')) and (not blocked)
 # @used-by :func:`_collect_group_peers()`
 def _has_affiliated_member(members: list[dict], canon_root: Path) -> bool:
 	r = False
@@ -191,6 +201,8 @@ def dfh_factual_kb_note_issues(root: str | Path, turn: dict[str, Any]) -> dict[s
 		_scan_kb_touched_file(tf, pp, kb_prefix, ev_prefix, r, validate_kb_factual_note)
 	return r
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_turn_checks()`
+# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_01_unchanged_pre_checkpoint_file_auto_verified_after_recover_checkpoint()`
+# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_02_modified_or_deleted_file_after_checkpoint_still_blocks_evicted_citations()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_completion_checks_and_admission_guard()`
 def dfh_gate_resolved(root: str | Path, turn: dict[str, Any], value: dict[str, Any]) -> bool:
 	rc = value.get('readiness_check') or {}

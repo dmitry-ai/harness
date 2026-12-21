@@ -123,6 +123,7 @@ class Regex(O):
 	# @used-by :func:`Df.Harness.lib.artifact_envelope_ops._step_fence()`
 	# @used-by :func:`Df.Harness.lib.clarifications_ops._parse_answers()`
 	# @used-by :func:`Df.Harness.lib.clarifications_ops._parse_output_envelope()`
+	# @used-by :func:`Df.Harness.lib.completion_compaction._extract_cited_evicted_links()`
 	# @used-by :func:`Df.Harness.lib.completion_links._validate_single_href()`
 	# @used-by :func:`Df.Harness.lib.config_blocks._collect_root_edits()`
 	# @used-by :func:`Df.Harness.lib.config_blocks.dfh_frontmatter()`

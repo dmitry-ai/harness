@@ -21,6 +21,7 @@ class ShellSegmenter:
 	# @used-by :func:`Df.Core.lib.text.parse.df_parse_colon()`
 	# @used-by :func:`Df.Harness.lib.ag_inputs._extract_event_direct_uuids()`
 	# @used-by :func:`Df.Harness.lib.ag_wire._parse_orchestrator_config()`
+	# @used-by :func:`Df.Harness.lib.completion_compaction._extract_cited_evicted_links()`
 	# @used-by :func:`Df.Harness.lib.env_isolation_ops._find_test_method()`
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_norm_quote_text()`
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_quote_segments_present()`

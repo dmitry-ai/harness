@@ -405,6 +405,7 @@ def dfh_prepare_native_scope():
 # @used-by :func:`Df.Harness.lib.completion_record.dfh_group()`
 # @used-by :func:`Df.Harness.lib.completion_record.dfh_record()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._build_dry_run_checkpoint()`
+# @used-by :func:`Df.Harness.lib.completion_recovery._execute_checkpoint_recovery()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._handoff_single_turn()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._persist_similar_exemption()`
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_handoff_launcher_turn()`

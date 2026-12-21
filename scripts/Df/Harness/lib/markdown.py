@@ -26,6 +26,7 @@ def _consume_link(tokens, start: int, label_types: tuple[str, ...]) -> tuple[str
 		pos += 1
 	return (href, ''.join(parts), pos)
 # 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
+# @used-by :func:`Df.Harness.lib.completion_compaction._extract_cited_evicted_links()`
 # @used-by :func:`Df.Harness.lib.grounding.dfh_resolve_local_href()`
 # @used-by :func:`agent_tools.links.decode_file_uri()`
 # @used-by :func:`agent_tools.markdown_links.decode_file_uri()`
