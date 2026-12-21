@@ -19,6 +19,7 @@ class HookTimingLogRepository:
 	MAX_DIAGNOSTIC_CHARS = 400
 	OPTIONAL_DIAGNOSTIC_FIELDS = ('cwd', 'detail')
 	SCHEMA_FIELDS = ('ts', 'script', 'event', 'conversation_id', 'elapsed_ms', 'decision', 'snapshot_sha')
+	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__hook_index()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
 	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_01_repository_diagnostic_constants_and_conditional_enrichment()`
 	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_02_launcher_renderer_and_runner_capture_terminate_and_error_diagnostics()`
@@ -154,6 +155,7 @@ class HookTimingLogRepository:
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
 	def log_path(self) -> Path:
 		return self.__store_dir / self.LOG_FILENAME
+	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__hook_index()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
 	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_01_repository_diagnostic_constants_and_conditional_enrichment()`
 	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_02_launcher_renderer_and_runner_capture_terminate_and_error_diagnostics()`
@@ -178,6 +180,7 @@ class HookTimingLogRepository:
 			r = False
 		return r
 	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__build_hooks_section()`
+	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__match_hooks()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
 	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_01_repository_diagnostic_constants_and_conditional_enrichment()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`

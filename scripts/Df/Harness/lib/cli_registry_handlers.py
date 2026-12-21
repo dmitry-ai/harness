@@ -33,6 +33,11 @@ def dfh_exec_analysis_check(args: Any) -> dict:
 	val_issues, quality = DfAnalysisValidator(text, mode=args.mode, turn_context={'root': getattr(args, 'project', None)}).validate_with_telemetry()
 	issues = [*dfh_markdown_table_issues(text), *val_issues]
 	return {'valid': not issues, 'mode': args.mode, 'issue_count': len(issues), 'issues': issues, 'analysis_quality': quality}
+# 2026-12-21 "Implement backfill-telemetry CLI and clean ephemeral artifacts in H.Meta": https://github.com/dmitry-ai/harness/issues/813
+# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_03_cli_registry_wiring_and_lazy_handler()`
+def dfh_exec_backfill_telemetry(args: Any) -> dict:
+	from Df.Harness.Perf.TelemetryBackfillCli import TelemetryBackfillCli
+	return TelemetryBackfillCli(args.project, dry_run=bool(getattr(args, 'dry_run', False)), limit=int(getattr(args, 'limit', 0) or 0), timing_store=getattr(args, 'timing_store', None)).run()
 # 2026-12-14 "Add sanctioned Chrome unpacked extension installer command": https://github.com/dmitry-ai/harness/issues/746
 # @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_01_paths_declares_chrome_exe_and_cli_registers_chrome_install_ext()`
 def dfh_exec_chrome_install_ext(args: Any) -> dict:

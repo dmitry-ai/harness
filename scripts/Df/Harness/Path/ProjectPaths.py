@@ -534,6 +534,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__check_similar_groups()`
 	# @used-by :meth:`Df.Harness.Path.Registry.Registry.__init_core_maps()`
 	# @used-by :meth:`Df.Harness.Perf.SuiteWorker.SuiteWorker.main()`
+	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__read_turn_state()`
 	# @used-by :meth:`Df.Harness.Project.Intake.IntakePathGuard.IntakePathGuard.plain()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceExcerptHydrator.EvidenceExcerptHydrator.__resolve_urls()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceExcerptHydrator.EvidenceExcerptHydrator.__should_include_url()`
@@ -929,6 +930,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_tdd_worktree_land_green`
 	# @used-by :mod:`test_tdd_worktree_land_parity`
 	# @used-by :mod:`test_tdd_write_classification_and_retired_worktree`
+	# @used-by :mod:`test_telemetry_backfill_cli`
 	# @used-by :mod:`test_telemetry_digest_writer`
 	# @used-by :mod:`test_text_browser`
 	# @used-by :mod:`test_text_diagnostics`

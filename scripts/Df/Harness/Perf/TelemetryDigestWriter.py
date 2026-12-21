@@ -286,6 +286,7 @@ class TelemetryDigestWriter:
 				idx_map[k] = len(existing)
 				existing.append(dict(item))
 		dfh_replace_bytes(path, ('\n'.join((json.dumps(row, ensure_ascii=False, sort_keys=True) for row in existing)) + ('\n' if existing else '')).encode('utf-8'))
+	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__build_turn_bundle()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
 	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_01_build_digest_extracts_timeline_incidents_tokens_heredoc_and_large_reads()`
 	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_02_concurrent_turns_overlap_detection_and_idempotent_bundle_write()`
@@ -324,7 +325,11 @@ class TelemetryDigestWriter:
 			if buckets:
 				r = {'buckets': dict(sorted(buckets.items())), 'captured_at': captured_at or datetime.now(timezone.utc).isoformat()}
 		return r
+	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.run()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
+	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_01_idempotent_backfill_with_overlap_usd_null_quota_and_hook_timings()`
+	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_02_dry_run_limit_and_opencode_codex_safety()`
+	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_04_r1_fixes_central_hook_store_preserve_live_codex_ts_and_lazy_limit()`
 	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_02_concurrent_turns_overlap_detection_and_idempotent_bundle_write()`
 	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_04_two_phase_answer_preparer_and_journal_reconciler_preserve_journal_sha_and_capture_final_planner()`
 	@classmethod
@@ -341,12 +346,17 @@ class TelemetryDigestWriter:
 	@classmethod
 	def record_prepared(cls, root: Path, native: Mapping[str, Any], turn: Mapping[str, Any], value: Mapping[str, Any], *, ops: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		return cls.__record_phase(root, native, turn, value, phase='prepared', ops=ops)
+	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.run()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
+	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_01_idempotent_backfill_with_overlap_usd_null_quota_and_hook_timings()`
+	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_02_dry_run_limit_and_opencode_codex_safety()`
+	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_04_r1_fixes_central_hook_store_preserve_live_codex_ts_and_lazy_limit()`
 	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_02_concurrent_turns_overlap_detection_and_idempotent_bundle_write()`
 	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_04_two_phase_answer_preparer_and_journal_reconciler_preserve_journal_sha_and_capture_final_planner()`
 	@classmethod
 	def telemetry_dir(cls, root: str | Path) -> Path:
 		return dfh_project_paths(root, exact_root=True).data_dir / cls.TELEMETRY_SUBDIR
+	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.run()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
 	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_02_concurrent_turns_overlap_detection_and_idempotent_bundle_write()`
 	@classmethod
