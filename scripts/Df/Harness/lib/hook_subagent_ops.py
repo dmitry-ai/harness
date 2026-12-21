@@ -192,6 +192,7 @@ def dfh_filter_turn_db_rows(db_rows: list[dict], state: dict) -> list[dict]:
 		r = list(db_rows)
 	return r
 # @used-by :func:`_live_running_db_children()`
+# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__count_running()`
 # @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.run()`
 # @used-by :mod:`agent_tools.stop_subagent_check`
 def dfh_is_row_running(row: dict) -> bool:
@@ -203,6 +204,7 @@ def dfh_is_row_running(row: dict) -> bool:
 		r = not_idle or (bool(status) and status not in _TERMINAL_STATUSES)
 	return r
 # @used-by :func:`_live_running_db_children()`
+# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__count_running()`
 # @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.run()`
 # @used-by :mod:`agent_tools.stop_subagent_check`
 def dfh_query_summary_children(conversations_db: Path | None, session_id: str) -> list[dict] | None:

@@ -41,6 +41,7 @@ class ReviewPromptPreToolGate:
 						r = f"Reviewer prompt ({kind}) biases verdict or omits negative schema outcomes: {'; '.join(errs)}. Remove biased outcome literals or include all negative options and required finding fields."
 						break
 		return r
+	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__is_exempt_reviewer()`
 	# @used-by :meth:`ReviewPromptPreToolGate.check()`
 	@staticmethod
 	def classify_review_kind(args: dict) -> Literal['arch', 'upwork'] | None:

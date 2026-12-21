@@ -73,6 +73,7 @@ def _update_fence(stripped: str, in_fence: bool, marker: str) -> tuple[bool, str
 # @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 # @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_aux_turn_suffixes_excludes_stall_sidecar_from_turn_scanners()`
 # @used-by :meth:`test_stop_gate_contract.StopGateContractTests.test_continuation_active_guards_against_unchanged_readiness_loops_but_allows_progress()`
+# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_04_quota_cache_ttl_and_fail_open_when_daemon_unavailable()`
 # @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_aux_turn_suffixes_excludes_budget_sidecar_from_turn_state_iteration()`
 # @used-by :mod:`agent_tools.hook_runtime`
 def dfh_iter_turn_state_files(turns_dir: Path, *, exclude_hyphen: bool=False) -> list[tuple[Path, dict]]:

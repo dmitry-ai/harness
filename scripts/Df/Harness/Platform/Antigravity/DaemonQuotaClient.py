@@ -14,6 +14,7 @@ class DaemonQuotaClient:
 	METHOD_QUOTA = 'RetrieveUserQuotaSummary'
 	METHOD_STATUS = 'GetUserStatus'
 	__SERVICE = '/exa.language_server_pb.LanguageServerService'
+	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__default_quota_query()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_07_daemon_quota_client_reuses_daemon_queries_both_rpcs_and_fails_open()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_10_daemon_quota_client_http_exception_and_sidecar_cleaner_delimiter_and_reconciler_ttl()`
 	def __init__(self, daemon: Mapping[str, Any] | None=None, *, backend: Any=None, instance: Any=None, paths: Any=None, timeout: float=0.8, _ops: dict[str, Any] | None=None) -> None:
@@ -75,6 +76,7 @@ class DaemonQuotaClient:
 				r = {'daemon_pid': daemon.get('pid'), 'endpoint_port': port, 'endpoint_scheme': scheme, 'quota_summary': quota, 'user_status': status}
 				break
 		return r
+	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__default_quota_query()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_07_daemon_quota_client_reuses_daemon_queries_both_rpcs_and_fails_open()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_10_daemon_quota_client_http_exception_and_sidecar_cleaner_delimiter_and_reconciler_ttl()`
 	def run(self) -> dict[str, Any] | None:

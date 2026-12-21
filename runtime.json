@@ -293,5 +293,22 @@
 	},
 	"client_text": {
 		"bash": "${CYGWIN_BASH}"
+	},
+	"delegation_policy": {
+		"max_concurrent_workers": 2,
+		"min_parallel_quota_fraction": 0.25,
+		"enforce_weekly_uniform_pacing": true,
+		"weekly_pacing_tolerance": 0.0,
+		"weekly_window_seconds": 604800,
+		"quota_cache_ttl_seconds": 60,
+		"ramp_window_seconds": 15,
+		"exempt_agent_types": [
+			"af-worker",
+			"arch-auditor",
+			"arch-strategist",
+			"browser",
+			"upwork-aa",
+			"upwork-af"
+		]
 	}
 }
