@@ -25,6 +25,7 @@ class ShellSegmenter:
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_quote_segments_present()`
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_resolve_local_href()`
 	# @used-by :func:`Df.Harness.lib.grounding_md._open_inline_aux()`
+	# @used-by :func:`Df.Harness.lib.hook_budget_ops._mod_to_rel()`
 	# @used-by :func:`Df.Harness.lib.hook_budget_ops._top_level_violation()`
 	# @used-by :func:`Df.Harness.lib.hook_budget_ops.dfh_parse_importtime()`
 	# @used-by :func:`Df.Harness.lib.hook_runtime_ops.dfh_scan_doc4_sentence_issues()`
@@ -75,6 +76,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__merge_modules()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.extract_root_from_package_ref()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__normalize_arg_token()`
+	# @used-by :meth:`Df.Harness.Codec.SingleCodecAstChecker.SingleCodecAstChecker.__record_import()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.__split_inline_assignment()`
 	# @used-by :meth:`Df.Harness.Command.PythonCliFsm.PythonCliFsm.is_python_executable()`
 	# @used-by :meth:`Df.Harness.Command.WrapperUnwrapper.WrapperUnwrapper.__split_env_pair()`
@@ -96,7 +98,6 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Gate.RepoTagGate.RepoTagGate.__read_local_tag_map()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__load_rule_entries()`
 	# @used-by :meth:`Df.Harness.Gate.RulesManifest.RulesManifest.inspect_rule()`
-	# @used-by :meth:`Df.Harness.Gate.SingleCodecAstVisitor.SingleCodecAstVisitor.__record_import()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__flag_value()`
 	# @used-by :meth:`Df.Harness.Git.BrowserShortcutAudit.BrowserShortcutAudit.__unsanctioned_text()`
 	# @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.detect()`

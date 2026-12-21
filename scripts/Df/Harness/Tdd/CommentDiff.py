@@ -100,6 +100,7 @@ class CommentDiff:
 	# @used-by :meth:`CommentDiff.is_comment_only()`
 	# @used-by :meth:`CommentDiff.is_whitespace_only()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_comment_only_staged()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__is_semantic_diff()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__classify_modified_entry()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.classify_text_diff()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
@@ -111,6 +112,7 @@ class CommentDiff:
 	# @used-by :meth:`CommentDiff.is_comment_only()`
 	# @used-by :meth:`CommentDiff.is_whitespace_only()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_comment_only_staged()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__is_semantic_diff()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__classify_modified_entry()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.classify_text_diff()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`

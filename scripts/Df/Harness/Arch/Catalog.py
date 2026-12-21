@@ -99,6 +99,8 @@ class Catalog:
 	# @used-by :func:`Df.Harness.lib.code_size_ops._extract_top_imports()`
 	# @used-by :func:`Df.Harness.lib.code_size_ops._is_override_import()`
 	# @used-by :func:`Df.Harness.lib.hook_budget_ops._extract_import_targets()`
+	# @used-by :func:`Df.Harness.lib.hook_budget_ops._from_import_modules()`
+	# @used-by :func:`Df.Harness.lib.hook_budget_ops._node_top_imports()`
 	# @used-by :func:`agent_tools.arch.catalog.catalog_pattern_names()`
 	# @used-by :func:`test_df_harness_s11_wave2e_arch._arch_backward_imports()`
 	# @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.__collect_from_import()`
@@ -106,6 +108,8 @@ class Catalog:
 	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.__visit_import_node()`
 	# @used-by :meth:`Df.Harness.Arch.StructureVisitor.StructureVisitor.visit_Import()`
 	# @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.__imported_harness_paths()`
+	# @used-by :meth:`Df.Harness.Codec.SingleCodecAstChecker.SingleCodecAstChecker.__record_import()`
+	# @used-by :meth:`Df.Harness.Codec.SingleCodecAstChecker.SingleCodecAstChecker.__record_import_from()`
 	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanSpecification.CommandRegexBanSpecification.__collect_re_aliases()`
 	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanSpecification.CommandRegexBanSpecification.__find_shlex_imports()`
 	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.__check_retired_import()`
@@ -113,8 +117,6 @@ class Catalog:
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__scan_embedded_in_tree()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__collect_defined_globals()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__has_wildcard_import()`
-	# @used-by :meth:`Df.Harness.Gate.SingleCodecAstVisitor.SingleCodecAstVisitor.__record_import()`
-	# @used-by :meth:`Df.Harness.Gate.SingleCodecAstVisitor.SingleCodecAstVisitor.__record_import_from()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneChecker.SubprocessHygieneChecker.__collect_subprocess_bindings()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Model.Model.add_import_node()`
 	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.__imported_modules()`

@@ -11,16 +11,35 @@ from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
 from Df.Harness.Arch.FactualClaimVerifier import FactualClaimVerifier
 from Df.Harness.Arch.ReviewStore import ReviewStore
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+from Df.Harness.Tdd.CommentDiff import CommentDiff
 # 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 from agent_tools.cli_common import consume_scratch_input, load_operation_input, read_input_text
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class ReviewCli:
+	# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+	# @used-by :meth:`ReviewCli.__changed_code_diff_files()`
+	@staticmethod
+	def __diff_base_ref(repo_p: Path, head_sha: list[str], main_sha: list[str]) -> str:
+		if head_sha != main_sha and bool(main_sha):
+			mb = ReviewCli.__git_lines(repo_p, 'merge-base', 'main', 'HEAD')
+			r = mb[0].strip() if mb and mb[0].strip() else 'main'
+		else:
+			r = 'HEAD'
+		return r
 	# 2026-12-17 "Supersede resolved findings on approved verdicts and auto-collect code_diff files in arch-prepare": https://github.com/dmitry-ai/harness/issues/771
 	# @used-by :meth:`ReviewCli.__changed_code_diff_files()`
+	# @used-by :meth:`ReviewCli.__diff_base_ref()`
 	@staticmethod
 	def __git_lines(repo_p: Path, *args: str) -> list[str]:
 		cp = subprocess.run(['git', '--no-optional-locks', '-C', str(repo_p), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 		return cp.stdout.splitlines() if 0 == cp.returncode else []
+	# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+	# @used-by :meth:`ReviewCli.__is_semantic_diff()`
+	@staticmethod
+	def __git_show_text(repo_p: Path, ref: str, norm: str) -> str | None:
+		cp = subprocess.run(['git', '--no-optional-locks', '-C', str(repo_p), 'show', f'{ref}:{norm}'], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+		return cp.stdout if 0 == cp.returncode else None
 	# 2026-12-17 "Supersede resolved findings on approved verdicts and auto-collect code_diff files in arch-prepare": https://github.com/dmitry-ai/harness/issues/771
 	# @used-by :meth:`ReviewCli.__changed_code_diff_files()`
 	@staticmethod
@@ -28,7 +47,19 @@ class ReviewCli:
 		skip = CodeClassifier.SKIP_SCAN_DIRS | frozenset({'.agents'})
 		in_skip = any((part.lower() in skip for part in Path(norm).parts))
 		return bool(norm) and (not in_skip) and (repo_p / norm).is_file() and ('production' == CodeClassifier(norm).classify())
+	# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+	# @used-by :meth:`ReviewCli.__changed_code_diff_files()`
+	@staticmethod
+	def __is_semantic_diff(repo_p: Path, base_ref: str, norm: str) -> bool:
+		base_txt = ReviewCli.__git_show_text(repo_p, base_ref, norm)
+		if None is base_txt:
+			r = True
+		else:
+			cur_txt = (repo_p / norm).read_text(encoding='utf-8', errors='replace')
+			r = base_txt != cur_txt and CommentDiff(norm, base_txt, cur_txt).classify() not in ('comment_only', 'whitespace_only')
+		return r
 	# 2026-12-17 "Supersede resolved findings on approved verdicts and auto-collect code_diff files in arch-prepare": https://github.com/dmitry-ai/harness/issues/771
+	# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 	# @used-by :meth:`ReviewCli.__exec_arch_prepare()`
 	@staticmethod
 	def __changed_code_diff_files(repo: Path | None, kind: str) -> list[str] | None:
@@ -43,7 +74,8 @@ class ReviewCli:
 				main_sha = ReviewCli.__git_lines(repo_p, 'rev-parse', '--verify', '--quiet', 'main')
 				if head_sha != main_sha and bool(main_sha):
 					raw.extend(ReviewCli.__git_lines(repo_p, 'diff', '--name-only', 'main...HEAD'))
-				picked = sorted({norm for item in raw if ReviewCli.__is_prod_candidate(repo_p, norm := item.strip().replace('\\', '/').lstrip('./'))})
+				base_ref = ReviewCli.__diff_base_ref(repo_p, head_sha, main_sha)
+				picked = sorted({norm for item in raw if ReviewCli.__is_prod_candidate(repo_p, norm := item.strip().replace('\\', '/').lstrip('./')) and ReviewCli.__is_semantic_diff(repo_p, base_ref, norm)})
 				r = picked if picked else None
 		return r
 	# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542

@@ -16,6 +16,8 @@ from Df.Harness.Arch.ConvergenceMetricsEvaluator import ConvergenceMetricsEvalua
 from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
 from Df.Harness.Arch.Enforcement import Enforcement
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+from Df.Harness.Arch.IssueSpecHydrator import IssueSpecHydrator
 # 2026-12-07 "Add Tier-0 static preflight and transitive impact manifest to arch-prepare": https://github.com/dmitry-ai/harness/issues/571
 from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
 # 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
@@ -141,18 +143,13 @@ class ReviewStore:
 			by_mods = bool(modules) and all(((approved_mods.get(f'{scope}::{rel}' if scope else rel) or {}).get('sha256') == meta['sha256'] for rel, meta in modules.items()))
 			r = by_subj or by_mods
 		return r
-	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
-	# @used-by :meth:`ReviewStore.prepare_package()`
+	# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+	# @used-by :meth:`ReviewStore.__resolve_spec_context()`
 	@staticmethod
-	def __is_unified_design(kind: str, spec_text: str | None, issue_url: str | None, index: dict[str, Any], roots: Sequence[Path], repo: Path | None) -> bool:
-		r = False
-		if 'code_diff' == kind and bool(spec_text and spec_text.strip()):
-			scoped = {str(issue_url or '').strip().lower()} if issue_url else set()
-			if issue_url:
-				scoped.add(DesignProxyEvaluator.resolve_parent_issue_url(issue_url, roots, repo).lower())
-			has_prior = any((isinstance(v, dict) and 'design' == v.get('kind') and ((not scoped) or str(v.get('issue_url') or '').strip().lower() in scoped) for v in (index.get('approved_subjects') or {}).values()))
-			r = not has_prior
-		return r
+	def __has_approved_design(issue_url: str | None, index: dict[str, Any], roots: Sequence[Path], repo: Path | None) -> bool:
+		norm_u = str(issue_url or '').strip().lower()
+		scoped = {norm_u, DesignProxyEvaluator.resolve_parent_issue_url(issue_url, roots, repo).lower()} if norm_u and None is not issue_url else set()
+		return any((isinstance(v, dict) and 'design' == v.get('kind') and ((str(v.get('issue_url') or '').strip().lower() in scoped) if scoped else (not str(v.get('issue_url') or '').strip())) for v in (index.get('approved_subjects') or {}).values()))
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
 	def __merged_index(root: Path) -> tuple[dict[str, Any], list[Path]]:
@@ -208,6 +205,14 @@ class ReviewStore:
 			raise ValueError(f"EPISTEMIC-CONVERGENCE-GATE ({chk['state']}): {chk['reason']}")
 		eff_delta = delta_context if None is not delta_context else ConvergenceLedger.delta_context_for_prepare(local_idx, issue_url=issue_url, kind=kind, module_hashes=mod_hashes, target_repo=target_repo, cur_text=cur_text, subject_sha256=subject_sha256, cached_approval=cached, remediation_log=remediation_log)
 		return (chk, eff_delta)
+	# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+	# @used-by :meth:`ReviewStore.prepare_package()`
+	@staticmethod
+	def __resolve_spec_context(kind: str, spec_text: str | None, issue_url: str | None, merged_idx: dict[str, Any], idx_roots: Sequence[Path], sess_root: Path, store_root: Path, eff_repo: Path | None, modules: dict[str, dict[str, Any]]) -> tuple[str | None, bool, bool]:
+		has_prior = ReviewStore.__has_approved_design(issue_url, merged_idx, idx_roots, eff_repo) if 'code_diff' == kind else False
+		eff_spec = IssueSpecHydrator.hydrate(issue_url, (sess_root, store_root, *idx_roots), eff_repo) if 'code_diff' == kind and None is spec_text and issue_url and (not has_prior) else spec_text
+		req_uni = 'code_diff' == kind and None is eff_spec and (not has_prior) and IssueSpecHydrator.requires_design_spec(eff_repo, modules)
+		return (eff_spec, 'code_diff' == kind and bool(eff_spec and eff_spec.strip()) and (not has_prior), req_uni)
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`ReviewStore.__build_package_payload()`
 	# @used-by :meth:`ReviewStore.prepare_package()`
@@ -408,6 +413,7 @@ class ReviewStore:
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_01_spec_validator_and_preprepare_extract_link6_blob_paths()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_04_impact_manifest_builder_derives_deterministic_allowed_cross_imports()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
+	# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_02_issue_spec_hydrator_auto_hydrates_child_and_parent_and_blocks_missing_worktree_spec()`
 	@staticmethod
 	def prepare_package(root: Path, parent_id: str, *, kind: str, response_text: str | None=None, spec_text: str | None=None, repo: Path | None=None, files: list[str] | None=None, issue_url: str | None=None, platform: str | None=None, instance: str | None=None, backend: Path | None=None, delta_context: dict[str, Any] | None=None, compaction_count: int=0, remediation_log: Sequence[Any] | None=None) -> dict[str, Any]:
 		if kind not in ReviewStore.__VALID_KINDS:
@@ -416,9 +422,9 @@ class ReviewStore:
 		sess_root, store_root, eff_repo = ReviewStorageRouter.resolve_prepare_roots(root, parent_id, kind=kind, repo=repo, issue_url=issue_url, platform=platform, instance=instance, backend=backend)
 		target_repo, modules = (ReviewStore.__normalize_repo(eff_repo), ReviewStore.__collect_modules(eff_repo, files))
 		merged_idx, idx_roots = ReviewStore.__merged_index(store_root)
-		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
-		unified = ReviewStore.__is_unified_design(kind, spec_text, issue_url, merged_idx, idx_roots, eff_repo)
-		art = PrePrepareStaticGate.prepare_artifacts(kind, spec_text=spec_text, response_text=response_text, repo=eff_repo, modules=modules, root=store_root, unified_design=unified)
+		# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+		spec_text, unified, require_unified = ReviewStore.__resolve_spec_context(kind, spec_text, issue_url, merged_idx, idx_roots, sess_root, store_root, eff_repo, modules)
+		art = PrePrepareStaticGate.prepare_artifacts(kind, spec_text=spec_text, response_text=response_text, repo=eff_repo, modules=modules, root=store_root, unified_design=unified, require_unified_spec=require_unified)
 		precs = AdrPrecedentStore.scoped_precedents(merged_idx, targets=list(modules) or list(art['cluster_candidates']), issue_url=issue_url)
 		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo, precedents=precs)
 		cached = ReviewStore.__is_cached(store_root, merged_idx, subj_sha, modules, issue_url=issue_url, target_repo=target_repo, kind=kind, response_text=response_text, parent_id=parent_id, roots=idx_roots)

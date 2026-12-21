@@ -5,6 +5,8 @@ from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import Any
 import ast
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+import sys
 HOOK_IMPORTTIME_BUDGETS: dict[str, dict[str, Any]] = {
 	'check_markdown_slop.py': {'forbidden_prefixes': ('agent_tools', 'Df.Harness.Analysis', 'Df.Harness.Completion', 'Df.Harness.Gate', 'Df.Harness.Git', 'Df.Harness.Path', 'Df.Harness.Runtime', 'Df.Harness.Tdd'), 'max_modules': 150},
 	'check_pre_invocation.py': {'forbidden_prefixes': ('agent_tools', 'Df'), 'max_modules': 160},
@@ -19,6 +21,36 @@ HOOK_TARGET_RULES: dict[str, dict[str, Any]] = {
 	'scripts/check_rules_and_server_gate.py': {'forbidden_top_prefixes': ('agent_tools', 'Df.Harness.Analysis', 'Df.Harness.Completion', 'Df.Harness.Gate', 'Df.Harness.Git', 'Df.Harness.Hook.MarkdownSlopGate', 'Df.Harness.Hook.PreInvocationGate', 'Df.Harness.Hook.StopGate', 'Df.Harness.Path', 'Df.Harness.Runtime', 'Df.Harness.Tdd')},
 	'scripts/check_stop_gate.py': {'forbidden_top_prefixes': ('agent_tools', 'Df')},
 }
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+HOOK_TRANSITIVE_FORBIDDEN: dict[str, tuple[str, ...]] = {
+	'check_markdown_slop.py': HOOK_IMPORTTIME_BUDGETS['check_markdown_slop.py']['forbidden_prefixes'] + ('Df.Harness.Arch', 'Df.Harness.Meta', 'markdown_it'),
+	'check_pre_invocation.py': ('agent_tools.completion', 'agent_tools.statements', 'Df.Harness.Analysis', 'Df.Harness.Arch', 'Df.Harness.Completion', 'Df.Harness.Meta', 'Df.Harness.Shadow', 'markdown_it'),
+	'check_rules_and_server_gate.py': HOOK_IMPORTTIME_BUDGETS['check_rules_and_server_gate.py']['forbidden_prefixes'] + ('Df.Harness.Arch', 'Df.Harness.Meta', 'markdown_it'),
+	'check_stop_gate.py': HOOK_IMPORTTIME_BUDGETS['check_stop_gate.py']['forbidden_prefixes'] + ('Df.Harness.Meta', 'markdown_it'),
+}
+HOOK_TRANSITIVE_ROOTS: dict[str, tuple[str, ...]] = {
+	'check_markdown_slop.py': ('scripts/check_markdown_slop.py', 'scripts/Df/Harness/Hook/MarkdownSlopGate.py'),
+	'check_pre_invocation.py': ('scripts/check_pre_invocation.py', 'scripts/Df/Harness/Hook/PreInvocationGate.py'),
+	'check_rules_and_server_gate.py': ('scripts/check_rules_and_server_gate.py', 'scripts/Df/Harness/Hook/RulesServerGate.py'),
+	'check_stop_gate.py': ('scripts/check_stop_gate.py', 'scripts/Df/Harness/Hook/StopGate.py'),
+}
+_TOP_IMPORTS_CACHE: dict[tuple[str, int, int], tuple[str, ...]] = {}
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# @used-by :func:`_walk_hook_closure()`
+def _cached_top_imports(fp: Path, rel_path: str, scripts_dir: Path) -> tuple[str, ...]:
+	try:
+		st = fp.stat()
+		key = (str(fp), int(st.st_mtime_ns), int(st.st_size))
+		cached = _TOP_IMPORTS_CACHE.get(key)
+		if None is not cached:
+			r = cached
+		else:
+			tree = _parse_top_ast(fp.read_text(encoding='utf-8', errors='replace'))
+			r = _collect_top_module_imports(tree, rel_path, scripts_dir) if None is not tree else ()
+			_TOP_IMPORTS_CACHE[key] = r
+	except OSError:
+		r = ()
+	return r
 # @used-by :func:`dfh_evaluate_hook_source()`
 def _check_function_rules(rel: str, tree: ast.Module, rule: dict[str, Any]) -> list[str]:
 	violations: list[str] = []
@@ -65,7 +97,13 @@ def _collect_child_blocks(stmt: ast.stmt, *, recurse_if: bool) -> list[Sequence[
 	elif recurse_if and hasattr(ast, 'Match') and isinstance(stmt, ast.Match):
 		r.extend((c.body for c in stmt.cases))
 	return r
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# @used-by :func:`_cached_top_imports()`
+def _collect_top_module_imports(tree: ast.Module, rel_path: str, scripts_dir: Path) -> tuple[str, ...]:
+	mods = [m for node in _iter_exec_nodes(tree.body, recurse_if=True) for m in _node_top_imports(node, rel_path, scripts_dir) if m]
+	return tuple(dict.fromkeys(mods))
 # @used-by :func:`_extract_import_targets()`
+# @used-by :func:`_node_top_imports()`
 def _dynamic_import_target(node: ast.Call) -> str | None:
 	fn = node.func
 	is_imp = (isinstance(fn, ast.Name) and fn.id in ('__import__', 'import_module')) or (isinstance(fn, ast.Attribute) and 'import_module' == fn.attr)
@@ -93,12 +131,24 @@ def _extract_import_targets(node: ast.AST) -> list[tuple[str, bool, int]]:
 		if None is not dyn:
 			r = [(dyn, dyn.startswith('.'), ln)]
 	return r
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# @used-by :func:`_node_top_imports()`
+def _from_import_modules(node: ast.ImportFrom, rel_path: str, scripts_dir: Path) -> list[str]:
+	lvl = int(node.level or 0)
+	base = _resolve_rel_mod(rel_path, node.module or '', lvl) if 0 < lvl else (node.module or '')
+	out = [base] if base else []
+	for alias in node.names:
+		cand = f'{base}.{alias.name}' if base else alias.name
+		if None is not _mod_to_rel(cand, scripts_dir, scripts_dir.parent):
+			out.append(cand)
+	return out
 # @used-by :func:`_collect_child_blocks()`
 # @used-by :func:`_iter_exec_nodes()`
 def _is_type_checking_guard(test: ast.AST) -> bool:
 	return (isinstance(test, ast.Name) and 'TYPE_CHECKING' == test.id) or (isinstance(test, ast.Attribute) and 'TYPE_CHECKING' == test.attr)
 # @used-by :func:`_check_function_rules()`
 # @used-by :func:`_check_top_level()`
+# @used-by :func:`_collect_top_module_imports()`
 def _iter_exec_nodes(stmts: Sequence[ast.stmt], *, recurse_if: bool) -> list[ast.AST]:
 	compound = (ast.If, ast.With, ast.AsyncWith, ast.For, ast.AsyncFor, ast.While, ast.Try) + tuple((getattr(ast, n) for n in ('Match', 'TryStar') if hasattr(ast, n)))
 	r: list[ast.AST] = []
@@ -117,8 +167,52 @@ def _iter_exec_nodes(stmts: Sequence[ast.stmt], *, recurse_if: bool) -> list[ast
 # @used-by :func:`_check_nodes()`
 # @used-by :func:`_top_level_violation()`
 # @used-by :func:`dfh_evaluate_hook_importtime()`
+# @used-by :func:`dfh_evaluate_hot_hook_transitive_budgets()`
 def _matches_prefix(name: str, prefixes: tuple[str, ...]) -> bool:
 	return any((name == pfx or name.startswith(f'{pfx}.') for pfx in prefixes))
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# @used-by :func:`_from_import_modules()`
+# @used-by :func:`_walk_hook_closure()`
+def _mod_to_rel(mod: str, scripts_dir: Path, repo_p: Path) -> str | None:
+	top, rel_p = (mod.split('.', 1)[0], mod.replace('.', '/'))
+	cands = () if (not top) or top in sys.stdlib_module_names else (scripts_dir / f'{rel_p}.py', scripts_dir / rel_p / '__init__.py')
+	hit = next((c for c in cands if c.is_file()), None)
+	return hit.relative_to(repo_p).as_posix() if None is not hit else None
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# @used-by :func:`_collect_top_module_imports()`
+def _node_top_imports(node: ast.AST, rel_path: str, scripts_dir: Path) -> list[str]:
+	if isinstance(node, ast.Import):
+		r = [a.name for a in node.names if a.name]
+	elif isinstance(node, ast.ImportFrom):
+		r = _from_import_modules(node, rel_path, scripts_dir)
+	elif isinstance(node, ast.Call):
+		dyn = _dynamic_import_target(node)
+		r = [_resolve_rel_mod(rel_path, dyn) if dyn.startswith('.') else dyn] if None is not dyn else []
+	else:
+		r = []
+	return r
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# @used-by :func:`_cached_top_imports()`
+def _parse_top_ast(text: str) -> ast.Module | None:
+	r: ast.Module | None = None
+	for src in ((_strip_def_class_bodies(text), text) if '"""' not in text and "'''" not in text else (text,)):
+		try:
+			r = ast.parse(src)
+			break
+		except SyntaxError:
+			pass
+	return r
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# @used-by :func:`_from_import_modules()`
+# @used-by :func:`_node_top_imports()`
+def _resolve_rel_mod(rel_path: str, raw: str, level: int=0) -> str:
+	norm = dfh_norm_hook_rel(rel_path).removeprefix('scripts/')
+	pkg = norm.removesuffix('/__init__.py').split('/') if norm.endswith('/__init__.py') else norm.removesuffix('.py').split('/')[:-1]
+	dots = level if 0 < level else (len(raw) - len(raw.lstrip('.')))
+	tail = raw if 0 < level else raw[dots:]
+	up = max(0, dots - 1)
+	pfx = pkg[:len(pkg) - up] if up <= len(pkg) else []
+	return '.'.join((*pfx, tail)) if tail else '.'.join(pfx)
 # @used-by :func:`_iter_exec_nodes()`
 def _stmt_header_calls(stmt: ast.stmt) -> list[ast.AST]:
 	exprs: list[ast.AST] = []
@@ -131,6 +225,22 @@ def _stmt_header_calls(stmt: ast.stmt) -> list[ast.AST]:
 	elif hasattr(ast, 'Match') and isinstance(stmt, ast.Match):
 		exprs.append(stmt.subject)
 	return [sub for expr in exprs for sub in ast.walk(expr) if isinstance(sub, ast.Call)]
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# @used-by :func:`_parse_top_ast()`
+def _strip_def_class_bodies(text: str) -> str:
+	out: list[str] = []
+	skip = False
+	for ln in text.splitlines():
+		if (not ln) or ln[0] in '# \t':
+			if (not skip) and ln and ln[0] in ' \t':
+				out.append(ln)
+			continue
+		if ln.startswith(('def ', 'async def ', 'class ', '@')):
+			skip = True
+			continue
+		skip = False
+		out.append(ln)
+	return '\n'.join(out)
 # @used-by :func:`_check_top_level()`
 def _top_level_violation(rel: str, mod: str, is_rel: bool, is_dyn: bool, lineno: int, rule: dict[str, Any]) -> str | None:
 	allowed_exact = rule.get('allowed_top_exact')
@@ -147,6 +257,23 @@ def _top_level_violation(rel: str, mod: str, is_rel: bool, is_dyn: bool, lineno:
 	else:
 		r = None
 	return r
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# @used-by :func:`dfh_evaluate_hot_hook_transitive_budgets()`
+def _walk_hook_closure(repo_p: Path, scripts_dir: Path, entry_rels: tuple[str, ...]) -> tuple[set[str], set[str]]:
+	seen_rels: set[str] = set()
+	seen_mods: set[str] = set()
+	queue = [rel for rel in entry_rels if (repo_p / rel).is_file()]
+	while queue:
+		rel = queue.pop()
+		if rel in seen_rels:
+			continue
+		seen_rels.add(rel)
+		for mod in _cached_top_imports(repo_p / rel, rel, scripts_dir):
+			seen_mods.add(mod)
+			nxt = _mod_to_rel(mod, scripts_dir, repo_p)
+			if None is not nxt and nxt not in seen_rels:
+				queue.append(nxt)
+	return (seen_rels, seen_mods)
 # @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.evaluate_importtime()`
 def dfh_evaluate_hook_importtime(hook_name: str, imported_modules: Collection[str]) -> list[str]:
 	budget = HOOK_IMPORTTIME_BUDGETS.get(Path(hook_name).name)
@@ -178,10 +305,32 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 		else:
 			r = _check_top_level(rel, tree, rule) + _check_function_rules(rel, tree, rule)
 	return r
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
+# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_03_hot_hook_transitive_ast_budget_catches_forbidden_imports_in_under_50ms_without_lib_false_positives()`
+def dfh_evaluate_hot_hook_transitive_budgets(repo_root: Path, target_rels: Sequence[str]) -> list[str]:
+	repo_p = Path(repo_root).resolve()
+	scripts_dir = repo_p / 'scripts'
+	targets = {dfh_norm_hook_rel(rel) for rel in target_rels if str(rel).endswith('.py')}
+	errs: list[str] = []
+	if targets and scripts_dir.is_dir():
+		for hook_name, entry_rels in HOOK_TRANSITIVE_ROOTS.items():
+			closure_files, seen_mods = _walk_hook_closure(repo_p, scripts_dir, entry_rels)
+			if not (targets & closure_files):
+				continue
+			bad = sorted({m for m in seen_mods if _matches_prefix(m, HOOK_TRANSITIVE_FORBIDDEN[hook_name])})
+			if bad:
+				errs.append(f"HookStartupBudgetSpecification: {hook_name} transitively imports forbidden module(s): {', '.join(bad[:8])}")
+			max_mods = int(HOOK_IMPORTTIME_BUDGETS[hook_name]['max_modules'])
+			if max_mods < len(seen_mods):
+				errs.append(f'HookStartupBudgetSpecification: {hook_name} static transitive closure reached {len(seen_mods)} modules (budget <= {max_mods})')
+	return errs
 # @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.is_target()`
 def dfh_is_hook_budget_target(rel_path: str) -> bool:
 	return dfh_norm_hook_rel(rel_path) in HOOK_TARGET_RULES
+# @used-by :func:`_resolve_rel_mod()`
 # @used-by :func:`dfh_evaluate_hook_source()`
+# @used-by :func:`dfh_evaluate_hot_hook_transitive_budgets()`
 # @used-by :func:`dfh_is_hook_budget_target()`
 # @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.verify_staged()`
 def dfh_norm_hook_rel(rel_path: str) -> str:
