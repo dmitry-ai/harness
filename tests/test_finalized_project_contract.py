@@ -4,6 +4,7 @@
 from __future__ import annotations
 from contextlib import nullcontext
 from pathlib import Path
+from typing import override
 from unittest.mock import patch
 import hashlib
 import json
@@ -18,19 +19,24 @@ TESTS = WT_ROOT / 'tests'
 for p in (SCRIPTS, TESTS):
 	if str(p) not in sys.path:
 		sys.path.insert(0, str(p))
-HARNESS_PY = SCRIPTS / 'harness.py'
+# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+from agent_tools import runtime
+from agent_tools.env_isolation_contracts import isolated_host_env
+from git_fixture_cache import run_harness_inprocess
 _SEVEN_STAGES = ('capture', 'identity_init', 'research', 'analysis', 'review', 'kb_review', 'finalize')
+# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
 # @used-by :func:`_run_harness()`
 # @used-by :func:`seed_finalized_upwork_project()`
 # @used-by :meth:`FinalizedProjectContractTests.test_rename_project_preserves_all_seven_stages_config_journal_handoff_and_review_lineage()`
 # @used-by :meth:`FinalizedProjectContractTests.test_rename_rolls_back_finalized_fixture_on_review_authorize_regression()`
 # @used-by :meth:`FinalizedProjectContractTests.test_render_analysis_promote_domain_preserves_finalized_invariants()`
 def _iso_env(home: Path) -> dict[str, str]:
-	return {**os.environ, 'USERPROFILE': str(home), 'HOME': str(home), 'APPDATA': str(home / 'AppData/Roaming'), 'HARNESS_TEST_NO_FSYNC': '1', 'GIT_OPTIONAL_LOCKS': '0', 'PYTHONIOENCODING': 'utf-8'}
+	return {**os.environ, **isolated_host_env(), 'USERPROFILE': str(home), 'HOME': str(home), 'APPDATA': str(home / 'AppData/Roaming'), 'HARNESS_TEST_NO_FSYNC': '1', 'GIT_OPTIONAL_LOCKS': '0', 'PYTHONIOENCODING': 'utf-8'}
+# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
 # @used-by :meth:`FinalizedProjectContractTests.test_render_analysis_promote_domain_preserves_finalized_invariants()`
 # @used-by :meth:`FinalizedProjectContractTests.test_shadow_replay_exec_rename_domain_passes_on_finalized_fixture_with_zero_mutation()`
 def _run_harness(base: Path, *args: str) -> subprocess.CompletedProcess:
-	return subprocess.run([sys.executable, str(HARNESS_PY), *args], cwd=str(base), env=_iso_env(base / 'home'), stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=90, check=False)
+	return run_harness_inprocess(args, cwd=base, env=_iso_env(base / 'home'))
 # @used-by :meth:`FinalizedProjectContractTests.test_rename_rolls_back_finalized_fixture_on_review_authorize_regression()`
 # @used-by :meth:`FinalizedProjectContractTests.test_shadow_replay_exec_rename_domain_passes_on_finalized_fixture_with_zero_mutation()`
 def _snapshot_tree(root: Path) -> dict[str, str]:
@@ -117,6 +123,15 @@ def seed_finalized_upwork_project(base: Path, *, topic: str='Magento & GA4', job
 	return {'project': proj, 'daily': daily, 'launcher': launcher, 'launcher_turn': l_turn, 'backend': backend, 'ag_dirs': ag_dirs, 'folders_json': folders, 'initial_reg': initial_reg, 'reviewer_rows': reviewer_rows, 'job_id': job_id}
 # @used-by :mod:`unittest`
 class FinalizedProjectContractTests(unittest.TestCase):
+	# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+	# @used-by :meth:`unittest.TestCase.setUp()`
+	# @used-by :mod:`unittest`
+	# @see :meth:`unittest.TestCase.setUp()`
+	@override
+	def setUp(self) -> None:
+		cached_settings = runtime.settings()
+		self.enterContext(patch.dict(os.environ, {**isolated_host_env(), 'HARNESS_TEST_NO_FSYNC': '1'}, clear=False))
+		self.enterContext(patch.object(runtime, 'settings', return_value=cached_settings))
 	# @used-by :mod:`unittest`
 	def test_rename_project_preserves_all_seven_stages_config_journal_handoff_and_review_lineage(self) -> None:
 		from agent_tools import cli, review, upwork_project as up, workflow

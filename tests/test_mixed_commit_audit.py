@@ -2,49 +2,49 @@
 # 2026-11-26 "Enforce mixed executable and bulk comment-only commit audit and decomposition rules": https://github.com/dmitry-ai/harness/issues/362
 from __future__ import annotations
 from pathlib import Path
+from typing import override
 from unittest.mock import patch
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 WT_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = WT_ROOT / 'scripts'
-if str(SCRIPTS) not in sys.path:
-	sys.path.insert(0, str(SCRIPTS))
+TESTS = WT_ROOT / 'tests'
+for _p in (SCRIPTS, TESTS):
+	if str(_p) not in sys.path:
+		sys.path.insert(0, str(_p))
+# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+from agent_tools.env_isolation_contracts import isolated_host_env
+from git_fixture_cache import clone_template_committed_pair
 _BULK_COUNT = 20
 _ISSUE_URL = 'https://github.com/owner/demo/issues/7'
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-# @used-by :func:`_init_bulk_repo()`
 # @used-by :func:`_seed_mixed_changes()`
 # @used-by :meth:`MixedCommitAuditTests.test_pre_commit_emits_non_blocking_mixed_warning_to_stderr()`
 # @used-by :meth:`MixedCommitAuditTests.test_worktree_land_emits_mixed_commit_warning_and_clean_commit_has_none()`
 def _git(repo: Path, *args: str) -> str:
 	proc = subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30, check=True, creationflags=_NO_WINDOW)
 	return (proc.stdout or '').strip()
+# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
 # @used-by :meth:`MixedCommitAuditTests.test_pre_commit_emits_non_blocking_mixed_warning_to_stderr()`
 # @used-by :meth:`MixedCommitAuditTests.test_turn_issue_lifecycle_auditor_emits_soft_mixed_commit_warning()`
 # @used-by :meth:`MixedCommitAuditTests.test_worktree_land_emits_mixed_commit_warning_and_clean_commit_has_none()`
-def _init_bulk_repo(repo: Path) -> list[str]:
-	(repo / 'pkg').mkdir(parents=True, exist_ok=True)
-	(repo / 'tests').mkdir(parents=True, exist_ok=True)
-	_git(repo, 'init', '-b', 'main')
-	_git(repo, 'config', 'user.email', 'test@example.com')
-	_git(repo, 'config', 'user.name', 'Test')
-	_git(repo, 'remote', 'add', 'origin', 'https://github.com/owner/demo.git')
+def _init_bulk_repo(repo: Path, bare: Path) -> list[str]:
+	comment_rels = [f'pkg/c_{idx:02d}.py' for idx in range(_BULK_COUNT)]
+	files: dict[str, str] = {
+		'pkg/__init__.py': '# 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n',
+		'pkg/app.py': '# 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# header\nVAL = 1\n',
+		'tests/test_app.py': '# 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nimport unittest\nclass AppT(unittest.TestCase):\n\t# @used-by :mod:`unittest`\n\tdef test_ok(self) -> None:\n\t\tself.assertEqual(1, 1)\n',
+	}
+	for idx, rel in enumerate(comment_rels):
+		files[rel] = f'# 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# old {idx}\nN = {idx}\n'
+	clone_template_committed_pair(repo, bare, key='mixed-commit-audit-bulk', files=files, commit_message='init', remote_url='https://github.com/owner/demo.git')
 	(repo / '.git/info/exclude').write_text('\ua616/\n', encoding='utf-8')
-	(repo / 'pkg/__init__.py').write_text('# 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n', encoding='utf-8')
-	(repo / 'pkg/app.py').write_text('# 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# header\nVAL = 1\n', encoding='utf-8')
-	(repo / 'tests/test_app.py').write_text('# 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nimport unittest\nclass AppT(unittest.TestCase):\n\t# @used-by :mod:`unittest`\n\tdef test_ok(self) -> None:\n\t\tself.assertEqual(1, 1)\n', encoding='utf-8')
-	comment_rels: list[str] = []
-	for idx in range(_BULK_COUNT):
-		rel = f'pkg/c_{idx:02d}.py'
-		(repo / rel).write_text(f'# 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# old {idx}\nN = {idx}\n', encoding='utf-8')
-		comment_rels.append(rel)
-	_git(repo, 'add', '.')
-	_git(repo, 'commit', '--no-verify', '-m', 'init')
 	return comment_rels
 # @used-by :meth:`MixedCommitAuditTests.test_pre_commit_emits_non_blocking_mixed_warning_to_stderr()`
 # @used-by :meth:`MixedCommitAuditTests.test_turn_issue_lifecycle_auditor_emits_soft_mixed_commit_warning()`
@@ -64,6 +64,13 @@ def _seed_mixed_changes(repo: Path, comment_rels: list[str], *, include_test: bo
 		_git(repo, 'commit', '--no-verify', '-m', commit_msg)
 	return touched
 class MixedCommitAuditTests(unittest.TestCase):
+	# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+	# @used-by :meth:`unittest.TestCase.setUp()`
+	# @used-by :mod:`unittest`
+	# @see :meth:`unittest.TestCase.setUp()`
+	@override
+	def setUp(self) -> None:
+		self.enterContext(patch.dict(os.environ, {**isolated_host_env(), 'HARNESS_TEST_NO_FSYNC': '1'}, clear=False))
 	# @used-by :mod:`unittest`
 	def test_detect_mixed_commit_warning_threshold_and_exports(self) -> None:
 		from agent_tools import tdd, tdd_gate
@@ -101,7 +108,8 @@ class MixedCommitAuditTests(unittest.TestCase):
 		from agent_tools.staged_gates import verify_staged_extra_gates
 		with tempfile.TemporaryDirectory() as td:
 			repo = Path(td).resolve() / 'repo'
-			comment_rels = _init_bulk_repo(repo)
+			# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+			comment_rels = _init_bulk_repo(repo, Path(td).resolve() / 'origin.git')
 			staged = _seed_mixed_changes(repo, comment_rels, include_test=True, commit_msg=None)
 			buf_extra = io.StringIO()
 			with contextlib.redirect_stderr(buf_extra):
@@ -129,7 +137,8 @@ class MixedCommitAuditTests(unittest.TestCase):
 			ev_dir = root / '\ua616/KB/Evidence/GitHub/owner__demo'
 			ev_dir.mkdir(parents=True)
 			(ev_dir / 'issue-7.json').write_text(json.dumps({'number': 7, 'state': 'closed', 'title': 'Update val', 'body': 'Body.'}), encoding='utf-8')
-			comment_rels = _init_bulk_repo(repo)
+			# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+			comment_rels = _init_bulk_repo(repo, Path(td).resolve() / 'origin.git')
 			touched = _seed_mixed_changes(repo, comment_rels, include_test=False, commit_msg=_ISSUE_URL)
 			turn_mixed = {'touched_files': [str(repo / rel) for rel in touched], 'issue_actions': []}
 			with patch.object(aud_mod, 'verify_repo_issue_ready_for_close', return_value={'verified': True, 'violations': []}):
@@ -149,7 +158,8 @@ class MixedCommitAuditTests(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			repo = root / 'repo'
-			comment_rels = _init_bulk_repo(repo)
+			# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+			comment_rels = _init_bulk_repo(repo, Path(td).resolve() / 'origin.git')
 			wt_base, leases = (root / 'wts', root / 'leases')
 			wt_mix = Path(worktree_begin(repo, 'mixed-land', worktrees_dir=wt_base)['worktree'])
 			_seed_mixed_changes(wt_mix, comment_rels, include_test=False, commit_msg=_ISSUE_URL)

@@ -335,12 +335,14 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :meth:`test_cleanup_integration.CleanupIntegrationTests.setUp()`
 # @used-by :meth:`test_cleanup_lifecycle.CleanupLifecycleTests.setUp()`
 # @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests._build_fixture()`
+# @used-by :meth:`test_finalized_project_contract.FinalizedProjectContractTests.setUp()`
 # @used-by :meth:`test_git_ignore.GlobalGitIgnoreTests._make_primary()`
 # @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_05_live_headless_shell_emits_modern_ua_sec_ch_ua_and_js_identity()`
 # @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.setUp()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.setUp()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_live_runtime_declares_environments_instances_enabled_states_and_system_paths()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_runtime_validation_rejects_invalid_instances_and_dual_homes()`
+# @used-by :meth:`test_issue_first_completion.IssueFirstTurnCompletionAndGitTests.setUp()`
 # @used-by :meth:`test_native_profiles.NativeProfileTests.setUp()`
 # @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_01_live_runtime_and_paths_register_opencode_a0o_a6o_without_ag_collision()`
 # @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_02_addons_adapter_projects_opencode_null_userdata_and_keeps_ag_strict()`
@@ -354,6 +356,7 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :meth:`test_registration_portability.RegistrationProfileTests.setUp()`
 # @used-by :meth:`test_registration_portability.RegistrationTests.setUp()`
 # @used-by :meth:`test_runtime_cache_and_evidence_fastpath_m9.RuntimeCacheAndEvidenceFastpathM9Tests.test_runtime_settings_cache_invalidates_on_file_or_env_change_and_isolates_mutations()`
+# @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.setUp()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
 # @used-by :mod:`agent_tools.configuration`
 # @used-by :mod:`agent_tools.intake`

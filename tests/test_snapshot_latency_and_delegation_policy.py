@@ -2,15 +2,23 @@
 from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import override
+from unittest.mock import patch
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 WT_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = WT_ROOT / 'scripts'
-if str(SCRIPTS) not in sys.path:
-	sys.path.insert(0, str(SCRIPTS))
+TESTS = WT_ROOT / 'tests'
+for _p in (SCRIPTS, TESTS):
+	if str(_p) not in sys.path:
+		sys.path.insert(0, str(_p))
+# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+from agent_tools.env_isolation_contracts import isolated_host_env
+from git_fixture_cache import clone_template_committed_pair
 # @used-by :meth:`SnapshotLatencyAndDelegationPolicyTests.test_fallback_spike_blocks_promotion_only_when_strict_and_ignores_historical_lines()`
 # @used-by :meth:`SnapshotLatencyAndDelegationPolicyTests.test_promote_rejects_large_transcript_slow_snapshot_and_accepts_fast_snapshot()`
 def _commit_rg(repo: Path, source: str, message: str) -> None:
@@ -18,22 +26,28 @@ def _commit_rg(repo: Path, source: str, message: str) -> None:
 	_git(repo, 'add', 'scripts/check_rules_and_server_gate.py')
 	_git(repo, 'commit', '--no-verify', '-m', message)
 # @used-by :func:`_commit_rg()`
-# @used-by :func:`_seed_canary_repo()`
 def _git(repo: Path, *args: str) -> str:
 	proc = subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30, check=True)
 	return (proc.stdout or '').strip()
+# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
 # @used-by :meth:`SnapshotLatencyAndDelegationPolicyTests.test_fallback_spike_blocks_promotion_only_when_strict_and_ignores_historical_lines()`
 # @used-by :meth:`SnapshotLatencyAndDelegationPolicyTests.test_promote_rejects_large_transcript_slow_snapshot_and_accepts_fast_snapshot()`
 def _seed_canary_repo(base: Path) -> Path:
 	repo = base / 'proj/\u2c0f/\u227b/\u2655/\u26ef'
-	(repo / 'scripts/agent_tools/gates').mkdir(parents=True, exist_ok=True)
-	_git(repo, 'init', '-b', 'main')
-	_git(repo, 'config', 'user.email', 'test@example.com')
-	_git(repo, 'config', 'user.name', 'Test')
-	(repo / 'paths.json').write_text((WT_ROOT / 'paths.json').read_text(encoding='utf-8'), encoding='utf-8')
-	(repo / 'runtime.json').write_text((WT_ROOT / 'runtime.json').read_text(encoding='utf-8'), encoding='utf-8')
-	(repo / 'scripts/agent_tools/__init__.py').write_text('', encoding='utf-8')
-	(repo / 'scripts/agent_tools/gates/__init__.py').write_text('def discover_pre_tool_gates():\n\treturn []\n', encoding='utf-8')
+	good_rg = 'import json\nimport sys\ndef _evaluate_payload(payload):\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
+	allow_src = 'import json\nimport sys\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps({"decision": "allow"}))\n'
+	shim_src = 'import sys\nif "__main__" == __name__:\n\traise SystemExit(0)\n'
+	files: dict[str, str] = {
+		'paths.json': (WT_ROOT / 'paths.json').read_text(encoding='utf-8'),
+		'runtime.json': (WT_ROOT / 'runtime.json').read_text(encoding='utf-8'),
+		'scripts/agent_tools/__init__.py': '',
+		'scripts/agent_tools/gates/__init__.py': 'def discover_pre_tool_gates():\n\treturn []\n',
+		'scripts/check_markdown_slop.py': allow_src,
+		'scripts/check_pre_invocation.py': allow_src,
+		'scripts/check_rules_and_server_gate.py': good_rg,
+		'scripts/check_stop_gate.py': allow_src,
+		'scripts/git_shim.py': shim_src,
+	}
 	# 2026-11-26 "Extract general duplicated helpers into Df/Core and Df/Qa": https://github.com/dmitry-ai/harness/issues/378
 	# 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 	# 2026-12-08 "Extract TrackedWorkspaceSpecification with exact canonical root boundary": https://github.com/dmitry-ai/harness/issues/596
@@ -43,19 +57,8 @@ def _seed_canary_repo(base: Path) -> Path:
 	for rel in ('scripts/Df/__init__.py', 'scripts/Df/Core/Codec/FileUriCodec.py', 'scripts/Df/Core/Git/SystemGitResolver.py', 'scripts/Df/Core/lib/fs/.py', 'scripts/Df/Core/lib/git.py', 'scripts/Df/Harness/Codec/PathUriCodec.py', 'scripts/Df/Harness/Path/CacheStore.py', 'scripts/Df/Harness/Path/PathReporter.py', 'scripts/Df/Harness/Path/ProjectPaths.py', 'scripts/Df/Harness/Path/Registry.py', 'scripts/Df/Harness/Path/SimilarProjectAuditor.py', 'scripts/Df/Harness/Path/SlotResolver.py', 'scripts/Df/Harness/Path/TrackedWorkspaceSpecification.py', 'scripts/Df/Harness/lib/path_discovery.py', 'scripts/Df/Harness/lib/path_resolve.py', 'scripts/Df/Harness/lib/path_schema.py', 'scripts/Df/Harness/lib/path_state.py', 'scripts/Df/Harness/lib/path_template.py', 'scripts/Df/Harness/lib/uri.py', 'scripts/agent_tools/path_cache.py', 'scripts/agent_tools/path_registry.py', 'scripts/agent_tools/runtime_snapshot.py'):
 		src = WT_ROOT / rel
 		if src.is_file():
-			dst = repo / rel
-			dst.parent.mkdir(parents=True, exist_ok=True)
-			dst.write_text(src.read_text(encoding='utf-8'), encoding='utf-8')
-	good_rg = 'import json\nimport sys\ndef _evaluate_payload(payload):\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
-	allow_src = 'import json\nimport sys\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps({"decision": "allow"}))\n'
-	shim_src = 'import sys\nif "__main__" == __name__:\n\traise SystemExit(0)\n'
-	(repo / 'scripts/check_rules_and_server_gate.py').write_text(good_rg, encoding='utf-8')
-	(repo / 'scripts/check_markdown_slop.py').write_text(allow_src, encoding='utf-8')
-	(repo / 'scripts/check_pre_invocation.py').write_text(allow_src, encoding='utf-8')
-	(repo / 'scripts/check_stop_gate.py').write_text(allow_src, encoding='utf-8')
-	(repo / 'scripts/git_shim.py').write_text(shim_src, encoding='utf-8')
-	_git(repo, 'add', '.')
-	_git(repo, 'commit', '--no-verify', '-m', 'init')
+			files[rel] = src.read_text(encoding='utf-8')
+	clone_template_committed_pair(repo, base / '.seed-origin.git', key='snapshot-latency-canary', files=files, commit_message='init')
 	return repo
 # @used-by :meth:`SnapshotLatencyAndDelegationPolicyTests.test_fallback_spike_blocks_promotion_only_when_strict_and_ignores_historical_lines()`
 # @used-by :meth:`SnapshotLatencyAndDelegationPolicyTests.test_inspect_fallback_timeout_spike_filters_timestamps_and_check_before_promote()`
@@ -65,6 +68,13 @@ def _write_fallback_lines(store: Path, entries: list[tuple[datetime, str]]) -> N
 	(store / 'fallback.log').write_text(''.join(lines), encoding='utf-8')
 # 2026-11-26 "Add multi-MB hook latency canary and codify multi-track delegation policy": https://github.com/dmitry-ai/harness/issues/357
 class SnapshotLatencyAndDelegationPolicyTests(unittest.TestCase):
+	# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+	# @used-by :meth:`unittest.TestCase.setUp()`
+	# @used-by :mod:`unittest`
+	# @see :meth:`unittest.TestCase.setUp()`
+	@override
+	def setUp(self) -> None:
+		self.enterContext(patch.dict(os.environ, {**isolated_host_env(), 'HARNESS_TEST_NO_FSYNC': '1'}, clear=False))
 	# @used-by :mod:`unittest`
 	def test_delegation_rule_and_worktree_doc_codify_multi_track_policy_and_pass_audits(self) -> None:
 		from agent_tools import links, rules_audit

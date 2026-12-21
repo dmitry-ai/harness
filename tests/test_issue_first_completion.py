@@ -1,6 +1,5 @@
 # 2026-11-23 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-
 from contextlib import closing
 import json
 import os
@@ -9,22 +8,22 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+from typing import override
 import unittest
+from unittest.mock import patch
 import uuid
-
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / 'scripts'
 TESTS_DIR = Path(__file__).resolve().parent
 for _p in (SCRIPT_DIR, TESTS_DIR):
 	if str(_p) not in sys.path:
 		sys.path.insert(0, str(_p))
-
-from agent_tools import completion, git_gate
+# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+from agent_tools import completion, git_gate, runtime
+from agent_tools.env_isolation_contracts import isolated_host_env
 # 2026-11-26 "Enforce pushed Git tags on issue-closing commits in lifecycle gates": https://github.com/dmitry-ai/harness/issues/263
 from agent_tools.repo_tags import ensure_commit_tag
 import check_stop_gate
-from git_fixture_cache import clone_template_bare_repo, clone_template_git_repo
-
-
+from git_fixture_cache import clone_template_committed_pair, run_harness_inprocess
 # @used-by :func:`_wire()`
 def _varint(val: int) -> bytes:
 	out = bytearray()
@@ -36,13 +35,9 @@ def _varint(val: int) -> bytes:
 		else:
 			out.append(b)
 			return bytes(out)
-
-
 # @used-by :func:`_setup_antigravity_conv()`
 def _wire(field_num: int, payload: bytes) -> bytes:
 	return _varint((field_num << 3) | 2) + _varint(len(payload)) + payload
-
-
 # @used-by :meth:`IssueFirstTurnCompletionAndGitTests.test_antigravity_issue_first_gate_blocks_retroactive_and_passes_parent_then_tdd()`
 # @used-by :meth:`IssueFirstTurnCompletionAndGitTests.test_codex_apply_patch_and_exec_command_issue_first_gate()`
 # @used-by :meth:`IssueFirstTurnCompletionAndGitTests.test_git_gate_verify_issue_workflow_enforces_slug_and_saved_evidence_in_github_code_repo()`
@@ -67,8 +62,6 @@ def _write_issue_ev(proj: Path, slug: str, num: int, *, state: str = 'closed', p
 	p = ev_dir / f'issue-{num}.json'
 	p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
 	return p
-
-
 # @used-by :meth:`IssueFirstTurnCompletionAndGitTests.test_antigravity_issue_first_gate_blocks_retroactive_and_passes_parent_then_tdd()`
 # @used-by :meth:`IssueFirstTurnCompletionAndGitTests.test_cli_issue_first_check_read_only_and_legacy_delivered_immutability()`
 # @used-by :meth:`IssueFirstTurnCompletionAndGitTests.test_codex_apply_patch_and_exec_command_issue_first_gate()`
@@ -84,26 +77,16 @@ def _init_github_project(base: Path, *, slug: str = 'acme/demo', commit_issue: i
 	# "Reduce subprocess overhead in PreToolUse tests and Git lifecycle checks":
 	# https://github.com/dmitry-ai/harness/issues/175
 	# 2026-11-26 "Cache template Git repositories and in-process CLI helpers in slow test fixtures": https://github.com/dmitry-ai/harness/issues/355
-	clone_template_bare_repo(bare)
-	clone_template_git_repo(code, remote_url=f'https://github.com/{slug}.git', push_url=bare.as_posix())
-	(code / 'tests').mkdir(parents=True, exist_ok=True)
-	(code / 'tests/test_existing.py').write_text(
-		f'# https://github.com/{slug}/issues/{commit_issue}\nimport unittest\nclass E(unittest.TestCase):\n\tdef test_e(self):\n\t\tself.assertEqual(1, 1)\n',
-		encoding='utf-8',
-	)
-	(code / 'tests/test_app.py').write_text(
-		f'# https://github.com/{slug}/issues/{commit_issue}\nimport unittest\nclass A(unittest.TestCase):\n\tdef test_a(self):\n\t\tself.assertEqual(2, 2)\n',
-		encoding='utf-8',
-	)
-	(code / 'app.py').write_text(f'# https://github.com/{slug}/issues/{commit_issue}\nVAL = 2\n', encoding='utf-8')
-	subprocess.run(['git', '-C', str(code), 'add', 'app.py', 'tests/test_existing.py', 'tests/test_app.py'], check=True, capture_output=True)
-	subprocess.run(['git', '-C', str(code), 'commit', '-m', f'https://github.com/{slug}/issues/{commit_issue}'], check=True, capture_output=True)
-	subprocess.run(['git', '-C', str(code), 'push', '-u', 'origin', 'main'], check=True, capture_output=True)
+	# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+	files = {
+		'app.py': f'# https://github.com/{slug}/issues/{commit_issue}\nVAL = 2\n',
+		'tests/test_app.py': f'# https://github.com/{slug}/issues/{commit_issue}\nimport unittest\nclass A(unittest.TestCase):\n\tdef test_a(self):\n\t\tself.assertEqual(2, 2)\n',
+		'tests/test_existing.py': f'# https://github.com/{slug}/issues/{commit_issue}\nimport unittest\nclass E(unittest.TestCase):\n\tdef test_e(self):\n\t\tself.assertEqual(1, 1)\n',
+	}
+	clone_template_committed_pair(code, bare, key=f'issue-first-{slug}-{commit_issue}', files=files, commit_message=f'https://github.com/{slug}/issues/{commit_issue}', remote_url=f'https://github.com/{slug}.git')
 	# 2026-11-26 "Enforce pushed Git tags on issue-closing commits in lifecycle gates": https://github.com/dmitry-ai/harness/issues/263
 	ensure_commit_tag(code, push=True)
 	return (proj, code, bare)
-
-
 # @used-by :meth:`IssueFirstTurnCompletionAndGitTests.test_antigravity_issue_first_gate_blocks_retroactive_and_passes_parent_then_tdd()`
 # @used-by :meth:`IssueFirstTurnCompletionAndGitTests.test_cli_issue_first_check_read_only_and_legacy_delivered_immutability()`
 def _setup_antigravity_conv(base: Path, proj: Path, prompt_text: str) -> tuple[Path, Path, str, Path, list[dict]]:
@@ -126,8 +109,6 @@ def _setup_antigravity_conv(base: Path, proj: Path, prompt_text: str) -> tuple[P
 		c.execute('INSERT INTO steps VALUES(0, 14, 3, 0, ?)', (_wire(19, _wire(2, prompt_text.encode('utf-8'))),))
 		c.commit()
 	return (ag_home, backend, cid, t_log, rows)
-
-
 # @used-by :meth:`IssueFirstTurnCompletionAndGitTests.test_codex_apply_patch_and_exec_command_issue_first_gate()`
 def _setup_codex_conv(base: Path, proj: Path, prompt_text: str, extra_rows: list[dict]) -> tuple[Path, str, Path]:
 	codex_home = base / 'codex_home'
@@ -156,12 +137,19 @@ def _setup_codex_conv(base: Path, proj: Path, prompt_text: str, extra_rows: list
 		c.execute('INSERT INTO threads VALUES(?,?,?)', (tid, str(rollout), ''))
 		c.commit()
 	return (codex_home, tid, rollout)
-
-
 # 2026-11-23
 # "Enforce cross-platform Issue-First gate across turn completion and Git validation":
 # https://github.com/dmitry-ai/harness/issues/146
 class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
+	# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+	# @used-by :meth:`unittest.TestCase.setUp()`
+	# @used-by :mod:`unittest`
+	# @see :meth:`unittest.TestCase.setUp()`
+	@override
+	def setUp(self) -> None:
+		cached_settings = runtime.settings()
+		self.enterContext(patch.dict(os.environ, {**isolated_host_env(), 'HARNESS_TEST_NO_FSYNC': '1'}, clear=False))
+		self.enterContext(patch.object(runtime, 'settings', return_value=cached_settings))
 	# @used-by :mod:`unittest`
 	def test_antigravity_issue_first_gate_blocks_retroactive_and_passes_parent_then_tdd(self) -> None:
 		with tempfile.TemporaryDirectory() as tmp:
@@ -171,7 +159,6 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 			_write_issue_ev(proj, 'acme/demo', 50, state='closed')
 			prod = code / 'app.py'
 			test_f = code / 'tests/test_app.py'
-
 			# Case 1: Retroactive issue creation AFTER writing test and prod -> BLOCKED everywhere, non-recoverable
 			_, backend, cid_bad, t_bad, rows_bad = _setup_antigravity_conv(base, proj, 'Implement feature retroactively.')
 			rows_bad.extend([
@@ -187,27 +174,22 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 				{'step_index': 10, 'type': 'GENERIC', 'content': 'Command exited with code 0.\n\nCommand output:\n' + json.dumps({'ok': True, 'action': 'create', 'repo': 'acme/demo', 'number': 50, 'state': 'open', 'html_url': 'https://github.com/acme/demo/issues/50', 'verified': True}) + '\n'},
 			])
 			t_bad.write_text(''.join(json.dumps(r) + '\n' for r in rows_bad), encoding='utf-8')
-
 			chk_bad = completion.check_answer(proj, 'Implemented feature.  \n', cid_bad, platform='antigravity', backend=backend)
 			self.assertFalse(chk_bad['valid'])
 			self.assertFalse(chk_bad['checks']['issue_first'])
 			self.assertTrue(any('ISSUE-FIRST-GATE' in it['message'] for it in chk_bad['issues']), chk_bad['issues'])
-
 			with self.assertRaisesRegex(ValueError, 'ISSUE-FIRST-GATE'):
 				completion.prepare(proj, 'Implemented feature.  \n', cid_bad, platform='antigravity', backend=backend)
-
 			stop_bad = check_stop_gate.evaluate_stop_payload(
 				{'terminationReason': 'NO_TOOL_CALL', 'sessionId': cid_bad, 'cwd': str(proj), 'transcriptPath': str(t_bad)},
 				backend_override=backend,
 			)
 			self.assertEqual(stop_bad['decision'], 'continue', stop_bad)
 			self.assertIn('ISSUE-FIRST', stop_bad['reason'])
-
 			# recover-turn-violation MUST NOT bypass Issue-First violations
 			completion.recover_turn_violation(proj, cid_bad, reason='Attempting bypass', platform='antigravity', backend=backend)
 			with self.assertRaisesRegex(ValueError, 'ISSUE-FIRST-GATE'):
 				completion.prepare(proj, 'Implemented feature.  \n', cid_bad, platform='antigravity', backend=backend)
-
 			# Case 2: Parent issue created FIRST -> test (Red) -> prod (Full Green) -> close #50 -> PASS
 			_, _, cid_ok, t_ok, rows_ok = _setup_antigravity_conv(base, proj, 'Implement feature properly with Issue-First and TDD.')
 			rows_ok.extend([
@@ -225,17 +207,14 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 				{'step_index': 12, 'type': 'GENERIC', 'content': 'Command exited with code 0.\n\nCommand output:\n' + json.dumps({'ok': True, 'action': 'close', 'repo': 'acme/demo', 'number': 50, 'state': 'closed', 'html_url': 'https://github.com/acme/demo/issues/50', 'verified': True}) + '\n'},
 			])
 			t_ok.write_text(''.join(json.dumps(r) + '\n' for r in rows_ok), encoding='utf-8')
-
 			# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 			chk_ok = completion.check_answer(proj, 'Implemented feature with Issue-First and TDD (acme/demo#50).  \n', cid_ok, platform='antigravity', backend=backend)
 			self.assertTrue(chk_ok['valid'], chk_ok)
 			self.assertTrue(chk_ok['checks']['issue_first'])
 			self.assertTrue(chk_ok['checks']['tdd'])
-
 			prep_ok = completion.prepare(proj, 'Implemented feature with Issue-First and TDD (acme/demo#50).  \n', cid_ok, platform='antigravity', backend=backend)
 			self.assertTrue(prep_ok['ready'])
 			self.assertTrue(prep_ok['issue_first_check']['verified'])
-
 			rows_ok.append({'step_index': 13, 'type': 'PLANNER_RESPONSE', 'content': 'Implemented feature with Issue-First and TDD (acme/demo#50).  \n'})
 			t_ok.write_text(''.join(json.dumps(r) + '\n' for r in rows_ok), encoding='utf-8')
 			stop_ok = check_stop_gate.evaluate_stop_payload(
@@ -243,7 +222,6 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 				backend_override=backend,
 			)
 			self.assertEqual(stop_ok['decision'], 'allow', stop_ok)
-
 	# @used-by :mod:`unittest`
 	def test_codex_apply_patch_and_exec_command_issue_first_gate(self) -> None:
 		with tempfile.TemporaryDirectory() as tmp:
@@ -252,7 +230,6 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 			_write_issue_ev(proj, 'acme/demo', 60, state='closed')
 			prod = code / 'app.py'
 			test_f = code / 'tests/test_app.py'
-
 			# Codex Turn 1: apply_patch edits test before any parent issue -> BLOCKED
 			bad_rows = [
 				{
@@ -268,7 +245,6 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 			chk_bad = completion.check_answer(proj, 'Updated tests.  \n', tid_bad, platform='codex', backend=codex_home)
 			self.assertFalse(chk_bad['valid'])
 			self.assertFalse(chk_bad['checks']['issue_first'])
-
 			# Codex Turn 2: df_github_issue.py create -> apply_patch test -> Red -> apply_patch prod -> Full Green -> close -> PASS
 			good_rows = [
 				{
@@ -340,27 +316,22 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 			prep_ok = completion.prepare(proj, 'Implemented in Codex with Issue-First and TDD (acme/demo#60).  \n', tid_ok, platform='codex', backend=codex_home2)
 			self.assertTrue(prep_ok['ready'])
 			self.assertTrue(prep_ok['issue_first_check']['verified'])
-
 	# @used-by :mod:`unittest`
 	def test_cli_issue_first_check_read_only_and_legacy_delivered_immutability(self) -> None:
 		with tempfile.TemporaryDirectory() as tmp:
 			base = Path(tmp).resolve()
 			proj, code, _ = _init_github_project(base, slug='acme/demo', commit_issue=65)
 			ag_home, backend, cid, t_log, rows = _setup_antigravity_conv(base, proj, 'Check CLI diagnostics.')
-			sub_env = {**os.environ, 'USERPROFILE': str(ag_home), 'APPDATA': str(base / 'roaming')}
-
+			# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+			sub_env = {**os.environ, **isolated_host_env(), 'USERPROFILE': str(ag_home), 'HOME': str(ag_home), 'APPDATA': str(base / 'roaming'), 'HARNESS_TEST_NO_FSYNC': '1', 'GIT_OPTIONAL_LOCKS': '0'}
 			rows.append({'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'write_file', 'args': {'Path': str(code / 'tests/test_app.py')}}]})
 			t_log.write_text(''.join(json.dumps(r) + '\n' for r in rows), encoding='utf-8')
-			p_bad = subprocess.run(
-				[sys.executable, str(SCRIPT_DIR / 'harness.py'), 'issue-first-check', str(proj), '--conversation', cid, '--platform', 'antigravity'],
-				env=sub_env, capture_output=True, text=True, encoding='utf-8', check=False,
-			)
+			p_bad = run_harness_inprocess(['issue-first-check', str(proj), '--conversation', cid, '--platform', 'antigravity'], env=sub_env)
 			self.assertEqual(p_bad.returncode, 2, p_bad.stderr or p_bad.stdout)
 			d_bad = json.loads(p_bad.stdout)
 			self.assertFalse(d_bad['valid'])
 			self.assertTrue(d_bad['read_only'])
 			self.assertFalse((proj / '_/ꘖ/data/turns').exists())
-
 			# Legacy delivered turn bytes without issue_first_check stay untouched on sync
 			_, _, cid_leg, t_leg, rows_leg = _setup_antigravity_conv(base, proj, 'Legacy delivered turn.')
 			reply = 'Delivered before issue_first_check existed.  \n'
@@ -383,7 +354,6 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 			sync2 = completion.sync(proj, cid_leg, platform='antigravity', backend=backend)
 			self.assertTrue(sync2['valid'], sync2)
 			self.assertEqual(state_file.read_bytes(), legacy_bytes)
-
 	# @used-by :mod:`unittest`
 	def test_git_gate_verify_issue_workflow_enforces_slug_and_saved_evidence_in_github_code_repo(self) -> None:
 		with tempfile.TemporaryDirectory() as tmp:
@@ -391,7 +361,6 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 			proj, code, _ = _init_github_project(base, slug='acme/demo', commit_issue=1)
 			test_f = code / 'tests/test_new.py'
 			prod_f = code / 'new_mod.py'
-
 			# 1. Wrong repository slug -> REJECTED
 			wrong_url = 'https://github.com/other/repo/issues/70'
 			test_f.write_text(f'# {wrong_url}\nimport unittest\nclass T(unittest.TestCase):\n\tdef test_x(self):\n\t\tself.assertEqual(1, 1)\n', encoding='utf-8')
@@ -401,7 +370,6 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 				git_gate.check_commit(code, ['new_mod.py', 'tests/test_new.py'])
 			with self.assertRaisesRegex(ValueError, 'ISSUE-FIRST-GATE|does not match repository'):
 				git_gate.verify_issue_workflow(code, ['new_mod.py', 'tests/test_new.py'], message=wrong_url)
-
 			# 2. Correct repo slug but NO saved issue-71.json Evidence -> REJECTED
 			child_url = 'https://github.com/acme/demo/issues/71'
 			test_f.write_text(f'# {child_url}\nimport unittest\nclass T(unittest.TestCase):\n\tdef test_x(self):\n\t\tself.assertEqual(1, 1)\n', encoding='utf-8')
@@ -410,18 +378,14 @@ class IssueFirstTurnCompletionAndGitTests(unittest.TestCase):
 			with self.assertRaisesRegex(ValueError, 'ISSUE-FIRST-GATE'):
 				git_gate.verify_issue_workflow(code, ['new_mod.py', 'tests/test_new.py'], message=child_url)
 			self.assertEqual(git_gate.run_git_hook('pre-commit', cwd=code, agent_context=True), 2)
-
 			# 3. Child issue-71.json exists WITHOUT parent issue-70.json -> REJECTED
 			_write_issue_ev(proj, 'acme/demo', 71, state='open', parent_number=70)
 			with self.assertRaisesRegex(ValueError, 'ISSUE-FIRST-GATE'):
 				git_gate.verify_issue_workflow(code, ['new_mod.py', 'tests/test_new.py'], message=child_url)
-
 			# 4. Parent issue-70.json ALSO exists -> ALLOWED and commits cleanly
 			_write_issue_ev(proj, 'acme/demo', 70, state='open')
 			self.assertEqual(git_gate.run_git_hook('pre-commit', cwd=code, agent_context=True), 0)
 			committed = git_gate.commit(code, ['new_mod.py', 'tests/test_new.py'], child_url, execute=True)
 			self.assertEqual(committed, ['new_mod.py', 'tests/test_new.py'])
-
-
 if '__main__' == __name__:
 	unittest.main()

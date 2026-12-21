@@ -1,8 +1,10 @@
 # 2026-11-24 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from pathlib import Path
+from typing import override
+from unittest.mock import patch
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
@@ -13,8 +15,9 @@ TESTS = HARNESS_ROOT / 'tests'
 for _p in (SCRIPTS, TESTS):
 	if str(_p) not in sys.path:
 		sys.path.insert(0, str(_p))
-from git_fixture_cache import clone_template_git_repo
-# @used-by :func:`_seed_harness_git_repo()`
+# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+from agent_tools.env_isolation_contracts import isolated_host_env
+from git_fixture_cache import clone_template_committed_pair
 # @used-by :meth:`RuntimeSnapshotTests.test_broken_head_rejected_by_validation_preserving_current()`
 # @used-by :meth:`RuntimeSnapshotTests.test_ensure_hooks_uses_deployed_immutable_git_hooks_dir()`
 # @used-by :meth:`RuntimeSnapshotTests.test_lkg_fallback_runs_previous_release_when_current_crashes()`
@@ -36,25 +39,6 @@ def _git(repo: Path, *args: str) -> str:
 # @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_02_snapshot_excludes_shim_keeps_pyc_and_defaults_keep_two()`
 def _seed_harness_git_repo(base: Path) -> Path:
 	repo = base / 'proj/\u2c0f/\u227b/\u2655/\u26ef'
-	# 2026-11-26 "Cache template Git repositories and in-process CLI helpers in slow test fixtures": https://github.com/dmitry-ai/harness/issues/355
-	clone_template_git_repo(repo)
-	(repo / 'scripts/agent_tools/gates').mkdir(parents=True, exist_ok=True)
-	(repo / 'paths.json').write_text((HARNESS_ROOT / 'paths.json').read_text(encoding='utf-8'), encoding='utf-8')
-	(repo / 'runtime.json').write_text((HARNESS_ROOT / 'runtime.json').read_text(encoding='utf-8'), encoding='utf-8')
-	(repo / 'scripts/agent_tools/__init__.py').write_text('', encoding='utf-8')
-	(repo / 'scripts/agent_tools/gates/__init__.py').write_text('def discover_pre_tool_gates():\n\treturn []\n', encoding='utf-8')
-	# 2026-11-26 "Extract general duplicated helpers into Df/Core and Df/Qa": https://github.com/dmitry-ai/harness/issues/378
-	# 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-	# 2026-12-08 "Extract TrackedWorkspaceSpecification with exact canonical root boundary": https://github.com/dmitry-ai/harness/issues/596
-	# 2026-12-08 "Introduce layered Core and Harness text codecs with initial consumer migration": https://github.com/dmitry-ai/harness/issues/622
-	# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
-	# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
-	for rel in ('scripts/Df/__init__.py', 'scripts/Df/Core/Codec/FileUriCodec.py', 'scripts/Df/Core/Git/SystemGitResolver.py', 'scripts/Df/Core/lib/fs/.py', 'scripts/Df/Core/lib/git.py', 'scripts/Df/Harness/Codec/PathUriCodec.py', 'scripts/Df/Harness/Path/CacheStore.py', 'scripts/Df/Harness/Path/PathReporter.py', 'scripts/Df/Harness/Path/ProjectPaths.py', 'scripts/Df/Harness/Path/Registry.py', 'scripts/Df/Harness/Path/SimilarProjectAuditor.py', 'scripts/Df/Harness/Path/SlotResolver.py', 'scripts/Df/Harness/Path/TrackedWorkspaceSpecification.py', 'scripts/Df/Harness/lib/path_discovery.py', 'scripts/Df/Harness/lib/path_resolve.py', 'scripts/Df/Harness/lib/path_schema.py', 'scripts/Df/Harness/lib/path_state.py', 'scripts/Df/Harness/lib/path_template.py', 'scripts/Df/Harness/lib/uri.py', 'scripts/agent_tools/path_cache.py', 'scripts/agent_tools/path_registry.py', 'scripts/agent_tools/runtime_snapshot.py'):
-		src = HARNESS_ROOT / rel
-		if src.is_file():
-			dst = repo / rel
-			dst.parent.mkdir(parents=True, exist_ok=True)
-			dst.write_text(src.read_text(encoding='utf-8'), encoding='utf-8')
 	slop_src = (
 		'import json\nimport sys\n'
 		'def main():\n'
@@ -67,18 +51,42 @@ def _seed_harness_git_repo(base: Path) -> Path:
 	)
 	allow_src = 'import json\nimport sys\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps({"decision": "allow"}))\n'
 	shim_src = 'import sys\nif "__main__" == __name__:\n\traise SystemExit(0)\n'
-	(repo / 'scripts/check_markdown_slop.py').write_text(slop_src, encoding='utf-8')
-	(repo / 'scripts/check_rules_and_server_gate.py').write_text(allow_src, encoding='utf-8')
-	(repo / 'scripts/check_pre_invocation.py').write_text(allow_src, encoding='utf-8')
-	(repo / 'scripts/check_stop_gate.py').write_text(allow_src, encoding='utf-8')
-	(repo / 'scripts/git_shim.py').write_text(shim_src, encoding='utf-8')
-	_git(repo, 'add', '.')
-	_git(repo, 'commit', '-m', 'init')
+	files: dict[str, str] = {
+		'paths.json': (HARNESS_ROOT / 'paths.json').read_text(encoding='utf-8'),
+		'runtime.json': (HARNESS_ROOT / 'runtime.json').read_text(encoding='utf-8'),
+		'scripts/agent_tools/__init__.py': '',
+		'scripts/agent_tools/gates/__init__.py': 'def discover_pre_tool_gates():\n\treturn []\n',
+		'scripts/check_markdown_slop.py': slop_src,
+		'scripts/check_pre_invocation.py': allow_src,
+		'scripts/check_rules_and_server_gate.py': allow_src,
+		'scripts/check_stop_gate.py': allow_src,
+		'scripts/git_shim.py': shim_src,
+	}
+	# 2026-11-26 "Extract general duplicated helpers into Df/Core and Df/Qa": https://github.com/dmitry-ai/harness/issues/378
+	# 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
+	# 2026-12-08 "Extract TrackedWorkspaceSpecification with exact canonical root boundary": https://github.com/dmitry-ai/harness/issues/596
+	# 2026-12-08 "Introduce layered Core and Harness text codecs with initial consumer migration": https://github.com/dmitry-ai/harness/issues/622
+	# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
+	# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
+	for rel in ('scripts/Df/__init__.py', 'scripts/Df/Core/Codec/FileUriCodec.py', 'scripts/Df/Core/Git/SystemGitResolver.py', 'scripts/Df/Core/lib/fs/.py', 'scripts/Df/Core/lib/git.py', 'scripts/Df/Harness/Codec/PathUriCodec.py', 'scripts/Df/Harness/Path/CacheStore.py', 'scripts/Df/Harness/Path/PathReporter.py', 'scripts/Df/Harness/Path/ProjectPaths.py', 'scripts/Df/Harness/Path/Registry.py', 'scripts/Df/Harness/Path/SimilarProjectAuditor.py', 'scripts/Df/Harness/Path/SlotResolver.py', 'scripts/Df/Harness/Path/TrackedWorkspaceSpecification.py', 'scripts/Df/Harness/lib/path_discovery.py', 'scripts/Df/Harness/lib/path_resolve.py', 'scripts/Df/Harness/lib/path_schema.py', 'scripts/Df/Harness/lib/path_state.py', 'scripts/Df/Harness/lib/path_template.py', 'scripts/Df/Harness/lib/uri.py', 'scripts/agent_tools/path_cache.py', 'scripts/agent_tools/path_registry.py', 'scripts/agent_tools/runtime_snapshot.py'):
+		src = HARNESS_ROOT / rel
+		if src.is_file():
+			files[rel] = src.read_text(encoding='utf-8')
+	# 2026-11-26 "Cache template Git repositories and in-process CLI helpers in slow test fixtures": https://github.com/dmitry-ai/harness/issues/355
+	# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+	clone_template_committed_pair(repo, base / '.seed-origin.git', key='runtime-snapshot-harness', files=files, commit_message='init')
 	return repo
 # 2026-11-24
 # "Deploy immutable Harness runtime snapshots with LKG fallback":
 # https://github.com/dmitry-ai/harness/issues/184
 class RuntimeSnapshotTests(unittest.TestCase):
+	# 2026-12-21 "Migrate WT-5.2 slow test fixtures to git_fixture_cache": https://github.com/dmitry-ai/harness/issues/805
+	# @used-by :meth:`unittest.TestCase.setUp()`
+	# @used-by :mod:`unittest`
+	# @see :meth:`unittest.TestCase.setUp()`
+	@override
+	def setUp(self) -> None:
+		self.enterContext(patch.dict(os.environ, {**isolated_host_env(), 'HARNESS_TEST_NO_FSYNC': '1'}, clear=False))
 	# @used-by :mod:`unittest`
 	def test_broken_head_rejected_by_validation_preserving_current(self) -> None:
 		from agent_tools.runtime_snapshot import promote_runtime_snapshot
