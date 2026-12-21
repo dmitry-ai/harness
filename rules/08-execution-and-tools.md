@@ -7,12 +7,12 @@ description: "Core execution invariants: deterministic tools, Red-First TDD, for
 Use tools in [README-agent-tools.md](../scripts/README-agent-tools.md) instead of one-off scripts; inspect code/CODE-4 via `harness.py code-outline` and large captures via `harness.py evidence-excerpt` / bounded `read_file` slices (avoid `512K` inflation, `python -c` probes, and needless `bash << 'EOF'`).  
 On Windows, use `C:/tools/cygwin/bin/bash.exe` (via `stdin` under PowerShell) or `pwsh.exe`; `powershell.exe` (`5.1`) is prohibited.  
 Collect HTTP(S)/DOM via `harness.py collect|collect-http|collect-browser` (`--browser auto`); raw shell HTTP and `search_web` quotes are prohibited.  
-After three fruitless searches, report the gap or justify a method change; repair local Harness defects via worktree + `install-global`.  
+After three fruitless searches, report the gap or justify a method change; a local Harness defect is never an external blocker (repair via worktree + `install-global`).  
 ## EXEC-2
 Satisfy `Issue-First` ([EXEC-5](#exec-5)) before tests/code in GitHub repos; Red-First TDD: write a behavioral test and observe `Red` before `Green`.  
 Test Ratchet: never delete, skip, or weaken tests without audited `RATCHET-OK` (`>= 30` chars via `harness.py ratchet-ok` or linked issue).  
-Run fail-fast tests (`-x`/`-f`, `WaitMsBeforeAsync: 10000`) during Red/Green in worktrees; delegate the full suite to `worktree-land` (`run-tests` on `main`; `tdd-check`).  
-All 6 gates use `diff_executability` (`--no-tests-reason` on executable diffs per [worktrees-and-testing.md](../scripts/docs/worktrees-and-testing.md)); verify CLI/workflow fixes via `shadow-replay`/live run.  
+Run fail-fast tests (`-x`/`-f`, `WaitMsBeforeAsync: 10000`) during Red/Green in worktrees; delegate the full test suite to `worktree-land` (`run-tests` on `main`; `tdd-check`).  
+All 6 gates use `diff_executability` (`--no-tests-reason` on executable diffs per [worktrees-and-testing.md](../scripts/docs/worktrees-and-testing.md)); verify CLI/workflow fixes and mutating commands via `shadow-replay`/live run.  
 ## EXEC-3
 Never touch or close user browser tabs, kill the shared browser, or delete its locks; open agent tabs in the verified profile.  
 ## EXEC-4
