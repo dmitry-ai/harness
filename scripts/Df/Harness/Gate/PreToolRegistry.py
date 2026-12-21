@@ -35,7 +35,8 @@ class PreToolRegistry:
 		'server_hygiene': frozenset({'run_command', 'write_file', 'edit_file'}),
 		# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 		'stall_circuit': frozenset({'write_file', 'edit_file', 'run_command', 'invoke_subagent'}),
-		'subprocess_hygiene': frozenset({'write_file', 'edit_file'}),
+		# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
+		'subprocess_hygiene': frozenset({'write_file', 'edit_file', 'run_command'}),
 		'tdd': frozenset({'run_command', 'write_file', 'edit_file'}),
 		# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 		'worktree_isolation': frozenset({'write_file', 'edit_file', 'run_command'}),
@@ -57,6 +58,7 @@ class PreToolRegistry:
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
 	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_04_registry_priority_and_non_waivable_policy_under_lite_lease()`
+	# @used-by :meth:`test_subprocess_hygiene_run_command_nul.SubprocessHygieneRunCommandNulTests.test_03_registry_wiring_and_non_waivable_policy()`
 	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_03_post_green_comment_edit_versus_multiline_string_hash_line_classification()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_01_all_five_write_tools_full_file_classification_and_multiline_string_guard()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_08_chunk_allow_multiple_fail_closed_window_and_cmakelists_guard()`
@@ -245,6 +247,7 @@ class PreToolRegistry:
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_01_arch_thrash_gate_is_deregistered_and_modules_deleted()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_gate_registry_repo_tag_and_rules_auditor()`
 	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_04_registry_priority_and_non_waivable_policy_under_lite_lease()`
+	# @used-by :meth:`test_subprocess_hygiene_run_command_nul.SubprocessHygieneRunCommandNulTests.test_03_registry_wiring_and_non_waivable_policy()`
 	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_01_turn_budget_gate_physically_deleted_and_deregistered()`
 	@staticmethod
 	def discover(*, tool_name: str | None=None, extra_dirs: list[Path] | tuple[Path, ...] | None=None, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> list[dict]:
@@ -265,6 +268,7 @@ class PreToolRegistry:
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
 	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_04_registry_priority_and_non_waivable_policy_under_lite_lease()`
+	# @used-by :meth:`test_subprocess_hygiene_run_command_nul.SubprocessHygieneRunCommandNulTests.test_03_registry_wiring_and_non_waivable_policy()`
 	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_03_post_green_comment_edit_versus_multiline_string_hash_line_classification()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_01_all_five_write_tools_full_file_classification_and_multiline_string_guard()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_08_chunk_allow_multiple_fail_closed_window_and_cmakelists_guard()`

@@ -893,6 +893,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_stop_gate_subagents_m1`
 	# @used-by :mod:`test_storage_fsync_guard`
 	# @used-by :mod:`test_subprocess_hygiene_and_tree_kill`
+	# @used-by :mod:`test_subprocess_hygiene_run_command_nul`
 	# @used-by :mod:`test_tab_chain_completion`
 	# @used-by :mod:`test_tdd_build_ps1_runner`
 	# @used-by :mod:`test_tdd_comment_exemption`

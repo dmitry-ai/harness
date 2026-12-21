@@ -6,7 +6,8 @@ from Df.Harness.Command.ShellToken import ShellToken
 class ShellLexer:
 	__BACKTICK_MAP = {'0': '\x00', 'a': '\a', 'b': '\b', 'f': '\f', 'n': '\n', 'r': '\r', 't': '\t', 'v': '\v'}
 	__MULTI_OPS = ('&&', '||', '|&')
-	__MULTI_REDIRS = ('2>&1', '1>&2', '*>>', '2>>', '1>>', '<<-', '<<', '>>', '*>', '2>', '1>')
+	# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
+	__MULTI_REDIRS = ('2>&1', '1>&2', '&>>', '*>>', '2>>', '1>>', '<<-', '<<', '>>', '&>', '>|', '*>', '2>', '1>')
 	__SEP_OPS = frozenset({';', '&&', '||', '|', '|&', '\n'})
 	__WORD_BREAKS = frozenset({' ', '\t', '\r', '\n', ';', '|', '&', '<', '>'})
 	# @used-by :func:`Df.Harness.lib.shadow_command._build_command_argv()`
@@ -19,6 +20,7 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__is_safe_watchdog_wrap()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__normalize_test_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.RecoveryExemptionPolicy.RecoveryExemptionPolicy.is_recovery_command()`
+	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_command()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__evaluate_answer_cmd()`
 	# @used-by :meth:`Df.Harness.Git.ShellSegmenter.ShellSegmenter.split()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__auto_node_spec()`
@@ -288,6 +290,7 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__is_safe_watchdog_wrap()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__normalize_test_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.RecoveryExemptionPolicy.RecoveryExemptionPolicy.is_recovery_command()`
+	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_command()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__evaluate_answer_cmd()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__auto_node_spec()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__cmd_worktree_roots()`

@@ -24,7 +24,7 @@ class CodeSizeAnalyzer:
 	# @used-by :func:`agent_tools.code_size_gate._resolve_python_target()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizePreToolGate.CodeSizePreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.check()`
-	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_write()`
 	@staticmethod
 	def resolve_python_target(args: dict, payload: dict) -> tuple[Path, Path, str] | None:
 		r = None

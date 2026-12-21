@@ -4,16 +4,17 @@
 from __future__ import annotations
 from dataclasses import replace
 from Df.Harness.Command.CommandParser import CommandParser
+# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
+from Df.Harness.Command.NestedShellExtractor import NestedShellExtractor
 from Df.Harness.Command.ParsedInvocation import ParsedInvocation
 from Df.Harness.Command.ShellToken import ShellToken
 class LegacyPowerShellGate:
 	NAME = 'EXEC-1-LEGACY-POWERSHELL-GATE'
 	PRIORITY = 42
 	TOOLS = frozenset({'run_command'})
-	__BASH_EXES = frozenset({'bash', 'sh', 'zsh'})
+	# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
+	__BASH_EXES = NestedShellExtractor.BASH_EXES
 	__LEGACY_EXES = frozenset({'powershell', 'powershell_ise'})
-	__PWSH_STOP = frozenset({'-e', '-ea', '-ec', '-enc', '-encodedarguments', '-encodedcommand', '-f', '-file'})
-	__PWSH_VALUE = frozenset({'-configurationfile', '-configurationname', '-custompipename', '-ep', '-executionpolicy', '-if', '-inputformat', '-of', '-outputformat', '-settingsfile', '-w', '-wd', '-windowstyle', '-workingdirectory'})
 	__SCRIPTBLOCK_EXES = frozenset({'%', '&', '.', '?', 'foreach', 'foreach-object', 'icm', 'invoke-command', 'invoke-expression', 'measure-command', 'sajb', 'start-job', 'start-threadjob', 'where', 'where-object'})
 	__SHELL_EXES = frozenset({'bash', 'cmd', 'pwsh', 'sh', 'zsh'})
 	__START_EXES = frozenset({'saps', 'start', 'start-process'})
@@ -110,7 +111,8 @@ class LegacyPowerShellGate:
 			is_cmd = 'start' == exe and 2 <= len(inv.tokens) and ('' == inv.tokens[1].value or inv.tokens[1].raw.startswith('/'))
 			r = cls.__check_start_tokens(inv, inv.raw_executable, inv.tokens[1:], depth) if is_cmd else cls.__deny_start(inv.raw_executable, cls.__extract_ps_start_target(inv.tokens[1:]))
 		elif exe in cls.__BASH_EXES or 'pwsh' == exe:
-			nested = cls.__extract_bash_cmd(inv.args) if exe in cls.__BASH_EXES else cls.__extract_pwsh_cmd(inv)
+			# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
+			nested = NestedShellExtractor.extract_bash_cmd(inv.args) if exe in cls.__BASH_EXES else NestedShellExtractor.extract_pwsh_cmd(inv)
 			r = cls.__scan_command(nested, depth) if nested else None
 		return r or cls.__check_scriptblocks(inv, depth)
 	# @used-by :meth:`LegacyPowerShellGate.__check_nested()`
@@ -156,18 +158,6 @@ class LegacyPowerShellGate:
 	def __deny_start(cls, raw_exe: str, target: str) -> str | None:
 		return f'EXEC-1: Explicit legacy Windows PowerShell 5.1 launch via {raw_exe} ({target}) is prohibited; use Cygwin bash.exe or PowerShell 7 (pwsh.exe).' if target and cls.__is_legacy_token(cls.__basename(target), target) else None
 	# @used-by :meth:`LegacyPowerShellGate.__check_nested()`
-	@staticmethod
-	def __extract_bash_cmd(args: tuple[str, ...]) -> str:
-		idx, saw_c = (0, False)
-		while idx < len(args) and 2 <= len(args[idx]) and args[idx].startswith('-') and '--' != args[idx]:
-			tok = args[idx]
-			if tok in ('--init-file', '--rcfile', '-o', '-O'):
-				idx += 2
-			else:
-				saw_c, idx = (saw_c or ((not tok.startswith('--')) and 'c' in tok[1:]), idx + 1)
-		idx += int(idx < len(args) and '--' == args[idx])
-		return args[idx] if saw_c and idx < len(args) else ''
-	# @used-by :meth:`LegacyPowerShellGate.__check_nested()`
 	@classmethod
 	def __extract_ps_start_target(cls, toks: tuple[object, ...]) -> str:
 		first_pos, named, idx, n = ('', '', 0, len(toks))
@@ -181,20 +171,6 @@ class LegacyPowerShellGate:
 			else:
 				first_pos, idx = (first_pos or val, idx + 1)
 		return named or first_pos
-	# @used-by :meth:`LegacyPowerShellGate.__check_nested()`
-	@classmethod
-	def __extract_pwsh_cmd(cls, inv: ParsedInvocation) -> str:
-		args, r, idx, n = (inv.args, '', 0, len(inv.args))
-		while idx < n and args[idx].startswith('-') and '--' != args[idx]:
-			head, sep, inline = args[idx].partition(':')
-			low = head.lower()
-			if low in cls.__PWSH_STOP:
-				break
-			if low in ('-c', '-command', '-cwa', '-commandwithargs'):
-				r = inline if sep else ((args[idx + 1] if idx + 1 < n else '') if low in ('-cwa', '-commandwithargs') else ' '.join((t.value for t in inv.tokens[idx + 2:])))
-				break
-			idx += 1 + int(low in cls.__PWSH_VALUE and (not sep))
-		return r
 	# @used-by :meth:`LegacyPowerShellGate.__check_cmd_segment()`
 	# @used-by :meth:`LegacyPowerShellGate.__check_cmd_tokens()`
 	# @used-by :meth:`LegacyPowerShellGate.__check_invocation()`
