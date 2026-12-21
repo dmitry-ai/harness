@@ -293,9 +293,11 @@ class ExecutorMetadataTests(unittest.TestCase):
 		self.assertEqual(aa['verification']['status'], 'verified')
 		self.assertEqual(af['requested']['selection'], 'explicit-parent-invocation')
 		self.assertEqual(af['requested']['tier'], 'pro')
-		self.assertIsNone(af['requested']['model'])
+		# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
+		self.assertEqual(af['requested']['model'], 'pro')
+		self.assertTrue(af['requested']['tier_fail_closed'])
 		self.assertEqual(af['observed']['model'], 'native-concrete-model')
-		self.assertEqual(af['verification']['status'], 'unverified')
+		self.assertEqual(af['verification']['status'], 'mismatch')
 		bad_af = str(uuid.uuid4())
 		self.ag_database(bad_af, 'actually-reported', 'selected-different-high')
 		self.ag_child(bad_af, 'af-worker', 'flash')

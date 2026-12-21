@@ -10,6 +10,15 @@ from Df.Harness.lib.runtime_instances import dfh_platform_instances
 from Df.Harness.lib.trace_common import dfh_open_readonly_sqlite, dfh_read_jsonl_objects
 import hashlib
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
+# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
+_DEFAULT_ROLE_AGENTS = {'STRATEGIST': 'arch-strategist', 'browser': 'browser'}
+# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
+# @used-by :func:`dfh_native_invocation()`
+def _expected_role_agent(ag_cfg: dict, role: str) -> str | None:
+	roles = ag_cfg.get('roles') if isinstance(ag_cfg, dict) else None
+	entry = roles.get(role) if isinstance(roles, dict) else None
+	agent = entry.get('agent') if isinstance(entry, dict) else None
+	return agent if isinstance(agent, str) and agent.strip() else _DEFAULT_ROLE_AGENTS.get(role)
 # @used-by :func:`_match_log_path_to_instance()`
 def _load_ag_instances(cfg: dict, instances_fn) -> dict:
 	if 'antigravity' not in cfg['platforms']:
@@ -55,18 +64,22 @@ def _read_step_model_history(connection, history: dict) -> None:
 				history['model_ids'].extend(({'step': index, 'value': value} for field, kind, value in dfh_wire_fields(blob or b'') if 11 == field and 0 == kind and value))
 			except (ValueError, IndexError):
 				pass
+# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_inherit()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.run()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_ag_and_codex_registrars_verifiers_and_title_sync()`
-def dfh_apply_requested_config(requested: dict, observed: dict, raw_config, selection_kind: str, source) -> None:
+def dfh_apply_requested_config(requested: dict, observed: dict, raw_config, selection_kind: str, source, *, generations: list[str] | None=None) -> None:
 	cfg = dfh_configuration(raw_config)
-	gen_match = dfh_generation_matches_executor(observed['generation_model'], cfg['model'])
+	gen_match = dfh_observed_matches_executor(observed, cfg['model'], generations=generations)
 	requested.update(cfg, executor_model=cfg['model'], generation_model=observed['generation_model'] if gen_match else None, selection=selection_kind, source=source)
 	if gen_match and observed['generation_model']:
 		requested['model'] = observed['generation_model']
+# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
 # @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.resolve_ag_model_and_effort()`
-# @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_inherit()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.run()`
+# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_05_orchestrator_multimodel_history_verifies_cleanly_and_catches_rogue_step()`
 def dfh_model_metadata(backend, conversation_id: str, *, paths=None) -> tuple[dict, dict, list]:
 	path = dfh_conversation_db_path(backend, conversation_id, paths=paths)
 	history: dict = {'generations': [], 'configurations': [], 'model_ids': []}
@@ -78,7 +91,10 @@ def dfh_model_metadata(backend, conversation_id: str, *, paths=None) -> tuple[di
 	generation = history['generations'][-1]['value'] if history['generations'] else None
 	config = history['configurations'][-1]['value'] if history['configurations'] else None
 	configured = dfh_configuration(config)
-	return ({'model': generation, 'generation_model': generation, 'executor_model': configured['model'], 'effort': configured['effort'], 'configuration': config, 'model_ids': sorted({item['value'] for item in history['model_ids']})}, history, sources)
+	obs: dict = {'model': generation, 'generation_model': generation, 'executor_model': configured['model'], 'effort': configured['effort'], 'configuration': config, 'model_ids': sorted({item['value'] for item in history['model_ids']})}
+	if configured.get('dual_model'):
+		obs.update(dual_model=True, orchestrator_family=configured['orchestrator_family'], orchestrator_families=configured['orchestrator_families'], generation_models=list(dict.fromkeys((item['value'] for item in history['generations']))))
+	return (obs, history, sources)
 # @used-by :func:`agent_tools.platforms.antigravity._native_invocation()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
 def dfh_native_invocation(backend, parent_id: str, conversation_id: str, role: str, *, paths=None, platform_settings_fn=None, settings_fn=None) -> tuple[dict, dict]:
@@ -91,7 +107,9 @@ def dfh_native_invocation(backend, parent_id: str, conversation_id: str, role: s
 	initial = next((item.get('content', '') for item in dfh_read_jsonl_objects(child_log)), '')
 	with dfh_open_readonly_sqlite(Path(resolved['conversations_db'])) as connection:
 		row = connection.execute('SELECT parent_conversation_id,agent_name FROM conversation_summaries WHERE conversation_id=?', (conversation_id,)).fetchone()
-	if None is row or row[0] != parent_id or row[1] != ps_fn('antigravity')['roles'][role]['agent']:
+	# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
+	expected_agent = _expected_role_agent(ps_fn('antigravity'), role)
+	if None is row or row[0] != parent_id or None is expected_agent or row[1] != expected_agent:
 		raise ValueError('Native child relationship/role is not established')
 	matches, _ = dfh_find_subagent_invocations(dfh_read_jsonl_objects(parent_log), conversation_id, row[1], initial)
 	if not matches:
@@ -99,6 +117,16 @@ def dfh_native_invocation(backend, parent_id: str, conversation_id: str, role: s
 	exact_matches = [m for m in matches if m[2]]
 	index, invocation = exact_matches[-1][:2] if exact_matches else matches[-1][:2]
 	return (invocation, {'native_file': str(parent_log), 'step': index, 'kind': 'invoke_subagent'})
+# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
+# @used-by :func:`dfh_apply_requested_config()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__has_mismatch()`
+def dfh_observed_matches_executor(observed: dict, executor_model, *, generations: list[str] | None=None) -> bool:
+	if isinstance(generations, list) and generations:
+		items = [g for g in generations if isinstance(g, str) and g.strip()]
+	else:
+		gens = observed.get('generation_models') if isinstance(observed, dict) else None
+		items = gens if isinstance(gens, list) and gens else ([observed['generation_model']] if isinstance(observed, dict) and observed.get('generation_model') else [])
+	return bool(items) and all((dfh_generation_matches_executor(gen, executor_model) for gen in items))
 # @used-by :func:`agent_tools.platforms.antigravity._proof_paths()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
 # @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_codex_and_ag_scanners_and_tool_trace()`

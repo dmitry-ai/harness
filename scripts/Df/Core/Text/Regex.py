@@ -119,6 +119,7 @@ class Regex(O):
 	# @used-by :func:`Df.Core.lib.text.is_.guid.df_is_guid()`
 	# @used-by :func:`Df.Core.lib.text.regex.df_preg_match()`
 	# @used-by :func:`Df.Harness.lib.ag_inputs._extract_event_direct_uuids()`
+	# @used-by :func:`Df.Harness.lib.ag_wire._gemini_family()`
 	# @used-by :func:`Df.Harness.lib.artifact_envelope_ops._step_fence()`
 	# @used-by :func:`Df.Harness.lib.clarifications_ops._parse_answers()`
 	# @used-by :func:`Df.Harness.lib.clarifications_ops._parse_output_envelope()`

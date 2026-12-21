@@ -12,6 +12,20 @@ import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 ANTIGRAVITY_MODEL_TIERS = ('flash_lite', 'flash', 'pro')
 COMPLETED_STEP_STATUSES = (3, 5)
+# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
+DEFAULT_FAIL_CLOSED_TIER_ROLES = ('ARCH', 'STRATEGIST', 'AA', 'AF')
+# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
+# @used-by :func:`dfh_antigravity_model_tiers()`
+# @used-by :func:`dfh_fail_closed_tier_roles()`
+def _antigravity_platform_cfg(settings_fn=None) -> dict:
+	load_cfg = settings_fn if None is not settings_fn else (lambda: SettingsLoader().run())
+	try:
+		cfg = load_cfg()
+	except (OSError, ValueError):
+		cfg = None
+	plats = cfg.get('platforms') if isinstance(cfg, dict) else None
+	ag = plats.get('antigravity') if isinstance(plats, dict) else None
+	return ag if isinstance(ag, dict) else {}
 # @used-by :func:`dfh_extract_subagent_uuids()`
 def _extract_event_direct_uuids(ev: dict, out: list[str]) -> bool:
 	content = str(ev.get('content') or '')
@@ -72,6 +86,12 @@ def _uuids_from_generic_text(cand_text: str, uuid_re) -> list[str]:
 		if not r and re.fullmatch(f'\\s*({UUID_PATTERN})\\s*', cand_text, flags=re.I):
 			r = uuid_re.findall(cand_text)
 	return r
+# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
+# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_01_runtime_json_declares_antigravity_tiers_fail_closed_roles_and_model_pricing()`
+def dfh_antigravity_model_tiers(settings_fn=None) -> tuple[str, ...]:
+	raw = _antigravity_platform_cfg(settings_fn).get('model_tiers')
+	return tuple(dict.fromkeys((item.strip().lower() for item in raw if isinstance(item, str) and item.strip()))) if isinstance(raw, (list, tuple)) else ANTIGRAVITY_MODEL_TIERS
 # @used-by :func:`Df.Harness.lib.ag_daemon.dfh_discover_live_daemon()`
 # @used-by :func:`Df.Harness.lib.ag_metadata._match_log_path_to_instance()`
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_native_invocation()`
@@ -120,6 +140,12 @@ def dfh_extract_subagent_uuids(rows_slice: list) -> list[str]:
 		if isinstance(ev, dict) and _extract_event_direct_uuids(ev, r):
 			_extract_invoke_output_uuids(rows_list, pos, uuid_re, r)
 	return r
+# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
+# @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
+# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_01_runtime_json_declares_antigravity_tiers_fail_closed_roles_and_model_pricing()`
+def dfh_fail_closed_tier_roles(settings_fn=None) -> tuple[str, ...]:
+	raw = _antigravity_platform_cfg(settings_fn).get('fail_closed_tier_roles')
+	return tuple(dict.fromkeys((item.strip().upper() for item in raw if isinstance(item, str) and item.strip()))) if isinstance(raw, (list, tuple)) else DEFAULT_FAIL_CLOSED_TIER_ROLES
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_native_invocation()`
 # @used-by :func:`Df.Harness.lib.ag_review_wait.dfh_reviewer_incoming_prompts()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__select_invocation()`

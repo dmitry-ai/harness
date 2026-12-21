@@ -1,248 +1,297 @@
 {
-  "version": 2,
-  "paths_registry": "paths.json",
-  "workspace_root": "${UPWORK_ROOT}",
-  "timezone": "Europe/Istanbul",
-  "user_default_locale": "ru",
-  "daily_root": "${UPWORK_DAILY_REL}",
-  "registration": {
-    "targets": [
-      "antigravity",
-      "codex"
-    ]
-  },
-  "platforms": {
-    "antigravity": {
-      "enabled": true,
-      "label": "Antigravity (A)",
-      "surface": "antigravity-ui",
-      "adapter": "antigravity",
-      "capabilities": [
-        "upwork_registration",
-        "cleanup",
-        "native_profiles",
-        "roles",
-        "executor_metadata",
-        "review_proof",
-        "trace_audit",
-        "handoff"
-      ],
-      "handoff": {
-        "conversation_trace_relative": "brain/<conversation_id>/.system_generated/logs/transcript_full.jsonl",
-        "conversation_compact_trace_relative": "brain/<conversation_id>/.system_generated/logs/transcript.jsonl",
-        "conversation_summary_db": "conversation_summaries.db",
-        "conversation_db_relative": "conversations/<conversation_id>.db",
-        "notes": "Each instance has isolated home, user_data_dir, config_dir, projects_dir, backend_dir, brain_dir, and logs_dir derived via paths.json platform_layouts.antigravity; all instances share folders_json."
-      },
-      "instances_source": "addons_profiles_json",
-      "instance_overrides": {
-        "A0": {
-          "label": "Antigravity A0 (Default)"
-        }
-      },
-      "subagents": {
-        "selection": "parent",
-        "fallback": "inherit",
-        "record_decision": true
-      },
-      "roles": {
-        "AA": {
-          "selection": "parent",
-          "agent": "self"
-        },
-        "AF": {
-          "selection": "parent",
-          "agent": "af-worker"
-        },
-        "ARCH": {
-          "selection": "parent",
-          "agent": "arch-auditor"
-        }
-      },
-      "delegation": {
-        "tool": "invoke_subagent",
-        "complex_agent": "self",
-        "simple_agent": "af-worker"
-      },
-      "folders_json": "${ANTIGRAVITY_ADDONS_CODE}/Folders/folders.json",
-      "addons_profiles_json": "${ANTIGRAVITY_ADDONS_CODE}/Multi-Account/profiles.json",
-      "addons": {
-        "code_dir": "${ANTIGRAVITY_ADDONS_CODE}"
-      },
-      "browser": {
-        "cdp_port": 9222,
-        "owned_window_bounds": null,
-        "primary_session_id": "chrome-default",
-        "headless_shell": "${CHROME_HEADLESS_SHELL}"
-      }
-    },
-    "codex": {
-      "enabled": true,
-      "label": "OpenAI Codex Desktop (C)",
-      "surface": "codex-ui",
-      "adapter": "codex",
-      "capabilities": [
-        "upwork_registration",
-        "cleanup",
-        "native_profiles",
-        "roles",
-        "executor_metadata",
-        "review_proof",
-        "trace_audit",
-        "handoff"
-      ],
-      "registration_profile": "C2",
-      "handoff": {
-        "session_trace_relative": "sessions/**/*.jsonl",
-        "state_db_glob": "state_*.sqlite",
-        "notes": "Instances C1 and C2 are temporarily disabled due to lapsed subscription; local state and session logs remain readable for efficiency audits."
-      },
-      "subagents": {
-        "selection": "parent",
-        "fallback": "inherit",
-        "record_decision": true
-      },
-      "roles": {
-        "AA": {
-          "selection": "parent",
-          "agent": "upwork-aa"
-        },
-        "AF": {
-          "selection": "parent",
-          "agent": "upwork-af"
-        },
-        "ARCH": {
-          "selection": "parent",
-          "agent": "arch-auditor"
-        }
-      },
-      "delegation": {
-        "tool": "collaboration.spawn_agent",
-        "complex_agent": "upwork-aa",
-        "simple_agent": "upwork-af"
-      },
-      "instances": {
-        "C1": {
-          "enabled": false,
-          "label": "Codex C1",
-          "disabled_reason": "OpenAI subscription temporarily lapsed",
-          "home": "${USER_HOME}/.codex"
-        },
-        "C2": {
-          "enabled": false,
-          "default_registration": true,
-          "label": "Codex C2 (Registration)",
-          "disabled_reason": "OpenAI subscription temporarily lapsed",
-          "home": "${APPDATA}/Codex-Profile2"
-        }
-      },
-      "node": "${NODE_EXE}",
-      "ui_manage": "${CHATGPT_ADDONS_CODE}/UI/manage.mjs",
-      "browser": {
-        "cdp_port": 9222,
-        "owned_window_bounds": null,
-        "primary_session_id": "chrome-default",
-        "headless_shell": "${CHROME_HEADLESS_SHELL}"
-      }
-    },
-    "opencode": {
-      "enabled": true,
-      "label": "OpenCode Desktop (O)",
-      "surface": "opencode-ui",
-      "adapter": "opencode",
-      "capabilities": [
-        "native_profiles",
-        "roles",
-        "executor_metadata",
-        "review_proof",
-        "trace_audit",
-        "handoff"
-      ],
-      "handoff": {
-        "session_db_relative": "opencode.db",
-        "service_registration_relative": ".local/state/opencode/service.json",
-        "notes": "Instances A0.O and A6.O run isolated OpenCode Desktop profiles using Google AI Ultra plan Gemini models (google-ai-plan); each instance has isolated config_dir, data_dir, state_dir, user_data_dir, and opencode.db derived via paths.json platform_layouts.opencode."
-      },
-      "instances_source": "addons_profiles_json",
-      "addons_profiles_json": "${OPENCODE_ADDONS_CODE}/Multi-Account/profiles.json",
-      "addons": {
-        "code_dir": "${OPENCODE_ADDONS_CODE}"
-      },
-      "subagents": {
-        "selection": "parent",
-        "fallback": "inherit",
-        "record_decision": true
-      },
-      "roles": {
-        "AA": {
-          "selection": "parent",
-          "agent": "upwork-aa"
-        },
-        "AF": {
-          "selection": "parent",
-          "agent": "af-worker"
-        },
-        "ARCH": {
-          "selection": "parent",
-          "agent": "arch-auditor"
-        }
-      },
-      "delegation": {
-        "tool": "subagent",
-        "complex_agent": "upwork-aa",
-        "simple_agent": "af-worker"
-      },
-      "browser": {
-        "cdp_port": 9222,
-        "owned_window_bounds": null,
-        "primary_session_id": "chrome-default",
-        "headless_shell": "${CHROME_HEADLESS_SHELL}"
-      }
-    }
-  },
-  "text": {
-    "browser": {
-      "node": "${NODE_EXE}",
-      "primary_session_id": "chrome-default",
-      "headless_shell": {
-        "executable": "${CHROME_HEADLESS_SHELL}",
-        "fallback_glob": "${CHROME_HEADLESS_GLOB}",
-        "user_agent_suffix": "(Dmitrii Fediuk)"
-      },
-      "user_agent_extension": {
-        "extension_path": "${CHROME_EXT_DF_DIR}"
-      },
-      "sessions": {
-        "chrome-default": {
-          "surface": "browser",
-          "devtools_active_port": "${CHROME_PROFILE_DIR}/DevToolsActivePort",
-          "fallback_endpoint": "http://127.0.0.1:9222",
-          "profile": {
-            "path": "${CHROME_PROFILE_DIR}",
-            "argument": "--user-data-dir",
-            "profile_directory": "Default",
-            "extension_id": "ijadacmfoiadhndncikfnnpcmhkfdbhf",
-            "extension_path": "${CHROME_EXT_HARNESS_DIR}",
-            "sentinel_origin": "https://harness-profile.invalid",
-            "sentinel_cookie_name": "__harness_primary_profile"
-          },
-          "target_url_patterns": [
-            "https://*",
-            "http://*"
-          ],
-          "allowed_operations": [
-            "read",
-            "screenshot",
-            "create",
-            "navigate",
-            "write",
-            "close"
-          ]
-        }
-      }
-    }
-  },
-  "client_text": {
-    "bash": "${CYGWIN_BASH}"
-  }
+	"version": 2,
+	"paths_registry": "paths.json",
+	"workspace_root": "${UPWORK_ROOT}",
+	"timezone": "Europe/Istanbul",
+	"user_default_locale": "ru",
+	"daily_root": "${UPWORK_DAILY_REL}",
+	"registration": {
+		"targets": [
+			"antigravity",
+			"codex"
+		]
+	},
+	"model_pricing": {
+		"gemini-4-carbon": {
+			"cache_read": 0.2,
+			"input": 4.0,
+			"output": 20.0,
+			"thinking": 20.0
+		},
+		"gemini-4-flash": {
+			"cache_read": 0.025,
+			"input": 0.5,
+			"output": 3.0,
+			"thinking": 3.0
+		},
+		"gemini-4-helium": {
+			"cache_read": 0.075,
+			"input": 1.5,
+			"output": 7.5,
+			"thinking": 7.5
+		},
+		"gemini-4-hydrogen": {
+			"cache_read": 0.075,
+			"input": 1.5,
+			"output": 7.5,
+			"thinking": 7.5
+		},
+		"gemini-4-neon": {
+			"cache_read": 0.15,
+			"input": 3.0,
+			"output": 15.0,
+			"thinking": 15.0
+		},
+		"gemini-helium": {
+			"cache_read": 0.075,
+			"input": 1.5,
+			"output": 7.5,
+			"thinking": 7.5
+		}
+	},
+	"platforms": {
+		"antigravity": {
+			"enabled": true,
+			"label": "Antigravity (A)",
+			"surface": "antigravity-ui",
+			"adapter": "antigravity",
+			"capabilities": [
+				"upwork_registration",
+				"cleanup",
+				"native_profiles",
+				"roles",
+				"executor_metadata",
+				"review_proof",
+				"trace_audit",
+				"handoff"
+			],
+			"handoff": {
+				"conversation_trace_relative": "brain/<conversation_id>/.system_generated/logs/transcript_full.jsonl",
+				"conversation_compact_trace_relative": "brain/<conversation_id>/.system_generated/logs/transcript.jsonl",
+				"conversation_summary_db": "conversation_summaries.db",
+				"conversation_db_relative": "conversations/<conversation_id>.db",
+				"notes": "Each instance has isolated home, user_data_dir, config_dir, projects_dir, backend_dir, brain_dir, and logs_dir derived via paths.json platform_layouts.antigravity; all instances share folders_json."
+			},
+			"instances_source": "addons_profiles_json",
+			"instance_overrides": {
+				"A0": {
+					"label": "Antigravity A0 (Default)"
+				}
+			},
+			"model_tiers": [
+				"flash_lite",
+				"flash",
+				"pro"
+			],
+			"fail_closed_tier_roles": [
+				"ARCH",
+				"STRATEGIST",
+				"AA",
+				"AF"
+			],
+			"subagents": {
+				"selection": "parent",
+				"fallback": "inherit",
+				"record_decision": true
+			},
+			"roles": {
+				"AA": {
+					"selection": "parent",
+					"agent": "self"
+				},
+				"AF": {
+					"selection": "parent",
+					"agent": "af-worker"
+				},
+				"ARCH": {
+					"selection": "parent",
+					"agent": "arch-auditor"
+				}
+			},
+			"delegation": {
+				"tool": "invoke_subagent",
+				"complex_agent": "self",
+				"simple_agent": "af-worker"
+			},
+			"folders_json": "${ANTIGRAVITY_ADDONS_CODE}/Folders/folders.json",
+			"addons_profiles_json": "${ANTIGRAVITY_ADDONS_CODE}/Multi-Account/profiles.json",
+			"addons": {
+				"code_dir": "${ANTIGRAVITY_ADDONS_CODE}"
+			},
+			"browser": {
+				"cdp_port": 9222,
+				"owned_window_bounds": null,
+				"primary_session_id": "chrome-default",
+				"headless_shell": "${CHROME_HEADLESS_SHELL}"
+			}
+		},
+		"codex": {
+			"enabled": true,
+			"label": "OpenAI Codex Desktop (C)",
+			"surface": "codex-ui",
+			"adapter": "codex",
+			"capabilities": [
+				"upwork_registration",
+				"cleanup",
+				"native_profiles",
+				"roles",
+				"executor_metadata",
+				"review_proof",
+				"trace_audit",
+				"handoff"
+			],
+			"registration_profile": "C2",
+			"handoff": {
+				"session_trace_relative": "sessions/**/*.jsonl",
+				"state_db_glob": "state_*.sqlite",
+				"notes": "Instances C1 and C2 are temporarily disabled due to lapsed subscription; local state and session logs remain readable for efficiency audits."
+			},
+			"subagents": {
+				"selection": "parent",
+				"fallback": "inherit",
+				"record_decision": true
+			},
+			"roles": {
+				"AA": {
+					"selection": "parent",
+					"agent": "upwork-aa"
+				},
+				"AF": {
+					"selection": "parent",
+					"agent": "upwork-af"
+				},
+				"ARCH": {
+					"selection": "parent",
+					"agent": "arch-auditor"
+				}
+			},
+			"delegation": {
+				"tool": "collaboration.spawn_agent",
+				"complex_agent": "upwork-aa",
+				"simple_agent": "upwork-af"
+			},
+			"instances": {
+				"C1": {
+					"enabled": false,
+					"label": "Codex C1",
+					"disabled_reason": "OpenAI subscription temporarily lapsed",
+					"home": "${USER_HOME}/.codex"
+				},
+				"C2": {
+					"enabled": false,
+					"default_registration": true,
+					"label": "Codex C2 (Registration)",
+					"disabled_reason": "OpenAI subscription temporarily lapsed",
+					"home": "${APPDATA}/Codex-Profile2"
+				}
+			},
+			"node": "${NODE_EXE}",
+			"ui_manage": "${CHATGPT_ADDONS_CODE}/UI/manage.mjs",
+			"browser": {
+				"cdp_port": 9222,
+				"owned_window_bounds": null,
+				"primary_session_id": "chrome-default",
+				"headless_shell": "${CHROME_HEADLESS_SHELL}"
+			}
+		},
+		"opencode": {
+			"enabled": true,
+			"label": "OpenCode Desktop (O)",
+			"surface": "opencode-ui",
+			"adapter": "opencode",
+			"capabilities": [
+				"native_profiles",
+				"roles",
+				"executor_metadata",
+				"review_proof",
+				"trace_audit",
+				"handoff"
+			],
+			"handoff": {
+				"session_db_relative": "opencode.db",
+				"service_registration_relative": ".local/state/opencode/service.json",
+				"notes": "Instances A0.O and A6.O run isolated OpenCode Desktop profiles using Google AI Ultra plan Gemini models (google-ai-plan); each instance has isolated config_dir, data_dir, state_dir, user_data_dir, and opencode.db derived via paths.json platform_layouts.opencode."
+			},
+			"instances_source": "addons_profiles_json",
+			"addons_profiles_json": "${OPENCODE_ADDONS_CODE}/Multi-Account/profiles.json",
+			"addons": {
+				"code_dir": "${OPENCODE_ADDONS_CODE}"
+			},
+			"subagents": {
+				"selection": "parent",
+				"fallback": "inherit",
+				"record_decision": true
+			},
+			"roles": {
+				"AA": {
+					"selection": "parent",
+					"agent": "upwork-aa"
+				},
+				"AF": {
+					"selection": "parent",
+					"agent": "af-worker"
+				},
+				"ARCH": {
+					"selection": "parent",
+					"agent": "arch-auditor"
+				}
+			},
+			"delegation": {
+				"tool": "subagent",
+				"complex_agent": "upwork-aa",
+				"simple_agent": "af-worker"
+			},
+			"browser": {
+				"cdp_port": 9222,
+				"owned_window_bounds": null,
+				"primary_session_id": "chrome-default",
+				"headless_shell": "${CHROME_HEADLESS_SHELL}"
+			}
+		}
+	},
+	"text": {
+		"browser": {
+			"node": "${NODE_EXE}",
+			"primary_session_id": "chrome-default",
+			"headless_shell": {
+				"executable": "${CHROME_HEADLESS_SHELL}",
+				"fallback_glob": "${CHROME_HEADLESS_GLOB}",
+				"user_agent_suffix": "(Dmitrii Fediuk)"
+			},
+			"user_agent_extension": {
+				"extension_path": "${CHROME_EXT_DF_DIR}"
+			},
+			"sessions": {
+				"chrome-default": {
+					"surface": "browser",
+					"devtools_active_port": "${CHROME_PROFILE_DIR}/DevToolsActivePort",
+					"fallback_endpoint": "http://127.0.0.1:9222",
+					"profile": {
+						"path": "${CHROME_PROFILE_DIR}",
+						"argument": "--user-data-dir",
+						"profile_directory": "Default",
+						"extension_id": "ijadacmfoiadhndncikfnnpcmhkfdbhf",
+						"extension_path": "${CHROME_EXT_HARNESS_DIR}",
+						"sentinel_origin": "https://harness-profile.invalid",
+						"sentinel_cookie_name": "__harness_primary_profile"
+					},
+					"target_url_patterns": [
+						"https://*",
+						"http://*"
+					],
+					"allowed_operations": [
+						"read",
+						"screenshot",
+						"create",
+						"navigate",
+						"write",
+						"close"
+					]
+				}
+			}
+		}
+	},
+	"client_text": {
+		"bash": "${CYGWIN_BASH}"
+	}
 }

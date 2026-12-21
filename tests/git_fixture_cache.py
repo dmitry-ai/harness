@@ -63,8 +63,6 @@ def _template_root() -> Path:
 		atexit.register(_cleanup_templates)
 	return Path(_CACHE_DIRS[0].name).resolve()
 # @used-by :func:`_build_committed_pair_template()`
-# @used-by :func:`test_issue_first_completion._init_github_project()`
-# @used-by :func:`test_tdd_completion._build_template_project()`
 # @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_clone_template_bare_repo_caches_init_and_supports_push()`
 # @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_code_and_issue_lifecycle_gate_blocks_uncommitted_unpushed_and_open_issue_in_prepare()`
 # @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_git_blob_size_gates_cygwin_paths_and_stale_credential_locks()`
@@ -104,6 +102,11 @@ def _build_committed_pair_template(key: str, files: Mapping[str, str | bytes], c
 	return entry
 # 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
 # @used-by :func:`test_batch_worktree_lander._init_batch_repo()`
+# @used-by :func:`test_issue_first_completion._init_github_project()`
+# @used-by :func:`test_mixed_commit_audit._init_bulk_repo()`
+# @used-by :func:`test_runtime_snapshot._seed_harness_git_repo()`
+# @used-by :func:`test_snapshot_latency_and_delegation_policy._seed_canary_repo()`
+# @used-by :func:`test_tdd_completion._build_template_project()`
 # @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_clone_template_committed_pair_caches_commit_and_push_and_isolates()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_similar_projects_parity_gate_stop_hook_pre_invocation_and_exemption()`
 def clone_template_committed_pair(work_dest: Path, bare_dest: Path, *, key: str, files: Mapping[str, str | bytes], commit_message: str='init', initial_branch: str='main', remote_url: str | None=None, use_instead_of: bool=False) -> tuple[Path, Path]:
@@ -126,9 +129,6 @@ def clone_template_committed_pair(work_dest: Path, bare_dest: Path, *, key: str,
 	return (work_t, bare_t)
 # @used-by :func:`_build_committed_pair_template()`
 # @used-by :func:`test_commit_message_policy_spec._init_repo()`
-# @used-by :func:`test_issue_first_completion._init_github_project()`
-# @used-by :func:`test_runtime_snapshot._seed_harness_git_repo()`
-# @used-by :func:`test_tdd_completion._build_template_project()`
 # @used-by :func:`test_tdd_git_gate._init_repo()`
 # @used-by :func:`test_wt1_2_runner_priority_and_preflight_cov._seed_multi_test_repo()`
 # @used-by :meth:`problem_report_fixtures.ProblemReportFixtureBuilder.__seed_git_repo()`
@@ -162,13 +162,16 @@ def clone_template_git_repo(dest: Path, *, initial_branch: str='main', remote_ur
 	if None is not remote_url:
 		_append_origin_remote(target / '.git/config', remote_url, push_url, instead_of=instead_of)
 	return target
+# @used-by :func:`test_finalized_project_contract._run_harness()`
 # @used-by :func:`test_project_rename._run_harness()`
 # @used-by :func:`test_upwork_init_e2e._run_cli()`
 # @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_04_problem_metadata_cli_conversation_flag_and_launcher_title_filter()`
 # @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
 # @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_run_harness_inprocess_executes_cli_isolates_env_cwd_and_clears_caches()`
 # @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_run_harness_inprocess_restores_env_and_cwd_on_system_exit_and_exception()`
+# @used-by :meth:`test_issue_first_completion.IssueFirstTurnCompletionAndGitTests.test_cli_issue_first_check_read_only_and_legacy_delivered_immutability()`
 # @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_standalone_four_track_accepts_nested_and_rejects_flat_h1_and_allows_user_requested_open_issue()`
+# @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.test_cli_ratchet_ok_and_tdd_check_commands()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_answer_check_detects_link5_doc4_verify1_and_exec5_without_disk_side_effects()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_antigravity_journal_conversation_auto_titling_and_comma_append()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_pre_invocation_hook_idempotent_turn_begin_child_skip_terminate_and_dry_run()`

@@ -640,12 +640,13 @@ class NativeReviewTests(ProjectCase):
 		home, backend, parent, child = self.native_fixture(package)
 		parent_log = backend / 'brain' / parent / '.system_generated/logs/transcript_full.jsonl'
 		original = parent_log.read_text(encoding='utf-8')
+		# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
 		parent_log.write_text(original.replace('"Model": "inherit"', '"Model": "pro"'), encoding='utf-8')
-		proof_pro = native_review_proof(self.project, parent, child, backend=backend, write=False)
-		self.assertEqual(proof_pro['model_selection'], {'selection': 'explicit-parent-invocation', 'requested_model': 'pro', 'tier': 'pro'})
+		with self.assertRaises(ValueError):
+			native_review_proof(self.project, parent, child, backend=backend, write=False)
 		parent_log.write_text(original.replace('"Model": "inherit"', '"Model": "flash"'), encoding='utf-8')
-		proof_flash = native_review_proof(self.project, parent, child, backend=backend, write=False)
-		self.assertEqual(proof_flash['model_selection'], {'selection': 'explicit-parent-invocation', 'requested_model': 'flash', 'tier': 'flash'})
+		with self.assertRaises(ValueError):
+			native_review_proof(self.project, parent, child, backend=backend, write=False)
 		parent_log.write_text(original.replace(', "Model": "inherit"', ''), encoding='utf-8')
 		proof_default = native_review_proof(self.project, parent, child, backend=backend, write=False)
 		self.assertEqual(proof_default['model_selection'], {'selection': 'inherit', 'requested_model': 'inherit'})

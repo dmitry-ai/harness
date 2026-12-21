@@ -20,6 +20,7 @@ class ShellSegmenter:
 	# @used-by :func:`Df.Core.lib.text.explode.df_explode_url()`
 	# @used-by :func:`Df.Core.lib.text.parse.df_parse_colon()`
 	# @used-by :func:`Df.Harness.lib.ag_inputs._extract_event_direct_uuids()`
+	# @used-by :func:`Df.Harness.lib.ag_wire._parse_orchestrator_config()`
 	# @used-by :func:`Df.Harness.lib.env_isolation_ops._find_test_method()`
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_norm_quote_text()`
 	# @used-by :func:`Df.Harness.lib.grounding.dfh_quote_segments_present()`
@@ -253,5 +254,6 @@ class ShellSegmenter:
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
 	# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_used_leaf_does_not_make_unused_sibling_a_premise()`
 	# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_begin_result_and_pre_invocation_emit_conversation_id_and_runnable_command()`
+	# @used-by :mod:`Df.Harness.lib.ag_wire`
 	def split(self) -> list[str]:
 		return ShellLexer(self.__cmd).split_segments()

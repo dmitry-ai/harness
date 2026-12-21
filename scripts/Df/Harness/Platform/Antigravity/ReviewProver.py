@@ -19,6 +19,7 @@ class ReviewProver:
 	# 2026-12-14 "Propagate storage_root across platform review provers and verifiers": https://github.com/dmitry-ai/harness/issues/717
 	# @used-by :func:`agent_tools.platforms.antigravity.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
+	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_07_review_prover_orchestrator_inherit_dotted_gemini_versions_and_rogue_step_without_executor_meta()`
 	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_01_antigravity_primary_and_child_subagent_split_session_and_storage_root()`
 	def __init__(self, root, parent_id: str, reviewer_id: str, *, backend=None, instance=None, write: bool=True, wait_timeout: float=0.0, role: str='AA', storage_root=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = Path(root).resolve()
@@ -32,16 +33,17 @@ class ReviewProver:
 		self.__role = role
 		self.__ops = _ops or {}
 	# 2026-12-05 "Allow child subagent parent binding in Antigravity ReviewProver": https://github.com/dmitry-ai/harness/issues/549
+	# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
 	# @used-by :meth:`ReviewProver.run()`
 	def __build_extra_fields(self, backend: Path, paths: dict, parent_inputs: list, invocation: int, requested_model: str, resolved_inst) -> dict[str, Any]:
 		ParentBindingSpecification(self.__root, self.__parent_id, backend=backend, paths=paths, instance=resolved_inst, role=self.__role, settings_fn=self.__ops.get('settings')).verify_parent_binding(parent_inputs, until=invocation)
 		parent_models = dfh_query_step_model_ids(backend, self.__parent_id, step=invocation, paths=paths)
 		child_models = dfh_query_step_model_ids(backend, self.__reviewer_id, paths=paths)
-		if 'inherit' == requested_model.lower() and parent_models and child_models and (not child_models.issubset(parent_models)):
-			raise ValueError(f'Observed reviewer model differs from the inherited {self.__role} model')
 		executor_metadata = ExecutorMetadataReader(self.__root, self.__reviewer_id, role=self.__role, parent_id=self.__parent_id, backend=backend, instance=resolved_inst, _ops=self.__ops).run()
 		if 'mismatch' == executor_metadata['verification']['status']:
 			raise ValueError('Native reviewer generation/configuration differs from requested parent model/effort selection')
+		if 'inherit' == requested_model.lower() and (not executor_metadata['requested'].get('dual_model')) and parent_models and child_models and (not child_models.issubset(parent_models)):
+			raise ValueError(f'Observed reviewer model differs from the inherited {self.__role} model')
 		model_selection = {'selection': executor_metadata['requested']['selection'], 'requested_model': requested_model}
 		if executor_metadata['requested'].get('tier'):
 			model_selection['tier'] = executor_metadata['requested']['tier']
@@ -66,6 +68,7 @@ class ReviewProver:
 			raise ValueError(f'Native trace does not establish an independent {expected_agent}/{self.__role} child of this parent')
 	# @used-by :func:`agent_tools.platforms.antigravity.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
+	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_07_review_prover_orchestrator_inherit_dotted_gemini_versions_and_rogue_step_without_executor_meta()`
 	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_01_antigravity_primary_and_child_subagent_split_session_and_storage_root()`
 	def run(self) -> dict[str, Any]:
 		load_cfg = self.__ops.get('settings') or (lambda: SettingsLoader().run())
