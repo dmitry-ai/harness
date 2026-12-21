@@ -1,5 +1,7 @@
 # 2026-11-28 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
+from Df.Harness.Grounding.CommandHygieneAuditSpecification import CommandHygieneAuditSpecification
 from Df.Harness.Grounding.HeadingNode import HeadingNode
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
@@ -30,6 +32,16 @@ class MixedTurnProblemSchema:
 	def __init__(self, roots: list[HeadingNode], *, allow_triage_only: bool=False) -> None:
 		self.__roots = roots
 		self.__allow_triage_only = bool(allow_triage_only)
+	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
+	# @used-by :meth:`MixedTurnProblemSchema.extract()`
+	def __append_top_companions(self, blocks: list[dict], errs: list[str]) -> None:
+		for node in self.__roots:
+			if 1 == node.level and None is not CommandHygieneAuditSpecification.classify_companion_track(node.title):
+				comp = CommandHygieneAuditSpecification.extract_companion_block(node, is_mixed=True)
+				if None is not comp:
+					blocks.append(comp)
+				else:
+					errs.append(f'DOC-5 / df-analysis: Companion section "# {node.title}" must use one-line verified_clean closure when clean or full problem subsections under "# \U0001d678\U0001d678. Новые проблемы"')
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`MixedTurnProblemSchema.__collect_problem_slots()`
 	# @used-by :meth:`MixedTurnProblemSchema.__index_problem_node()`
@@ -64,19 +76,25 @@ class MixedTurnProblemSchema:
 		return (slots, desc_node)
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
 	# @used-by :meth:`MixedTurnProblemSchema.__index_problem_node()`
 	# @used-by :meth:`MixedTurnProblemSchema.extract()`
 	def __extract_problem(self, idx: int, pnode: HeadingNode, errs: list[str], method_bodies: list[str], *, check_fatigue: bool=True) -> dict:
-		slots, desc_node = self.__collect_problem_slots(idx, pnode, errs)
-		req_slots, is_triage = self.__required_slots(idx, pnode, slots, errs, check_fatigue=check_fatigue)
-		for req in req_slots:
-			if req not in slots:
-				errs.append(f'[Problem #{idx}] DOC-5 / df-analysis: Mixed-turn problem "{pnode.title}" is missing required subsection ### {idx}.{req}. {_SLOT_LABELS[req]}')
-		self.__check_narrative_slots(idx, slots, errs)
-		if 5 in slots:
-			method_bodies.append(slots[5][1])
-		sections = {dst: slots[src] for src, dst in ((1, 0), (2, 1), (3, 2), (5, 4)) if src in slots}
-		return {'index': idx, 'header': pnode.title, 'sections': sections, 'slots': slots, 'desc_node': desc_node, 'is_mixed': True, 'is_triage_only': is_triage}
+		comp = CommandHygieneAuditSpecification.extract_companion_block(pnode, is_mixed=True, index=idx)
+		if None is not comp:
+			r = comp
+		else:
+			slots, desc_node = self.__collect_problem_slots(idx, pnode, errs)
+			req_slots, is_triage = self.__required_slots(idx, pnode, slots, errs, check_fatigue=check_fatigue)
+			for req in req_slots:
+				if req not in slots:
+					errs.append(f'[Problem #{idx}] DOC-5 / df-analysis: Mixed-turn problem "{pnode.title}" is missing required subsection ### {idx}.{req}. {_SLOT_LABELS[req]}')
+			self.__check_narrative_slots(idx, slots, errs)
+			if 5 in slots:
+				method_bodies.append(slots[5][1])
+			sections = {dst: slots[src] for src, dst in ((1, 0), (2, 1), (3, 2), (5, 4)) if src in slots}
+			r = {'index': idx, 'header': pnode.title, 'sections': sections, 'slots': slots, 'desc_node': desc_node, 'is_mixed': True, 'is_triage_only': is_triage}
+		return r
 	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
 	# @used-by :meth:`MixedTurnProblemSchema.__required_slots()`
 	@staticmethod
@@ -141,7 +159,7 @@ class MixedTurnProblemSchema:
 			part = HeadingNumberingSpecification.classify_part_heading(node.title)
 			if 2 == part:
 				part2_nodes.append(node)
-			elif 1 != part:
+			elif 1 != part and None is CommandHygieneAuditSpecification.classify_companion_track(node.title):
 				errs.append(f'DOC-5 / df-analysis: Extra top-level H1 heading "# {node.title}" is forbidden in mixed-turn reports; keep only "# \U0001d678. Что сделано" and "# \U0001d678\U0001d678. Новые проблемы" at level 1')
 		if 1 < len(part2_nodes):
 			errs.append('DOC-5 / df-analysis: Mixed-turn report must contain only one "# \U0001d678\U0001d678. Новые проблемы" top-level section')
@@ -193,6 +211,8 @@ class MixedTurnProblemSchema:
 				errs.append('DOC-5 / df-analysis: "# \U0001d678\U0001d678. Новые проблемы" must contain at least one level-2 problem block (## 1. ...)')
 			for idx, pnode in enumerate(p_nodes, 1):
 				blocks.append(self.__extract_problem(idx, pnode, errs, method_bodies))
+		# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
+		self.__append_top_companions(blocks, errs)
 		# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 		desc_nodes = [b['desc_node'] for b in blocks if None is not b.get('desc_node')]
 		return {'blocks': blocks, 'desc_nodes': desc_nodes, 'errors': errs, 'method_bodies': method_bodies}

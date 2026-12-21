@@ -1,5 +1,7 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
+from Df.Harness.Grounding.CommandHygieneAuditSpecification import CommandHygieneAuditSpecification
 from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
 from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
 import re
@@ -18,6 +20,7 @@ class ProblemTrackAuditor:
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._extract_doc5_issue_urls()`
 	# @used-by :func:`agent_tools.problem_tracks.companion_track_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_problem_blocks()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_01_standalone_oneline_clean_journal_and_hygiene_tracks_accepted_without_ttl()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_locale_problem_track_scope_deferral_tier0_and_facade()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 	def __init__(self, blocks: list[dict]) -> None:
@@ -27,32 +30,43 @@ class ProblemTrackAuditor:
 	def __block_scope_text(block: dict) -> str:
 		secs = block.get('sections') or {}
 		s0, s1 = (secs.get(0, ('', '')), secs.get(1, ('', '')))
-		return '\n'.join((str(block.get('header') or ''), str(s0[0] or ''), str(s1[0] or ''), str(s1[1] or '')))
+		return '\n'.join((str(block.get('header') or ''), str(s0[0] or ''), str(s1[0] or ''), str(s1[1] or ''), str(block.get('clean_body') or '')))
+	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
 	# @used-by :meth:`ProblemTrackAuditor.audit()`
 	@classmethod
 	def __block_track_matches(cls, block: dict) -> set[str]:
-		scope = cls.__block_scope_text(block)
-		return {name for name, pat in _TRACK_RES.items() if pat.search(scope)}
+		comp = block.get('companion_track') or CommandHygieneAuditSpecification.classify_companion_track(str(block.get('header') or ''))
+		if comp in _TRACK_RES:
+			r = {comp}
+		elif 'command_hygiene' == comp:
+			r = {'command_hygiene'}
+		else:
+			scope = cls.__block_scope_text(block)
+			r = {name for name, pat in _TRACK_RES.items() if pat.search(scope)}
+		return r
 	# @used-by :meth:`ProblemTrackAuditor.audit()`
 	@staticmethod
 	def __has_distinct_assignment(track_indices: dict[str, list[int]]) -> bool:
 		return any((ic != it and ic != ij and it != ij for ic in track_indices['culprit'] for it in track_indices['test_escape'] for ij in track_indices['journal_reporting']))
 	# 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
+	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._extract_doc5_issue_urls()`
 	# @used-by :func:`agent_tools.problem_tracks.companion_track_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_problem_blocks()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_01_standalone_oneline_clean_journal_and_hygiene_tracks_accepted_without_ttl()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_locale_problem_track_scope_deferral_tier0_and_facade()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 	def audit(self) -> list[str]:
-		matches = [self.__block_track_matches(blk) for blk in self.__blocks]
+		core = [blk for blk in self.__blocks if 'command_hygiene' != (blk.get('companion_track') or CommandHygieneAuditSpecification.classify_companion_track(str(blk.get('header') or '')))]
+		matches = [self.__block_track_matches(blk) for blk in core]
 		track_indices = {name: [idx for idx, m in enumerate(matches) if name in m] for name in _COMPANION_ORDER}
 		errs: list[str] = []
-		if 4 > len(self.__blocks):
-			errs.append(f'DOC-5 / df-analysis: Complex problem analysis must include at least 4 separate ## 0..## 4 analyses (Primary Problem + separate Culprit/Provenance, Test & Verification Escape, and Journal & Reporting Integrity analyses; found {len(self.__blocks)})')
+		if 4 > len(core):
+			errs.append(f'DOC-5 / df-analysis: Complex problem analysis must include at least 4 separate ## 0..## 4 analyses (Primary Problem + separate Culprit/Provenance, Test & Verification Escape, and Journal & Reporting Integrity analyses; found {len(core)})')
 		for name in _COMPANION_ORDER:
 			if not track_indices[name]:
 				errs.append(f'DOC-5 / df-analysis: Missing separate ## 0..## 4 companion analysis for {_TRACK_LABELS[name]}')
-		if 4 <= len(self.__blocks) and all(track_indices.values()) and (not self.__has_distinct_assignment(track_indices)):
+		if 4 <= len(core) and all(track_indices.values()) and (not self.__has_distinct_assignment(track_indices)):
 			errs.append('DOC-5 / df-analysis: Culprit/Provenance, Test & Verification Escape, and Journal & Reporting Integrity must each occupy a distinct ## 0..## 4 analysis separate from the Primary Problem and from each other')
 		return errs
 	# @used-by :func:`agent_tools.problem_tracks.extract_problem_blocks()`

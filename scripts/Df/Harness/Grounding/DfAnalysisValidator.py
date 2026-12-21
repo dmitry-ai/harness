@@ -4,6 +4,8 @@ from typing import Any
 # 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
 from Df.Harness.Grounding.CandidateAdmissibilitySpecification import CandidateAdmissibilitySpecification
 from Df.Harness.Grounding.CandidateItemParser import CandidateItemParser
+# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
+from Df.Harness.Grounding.CommandHygieneAuditSpecification import CommandHygieneAuditSpecification
 from Df.Harness.Grounding.Doc5ContextDetector import Doc5ContextDetector
 from Df.Harness.Grounding.EpistemicRegimeSpecification import EpistemicRegimeSpecification
 # 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
@@ -33,6 +35,11 @@ class DfAnalysisValidator:
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.evaluate()`
 	# @used-by :meth:`DfAnalysisValidator.analysis_gate_issues()`
 	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_06_f1_to_f5_leading_trailing_h1_standalone_cont_schema_doc5_and_same_conv_orphans()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_01_standalone_oneline_clean_journal_and_hygiene_tracks_accepted_without_ttl()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_02_cli_failures_reject_oneline_clean_and_require_three_point_analysis()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_03_red_first_tdd_exempt_while_invocation_error_and_file3_enforce()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_04_mixed_turn_companion_blocks_and_extra_h1_guard()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_06_r1_consumer_roundtrip_evaluator_blocked_report_resolver_replay_and_fenced_json_hygiene()`
 	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_02_df_analysis_and_problem_spec_reject_null_issue_with_github_source_project_path()`
 	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
@@ -135,11 +142,14 @@ class DfAnalysisValidator:
 		reg_errs, regs = EpistemicRegimeSpecification.evaluate_methods(mets, directives=directives, issue=issue_val, allow_clean=allow_clean, hyp_clean=hyp_clean, has_active_hyps=has_active_hyps, section_body=sol_body, requests=self.__requests, turn_context=tc, context=context)
 		self.__record_telemetry(tel, mets=mets, met_regimes=regs, adm_count=len(aux_errs) + len(adm_errs))
 		return [*aux_errs, *adm_errs, *reg_errs]
+	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
 	# @used-by :meth:`DfAnalysisValidator.__dispatch_mode()`
 	def __check_mixed_blocks(self, blocks: list[dict], tel: dict[str, Any]) -> list[str]:
 		errs: list[str] = []
 		issue_entries: list[dict] = []
 		for idx, blk in enumerate(blocks, 1):
+			if CommandHygieneAuditSpecification.is_companion_shorthand(blk):
+				continue
 			prefix = f'[Problem #{idx}] '
 			sec_errs, meta_obj = self.__check_problem_sections(blk['sections'], tel, is_mixed=True)
 			errs.extend((f'{prefix}{err}' for err in sec_errs))
@@ -149,13 +159,17 @@ class DfAnalysisValidator:
 				# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
 				issue_entries.append({'additional_issues': meta_obj.get('Additional Issues'), 'issue': meta_obj['Issue'], 'mode': meta_obj.get('Mode'), 'prefix': prefix, 'source_project': meta_obj.get('Source Project')})
 		errs.extend(self.__check_issue_entries(issue_entries, 'mixed_problem'))
+		errs.extend(CommandHygieneAuditSpecification.audit_blocks(blocks, self.__turn_context, mode='mixed_problem'))
 		return errs
+	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
 	# @used-by :meth:`DfAnalysisValidator.__dispatch_mode()`
 	def __check_problem_blocks(self, blocks: list[dict], tel: dict[str, Any]) -> list[str]:
 		errs: list[str] = []
 		issue_entries: list[dict] = []
 		multi = 1 < len(blocks)
 		for idx, blk in enumerate(blocks, 1):
+			if CommandHygieneAuditSpecification.is_companion_shorthand(blk):
+				continue
 			prefix = f'[Analysis #{idx}] ' if multi else ''
 			sec_errs, meta_obj = self.__check_problem_sections(blk['sections'], tel, is_mixed=False)
 			errs.extend((f'{prefix}{err}' for err in sec_errs))
@@ -166,6 +180,7 @@ class DfAnalysisValidator:
 				issue_entries.append({'additional_issues': meta_obj.get('Additional Issues'), 'issue': meta_obj['Issue'], 'mode': meta_obj.get('Mode'), 'prefix': prefix, 'source_project': meta_obj.get('Source Project')})
 		errs.extend(ProblemTrackAuditor(blocks).audit())
 		errs.extend(self.__check_issue_entries(issue_entries, 'problem'))
+		errs.extend(CommandHygieneAuditSpecification.audit_blocks(blocks, self.__turn_context, mode='problem'))
 		return errs
 	# @used-by :meth:`DfAnalysisValidator.__check_problem_sections()`
 	@classmethod
@@ -212,9 +227,10 @@ class DfAnalysisValidator:
 			method_bodies = st_res['method_bodies']
 			errs = [*st_res['errors'], *self.__check_problem_blocks(blocks, tel)]
 		elif 'general' == eff_mode:
-			errs = self.__validate_general(body, self.__requests_invoke_df_analysis(self.__requests) or 'general' == self.__mode, tel)
+			errs = [*self.__validate_general(body, self.__requests_invoke_df_analysis(self.__requests) or 'general' == self.__mode, tel), *CommandHygieneAuditSpecification.audit_blocks(blocks, self.__turn_context, mode='general')]
 		else:
-			errs = []
+			# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
+			errs = CommandHygieneAuditSpecification.audit_blocks(blocks, self.__turn_context, mode='none')
 		return (errs, blocks, method_bodies)
 	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
 	# @used-by :meth:`DfAnalysisValidator.__check_problem_sections()`
@@ -300,6 +316,11 @@ class DfAnalysisValidator:
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__run_contrast_checks()`
 	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_06_f1_to_f5_leading_trailing_h1_standalone_cont_schema_doc5_and_same_conv_orphans()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_01_standalone_oneline_clean_journal_and_hygiene_tracks_accepted_without_ttl()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_02_cli_failures_reject_oneline_clean_and_require_three_point_analysis()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_03_red_first_tdd_exempt_while_invocation_error_and_file3_enforce()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_04_mixed_turn_companion_blocks_and_extra_h1_guard()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_06_r1_consumer_roundtrip_evaluator_blocked_report_resolver_replay_and_fenced_json_hygiene()`
 	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_02_df_analysis_and_problem_spec_reject_null_issue_with_github_source_project_path()`
 	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`

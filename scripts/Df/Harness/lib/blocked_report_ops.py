@@ -85,19 +85,23 @@ def _continuation_blocker_issue(cont_path: Path, *, pp: Any=None, workflow_exist
 	eff_pp = pp if None is not pp else SimpleNamespace(continuation_md=cont_path, root=cont_path.parents[2] if 3 <= len(cont_path.parents) else cont_path.parent, workflow_json=None)
 	return BlockedReportPolicySpecification(eff_pp).continuation_issue(workflow_exists=workflow_exists)
 # 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
+# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
 # @used-by :func:`_code_workspace_blocked_issue()`
+# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_06_r1_consumer_roundtrip_evaluator_blocked_report_resolver_replay_and_fenced_json_hygiene()`
 # @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
 def _extract_doc5_issue_urls(response: str) -> list[str] | None:
+	from Df.Harness.Grounding.CommandHygieneAuditSpecification import CommandHygieneAuditSpecification
 	from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
 	from Df.Harness.Grounding.ProblemTrackAuditor import ProblemTrackAuditor
 	from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
 	ext = StandaloneProblemSchema(HeadingTreeParser(response or '').parse()).extract()
 	blocks = ext['blocks']
-	if ext['errors'] or 4 > len(blocks) or any(({0, 1, 2, 3, 4} - set(b['sections']) for b in blocks)) or ProblemTrackAuditor(blocks).audit():
+	full_blocks = [b for b in blocks if not CommandHygieneAuditSpecification.is_companion_shorthand(b)]
+	if ext['errors'] or 4 > len(blocks) or any(({0, 1, 2, 3, 4} - set(b['sections']) for b in full_blocks)) or ProblemTrackAuditor(blocks).audit():
 		r: list[str] | None = None
 	else:
 		# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
-		r = [u for b in blocks for u in _section_issue_urls(b['sections'][0][1])]
+		r = [u for b in full_blocks for u in _section_issue_urls(b['sections'][0][1])]
 	return r
 # @used-by :func:`dfh_evaluate_runner_code_hygiene()`
 def _fail_hygiene_gates(runner: Any, if_chk: dict, lc_chk: dict, tdd_chk: dict) -> None:

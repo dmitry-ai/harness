@@ -208,6 +208,7 @@ class Doc5RequirementChecker:
 						active_cid = str((tstate.get('conversation_id') if isinstance(tstate, dict) else '') or (native.get('conversation_id') if isinstance(native, dict) else '') or '').strip()
 						r = self.__has_post_failure_parent_issue(turn, fail_step, dfh_workspace_repo_slugs(raw_rt), root=rt_p, turn_state=tstate, active_cid=active_cid)
 		return r
+	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__is_real_cmd_failure()`
 	# @used-by :meth:`Doc5RequirementChecker.__inspect_call_failure()`
 	# @used-by :mod:`Df.Harness.Grounding.Doc5RequirementChecker`
 	@classmethod

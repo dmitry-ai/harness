@@ -24,6 +24,7 @@ class ProblemBlockTargetResolver:
 	__ABS_PATH_PREFIX_RE = re.compile(r'^(?:[A-Za-z]:[/\\]|/)')
 	__EXACT_SLUG_RE = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_diagnostic_audit_filing()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_06_r1_consumer_roundtrip_evaluator_blocked_report_resolver_replay_and_fenced_json_hygiene()`
 	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
 	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_08_code_r1_f1_to_f4_bold_cyrillic_url_norm_unverified_pair_and_acyclic_lib()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_isolates_shared_leaf_names_and_non_meta_json()`
@@ -113,13 +114,14 @@ class ProblemBlockTargetResolver:
 			else:
 				buf.append(line)
 		return out
+	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
 	# @used-by :meth:`ProblemBlockTargetResolver.__extract_blocks()`
 	@staticmethod
 	def __extract_mixed_blocks(roots: list[HeadingNode]) -> list[tuple[dict[str, Any], tuple[HeadingNode, ...]]]:
 		nm = MixedTurnProblemSchema(roots).extract_node_map()
 		p2 = next((n for n in roots if 1 == n.level and 2 == HeadingNumberingSpecification.classify_part_heading(n.title)), None)
 		children = p2.children if None is not p2 else ()
-		return [(blk, (ch,)) for ch in children if 2 == ch.level and None is not (blk := nm['block_by_node'].get(id(ch)))]
+		return [(blk, (ch,)) for ch in children if 2 == ch.level and None is not (blk := nm['block_by_node'].get(id(ch))) and 0 in (blk.get('sections') or {})]
 	# @used-by :meth:`ProblemBlockTargetResolver.__extract_blocks()`
 	@staticmethod
 	def __extract_standalone_blocks(roots: list[HeadingNode]) -> list[tuple[dict[str, Any], tuple[HeadingNode, ...]]]:
@@ -269,6 +271,7 @@ class ProblemBlockTargetResolver:
 	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
 	# @used-by :meth:`ProblemBlockTargetResolver.audit_target_repos()`
 	# @used-by :meth:`ProblemBlockTargetResolver.matches_structured_metadata()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_06_r1_consumer_roundtrip_evaluator_blocked_report_resolver_replay_and_fenced_json_hygiene()`
 	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
 	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_08_code_r1_f1_to_f4_bold_cyrillic_url_norm_unverified_pair_and_acyclic_lib()`
 	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_01_case_a_single_repo_external_and_host_os_doc5_blocks()`

@@ -642,6 +642,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_code_outline_and_evidence_excerpt`
 	# @used-by :mod:`test_code_size_gate`
 	# @used-by :mod:`test_code_style_gate`
+	# @used-by :mod:`test_command_hygiene_and_oneline_clean_tracks`
 	# @used-by :mod:`test_command_ir`
 	# @used-by :mod:`test_command_regex_ban`
 	# @used-by :mod:`test_comment_exemption_and_denied_writes`

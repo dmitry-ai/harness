@@ -246,6 +246,7 @@ def begin(root, conversation=None, *, platform=None, backend=None, watch=False, 
 # @used-by :meth:`test_blocked_report_m2.BlockedReportM2Tests.test_blocked_report_rejects_analytical_hm_claims_and_five_stage_content()`
 # @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_01_workflow_blocked_report_rejects_plain_non_doc5_response_like_step5()`
 # @used-by :meth:`test_cli_command_grounding.CliCommandGroundingTests.test_answer_check_blocks_unverified_and_allows_shadow_replay_or_disclaimer()`
+# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_05_answer_check_e2e_enforces_command_hygiene_without_ttl()`
 # @used-by :meth:`test_df_analysis.DfAnalysisGatesTests.test_markdown_table_blocked_across_doc4_hook_linter_and_grounding()`
 # @used-by :meth:`test_df_analysis_companion_tracks.DfAnalysisCompanionTracksTests.test_four_separate_problem_analyses_validated_independently_ru_and_en()`
 # @used-by :meth:`test_doc5_context_trigger.Doc5ContextTriggerTests.test_active_turn_cli_failure_plus_new_parent_issue_forces_doc5_four_tracks()`

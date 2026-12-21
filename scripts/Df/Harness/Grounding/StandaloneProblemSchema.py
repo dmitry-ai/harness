@@ -1,5 +1,7 @@
 # 2026-11-28 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
+from Df.Harness.Grounding.CommandHygieneAuditSpecification import CommandHygieneAuditSpecification
 from Df.Harness.Grounding.HeadingNode import HeadingNode
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
@@ -23,6 +25,7 @@ class StandaloneProblemSchema:
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
 	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__extract_standalone_blocks()`
 	# @used-by :meth:`StandaloneProblemSchema.has_any_problem_block()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_01_standalone_oneline_clean_journal_and_hygiene_tracks_accepted_without_ttl()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	def __init__(self, roots: list[HeadingNode]) -> None:
 		self.__roots = roots
@@ -83,22 +86,28 @@ class StandaloneProblemSchema:
 				r = (nums[1], ctok['rest'])
 		return r
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
 	# @used-by :meth:`StandaloneProblemSchema.extract()`
 	# @used-by :meth:`StandaloneProblemSchema.extract_node_map()`
 	@classmethod
 	def __process_h1(cls, node: HeadingNode, blocks: list[dict], errs: list[str], method_bodies: list[str], state: dict, node_map: dict | None=None) -> None:
-		nested = cls.__extract_nested_block(node, node_map=node_map)
-		if None is not nested:
-			blocks.append(nested)
-			if 4 in nested['sections']:
-				method_bodies.append(nested['sections'][4][1])
+		comp = CommandHygieneAuditSpecification.extract_companion_block(node)
+		if None is not comp:
+			blocks.append(comp)
 			state['pending'] = ''
 		else:
-			m_num = _NUM_SEC_RE.match(node.title)
-			if None is not m_num:
-				cls.__add_flat_section(blocks, errs, method_bodies, m_num, node, state, node_map=node_map)
+			nested = cls.__extract_nested_block(node, node_map=node_map)
+			if None is not nested:
+				blocks.append(nested)
+				if 4 in nested['sections']:
+					method_bodies.append(nested['sections'][4][1])
+				state['pending'] = ''
 			else:
-				state['pending'] = node.title
+				m_num = _NUM_SEC_RE.match(node.title)
+				if None is not m_num:
+					cls.__add_flat_section(blocks, errs, method_bodies, m_num, node, state, node_map=node_map)
+				else:
+					state['pending'] = node.title
 	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
 	# @used-by :meth:`StandaloneProblemSchema.__add_flat_section()`
 	# @used-by :meth:`StandaloneProblemSchema.__extract_nested_block()`
@@ -121,6 +130,7 @@ class StandaloneProblemSchema:
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemTrackAuditor.ProblemTrackAuditor.extract_blocks()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_01_standalone_oneline_clean_journal_and_hygiene_tracks_accepted_without_ttl()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	def extract(self) -> dict:
 		blocks: list[dict] = []

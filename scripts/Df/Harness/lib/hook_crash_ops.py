@@ -114,6 +114,7 @@ def dfh_has_recorded_hook_issue(root: Path, turn: dict[str, Any], value: dict[st
 # @used-by :func:`Df.Harness.lib.hook_verif_ops.dfh_detect_shadow_replay_runs()`
 # @used-by :func:`dfh_detect_hook_crashes()`
 # @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__collect_passing_commands()`
+# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__collect_trace_failures()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__earliest_cli_failure_step()`
 # @used-by :mod:`agent_tools.hook_crash_audit`
 def dfh_load_turn_rows(native: dict[str, Any] | None, turn: dict[str, Any] | None) -> list[dict[str, Any]]:

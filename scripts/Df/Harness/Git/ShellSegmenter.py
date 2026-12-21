@@ -240,6 +240,7 @@ class ShellSegmenter:
 	# @used-by :meth:`test_blocked_report_local_defect.BlockedReportLocalDefectTests.test_05_exec_1_rule_states_the_invariant()`
 	# @used-by :meth:`test_cleanup_integration.CleanupIntegrationTests._init_and_register()`
 	# @used-by :meth:`test_code_outline_and_evidence_excerpt.CodeOutlineAndEvidenceExcerptTests.test_03_evidence_excerpt_delegates_url_to_evidence_querier_and_reads_local_bundles()`
+	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_01_standalone_oneline_clean_journal_and_hygiene_tracks_accepted_without_ttl()`
 	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.test_layering_invariants_ast()`
 	# @used-by :meth:`test_df_article.SlopDetectionTests.test_orphan_analysis_paragraph_is_reported()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_headless_shell_and_headless_dom_collector()`

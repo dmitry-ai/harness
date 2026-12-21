@@ -34,6 +34,8 @@ class Doc5ReplayAuditor:
 		'scripts/Df/Harness/Grounding/CandidateItemParser.py',
 		'scripts/Df/Harness/Grounding/CliCommandAuditor.py',
 		'scripts/Df/Harness/Grounding/CliOutputJsonParser.py',
+		# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
+		'scripts/Df/Harness/Grounding/CommandHygieneAuditSpecification.py',
 		'scripts/Df/Harness/Grounding/DfAnalysisValidator.py',
 		'scripts/Df/Harness/Grounding/Doc5ContextDetector.py',
 		'scripts/Df/Harness/Grounding/Doc5ReplayAuditor.py',
