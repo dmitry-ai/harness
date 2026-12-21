@@ -15,6 +15,7 @@ def dfh_attach_land_telemetry(result: dict, plan: dict | None) -> dict:
 		result.update(format_land_diff_telemetry(plan))
 	return result
 # @used-by :func:`agent_tools.worktree_flow._fail_land()`
+# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__fail()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
@@ -40,6 +41,7 @@ def dfh_git_config_file(code_repo: Path) -> Path:
 	dot_git = resolved / '.git'
 	return (RepoGate(resolved).main_repo() / '.git/config') if dot_git.is_file() else (dot_git / 'config')
 # @used-by :func:`agent_tools.worktree_flow._git_exec()`
+# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__init__()`

@@ -1,8 +1,11 @@
 # 2026-11-23 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Sequence
 from pathlib import Path
 from Df.Core.lib.text.trim import df_trim_text_left
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
+# 2026-12-21 "Implement CommentDiff-aware BatchWorktreeLander for parallel DAG worktrees": https://github.com/dmitry-ai/harness/issues/799
+from Df.Harness.Git.BatchWorktreeLander import BatchWorktreeLander
 from Df.Harness.Git.WorktreeCleaner import WorktreeCleaner
 from Df.Harness.Git.WorktreeCreator import WorktreeCreator
 from Df.Harness.Git.WorktreeMerger import WorktreeMerger
@@ -55,6 +58,7 @@ def _fail_land(main_repo: Path, wt_path: Path, branch: str, stage: str, error: s
 # @used-by :func:`worktree_begin()`
 # @used-by :func:`worktree_cleanup()`
 # @used-by :func:`worktree_land()`
+# @used-by :func:`worktree_land_batch()`
 def _git_exec(repo: Path, *args: str) -> subprocess.CompletedProcess:
 	return dfh_git_exec(repo, *args)
 # @used-by unused
@@ -68,6 +72,7 @@ def git_config_file(code_repo: Path) -> Path:
 	return dfh_git_config_file(code_repo)
 # @used-by :func:`prioritized_worktree_candidates()`
 # @used-by :func:`worktree_land()`
+# @used-by :func:`worktree_land_batch()`
 # @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.check()`
 # @used-by :meth:`test_worktree_flow.WorktreeFlowTests.test_origin_repo_slug_and_linked_worktree_detection()`
 def is_linked_worktree(path: Path | str) -> bool:
@@ -87,6 +92,10 @@ def prioritized_worktree_candidates(repo_root: str | Path | None=None, cwd: Path
 def resolve_touched_repo_file(path: Path, is_tracked_fn) -> tuple[Path, str] | None:
 	return WorktreePathResolver(path, is_tracked_fn).resolve()
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_worktree_begin()`
+# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_01_batch_land_resolves_shared_xref_overlap_runs_single_suite_tags_both_tips_and_passes_close_verifier()`
+# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
+# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_03_cli_multi_worktree_dispatch_legacy_namespace_and_dirty_main_multi_branch()`
+# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_04_three_way_replay_preserves_concurrent_main_edits_manual_uses_and_blocks_empty_issue_drop()`
 # @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_antigravity_ps_deleted_worktree_commit_rebase_and_land_green()`
 # @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_child_subagent_blocked_when_parent_issue_closed_or_missing_evidence()`
 # @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_child_subagent_inherits_verified_open_parent_from_turn_state_and_summary_db()`
@@ -138,6 +147,10 @@ def worktree_begin(repo: Path | str, task_id: str, *, base_ref: str='main', work
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_worktree_cleanup()`
 # @used-by :func:`_merge_and_finalize()`
 # @used-by :func:`worktree_land()`
+# @used-by :func:`worktree_land_batch()`
+# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
+# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_03_cli_multi_worktree_dispatch_legacy_namespace_and_dirty_main_multi_branch()`
+# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_04_three_way_replay_preserves_concurrent_main_edits_manual_uses_and_blocks_empty_issue_drop()`
 # @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_antigravity_ps_deleted_worktree_commit_rebase_and_land_green()`
 # @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_child_subagent_blocked_when_parent_issue_closed_or_missing_evidence()`
 # @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_child_subagent_inherits_verified_open_parent_from_turn_state_and_summary_db()`
@@ -205,6 +218,18 @@ def worktree_land(worktree: Path | str, *, target_branch: str='main', run_tests:
 	if None is leases_dir:
 		ensure_worktree_dir_ignored(project_paths(main_repo).data_dir / 'repo-leases')
 	return execute_optimistic_worktree_land(main_repo, wt_path, branch, target_branch=target_branch, run_tests=run_tests, push=push, remove=remove, owner=owner, wait_timeout=wait_timeout, leases_dir=leases_dir, workers=workers, post_merge_fn=post_merge_fn, promote_snapshot=promote_snapshot, snapshot_store=snapshot_store, tag=tag, max_optimistic_retries=max_optimistic_retries, no_tests_reason=no_tests_reason, git_exec_fn=_git_exec, cleanup_fn=worktree_cleanup, health_fn=polyglot_land.run_repo_health_check, polyglot_test_fn=polyglot_land.run_polyglot_land_tests)
+# 2026-12-21 "Implement CommentDiff-aware BatchWorktreeLander for parallel DAG worktrees": https://github.com/dmitry-ai/harness/issues/799
+# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_worktree_land()`
+# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_01_batch_land_resolves_shared_xref_overlap_runs_single_suite_tags_both_tips_and_passes_close_verifier()`
+# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
+# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_04_three_way_replay_preserves_concurrent_main_edits_manual_uses_and_blocks_empty_issue_drop()`
+def worktree_land_batch(worktrees: Sequence[Path | str], *, target_branch: str='main', run_tests: bool=True, push: bool=False, remove: bool=True, owner: str | None=None, wait_timeout: float=600.0, leases_dir: Path | None=None, workers: int | None=None, post_merge_fn=None, promote_snapshot: bool | None=None, snapshot_store: Path | None=None, tag: bool=False, max_optimistic_retries: int=2, no_tests_reason: str | None=None, worktrees_dir: Path | str | None=None) -> dict:
+	if worktrees and None is leases_dir:
+		first = Path(worktrees[0]).resolve()
+		if is_linked_worktree(first):
+			ensure_worktree_dir_ignored(project_paths(GitRepoGate(first).main_repo()).data_dir / 'repo-leases')
+	cfg = {'cleanup_fn': worktree_cleanup, 'git_exec_fn': _git_exec, 'health_fn': polyglot_land.run_repo_health_check, 'leases_dir': leases_dir, 'no_tests_reason': no_tests_reason, 'owner': owner, 'polyglot_test_fn': polyglot_land.run_polyglot_land_tests, 'post_merge_fn': post_merge_fn, 'promote_snapshot': promote_snapshot, 'push': push, 'remove': remove, 'run_tests': run_tests, 'snapshot_store': snapshot_store, 'tag': tag, 'target_branch': target_branch, 'wait_timeout': wait_timeout, 'workers': workers, 'worktrees_dir': worktrees_dir}
+	return BatchWorktreeLander(worktrees, cfg, max_optimistic_retries=max_optimistic_retries).land()
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_worktree_status()`
 # @used-by :meth:`test_worktree_lifecycle.WorktreeLifecycleTests.test_worktree_status_flags_missing_worktree_as_stale()`
 # @used-by :meth:`test_worktree_lifecycle.WorktreeLifecycleTests.test_worktree_status_flags_stale_behind_and_preserves_active_worktrees()`

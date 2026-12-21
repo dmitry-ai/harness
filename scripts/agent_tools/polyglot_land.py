@@ -16,6 +16,7 @@ def resolve_repo_verification_spec(main_repo: Path, wt_path: Path | None=None, *
 	return VerificationSpecResolver(main_repo, wt_path, slug=slug).resolve()
 # @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land()`
+# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 # @used-by :meth:`test_diff_executability_contract.DiffExecutabilityContractTests.test_all_six_gates_delegate_through_diff_executability()`
 # @used-by :meth:`test_polyglot_land.PolyglotLandTests.test_host_state_mutation_fails_closed_while_heartbeat_timestamp_is_ignored()`
 # @used-by :meth:`test_polyglot_land.PolyglotLandTests.test_polyglot_land_and_health_handle_subprocess_timeout_cleanly()`
@@ -25,6 +26,7 @@ def run_polyglot_land_tests(main_repo: Path, wt_path: Path, *, spec: dict[str, A
 # @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_check_close_companion_health()`
 # @used-by :func:`agent_tools.worktree_flow._merge_and_finalize()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land()`
+# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 # @used-by :meth:`test_polyglot_land.PolyglotLandTests.test_polyglot_land_and_health_handle_subprocess_timeout_cleanly()`
 # @used-by :meth:`test_polyglot_land.PolyglotLandTests.test_post_land_health_passes_ready_skips_unavailable_and_blocks_error()`
 # @used-by :mod:`agent_tools.polyglot_land`

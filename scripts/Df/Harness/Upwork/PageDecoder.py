@@ -74,6 +74,7 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__load_rule_entries()`
 	# @used-by :meth:`Df.Harness.Gate.RulesManifest.RulesManifest.inspect_rule()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__collect_cid_turns()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__diff_entries()`
 	# @used-by :meth:`Df.Harness.Git.BlobSizeValidator.BlobSizeValidator.__verify_push()`
 	# @used-by :meth:`Df.Harness.Git.BlobSizeValidator.BlobSizeValidator.__verify_staged()`
 	# @used-by :meth:`Df.Harness.Git.BlobUrlBuilder.BlobUrlBuilder.__validate_blob_fragment()`

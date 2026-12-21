@@ -249,6 +249,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.text_workflow.dfh_text_folder()`
 	# @used-by :func:`Df.Harness.lib.trace_review._arch_target_repo_roots()`
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land()`
+	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__load_base()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__save_partial()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.save()`
@@ -609,6 +610,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_atomic_prepare_and_narrowed_reconcile_m7`
 	# @used-by :mod:`test_authenticated_batch_capture`
 	# @used-by :mod:`test_background_wait_and_tdd_inheritance`
+	# @used-by :mod:`test_batch_worktree_lander`
 	# @used-by :mod:`test_blocked_report_anti_escape_and_scoped_hygiene`
 	# @used-by :mod:`test_blocked_report_code_workspace`
 	# @used-by :mod:`test_blocked_report_hygiene_and_doc5_m2`

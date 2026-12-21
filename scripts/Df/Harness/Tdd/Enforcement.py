@@ -388,6 +388,7 @@ class Enforcement:
 			r.append(f'EXEC-2 TDD-COMMIT-GATE: Staged commit modifies production code ({joined}) without staging any test file. Strict TDD requires writing failing behavioral tests alongside all code changes.')
 		return r
 	# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__inspect_commits()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_02_sibling_violation_and_non_agent_cli_do_not_block_and_receipt_recorded()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_04_merge_base_ignores_newer_main_commits_and_sibling_prefix_does_not_collide()`

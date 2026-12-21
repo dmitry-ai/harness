@@ -159,6 +159,7 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :func:`agent_tools.evidence.source_reference()`
 # @used-by :func:`agent_tools.repo_wait._workspace_code_repos()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land()`
+# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 # @used-by :func:`test_arch_review_cli._init_text_workspace()`
 # @used-by :func:`test_df_harness_s11_wave2a_workflow._seed_project()`
 # @used-by :func:`test_probe_error_claim_and_grounding._seed_grounding_project()`

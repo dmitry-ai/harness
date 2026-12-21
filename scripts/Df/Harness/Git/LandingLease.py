@@ -16,6 +16,8 @@ class LandingLease:
 	# @used-by :func:`agent_tools.landing_lease.acquire_lease()`
 	# @used-by :func:`agent_tools.landing_lease.lease_status()`
 	# @used-by :func:`agent_tools.landing_lease.release_lease()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__fifo_fallback()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
 	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__probe()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__has_active_lease()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__wait_active_leases()`
@@ -107,6 +109,8 @@ class LandingLease:
 			state['queue'] = [q for q in state['queue'] if self.__owner != q.get('owner')]
 			self.__save(state)
 	# @used-by :func:`agent_tools.landing_lease.acquire_lease()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__fifo_fallback()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
@@ -128,6 +132,8 @@ class LandingLease:
 			acquired, pos, state = self.__try_once(time.time(), eff_pid, eff_ttl)
 		return {'valid': acquired, 'acquired': acquired, 'timed_out': timed_out, 'owner': self.__owner, 'repo': self.__main_repo.as_posix(), 'lease_file': self.__path.as_posix(), 'position': pos, 'holder': state.get('holder'), 'queue_length': len(state.get('queue') or [])}
 	# @used-by :func:`agent_tools.landing_lease.release_lease()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__fifo_fallback()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`

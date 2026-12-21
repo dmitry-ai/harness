@@ -13,6 +13,8 @@ class WorktreeCleaner:
 	__IN_MERGED_CLEANUP: ContextVar[bool] = ContextVar('dfh_in_merged_cleanup', default=False)
 	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 	# @used-by :func:`agent_tools.worktree_flow.worktree_cleanup()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__cleanup_originals()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__cleanup_staging()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__cleanup_worktree()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
 	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_05_unmerged_worktree_cleanup_retires_scope_and_replacement_worktree_lands_cleanly()`
@@ -31,6 +33,8 @@ class WorktreeCleaner:
 		return proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else ''
 	# @used-by :func:`agent_tools.worktree_flow.worktree_cleanup()`
 	# @used-by :func:`git_fixture_cache._cleanup_templates()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__cleanup_originals()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__cleanup_staging()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__cleanup_worktree()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessShell.HeadlessShell.close()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
@@ -53,6 +57,8 @@ class WorktreeCleaner:
 			ExecutionReceiptRepository.record('worktree_cleanup', {'branch': branch, 'main_repo': main_repo.as_posix(), 'merged': False, 'ok': True, 'scope_key': scope_key, 'worktree_path': self.__target.as_posix()}, target_path=t_p, from_runner=True)
 		return {'valid': outcome['ok'], 'main_repo': main_repo.as_posix(), 'worktree': self.__target.as_posix(), 'branch': branch, 'branch_deleted': branch_deleted, 'error': outcome['error'], 'removal_errors': outcome['removal_errors'], 'locking_processes': outcome['locking_processes']}
 	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__cleanup_originals()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__cleanup_staging()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__cleanup_worktree()`
 	@classmethod
 	@contextmanager

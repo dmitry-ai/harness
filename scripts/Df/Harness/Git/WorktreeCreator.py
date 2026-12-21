@@ -8,6 +8,7 @@ _SAFE_TASK_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorktreeCreator:
 	# @used-by :func:`agent_tools.worktree_flow.worktree_begin()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
 	def __init__(self, repo: Path | str, task_id: str, *, base_ref: str='main', worktrees_dir: Path | str | None=None, git_exec_fn=None) -> None:
@@ -28,6 +29,7 @@ class WorktreeCreator:
 			raise ValueError('A non-empty task identifier is required')
 		return clean[:48]
 	# @used-by :func:`agent_tools.worktree_flow.worktree_begin()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
 	def begin(self) -> dict:

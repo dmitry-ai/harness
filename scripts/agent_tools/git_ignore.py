@@ -18,6 +18,7 @@ def _is_canonical_primary(primary: Path) -> bool:
 def _skipped_git_ignore_report() -> dict:
 	return {'valid': True, 'skipped': True, 'reason': 'isolated_primary', 'path': None, 'changed': False, 'patterns': list(HARNESS_GLOBAL_IGNORE_PATTERNS), 'issues': []}
 # @used-by :func:`agent_tools.worktree_flow.worktree_land()`
+# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 # @used-by :meth:`test_worktree_ignore.WorktreeIgnoreInvariantTests.test_ensure_worktree_dir_ignored_handles_non_git_directory()`
 # @used-by :meth:`test_worktree_ignore.WorktreeIgnoreInvariantTests.test_ensure_worktree_dir_ignored_skips_exclude_edit_when_already_ignored()`
 def ensure_worktree_dir_ignored(base_dir: Path | str) -> dict:

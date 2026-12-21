@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Sequence
 from pathlib import Path
 from Df.Harness.Git.CommitTagger import CommitTagger
 from Df.Harness.Git.RepoGate import RepoGate
@@ -8,10 +9,12 @@ from Df.Harness.Git.WorktreeCleaner import WorktreeCleaner
 from Df.Harness.lib.worktree import dfh_attach_land_telemetry, dfh_fail_land, dfh_git_exec
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorktreeMerger:
+	# 2026-12-21 "Implement CommentDiff-aware BatchWorktreeLander for parallel DAG worktrees": https://github.com/dmitry-ai/harness/issues/799
 	# @used-by :func:`agent_tools.worktree_flow._merge_and_finalize()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
-	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool=True, push: bool, remove: bool, test_runs: int, test_res: dict | None, post_merge_fn, promote_snapshot: bool | None=None, snapshot_store: Path | None=None, tag: bool=False, plan: dict | None=None, git_exec_fn=None, cleanup_fn=None, health_fn=None) -> None:
+	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool=True, push: bool, remove: bool, test_runs: int, test_res: dict | None, post_merge_fn, promote_snapshot: bool | None=None, snapshot_store: Path | None=None, tag: bool=False, plan: dict | None=None, git_exec_fn=None, cleanup_fn=None, health_fn=None, extra_tag_commits: Sequence[str]=()) -> None:
 		self.__main_repo, self.__wt_path = (main_repo, wt_path)
 		self.__branch, self.__target_branch = (branch, target_branch)
 		self.__run_tests, self.__push, self.__remove = (run_tests, push, remove)
@@ -22,6 +25,7 @@ class WorktreeMerger:
 		self.__git_exec = git_exec_fn if None is not git_exec_fn else dfh_git_exec
 		self.__cleanup = cleanup_fn
 		self.__health = health_fn
+		self.__extra_tag_commits = tuple((str(c).strip() for c in extra_tag_commits if str(c).strip()))
 	# @used-by :meth:`WorktreeMerger.__push_and_finish()`
 	def __cleanup_worktree(self) -> dict | None:
 		if not self.__remove:
@@ -30,6 +34,14 @@ class WorktreeMerger:
 			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 			with WorktreeCleaner.merged_cleanup_context():
 				r = self.__cleanup(self.__main_repo, self.__wt_path, force=True) if None is not self.__cleanup else WorktreeCleaner(self.__main_repo, self.__wt_path, force=True, merged=True, git_exec_fn=self.__git_exec).cleanup()
+		return r
+	# 2026-12-21 "Implement CommentDiff-aware BatchWorktreeLander for parallel DAG worktrees": https://github.com/dmitry-ai/harness/issues/799
+	# @used-by :meth:`WorktreeMerger.__push_and_finish()`
+	def __ensure_tags(self, head: str) -> list[str]:
+		r: list[str] = []
+		if self.__tag:
+			commits = list(dict.fromkeys((*self.__extra_tag_commits, head)))
+			r = [CommitTagger(self.__main_repo, commit=c, push=self.__push).ensure()['tag'] for c in commits]
 		return r
 	# @used-by :meth:`WorktreeMerger.__post_merge_checks()`
 	def __maybe_promote_snapshot(self, base_ref: str | None) -> dict | None:
@@ -57,15 +69,18 @@ class WorktreeMerger:
 			r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'push', p_err, test_runs=self.__test_runs, test_result=self.__test_res, plan=self.__plan)
 		else:
 			head = RepoGate(self.__main_repo).git('rev-parse', 'HEAD').decode('utf-8', errors='replace').strip()
-			tag_name = CommitTagger(self.__main_repo, commit=head, push=self.__push).ensure()['tag'] if self.__tag else None
+			# 2026-12-21 "Implement CommentDiff-aware BatchWorktreeLander for parallel DAG worktrees": https://github.com/dmitry-ai/harness/issues/799
+			tags = self.__ensure_tags(head)
+			tag_name = tags[-1] if tags else None
 			cleanup = self.__cleanup_worktree()
 			removed = bool(cleanup['valid']) if None is not cleanup else False
 			ok_land = None is cleanup or removed
-			r = dfh_attach_land_telemetry({'valid': ok_land, 'landed': True, 'main_repo': self.__main_repo.as_posix(), 'worktree': self.__wt_path.as_posix(), 'branch': self.__branch, 'target_branch': self.__target_branch, 'head': head, 'tag': tag_name, 'test_runs': self.__test_runs, 'test_result': self.__test_res, 'pushed': self.__push, 'removed': removed, 'runtime_snapshot': snap}, self.__plan)
+			r = dfh_attach_land_telemetry({'valid': ok_land, 'landed': True, 'main_repo': self.__main_repo.as_posix(), 'worktree': self.__wt_path.as_posix(), 'branch': self.__branch, 'target_branch': self.__target_branch, 'head': head, 'tag': tag_name, 'tags': tags, 'test_runs': self.__test_runs, 'test_result': self.__test_res, 'pushed': self.__push, 'removed': removed, 'runtime_snapshot': snap}, self.__plan)
 			if (not ok_land) and None is not cleanup:
 				r.update(stage='worktree_cleanup', error=str(cleanup.get('error') or 'Worktree cleanup failed'), cleanup=cleanup)
 		return r
 	# @used-by :func:`agent_tools.worktree_flow._merge_and_finalize()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
 	def merge(self) -> dict:

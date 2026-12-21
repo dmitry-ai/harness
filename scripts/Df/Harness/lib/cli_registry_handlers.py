@@ -172,12 +172,17 @@ def dfh_exec_worktree_begin(args: Any) -> dict:
 def dfh_exec_worktree_cleanup(args: Any) -> dict:
 	from agent_tools.worktree_flow import worktree_cleanup
 	return worktree_cleanup(args.repo, args.target, force=bool(args.force))
+# 2026-12-21 "Implement CommentDiff-aware BatchWorktreeLander for parallel DAG worktrees": https://github.com/dmitry-ai/harness/issues/799
+# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_03_cli_multi_worktree_dispatch_legacy_namespace_and_dirty_main_multi_branch()`
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 def dfh_exec_worktree_land(args: Any) -> dict:
-	from agent_tools.worktree_flow import worktree_land
+	from agent_tools.worktree_flow import worktree_land, worktree_land_batch
 	if args.keep and args.remove:
 		raise ValueError('Cannot combine --keep and --remove in worktree-land')
-	return worktree_land(args.worktree, target_branch=args.target, run_tests=not args.no_tests, push=bool(args.push), remove=not bool(args.keep), owner=args.owner, wait_timeout=args.timeout, workers=args.workers, tag=bool(args.tag), no_tests_reason=args.no_tests_reason)
+	raw = args.worktree
+	wts = list(raw) if isinstance(raw, (list, tuple)) else [raw]
+	kw = {'target_branch': args.target, 'run_tests': not args.no_tests, 'push': bool(args.push), 'remove': not bool(args.keep), 'owner': args.owner, 'wait_timeout': args.timeout, 'workers': args.workers, 'tag': bool(args.tag), 'no_tests_reason': args.no_tests_reason}
+	return worktree_land(wts[0], **kw) if 1 == len(wts) else worktree_land_batch(wts, **kw)
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 def dfh_exec_worktree_status(args: Any) -> dict:
 	from agent_tools.worktree_flow import worktree_status
