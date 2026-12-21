@@ -228,6 +228,8 @@ class RepoOwnerResolver:
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.is_arch_governed()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__collect_turn_index_paths()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__resolve_touched_owner()`
+	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.__evidence_candidates()`
+	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.__root_evidence_dirs()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__is_temp_compatible()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__registered_discovery_owners()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__can_walk_parent_db()`

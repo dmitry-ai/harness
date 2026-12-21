@@ -75,8 +75,8 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Arch.RepoOwnerResolver.RepoOwnerResolver.__parse_gitdir_target()`
 	# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__merge_modules()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.extract_root_from_package_ref()`
+	# @used-by :meth:`Df.Harness.Arch.SingleCodecAstChecker.SingleCodecAstChecker.__record_import()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__normalize_arg_token()`
-	# @used-by :meth:`Df.Harness.Codec.SingleCodecAstChecker.SingleCodecAstChecker.__record_import()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.__split_inline_assignment()`
 	# @used-by :meth:`Df.Harness.Command.PythonCliFsm.PythonCliFsm.is_python_executable()`
 	# @used-by :meth:`Df.Harness.Command.WrapperUnwrapper.WrapperUnwrapper.__split_env_pair()`

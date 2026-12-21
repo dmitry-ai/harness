@@ -17,7 +17,7 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 	__LEAD_SLASH_DRIVE_RE_PAT = re.compile(r'(?:\^|\\a)/(?:\+|\*|\{\d+,?\d*\})?(?:\(\?:|\(\?=|\()*\[(?:a-z|a-za-z)\](?:\))?:')
 	__RE_ANCHORED_OR_SUB_FUNCS = frozenset({'fullmatch', 'match', 'sub', 'subn'})
 	__RE_FUNCS = frozenset({'compile', 'findall', 'finditer', 'fullmatch', 'match', 'search', 'split', 'sub', 'subn'})
-	__SELF_PATH = 'scripts/Df/Harness/Gate/SingleCodecAstVisitor.py'
+	__SELF_PATHS = frozenset({'scripts/Df/Harness/Arch/SingleCodecAstChecker.py', 'scripts/Df/Harness/Gate/SingleCodecAstVisitor.py'})
 	__SHELL_CODEC_METHODS = frozenset({'unquote', 'unquote_literal'})
 	__SHELL_CODEC_MOD = 'Df.Harness.Codec.ShellArgCodec'
 	__UNESCAPE_PAIRS = frozenset({('\\"', '"'), ("\\'", "'")})
@@ -266,7 +266,7 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 	@classmethod
 	def is_target(cls, rel_path: str) -> bool:
 		rel = cls.norm_rel(rel_path)
-		return rel.startswith('scripts/') and rel.endswith('.py') and (not rel.startswith(cls.__ALLOWED_PREFIXES)) and cls.__SELF_PATH != rel
+		return rel.startswith('scripts/') and rel.endswith('.py') and (not rel.startswith(cls.__ALLOWED_PREFIXES)) and (rel not in cls.__SELF_PATHS)
 	# @used-by :meth:`Df.Harness.Gate.SingleCodecAstVisitor.SingleCodecAstVisitor.verify_staged()`
 	# @used-by :meth:`SingleCodecAstChecker.__init__()`
 	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`

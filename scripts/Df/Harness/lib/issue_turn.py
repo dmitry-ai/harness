@@ -194,6 +194,8 @@ def dfh_has_tracked_children(root: Path | None, repo: str, num: int | None, turn
 # @used-by :func:`_repo_evidence_roots()`
 # @used-by :func:`dfh_has_tracked_children()`
 # @used-by :func:`dfh_resolve_issue_state()`
+# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.__evidence_candidates()`
+# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.__root_evidence_dirs()`
 # @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.__evidence_candidates()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.is_temp_path()`
 def dfh_is_temp_path(path: Path | str | None) -> bool:

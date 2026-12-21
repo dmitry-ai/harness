@@ -198,6 +198,8 @@ def dfh_infer_harness_anchor(anchor_code: Path) -> tuple[Path, Path, int]:
 # @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.load_merged_index()`
 # @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__dedupe_index_paths()`
 # @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__resolve_touched_owner()`
+# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.__evidence_candidates()`
+# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.__has_linked_segment()`
 # @used-by :meth:`Df.Harness.Arch.NotPlannedArchiver.NotPlannedArchiver.__path_is_linked()`
 # @used-by :meth:`Df.Harness.Arch.NotPlannedArchiver.NotPlannedArchiver.__select_unlinked_index_root()`
 # @used-by :meth:`Df.Harness.Arch.NotPlannedArchiver.NotPlannedArchiver.has_unclean_worktree()`

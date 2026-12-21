@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
-from Df.Harness.Codec.SingleCodecAstChecker import SingleCodecAstChecker
+from Df.Harness.Arch.SingleCodecAstChecker import SingleCodecAstChecker
 from Df.Harness.Tdd.Enforcement import Enforcement
 # 2026-12-08 "Add SingleCodecAstVisitor boundary guard to StagedGates": https://github.com/dmitry-ai/harness/issues/625
 class SingleCodecAstVisitor(SingleCodecAstChecker):

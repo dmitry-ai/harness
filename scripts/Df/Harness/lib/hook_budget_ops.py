@@ -22,17 +22,12 @@ HOOK_TARGET_RULES: dict[str, dict[str, Any]] = {
 	'scripts/check_stop_gate.py': {'forbidden_top_prefixes': ('agent_tools', 'Df')},
 }
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
-HOOK_TRANSITIVE_FORBIDDEN: dict[str, tuple[str, ...]] = {
-	'check_markdown_slop.py': HOOK_IMPORTTIME_BUDGETS['check_markdown_slop.py']['forbidden_prefixes'] + ('Df.Harness.Arch', 'Df.Harness.Meta', 'markdown_it'),
-	'check_pre_invocation.py': ('agent_tools.completion', 'agent_tools.statements', 'Df.Harness.Analysis', 'Df.Harness.Arch', 'Df.Harness.Completion', 'Df.Harness.Meta', 'Df.Harness.Shadow', 'markdown_it'),
-	'check_rules_and_server_gate.py': HOOK_IMPORTTIME_BUDGETS['check_rules_and_server_gate.py']['forbidden_prefixes'] + ('Df.Harness.Arch', 'Df.Harness.Meta', 'markdown_it'),
-	'check_stop_gate.py': HOOK_IMPORTTIME_BUDGETS['check_stop_gate.py']['forbidden_prefixes'] + ('Df.Harness.Meta', 'markdown_it'),
-}
-HOOK_TRANSITIVE_ROOTS: dict[str, tuple[str, ...]] = {
-	'check_markdown_slop.py': ('scripts/check_markdown_slop.py', 'scripts/Df/Harness/Hook/MarkdownSlopGate.py'),
-	'check_pre_invocation.py': ('scripts/check_pre_invocation.py', 'scripts/Df/Harness/Hook/PreInvocationGate.py'),
-	'check_rules_and_server_gate.py': ('scripts/check_rules_and_server_gate.py', 'scripts/Df/Harness/Hook/RulesServerGate.py'),
-	'check_stop_gate.py': ('scripts/check_stop_gate.py', 'scripts/Df/Harness/Hook/StopGate.py'),
+HOOK_TRANSITIVE_POLICIES: dict[str, dict[str, Any]] = {
+	'check_markdown_slop.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_markdown_slop.py']['forbidden_prefixes'] + ('Df.Harness.Arch', 'Df.Harness.Meta', 'markdown_it'), 'max_modules': 150, 'roots': ('scripts/check_markdown_slop.py', 'scripts/Df/Harness/Hook/MarkdownSlopGate.py')},
+	'check_pre_invocation.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_pre_invocation.py']['forbidden_prefixes'], 'max_modules': 160, 'roots': ('scripts/check_pre_invocation.py', 'scripts/pre_invocation_oc_fast.py')},
+	'PreInvocationGate.py': {'forbidden': HOOK_TARGET_RULES['scripts/check_pre_invocation.py']['forbidden_in_payload_fn'] + ('Df.Harness.Analysis', 'Df.Harness.Arch', 'Df.Harness.Meta', 'Df.Harness.Shadow', 'markdown_it'), 'max_modules': 160, 'roots': ('scripts/Df/Harness/Hook/PreInvocationGate.py',)},
+	'check_rules_and_server_gate.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_rules_and_server_gate.py']['forbidden_prefixes'] + ('Df.Harness.Arch', 'Df.Harness.Meta', 'markdown_it'), 'max_modules': 175, 'roots': ('scripts/check_rules_and_server_gate.py', 'scripts/Df/Harness/Hook/RulesServerGate.py', 'scripts/Df/Harness/Gate/PreToolRegistry.py')},
+	'check_stop_gate.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_stop_gate.py']['forbidden_prefixes'] + ('Df.Harness.Meta', 'markdown_it'), 'max_modules': 245, 'roots': ('scripts/check_stop_gate.py', 'scripts/Df/Harness/Hook/StopGate.py')},
 }
 _TOP_IMPORTS_CACHE: dict[tuple[str, int, int], tuple[str, ...]] = {}
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
@@ -314,14 +309,14 @@ def dfh_evaluate_hot_hook_transitive_budgets(repo_root: Path, target_rels: Seque
 	targets = {dfh_norm_hook_rel(rel) for rel in target_rels if str(rel).endswith('.py')}
 	errs: list[str] = []
 	if targets and scripts_dir.is_dir():
-		for hook_name, entry_rels in HOOK_TRANSITIVE_ROOTS.items():
-			closure_files, seen_mods = _walk_hook_closure(repo_p, scripts_dir, entry_rels)
+		for hook_name, pol in HOOK_TRANSITIVE_POLICIES.items():
+			closure_files, seen_mods = _walk_hook_closure(repo_p, scripts_dir, pol['roots'])
 			if not (targets & closure_files):
 				continue
-			bad = sorted({m for m in seen_mods if _matches_prefix(m, HOOK_TRANSITIVE_FORBIDDEN[hook_name])})
+			bad = sorted({m for m in seen_mods if _matches_prefix(m, pol['forbidden'])})
 			if bad:
 				errs.append(f"HookStartupBudgetSpecification: {hook_name} transitively imports forbidden module(s): {', '.join(bad[:8])}")
-			max_mods = int(HOOK_IMPORTTIME_BUDGETS[hook_name]['max_modules'])
+			max_mods = int(pol['max_modules'])
 			if max_mods < len(seen_mods):
 				errs.append(f'HookStartupBudgetSpecification: {hook_name} static transitive closure reached {len(seen_mods)} modules (budget <= {max_mods})')
 	return errs

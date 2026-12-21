@@ -148,8 +148,12 @@ class ReviewStore:
 	@staticmethod
 	def __has_approved_design(issue_url: str | None, index: dict[str, Any], roots: Sequence[Path], repo: Path | None) -> bool:
 		norm_u = str(issue_url or '').strip().lower()
-		scoped = {norm_u, DesignProxyEvaluator.resolve_parent_issue_url(issue_url, roots, repo).lower()} if norm_u and None is not issue_url else set()
-		return any((isinstance(v, dict) and 'design' == v.get('kind') and ((str(v.get('issue_url') or '').strip().lower() in scoped) if scoped else (not str(v.get('issue_url') or '').strip())) for v in (index.get('approved_subjects') or {}).values()))
+		if not norm_u:
+			r = False
+		else:
+			scoped = {norm_u, DesignProxyEvaluator.resolve_parent_issue_url(issue_url, roots, repo).lower()}
+			r = any((isinstance(v, dict) and 'design' == v.get('kind') and str(v.get('issue_url') or '').strip().lower() in scoped for v in (index.get('approved_subjects') or {}).values()))
+		return r
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
 	def __merged_index(root: Path) -> tuple[dict[str, Any], list[Path]]:

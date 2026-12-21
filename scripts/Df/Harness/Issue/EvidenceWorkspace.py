@@ -139,7 +139,6 @@ class EvidenceWorkspace:
 	# @used-by :func:`Df.Harness.lib.issue_turn._is_closed_standalone_issue()`
 	# @used-by :func:`agent_tools.issue_lifecycle.evidence_issue_files()`
 	# @used-by :meth:`Df.Harness.Arch.DesignIssueScopeResolver.DesignIssueScopeResolver.__lookup_parent_num()`
-	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.__load_issue_json()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_evidence()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_single_url()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__load_evidence_info()`

@@ -145,7 +145,7 @@ class Wave4Tier0ArchGatesTests(unittest.TestCase):
 			self.assertFalse(chk_fence['valid'])
 			self.assertTrue(any(('SingleCodecAstVisitor' in v for v in chk_fence['violations'])), chk_fence['violations'])
 			self.assertTrue(SingleCodecAstVisitor.evaluate_source("def _strip_fences(s: str) -> str:\n\treturn s\n", rel_path='scripts/Df/Harness/Issue/Linter.py'))
-			from Df.Harness.Codec.SingleCodecAstChecker import SingleCodecAstChecker
+			from Df.Harness.Arch.SingleCodecAstChecker import SingleCodecAstChecker
 			self.assertEqual([], SingleCodecAstChecker.scan_tree(WT_ROOT))
 			self.assertEqual([], SingleCodecAstVisitor.scan_tree(WT_ROOT))
 if '__main__' == __name__:

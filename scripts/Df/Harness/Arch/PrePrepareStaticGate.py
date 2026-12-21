@@ -11,12 +11,12 @@ from Df.Harness.Arch.EvidenceMementoHydrator import EvidenceMementoHydrator
 from Df.Harness.Arch.ImpactManifestBuilder import ImpactManifestBuilder
 # 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
+# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+from Df.Harness.Arch.SingleCodecAstChecker import SingleCodecAstChecker
 from Df.Harness.Arch.SpecValidator import SpecValidator
 # 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 from Df.Harness.Arch.SymbolContractVerifier import SymbolContractVerifier
 # 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
-# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
-from Df.Harness.Codec.SingleCodecAstChecker import SingleCodecAstChecker
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 from Df.Harness.Tdd.Enforcement import Enforcement as TddEnforcement
 from Df.Harness.lib.code_size_ops import dfh_build_ast_module_manifest, dfh_check_python_budget
