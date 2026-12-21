@@ -30,6 +30,7 @@ class JournalReconciler:
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_07_journal_reconciler_omits_none_delivery_timing_keys_when_timestamps_absent()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_04_journal_reconciler_delivery_cleans_recovery_checkpoint_and_tmp_sidecars()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_10_daemon_quota_client_http_exception_and_sidecar_cleaner_delimiter_and_reconciler_ttl()`
+	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_04_two_phase_answer_preparer_and_journal_reconciler_preserve_journal_sha_and_capture_final_planner()`
 	# @used-by :meth:`test_turn_completion.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
 	def __init__(self, root: str | Path, conversation: str | None=None, *, platform: str | None=None, backend: Any=None, from_step: int=0, journal_directory: Any=None, adopt_conflict: bool=False, preloaded_native: dict | None=None, _ops: dict[str, Any] | None=None) -> None:
 		if int is not type(from_step) or 0 > from_step:
@@ -86,13 +87,15 @@ class JournalReconciler:
 		value['delivery'] = self.__build_delivery(value, turn, recorded, sha, provenance, prep_verified)
 		value.pop('prior_verified_delivery', None)
 		value.pop('reserved_journal_steps', None)
-		value['status'] = 'delivered'
+		# 2026-12-21 "Implement two-phase TelemetryDigestWriter under telemetry directory": https://github.com/dmitry-ai/harness/issues/812
+		was_delivered, value['status'] = ('delivered' == value.get('status'), 'delivered')
 		if self.adopt_conflict:
 			value['readiness_check'] = {'verified': True, 'checked_at': (self.__ops.get('now') or dfh_now)(), 'detail': 'Adopted into journal via --adopt-conflict'}
 		(self.__ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=self.__ops)))(path, value)
 		dfh_release_turn_steps((self.__ops.get('directory') or dfh_journal_dir)(self.root, value['journal']), value['key'], request_ids=[req['id'] for req in turn['requests']])
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-		self.__finalize_delivered_sidecars(value)
+		# 2026-12-21 "Implement two-phase TelemetryDigestWriter under telemetry directory": https://github.com/dmitry-ai/harness/issues/812
+		self.__finalize_delivered_sidecars(value, turn, skip_telemetry=was_delivered)
 		# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
 		return {'turn_key': value['key'], 'status': 'delivered', 'delivery_verified': True, 'journal_steps': recorded['journal_steps'], 'completion_provenance': provenance, 'preparation_verified': prep_verified, 'recovered_after_delivery': value['recovered_after_delivery'], 'exec5_check': value['exec5_check'], 'admission_verification': admission_check, **JournalReconciler.__delivery_timing_fields(value.get('delivery'))}
 	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
@@ -104,8 +107,11 @@ class JournalReconciler:
 		return {k: d[k] for k in ('delivered_completed_at', 'delivered_duration_s') if None is not d.get(k)}
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+	# 2026-12-21 "Implement two-phase TelemetryDigestWriter under telemetry directory": https://github.com/dmitry-ai/harness/issues/812
 	# @used-by :meth:`JournalReconciler.__complete_turn_delivery()`
-	def __finalize_delivered_sidecars(self, value: dict) -> None:
+	def __finalize_delivered_sidecars(self, value: dict, turn: dict | None=None, *, skip_telemetry: bool=False) -> None:
+		if (not skip_telemetry) and None is not turn:
+			self.__record_delivered_telemetry(turn, value)
 		self.__prune_delivered_checkpoint_recovery(value['key'])
 		cid = str(self.native.get('conversation_id') or value.get('conversation_id') or '').strip()
 		tk = str(value.get('key') or '').strip()
@@ -144,6 +150,11 @@ class JournalReconciler:
 	def __record_conflict(self, path: Path, value: dict, turn: dict, response: str, detail: str, *, retryable: bool=False) -> dict[str, Any]:
 		conflict_fn = self.__ops.get('conflict') or (lambda r_p, p, v, n, t, resp, d, **kw: dfh_conflict(r_p, p, v, n, t, resp, d, ops=self.__ops, **kw))
 		return conflict_fn(self.root, path, value, self.native, turn, response, detail, retryable=retryable)
+	# 2026-12-21 "Implement two-phase TelemetryDigestWriter under telemetry directory": https://github.com/dmitry-ai/harness/issues/812
+	# @used-by :meth:`JournalReconciler.__finalize_delivered_sidecars()`
+	def __record_delivered_telemetry(self, turn: dict, value: dict) -> None:
+		from Df.Harness.Perf.TelemetryDigestWriter import TelemetryDigestWriter
+		TelemetryDigestWriter.record_delivered(self.root, self.native, turn, value, ops=self.__ops)
 	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
 	# @used-by :meth:`JournalReconciler.__build_delivery()`
 	def __resolve_delivery_timing(self, turn: dict) -> tuple[str | None, float | None]:
@@ -248,6 +259,7 @@ class JournalReconciler:
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_05_journal_reconciler_records_delivery_timing_without_mutating_journal_markdown()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_07_journal_reconciler_omits_none_delivery_timing_keys_when_timestamps_absent()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_10_daemon_quota_client_http_exception_and_sidecar_cleaner_delimiter_and_reconciler_ttl()`
+	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_04_two_phase_answer_preparer_and_journal_reconciler_preserve_journal_sha_and_capture_final_planner()`
 	# @used-by :meth:`test_turn_completion.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
 	def run(self) -> dict[str, Any]:
 		if not self.native['primary']:

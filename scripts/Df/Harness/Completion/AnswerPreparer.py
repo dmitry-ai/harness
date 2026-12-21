@@ -25,6 +25,7 @@ class AnswerPreparer:
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_04_answer_preparer_builds_composite_preserves_raw_body_sha_and_writes_artifacts_header()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_07_arch1_inside_embedded_plan_and_preparer_doc4_block()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_09_lite_mode_cross_gate_non_waivable_parity_prevents_stop_gate_self_lock()`
+	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_04_two_phase_answer_preparer_and_journal_reconciler_preserve_journal_sha_and_capture_final_planner()`
 	# @used-by :meth:`test_turn_completion.AnswerPreparationRunnerTests.test_gate_id_auto_clearing_and_resolve_journal_dir()`
 	def __init__(self, root: str | Path, response: str, result: dict, native: dict, turn: dict, *, blocked_report: bool=False, response_path: Path | str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops = _ops or {}
@@ -189,6 +190,8 @@ class AnswerPreparer:
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 		self.__mark_lite_prepared()
 		title_sync = dfh_sync_antigravity_conversation_title(self.root, self.native, self.value['journal'], ops=self.__ops)
+		# 2026-12-21 "Implement two-phase TelemetryDigestWriter under telemetry directory": https://github.com/dmitry-ai/harness/issues/812
+		self.__record_prepared_telemetry()
 		r = {**self.result, 'compaction_check': dfh_compact_compaction_check(self.value['compaction_check']), **self.value['prepared'], 'ready': True, 'status': 'prepared', 'delivery_verified': False, 'admission_verification': self.admission_check}
 		if None is not title_sync:
 			r['conversation_title_sync'] = title_sync
@@ -246,6 +249,11 @@ class AnswerPreparer:
 		if None is cause:
 			raise ValueError(detail)
 		raise cause
+	# 2026-12-21 "Implement two-phase TelemetryDigestWriter under telemetry directory": https://github.com/dmitry-ai/harness/issues/812
+	# @used-by :meth:`AnswerPreparer.__finalize_prepared_state()`
+	def __record_prepared_telemetry(self) -> None:
+		from Df.Harness.Perf.TelemetryDigestWriter import TelemetryDigestWriter
+		TelemetryDigestWriter.record_prepared(self.root, self.native, self.turn, self.value, ops=self.__ops)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __resolve_reprepare_and_conflict(self) -> None:
@@ -319,6 +327,7 @@ class AnswerPreparer:
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_04_answer_preparer_builds_composite_preserves_raw_body_sha_and_writes_artifacts_header()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_07_arch1_inside_embedded_plan_and_preparer_doc4_block()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_09_lite_mode_cross_gate_non_waivable_parity_prevents_stop_gate_self_lock()`
+	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_04_two_phase_answer_preparer_and_journal_reconciler_preserve_journal_sha_and_capture_final_planner()`
 	# @used-by :meth:`test_turn_completion.AnswerPreparationRunnerTests.test_gate_id_auto_clearing_and_resolve_journal_dir()`
 	def run(self) -> dict[str, Any]:
 		delivered = self.__verify_delivered_fast_path()

@@ -87,6 +87,8 @@ def _begin_live(root: Path, native: dict[str, Any], turn: dict[str, Any], journa
 			dfh_sync_begin_turn_state(root, value, native, turn, native_rec, dir_fn=dir_fn, recorded_fn=dfh_recorded, reserve_fn=dfh_reserve_turn_steps)
 			if value['compaction_check'].get('occurred') and (not turn.get('completed')) and value.get('status') not in ('delivered', 'conflict'):
 				value['compaction_check']['index_file'] = dfh_write_compaction_index_file(root, value['key'], turn, value['compaction_check'], folder_fn=folder_fn, now_fn=ops.get('now') or dfh_now, json_fn=ops.get('json') or dfh_json, hash_fn=ops.get('hash') or dfh_hash)
+			# 2026-12-21 "Implement two-phase TelemetryDigestWriter under telemetry directory": https://github.com/dmitry-ai/harness/issues/812
+			_capture_begin_quota(native, value, ops)
 			(ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=ops)))(path, value)
 			# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
 			if 'open' == value.get('status'):
@@ -114,6 +116,12 @@ def _capture_begin_native(native: dict[str, Any], result: dict[str, Any], ops: d
 	cap = dfh_active_native_capture()
 	if None is not cap and None is not pre_fp and dfh_is_default_native_ops(ops) and (not result.get('native_reconciliation')) and (not result.get('launcher_handoff')) and dfh_native_stat_fingerprint(native, ops=ops) == pre_fp:
 		cap.update({'fingerprint': pre_fp, 'native': native})
+# 2026-12-21 "Implement two-phase TelemetryDigestWriter under telemetry directory": https://github.com/dmitry-ai/harness/issues/812
+# @used-by :func:`_begin_live()`
+def _capture_begin_quota(native: dict[str, Any], value: dict[str, Any], ops: dict[str, Any]) -> None:
+	if 'open' == value.get('status') and 'quota_start' not in value:
+		from Df.Harness.Perf.TelemetryDigestWriter import TelemetryDigestWriter
+		TelemetryDigestWriter.capture_begin_quota(native, value, ops=ops)
 # @used-by :func:`_load_check_context()`
 # @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
 def _child_check_value(root_p: Path, native: dict[str, Any], turn_key: str, turn_obj: dict[str, Any], ops: dict[str, Any]) -> dict[str, Any]:
@@ -148,20 +156,8 @@ def _collect_check_payload(root_p: Path, pp: Any, role: str, turn_key: str | Non
 def _dispatch_completion_table(args: Any, ops: dict[str, Any]) -> dict[str, Any]:
 	begin_fn = ops.get('begin') or (lambda r, c=None, **kw: dfh_begin(r, c, ops=ops, **kw))
 	sync_fn = ops.get('sync') or (lambda r, c=None, **kw: dfh_sync(r, c, ops=ops, **kw))
-	return {
-		'answer-check': lambda: _execute_prepare_or_check(args, ops),
-		'answer-prepare': lambda: _execute_prepare_or_check(args, ops),
-		'issue-first-check': lambda: dfh_issue_first_check_turn(args.project, args.conversation, ops=ops),
-		'journal-sync': lambda: sync_fn(args.project, args.conversation, from_step=args.from_step, journal_directory=args.journal, adopt_conflict=getattr(args, 'adopt_conflict', False), all_open=bool(getattr(args, 'all_open', False))),
-		'ratchet-ok': lambda: dfh_ratchet_ok(args.project, args.file, args.reason, args.conversation, ops=ops),
-		'reconcile-unprepared-delivery': lambda: dfh_reconcile_unprepared_delivery(args.project, args.conversation, from_step=args.from_step, journal_directory=args.journal, ops=ops),
-		'recover-checkpoint': lambda: dfh_recover_checkpoint(args.project, args.conversation, dry_run=bool(getattr(args, 'dry_run', False)), ops=ops),
-		'recover-turn-violation': lambda: dfh_recover_turn_violation(args.project, args.conversation, reason=args.reason, ops=ops),
-		'similar-project-exempt': lambda: dfh_similar_project_exempt(args.project, args.peer, args.reason, args.conversation, ops=ops),
-		'sync-conversation-title': lambda: dfh_sync_conversation_title(args.project, args.conversation, journal_directory=args.journal, dry_run=bool(getattr(args, 'dry_run', False)), ops=ops),
-		'tdd-check': lambda: dfh_tdd_check_turn(args.project, args.conversation, ops=ops),
-		'turn-begin': lambda: begin_fn(args.project, args.conversation, watch=not args.no_watch, journal_directory=args.journal, dry_run=bool(getattr(args, 'dry_run', False))),
-	}
+	# 2026-12-21 "Implement two-phase TelemetryDigestWriter under telemetry directory": https://github.com/dmitry-ai/harness/issues/812
+	return {'answer-check': lambda: _execute_prepare_or_check(args, ops), 'answer-prepare': lambda: _execute_prepare_or_check(args, ops), 'issue-first-check': lambda: dfh_issue_first_check_turn(args.project, args.conversation, ops=ops), 'journal-sync': lambda: sync_fn(args.project, args.conversation, from_step=args.from_step, journal_directory=args.journal, adopt_conflict=getattr(args, 'adopt_conflict', False), all_open=bool(getattr(args, 'all_open', False))), 'ratchet-ok': lambda: dfh_ratchet_ok(args.project, args.file, args.reason, args.conversation, ops=ops), 'reconcile-unprepared-delivery': lambda: dfh_reconcile_unprepared_delivery(args.project, args.conversation, from_step=args.from_step, journal_directory=args.journal, ops=ops), 'recover-checkpoint': lambda: dfh_recover_checkpoint(args.project, args.conversation, dry_run=bool(getattr(args, 'dry_run', False)), ops=ops), 'recover-turn-violation': lambda: dfh_recover_turn_violation(args.project, args.conversation, reason=args.reason, ops=ops), 'similar-project-exempt': lambda: dfh_similar_project_exempt(args.project, args.peer, args.reason, args.conversation, ops=ops), 'sync-conversation-title': lambda: dfh_sync_conversation_title(args.project, args.conversation, journal_directory=args.journal, dry_run=bool(getattr(args, 'dry_run', False)), ops=ops), 'tdd-check': lambda: dfh_tdd_check_turn(args.project, args.conversation, ops=ops), 'turn-begin': lambda: begin_fn(args.project, args.conversation, watch=not args.no_watch, journal_directory=args.journal, dry_run=bool(getattr(args, 'dry_run', False)))}
 # 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 # @used-by :func:`_collect_check_payload()`
 def _eval_heading_numbering(response: str) -> dict[str, Any]:
@@ -269,6 +265,7 @@ def _validate_prepare_response(response: Any) -> None:
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_turn_begin()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
+# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_03_turn_begin_captures_quota_start_once_with_fail_open_and_preserves_on_repeat()`
 def dfh_begin(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, dry_run: bool=False, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())

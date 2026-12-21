@@ -262,6 +262,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Git.PolyglotTestRunner.PolyglotTestRunner.__sandbox_root()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_python_suite_with_cov()`
 	# @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.load()`
+	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.telemetry_dir()`
 	# @used-by :meth:`Df.Harness.Project.CardSyncer.CardSyncer.sync()`
 	# @used-by :meth:`Df.Harness.Project.ExtraSourceBuilder.ExtraSourceBuilder.build()`
 	# @used-by :meth:`Df.Harness.Project.ExtraSourceBuilder.ExtraSourceBuilder.load_media_descriptions()`
@@ -928,6 +929,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_tdd_worktree_land_green`
 	# @used-by :mod:`test_tdd_worktree_land_parity`
 	# @used-by :mod:`test_tdd_write_classification_and_retired_worktree`
+	# @used-by :mod:`test_telemetry_digest_writer`
 	# @used-by :mod:`test_text_browser`
 	# @used-by :mod:`test_text_diagnostics`
 	# @used-by :mod:`test_text_native_binding`
