@@ -30,6 +30,8 @@ Work on the same directory may be resumed in a new chat of the other platform, i
 All commands below are executed by the agent; Python 3.12+ is required, with dependencies listed in `requirements-agent-tools.txt`.  
 <!-- 2026-10-31 "Extract universal harness.py CLI, add CDP browser fallback on port 9222, and harden source/quote/anchor verification in answer-prepare": https://github.com/dmitry-ai/harness/issues/27 -->  
 General entry point: `python <scripts>/harness.py <command> --help` (`upwork_project.py` remains a backward-compatible alias).  
+<!-- 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811 -->  
+Use `harness.py code-outline <module_or_path[:Class]> [--repo <dir>] [--format text|json]` to inspect public AST signatures, dict keys, and `CODE-4` budgets without full-file reads, and `harness.py evidence-excerpt <path_or_url> [--project <dir>] [--query <q>] [--max-chars 1200] [--format text|json]` to extract title, `#anchors`, and a bounded slice from saved `ꘖ/KB/Evidence` captures.  
 <!-- 2026-10-15 "Unify Antigravity and OpenAI Codex adapters with build-native projections, parent-driven model selection, and cross-system continuation": https://github.com/dmitry-ai/harness/issues/6 -->  
 <!-- 2026-11-18 "Externalize agent environments and per-instance system paths into runtime.json": https://github.com/dmitry-ai/harness/issues/86 -->  
 <!-- 2026-11-19 "Wire project path overlays across Harness subsystems with paths CLI and regression tests": https://github.com/dmitry-ai/harness/issues/96 -->  

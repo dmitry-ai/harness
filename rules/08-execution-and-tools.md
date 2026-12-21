@@ -4,7 +4,7 @@ description: "Core execution invariants: deterministic tools, Red-First TDD, for
 ---
 # Execution
 ## EXEC-1
-Use tools in [README-agent-tools.md](../scripts/README-agent-tools.md) (read for CLI flags) instead of one-off scripts.  
+Use tools in [README-agent-tools.md](../scripts/README-agent-tools.md) (read for CLI flags) instead of one-off scripts; inspect Python APIs and `CODE-4` budgets via `harness.py code-outline` and large captures via `harness.py evidence-excerpt` / bounded `read_file` line slices to avoid `512K` context inflation and ad-hoc `python -c` probes.  
 On Windows, use `C:/tools/cygwin/bin/bash.exe` (primary, via `stdin` under PowerShell) or `pwsh.exe`; `powershell.exe` (`5.1`) is prohibited.  
 Collect external HTTP(S)/DOM via `harness.py collect|collect-http|collect-browser` (`--browser auto`); raw shell HTTP (`curl`/`urllib`/`requests`/`Invoke-WebRequest`) and `search_web` quotes are prohibited.  
 After three fruitless searches, report the gap or justify a method change.  

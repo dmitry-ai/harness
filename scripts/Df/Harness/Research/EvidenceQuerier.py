@@ -20,6 +20,7 @@ class EvidenceQuerier:
 	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
 	# @used-by :func:`agent_tools.research.evidence_query()`
+	# @used-by :meth:`Df.Harness.Analysis.CodeOutlineCli.CodeOutlineCli.__query_evidence_by_url()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceExcerptHydrator.EvidenceExcerptHydrator.hydrate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
 	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_02_evidence_querier_multi_anchor_and_per_url_quote_windows()`
@@ -355,6 +356,7 @@ class EvidenceQuerier:
 			r = (entry, (obs_file, data, state, raw_text))
 		return r
 	# @used-by :func:`agent_tools.research.evidence_query()`
+	# @used-by :meth:`Df.Harness.Analysis.CodeOutlineCli.CodeOutlineCli.__query_evidence_by_url()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceExcerptHydrator.EvidenceExcerptHydrator.hydrate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
 	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_02_evidence_querier_multi_anchor_and_per_url_quote_windows()`

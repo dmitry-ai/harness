@@ -38,6 +38,16 @@ def dfh_exec_analysis_check(args: Any) -> dict:
 def dfh_exec_chrome_install_ext(args: Any) -> dict:
 	from Df.Harness.Text.Browser.ChromeExtensionInstaller import ChromeExtensionInstaller
 	return ChromeExtensionInstaller(user_data_dir=getattr(args, 'user_data_dir', None), chrome_exe=getattr(args, 'chrome', None), profiles=getattr(args, 'profile', None), extensions=getattr(args, 'extension', None)).install(check=bool(getattr(args, 'check', False)))
+# 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
+# @used-by :meth:`test_code_outline_and_evidence_excerpt.CodeOutlineAndEvidenceExcerptTests.test_04_cli_registry_registration_live_subprocess_and_independent_of_schema_help()`
+def dfh_exec_code_outline(args: Any) -> dict:
+	from Df.Harness.Analysis.CodeOutlineCli import CodeOutlineCli
+	return CodeOutlineCli.code_outline(args.target, repo_root=getattr(args, 'repo', None))
+# 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
+# @used-by :meth:`test_code_outline_and_evidence_excerpt.CodeOutlineAndEvidenceExcerptTests.test_04_cli_registry_registration_live_subprocess_and_independent_of_schema_help()`
+def dfh_exec_evidence_excerpt(args: Any) -> dict:
+	from Df.Harness.Analysis.CodeOutlineCli import CodeOutlineCli
+	return CodeOutlineCli.evidence_excerpt(args.target, project_root=getattr(args, 'project', None), query=str(getattr(args, 'query', '') or ''), max_chars=int(getattr(args, 'max_chars', CodeOutlineCli.DEFAULT_MAX_CHARS)))
 # 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
 # @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_03_edit_and_readback_mismatch_failure()`
 def dfh_exec_github_release(args: Any) -> dict:
@@ -196,6 +206,24 @@ def dfh_exec_xref_sync(args: Any) -> dict:
 	from agent_tools.xref import run_xref_sync
 	return run_xref_sync(args.repo, lang=args.lang, apply=not bool(args.dry_run), files=args.file or None)
 # 2026-12-17 "Add serialized Magento build and deploy CLI orchestrator": https://github.com/dmitry-ai/harness/issues/781
+# 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
+# @used-by :meth:`test_code_outline_and_evidence_excerpt.CodeOutlineAndEvidenceExcerptTests.test_04_cli_registry_registration_live_subprocess_and_independent_of_schema_help()`
+def dfh_format_code_outline(res: dict, args: Any) -> str | None:
+	if 'json' == args.format:
+		r: str | None = None
+	else:
+		from Df.Harness.Analysis.CodeOutlineCli import CodeOutlineCli
+		r = CodeOutlineCli.format_outline(res)
+	return r
+# 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
+# @used-by :meth:`test_code_outline_and_evidence_excerpt.CodeOutlineAndEvidenceExcerptTests.test_04_cli_registry_registration_live_subprocess_and_independent_of_schema_help()`
+def dfh_format_evidence_excerpt(res: dict, args: Any) -> str | None:
+	if 'json' == args.format:
+		r: str | None = None
+	else:
+		from Df.Harness.Analysis.CodeOutlineCli import CodeOutlineCli
+		r = CodeOutlineCli.format_excerpt(res)
+	return r
 # @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_08_timeout_hold_lease_composer_modes_and_handler_coverage()`
 def dfh_format_magento_deploy(res: dict, args: Any) -> str | None:
 	if 'json' == args.format:

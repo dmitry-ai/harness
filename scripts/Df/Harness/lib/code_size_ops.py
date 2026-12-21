@@ -160,6 +160,7 @@ def _unique_fn_map(pairs: list[tuple[str, ast.AST]], effective_lines: set[int]) 
 # @used-by :func:`_extract_module_manifest_entry()`
 # @used-by :func:`dfh_check_python_budget()`
 # @used-by :func:`dfh_is_legacy_oversized_baseline()`
+# @used-by :meth:`Df.Harness.Analysis.CodeOutlineCli.CodeOutlineCli.code_outline()`
 # @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.__verify_sloc()`
 # @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.__is_thin_reexport()`
 # @used-by :meth:`Df.Harness.Gate.CodeSizeAnalyzer.CodeSizeAnalyzer.analyze()`

@@ -639,6 +639,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_cli_registry`
 	# @used-by :mod:`test_code_fanout_gates`
 	# @used-by :mod:`test_code_formatting_rules`
+	# @used-by :mod:`test_code_outline_and_evidence_excerpt`
 	# @used-by :mod:`test_code_size_gate`
 	# @used-by :mod:`test_code_style_gate`
 	# @used-by :mod:`test_command_ir`

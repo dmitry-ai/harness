@@ -44,6 +44,7 @@ class Trace:
 	# @used-by :func:`Df.Harness.lib.research.dfh_bare_urls()`
 	# @used-by :func:`Df.Harness.lib.text_sections.dfh_content_blocks()`
 	# @used-by :func:`agent_tools.git_ignore.merge_managed_git_ignore()`
+	# @used-by :meth:`Df.Harness.Analysis.CodeOutlineCli.CodeOutlineCli.__resolve_python_target()`
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__extract_legacy()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.__scan_brace_end()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.__trailing_comment_urls()`
