@@ -235,6 +235,7 @@ def dfh_audit_worktree_land_gate_contracts(scripts_dir: Path, tests_dir: Path, *
 # @used-by :meth:`test_cleanup.CleanupReportTests.test_empty_answer_or_naive_timestamp_does_not_create_a_log()`
 # @used-by :meth:`test_cleanup.CleanupReportTests.test_exact_answer_and_filename_use_the_same_istanbul_time_across_utc_midnight()`
 # @used-by :meth:`test_cleanup.CleanupReportTests.test_repeated_and_concurrent_answers_never_overwrite_logs_in_the_same_minute()`
+# @used-by :meth:`test_cleanup.CleanupTests.setUp()`
 # @used-by :meth:`test_cleanup_audit.CleanupAuditTests.test_cleanup_report_isolates_conflicting_host_a0_and_codex_env()`
 # @used-by :meth:`test_cleanup_audit.CleanupAuditTests.test_cleanup_report_writes_metadata_header_links_manifest_and_consumes_scratch_file()`
 # @used-by :meth:`test_cleanup_integration.CleanupIntegrationTests.test_apply_and_cleanup_report_manifest_and_metadata_roundtrip()`
@@ -244,6 +245,9 @@ def dfh_audit_worktree_land_gate_contracts(scripts_dir: Path, tests_dir: Path, *
 # @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_01_cli_and_service_support_edit_labels()`
 # @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_03_edit_labels_readback_mismatch_fails()`
 # @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_04_handles_string_label_entries_on_readback()`
+# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.setUp()`
+# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.setUp()`
+# @used-by :meth:`test_turn_completion.CompletionCase.setUp()`
 def dfh_isolated_host_env(**overrides: str) -> dict[str, str]:
 	r = {k: '' for k in HOST_PROFILE_ENV_VARS}
 	r.update(overrides)

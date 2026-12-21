@@ -217,6 +217,9 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__is_xref_comment_only()`
 	# @used-by :meth:`Df.Harness.Git.BlobSizeValidator.BlobSizeValidator.__collect_push_revs()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__resolve_target()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__extract_header_tags()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__extract_local_symbol_tags()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__resolve_xref_target()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_technical_spans()`
 	# @used-by :meth:`Df.Harness.Grounding.CandidateItemParser.CandidateItemParser.__extract_proposal_slice()`
 	# @used-by :meth:`Df.Harness.Grounding.CandidateItemParser.CandidateItemParser.__match_field_header()`

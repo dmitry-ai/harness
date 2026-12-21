@@ -136,7 +136,8 @@ class DiffCoverage:
 		cov_summary = {'valid': not uncovered, 'checked_functions': checked, 'uncovered': uncovered}
 		return {'valid': bool(tdd_chk.get('verified', True)) and cov_summary['valid'], 'read_only': True, 'role': role, 'turn_key': turn_key, 'tdd_check': tdd_chk, 'diff_coverage': cov_summary, 'event_count': len(turn_obj.get('tdd_events') or ())}
 	# @used-by :func:`agent_tools.tdd.diff_coverage.evaluate_collected_diff_coverage()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_python_suite_with_cov()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_single_pass_cov()`
 	# @used-by :meth:`DiffCoverage.run_trace()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_diff_executability_and_coverage()`
 	@staticmethod
@@ -210,6 +211,7 @@ class DiffCoverage:
 			r = DiffCoverage.evaluate_collected(repo_root, added_funcs, cov_dir, exit_code=exit_code, timed_out=timed_out, trace_backend=trace_backend, targeted_modules=[m.name for m in test_modules])
 		return r
 	# @used-by :func:`agent_tools.tdd.diff_coverage.select_targeted_test_modules()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__select_preflight_tests()`
 	# @used-by :meth:`DiffCoverage.verify_repo()`
 	# @used-by :meth:`DiffCoverage.verify_worktree()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_diff_contract_coverage_and_executability()`

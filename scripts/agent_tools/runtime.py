@@ -337,6 +337,7 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests._build_fixture()`
 # @used-by :meth:`test_git_ignore.GlobalGitIgnoreTests._make_primary()`
 # @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_05_live_headless_shell_emits_modern_ua_sec_ch_ua_and_js_identity()`
+# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.setUp()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.setUp()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_live_runtime_declares_environments_instances_enabled_states_and_system_paths()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_runtime_validation_rejects_invalid_instances_and_dual_homes()`

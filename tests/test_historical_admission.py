@@ -14,7 +14,8 @@ from unittest.mock import patch
 import uuid
 import test_turn_completion as native_fixtures
 import test_text_integration as text_fixtures
-from agent_tools import completion, path_registry, text_claims, text_review, text_sources, text_workflow
+from agent_tools import completion, path_registry, runtime, text_claims, text_review, text_sources, text_workflow
+from agent_tools.env_isolation_contracts import isolated_host_env
 # 2026-11-24
 # "Deduplicate historical admission fixtures and guard optional temp fsync":
 # https://github.com/dmitry-ai/harness/issues/177
@@ -112,7 +113,10 @@ class HistoricalAdmissionTests(unittest.TestCase):
 		# 2026-11-24
 		# "Deduplicate historical admission fixtures and guard optional temp fsync":
 		# https://github.com/dmitry-ai/harness/issues/177
-		self.enterContext(patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}))
+		# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+		cached_settings = runtime.settings()
+		self.enterContext(patch.dict(os.environ, {**isolated_host_env(), 'HARNESS_TEST_NO_FSYNC': '1'}, clear=False))
+		self.enterContext(patch.object(runtime, 'settings', return_value=cached_settings))
 		self.enterContext(patch('agent_tools.metrics.verify_native_proof', side_effect=lambda root, native, package=None: native))
 	# @used-by :meth:`HistoricalAdmissionTests.test_aged_real_source_and_nested_semantic_approval_preserve_both_platforms()`
 	# @used-by :meth:`HistoricalAdmissionTests.test_explicit_reconciled_baseline_preserves_history_without_granting_publication()`

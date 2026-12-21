@@ -16,6 +16,7 @@ for p in (SCRIPTS, TESTS):
 	if str(p) not in sys.path:
 		sys.path.insert(0, str(p))
 # @used-by :meth:`GitFixtureCacheTests.test_clone_template_bare_repo_caches_init_and_supports_push()`
+# @used-by :meth:`GitFixtureCacheTests.test_clone_template_committed_pair_caches_commit_and_push_and_isolates()`
 # @used-by :meth:`GitFixtureCacheTests.test_clone_template_git_repo_caches_init_and_isolates_clones()`
 def _git_out(repo: Path, *args: str) -> str:
 	proc = subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=30, check=True)
@@ -118,5 +119,27 @@ class GitFixtureCacheTests(unittest.TestCase):
 			self.assertGreaterEqual(clear_spy.call_count, 2)
 			self.assertEqual(orig_cwd, os.getcwd())
 			self.assertEqual(orig_sentinel, os.environ.get('HARNESS_INPROC_ERR_SENTINEL'))
+	# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+	# @used-by :mod:`unittest`
+	def test_clone_template_committed_pair_caches_commit_and_push_and_isolates(self) -> None:
+		import git_fixture_cache
+		with tempfile.TemporaryDirectory() as tmp:
+			base = Path(tmp).resolve()
+			files = {'sample.txt': 'VAL = 1\n'}
+			with patch('git_fixture_cache.subprocess.run', wraps=subprocess.run) as spy:
+				w1, b1 = git_fixture_cache.clone_template_committed_pair(base / 'w1', base / 'b1.git', key='pair-iso-test', files=files, commit_message='seed')
+				first_calls = spy.call_count
+				w2, b2 = git_fixture_cache.clone_template_committed_pair(base / 'w2', base / 'b2.git', key='pair-iso-test', files=files, commit_message='seed', remote_url='https://github.com/acme/demo.git', use_instead_of=True)
+				self.assertEqual(first_calls, spy.call_count)
+			self.assertEqual('VAL = 1\n', (w1 / 'sample.txt').read_text(encoding='utf-8'))
+			self.assertEqual(b1.as_posix(), _git_out(w1, 'remote', 'get-url', 'origin'))
+			self.assertEqual('https://github.com/acme/demo.git', _git_out(w2, 'config', '--get', 'remote.origin.url'))
+			self.assertEqual(b2.as_posix(), _git_out(w2, 'remote', 'get-url', 'origin'))
+			self.assertEqual(b2.as_posix(), _git_out(w2, 'remote', 'get-url', '--push', 'origin'))
+			(w1 / 'sample.txt').write_text('VAL = 2\n', encoding='utf-8')
+			_git_out(w1, 'add', 'sample.txt')
+			_git_out(w1, 'commit', '-m', 'second')
+			_git_out(w1, 'push')
+			self.assertNotEqual(_git_out(b1, 'rev-parse', 'main'), _git_out(b2, 'rev-parse', 'main'))
 if '__main__' == __name__:
 	unittest.main()

@@ -178,6 +178,7 @@ class WorkerSemaphore:
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.run()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
 	# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_02_worker_semaphore_fair_share_heartbeat_and_barrier()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_05_preflight_uses_parallel_runner_semaphore_and_unittest_fallback()`
 	@staticmethod
 	def slot_budget(requested: int, *, max_slots: int | None=None, slots_dir: Path | str | None=None, ttl_s: float=120.0, wait_timeout: float=30.0, poll_interval: float=0.1, acquire_fn=None, heartbeat_interval: float | None=None):
 		# @used-by :meth:`WorkerSemaphore.slot_budget()`

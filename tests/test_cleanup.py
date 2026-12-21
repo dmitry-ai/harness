@@ -4,8 +4,9 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from typing import override
-import json
 import io
+import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 import sqlite3
@@ -32,6 +33,10 @@ class CleanupTests(TemporaryCase):
 	@override
 	def setUp(self):
 		super().setUp()
+		# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+		iso_home = self.root / 'iso_home'
+		iso_home.mkdir(exist_ok=True)
+		self.enterContext(patch.dict(os.environ, {**isolated_host_env(), 'USERPROFILE': str(iso_home), 'HOME': str(iso_home), 'APPDATA': str(iso_home / 'AppData/Roaming')}, clear=False))
 		self.now = datetime(2026, 10, 18, 15, tzinfo=timezone.utc)
 		self.config = deepcopy(runtime.settings())
 		self.daily = self.root / 'daily'

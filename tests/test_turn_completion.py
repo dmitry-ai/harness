@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from typing import override
 import json
+import os
 from pathlib import Path
 import sqlite3
 import sys
@@ -12,10 +13,16 @@ import unittest
 from unittest.mock import patch
 import uuid
 SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
-sys.path.insert(0, str(SCRIPTS))
+TESTS = Path(__file__).resolve().parent
+for _p in (SCRIPTS, TESTS):
+	if str(_p) not in sys.path:
+		sys.path.insert(0, str(_p))
+# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+from git_fixture_cache import clone_template_bare_repo, clone_template_committed_pair, clone_template_git_repo, run_harness_inprocess
 # 2026-11-26 "Enforce pushed Git tags on issue-closing commits in lifecycle gates": https://github.com/dmitry-ai/harness/issues/263
 from agent_tools import completion, journal, metadata, repo_tags, storage, workflow, text_workflow
 from agent_tools.causal_checks import unsupported_probability_claims
+from agent_tools.env_isolation_contracts import isolated_host_env
 from agent_tools.platforms import codex, antigravity
 # 2026-11-23
 # "Prepend JSON metadata headers to new journal responses":
@@ -300,6 +307,8 @@ class CompletionCase(unittest.TestCase):
 	def setUp(self):
 		self.temp = tempfile.TemporaryDirectory()
 		self.addCleanup(self.temp.cleanup)
+		# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+		self.enterContext(patch.dict(os.environ, {**isolated_host_env(), 'HARNESS_TEST_NO_FSYNC': '1'}, clear=False))
 		self.root = Path(self.temp.name)
 		self.project = self.root / 'ordinary analysis'
 		self.project.mkdir()
@@ -1018,6 +1027,8 @@ class AntigravityCompletionTests(unittest.TestCase):
 	def setUp(self):
 		self.temp = tempfile.TemporaryDirectory()
 		self.addCleanup(self.temp.cleanup)
+		# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+		self.enterContext(patch.dict(os.environ, {**isolated_host_env(), 'HARNESS_TEST_NO_FSYNC': '1'}, clear=False))
 		self.root = Path(self.temp.name)
 		self.project = self.root / 'project'
 		self.project.mkdir()
@@ -1401,13 +1412,12 @@ class AntigravityCompletionTests(unittest.TestCase):
 	def test_code_and_issue_lifecycle_gate_blocks_uncommitted_unpushed_and_open_issue_in_prepare(self):
 		import subprocess
 		bare = self.root / 'remote.git'
-		subprocess.run(['git', 'init', '--bare', str(bare)], check=True, capture_output=True)
+		# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+		clone_template_bare_repo(bare)
 		code_repo = self.project / 'code'
 		(self.project / '_/ꘖ').mkdir(parents=True, exist_ok=True)
-		code_repo.mkdir(parents=True, exist_ok=True)
 		# 2026-11-26 "Enforce pushed Git tags on issue-closing commits in lifecycle gates": https://github.com/dmitry-ai/harness/issues/263
-		subprocess.run(['git', 'init'], cwd=code_repo, check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
-		(code_repo / '.git/config').write_text((code_repo / '.git/config').read_text(encoding='utf-8') + f'[user]\n\temail = test@example.com\n\tname = Test\n[remote "origin"]\n\turl = {bare.as_posix()}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n', encoding='utf-8')
+		clone_template_git_repo(code_repo, remote_url=bare.as_posix())
 		mod = code_repo / 'mod.py'
 		mod.write_text('x = 1\n', encoding='utf-8')
 		# 2026-11-23
@@ -1656,14 +1666,12 @@ class AntigravityCompletionTests(unittest.TestCase):
 		self.assertFalse(lock_old.exists())
 		self.assertTrue(lock_fresh.exists())
 		bare = self.root / 'remote-blobs.git'
-		subprocess.run(['git', 'init', '--bare', str(bare)], check=True, capture_output=True)
+		# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+		clone_template_bare_repo(bare)
 		# 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
 		repo = self.root / 'blob-proj/code'
-		list(map(Path.mkdir, (repo.parent, repo.parent / '_', repo)))
-		subprocess.run(['git', 'init'], cwd=repo, check=True, capture_output=True)
-		subprocess.run(['git', 'config', 'user.email', 'test@example.com'], cwd=repo, check=True, capture_output=True)
-		subprocess.run(['git', 'config', 'user.name', 'Test'], cwd=repo, check=True, capture_output=True)
-		subprocess.run(['git', 'remote', 'add', 'origin', str(bare)], cwd=repo, check=True, capture_output=True)
+		list(map(Path.mkdir, (repo.parent, repo.parent / '_')))
+		clone_template_git_repo(repo, remote_url=bare.as_posix())
 		har_file = repo / 'source/session.har'
 		har_file.parent.mkdir(parents=True, exist_ok=True)
 		har_file.write_bytes(b'H' * 1024)
@@ -1917,14 +1925,13 @@ class IssueLifecycleTests(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as temp:
 			base = Path(temp)
 			bare = base / 'remote.git'
-			subprocess.run(['git', 'init', '--bare', str(bare)], check=True, capture_output=True)
+			# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+			clone_template_bare_repo(bare)
 			project = base / 'proj'
 			(project / '_/\ua616').mkdir(parents=True, exist_ok=True)
 			code_repo = project / 'code'
-			code_repo.mkdir(parents=True, exist_ok=True)
 			# 2026-11-26 "Enforce pushed Git tags on issue-closing commits in lifecycle gates": https://github.com/dmitry-ai/harness/issues/263
-			subprocess.run(['git', 'init'], cwd=code_repo, check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
-			(code_repo / '.git/config').write_text((code_repo / '.git/config').read_text(encoding='utf-8') + f'[user]\n\temail = test@example.com\n\tname = Test\n[remote "origin"]\n\turl = https://github.com/dmitry-ai/antigravity-addons.git\n\tpushurl = {bare.as_posix()}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n[url "{bare.as_posix()}"]\n\tinsteadOf = https://github.com/dmitry-ai/antigravity-addons.git\n', encoding='utf-8')
+			clone_template_git_repo(code_repo, remote_url='https://github.com/dmitry-ai/antigravity-addons.git', push_url=bare.as_posix(), instead_of='https://github.com/dmitry-ai/antigravity-addons.git')
 			url_a = 'https://github.com/dmitry-ai/antigravity-addons/' + 'issues/901'
 			url_b = 'https://github.com/dmitry-ai/antigravity-addons/' + 'issues/902'
 			url_backlog = 'https://github.com/dmitry-ai/antigravity-addons/' + 'issues/903'
@@ -1964,14 +1971,13 @@ class IssueLifecycleTests(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as temp:
 			base = Path(temp)
 			bare = base / 'remote.git'
-			subprocess.run(['git', 'init', '--bare', str(bare)], check=True, capture_output=True)
+			# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+			clone_template_bare_repo(bare)
 			project = base / 'proj'
 			(project / '_/\ua616').mkdir(parents=True, exist_ok=True)
 			code_repo = project / 'code'
-			code_repo.mkdir(parents=True, exist_ok=True)
 			# 2026-11-26 "Enforce pushed Git tags on issue-closing commits in lifecycle gates": https://github.com/dmitry-ai/harness/issues/263
-			subprocess.run(['git', 'init'], cwd=code_repo, check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
-			(code_repo / '.git/config').write_text((code_repo / '.git/config').read_text(encoding='utf-8') + f'[user]\n\temail = test@example.com\n\tname = Test\n[remote "origin"]\n\turl = https://github.com/dmitry-ai/antigravity-addons.git\n\tpushurl = {bare.as_posix()}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n[url "{bare.as_posix()}"]\n\tinsteadOf = https://github.com/dmitry-ai/antigravity-addons.git\n', encoding='utf-8')
+			clone_template_git_repo(code_repo, remote_url='https://github.com/dmitry-ai/antigravity-addons.git', push_url=bare.as_posix(), instead_of='https://github.com/dmitry-ai/antigravity-addons.git')
 			url_mono = 'https://github.com/dmitry-ai/antigravity-addons/' + 'issues/910'
 			url_p = 'https://github.com/dmitry-ai/antigravity-addons/' + 'issues/920'
 			url_c1 = 'https://github.com/dmitry-ai/antigravity-addons/' + 'issues/921'
@@ -2031,14 +2037,13 @@ class IssueLifecycleTests(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as temp:
 			base = Path(temp)
 			bare = base / 'remote.git'
-			subprocess.run(['git', 'init', '--bare', str(bare)], check=True, capture_output=True)
+			# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+			clone_template_bare_repo(bare)
 			project = base / 'proj'
 			(project / '_/\ua616').mkdir(parents=True, exist_ok=True)
 			code_repo = project / 'code'
-			code_repo.mkdir(parents=True)
 			# 2026-11-26 "Enforce pushed Git tags on issue-closing commits in lifecycle gates": https://github.com/dmitry-ai/harness/issues/263
-			subprocess.run(['git', 'init'], cwd=code_repo, check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
-			(code_repo / '.git/config').write_text((code_repo / '.git/config').read_text(encoding='utf-8') + f'[user]\n\temail = test@example.com\n\tname = Test\n[remote "origin"]\n\turl = https://github.com/dmitry-ai/antigravity-addons.git\n\tpushurl = {bare.as_posix()}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n[url "{bare.as_posix()}"]\n\tinsteadOf = https://github.com/dmitry-ai/antigravity-addons.git\n', encoding='utf-8')
+			clone_template_git_repo(code_repo, remote_url='https://github.com/dmitry-ai/antigravity-addons.git', push_url=bare.as_posix(), instead_of='https://github.com/dmitry-ai/antigravity-addons.git')
 			url_single = 'https://github.com/dmitry-ai/antigravity-addons/' + 'issues/931'
 			url_backlog = 'https://github.com/dmitry-ai/antigravity-addons/' + 'issues/932'
 			url_foreign = 'https://github.com/dmitry-ai/antigravity-addons/' + 'issues/999'
@@ -2453,7 +2458,8 @@ class AntigravityAddonsIntegrationTests(unittest.TestCase):
 			self.assertEqual({p.relative_to(proj_a).as_posix(): p.read_bytes() for p in proj_a.rglob('*') if p.is_file()}, before_dry)
 			self.assertEqual(sorted((p.relative_to(proj_a).as_posix() for p in proj_a.rglob('*') if p.is_dir())), before_dirs)
 			sub_env = {**os.environ, 'USERPROFILE': str(ag_home), 'APPDATA': str(t / 'sandbox_roaming')}
-			cli_dry = subprocess.run([sys.executable, str(SCRIPTS / 'harness.py'), 'turn-begin', str(proj_a), '--conversation', primary_cid, '--platform', 'antigravity', '--dry-run'], env=sub_env, capture_output=True, text=True, encoding='utf-8', check=False)
+			# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+			cli_dry = run_harness_inprocess(['turn-begin', str(proj_a), '--conversation', primary_cid, '--platform', 'antigravity', '--dry-run'], env=sub_env)
 			self.assertEqual(cli_dry.returncode, 0, cli_dry.stderr or cli_dry.stdout)
 			self.assertTrue(json.loads(cli_dry.stdout)['dry_run'])
 			self.assertFalse((proj_a / '\ua616/data/turns').exists())
@@ -2508,10 +2514,8 @@ class AntigravityAddonsIntegrationTests(unittest.TestCase):
 			(proj / '\ua66e/\u227b').mkdir(parents=True)
 			(proj / '\ua66e/\u227a').mkdir(parents=True)
 			(proj / '\ua616/KB/Evidence').mkdir(parents=True)
-			subprocess.run(['git', 'init', str(code_repo)], capture_output=True, check=True)
-			subprocess.run(['git', '-C', str(code_repo), 'config', 'user.email', 'test@example.com'], capture_output=True, check=True)
-			subprocess.run(['git', '-C', str(code_repo), 'config', 'user.name', 'Test'], capture_output=True, check=True)
-			subprocess.run(['git', '-C', str(code_repo), 'remote', 'add', 'origin', 'https://github.com/dmitry-ai/harness.git'], capture_output=True, check=True)
+			# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+			clone_template_git_repo(code_repo, remote_url='https://github.com/dmitry-ai/harness.git')
 			mod_py = code_repo / 'mod.py'
 			mod_py.write_text('# https://github.com/dmitry-ai/harness/issues/1\nx = 1\n', encoding='utf-8')
 			subprocess.run(['git', '-C', str(code_repo), 'add', 'mod.py'], capture_output=True, check=True)
@@ -2554,7 +2558,8 @@ class AntigravityAddonsIntegrationTests(unittest.TestCase):
 			before_files = {p.relative_to(proj).as_posix(): p.read_bytes() for p in proj.rglob('*') if p.is_file() and '.git/' not in p.as_posix()}
 			before_dirs = sorted((p.relative_to(proj).as_posix() for p in proj.rglob('*') if p.is_dir() and '.git' not in p.parts))
 			sub_env = {**os.environ, 'USERPROFILE': str(ag_home), 'APPDATA': str(t / 'sandbox_roaming')}
-			bad_proc = subprocess.run([sys.executable, str(SCRIPTS / 'harness.py'), 'answer-check', str(proj), '--response-file', str(bad_cand), '--conversation', primary_cid, '--platform', 'antigravity'], env=sub_env, capture_output=True, text=True, encoding='utf-8', check=False)
+			# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+			bad_proc = run_harness_inprocess(['answer-check', str(proj), '--response-file', str(bad_cand), '--conversation', primary_cid, '--platform', 'antigravity'], env=sub_env)
 			self.assertEqual(bad_proc.returncode, 2, bad_proc.stderr or bad_proc.stdout)
 			bad_json = json.loads(bad_proc.stdout)
 			self.assertFalse(bad_json['valid'])
@@ -2579,7 +2584,7 @@ class AntigravityAddonsIntegrationTests(unittest.TestCase):
 			child_res = completion.check_answer(proj, good_cand.read_text(encoding='utf-8'), child_cid, response_path=good_cand, platform='antigravity', backend=backend)
 			self.assertTrue(child_res['valid'], child_res)
 			self.assertEqual(child_res['role'], 'child')
-			good_proc = subprocess.run([sys.executable, str(SCRIPTS / 'harness.py'), 'answer-check', str(proj), '--response-file', str(good_cand), '--conversation', child_cid, '--platform', 'antigravity'], env=sub_env, capture_output=True, text=True, encoding='utf-8', check=False)
+			good_proc = run_harness_inprocess(['answer-check', str(proj), '--response-file', str(good_cand), '--conversation', child_cid, '--platform', 'antigravity'], env=sub_env)
 			self.assertEqual(good_proc.returncode, 0, good_proc.stderr or good_proc.stdout)
 			self.assertTrue(json.loads(good_proc.stdout)['valid'])
 			self.assertFalse((proj / '\ua616/data/turns').exists())
@@ -2911,7 +2916,8 @@ class AntigravityAddonsIntegrationTests(unittest.TestCase):
 				self.assertEqual(len(rpc_calls), calls_before_sync + 1)
 			# CLI dry-run smoke test
 			sub_env = {**os.environ, 'USERPROFILE': str(ag_home), 'APPDATA': str(t / 'sandbox_roaming')}
-			cli_res = subprocess.run([sys.executable, str(SCRIPTS / 'harness.py'), 'sync-conversation-title', str(proj), '--conversation', cid_a, '--platform', 'antigravity', '--dry-run'], env=sub_env, capture_output=True, text=True, encoding='utf-8', check=False)
+			# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+			cli_res = run_harness_inprocess(['sync-conversation-title', str(proj), '--conversation', cid_a, '--platform', 'antigravity', '--dry-run'], env=sub_env)
 			self.assertEqual(cli_res.returncode, 0, cli_res.stderr or cli_res.stdout)
 			cli_json = json.loads(cli_res.stdout)
 			self.assertEqual(cli_json['title'], '191, 204')
@@ -2934,22 +2940,13 @@ class AntigravityAddonsIntegrationTests(unittest.TestCase):
 			# 2026-11-24
 			# "Reduce subprocess overhead in PreToolUse tests and Git lifecycle checks":
 			# https://github.com/dmitry-ai/harness/issues/175
-			subprocess.run(['git', 'init', '--bare', '-b', 'main', str(bare_a)], check=True, capture_output=True)
-			subprocess.run(['git', 'init', '--bare', '-b', 'main', str(bare_b)], check=True, capture_output=True)
+			# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
 			for p, bare, peer_other, slug in ((peer_a, bare_a, peer_b, 'test-org/peer-a'), (peer_b, bare_b, peer_a, 'test-org/peer-b')):
 				(p / '\ua66e/\u227b/1\u201320').mkdir(parents=True)
 				(p / '\ua66e/\u227a/1\u201320').mkdir(parents=True)
 				(p / '_/\ua616').mkdir(parents=True)
 				(p / '_/\ua616/paths.json').write_text(json.dumps({'profile': 'dual_repo', 'similar_projects': [peer_other.as_posix()]}), encoding='utf-8')
-				c_dir = p / 'code'
-				c_dir.mkdir(parents=True)
-				subprocess.run(['git', 'init', '-b', 'main'], cwd=c_dir, check=True, capture_output=True)
-				cfg = c_dir / '.git/config'
-				cfg.write_text(cfg.read_text(encoding='utf-8') + f'[user]\n\temail = test@example.com\n\tname = Test\n[remote "origin"]\n\turl = https://github.com/{slug}.git\n\tpushurl = {bare.as_posix()}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n', encoding='utf-8')
-				(c_dir / 'app.py').write_text('x = 0\n', encoding='utf-8')
-				subprocess.run(['git', 'add', 'app.py'], cwd=c_dir, check=True, capture_output=True)
-				subprocess.run(['git', 'commit', '-m', f'https://github.com/{slug}/issues/1'], cwd=c_dir, check=True, capture_output=True)
-				subprocess.run(['git', 'push', '-u', 'origin', 'main'], cwd=c_dir, check=True, capture_output=True)
+				clone_template_committed_pair(p / 'code', bare, key=f'parity-{slug}', files={'app.py': 'x = 0\n'}, commit_message=f'https://github.com/{slug}/issues/1', remote_url=f'https://github.com/{slug}.git')
 			ag_home = t / 'ag_home'
 			backend = ag_home / '.gemini/antigravity'
 			(ag_home / '.gemini/config/projects').mkdir(parents=True)

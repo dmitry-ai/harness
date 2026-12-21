@@ -10,15 +10,17 @@ import tempfile
 import unittest
 WT_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = WT_ROOT / 'scripts'
-if str(SCRIPTS) not in sys.path:
-	sys.path.insert(0, str(SCRIPTS))
+TESTS = WT_ROOT / 'tests'
+for _p in (SCRIPTS, TESTS):
+	if str(_p) not in sys.path:
+		sys.path.insert(0, str(_p))
+# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
+from git_fixture_cache import clone_template_committed_pair
 # @used-by :func:`_commit_all()`
-# @used-by :func:`_init_batch_repo()`
 # @used-by :meth:`BatchWorktreeLanderTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
 def _git(repo: Path, *args: str) -> str:
 	proc = subprocess.run(['git', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=True, timeout=60)
 	return (proc.stdout or '').strip()
-# @used-by :func:`_init_batch_repo()`
 # @used-by :meth:`BatchWorktreeLanderTests.test_01_batch_land_resolves_shared_xref_overlap_runs_single_suite_tags_both_tips_and_passes_close_verifier()`
 # @used-by :meth:`BatchWorktreeLanderTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
 # @used-by :meth:`BatchWorktreeLanderTests.test_03_cli_multi_worktree_dispatch_legacy_namespace_and_dirty_main_multi_branch()`
@@ -28,6 +30,7 @@ def _commit_all(repo: Path, msg: str) -> str:
 	_git(repo, 'add', '-A')
 	_git(repo, 'commit', '--no-verify', '-m', msg)
 	return _git(repo, 'rev-parse', 'HEAD')
+# 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
 # @used-by :meth:`BatchWorktreeLanderTests.test_01_batch_land_resolves_shared_xref_overlap_runs_single_suite_tags_both_tips_and_passes_close_verifier()`
 # @used-by :meth:`BatchWorktreeLanderTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
 # @used-by :meth:`BatchWorktreeLanderTests.test_03_cli_multi_worktree_dispatch_legacy_namespace_and_dirty_main_multi_branch()`
@@ -36,18 +39,9 @@ def _commit_all(repo: Path, msg: str) -> str:
 def _init_batch_repo(base: Path) -> tuple[Path, Path, Path]:
 	proj, remote = (base / 'proj', base / 'origin.git')
 	repo = proj / 'repo'
-	(repo / 'scripts').mkdir(parents=True)
-	(repo / 'tests').mkdir(parents=True)
 	(proj / '\ua616/data').mkdir(parents=True)
-	_git(base, 'init', '--bare', str(remote))
-	_git(repo, 'init', '-b', 'main')
-	_git(repo, 'config', 'user.email', 'test@example.com')
-	_git(repo, 'config', 'user.name', 'Test')
-	_git(repo, 'remote', 'add', 'origin', str(remote))
-	(repo / 'scripts/shared.py').write_text('# @used-by unused\ndef helper() -> int:\n\treturn 1\n', encoding='utf-8', newline='\n')
-	(repo / 'tests/test_smoke.py').write_text('import sys, unittest\nfrom pathlib import Path\nsys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))\nimport shared\nclass SmokeT(unittest.TestCase):\n\tdef test_ok(self):\n\t\tself.assertEqual(1, shared.helper())\n', encoding='utf-8', newline='\n')
-	_commit_all(repo, 'init')
-	_git(repo, 'push', '-u', 'origin', 'main')
+	files = {'scripts/shared.py': '# @used-by unused\ndef helper() -> int:\n\treturn 1\n', 'tests/test_smoke.py': 'import sys, unittest\nfrom pathlib import Path\nsys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))\nimport shared\nclass SmokeT(unittest.TestCase):\n\tdef test_ok(self):\n\t\tself.assertEqual(1, shared.helper())\n'}
+	clone_template_committed_pair(repo, remote, key='batch-worktree-lander', files=files, commit_message='init')
 	return (proj, repo, proj / '\ua616/data/worktrees')
 # @used-by :mod:`unittest`
 class BatchWorktreeLanderTests(unittest.TestCase):
