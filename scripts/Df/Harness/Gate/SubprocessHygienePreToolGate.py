@@ -8,6 +8,16 @@ class SubprocessHygienePreToolGate:
 	TOOLS = frozenset({'write_file', 'edit_file', 'run_command'})
 	__RESERVED_DEVICES = frozenset({'aux', 'com1', 'com2', 'com3', 'com4', 'com5', 'com6', 'com7', 'com8', 'com9', 'con', 'lpt1', 'lpt2', 'lpt3', 'lpt4', 'lpt5', 'lpt6', 'lpt7', 'lpt8', 'lpt9', 'nul', 'prn'})
 	# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
+	# @used-by :meth:`SubprocessHygienePreToolGate.__redirect_target()`
+	@staticmethod
+	def __bash_combined_target(tokens: list, idx: int) -> tuple[str, str]:
+		r = ('', '')
+		if '>' == tokens[idx].value and idx + 2 < len(tokens) and 'op' == tokens[idx + 1].kind and '&' == tokens[idx + 1].value and 'word' == tokens[idx + 2].kind:
+			cand = str(tokens[idx + 2].value)
+			if cand and (not cand.isdigit()) and '-' != cand:
+				r = ('>&', cand)
+		return r
+	# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
 	# @used-by :meth:`SubprocessHygienePreToolGate.__check_nested()`
 	# @used-by :meth:`SubprocessHygienePreToolGate.__check_tokens()`
 	# @used-by :meth:`SubprocessHygienePreToolGate.check()`
@@ -50,12 +60,11 @@ class SubprocessHygienePreToolGate:
 	def __check_tokens(cls, tokens: list, depth: int) -> str | None:
 		r: str | None = None
 		for idx, tok in enumerate(tokens):
-			if 'redirect' == tok.kind and '>' in tok.value and ('>&' not in tok.value):
-				tgt = tokens[idx + 1].value if idx + 1 < len(tokens) and 'word' == tokens[idx + 1].kind else ''
-				if tgt and (not str(tgt).startswith('&')) and cls.__is_reserved_device_target(tgt):
-					r = f'SUBPROCESS-HYGIENE: Output redirection ({tok.value}{tgt}) targets Windows reserved device name; use /dev/null in Cygwin bash or $null in PowerShell 7 and isolate live probes inside <project>/\ua616/data/scratch/.'
-					break
-			elif tok.kind in ('scriptblock', 'subshell') and 0 < depth and tok.value.strip():
+			op, tgt = cls.__redirect_target(tokens, idx)
+			if tgt and cls.__is_reserved_device_target(tgt):
+				r = f'SUBPROCESS-HYGIENE: Output redirection ({op}{tgt}) targets Windows reserved device name; use /dev/null in Cygwin bash or $null in PowerShell 7 and isolate live probes inside <project>/\ua616/data/scratch/.'
+				break
+			if tok.kind in ('scriptblock', 'subshell') and 0 < depth and tok.value.strip():
 				r = cls.__check_command(tok.value, depth - 1)
 				if None is not r:
 					break
@@ -89,6 +98,18 @@ class SubprocessHygienePreToolGate:
 			stem = word.split(':', 1)[0].split('.', 1)[0]
 			r = stem in cls.__RESERVED_DEVICES
 		return r
+	# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
+	# @used-by :meth:`SubprocessHygienePreToolGate.__check_tokens()`
+	@classmethod
+	def __redirect_target(cls, tokens: list, idx: int) -> tuple[str, str]:
+		tok, r = (tokens[idx], ('', ''))
+		if 'redirect' == tok.kind and '>' in tok.value and ('>&' not in tok.value):
+			nxt = tokens[idx + 1] if idx + 1 < len(tokens) else None
+			if None is not nxt and 'word' == nxt.kind and (not str(nxt.value).startswith('&')):
+				r = (tok.value, str(nxt.value))
+			else:
+				r = cls.__bash_combined_target(tokens, idx)
+		return r
 	# @used-by :func:`agent_tools.gates.subprocess_hygiene.check()`
 	# @used-by :func:`agent_tools.subprocess_hygiene_gate.evaluate_pre_tool_use_subprocess_hygiene()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_thin_pretool_shims_and_checkers()`
@@ -97,8 +118,8 @@ class SubprocessHygienePreToolGate:
 	# @used-by :meth:`test_subprocess_hygiene_run_command_nul.SubprocessHygieneRunCommandNulTests.test_05_r1_audit_vectors_fd_dups_quoted_pwsh_and_python_subprocess()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		if 'run_command' == name:
-			cmd = (args or {}).get('CommandLine')
-			r = self.__check_command(str(cmd)) if cmd else None
+			cmd = str((args or {}).get('CommandLine') or '')
+			r = self.__check_command(cmd) if '>' in cmd else None
 		elif name in ('write_file', 'edit_file'):
 			r = self.__check_write(name, args, payload)
 		else:

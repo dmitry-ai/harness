@@ -4,16 +4,13 @@
 from __future__ import annotations
 from dataclasses import replace
 from Df.Harness.Command.CommandParser import CommandParser
-# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
-from Df.Harness.Command.NestedShellExtractor import NestedShellExtractor
 from Df.Harness.Command.ParsedInvocation import ParsedInvocation
 from Df.Harness.Command.ShellToken import ShellToken
 class LegacyPowerShellGate:
 	NAME = 'EXEC-1-LEGACY-POWERSHELL-GATE'
 	PRIORITY = 42
 	TOOLS = frozenset({'run_command'})
-	# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
-	__BASH_EXES = NestedShellExtractor.BASH_EXES
+	__BASH_EXES = frozenset({'bash', 'sh', 'zsh'})
 	__LEGACY_EXES = frozenset({'powershell', 'powershell_ise'})
 	__SCRIPTBLOCK_EXES = frozenset({'%', '&', '.', '?', 'foreach', 'foreach-object', 'icm', 'invoke-command', 'invoke-expression', 'measure-command', 'sajb', 'start-job', 'start-threadjob', 'where', 'where-object'})
 	__SHELL_EXES = frozenset({'bash', 'cmd', 'pwsh', 'sh', 'zsh'})
@@ -112,6 +109,7 @@ class LegacyPowerShellGate:
 			r = cls.__check_start_tokens(inv, inv.raw_executable, inv.tokens[1:], depth) if is_cmd else cls.__deny_start(inv.raw_executable, cls.__extract_ps_start_target(inv.tokens[1:]))
 		elif exe in cls.__BASH_EXES or 'pwsh' == exe:
 			# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
+			from Df.Harness.Command.NestedShellExtractor import NestedShellExtractor
 			nested = NestedShellExtractor.extract_bash_cmd(inv.args) if exe in cls.__BASH_EXES else NestedShellExtractor.extract_pwsh_cmd(inv)
 			r = cls.__scan_command(nested, depth) if nested else None
 		return r or cls.__check_scriptblocks(inv, depth)
@@ -230,6 +228,7 @@ class LegacyPowerShellGate:
 	# @used-by :meth:`test_legacy_powershell_gate.LegacyPowerShellGateTests.test_02_allows_pwsh_bash_and_non_executable_mentions()`
 	# @used-by :meth:`test_legacy_powershell_gate.LegacyPowerShellGateTests.test_06_depth_bound_terminates_without_recursion_error()`
 	# @used-by :meth:`test_legacy_powershell_gate.LegacyPowerShellGateTests.test_07_cmd_and_start_preserve_resolved_tokens_and_quoting()`
+	# @used-by :meth:`test_subprocess_hygiene_run_command_nul.SubprocessHygieneRunCommandNulTests.test_05_r1_audit_vectors_fd_dups_quoted_pwsh_and_python_subprocess()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		cmd = (args or {}).get('CommandLine') if 'run_command' == name else None
 		return self.check_command(str(cmd)) if cmd else None

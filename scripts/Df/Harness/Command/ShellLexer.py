@@ -7,7 +7,7 @@ class ShellLexer:
 	__BACKTICK_MAP = {'0': '\x00', 'a': '\a', 'b': '\b', 'f': '\f', 'n': '\n', 'r': '\r', 't': '\t', 'v': '\v'}
 	__MULTI_OPS = ('&&', '||', '|&')
 	# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
-	__MULTI_REDIRS = ('2>&1', '1>&2', '&>>', '*>>', '2>>', '1>>', '<<-', '<<', '>>', '&>', '>|', '*>', '2>', '1>')
+	__MULTI_REDIRS = ('2>&1', '1>&2', '&>>', '*>>', '2>>', '1>>', '2>|', '1>|', '<<-', '<<', '>>', '&>', '>|', '*>', '2>', '1>')
 	__SEP_OPS = frozenset({';', '&&', '||', '|', '|&', '\n'})
 	__WORD_BREAKS = frozenset({' ', '\t', '\r', '\n', ';', '|', '&', '<', '>'})
 	# @used-by :func:`Df.Harness.lib.shadow_command._build_command_argv()`

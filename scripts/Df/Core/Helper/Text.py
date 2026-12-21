@@ -19,6 +19,7 @@ class Text:
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.consume_assignment()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.expand_text()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.resolve_tokens()`
+	# @used-by :meth:`Df.Harness.Command.NestedShellExtractor.NestedShellExtractor.extract_cmd_payload()`
 	# @used-by :meth:`Df.Harness.Command.WrapperUnwrapper.WrapperUnwrapper.__peel_once()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__is_safe_watchdog_wrap()`
 	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.__check_cmd_tokens()`

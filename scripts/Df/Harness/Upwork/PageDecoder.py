@@ -63,6 +63,7 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__read_verified_pkg_in_root()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
 	# @used-by :meth:`Df.Harness.Arch.VerdictDecoder.VerdictDecoder.parse_verdict_bytes()`
+	# @used-by :meth:`Df.Harness.Command.NestedShellExtractor.NestedShellExtractor.__extract_py_input_cmd()`
 	# @used-by :meth:`Df.Harness.Experiment.AssertionEvaluator.AssertionEvaluator.__select_raw()`
 	# @used-by :meth:`Df.Harness.Gate.HookWorkspaceLocator.HookWorkspaceLocator.__state_competes()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__read_staged_markdown()`
