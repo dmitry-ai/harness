@@ -250,26 +250,29 @@ class Enforcement:
 		return out
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Enforcement.__commit_finding_messages()`
 	# @used-by :meth:`Enforcement.__evaluate_write_against_index()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_resolves_legacy_review_owners_from_raw_index()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_01_pivot_supersession_marks_deleted_and_reset_module_findings_non_blocking()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_05_r1_isolation_pattern_gate_and_violated_persistence()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
 	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_03_not_planned_preflight_blocks_worktree_and_enforces_cap()`
 	@staticmethod
 	def blocking_findings(index: dict[str, Any], *, target: str | None=None, conversation_id: str | None=None) -> list[dict[str, Any]]:
 		owners = Enforcement.__index_owners(index)
-		has_precs = bool(index.get('accepted_adr_precedents'))
-		adr_cls = None
-		if has_precs:
-			from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
-			adr_cls = AdrPrecedentStore
+		waive_cls = None
+		if index.get('accepted_adr_precedents') or index.get('scoped_boundary_rulings'):
+			from Df.Harness.Arch.ScopedBoundaryRulingSpecification import ScopedBoundaryRulingSpecification
+			waive_cls = ScopedBoundaryRulingSpecification
 		out: list[dict[str, Any]] = []
 		for item in index.get('open_findings') or ():
 			if not isinstance(item, dict) or 'open' != item.get('status') or item.get('severity') not in ('significant', 'critical'):
 				continue
-			if None is not adr_cls and adr_cls.is_covered_by_precedent(index, item):
+			if None is not waive_cls and waive_cls.is_waived(index, item):
 				continue
 			if (None is target or item.get('target') == target or (not item.get('target'))) and (None is conversation_id or FindingScopeSpecification.applies_to_response(item, conversation_id, owners)):
 				out.append(item)
@@ -341,7 +344,8 @@ class Enforcement:
 		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 		# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
 		from Df.Harness.lib.path_template import dfh_is_linked
-		merged: dict[str, Any] = {'accepted_adr_precedents': {}, 'approved_modules': {}, 'approved_subjects': {}, 'open_findings': [], 'review_owners': {}}
+		# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
+		merged: dict[str, Any] = {'accepted_adr_precedents': {}, 'approved_modules': {}, 'approved_subjects': {}, 'open_findings': [], 'review_owners': {}, 'scoped_boundary_rulings': {}}
 		roots: list[Path] = []
 		for idx_p in idx_paths:
 			if dfh_is_linked(idx_p) or (not idx_p.is_file()):
@@ -354,9 +358,8 @@ class Enforcement:
 				continue
 			# 2026-12-14 "Implement RepoOwnerResolver for arbitrary-depth repository owner resolution": https://github.com/dmitry-ai/harness/issues/715
 			roots.append(RepoOwnerResolver.root_from_index_path(idx_p))
-			merged['accepted_adr_precedents'].update(data.get('accepted_adr_precedents') or {})
-			merged['approved_modules'].update(data.get('approved_modules') or {})
-			merged['approved_subjects'].update(data.get('approved_subjects') or {})
+			for key in ('accepted_adr_precedents', 'approved_modules', 'approved_subjects', 'scoped_boundary_rulings'):
+				merged[key].update(data.get(key) or {})
 			merged['open_findings'].extend(data.get('open_findings') or ())
 			merged['review_owners'].update(RepoReceiptSpecification.review_owners(data))
 		return (merged, roots)

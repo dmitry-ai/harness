@@ -10,6 +10,8 @@ from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.FindingSignatureNormalizer import FindingSignatureNormalizer
+# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
+from Df.Harness.Arch.ScopedBoundaryRulingSpecification import ScopedBoundaryRulingSpecification
 class ConvergenceMetricsEvaluator:
 	LOW_NOVELTY_RATIO = 0.98
 	MAX_BONUS_ROUNDS = 1
@@ -20,7 +22,8 @@ class ConvergenceMetricsEvaluator:
 	def __artifact_hash_and_text(pkg: Mapping[str, Any], mod_hashes: dict[str, str]) -> tuple[str, str]:
 		raw_txt = str(pkg.get('spec_text') or pkg.get('response_text') or '')
 		# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
-		return ConvergenceMetricsEvaluator.artifact_hash(raw_txt, mod_hashes, pkg.get('accepted_adr_precedents') or ())
+		# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
+		return ConvergenceMetricsEvaluator.artifact_hash(raw_txt, mod_hashes, pkg.get('accepted_adr_precedents') or (), scoped_boundary_ruling=pkg.get('scoped_boundary_ruling'))
 	# @used-by :meth:`ConvergenceMetricsEvaluator.compute_metrics()`
 	@staticmethod
 	def __grants_bonus_round(entry: Mapping[str, Any], pkg: Mapping[str, Any], round_idx: int, prev_spec: str, classified: Sequence[Mapping[str, Any]], prev_sigs: set[str], repeat_set: set[str]) -> bool:
@@ -52,13 +55,17 @@ class ConvergenceMetricsEvaluator:
 			out.append('adaptive_ceiling_exceeded')
 		return out
 	# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
+	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# @used-by :meth:`ConvergenceMetricsEvaluator.__artifact_hash_and_text()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__prepare_convergence_guard()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_03_scoped_boundary_ruling_changes_subject_digest_and_artifact_hash_without_code_edit()`
 	@staticmethod
-	def artifact_hash(raw_text: str, mod_hashes: Mapping[str, str], adr_precedents: Sequence[Mapping[str, Any]]=()) -> tuple[str, str]:
+	def artifact_hash(raw_text: str, mod_hashes: Mapping[str, str], adr_precedents: Sequence[Mapping[str, Any]]=(), *, scoped_boundary_ruling: Mapping[str, Any] | None=None) -> tuple[str, str]:
 		norm_txt = ' '.join(str(raw_text or '').split())
 		adr_keys = sorted((str(p.get('precedent_key') or '') for p in (adr_precedents or ()) if isinstance(p, Mapping) and p.get('precedent_key')))
-		basis = json.dumps({'text': norm_txt, 'modules': sorted(mod_hashes.items()), 'adr_precedents': adr_keys}, sort_keys=True, ensure_ascii=False)
+		ruling_sha = ScopedBoundaryRulingSpecification.ruling_digest(scoped_boundary_ruling)
+		payload: dict[str, Any] = {'text': norm_txt, 'modules': sorted(mod_hashes.items()), 'adr_precedents': adr_keys, **({'scoped_boundary_ruling': ruling_sha} if None is not ruling_sha else {})}
+		basis = json.dumps(payload, sort_keys=True, ensure_ascii=False)
 		return (hashlib.sha256(basis.encode('utf-8')).hexdigest(), norm_txt)
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
 	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_02_convergence_metrics_evaluator_tracks_baseline_bonus_and_thrash()`

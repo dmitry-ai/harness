@@ -4,14 +4,14 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
-# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
-from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
 from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
+# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
+from Df.Harness.Arch.ScopedBoundaryRulingSpecification import ScopedBoundaryRulingSpecification
 from agent_tools.path_registry import project_paths
 from agent_tools.storage import write_immutable_bytes
 class ReviewLedgerWriter:
@@ -28,34 +28,33 @@ class ReviewLedgerWriter:
 				stored.append(rec)
 		return stored
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# @used-by :meth:`ReviewLedgerWriter.__evaluate_round2_scope()`
 	@staticmethod
-	def __evaluate_precedent_verdict(index: Mapping[str, Any], verdict: Mapping[str, Any], orig_f: list[dict[str, Any]]) -> tuple[str, str, list[dict[str, Any]], list[dict[str, Any]]] | None:
-		r: tuple[str, str, list[dict[str, Any]], list[dict[str, Any]]] | None = None
-		if 'needs_changes' == str(verdict['result']) and index.get('accepted_adr_precedents'):
-			uncovered = AdrPrecedentStore.filter_uncovered_findings(index, orig_f)
-			had_covered = len(uncovered) < len(orig_f)
-			has_block = any(('open' == f.get('status') and f.get('severity') in ReviewLedgerWriter.__BLOCKING_SEVERITIES for f in uncovered))
-			inv_bad = any((isinstance(c, Mapping) and 'violated' == c.get('status') for c in verdict.get('invariant_checks') or ()))
-			if had_covered and (not has_block) and (not inv_bad):
-				r = ('approved', 'accepted_adr_precedent', uncovered, [])
-		return r
+	def __evaluate_precedent_verdict(index: Mapping[str, Any], pkg: Mapping[str, Any], verdict: Mapping[str, Any], orig_f: list[dict[str, Any]]) -> tuple[str, str, list[dict[str, Any]], list[dict[str, Any]]] | None:
+		return ScopedBoundaryRulingSpecification.evaluate_verdict_override(index, pkg, verdict, orig_f)
+	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# @used-by :meth:`ReviewLedgerWriter.persist_review_index()`
 	@staticmethod
 	def __evaluate_round2_scope(index: Mapping[str, Any], pkg: Mapping[str, Any], verdict: Mapping[str, Any]) -> tuple[str, str, list[dict[str, Any]], list[dict[str, Any]]]:
 		raw_res = str(verdict['result'])
 		orig_f = [dict(f) for f in verdict.get('findings') or () if isinstance(f, Mapping)]
-		prec_res = ReviewLedgerWriter.__evaluate_precedent_verdict(index, verdict, orig_f)
-		if None is not prec_res:
+		prec_res = ReviewLedgerWriter.__evaluate_precedent_verdict(index, pkg, verdict, orig_f)
+		if None is not prec_res and 'approved' == prec_res[0]:
 			r = prec_res
 		else:
+			work_f, pre_adv = (prec_res[2], prec_res[3]) if None is not prec_res else (orig_f, [])
 			key = ConvergenceLedger.artifact_key(pkg.get('issue_url'), str(pkg.get('subject_kind') or 'design'), target_repo=pkg.get('target_repo'))
 			entry = (index.get('convergence_ledgers') or {}).get(key)
 			round_idx = int(entry.get('total_rounds') or 0) + 1 if isinstance(entry, Mapping) else 1
 			dv_ctx = pkg.get('delta_verify_context') if isinstance(pkg.get('delta_verify_context'), Mapping) else {}
 			# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
 			can_scope = 'needs_changes' == raw_res and 2 <= round_idx and isinstance(entry, Mapping) and (dv_ctx.get('audit_mode') in ('DELTA_VERIFY', 'DELTA_CHECKLIST') or entry.get('state') in (ConvergenceLedger.DELTA_VERIFY, ConvergenceLedger.CONVERGING))
-			r = ReviewLedgerWriter.__partition_delta_verdict(pkg, entry, verdict, orig_f) if can_scope else (raw_res, 'direct_verdict', orig_f, [])
+			if can_scope:
+				d_res, d_prov, d_kept, d_adv = ReviewLedgerWriter.__partition_delta_verdict(pkg, entry, verdict, work_f)
+				r = (d_res, d_prov, d_kept, [*pre_adv, *d_adv])
+			else:
+				r = (raw_res, 'direct_verdict', work_f, pre_adv)
 		return r
 	# @used-by :meth:`ReviewLedgerWriter.persist_review_index()`
 	@staticmethod
@@ -113,16 +112,20 @@ class ReviewLedgerWriter:
 		resolved_f = [f for f in verdict.get('findings') or () if isinstance(f, Mapping) and 'resolved' == f.get('status')]
 		index['open_findings'] = [f for f in index.get('open_findings') or () if not FindingScopeSpecification.is_superseded_by_approval(f, pkg, owner, covered_rels, {}, roots=(root,), resolved_findings=resolved_f)]
 		return sorted(cached)
+	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# @used-by :meth:`ReviewLedgerWriter.persist_review_index()`
 	@staticmethod
-	def __update_rejected_state(index: dict[str, Any], pkg: Mapping[str, Any], findings: Sequence[Mapping[str, Any]], rev_entry: Mapping[str, Any]) -> None:
+	def __update_rejected_state(index: dict[str, Any], pkg: Mapping[str, Any], findings: Sequence[Mapping[str, Any]], rev_entry: Mapping[str, Any], verdict: Mapping[str, Any]) -> None:
 		subj_sha = pkg['subject_sha256']
 		owner = rev_entry.get('parent_id') or pkg.get('parent_id')
 		covered_rels = set((pkg.get('module_hashes') or {}).keys())
 		kept = [f for f in index.get('open_findings') or () if not FindingScopeSpecification.is_superseded_by_rejection(f, pkg, owner, {}, covered_rels=covered_rels)]
+		waive_ok = ScopedBoundaryRulingSpecification.verdict_allows_waiver(verdict)
 		for item in findings or ():
-			if isinstance(item, Mapping) and 'open' == item.get('status') and (not AdrPrecedentStore.is_covered_by_precedent(index, item)):
-				kept.append({**dict(item), 'review_id': rev_entry['review_id'], 'parent_id': owner, 'reviewer_id': rev_entry['reviewer_id'], 'subject_sha256': subj_sha, 'subject_kind': pkg['subject_kind'], 'issue_url': pkg.get('issue_url'), 'target_repo': pkg.get('target_repo'), 'recorded_at': rev_entry['recorded_at']})
+			if isinstance(item, Mapping) and 'open' == item.get('status'):
+				scoped = {**dict(item), 'review_id': rev_entry['review_id'], 'parent_id': owner, 'reviewer_id': rev_entry['reviewer_id'], 'subject_sha256': subj_sha, 'subject_kind': pkg['subject_kind'], 'issue_url': pkg.get('issue_url'), 'target_repo': pkg.get('target_repo'), 'recorded_at': rev_entry['recorded_at']}
+				if not (waive_ok and ScopedBoundaryRulingSpecification.is_waived(index, scoped)):
+					kept.append(scoped if waive_ok else {**scoped, 'ruling_waiver_blocked': True})
 		index['open_findings'] = kept
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.mark_packages_dispatched()`
 	@staticmethod
@@ -176,7 +179,7 @@ class ReviewLedgerWriter:
 				stored_adv = ReviewLedgerWriter.__append_advisory_backlog(index, adv, pkg, rev_entry)
 				cached = ReviewLedgerWriter.__update_approved_state(root, index, pkg, verdict, rev_entry) if 'approved' == eff_res else []
 				if 'approved' != eff_res:
-					ReviewLedgerWriter.__update_rejected_state(index, pkg, kept_f, rev_entry)
+					ReviewLedgerWriter.__update_rejected_state(index, pkg, kept_f, rev_entry, verdict)
 				conv = ConvergenceLedger.record_verdict(index, pkg, verdict, review_id=rev_entry['review_id'], package_sha256=rev_entry['package_sha256'], parent_id=str(rev_entry.get('parent_id') or pkg.get('parent_id') or ''), now_iso=rev_entry['recorded_at'], effective_result=eff_res, findings_override=kept_f)
 				res = ({'cached_modules': cached, 'open_findings': list(index.get('open_findings') or ()), 'convergence': conv, 'result': eff_res, 'raw_result': verdict['result'], 'approval_provenance': prov, 'advisory_backlog': stored_adv, 'audit_duration_ms': dur}, True)
 			return res

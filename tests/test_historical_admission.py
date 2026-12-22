@@ -51,6 +51,7 @@ class Later(datetime):
 	# @used-by :meth:`Df.Harness.Arch.NotPlannedArchiver.NotPlannedArchiver.__commit_archive()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewPackageState.ReviewPackageState.__utc_now()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
+	# @used-by :meth:`Df.Harness.Arch.ScopedBoundaryRulingSpecification.ScopedBoundaryRulingSpecification.__normalize_ruling()`
 	# @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.__init__()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.__active_window_5h_steps()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__merge_into_target()`

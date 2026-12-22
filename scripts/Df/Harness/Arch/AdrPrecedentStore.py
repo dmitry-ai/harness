@@ -151,7 +151,7 @@ class AdrPrecedentStore:
 			raise ValueError(f'ADR precedent violation_class must be normative ({sorted(AdrPrecedentStore.NORMATIVE_CLASSES)}), got {vcls!r}')
 		return f'{norm_path}|{sym}|{vcls}'
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__evaluate_precedent_verdict()`
+	# @used-by :meth:`Df.Harness.Arch.ScopedBoundaryRulingSpecification.ScopedBoundaryRulingSpecification.evaluate_verdict_override()`
 	@staticmethod
 	def filter_uncovered_findings(index: Mapping[str, Any] | None, findings: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 		precs = (index or {}).get('accepted_adr_precedents')
@@ -167,10 +167,7 @@ class AdrPrecedentStore:
 		return [dict(f) for f in findings or () if isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in AdrPrecedentStore.__BLOCKING_SEVERITIES and str(f.get('violation_class') or '').strip().casefold() in AdrPrecedentStore.NORMATIVE_CLASSES]
 	# @used-by :meth:`AdrPrecedentStore.filter_uncovered_findings()`
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.open_blocking_finding_ids()`
-	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__has_blocking_issue_finding()`
-	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.blocking_findings()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__update_rejected_state()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
+	# @used-by :meth:`Df.Harness.Arch.ScopedBoundaryRulingSpecification.ScopedBoundaryRulingSpecification.is_waived()`
 	@staticmethod
 	def is_covered_by_precedent(index: Mapping[str, Any] | None, finding: Mapping[str, Any]) -> bool:
 		precs = (index or {}).get('accepted_adr_precedents')

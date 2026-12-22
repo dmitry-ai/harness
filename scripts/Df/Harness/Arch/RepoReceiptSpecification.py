@@ -60,6 +60,8 @@ class RepoReceiptSpecification:
 		RepoReceiptSpecification.__merge_issue_map(merged.setdefault('convergence_ledgers', {}), data.get('convergence_ledgers'), slug, cross_repo=cross_repo)
 		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 		RepoReceiptSpecification.__merge_issue_map(merged.setdefault('accepted_adr_precedents', {}), data.get('accepted_adr_precedents'), slug, cross_repo=cross_repo)
+		# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
+		RepoReceiptSpecification.__merge_issue_map(merged.setdefault('scoped_boundary_rulings', {}), data.get('scoped_boundary_rulings'), slug, cross_repo=cross_repo)
 		RepoReceiptSpecification.__merge_modules(merged['approved_modules'], data.get('approved_modules') or {}, slug, cross_repo=cross_repo)
 	# 2026-12-13 "Resolve bound workspace arch-reviews index for cross-project commits": https://github.com/dmitry-ai/harness/issues/706
 	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
@@ -236,6 +238,7 @@ class RepoReceiptSpecification:
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.verify_staged()`
 	# @used-by :meth:`test_arch_cross_root_modules.ArchCrossRootModulesTests.test_cross_root_merge_preserves_matching_slug_bare_module_and_rejects_foreign_or_null()`
 	# @used-by :meth:`test_arch_evaluator_cross_repo_and_retire_bound_resolver.ArchEvaluatorCrossRepoAndRetireBoundResolverTests.test_05a_r1_f1_f2_real_junction_index_refusal_and_real_producer_schemas()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_04_tempdir_isolation_blocks_host_cross_root_leakage()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_05_dual_repo_design_proxy_roundtrip_dedup_and_cwd_unwrap()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_06_freshness_precedence_and_zero_sqlite_commit_verification()`
@@ -245,7 +248,8 @@ class RepoReceiptSpecification:
 		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 		# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
 		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
-		merged: dict[str, Any] = {'accepted_adr_precedents': {}, 'approved_modules': {}, 'approved_subjects': {}, 'convergence_ledgers': {}, 'open_findings': []}
+		# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
+		merged: dict[str, Any] = {'accepted_adr_precedents': {}, 'approved_modules': {}, 'approved_subjects': {}, 'convergence_ledgers': {}, 'open_findings': [], 'scoped_boundary_rulings': {}}
 		roots: list[Path] = []
 		loaded: set[str] = set()
 		for idx_p in local_idx_paths:

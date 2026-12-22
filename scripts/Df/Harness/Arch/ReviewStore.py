@@ -1,6 +1,6 @@
 # 2026-11-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -36,6 +36,8 @@ from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
 # 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
 from Df.Harness.Arch.ReviewStorageRouter import ReviewStorageRouter
 from Df.Harness.Arch.ReviewValidator import ReviewValidator
+# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
+from Df.Harness.Arch.ScopedBoundaryRulingSpecification import ScopedBoundaryRulingSpecification
 from Df.Harness.Arch.SpecValidator import SpecValidator
 # 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
@@ -71,6 +73,9 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_02_review_store_auto_round_start_step_and_warm_abort_pair_scoping()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_03_epistemic_and_review_prompt_gates_intercept_send_message_and_opencode_subagent()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_05_r1_fixes_warm_abort_slice_compaction_detection_dispatch_gate_and_child_report()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_05_r1_isolation_pattern_gate_and_violated_persistence()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_06_r1_r2_delta_composition_pivot_scope_and_remediation()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_05_unmocked_cross_root_codex_record_review_writes_proof_in_storage_root()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_09_r1_f1_to_f4_remoteless_default_canonical_dual_root_linked_repo_and_corrupt_cand()`
@@ -88,13 +93,14 @@ class ReviewStore:
 		self.__root = Path(root)
 		self.__auth_fn = ReviewStore.authenticate_report if None is auth_fn else auth_fn
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# @used-by :meth:`ReviewStore.__build_package_payload()`
 	@staticmethod
-	def __attach_optional_extras(extras: dict[str, Any], kind: str, response_text: str | None, spec_src: str, *, workspace_root: Path | None, delta_context: dict[str, Any] | None, precedents: Sequence[dict[str, Any]], session_root: Path | None, storage_root: Path | None) -> None:
+	def __attach_optional_extras(extras: dict[str, Any], kind: str, response_text: str | None, spec_src: str, *, workspace_root: Path | None, delta_context: dict[str, Any] | None, precedents: Sequence[dict[str, Any]], scoped_boundary_ruling: Mapping[str, Any] | None, session_root: Path | None, storage_root: Path | None) -> None:
 		from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
 		if 'response' == kind and None is not response_text:
 			extras['arch_unit_hashes'] = ResponseUnitDigestSpecification.extract_units(response_text, workspace_root=workspace_root)['unit_hashes']
-		for key, val in (('declared_alternatives', ParadigmInvariantSpecification.extract_declared_alternatives(spec_src)), ('delta_verify_context', delta_context), ('accepted_adr_precedents', list(precedents))):
+		for key, val in (('declared_alternatives', ParadigmInvariantSpecification.extract_declared_alternatives(spec_src)), ('delta_verify_context', delta_context), ('accepted_adr_precedents', list(precedents)), ('scoped_boundary_ruling', dict(scoped_boundary_ruling) if isinstance(scoped_boundary_ruling, Mapping) else None)):
 			if val:
 				extras[key] = val
 		if session_root != storage_root and None not in (session_root, storage_root):
@@ -109,15 +115,16 @@ class ReviewStore:
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
-	def __build_package_payload(kind: str, parent_id: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None, *, workspace_root: Path | None=None, artifacts: dict[str, Any] | None=None, delta_context: dict[str, Any] | None=None, precedents: Sequence[dict[str, Any]]=(), session_root: Path | None=None, storage_root: Path | None=None) -> dict[str, Any]:
-		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo, precedents=precedents)
+	def __build_package_payload(kind: str, parent_id: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None, *, workspace_root: Path | None=None, artifacts: dict[str, Any] | None=None, delta_context: dict[str, Any] | None=None, precedents: Sequence[dict[str, Any]]=(), scoped_boundary_ruling: Mapping[str, Any] | None=None, session_root: Path | None=None, storage_root: Path | None=None) -> dict[str, Any]:
+		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo, precedents=precedents, scoped_boundary_ruling=scoped_boundary_ruling)
 		art = artifacts or {}
 		spec_src = spec_text if None is not spec_text else (response_text or '')
 		spec_res = art['spec_validation'] if 'spec_validation' in art else SpecValidator().validate(spec_src, require_full_fields='response' != kind)
 		extras = PrePrepareStaticGate.artifact_extras(kind, art)
-		ReviewStore.__attach_optional_extras(extras, kind, response_text, spec_src, workspace_root=workspace_root, delta_context=delta_context, precedents=precedents, session_root=session_root, storage_root=storage_root)
+		ReviewStore.__attach_optional_extras(extras, kind, response_text, spec_src, workspace_root=workspace_root, delta_context=delta_context, precedents=precedents, scoped_boundary_ruling=scoped_boundary_ruling, session_root=session_root, storage_root=storage_root)
 		return {'schema_version': 1, 'review_mode': 'falsifier', 'subject_kind': kind, 'subject_sha256': subj_sha, 'parent_id': parent_id, 'issue_url': issue_url, 'target_repo': target_repo, 'response_text': response_text, 'response_sha256': hashlib.sha256(response_text.encode('utf-8')).hexdigest() if None is not response_text else None, 'spec_text': spec_text, 'declared_participants': list(spec_res['participants']), 'spec_validation': spec_res, 'modules': modules, 'module_hashes': {k: v['sha256'] for k, v in modules.items()}, **extras}
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`ReviewStore.prepare_package()`
@@ -206,13 +213,14 @@ class ReviewStore:
 		return (store_root, sess_root, pkg_rel, val_rel, pkg_sha, pkg)
 	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
 	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
-	def __prepare_convergence_guard(root: Path, *, kind: str, parent_id: str, issue_url: str | None, target_repo: str | None, repo: Path | None, modules: dict[str, dict[str, Any]], participant_count: int, cached: bool, compaction_count: int, delta_context: dict[str, Any] | None, cur_text: str, subject_sha256: str, remediation_log: Sequence[Any] | None=None, precedents: Sequence[dict[str, Any]]=()) -> tuple[dict[str, Any], dict[str, Any] | None]:
+	def __prepare_convergence_guard(root: Path, *, kind: str, parent_id: str, issue_url: str | None, target_repo: str | None, repo: Path | None, modules: dict[str, dict[str, Any]], participant_count: int, cached: bool, compaction_count: int, delta_context: dict[str, Any] | None, cur_text: str, subject_sha256: str, remediation_log: Sequence[Any] | None=None, precedents: Sequence[dict[str, Any]]=(), scoped_boundary_ruling: Mapping[str, Any] | None=None) -> tuple[dict[str, Any], dict[str, Any] | None]:
 		local_idx = ReviewIndexRepository.load(root)
 		mod_hashes = {k: v['sha256'] for k, v in modules.items()}
 		# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
-		art_hash = ConvergenceMetricsEvaluator.artifact_hash(cur_text, mod_hashes, precedents)[0]
+		art_hash = ConvergenceMetricsEvaluator.artifact_hash(cur_text, mod_hashes, precedents, scoped_boundary_ruling=scoped_boundary_ruling)[0]
 		chk = ConvergenceLedger.check_prepare_allowed(local_idx, issue_url=issue_url, kind=kind, parent_id=parent_id, target_repo=target_repo, repo=repo, participant_count=participant_count, cached_approval=cached, compaction_count=compaction_count, artifact_hash=art_hash)
 		if not chk['allowed']:
 			raise ValueError(f"EPISTEMIC-CONVERGENCE-GATE ({chk['state']}): {chk['reason']}")
@@ -221,12 +229,13 @@ class ReviewStore:
 		eff_delta = delta_context if None is not delta_context else ConvergenceLedger.delta_context_for_prepare(local_idx, issue_url=issue_url, kind=kind, module_hashes=mod_hashes, target_repo=target_repo, cur_text=cur_text, subject_sha256=subject_sha256, cached_approval=cached, remediation_log=remediation_log)
 		return (chk, eff_delta)
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
 	def __remediation_errors(store_root: Path, *, kind: str, issue_url: str | None, target_repo: str | None, remediation_log: Sequence[Any] | None, require_remediation: bool) -> list[str]:
 		from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 		local_idx = ReviewIndexRepository.load(store_root)
-		open_ids = ConvergenceLedger.open_blocking_finding_ids(local_idx, issue_url=issue_url, kind=kind, target_repo=target_repo)
+		open_ids = ScopedBoundaryRulingSpecification.filter_unwaived_finding_ids(local_idx, ConvergenceLedger.open_blocking_finding_ids(local_idx, issue_url=issue_url, kind=kind, target_repo=target_repo), issue_url=issue_url, kind=kind, target_repo=target_repo)
 		return DeltaPinnedAudit.validate_remediation_entries(remediation_log, open_ids, require_all=require_remediation)
 	# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 	# @used-by :meth:`ReviewStore.prepare_package()`
@@ -237,15 +246,19 @@ class ReviewStore:
 		req_uni = 'code_diff' == kind and None is eff_spec and (not has_prior) and IssueSpecHydrator.requires_design_spec(eff_repo, modules)
 		return (eff_spec, 'code_diff' == kind and bool(eff_spec and eff_spec.strip()) and (not has_prior), req_uni)
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# @used-by :meth:`ReviewStore.__build_package_payload()`
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
-	def __subject_digest(kind: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None, *, precedents: Sequence[dict[str, Any]]=()) -> str:
+	def __subject_digest(kind: str, response_text: str | None, spec_text: str | None, modules: dict[str, dict[str, Any]], issue_url: str | None, target_repo: str | None=None, *, precedents: Sequence[dict[str, Any]]=(), scoped_boundary_ruling: Mapping[str, Any] | None=None) -> str:
 		basis: dict[str, Any] = {'kind': kind, 'issue_url': issue_url, 'response_sha256': hashlib.sha256(response_text.encode('utf-8')).hexdigest() if None is not response_text else None, 'spec_sha256': hashlib.sha256(spec_text.encode('utf-8')).hexdigest() if None is not spec_text else None, 'module_hashes': {k: v['sha256'] for k, v in sorted(modules.items())}}
 		if None is not target_repo:
 			basis['target_repo'] = target_repo
 		if precedents:
 			basis['accepted_adr_precedents'] = sorted((str(p.get('precedent_key') or '') for p in precedents if p.get('precedent_key')))
+		ruling_sha = ScopedBoundaryRulingSpecification.ruling_digest(scoped_boundary_ruling)
+		if None is not ruling_sha:
+			basis['scoped_boundary_ruling'] = ruling_sha
 		return hashlib.sha256(json_data(basis)).hexdigest()
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`ReviewStore.record_review()`
@@ -336,6 +349,7 @@ class ReviewStore:
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_check()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_02_review_store_auto_round_start_step_and_warm_abort_pair_scoping()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_03_epistemic_and_review_prompt_gates_intercept_send_message_and_opencode_subagent()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_02_review_store_allows_consecutive_rejections_without_tripped_lock()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_cross_package_and_unknown_surface_replay()`
@@ -351,7 +365,8 @@ class ReviewStore:
 		store_root = ReviewStorageRouter.resolve_storage_root(root, repo, kind='design', issue_url=issue_url) if None is response_text and (None is not repo or None is not issue_url) else Path(root).resolve()
 		index = ReviewIndexRepository.load(store_root)
 		owners = RepoReceiptSpecification.review_owners(index)
-		blocking = [f for f in index.get('open_findings') or () if 'open' == f.get('status') and f.get('severity') in ('significant', 'critical') and (not AdrPrecedentStore.is_covered_by_precedent(index, f)) and (None is issue_url or f.get('issue_url') == issue_url) and (None is parent_id or FindingScopeSpecification.applies_to_response(f, parent_id, owners))]
+		# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
+		blocking = [f for f in index.get('open_findings') or () if 'open' == f.get('status') and f.get('severity') in ('significant', 'critical') and (not ScopedBoundaryRulingSpecification.is_waived(index, f)) and (None is issue_url or f.get('issue_url') == issue_url) and (None is parent_id or FindingScopeSpecification.applies_to_response(f, parent_id, owners))]
 		issues = [f"Open arch-auditor finding {f.get('id')} ({f.get('severity')}): {f.get('description')}" for f in blocking]
 		if None is not response_text:
 			spec_res = SpecValidator().validate(response_text, require_full_fields=False)
@@ -457,6 +472,10 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_04_arch_dispatch_cli_registration_and_docs_parity()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_05_r1_fixes_warm_abort_slice_compaction_detection_dispatch_gate_and_child_report()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_06_r2_fixes_ag_missing_receipt_abort_and_live_upward_send_message()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_03_scoped_boundary_ruling_changes_subject_digest_and_artifact_hash_without_code_edit()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_05_r1_isolation_pattern_gate_and_violated_persistence()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_06_r1_r2_delta_composition_pivot_scope_and_remediation()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_01_incomplete_design_spec_fails_tier0_without_package_or_index_mutation()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_02_syntax_and_single_class_module_violations_fail_tier0()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_03_breaking_symbol_removal_blocks_omitted_consumer_and_passes_when_covered()`
@@ -533,14 +552,15 @@ class ReviewStore:
 		spec_text, unified, require_unified = ReviewStore.__resolve_spec_context(kind, spec_text, issue_url, merged_idx, idx_roots, sess_root, store_root, eff_repo, modules)
 		# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 		art = PrePrepareStaticGate.prepare_artifacts(kind, spec_text=spec_text, response_text=response_text, repo=eff_repo, modules=modules, root=store_root, unified_design=unified, require_unified_spec=require_unified, strict_code_diff_files=strict_code_diff_files, remediation_errors=ReviewStore.__remediation_errors(store_root, kind=kind, issue_url=issue_url, target_repo=target_repo, remediation_log=remediation_log, require_remediation=require_remediation))
-		precs = AdrPrecedentStore.scoped_precedents(merged_idx, targets=list(modules) or list(art['cluster_candidates']), issue_url=issue_url)
-		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo, precedents=precs)
+		# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
+		precs, ruling = (AdrPrecedentStore.scoped_precedents(merged_idx, targets=list(modules) or list(art['cluster_candidates']), issue_url=issue_url), ScopedBoundaryRulingSpecification.ruling_for_artifact(merged_idx, issue_url=issue_url, kind=kind, target_repo=target_repo))
+		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo, precedents=precs, scoped_boundary_ruling=ruling)
 		cached = ReviewStore.__is_cached(store_root, merged_idx, subj_sha, modules, issue_url=issue_url, target_repo=target_repo, kind=kind, response_text=response_text, parent_id=parent_id, roots=idx_roots)
 		cur_txt = spec_text if None is not spec_text else (response_text or '')
 		# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 		# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
-		chk, eff_delta = ReviewStore.__prepare_convergence_guard(store_root, kind=kind, parent_id=parent_id, issue_url=issue_url, target_repo=target_repo, repo=eff_repo, modules=modules, participant_count=len(art['cluster_candidates']), cached=cached, compaction_count=compaction_count, delta_context=delta_context, cur_text=cur_txt, subject_sha256=subj_sha, remediation_log=remediation_log, precedents=precs)
-		payload = ReviewStore.__build_package_payload(kind, parent_id, response_text, spec_text, modules, issue_url, target_repo=target_repo, workspace_root=sess_root, artifacts=art, delta_context=eff_delta, precedents=precs, session_root=sess_root, storage_root=store_root)
+		chk, eff_delta = ReviewStore.__prepare_convergence_guard(store_root, kind=kind, parent_id=parent_id, issue_url=issue_url, target_repo=target_repo, repo=eff_repo, modules=modules, participant_count=len(art['cluster_candidates']), cached=cached, compaction_count=compaction_count, delta_context=delta_context, cur_text=cur_txt, subject_sha256=subj_sha, remediation_log=remediation_log, precedents=precs, scoped_boundary_ruling=ruling)
+		payload = ReviewStore.__build_package_payload(kind, parent_id, response_text, spec_text, modules, issue_url, target_repo=target_repo, workspace_root=sess_root, artifacts=art, delta_context=eff_delta, precedents=precs, scoped_boundary_ruling=ruling, session_root=sess_root, storage_root=store_root)
 		raw = json_data(payload)
 		pkg_sha = hashlib.sha256(raw).hexdigest()
 		pkg_rel, pkg_state = ReviewLedgerWriter.register_package_index(store_root, raw, pkg_sha, payload, cached, unblock=chk.get('unblock'))
@@ -589,6 +609,9 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_02_review_store_auto_round_start_step_and_warm_abort_pair_scoping()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_03_epistemic_and_review_prompt_gates_intercept_send_message_and_opencode_subagent()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_05_r1_fixes_warm_abort_slice_compaction_detection_dispatch_gate_and_child_report()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_05_r1_isolation_pattern_gate_and_violated_persistence()`
+	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_06_r1_r2_delta_composition_pivot_scope_and_remediation()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_05_unmocked_cross_root_codex_record_review_writes_proof_in_storage_root()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_09_r1_f1_to_f4_remoteless_default_canonical_dual_root_linked_repo_and_corrupt_cand()`
