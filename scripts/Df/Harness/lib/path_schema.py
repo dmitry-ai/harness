@@ -170,6 +170,7 @@ def _validate_one_similar_group(grp: Any, idx: int, seen_ids: set[str], variable
 	gid, raw_members = _parse_similar_group_header(grp, idx, seen_ids)
 	return {'id': gid, 'members': _build_similar_members(raw_members, gid, variables, env)}
 # @used-by :func:`Df.Harness.lib.admission_ops.dfh_resolve_admission_proof_file()`
+# @used-by :func:`Df.Harness.lib.ag_review_wait.dfh_ag_review_inputs()`
 # @used-by :func:`Df.Harness.lib.cli_domain_ops.dfh_analysis_root()`
 # @used-by :func:`Df.Harness.lib.codex_metadata.dfh_codex_review_inputs()`
 # @used-by :func:`Df.Harness.lib.completion_checks._collect_group_peers()`

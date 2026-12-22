@@ -68,15 +68,17 @@ def dfh_codex_model(rows: list, before=None) -> dict:
 	if not contexts or (not contexts[-1].get('model')) or (not contexts[-1].get('effort')):
 		raise ValueError('Actual Codex model/effort is unavailable in native turn context')
 	return {key: contexts[-1][key] for key in ('model', 'effort')}
+# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 # @used-by :func:`dfh_codex_assigned_package()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__build_extra_fields()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__collect_arch_review_inputs()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
-def dfh_codex_review_inputs(root, rows: list, parent_id: str, reviewer_id: str, *, role: str='AA') -> list[dict]:
+def dfh_codex_review_inputs(root, rows: list, parent_id: str, reviewer_id: str, *, role: str='AA', round_start_step: int | None=None, final_step: int | None=None, expected_package_sha256: str | None=None) -> list[dict]:
+	from Df.Harness.Arch.RoundProofSliceSpecification import RoundProofSliceSpecification
 	calls: dict = {}
 	r: list[dict] = []
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
-	for index, item in rows:
+	for index, item in RoundProofSliceSpecification.slice_codex_rows(rows, round_start_step=round_start_step, final_step=final_step):
 		payload = item.get('payload', {})
 		if 'response_item' == item.get('type'):
 			call_id, kind = (payload.get('call_id'), payload.get('type'))
@@ -86,9 +88,7 @@ def dfh_codex_review_inputs(root, rows: list, parent_id: str, reviewer_id: str, 
 					calls[call_id] = arguments
 			elif kind in ('function_call_output', 'custom_tool_call_output') and call_id in calls:
 				r.extend(_collect_output_receipts(payload, calls[call_id], root_p, parent_id, reviewer_id, role, call_id, index))
-	if not r:
-		raise ValueError('Native reviewer has no successful review-input execution for this immutable package')
-	return r
+	return RoundProofSliceSpecification.filter_expected_package(r, expected_package_sha256, 'Native reviewer has no successful review-input execution for this immutable package')
 # @used-by :meth:`Df.Harness.Platform.Codex.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.run()`
 def dfh_codex_selection(parent_rows: list, child_meta: dict, invocation=None) -> dict:

@@ -91,6 +91,7 @@ def _stat_unlinked_registry(target: Path) -> tuple[Path, os.stat_result]:
 def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_dirs: Any=None) -> tuple[bool, Path]:
 	return TrackedWorkspaceSpecification.resolve(root, registry=registry, projects_dirs=projects_dirs)
 # @used-by :func:`Df.Harness.lib.admission_ops.dfh_resolve_admission_proof_file()`
+# @used-by :func:`Df.Harness.lib.ag_review_wait.dfh_ag_review_inputs()`
 # @used-by :func:`Df.Harness.lib.cli_domain_ops.dfh_analysis_root()`
 # @used-by :func:`Df.Harness.lib.codex_metadata.dfh_codex_review_inputs()`
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_gate_resolved()`
@@ -298,6 +299,7 @@ def dfh_resolve_project_root(target: str | Path, *, registry: Any=None, env: dic
 		r = ov_hit if None is not ov_hit else _resolve_from_markers_or_reverse(start, ancestors, reg, default_registry_file)
 	return r
 # @used-by :func:`Df.Harness.lib.ag_daemon.dfh_project_item_matches_root()`
+# @used-by :func:`Df.Harness.lib.ag_review_wait._match_ag_receipt()`
 # @used-by :func:`Df.Harness.lib.codex_metadata._match_review_receipt()`
 # @used-by :func:`Df.Harness.lib.completion_commands._try_launcher_handoff()`
 # @used-by :func:`Df.Harness.lib.completion_record.dfh_same_turn_artifact_path()`

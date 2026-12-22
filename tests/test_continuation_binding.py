@@ -156,6 +156,7 @@ class CodexContinuationTests(ProjectCase):
 		with self.assertRaises(ValueError):
 			codex.require_current_binding(self.project, self.parent, backend=self.home)
 # @used-by :func:`test_antigravity_child_parent_binding_549._user_step_payload()`
+# @used-by :func:`test_arch_m92_wt3a_platform_round_slice._user_payload()`
 # @used-by :func:`test_native_review_binding_m4._chip_payload()`
 # @used-by :func:`test_platform_review_storage_root._user_step_payload()`
 # @used-by :meth:`AntigravityContinuationTests.inputs()`

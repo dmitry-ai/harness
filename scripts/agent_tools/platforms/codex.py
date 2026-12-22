@@ -68,7 +68,12 @@ def native_executor_metadata(root, conversation_id, *, role='primary', parent_id
 def native_requests(root, conversation_id, *, backend=None, instance=None):
 	return dfh_codex_native_requests(root, conversation_id, backend=backend, instance=instance, platform_settings_fn=platform_settings)
 # 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
+# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
+# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 # @used-by :func:`_cx_ops()`
+# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_02_codex_round_slice_and_executor_verification_recomputation()`
+# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_04_r2_fixes_parent_prompt_bounding_empty_slice_legacy_codex_and_ag_exit0()`
+# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_05_r3_fixes_codex_trailing_token_count_r1_survival_and_prompt_bounds()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_codex_arch_native_review_proof_works_on_bare_code_workspace_without_text_marker()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_codex_native_review_proof_and_verify_support_arch_role()`
 # @used-by :meth:`test_continuation_binding.CodexContinuationTests.test_explicit_other_job_stays_foreign_despite_repeated_cwd_and_blocks_reviews()`
@@ -77,8 +82,8 @@ def native_requests(root, conversation_id, *, backend=None, instance=None):
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_native_windows_extended_path_keeps_the_profile_boundary()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_review_provenance_checks_parent_completion_model_and_assignment()`
 # @used-by :meth:`test_text_native_binding.TextNativeBindingTests.test_codex_native_review_for_text_has_no_fabricated_upwork_job()`
-def native_review_proof(root, parent_id, reviewer_id, *, backend=None, instance=None, write=True, wait_timeout=0.0, role='AA', storage_root=None):
-	kw = {'storage_root': storage_root} if None is not storage_root and str(storage_root).strip() else {}
+def native_review_proof(root, parent_id, reviewer_id, *, backend=None, instance=None, write=True, wait_timeout=0.0, role='AA', storage_root=None, round_start_step=None, expected_final_step=None, expected_package_sha256=None):
+	kw = {k: v for k, v in (('storage_root', storage_root if None is not storage_root and str(storage_root).strip() else None), ('round_start_step', round_start_step), ('expected_final_step', expected_final_step), ('expected_package_sha256', expected_package_sha256)) if None is not v}
 	return ReviewProver(root, parent_id, reviewer_id, backend=backend, instance=instance, write=write, wait_timeout=wait_timeout, role=role, _ops=_cx_ops(), **kw).run()
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_codex_custom_system_paths_trace_requests_metadata_and_answers()`
 def native_tool_trace(root, request):

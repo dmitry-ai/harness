@@ -100,6 +100,7 @@ class TextWorkspaceCase(TemporaryCase):
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__slice_heading_match()`
 	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.__split_paragraph_sentences()`
 	# @used-by :meth:`Df.Harness.Arch.MarkdownArchProposalSpecification.MarkdownArchProposalSpecification.__has_affirmative_match()`
+	# @used-by :meth:`Df.Harness.Arch.RoundProofSliceSpecification.RoundProofSliceSpecification.extract_anchored_receipt_headers()`
 	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__rewrite_plain_segment()`
 	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__shift_heading_line()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_segment()`
@@ -122,7 +123,6 @@ class TextWorkspaceCase(TemporaryCase):
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__proposal_slice()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.has_enumerated_slop_title()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.TurnArtifactAdapter.TurnArtifactAdapter.__extract_unmasked_plans()`
-	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__anchored_header_slices()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__match_truncated_receipts()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__matches_sqlite_bounds()`
 	# @used-by :meth:`Df.Harness.Project.AttachmentKbSyncer.AttachmentKbSyncer.replace_section2()`

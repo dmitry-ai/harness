@@ -192,6 +192,7 @@ def extractor_version():
 # @used-by :mod:`agent_tools.research`
 def fetch(url, headers, timeout):
 	return Collector.fetch(url, headers, timeout)
+# @used-by :func:`Df.Harness.lib.ag_review_wait._match_ag_receipt()`
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_save_analysis()`
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._resolve_project_input()`
 # @used-by :func:`Df.Harness.lib.cli_domain_ops.dfh_execute_collect()`

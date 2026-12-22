@@ -100,7 +100,8 @@ def dfh_local_uri_to_path(value, *, require_absolute: bool=False) -> Path:
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_native_invocation()`
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_query_step_model_ids()`
 # @used-by :func:`Df.Harness.lib.ag_review_wait._is_reviewer_in_flight()`
-# @used-by :func:`Df.Harness.lib.ag_review_wait._probe_reviewer_final()`
+# @used-by :func:`Df.Harness.lib.ag_review_wait._probe_expected_final()`
+# @used-by :func:`Df.Harness.lib.ag_review_wait._probe_latest_final()`
 # @used-by :func:`Df.Harness.lib.cleanup_lifecycle_ops.dfh_load_codex_history_rows()`
 # @used-by :func:`Df.Harness.lib.cleanup_store_ops._read_ag_rows()`
 # @used-by :func:`Df.Harness.lib.codex_trace._find_codex_thread_row()`
@@ -149,6 +150,7 @@ def dfh_open_readonly_sqlite(db_path, *, guard=None, query_only: bool=False, row
 		conn.close()
 # @used-by :func:`Df.Harness.lib.ag_inputs._extract_event_direct_uuids()`
 # @used-by :func:`Df.Harness.lib.ag_inputs._match_event_subagents()`
+# @used-by :func:`Df.Harness.lib.ag_review_wait._ag_review_input_cmds()`
 # @used-by :func:`Df.Harness.lib.clarifications_ops._extract_question_texts()`
 # @used-by :func:`Df.Harness.lib.codex_metadata.dfh_codex_spawn()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_extract_codex_target_subagents()`

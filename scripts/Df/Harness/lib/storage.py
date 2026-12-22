@@ -97,6 +97,7 @@ def dfh_create_bytes(path: Path, data: bytes) -> None:
 def dfh_data_dir_for(path: Path, *, exact_root: bool=False) -> Path:
 	from Df.Harness.lib.path_resolve import dfh_project_paths
 	return dfh_project_paths(Path(path), exact_root=exact_root).data_dir
+# @used-by :func:`Df.Harness.lib.ag_review_wait._match_ag_output()`
 # @used-by :func:`Df.Harness.lib.codex_metadata._collect_output_receipts()`
 # @used-by :func:`_iter_str_json_objects()`
 # @used-by :func:`agent_tools.platforms.codex._json_objects()`
