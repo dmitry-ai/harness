@@ -129,12 +129,12 @@ class SnapshotCanaryAndHookCrashAuditTests(unittest.TestCase):
 			self.assertTrue(evaluate_hook_crash_check(root, native_err, {**turn_err, 'issue_actions': [{'repo': 'dmitry-ai/harness', 'number': 245, 'action': 'create', 'url': 'https://github.com/dmitry-ai/harness/issues/245'}]}, {'key': 'tk1'}, 'Completed task.')['verified'])
 			(root / '\ua616/data/turns/tk1-violation-recovery.json').write_text(json.dumps({'turn_key': 'tk1', 'covered_hook_crash_steps': [5], 'reason': 'Transient host error investigated'}), encoding='utf-8')
 			self.assertTrue(evaluate_hook_crash_check(root, native_err, turn_err, {'key': 'tk1'}, 'Completed task.')['verified'])
+	# 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
 	# @used-by :mod:`unittest`
 	def test_live_worktree_passes_pre_tool_use_canary(self) -> None:
-		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-		from Df.Harness.lib.snapshot_canary_ops import dfh_is_parallel_worker_env
 		from agent_tools.snapshot_canary import CANARY_MAX_SECONDS, run_pre_tool_use_canary
-		ok, detail = run_pre_tool_use_canary(WT_ROOT, max_seconds=0.0 if dfh_is_parallel_worker_env() else CANARY_MAX_SECONDS)
+		self.assertEqual(2.0, CANARY_MAX_SECONDS)
+		ok, detail = run_pre_tool_use_canary(WT_ROOT)
 		self.assertTrue(ok, detail)
 	# @used-by :mod:`unittest`
 	def test_promote_rejects_chatty_pre_tool_use_snapshot_and_keeps_current(self) -> None:
@@ -151,6 +151,7 @@ class SnapshotCanaryAndHookCrashAuditTests(unittest.TestCase):
 			self.assertFalse(bad['promoted'], bad)
 			self.assertIn('subprocess', bad.get('error', '').lower())
 			self.assertEqual(sha1, json.loads((store / 'current.json').read_text(encoding='utf-8'))['current'])
+	# 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
 	# @used-by :mod:`unittest`
 	def test_promote_rejects_slow_pre_tool_use_snapshot_and_keeps_current(self) -> None:
 		from agent_tools.runtime_snapshot import promote_runtime_snapshot
@@ -159,12 +160,12 @@ class SnapshotCanaryAndHookCrashAuditTests(unittest.TestCase):
 			repo = _seed_canary_repo(root)
 			store = root / 'store'
 			sha1 = promote_runtime_snapshot(repo, store_dir=store)['commit_sha']
-			slow_rg = 'import json\nimport sys\nimport time\ndef _evaluate_payload(payload):\n\ttime.sleep(0.6)\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
-			_commit_rg(repo, slow_rg, 'slow regression')
+			reopen_rg = 'import json\nimport sys\ndef _evaluate_payload(payload):\n\ttp = payload.get("transcriptPath", "")\n\targs = (payload.get("toolCall") or {}).get("args") or {}\n\tif tp and str(args.get("Path", "")).endswith(".py"):\n\t\tfor _ in range(5):\n\t\t\twith open(tp, "rb") as fh:\n\t\t\t\tfh.read(4)\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
+			_commit_rg(repo, reopen_rg, 'transcript reopen regression')
 			bad = promote_runtime_snapshot(repo, store_dir=store)
 			self.assertFalse(bad['valid'], bad)
 			self.assertFalse(bad['promoted'], bad)
-			self.assertIn('latency', bad.get('error', '').lower())
+			self.assertIn('open', bad.get('error', '').lower())
 			self.assertEqual(sha1, json.loads((store / 'current.json').read_text(encoding='utf-8'))['current'])
 if '__main__' == __name__:
 	unittest.main()

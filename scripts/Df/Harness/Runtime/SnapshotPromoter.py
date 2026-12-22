@@ -55,7 +55,7 @@ class SnapshotPromoter:
 		return r
 	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 	# @used-by :meth:`SnapshotPromoter.__promote_locked()`
-	# @used-by :meth:`SnapshotPromoter.stage_and_validate()`
+	# @used-by :meth:`SnapshotPromoter.__stage_in_store()`
 	def __stage_and_check(self, staging: Path, commit_ref: str) -> tuple[str, bool, str, bool, str]:
 		from agent_tools.tdd.diff_executability import classify_git_range, should_run_snapshot_canary
 		eps = self.__entrypoints or REQUIRED_ENTRYPOINTS
@@ -66,6 +66,23 @@ class SnapshotPromoter:
 		run_canary, canary_reason = should_run_snapshot_canary(self.__primary, self.__base_ref, diff_info=diff_info)
 		ok, detail = dfh_validate_staged_release(staging, self.__primary, eps, run_canary=run_canary, canary_fn=self.__canary_fn)
 		return (sha, ok, detail, run_canary, canary_reason)
+	# 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
+	# @used-by :meth:`SnapshotPromoter.stage_and_validate()`
+	def __stage_in_store(self, store: Path, commit_ref: str) -> dict:
+		staging = store / f'.staging-{uuid.uuid4().hex[:10]}'
+		keep_staging = False
+		try:
+			sha, ok, detail, run_canary, canary_reason = self.__stage_and_check(staging, commit_ref)
+			fb_audit, fail = dfh_evaluate_stage_verdict(store, dfh_read_pointer(store), sha, ok, detail, fail_on_fallback_spike=self.__fail_on_fallback_spike)
+			if None is not fail:
+				r = {**fail, 'canary_reason': canary_reason, 'canary_skipped': not run_canary, 'staged': False}
+			else:
+				keep_staging = True
+				r = {'canary_reason': canary_reason, 'canary_skipped': not run_canary, 'commit_sha': sha, 'fallback_audit': fb_audit, 'promoted': False, 'staged': True, 'staging_dir': staging.as_posix(), 'store_dir': store.as_posix(), 'valid': True}
+		finally:
+			if not keep_staging:
+				shutil.rmtree(staging, ignore_errors=True)
+		return r
 	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__activate_staged_snapshot()`
 	def activate_staged(self, staged: dict) -> dict:
@@ -97,6 +114,7 @@ class SnapshotPromoter:
 				r = self.__promote_locked(store)
 		return r
 	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+	# 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__stage_snapshot_before_merge()`
 	def stage_and_validate(self, commit_ref: str='HEAD') -> dict:
 		if not dfh_has_git_head(self.__primary):
@@ -104,17 +122,5 @@ class SnapshotPromoter:
 		else:
 			store = dfh_runtime_store_dir(self.__primary, store_dir=self.__store_dir)
 			store.mkdir(parents=True, exist_ok=True)
-			staging = store / f'.staging-{uuid.uuid4().hex[:10]}'
-			keep_staging = False
-			try:
-				sha, ok, detail, run_canary, canary_reason = self.__stage_and_check(staging, commit_ref)
-				fb_audit, fail = dfh_evaluate_stage_verdict(store, dfh_read_pointer(store), sha, ok, detail, fail_on_fallback_spike=self.__fail_on_fallback_spike)
-				if None is not fail:
-					r = {**fail, 'canary_reason': canary_reason, 'canary_skipped': not run_canary, 'staged': False}
-				else:
-					keep_staging = True
-					r = {'canary_reason': canary_reason, 'canary_skipped': not run_canary, 'commit_sha': sha, 'fallback_audit': fb_audit, 'promoted': False, 'staged': True, 'staging_dir': staging.as_posix(), 'store_dir': store.as_posix(), 'valid': True}
-			finally:
-				if not keep_staging:
-					shutil.rmtree(staging, ignore_errors=True)
+			r = self.__stage_in_store(store, commit_ref)
 		return r

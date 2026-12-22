@@ -102,6 +102,7 @@ def _build_committed_pair_template(key: str, files: Mapping[str, str | bytes], c
 	return entry
 # 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
 # @used-by :func:`test_batch_worktree_lander._init_batch_repo()`
+# @used-by :func:`test_canary_structural_budget._seed_canary_repo()`
 # @used-by :func:`test_issue_first_completion._init_github_project()`
 # @used-by :func:`test_mixed_commit_audit._init_bulk_repo()`
 # @used-by :func:`test_runtime_snapshot._seed_harness_git_repo()`

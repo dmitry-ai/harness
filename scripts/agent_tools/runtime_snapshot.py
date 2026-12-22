@@ -21,6 +21,11 @@ def finalize_native_install(result: dict, primary: Path, *, check: bool) -> dict
 	return dfh_finalize_native_install(result, primary, check=check, promote_fn=promote_runtime_snapshot)
 # @used-by :func:`finalize_native_install()`
 # @used-by :func:`test_hook_runner_watchdog._seed_two_releases()`
+# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_02_os_scheduler_sleep_without_io_regression_passes_promote_runtime_snapshot()`
+# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_03_pure_python_reopen_regression_fails_promotion()`
+# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_04_monolithic_index_rewrite_fails_promotion()`
+# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
+# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_07_large_canary_blocks_tabled_md_transcript_reopen_regression()`
 # @used-by :meth:`test_diff_executability_contract.DiffExecutabilityContractTests.test_all_six_gates_delegate_through_diff_executability()`
 # @used-by :meth:`test_diff_executability_contract.DiffExecutabilityContractTests.test_runtime_snapshot_canary_skips_non_executable_and_runs_for_code_or_config()`
 # @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`

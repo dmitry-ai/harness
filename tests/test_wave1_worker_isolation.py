@@ -75,6 +75,7 @@ class Wave1WorkerIsolationTests(unittest.TestCase):
 					th.start()
 					th.join(timeout=2.0)
 					self.assertEqual(['timeout'], blocked)
+	# 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
 	# @used-by :mod:`unittest`
 	def test_03_canary_probe_separates_wall_clock_and_uses_worker_barrier(self) -> None:
 		from Df.Harness.Runtime.CanaryProbe import CanaryProbe
@@ -84,10 +85,13 @@ class Wave1WorkerIsolationTests(unittest.TestCase):
 			(st / 'scripts').mkdir(parents=True)
 			slow = 'import json, sys, time\ndef _evaluate_payload(p):\n\ttime.sleep(0.15)\n\treturn {"decision": "allow"}\n'
 			(st / 'scripts/check_rules_and_server_gate.py').write_text(slow, encoding='utf-8')
-			ok_strict, det_strict = CanaryProbe(st, max_seconds=0.05, enforce_wall_clock=True, large_canary_fn=lambda _p: (True, '{}'), spec_canary_fn=lambda _p: (True, '{}')).run()
-			self.assertFalse(ok_strict, det_strict)
-			ok_nowall, det_nowall = CanaryProbe(st, max_seconds=0.05, enforce_wall_clock=False, large_canary_fn=lambda _p: (True, '{}'), spec_canary_fn=lambda _p: (True, '{}')).run()
-			self.assertTrue(ok_nowall, det_nowall)
+			ok_compat, det_compat = CanaryProbe(st, max_seconds=0.05, enforce_wall_clock=True, large_canary_fn=lambda _p: (True, '{}'), spec_canary_fn=lambda _p: (True, '{}')).run()
+			self.assertTrue(ok_compat, det_compat)
+			reopen = 'import json, sys\ndef _evaluate_payload(p):\n\ttp = p.get("transcriptPath", "")\n\tif tp:\n\t\tfor _ in range(4):\n\t\t\twith open(tp, "rb") as fh:\n\t\t\t\tfh.read(2)\n\treturn {"decision": "allow"}\n'
+			(st / 'scripts/check_rules_and_server_gate.py').write_text(reopen, encoding='utf-8')
+			ok_bad, det_bad = CanaryProbe(st, max_seconds=0.05, enforce_wall_clock=False, large_canary_fn=lambda _p: (True, '{}'), spec_canary_fn=lambda _p: (True, '{}')).run()
+			self.assertFalse(ok_bad, det_bad)
+			self.assertIn('open', det_bad.lower())
 		with patch.dict(os.environ, {'HARNESS_TEST_IN_WORKER': '1'}):
 			self.assertTrue(dfh_is_parallel_worker_env())
 			with patch('Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.exclusive_barrier') as mock_bar:

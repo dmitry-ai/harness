@@ -87,7 +87,8 @@ class SnapshotLatencyAndDelegationPolicyTests(unittest.TestCase):
 		self.assertLessEqual(len(rule_bytes), 6000)
 		for token in ('>= 3', 'self', 'worktree', 'main'):
 			self.assertIn(token, rule_text)
-		for token in ('worktree', 'parallel', 'fallback.log', 'TimeoutError', '1.5s'):
+		# 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
+		for token in ('worktree', 'parallel', 'fallback.log', 'TimeoutError', 'CanaryStructuralBudget'):
 			self.assertIn(token, doc_text)
 		audit = rules_audit.audit_rules(WT_ROOT)
 		self.assertTrue(audit['valid'], audit)
@@ -158,15 +159,22 @@ class SnapshotLatencyAndDelegationPolicyTests(unittest.TestCase):
 			audit_fail, err_fail = check_fallback_before_promote(store, {'updated_at': base.isoformat()}, fail_on_fallback_spike=True)
 			self.assertEqual(5, audit_fail['new_timeout_count'])
 			self.assertIsNotNone(err_fail)
+	# 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
 	# @used-by :mod:`unittest`
 	def test_live_worktree_passes_large_transcript_latency_canary(self) -> None:
+		from Df.Harness.Runtime.CanaryStructuralBudget import CanaryStructuralBudget
 		from agent_tools.snapshot_latency_canary import LARGE_CANARY_MAX_MEDIAN_SECONDS, LARGE_CANARY_RUNS, LARGE_TRANSCRIPT_BYTES, run_large_transcript_latency_canary
+		self.assertEqual(1.5, LARGE_CANARY_MAX_MEDIAN_SECONDS)
 		ok, detail = run_large_transcript_latency_canary(WT_ROOT)
 		self.assertTrue(ok, detail)
 		meta = json.loads(detail)
 		self.assertGreaterEqual(meta['transcript_bytes'], LARGE_TRANSCRIPT_BYTES)
 		self.assertEqual(LARGE_CANARY_RUNS, meta['runs'])
-		self.assertLessEqual(meta['median_seconds'], LARGE_CANARY_MAX_MEDIAN_SECONDS)
+		self.assertEqual(0, meta['scratch_opens'])
+		self.assertLessEqual(meta['cold_code_opens'], CanaryStructuralBudget.MAX_COLD_CODE_OPENS)
+		self.assertLessEqual(meta['index_bytes_written'], CanaryStructuralBudget.MAX_INDEX_WRITE_BYTES)
+		self.assertEqual(0, meta['compactor_rescans'])
+	# 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
 	# @used-by :mod:`unittest`
 	def test_promote_rejects_large_transcript_slow_snapshot_and_accepts_fast_snapshot(self) -> None:
 		from agent_tools.runtime_snapshot import promote_runtime_snapshot
@@ -177,22 +185,24 @@ class SnapshotLatencyAndDelegationPolicyTests(unittest.TestCase):
 			fast1 = promote_runtime_snapshot(repo, store_dir=store)
 			self.assertTrue(fast1['promoted'], fast1)
 			sha1 = fast1['commit_sha']
-			slow_large_rg = (
-				'import json\nimport pathlib\nimport sys\nimport time\n'
+			reopen_large_rg = (
+				'import json\nimport pathlib\nimport sys\n'
 				'def _evaluate_payload(payload):\n'
 				'\ttp = payload.get("transcriptPath", "")\n'
 				'\tif tp and pathlib.Path(tp).is_file() and 1_000_000 <= pathlib.Path(tp).stat().st_size:\n'
 				'\t\targs = (payload.get("toolCall") or {}).get("args") or {}\n'
 				'\t\tif str(args.get("Path", "")).endswith(".py"):\n'
-				'\t\t\ttime.sleep(1.6)\n'
+				'\t\t\tfor _ in range(5):\n'
+				'\t\t\t\twith open(tp, "rb") as fh:\n'
+				'\t\t\t\t\tfh.read(8)\n'
 				'\treturn {"decision": "allow"}\n'
 				'if "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
 			)
-			_commit_rg(repo, slow_large_rg, 'large transcript latency regression')
+			_commit_rg(repo, reopen_large_rg, 'large transcript reopen regression')
 			bad = promote_runtime_snapshot(repo, store_dir=store)
 			self.assertFalse(bad['valid'], bad)
 			self.assertFalse(bad['promoted'], bad)
-			self.assertIn('latency', bad.get('error', '').lower())
+			self.assertIn('open', bad.get('error', '').lower())
 			self.assertEqual(sha1, json.loads((store / 'current.json').read_text(encoding='utf-8'))['current'])
 			fast_rg = 'import json\nimport sys\ndef _evaluate_payload(payload):\n\treturn {"decision": "allow", "fast": True}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
 			_commit_rg(repo, fast_rg, 'fast fix')

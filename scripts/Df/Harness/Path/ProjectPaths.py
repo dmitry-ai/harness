@@ -649,6 +649,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_bounded_foreign_sync`
 	# @used-by :mod:`test_browser_shortcut_audit`
 	# @used-by :mod:`test_budget_status_scoping`
+	# @used-by :mod:`test_canary_structural_budget`
 	# @used-by :mod:`test_chat_reply_link_issues_m5`
 	# @used-by :mod:`test_chrome_extension_installer`
 	# @used-by :mod:`test_chrome_ua_extension`

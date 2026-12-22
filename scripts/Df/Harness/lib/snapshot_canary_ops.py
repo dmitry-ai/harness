@@ -5,16 +5,22 @@ from datetime import datetime, timezone
 from pathlib import Path
 # 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
 from Df.Core.Git.SystemGitResolver import SystemGitResolver
+# 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
+from Df.Harness.Runtime.CanaryProbeScripts import CanaryProbeScripts
+from Df.Harness.Runtime.CanaryStructuralBudget import CanaryStructuralBudget
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 import json
 import os
 import subprocess
 import sys
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-CANARY_COMMITTED_FILES = 20
-CANARY_MAX_SECONDS = 2.0
-CANARY_MAX_SUBPROCESSES = 5
+# 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
+CANARY_COMMITTED_FILES = CanaryStructuralBudget.COMMITTED_FILES
+CANARY_MAX_SECONDS = CanaryStructuralBudget.DEPRECATED_CANARY_MAX_SECONDS
+CANARY_MAX_SUBPROCESSES = CanaryStructuralBudget.MAX_SUBPROCESSES
 DEFAULT_FALLBACK_SPIKE_THRESHOLD = 5
+CANARY_PROBE = CanaryProbeScripts.CANARY_PROBE
+LARGE_CANARY_PROBE = CanaryProbeScripts.LARGE_CANARY_PROBE
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 HOOK_SPEC_CANARY_PROBE = '\n'.join((
 	'import hashlib, importlib, json, pathlib, sqlite3, subprocess, sys, tempfile',
@@ -119,176 +125,10 @@ HOOK_SPEC_CANARY_PROBE = '\n'.join((
 	"\t\t\tout['errors'].append(f'nested_workspace_canary probe failed: {type(exc).__name__}: {exc}')",
 	'print(json.dumps(out, ensure_ascii=False))',
 ))
-LARGE_CANARY_MAX_MEDIAN_SECONDS = 1.5
-LARGE_CANARY_RUNS = 3
-LARGE_TRANSCRIPT_BYTES = 2_500_000
+LARGE_CANARY_MAX_MEDIAN_SECONDS = CanaryStructuralBudget.DEPRECATED_LARGE_MAX_MEDIAN_SECONDS
+LARGE_CANARY_RUNS = CanaryStructuralBudget.LARGE_CANARY_RUNS
+LARGE_TRANSCRIPT_BYTES = CanaryStructuralBudget.LARGE_TRANSCRIPT_BYTES
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-CANARY_PROBE = (
-	'import importlib.util, json, pathlib, subprocess, sys, tempfile, time\n'
-	'staging = pathlib.Path(sys.argv[1]).resolve()\n'
-	'max_secs = float(sys.argv[2])\n'
-	'max_subs = int(sys.argv[3])\n'
-	'n_files = int(sys.argv[4])\n'
-	# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
-	"git_bin = sys.argv[5] if 5 < len(sys.argv) and sys.argv[5] else 'git'\n"
-	"sdir = staging / 'scripts'\n"
-	"ep = sdir / 'check_rules_and_server_gate.py'\n"
-	'if not ep.is_file():\n'
-	'\traise SystemExit(0)\n'
-	'sys.path.insert(0, str(sdir))\n'
-	"spec = importlib.util.spec_from_file_location('_canary_rg', ep)\n"
-	'mod = importlib.util.module_from_spec(spec)\n'
-	'spec.loader.exec_module(mod)\n'
-	"eval_fn = getattr(mod, '_evaluate_payload', None)\n"
-	'if not callable(eval_fn):\n'
-	'\traise SystemExit(0)\n'
-	"nw = getattr(subprocess, 'CREATE_NO_WINDOW', 0)\n"
-	'def _g(repo, *a):\n'
-	"\tsubprocess.run([git_bin, '--no-optional-locks', '-C', str(repo), *a], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=30, creationflags=nw)\n"
-	'with tempfile.TemporaryDirectory() as td:\n'
-	'\tbase = pathlib.Path(td).resolve()\n'
-	"\trepo = base / 'canary_repo'\n"
-	'\trepo.mkdir(parents=True)\n'
-	"\t_g(repo, 'init', '-b', 'main')\n"
-	"\tcfg = repo / '.git/config'\n"
-	"\tcfg.write_text(cfg.read_text(encoding='utf-8') + '[user]\\n\\temail = c@example.com\\n\\tname = Canary\\n', encoding='utf-8')\n"
-	"\ttest_f = repo / 'tests/test_canary.py'\n"
-	'\ttest_f.parent.mkdir(parents=True, exist_ok=True)\n'
-	"\ttest_f.write_text('import unittest\\nclass T(unittest.TestCase):\\n\\tdef test_ok(self):\\n\\t\\tself.assertEqual(1, 1)\\n', encoding='utf-8')\n"
-	"\trows = [{'step_index': 0, 'type': 'USER_INPUT', 'content': 'Canary multi-commit turn'}]\n"
-	'\tstep = 1\n'
-	'\tbatch = max(1, (n_files + 2) // 3)\n'
-	'\tfor c_idx in range(3):\n'
-	'\t\tstart_i = c_idx * batch\n'
-	'\t\tend_i = min(n_files, start_i + batch)\n'
-	'\t\tif start_i >= end_i:\n'
-	'\t\t\tbreak\n'
-	"\t\trows.append({'step_index': step, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'write_file', 'args': {'Path': json.dumps(str(test_f))}}]})\n"
-	"\t\trows.append({'step_index': step + 1, 'type': 'GENERIC', 'content': 'Updated file.'})\n"
-	"\t\trows.append({'step_index': step + 2, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': json.dumps(f'python -m unittest \"{test_f}\"')}}]})\n"
-	"\t\trows.append({'step_index': step + 3, 'type': 'GENERIC', 'content': 'Command exited with code 1.\\nFAIL\\n'})\n"
-	'\t\tstep += 4\n'
-	'\t\tfor i in range(start_i, end_i):\n'
-	"\t\t\tfp = repo / f'src/m_{i:02d}.py'\n"
-	'\t\t\tfp.parent.mkdir(parents=True, exist_ok=True)\n'
-	"\t\t\tfp.write_text(f'VAL = {i}\\n', encoding='utf-8')\n"
-	"\t\t\trows.append({'step_index': step, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'write_file', 'args': {'Path': json.dumps(str(fp))}}]})\n"
-	"\t\t\trows.append({'step_index': step + 1, 'type': 'GENERIC', 'content': 'Created file.'})\n"
-	'\t\t\tstep += 2\n'
-	"\t\t_g(repo, 'add', '.')\n"
-	"\t\t_g(repo, 'commit', '--no-verify', '-m', f'c{c_idx}')\n"
-	"\t\trows.append({'step_index': step, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': json.dumps(f'git -C \"{repo}\" commit -m c{c_idx}')}}]})\n"
-	"\t\trows.append({'step_index': step + 1, 'type': 'GENERIC', 'content': 'Command exited with code 0.\\n[main 1111111] ok\\n'})\n"
-	'\t\tstep += 2\n'
-	"\trows.append({'step_index': step, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'write_file', 'args': {'Path': json.dumps(str(test_f))}}]})\n"
-	"\trows.append({'step_index': step + 1, 'type': 'GENERIC', 'content': 'Updated file.'})\n"
-	"\trows.append({'step_index': step + 2, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': json.dumps(f'python -m unittest \"{test_f}\"')}}]})\n"
-	"\trows.append({'step_index': step + 3, 'type': 'GENERIC', 'content': 'Command exited with code 1.\\nFAIL\\n'})\n"
-	"\ttx = base / 'transcript_full.jsonl'\n"
-	"\ttx.write_text(''.join((json.dumps(r) + '\\n' for r in rows)), encoding='utf-8')\n"
-	'\torig_run = subprocess.run\n'
-	'\tcalls = [0]\n'
-	'\tdef _spy(*a, **kw):\n'
-	'\t\tcalls[0] += 1\n'
-	'\t\treturn orig_run(*a, **kw)\n'
-	'\tsubprocess.run = _spy\n'
-	'\tpayloads = (\n'
-	"\t\t{'cwd': str(repo), 'transcriptPath': str(tx), 'toolCall': {'name': 'write_file', 'args': {'Path': str(repo / '\\ua616/data/scratch/answer-canary.md'), 'Content': 'Answer.\\n'}}},\n"
-	"\t\t{'cwd': str(repo), 'transcriptPath': str(tx), 'toolCall': {'name': 'run_command', 'args': {'CommandLine': 'python scripts/harness.py answer-prepare . --response-file x.md'}}},\n"
-	"\t\t{'cwd': str(repo), 'transcriptPath': str(tx), 'toolCall': {'name': 'write_file', 'args': {'Path': str(repo / 'tests/test_next.py'), 'Content': 'import unittest\\nclass T(unittest.TestCase):\\n\\tdef test_n(self):\\n\\t\\tself.assertEqual(1, 1)\\n'}}},\n"
-	"\t\t{'cwd': str(repo), 'transcriptPath': str(tx), 'toolCall': {'name': 'write_file', 'args': {'Path': str(repo / 'src/m_next.py'), 'Content': 'X = 1\\n'}}},\n"
-	'\t)\n'
-	'\tt0 = time.perf_counter()\n'
-	'\ttry:\n'
-	'\t\tfor pay in payloads:\n'
-	'\t\t\teval_fn(pay)\n'
-	'\t\t\tif calls[0] > max_subs:\n'
-	"\t\t\t\traise SystemExit(f'PreToolUse canary exceeded subprocess budget: {calls[0]} > {max_subs}')\n"
-	'\t\t\tif 0.0 < max_secs and (time.perf_counter() - t0) > max_secs:\n'
-	"\t\t\t\traise SystemExit(f'PreToolUse canary exceeded latency budget: {time.perf_counter() - t0:.3f}s > {max_secs:.2f}s')\n"
-	'\tfinally:\n'
-	'\t\tsubprocess.run = orig_run\n'
-	'\telapsed = time.perf_counter() - t0\n'
-	"\tprint(json.dumps({'elapsed': round(elapsed, 4), 'subprocesses': calls[0]}))\n"
-)
-LARGE_CANARY_PROBE = (
-	'import importlib.util, json, pathlib, statistics, subprocess, sys, tempfile, time\n'
-	'staging = pathlib.Path(sys.argv[1]).resolve()\n'
-	'max_med = float(sys.argv[2])\n'
-	'runs = max(1, int(sys.argv[3]))\n'
-	'target_b = int(sys.argv[4])\n'
-	"git_bin = sys.argv[5] if 5 < len(sys.argv) and sys.argv[5] else 'git'\n"
-	"sdir = staging / 'scripts'\n"
-	"ep = sdir / 'check_rules_and_server_gate.py'\n"
-	'if not ep.is_file():\n'
-	'\traise SystemExit(0)\n'
-	'sys.path.insert(0, str(sdir))\n'
-	"spec = importlib.util.spec_from_file_location('_large_canary_rg', ep)\n"
-	'mod = importlib.util.module_from_spec(spec)\n'
-	'spec.loader.exec_module(mod)\n'
-	"eval_fn = getattr(mod, '_evaluate_payload', None)\n"
-	'if not callable(eval_fn):\n'
-	'\traise SystemExit(0)\n'
-	"nw = getattr(subprocess, 'CREATE_NO_WINDOW', 0)\n"
-	'def _g(repo, *a):\n'
-	"\tsubprocess.run([git_bin, '--no-optional-locks', '-C', str(repo), *a], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=30, creationflags=nw)\n"
-	'with tempfile.TemporaryDirectory() as td:\n'
-	'\tbase = pathlib.Path(td).resolve()\n'
-	"\trepo = base / 'canary_repo'\n"
-	'\trepo.mkdir(parents=True)\n'
-	"\t_g(repo, 'init', '-b', 'main')\n"
-	"\tcfg = repo / '.git/config'\n"
-	'\tcfg.write_text(cfg.read_text(encoding=\'utf-8\') + \'[user]\\n\\temail = c@example.com\\n\\tname = Canary\\n[remote "origin"]\\n\\turl = https://github.com/example/canary.git\\n\', encoding=\'utf-8\')\n'
-	"\tev = repo / '\\ua616/KB/Evidence/GitHub/example__canary/issue-1.json'\n"
-	'\tev.parent.mkdir(parents=True, exist_ok=True)\n'
-	"\tev.write_text(json.dumps({'number': 1, 'repo': 'example/canary', 'state': 'open', 'title': 'Canary', 'url': 'https://github.com/example/canary/issues/1'}), encoding='utf-8')\n"
-	"\ttest_f = repo / 'tests/test_canary.py'\n"
-	'\ttest_f.parent.mkdir(parents=True, exist_ok=True)\n'
-	"\ttest_f.write_text('import unittest\\nclass T(unittest.TestCase):\\n\\tdef test_ok(self):\\n\\t\\tself.assertEqual(1, 1)\\n', encoding='utf-8')\n"
-	"\tprod_f = repo / 'src/m_00.py'\n"
-	'\tprod_f.parent.mkdir(parents=True, exist_ok=True)\n'
-	"\tprod_f.write_text('VAL = 0\\n', encoding='utf-8')\n"
-	"\t_g(repo, 'add', 'tests/test_canary.py', 'src/m_00.py')\n"
-	"\t_g(repo, 'commit', '--no-verify', '-m', 'init')\n"
-	'\tlines = [\n'
-	"\t\tjson.dumps({'step_index': 0, 'type': 'USER_INPUT', 'content': 'Large transcript canary for https://github.com/example/canary/issues/1'}) + '\\n',\n"
-	"\t\tjson.dumps({'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': json.dumps('python scripts/df_github_issue.py fetch --repo example/canary --issue 1')}}]}) + '\\n',\n"
-	"\t\tjson.dumps({'step_index': 2, 'type': 'GENERIC', 'content': 'Command exited with code 0.\\n' + json.dumps({'ok': True, 'action': 'fetch', 'repo': 'example/canary', 'number': 1, 'state': 'open', 'html_url': 'https://github.com/example/canary/issues/1'}) + '\\n'}) + '\\n',\n"
-	'\t]\n'
-	"\tblob = ('tool output line ' + ('x' * 110) + '\\n') * 128\n"
-	"\ttotal = sum((len(x.encode('utf-8')) for x in lines))\n"
-	'\tstep = 3\n'
-	'\twhile total < target_b:\n'
-	"\t\tp_ln = json.dumps({'step_index': step, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'read_file', 'args': {'Path': json.dumps(str(prod_f))}}]}) + '\\n'\n"
-	"\t\tg_ln = json.dumps({'step_index': step + 1, 'type': 'GENERIC', 'content': blob}) + '\\n'\n"
-	'\t\tlines.extend((p_ln, g_ln))\n'
-	"\t\ttotal += len(p_ln.encode('utf-8')) + len(g_ln.encode('utf-8'))\n"
-	'\t\tstep += 2\n'
-	'\tlines.extend((\n'
-	"\t\tjson.dumps({'step_index': step, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'write_file', 'args': {'Path': json.dumps(str(test_f))}}]}) + '\\n',\n"
-	"\t\tjson.dumps({'step_index': step + 1, 'type': 'GENERIC', 'content': 'Updated file.'}) + '\\n',\n"
-	"\t\tjson.dumps({'step_index': step + 2, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': json.dumps(f'python -m unittest \"{test_f}\"')}}]}) + '\\n',\n"
-	"\t\tjson.dumps({'step_index': step + 3, 'type': 'GENERIC', 'content': 'Command exited with code 1.\\nFAIL\\n'}) + '\\n',\n"
-	'\t))\n'
-	"\ttx = base / 'transcript_full.jsonl'\n"
-	"\ttx.write_text(''.join(lines), encoding='utf-8')\n"
-	'\ttx_bytes = tx.stat().st_size\n'
-	'\tpayloads = (\n'
-	"\t\t{'cwd': str(repo), 'transcriptPath': str(tx), 'toolCall': {'name': 'write_file', 'args': {'Path': str(repo / '\\ua616/data/scratch/answer-canary.md'), 'Content': 'Answer.  \\n'}}},\n"
-	"\t\t{'cwd': str(repo), 'transcriptPath': str(tx), 'toolCall': {'name': 'write_file', 'args': {'Path': str(repo / 'src/m_next.py'), 'Content': '# 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\\n# @used-by :mod:`m_next`\\ndef value() -> int:\\n\\treturn 1\\n'}}},\n"
-	'\t)\n'
-	'\teval_fn(payloads[0])\n'
-	'\tsamples = []\n'
-	'\tfor _ in range(runs):\n'
-	'\t\tt0 = time.perf_counter()\n'
-	'\t\tfor pay in payloads:\n'
-	'\t\t\teval_fn(pay)\n'
-	'\t\tsamples.append(time.perf_counter() - t0)\n'
-	'\tmedian_s = statistics.median(samples)\n'
-	'\tif median_s > max_med:\n'
-	"\t\traise SystemExit(f'Large-transcript PreToolUse canary exceeded latency budget: median {median_s:.3f}s > {max_med:.2f}s across {runs} runs ({tx_bytes} bytes)')\n"
-	"\tprint(json.dumps({'median_seconds': round(median_s, 4), 'runs': runs, 'transcript_bytes': tx_bytes}))\n"
-)
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 # @used-by :func:`dfh_run_hook_spec_canary()`
 def _evaluate_hook_spec_report(report: dict) -> list[str]:
@@ -340,7 +180,7 @@ def dfh_check_fallback_before_promote(store: Path, prior: dict, *, fail_on_fallb
 	return (audit, err)
 # 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 # @used-by :func:`dfh_finalize_snapshot_promotion()`
-# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.stage_and_validate()`
+# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__stage_in_store()`
 def dfh_evaluate_stage_verdict(store: Path, prior: dict, sha: str, ok: bool, detail: str, *, fail_on_fallback_spike: bool=False) -> tuple[dict, dict | None]:
 	fb_audit, fb_err = dfh_check_fallback_before_promote(store, prior, fail_on_fallback_spike=fail_on_fallback_spike)
 	if not ok:
@@ -376,7 +216,6 @@ def dfh_inspect_fallback_timeout_spike(store: Path, *, since_iso: str | None=Non
 # @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
 # @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_14_canary_probe_succeeds_even_with_shim_dir_on_path()`
 # @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_15_system_git_resolver_and_canary_probe_from_shim_cwd()`
-# @used-by :meth:`test_snapshot_canary_and_hook_crash_audit.SnapshotCanaryAndHookCrashAuditTests.test_live_worktree_passes_pre_tool_use_canary()`
 # @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_03_canary_probe_separates_wall_clock_and_uses_worker_barrier()`
 def dfh_is_parallel_worker_env() -> bool:
 	return '1' == os.environ.get('HARNESS_TEST_IN_WORKER')
@@ -399,19 +238,23 @@ def dfh_run_hook_spec_canary(staging: Path, *, timeout_seconds: float=60.0) -> t
 	except (subprocess.TimeoutExpired, ValueError) as exc:
 		r = (False, f'Hook specification canary failed: {exc}')
 	return r
+# 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
 # @used-by :func:`agent_tools.snapshot_canary._large_canary_via_facade()`
 # @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.run()`
+# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
+# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_06_live_worktree_passes_structural_canary_with_zero_scratch_opens_and_rescans()`
 # @used-by :meth:`test_snapshot_latency_and_delegation_policy.SnapshotLatencyAndDelegationPolicyTests.test_live_worktree_passes_large_transcript_latency_canary()`
 # @used-by :mod:`agent_tools.snapshot_latency_canary`
-def dfh_run_large_transcript_latency_canary(staging: Path, *, max_median_seconds: float=LARGE_CANARY_MAX_MEDIAN_SECONDS, runs: int=LARGE_CANARY_RUNS, target_bytes: int=LARGE_TRANSCRIPT_BYTES) -> tuple[bool, str]:
-	timeout_s = max(45.0, float(max_median_seconds) * max(1, int(runs)) * 6.0)
+def dfh_run_large_transcript_latency_canary(staging: Path, *, max_median_seconds: float=LARGE_CANARY_MAX_MEDIAN_SECONDS, runs: int=LARGE_CANARY_RUNS, target_bytes: int=LARGE_TRANSCRIPT_BYTES, hang_timeout_seconds: float=CanaryStructuralBudget.IN_PROBE_HANG_WATCHDOG_SECONDS) -> tuple[bool, str]:
+	_ = max_median_seconds
+	timeout_s = max(CanaryStructuralBudget.SUBPROCESS_TIMEOUT_SECONDS, float(hang_timeout_seconds) * 3.0)
+	budget_json = json.dumps(CanaryStructuralBudget.build_budget_dict(hang_timeout_seconds=hang_timeout_seconds), sort_keys=True)
 	real_git = SystemGitResolver.resolve() or 'git'
 	try:
 		# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
 		with dfh_canary_barrier_ctx():
-			proc = subprocess.run([sys.executable, '-I', '-c', LARGE_CANARY_PROBE, str(Path(staging).resolve()), str(max_median_seconds), str(runs), str(target_bytes), real_git], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout_s, check=False, creationflags=NO_WINDOW)
-		detail = (proc.stderr or proc.stdout or '').strip()
-		r = (0 == proc.returncode, detail)
+			proc = subprocess.run([sys.executable, '-I', '-c', LARGE_CANARY_PROBE, str(Path(staging).resolve()), budget_json, str(runs), str(target_bytes), real_git], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout_s, check=False, creationflags=NO_WINDOW)
+		r = CanaryStructuralBudget.evaluate_probe_output(proc.returncode, proc.stdout, proc.stderr, include_subprocesses=False)
 	except subprocess.TimeoutExpired:
-		r = (False, f'Large-transcript PreToolUse canary exceeded latency timeout ({timeout_s:g}s)')
+		r = (False, f'Large-transcript PreToolUse canary exceeded subprocess timeout ({timeout_s:g}s)')
 	return r

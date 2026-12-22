@@ -232,6 +232,7 @@ def dfh_audit_worktree_land_gate_contracts(scripts_dir: Path, tests_dir: Path, *
 	return errs
 # @used-by :func:`dfh_isolated_subprocess_env()`
 # @used-by :func:`test_finalized_project_contract._iso_env()`
+# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.setUp()`
 # @used-by :meth:`test_cleanup.CleanupReportTests.test_cli_logs_actual_stdin_answer_from_either_platform_without_running_cleanup()`
 # @used-by :meth:`test_cleanup.CleanupReportTests.test_empty_answer_or_naive_timestamp_does_not_create_a_log()`
 # @used-by :meth:`test_cleanup.CleanupReportTests.test_exact_answer_and_filename_use_the_same_istanbul_time_across_utc_midnight()`

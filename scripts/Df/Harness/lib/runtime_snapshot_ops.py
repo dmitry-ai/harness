@@ -181,7 +181,7 @@ def dfh_is_harness_code_repo(repo: str | Path) -> bool:
 # @used-by :func:`dfh_check_runtime_snapshot()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__activate_release()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__promote_locked()`
-# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.stage_and_validate()`
+# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__stage_in_store()`
 def dfh_read_pointer(store: Path) -> dict:
 	ptr_file = store / 'current.json'
 	r: dict = {}
