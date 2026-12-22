@@ -73,6 +73,8 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_02_review_store_auto_round_start_step_and_warm_abort_pair_scoping()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_03_epistemic_and_review_prompt_gates_intercept_send_message_and_opencode_subagent()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_05_r1_fixes_warm_abort_slice_compaction_detection_dispatch_gate_and_child_report()`
+	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.__record()`
+	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_07_r1_review_store_post_pivot_caps_and_approval_reset()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_05_r1_isolation_pattern_gate_and_violated_persistence()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_06_r1_r2_delta_composition_pivot_scope_and_remediation()`
@@ -216,12 +218,12 @@ class ReviewStore:
 	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
-	def __prepare_convergence_guard(root: Path, *, kind: str, parent_id: str, issue_url: str | None, target_repo: str | None, repo: Path | None, modules: dict[str, dict[str, Any]], participant_count: int, cached: bool, compaction_count: int, delta_context: dict[str, Any] | None, cur_text: str, subject_sha256: str, remediation_log: Sequence[Any] | None=None, precedents: Sequence[dict[str, Any]]=(), scoped_boundary_ruling: Mapping[str, Any] | None=None) -> tuple[dict[str, Any], dict[str, Any] | None]:
+	def __prepare_convergence_guard(root: Path, *, kind: str, parent_id: str, issue_url: str | None, target_repo: str | None, repo: Path | None, modules: dict[str, dict[str, Any]], participant_count: int, cached: bool, compaction_count: int, delta_context: dict[str, Any] | None, cur_text: str, subject_sha256: str, remediation_log: Sequence[Any] | None=None, precedents: Sequence[dict[str, Any]]=(), scoped_boundary_ruling: Mapping[str, Any] | None=None, pivot_builder_id: str | None=None, sess_root: Path | None=None, native_ctx: Mapping[str, Any] | None=None) -> tuple[dict[str, Any], dict[str, Any] | None]:
 		local_idx = ReviewIndexRepository.load(root)
 		mod_hashes = {k: v['sha256'] for k, v in modules.items()}
 		# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
 		art_hash = ConvergenceMetricsEvaluator.artifact_hash(cur_text, mod_hashes, precedents, scoped_boundary_ruling=scoped_boundary_ruling)[0]
-		chk = ConvergenceLedger.check_prepare_allowed(local_idx, issue_url=issue_url, kind=kind, parent_id=parent_id, target_repo=target_repo, repo=repo, participant_count=participant_count, cached_approval=cached, compaction_count=compaction_count, artifact_hash=art_hash)
+		chk = ConvergenceLedger.check_prepare_allowed(local_idx, issue_url=issue_url, kind=kind, parent_id=parent_id, target_repo=target_repo, repo=repo, participant_count=participant_count, cached_approval=cached, compaction_count=compaction_count, artifact_hash=art_hash, store_root=root, sess_root=sess_root, pivot_builder_id=pivot_builder_id, native_ctx=native_ctx)
 		if not chk['allowed']:
 			raise ValueError(f"EPISTEMIC-CONVERGENCE-GATE ({chk['state']}): {chk['reason']}")
 		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
@@ -473,6 +475,8 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_04_arch_dispatch_cli_registration_and_docs_parity()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_05_r1_fixes_warm_abort_slice_compaction_detection_dispatch_gate_and_child_report()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_06_r2_fixes_ag_missing_receipt_abort_and_live_upward_send_message()`
+	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_02_convergence_ledger_captures_merge_base_transitions_on_linked_worktree_and_honors_ruling()`
+	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_07_r1_review_store_post_pivot_caps_and_approval_reset()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_03_scoped_boundary_ruling_changes_subject_digest_and_artifact_hash_without_code_edit()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_05_r1_isolation_pattern_gate_and_violated_persistence()`
@@ -542,7 +546,7 @@ class ReviewStore:
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_02_issue_spec_hydrator_auto_hydrates_child_and_parent_and_blocks_missing_worktree_spec()`
 	@staticmethod
-	def prepare_package(root: Path, parent_id: str, *, kind: str, response_text: str | None=None, spec_text: str | None=None, repo: Path | None=None, files: list[str] | None=None, issue_url: str | None=None, platform: str | None=None, instance: str | None=None, backend: Path | None=None, delta_context: dict[str, Any] | None=None, compaction_count: int=0, remediation_log: Sequence[Any] | None=None, strict_code_diff_files: bool=False, require_remediation: bool=False) -> dict[str, Any]:
+	def prepare_package(root: Path, parent_id: str, *, kind: str, response_text: str | None=None, spec_text: str | None=None, repo: Path | None=None, files: list[str] | None=None, issue_url: str | None=None, platform: str | None=None, instance: str | None=None, backend: Path | None=None, delta_context: dict[str, Any] | None=None, compaction_count: int=0, remediation_log: Sequence[Any] | None=None, strict_code_diff_files: bool=False, require_remediation: bool=False, pivot_builder_id: str | None=None) -> dict[str, Any]:
 		if kind not in ReviewStore.__VALID_KINDS:
 			raise ValueError(f'Unsupported architecture review subject kind: {kind}')
 		# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
@@ -552,7 +556,8 @@ class ReviewStore:
 		# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 		spec_text, unified, require_unified = ReviewStore.__resolve_spec_context(kind, spec_text, issue_url, merged_idx, idx_roots, sess_root, store_root, eff_repo, modules)
 		# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
-		art = PrePrepareStaticGate.prepare_artifacts(kind, spec_text=spec_text, response_text=response_text, repo=eff_repo, modules=modules, root=store_root, unified_design=unified, require_unified_spec=require_unified, strict_code_diff_files=strict_code_diff_files, remediation_errors=ReviewStore.__remediation_errors(store_root, kind=kind, issue_url=issue_url, target_repo=target_repo, remediation_log=remediation_log, require_remediation=require_remediation))
+		# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
+		art = PrePrepareStaticGate.prepare_artifacts(kind, spec_text=spec_text, response_text=response_text, repo=eff_repo, modules=modules, root=store_root, unified_design=unified, require_unified_spec=require_unified, strict_code_diff_files=strict_code_diff_files, remediation_errors=ReviewStore.__remediation_errors(store_root, kind=kind, issue_url=issue_url, target_repo=target_repo, remediation_log=remediation_log, require_remediation=require_remediation), ledger_entry=(ReviewIndexRepository.load(store_root).get('convergence_ledgers') or {}).get(ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)))
 		# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 		precs, ruling = (AdrPrecedentStore.scoped_precedents(merged_idx, targets=list(modules) or list(art['cluster_candidates']), issue_url=issue_url), ScopedBoundaryRulingSpecification.ruling_for_artifact(merged_idx, issue_url=issue_url, kind=kind, target_repo=target_repo))
 		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo, precedents=precs, scoped_boundary_ruling=ruling)
@@ -560,7 +565,7 @@ class ReviewStore:
 		cur_txt = spec_text if None is not spec_text else (response_text or '')
 		# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 		# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
-		chk, eff_delta = ReviewStore.__prepare_convergence_guard(store_root, kind=kind, parent_id=parent_id, issue_url=issue_url, target_repo=target_repo, repo=eff_repo, modules=modules, participant_count=len(art['cluster_candidates']), cached=cached, compaction_count=compaction_count, delta_context=delta_context, cur_text=cur_txt, subject_sha256=subj_sha, remediation_log=remediation_log, precedents=precs, scoped_boundary_ruling=ruling)
+		chk, eff_delta = ReviewStore.__prepare_convergence_guard(store_root, kind=kind, parent_id=parent_id, issue_url=issue_url, target_repo=target_repo, repo=eff_repo, modules=modules, participant_count=len(art['cluster_candidates']), cached=cached, compaction_count=compaction_count, delta_context=delta_context, cur_text=cur_txt, subject_sha256=subj_sha, remediation_log=remediation_log, precedents=precs, scoped_boundary_ruling=ruling, pivot_builder_id=pivot_builder_id, sess_root=sess_root, native_ctx={'platform': platform, 'instance': instance, 'backend': str(backend) if None is not backend else None})
 		payload = ReviewStore.__build_package_payload(kind, parent_id, response_text, spec_text, modules, issue_url, target_repo=target_repo, workspace_root=sess_root, artifacts=art, delta_context=eff_delta, precedents=precs, scoped_boundary_ruling=ruling, session_root=sess_root, storage_root=store_root)
 		raw = json_data(payload)
 		pkg_sha = hashlib.sha256(raw).hexdigest()
@@ -610,6 +615,8 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_02_review_store_auto_round_start_step_and_warm_abort_pair_scoping()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_03_epistemic_and_review_prompt_gates_intercept_send_message_and_opencode_subagent()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_05_r1_fixes_warm_abort_slice_compaction_detection_dispatch_gate_and_child_report()`
+	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.__record()`
+	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_07_r1_review_store_post_pivot_caps_and_approval_reset()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_05_r1_isolation_pattern_gate_and_violated_persistence()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_06_r1_r2_delta_composition_pivot_scope_and_remediation()`

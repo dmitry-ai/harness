@@ -216,6 +216,7 @@ def fetch(url, headers, timeout):
 # @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.verify()`
 # @used-by :meth:`Df.Harness.Arch.ModuleBlobStore.ModuleBlobStore.__collect_active_package_hashes()`
 # @used-by :meth:`Df.Harness.Arch.ModuleBlobStore.ModuleBlobStore.store_repo_modules()`
+# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.__find_context_pointer()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
 # @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__build_inter_round_diffs()`
 # @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__read_safe_json()`

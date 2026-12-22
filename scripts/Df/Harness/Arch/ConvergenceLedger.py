@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 import json
 import sqlite3
-import subprocess
 # 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
 # 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
@@ -18,18 +17,22 @@ from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 from Df.Harness.Arch.FindingSignatureNormalizer import FindingSignatureNormalizer
 from Df.Harness.Arch.RemediationPolicy import RemediationPolicy
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
-_NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 class ConvergenceLedger:
 	CONVERGING = 'CONVERGING'
 	DELTA_VERIFY = 'DELTA_VERIFY'
 	LOW_NOVELTY_RATIO = 0.98
+	MAX_AUTO_PIVOTS_PER_ARTIFACT = 1
 	MAX_BONUS_ROUNDS = 1
 	MAX_ROUNDS = 2
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	MAX_WARM_ROUNDS = 2
 	OPEN = 'OPEN'
+	# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
+	PIVOT_BUILDER_REQUIRED = 'PIVOT_BUILDER_REQUIRED'
+	PIVOT_ESCALATION_READY = 'PIVOT_ESCALATION_READY'
 	REPEAT_STREAK_LIMIT = 2
+	STRATEGIC_PIVOT_REQUIRED = 'STRATEGIC_PIVOT_REQUIRED'
 	WARM_CACHE_TTL_SECONDS = 600
 	WARM_REWRITE_RATIO_LIMIT = 0.5
 	# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
@@ -42,7 +45,7 @@ class ConvergenceLedger:
 	def __apply_approved(entry: dict[str, Any], pkg: Mapping[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str) -> None:
 		mod_hashes = dict(pkg.get('module_hashes') or {})
 		spec_txt = str(pkg.get('spec_text') or pkg.get('response_text') or '') or None
-		entry.update({'state': ConvergenceLedger.OPEN, 'total_rounds': 0, 'effective_rounds': 0, 'max_rounds': ConvergenceLedger.MAX_ROUNDS, 'rotation_epoch': 0, 'repeat_streak': 0, 'last_signatures': [], 'resolved_signatures': [], 'seen_artifact_hashes': [], 'last_spec_text': None, 'round1_package_sha256': None, 'round1_findings': [], 'round1_module_hashes': {}, 'round1_flagged_modules': [], 'cycle_open_sigs': [], 'cycle_flagged_modules': [], 'remediation': None, 'thrash_reasons': [], 'rotation_pending': False, 'clean_module_hashes': mod_hashes, 'last_approved_module_hashes': mod_hashes, 'last_approved_spec_text': spec_txt, 'base_approved_sha256': pkg_sha, 'last_approved_sha256': pkg_sha, 'last_review_id': review_id, 'last_parent_id': parent_id, 'active_reviewer_id': None, 'warm_rounds_used': 0, 'last_reviewer_final_step': None, 'last_verdict_at': None, 'reviewer_compacted': False, 'updated_at': now_iso})
+		entry.update({'state': ConvergenceLedger.OPEN, 'total_rounds': 0, 'effective_rounds': 0, 'max_rounds': ConvergenceLedger.MAX_ROUNDS, 'rotation_epoch': 0, 'repeat_streak': 0, 'rounds_since_pivot': 0, 'pivot_base_sloc': 0, 'blocking_counts_history': [], 'divergence': None, 'failed_boundary_class': None, 'pivot_target_sloc_cap': None, 'banned_boundary_classes': [], 'last_signatures': [], 'resolved_signatures': [], 'seen_artifact_hashes': [], 'last_spec_text': None, 'round1_package_sha256': None, 'round1_findings': [], 'round1_module_hashes': {}, 'round1_flagged_modules': [], 'cycle_open_sigs': [], 'cycle_flagged_modules': [], 'remediation': None, 'thrash_reasons': [], 'rotation_pending': False, 'clean_module_hashes': mod_hashes, 'last_approved_module_hashes': mod_hashes, 'last_approved_spec_text': spec_txt, 'base_approved_sha256': pkg_sha, 'last_approved_sha256': pkg_sha, 'last_review_id': review_id, 'last_parent_id': parent_id, 'active_reviewer_id': None, 'warm_rounds_used': 0, 'last_reviewer_final_step': None, 'last_verdict_at': None, 'reviewer_compacted': False, 'updated_at': now_iso})
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	@staticmethod
@@ -68,21 +71,11 @@ class ConvergenceLedger:
 		classified = DeltaPinnedAudit.classify_late_discoveries(eff_findings, round_index=round_idx, round1_module_hashes=entry.get('round1_module_hashes') or {}, current_module_hashes=mod_hashes, round1_flagged_modules=entry.get('round1_flagged_modules') or ())
 		all_sigs, active_sigs, late_only = ConvergenceMetricsEvaluator.split_signatures(classified)
 		still_open = ConvergenceLedger.__open_artifact_sigs(index, str(entry.get('artifact_key') or ''))
+		prev_sigs = set(entry.get('last_signatures') or ())
 		metrics = ConvergenceMetricsEvaluator.compute_metrics(entry, pkg, round_idx, prev_spec, classified, all_sigs, active_sigs, late_only, mod_hashes, still_open, max_rounds_base=ConvergenceLedger.MAX_ROUNDS, max_bonus_rounds=ConvergenceLedger.MAX_BONUS_ROUNDS, repeat_streak_limit=ConvergenceLedger.REPEAT_STREAK_LIMIT, low_novelty_ratio=ConvergenceLedger.LOW_NOVELTY_RATIO)
 		dv = DeltaPinnedAudit.evaluate_delta_verify({**dict(verdict), 'findings': eff_findings}, pkg_sha)
 		clean_hashes = DeltaPinnedAudit.compute_clean_module_hashes(mod_hashes, eff_findings)
-		ConvergenceLedger.__commit_needs_changes_state(entry, pkg, pkg_sha, review_id, parent_id, now_iso, round_idx, metrics, dv, clean_hashes)
-	# @used-by :meth:`ConvergenceLedger.record_verdict()`
-	@staticmethod
-	def __base_commit_sha(target_repo: str | None) -> str | None:
-		r: str | None = None
-		if target_repo and (Path(target_repo) / '.git').exists():
-			try:
-				proc = subprocess.run(['git', '--no-optional-locks', '-C', target_repo, 'rev-parse', 'HEAD'], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10, check=False, creationflags=_NO_WINDOW)
-				r = proc.stdout.strip() if 0 == proc.returncode and proc.stdout.strip() else None
-			except (OSError, subprocess.SubprocessError):
-				r = None
-		return r
+		ConvergenceLedger.__commit_needs_changes_state(entry, pkg, pkg_sha, review_id, parent_id, now_iso, round_idx, metrics, dv, clean_hashes, eff_findings, prev_sigs)
 	# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 	# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
 	# @used-by :meth:`ConvergenceLedger.consume_rotation_on_prepare()`
@@ -92,29 +85,36 @@ class ConvergenceLedger:
 		cur_p = str(parent_id or '').strip().lower()
 		return 'cached_approval' != unblock and bool(cur_p) and bool(last_p) and cur_p != last_p and bool(entry.get('remediation'))
 	# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
+	# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
 	# @used-by :meth:`ConvergenceLedger.__apply_needs_changes()`
 	@staticmethod
-	def __commit_needs_changes_state(entry: dict[str, Any], pkg: Mapping[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str, round_idx: int, m: dict[str, Any], dv: dict[str, Any], clean_hashes: dict[str, str]) -> None:
+	def __commit_needs_changes_state(entry: dict[str, Any], pkg: Mapping[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str, round_idx: int, m: dict[str, Any], dv: dict[str, Any], clean_hashes: dict[str, str], eff_findings: Sequence[Mapping[str, Any]], prev_sigs: set[str]) -> None:
+		from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecification
 		entry.update({'total_rounds': round_idx, 'effective_rounds': m['effective_rounds'], 'max_rounds': m['max_rounds'], 'repeat_streak': m['repeat_streak'], 'last_signatures': sorted(m['all_sigs']), 'resolved_signatures': sorted(m['resolved']), 'seen_artifact_hashes': m['seen_hashes'][-32:], 'last_norm_text': m['norm_txt'], 'last_module_hashes': dict(pkg.get('module_hashes') or {}), 'last_review_id': review_id, 'last_parent_id': parent_id, 'thrash_reasons': m['thrash_reasons'], 'updated_at': now_iso})
 		if clean_hashes:
 			entry['clean_module_hashes'] = clean_hashes
-		if not m['thrash_reasons']:
+		piv_div = PivotDivergenceSpecification.apply_needs_changes_divergence(entry, pkg, m, eff_findings, prev_sigs)
+		if (not m['thrash_reasons']) and None is piv_div:
 			entry.update({'state': ConvergenceLedger.DELTA_VERIFY if dv['eligible'] else ConvergenceLedger.CONVERGING, 'remediation': None})
 			if dv['eligible']:
 				entry['base_approved_sha256'] = dv['base_approved_sha256']
 		else:
 			repo_p = Path(pkg['target_repo']) if pkg.get('target_repo') else None
-			decision = RemediationPolicy.decide(entry, kind=str(pkg.get('subject_kind') or 'design'), participant_count=m['participant_count'], audit_clusters=pkg.get('audit_clusters') or (), thrash_reasons=m['thrash_reasons'], repeat_set=m['repeat_set'], regression_set=m['regression_set'], repo=repo_p, normative_findings=m['normative'], round_idx=round_idx)
+			decision = RemediationPolicy.decide(entry, kind=str(pkg.get('subject_kind') or 'design'), participant_count=m['participant_count'], audit_clusters=pkg.get('audit_clusters') or (), thrash_reasons=m['thrash_reasons'], repeat_set=m['repeat_set'], regression_set=m['regression_set'], repo=repo_p, normative_findings=m['normative'], round_idx=round_idx, divergence=piv_div)
 			# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 			entry.update({'state': decision['state'], 'remediation': decision, 'rotation_pending': False})
 	# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 	# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
 	# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
+	# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
 	# @used-by :meth:`ConvergenceLedger.check_prepare_allowed()`
 	@staticmethod
-	def __evaluate_entry_prepare(entry: Any, *, artifact_hash: str | None=None) -> dict[str, Any]:
+	def __evaluate_entry_prepare(entry: Any, *, artifact_hash: str | None=None, store_root: Path | None=None, sess_root: Path | None=None, pivot_builder_id: str | None=None, parent_id: str | None=None, native_ctx: Mapping[str, Any] | None=None) -> dict[str, Any]:
+		from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecification
 		if not isinstance(entry, Mapping):
 			r: dict[str, Any] = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.OPEN, 'unblock': None}
+		elif None is not (piv := PivotDivergenceSpecification.evaluate_prepare_state(entry, store_root=store_root, sess_root=sess_root, pivot_builder_id=pivot_builder_id, parent_id=parent_id, native_ctx=native_ctx)):
+			r = piv
 		elif None is not artifact_hash and artifact_hash in (entry.get('seen_artifact_hashes') or ()):
 			r = {'allowed': False, 'reason': 'Identical rejected artifact hash already failed arch-auditor (ping-pong resubmission blocked); modify code or spec, decompose into bounded child tasks, or delegate remediation to a self subagent before re-running arch-prepare (never exit via --blocked-report).', 'state': ConvergenceLedger.CONVERGING, 'unblock': None}
 		else:
@@ -208,6 +208,7 @@ class ConvergenceLedger:
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_adr_precedent()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__evaluate_round2_scope()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	# @used-by :meth:`Df.Harness.Arch.ScopedBoundaryRulingSpecification.ScopedBoundaryRulingSpecification.__finding_artifact_key()`
 	# @used-by :meth:`Df.Harness.Arch.ScopedBoundaryRulingSpecification.ScopedBoundaryRulingSpecification.filter_unwaived_finding_ids()`
 	# @used-by :meth:`Df.Harness.Arch.ScopedBoundaryRulingSpecification.ScopedBoundaryRulingSpecification.ruling_for_artifact()`
@@ -217,6 +218,9 @@ class ConvergenceLedger:
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates()`
 	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_05_per_file_diff_cap_removal_diff_and_adr_precedent_exclusion()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_07_r2_fixes_opencode_and_codex_compaction_detectors()`
+	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_02_convergence_ledger_captures_merge_base_transitions_on_linked_worktree_and_honors_ruling()`
+	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_04_epistemic_gate_blocks_pivot_required_and_verifies_writable_builder_receipt()`
+	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_07_r1_review_store_post_pivot_caps_and_approval_reset()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_01_pivot_supersession_marks_deleted_and_reset_module_findings_non_blocking()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_03_scoped_boundary_ruling_changes_subject_digest_and_artifact_hash_without_code_edit()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`
@@ -265,7 +269,7 @@ class ConvergenceLedger:
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_04_design_split_and_compaction_guard()`
 	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_02_legacy_retired_lock_states_unblocked_while_single_flight_enforced()`
 	@staticmethod
-	def check_prepare_allowed(index: Mapping[str, Any], *, issue_url: str | None, kind: str, parent_id: str | None=None, target_repo: str | None=None, repo: Path | None=None, participant_count: int=0, cached_approval: bool=False, compaction_count: int=0, artifact_hash: str | None=None) -> dict[str, Any]:
+	def check_prepare_allowed(index: Mapping[str, Any], *, issue_url: str | None, kind: str, parent_id: str | None=None, target_repo: str | None=None, repo: Path | None=None, participant_count: int=0, cached_approval: bool=False, compaction_count: int=0, artifact_hash: str | None=None, store_root: Path | None=None, sess_root: Path | None=None, pivot_builder_id: str | None=None, native_ctx: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 		if cached_approval:
 			r: dict[str, Any] = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.OPEN, 'unblock': 'cached_approval'}
@@ -274,7 +278,7 @@ class ConvergenceLedger:
 			ledgers = index.get('convergence_ledgers') or {}
 			entry = ledgers.get(key) if isinstance(ledgers, Mapping) else None
 			# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
-			r = ConvergenceLedger.__evaluate_entry_prepare(entry, artifact_hash=artifact_hash)
+			r = ConvergenceLedger.__evaluate_entry_prepare(entry, artifact_hash=artifact_hash, store_root=store_root, sess_root=sess_root, pivot_builder_id=pivot_builder_id, parent_id=parent_id, native_ctx=native_ctx)
 		return r
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
@@ -293,11 +297,14 @@ class ConvergenceLedger:
 	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_02_legacy_retired_lock_states_unblocked_while_single_flight_enforced()`
 	@staticmethod
 	def consume_rotation_on_prepare(index: dict[str, Any], *, issue_url: str | None, kind: str, parent_id: str | None, target_repo: str | None=None, unblock: str | None=None) -> None:
-		ledgers = index.get('convergence_ledgers')
-		entry = ledgers.get(ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)) if isinstance(ledgers, dict) else None
-		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+		from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecification
+		key = ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)
+		PivotDivergenceSpecification.capture_prepare_base_sha(index, key=key, issue_url=issue_url, kind=kind, target_repo=target_repo)
+		entry = (index.get('convergence_ledgers') or {}).get(key) if isinstance(index.get('convergence_ledgers'), dict) else None
 		if isinstance(entry, dict) and ConvergenceLedger.__can_rotate(entry, parent_id, unblock):
 			entry.update({'rotation_epoch': int(entry.get('rotation_epoch') or 0) + 1, 'repeat_streak': 0, 'state': ConvergenceLedger.CONVERGING, 'remediation': None, 'rotation_pending': False})
+		elif isinstance(entry, dict) and ConvergenceLedger.PIVOT_BUILDER_REQUIRED == entry.get('state') and 'pivot_builder_verified' == unblock:
+			entry.update({'state': ConvergenceLedger.CONVERGING, 'remediation': None})
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# @used-by :meth:`ConvergenceLedger.delta_context_for_prepare()`
 	@staticmethod
@@ -361,12 +368,14 @@ class ConvergenceLedger:
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__remediation_errors()`
 	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_05_per_file_diff_cap_removal_diff_and_adr_precedent_exclusion()`
+	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_02_convergence_ledger_captures_merge_base_transitions_on_linked_worktree_and_honors_ruling()`
 	@staticmethod
 	def open_blocking_finding_ids(index: Mapping[str, Any], *, issue_url: str | None, kind: str, target_repo: str | None=None) -> list[str]:
+		from Df.Harness.Arch.ScopedBoundaryRulingSpecification import ScopedBoundaryRulingSpecification
 		key = ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)
 		entry = (index.get('convergence_ledgers') or {}).get(key)
 		if isinstance(entry, Mapping) and 1 <= int(entry.get('total_rounds') or 0):
-			r = sorted({str(f.get('id') or '').strip() for f in index.get('open_findings') or () if isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in ('critical', 'significant') and (not AdrPrecedentStore.is_covered_by_precedent(index, f)) and ConvergenceLedger.artifact_key(f.get('issue_url'), str(f.get('subject_kind') or 'design'), target_repo=f.get('target_repo')) == key and str(f.get('id') or '').strip()})
+			r = sorted({str(f.get('id') or '').strip() for f in index.get('open_findings') or () if isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in ('critical', 'significant') and (not ScopedBoundaryRulingSpecification.is_waived(index, f)) and ConvergenceLedger.artifact_key(f.get('issue_url'), str(f.get('subject_kind') or 'design'), target_repo=f.get('target_repo')) == key and str(f.get('id') or '').strip()})
 		else:
 			r = []
 		return r
@@ -380,10 +389,9 @@ class ConvergenceLedger:
 		key = ConvergenceLedger.artifact_key(pkg.get('issue_url'), kind, target_repo=pkg.get('target_repo'))
 		ledgers = index.setdefault('convergence_ledgers', {})
 		entry = ledgers.setdefault(key, {'artifact_key': key, 'issue_url': pkg.get('issue_url'), 'subject_kind': kind, 'target_repo': pkg.get('target_repo'), 'state': ConvergenceLedger.OPEN, 'total_rounds': 0, 'effective_rounds': 0, 'max_rounds': ConvergenceLedger.MAX_ROUNDS, 'repeat_streak': 0, 'rotation_epoch': 0, 'rotation_pending': False, 'last_signatures': [], 'resolved_signatures': [], 'seen_artifact_hashes': [], 'clean_module_hashes': {}, 'base_approved_sha256': None, 'remediation': None, 'thrash_reasons': []})
+		from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecification
 		stamp = now_iso or datetime.now(timezone.utc).isoformat()
-		commit_sha = ConvergenceLedger.__base_commit_sha(pkg.get('target_repo'))
-		if None is not commit_sha:
-			entry['base_commit_sha'] = commit_sha
+		PivotDivergenceSpecification.resolve_repo_shas(entry, pkg.get('target_repo'))
 		eff = effective_result if None is not effective_result else verdict.get('result')
 		if 'approved' == eff:
 			ConvergenceLedger.__apply_approved(entry, pkg, package_sha256, review_id, parent_id, stamp)

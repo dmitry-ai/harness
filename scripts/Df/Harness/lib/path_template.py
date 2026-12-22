@@ -203,6 +203,10 @@ def dfh_infer_harness_anchor(anchor_code: Path) -> tuple[Path, Path, int]:
 # @used-by :meth:`Df.Harness.Arch.NotPlannedArchiver.NotPlannedArchiver.__path_is_linked()`
 # @used-by :meth:`Df.Harness.Arch.NotPlannedArchiver.NotPlannedArchiver.__select_unlinked_index_root()`
 # @used-by :meth:`Df.Harness.Arch.NotPlannedArchiver.NotPlannedArchiver.has_unclean_worktree()`
+# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.__find_context_pointer()`
+# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.__query_ag_builder()`
+# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.__query_codex_builder()`
+# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.__query_oc_builder()`
 # @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__find_cross_index_file()`
 # @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__merge_local_index()`
 # @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__read_index()`

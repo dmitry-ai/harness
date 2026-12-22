@@ -103,6 +103,9 @@ class WorktreeAuditPolicy:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_with_design_or_worktree()`
 	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.requires_design_spec()`
+	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.apply_needs_changes_divergence()`
+	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.capture_prepare_base_sha()`
+	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.resolve_repo_shas()`
 	# @used-by :meth:`Df.Harness.Arch.WorktreePivotResetter.WorktreePivotResetter.reset_worktree()`
 	# @used-by :meth:`WorktreeAuditPolicy.allows_pre_tool_worktree_edit()`
 	# @used-by :meth:`WorktreeAuditPolicy.record_allowed_worktree_edit()`

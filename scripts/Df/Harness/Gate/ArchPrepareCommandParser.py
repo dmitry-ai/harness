@@ -12,7 +12,8 @@ import os
 import re
 class ArchPrepareCommandParser:
 	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
-	__FLAG_MAP = {'--issue': 'issue_url', '--kind': 'kind', '--parent': 'parent_id', '--remediation-log': 'remediation_log', '--repo': 'repo', '--spec-file': 'spec_file'}
+	# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
+	__FLAG_MAP = {'--issue': 'issue_url', '--kind': 'kind', '--parent': 'parent_id', '--pivot-builder': 'pivot_builder', '--remediation-log': 'remediation_log', '--repo': 'repo', '--spec-file': 'spec_file'}
 	__LIST_FLAGS = {'--file': 'files', '--remediation': 'remediations'}
 	__PKG_REF_RE = re.compile(r'((?:[^\s"\'`]*[/\\])?\ua616[/\\]data[/\\]arch-reviews[/\\]packages[/\\][A-Za-z0-9._-]+\.json)')
 	# @used-by :meth:`ArchPrepareCommandParser.__parse_tokens()`
@@ -36,7 +37,7 @@ class ArchPrepareCommandParser:
 	# @used-by :meth:`ArchPrepareCommandParser.__parse_segment()`
 	@staticmethod
 	def __parse_tokens(args: list[str], cwd: Path | None) -> dict[str, Any]:
-		rec: dict[str, Any] = {'project': None, 'parent_id': None, 'kind': None, 'issue_url': None, 'repo': None, 'spec_file': None, 'remediation_log': None, 'files': [], 'remediations': []}
+		rec: dict[str, Any] = {'project': None, 'parent_id': None, 'kind': None, 'issue_url': None, 'repo': None, 'spec_file': None, 'remediation_log': None, 'pivot_builder': None, 'files': [], 'remediations': []}
 		pos = 0
 		while pos < len(args):
 			tok = args[pos]
@@ -89,6 +90,7 @@ class ArchPrepareCommandParser:
 		return found
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_run_command()`
 	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_05_cli_remediation_flags_parser_and_protocol()`
+	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_04_epistemic_gate_blocks_pivot_required_and_verifies_writable_builder_receipt()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	@staticmethod
 	def parse_prepare_commands(command: str, *, cwd: Path | None=None) -> list[dict[str, Any]]:

@@ -177,6 +177,8 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Arch.ModuleBlobStore.ModuleBlobStore.read_blob_text()`
 	# @used-by :meth:`Df.Harness.Arch.ParadigmInvariantSpecification.ParadigmInvariantSpecification.__extract_section()`
 	# @used-by :meth:`Df.Harness.Arch.ParadigmInvariantSpecification.ParadigmInvariantSpecification.__split_blocks()`
+	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.__find_context_pointer()`
+	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.__query_codex_builder()`
 	# @used-by :meth:`Df.Harness.Arch.RepoOwnerResolver.RepoOwnerResolver.__normalize_git_path()`
 	# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.issue_slug()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__append_unit()`

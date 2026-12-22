@@ -1,7 +1,7 @@
 # 2026-12-07 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-07 "Add Tier-0 static preflight and transitive impact manifest to arch-prepare": https://github.com/dmitry-ai/harness/issues/571
 from __future__ import annotations
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 import ast
@@ -208,6 +208,7 @@ class PrePrepareStaticGate:
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`
 	# @used-by :meth:`PrePrepareStaticGate.validate()`
+	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_03_pre_prepare_static_gate_enforces_pivot_sloc_cap_and_banned_boundary_class()`
 	# @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_03_preprepare_specless_code_diff_lazy_ratchet_and_ast_manifest()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_01_spec_validator_and_preprepare_extract_link6_blob_paths()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_02_symbol_contract_verifier_catches_missing_readonly_member_and_planned_multiclass()`
@@ -215,7 +216,7 @@ class PrePrepareStaticGate:
 	# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_03_hot_hook_transitive_ast_budget_catches_forbidden_imports_in_under_50ms_without_lib_false_positives()`
 	# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_04_preprepare_invokes_single_codec_ast_visitor_and_blocks_duplicate_fence_helpers()`
 	@staticmethod
-	def check(kind: str, *, spec_text: str | None=None, repo: Path | None=None, target_rels: Sequence[str]=(), spec_validation: dict[str, Any] | None=None, root: Path | None=None, strict_paradigms: bool | None=None, unified_design: bool=False, require_unified_spec: bool=False) -> dict[str, Any]:
+	def check(kind: str, *, spec_text: str | None=None, repo: Path | None=None, target_rels: Sequence[str]=(), spec_validation: dict[str, Any] | None=None, root: Path | None=None, strict_paradigms: bool | None=None, unified_design: bool=False, require_unified_spec: bool=False, pivot_target_sloc_cap: int | None=None, banned_boundary_classes: Sequence[str]=()) -> dict[str, Any]:
 		eff_spec = spec_validation if None is not spec_validation else (SpecValidator().validate(spec_text or '', require_full_fields=True) if 'design' == kind or ('code_diff' == kind and None is not spec_text) else None)
 		violations = PrePrepareStaticGate.__filter_spec(kind, spec_text, eff_spec)
 		# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
@@ -234,7 +235,19 @@ class PrePrepareStaticGate:
 		imp_errs, manifest = PrePrepareStaticGate.__filter_impact_consumers(repo, targets, sel_src, has_syntax, declared_participants=declared)
 		violations.extend(imp_errs)
 		ast_man = dfh_build_ast_module_manifest(repo, targets) if not has_syntax else {}
+		# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
+		violations.extend(PrePrepareStaticGate.__check_pivot_constraints(spec_text, ast_man, pivot_target_sloc_cap, banned_boundary_classes))
 		return {'valid': not violations, 'violations': violations, 'impact_manifest': manifest, 'paradigm': paradigm, 'ast_manifest': ast_man}
+	# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
+	# @used-by :meth:`PrePrepareStaticGate.check()`
+	@staticmethod
+	def __check_pivot_constraints(spec_text: str | None, ast_man: dict[str, Any], pivot_target_sloc_cap: int | None, banned_boundary_classes: Sequence[str]) -> list[str]:
+		if None is pivot_target_sloc_cap and (not banned_boundary_classes):
+			r: list[str] = []
+		else:
+			from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecification
+			r = PivotDivergenceSpecification.check_pivot_constraints(spec_text, ast_man, pivot_target_sloc_cap=pivot_target_sloc_cap, banned_boundary_classes=banned_boundary_classes)
+		return r
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
@@ -288,12 +301,12 @@ class PrePrepareStaticGate:
 			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(pre_errs))
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	@staticmethod
-	def prepare_artifacts(kind: str, *, spec_text: str | None, response_text: str | None, repo: Path | None, modules: dict[str, dict[str, Any]], root: Path | None=None, unified_design: bool=False, require_unified_spec: bool=False, strict_code_diff_files: bool=False, remediation_errors: Sequence[str]=()) -> dict[str, Any]:
+	def prepare_artifacts(kind: str, *, spec_text: str | None, response_text: str | None, repo: Path | None, modules: dict[str, dict[str, Any]], root: Path | None=None, unified_design: bool=False, require_unified_spec: bool=False, strict_code_diff_files: bool=False, remediation_errors: Sequence[str]=(), ledger_entry: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		PrePrepareStaticGate.__raise_pre_errors(kind, repo, modules, strict_code_diff_files, remediation_errors)
 		check_spec = spec_text if None is not spec_text else response_text
 		need_spec = 'design' == kind or None is not check_spec
 		spec_res = SpecValidator().validate(check_spec or '', require_full_fields='response' != kind) if need_spec else {'valid': True, 'specs': [], 'patterns': [], 'participants': [], 'idiom_exceptions': [], 'issues': []}
-		chk = PrePrepareStaticGate.check(kind, spec_text=check_spec, repo=repo, target_rels=list(modules), spec_validation=spec_res if need_spec else None, root=root, unified_design=unified_design, require_unified_spec=require_unified_spec)
+		chk = PrePrepareStaticGate.check(kind, spec_text=check_spec, repo=repo, target_rels=list(modules), spec_validation=spec_res if need_spec else None, root=root, unified_design=unified_design, require_unified_spec=require_unified_spec, pivot_target_sloc_cap=(ledger_entry or {}).get('pivot_target_sloc_cap'), banned_boundary_classes=(ledger_entry or {}).get('banned_boundary_classes') or ())
 		if not chk['valid']:
 			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(chk['violations']))
 		impact_manifest = chk['impact_manifest']

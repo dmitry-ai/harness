@@ -242,6 +242,7 @@ class ParadigmInvariantSpecification:
 			r = {'required': True, 'valid': not viols, 'reasons': reasons, 'violations': viols, 'alternative_count': alt_cnt, 'distinct_boundary_classes': classes, 'invariants': inv_map}
 		return r
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.selected_boundary_class()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__attach_optional_extras()`
 	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_03_strawman_contract_adr_precedent_declared_alternatives_and_acyclic_arch()`
 	@classmethod

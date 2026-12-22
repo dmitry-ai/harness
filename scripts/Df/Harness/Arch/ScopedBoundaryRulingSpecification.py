@@ -138,6 +138,7 @@ class ScopedBoundaryRulingSpecification:
 			cand = rulings.get(ScopedBoundaryRulingSpecification.__finding_artifact_key(finding)) if isinstance(rulings, Mapping) and rulings else None
 			r = isinstance(cand, Mapping) and ScopedBoundaryRulingSpecification.__finding_matches_ruling(finding, cand, require_exact_scope=True)
 		return r
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.open_blocking_finding_ids()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__has_blocking_issue_finding()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.blocking_findings()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__update_rejected_state()`
@@ -146,6 +147,7 @@ class ScopedBoundaryRulingSpecification:
 	def is_waived(index: Mapping[str, Any] | None, finding: Mapping[str, Any]) -> bool:
 		return AdrPrecedentStore.is_covered_by_precedent(index, finding) or ScopedBoundaryRulingSpecification.is_covered_by_ruling(index, finding)
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__apply_pivot_commit()`
+	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_02_convergence_ledger_captures_merge_base_transitions_on_linked_worktree_and_honors_ruling()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_02_scoped_boundary_ruling_validation_cap_and_never_waivable_invariants()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_03_scoped_boundary_ruling_changes_subject_digest_and_artifact_hash_without_code_edit()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`

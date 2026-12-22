@@ -40,13 +40,15 @@ class EpistemicConvergenceGate:
 		return r
 	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 	# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
+	# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
 	# @used-by :meth:`EpistemicConvergenceGate.__check_store_prepare()`
 	@staticmethod
-	def __check_ledger_prepare(index: dict[str, Any], cmd_info: dict[str, Any], *, repo_p: Path | None, live_cid: str | None, arg_cid: str | None) -> str | None:
+	def __check_ledger_prepare(index: dict[str, Any], cmd_info: dict[str, Any], *, store: Path, sess_root: Path | None, repo_p: Path | None, live_cid: str | None, arg_cid: str | None, payload: dict) -> str | None:
 		kind = str(cmd_info.get('kind') or 'design')
 		t_repo = repo_p.as_posix() if isinstance(repo_p, Path) else None
+		n_ctx = {'backend': payload.get('backend'), 'db_path': payload.get('dbPath') or payload.get('db_path'), 'platform': payload.get('platform'), 'transcript_path': payload.get('transcriptPath') or payload.get('transcript_path')} if isinstance(payload, dict) else None
 		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
-		chk = ConvergenceLedger.check_prepare_allowed(index, issue_url=cmd_info.get('issue_url'), kind=kind, parent_id=arg_cid or live_cid, target_repo=t_repo, repo=repo_p if isinstance(repo_p, Path) else None, participant_count=len(cmd_info.get('files') or ()))
+		chk = ConvergenceLedger.check_prepare_allowed(index, issue_url=cmd_info.get('issue_url'), kind=kind, parent_id=arg_cid or live_cid, target_repo=t_repo, repo=repo_p if isinstance(repo_p, Path) else None, participant_count=len(cmd_info.get('files') or ()), store_root=store, sess_root=sess_root, pivot_builder_id=cmd_info.get('pivot_builder'), native_ctx=n_ctx)
 		return None if chk.get('allowed', True) else str(chk.get('reason') or 'arch-prepare blocked by convergence ledger.')
 	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
@@ -63,7 +65,7 @@ class EpistemicConvergenceGate:
 			except ValueError as exc:
 				r = str(exc)
 			else:
-				r = EpistemicConvergenceGate.__check_store_prepare(store, repo_p, kind, cmd_info, payload)
+				r = EpistemicConvergenceGate.__check_store_prepare(store, root, repo_p, kind, cmd_info, payload)
 		return r
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`EpistemicConvergenceGate.check()`
@@ -190,14 +192,14 @@ class EpistemicConvergenceGate:
 	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
 	# @used-by :meth:`EpistemicConvergenceGate.__check_prepare_cmd()`
 	@staticmethod
-	def __check_store_prepare(store: Path, repo_p: Path | None, kind: str, cmd_info: dict[str, Any], payload: dict) -> str | None:
+	def __check_store_prepare(store: Path, sess_root: Path | None, repo_p: Path | None, kind: str, cmd_info: dict[str, Any], payload: dict) -> str | None:
 		index, idx_err = EpistemicConvergenceGate.__load_store_index(store)
 		if None is not idx_err:
 			r: str | None = idx_err
 		else:
 			live_cid, arg_cid = (EpistemicConvergenceGate.__conversation_id(payload), cmd_info.get('parent_id'))
 			pending = ReviewPackageState.pending_dispatched(index, parent_id=arg_cid or live_cid, issue_url=cmd_info.get('issue_url'), subject_kind=kind) if None is not index else []
-			r = f"An arch-auditor package ({pending[0].get('package')}) is already DISPATCHED in this scope; record its verdict with arch-record-review or abort it with arch-abort-dispatch before running arch-prepare." if pending else EpistemicConvergenceGate.__check_ledger_prepare(index or {}, cmd_info, repo_p=repo_p, live_cid=live_cid, arg_cid=arg_cid)
+			r = f"An arch-auditor package ({pending[0].get('package')}) is already DISPATCHED in this scope; record its verdict with arch-record-review or abort it with arch-abort-dispatch before running arch-prepare." if pending else EpistemicConvergenceGate.__check_ledger_prepare(index or {}, cmd_info, store=store, sess_root=sess_root, repo_p=repo_p, live_cid=live_cid, arg_cid=arg_cid, payload=payload)
 		return r
 	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
 	# @used-by :meth:`EpistemicConvergenceGate.__check_store_prepare()`
@@ -262,6 +264,7 @@ class EpistemicConvergenceGate:
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_01_epistemic_gate_never_blocks_on_compactions_and_adapter_removed()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates()`
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_06_gate_never_locks_writes_enforces_single_flight_and_zero_lite_ask()`
+	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_04_epistemic_gate_blocks_pivot_required_and_verifies_writable_builder_receipt()`
 	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_02_legacy_retired_lock_states_unblocked_while_single_flight_enforced()`
 	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_03_cross_layer_gates_fail_closed_through_round3_and_clear_on_round4()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`

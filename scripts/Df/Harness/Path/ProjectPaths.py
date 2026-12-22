@@ -256,6 +256,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Analysis.OwnedPublisher.OwnedPublisher.publish()`
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.sync()`
 	# @used-by :meth:`Df.Harness.Analysis.Saver.Saver.__commit_locked()`
+	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.__find_context_pointer()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.arch_dir()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__load_primary_request()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
@@ -608,6 +609,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_m92_wt3a_platform_round_slice`
 	# @used-by :mod:`test_arch_m92_wt4_warm_continuation`
 	# @used-by :mod:`test_arch_m92_wt5_code_worker_role`
+	# @used-by :mod:`test_arch_pivot_divergence_and_builder_gate`
 	# @used-by :mod:`test_arch_pivot_supersession_and_boundary_ruling`
 	# @used-by :mod:`test_arch_pre_prepare_static_gate`
 	# @used-by :mod:`test_arch_readonly_and_design_draft`
