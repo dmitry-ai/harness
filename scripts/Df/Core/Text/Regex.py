@@ -243,7 +243,7 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingSpecification.HeadingNumberingSpecification.has_heading_title()`
 	# @used-by :meth:`Df.Harness.Grounding.HeadingTreeParser.HeadingTreeParser.parse()`
 	# @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__extract_inline_chunks()`
-	# @used-by :meth:`Df.Harness.Grounding.MarkdownTablePermissionSpecification.MarkdownTablePermissionSpecification.__load_turn_state()`
+	# @used-by :meth:`Df.Harness.Grounding.MarkdownTablePermissionSpecification.MarkdownTablePermissionSpecification.__load_target_turn_file()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__fenced_banner_at_start()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__parse_standalone()`
 	# @used-by :meth:`Df.Harness.Grounding.StandaloneProblemSchema.StandaloneProblemSchema.__process_h1()`

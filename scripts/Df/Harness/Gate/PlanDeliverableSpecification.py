@@ -117,6 +117,7 @@ class PlanDeliverableSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_remain_clean()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_conversation_permission_propagates_across_consumers_without_future_or_cross_chat_leak()`
 	@classmethod
 	def check_runner(cls, runner: Any) -> None:
 		if not getattr(runner, 'blocked_report', False):
@@ -129,7 +130,8 @@ class PlanDeliverableSpecification:
 				# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
 				from Df.Harness.Grounding.MarkdownTablePermissionSpecification import MarkdownTablePermissionSpecification
 				reqs = runner.turn.get('requests') if isinstance(getattr(runner, 'turn', None), dict) else ()
-				allow_tables = MarkdownTablePermissionSpecification.requests_allow_markdown_tables(reqs)
+				# 2026-12-22 "Preserve SCOPE-1 Markdown table permission across multi-turn follow-ups in the same conversation": https://github.com/dmitry-ai/harness/issues/832
+				allow_tables = MarkdownTablePermissionSpecification.conversation_allows_markdown_tables(reqs, root=getattr(runner, 'root', None), turn=getattr(runner, 'turn', None), native=getattr(runner, 'native', None), turn_state=getattr(runner, 'value', None))
 				spans = cls.__block_line_spans(runner.response)
 				raw_errs = set(cls.markdown_slop_issues(getattr(runner, 'raw_chat_response', ''), allow_markdown_tables=allow_tables))
 				art_errs = [e for e in cls.markdown_slop_issues(runner.response, allow_markdown_tables=allow_tables) for has_ln, loc in (cls.__locate_line_artifact(e, spans),) if None is not loc or ((not has_ln) and e not in raw_errs)]

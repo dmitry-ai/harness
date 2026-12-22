@@ -308,10 +308,13 @@ class DfAnalysisValidator:
 	# @used-by :func:`agent_tools.statements.analysis_gate_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_df_analysis_validator_general_and_section_lists()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_02_doc4_scanners_and_grounding_validators_respect_scope1_permission_and_stay_fail_closed()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_conversation_permission_propagates_across_consumers_without_future_or_cross_chat_leak()`
 	@classmethod
 	def analysis_gate_issues(cls, response: str, *, requests: list | tuple=(), turn_context: dict | None=None) -> list[str]:
 		from Df.Harness.Grounding.MarkdownTablePermissionSpecification import MarkdownTablePermissionSpecification
-		tbl_errs = [] if MarkdownTablePermissionSpecification.requests_allow_markdown_tables(requests) else dfh_markdown_table_issues(response)
+		# 2026-12-22 "Preserve SCOPE-1 Markdown table permission across multi-turn follow-ups in the same conversation": https://github.com/dmitry-ai/harness/issues/832
+		tc = turn_context if isinstance(turn_context, dict) else {}
+		tbl_errs = [] if MarkdownTablePermissionSpecification.conversation_allows_markdown_tables(requests, root=tc.get('root'), turn=tc.get('turn'), native=tc.get('native'), turn_state=tc.get('turn_state')) else dfh_markdown_table_issues(response)
 		return [*tbl_errs, *cls(response, requests=requests, mode='auto', turn_context=turn_context).validate()]
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586

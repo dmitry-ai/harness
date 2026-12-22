@@ -136,6 +136,7 @@ class CliCommandAuditor:
 	# @used-by :func:`agent_tools.cli_command_grounding.response_turn_gate_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_02_doc4_scanners_and_grounding_validators_respect_scope1_permission_and_stay_fail_closed()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_conversation_permission_propagates_across_consumers_without_future_or_cross_chat_leak()`
 	@classmethod
 	def response_turn_gate_issues(cls, root: Path, response: str, *, requests: list | tuple=(), turn: dict[str, Any] | None=None, native: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, skip_df_analysis: bool=False) -> list[str]:
 		from Df.Harness.Grounding.DfAnalysisValidator import DfAnalysisValidator
@@ -143,5 +144,6 @@ class CliCommandAuditor:
 		from Df.Harness.lib.grounding_md import dfh_markdown_table_issues
 		turn_ctx = {'root': root, 'turn': turn, 'turn_state': turn_state, 'native': native}
 		df_errs = [] if skip_df_analysis else DfAnalysisValidator(response, requests=requests, mode='auto', turn_context=turn_ctx).validate()
-		tbl_errs = [] if MarkdownTablePermissionSpecification.requests_allow_markdown_tables(requests) else dfh_markdown_table_issues(response)
+		# 2026-12-22 "Preserve SCOPE-1 Markdown table permission across multi-turn follow-ups in the same conversation": https://github.com/dmitry-ai/harness/issues/832
+		tbl_errs = [] if MarkdownTablePermissionSpecification.conversation_allows_markdown_tables(requests, root=root, turn=turn, native=native, turn_state=turn_state) else dfh_markdown_table_issues(response)
 		return [*tbl_errs, *df_errs, *cls(response, turn=turn, native=native).audit()]
