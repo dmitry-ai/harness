@@ -219,6 +219,7 @@ def dfh_infer_harness_anchor(anchor_code: Path) -> tuple[Path, Path, int]:
 # @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.resolve_target_repo()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__normalize_repo()`
 # @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.__evidence_candidates()`
+# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.__is_deleted_worktree()`
 # @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.__read_evidence_issue()`
 # @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.supersedes()`
 # @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__extract_turn_request()`

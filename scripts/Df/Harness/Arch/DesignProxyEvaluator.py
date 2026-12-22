@@ -82,12 +82,13 @@ class DesignProxyEvaluator:
 		return [] if matched else ([first_err] if None is not first_err else [])
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
+	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
 	# @used-by :meth:`DesignProxyEvaluator.response_unit_satisfied_by_design()`
 	@staticmethod
 	def __has_blocking_issue_finding(index: Mapping[str, Any], issue_url: str) -> bool:
 		norm = issue_url.strip().lower()
-		from Df.Harness.Arch.ScopedBoundaryRulingSpecification import ScopedBoundaryRulingSpecification
-		return any((isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in ('critical', 'significant') and str(f.get('issue_url') or '').strip().lower() == norm and (not ScopedBoundaryRulingSpecification.is_waived(index, f)) for f in (index.get('open_findings') or ())))
+		from Df.Harness.Arch.Enforcement import Enforcement
+		return any((str(f.get('issue_url') or '').strip().lower() == norm for f in Enforcement.blocking_findings(dict(index))))
 	# 2026-12-14 "Isolate unified worktree design proxy scoping across sibling subtasks": https://github.com/dmitry-ai/harness/issues/738
 	# @used-by :meth:`DesignProxyEvaluator.verify_code_entries()`
 	@staticmethod

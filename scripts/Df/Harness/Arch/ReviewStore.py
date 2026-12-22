@@ -353,6 +353,7 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_02_review_store_auto_round_start_step_and_warm_abort_pair_scoping()`
 	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_03_epistemic_and_review_prompt_gates_intercept_send_message_and_opencode_subagent()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`
+	# @used-by :meth:`test_arch_same_issue_worktree_supersession.ArchSameIssueWorktreeSupersessionTests.test_01_deleted_worktree_code_diff_findings_superseded_by_later_same_issue_approval()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_02_review_store_allows_consecutive_rejections_without_tripped_lock()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_cross_package_and_unknown_surface_replay()`
@@ -367,9 +368,10 @@ class ReviewStore:
 		# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
 		store_root = ReviewStorageRouter.resolve_storage_root(root, repo, kind='design', issue_url=issue_url) if None is response_text and (None is not repo or None is not issue_url) else Path(root).resolve()
 		index = ReviewIndexRepository.load(store_root)
-		owners = RepoReceiptSpecification.review_owners(index)
 		# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
-		blocking = [f for f in index.get('open_findings') or () if 'open' == f.get('status') and f.get('severity') in ('significant', 'critical') and (not ScopedBoundaryRulingSpecification.is_waived(index, f)) and (None is issue_url or f.get('issue_url') == issue_url) and (None is parent_id or FindingScopeSpecification.applies_to_response(f, parent_id, owners))]
+		# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
+		from Df.Harness.Arch.Enforcement import Enforcement
+		blocking = [f for f in Enforcement.blocking_findings(index, conversation_id=parent_id) if None is issue_url or f.get('issue_url') == issue_url]
 		issues = [f"Open arch-auditor finding {f.get('id')} ({f.get('severity')}): {f.get('description')}" for f in blocking]
 		if None is not response_text:
 			spec_res = SpecValidator().validate(response_text, require_full_fields=False)

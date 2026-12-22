@@ -140,10 +140,8 @@ class ScopedBoundaryRulingSpecification:
 			r = isinstance(cand, Mapping) and ScopedBoundaryRulingSpecification.__finding_matches_ruling(finding, cand, require_exact_scope=True)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.open_blocking_finding_ids()`
-	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__has_blocking_issue_finding()`
-	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.blocking_findings()`
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_blocking_item()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__update_rejected_state()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
 	@staticmethod
 	def is_waived(index: Mapping[str, Any] | None, finding: Mapping[str, Any]) -> bool:
 		return AdrPrecedentStore.is_covered_by_precedent(index, finding) or ScopedBoundaryRulingSpecification.is_covered_by_ruling(index, finding)

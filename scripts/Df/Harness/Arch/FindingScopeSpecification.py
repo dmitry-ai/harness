@@ -349,7 +349,6 @@ class FindingScopeSpecification:
 			r = False if 'design' == kind and has_mod else FindingScopeSpecification.__is_owned_or_unknown(finding, conversation_id, owners)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.blocking_findings()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
 	@staticmethod
 	def applies_to_response(finding: Mapping[str, Any], conversation_id: str | None, owners: Mapping[str, Any]) -> bool:
 		return FindingScopeSpecification.__is_owned_or_unknown(finding, conversation_id, owners)
@@ -392,6 +391,7 @@ class FindingScopeSpecification:
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__update_approved_state()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_case_insensitive_module_matching_and_basename_coverage()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_dotfile_entrypoints_and_dockerfile_match_code_classifier()`
+	# @used-by :meth:`test_arch_same_issue_worktree_supersession.ArchSameIssueWorktreeSupersessionTests.test_01_deleted_worktree_code_diff_findings_superseded_by_later_same_issue_approval()`
 	@staticmethod
 	def is_superseded_by_approval(finding: Mapping[str, Any], pkg: Mapping[str, Any], parent_id: str | None, covered_rels: Collection[str], owners: Mapping[str, Any], *, roots: Sequence[Path] | None=None, resolved_findings: Sequence[Mapping[str, Any]] | None=None) -> bool:
 		kind = pkg.get('subject_kind')

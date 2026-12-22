@@ -5,11 +5,28 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 import json
+import os
+import posixpath
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.lib.issue_turn import dfh_is_temp_path
 from Df.Harness.lib.path_template import dfh_is_linked
 from Df.Harness.lib.shell import dfh_parse_issue_url
 class SiblingSupersessionSpecification:
+	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
+	__WORKTREE_MARKER = '/\ua616/data/worktrees/'
+	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
+	# @used-by :meth:`SiblingSupersessionSpecification.is_superseded_by_same_issue_approval()`
+	@staticmethod
+	def __approval_matches_same_issue(entry: Any, f_issue: str, f_owner: str, f_repo: str, f_ts: float | None, owners: Mapping[str, Any]) -> bool:
+		if not isinstance(entry, Mapping) or 'code_diff' != entry.get('kind') or (not f_owner) or None is f_ts:
+			r = False
+		else:
+			e_issue = SiblingSupersessionSpecification.__norm(entry.get('issue_url'))
+			e_owner = SiblingSupersessionSpecification.__norm(entry.get('parent_id') or owners.get(str(entry.get('review_id') or '')))
+			e_repo = SiblingSupersessionSpecification.__norm_repo(entry.get('target_repo'))
+			e_ts = SiblingSupersessionSpecification.__parse_ts(entry.get('recorded_at'))
+			r = e_issue == f_issue and bool(e_owner) and f_owner == e_owner and bool(e_repo) and e_repo != f_repo and None is not e_ts and e_ts >= f_ts
+		return r
 	# @used-by :meth:`SiblingSupersessionSpecification.__load_unlinked_issue()`
 	@staticmethod
 	def __evidence_candidates(eff_roots: Sequence[Path], slug: str, num: int) -> list[Path] | None:
@@ -36,6 +53,21 @@ class SiblingSupersessionSpecification:
 	def __is_closed_issue(f_issue: str, eff_roots: Sequence[Path]) -> bool:
 		iss = SiblingSupersessionSpecification.__load_unlinked_issue(f_issue, eff_roots)
 		return None is not iss and 'closed' == str(iss.get('state') or '').strip().lower()
+	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
+	# @used-by :meth:`SiblingSupersessionSpecification.is_superseded_by_same_issue_approval()`
+	# @used-by :meth:`SiblingSupersessionSpecification.supersedes()`
+	@staticmethod
+	def __is_deleted_worktree(repo_raw: Any) -> bool:
+		norm = SiblingSupersessionSpecification.__norm_repo(repo_raw)
+		if (not norm) or SiblingSupersessionSpecification.__WORKTREE_MARKER not in norm:
+			r = False
+		else:
+			try:
+				p = Path(str(repo_raw))
+				r = (not dfh_is_linked(p)) and (not os.path.lexists(str(p))) and (not p.exists())
+			except OSError:
+				r = False
+		return r
 	# @used-by :meth:`SiblingSupersessionSpecification.__is_closed_issue()`
 	# @used-by :meth:`SiblingSupersessionSpecification.resolve_unlinked_parent_url()`
 	@staticmethod
@@ -55,20 +87,34 @@ class SiblingSupersessionSpecification:
 						r = iss
 						break
 		return r
+	# @used-by :meth:`SiblingSupersessionSpecification.__approval_matches_same_issue()`
+	# @used-by :meth:`SiblingSupersessionSpecification.is_superseded_by_same_issue_approval()`
 	# @used-by :meth:`SiblingSupersessionSpecification.supersedes()`
 	@staticmethod
 	def __norm(value: Any) -> str:
 		return str(value or '').strip().lower()
+	# @used-by :meth:`SiblingSupersessionSpecification.__approval_matches_same_issue()`
+	# @used-by :meth:`SiblingSupersessionSpecification.__is_deleted_worktree()`
 	# @used-by :meth:`SiblingSupersessionSpecification.__sibling_repo_clean()`
+	# @used-by :meth:`SiblingSupersessionSpecification.is_superseded_by_same_issue_approval()`
+	# @used-by :meth:`SiblingSupersessionSpecification.supersedes()`
 	@staticmethod
 	def __norm_repo(value: Any) -> str:
 		if None is value or (not str(value).strip()):
 			r = ''
 		elif isinstance(value, Path):
-			r = value.resolve().as_posix().rstrip('/').casefold()
+			r = posixpath.normpath(value.resolve().as_posix()).rstrip('/').casefold()
 		else:
-			r = str(value).strip().replace('\\', '/').rstrip('/').casefold()
+			r = posixpath.normpath(str(value).strip().replace('\\', '/')).rstrip('/').casefold()
 		return r
+	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
+	# @used-by :meth:`SiblingSupersessionSpecification.__approval_matches_same_issue()`
+	# @used-by :meth:`SiblingSupersessionSpecification.is_superseded_by_same_issue_approval()`
+	@staticmethod
+	def __parse_ts(raw: Any) -> float | None:
+		from Df.Harness.Meta.TimestampFormatter import TimestampFormatter
+		dt = TimestampFormatter.parse_timestamp(raw)
+		return None if None is dt else dt.timestamp()
 	# @used-by :meth:`SiblingSupersessionSpecification.__load_unlinked_issue()`
 	@staticmethod
 	def __read_evidence_issue(cand: Path) -> tuple[bool, dict[str, Any] | None]:
@@ -106,6 +152,25 @@ class SiblingSupersessionSpecification:
 			from Df.Harness.Arch.NotPlannedArchiver import NotPlannedArchiver
 			r = not NotPlannedArchiver.has_unclean_worktree({str(f_repo_raw)})
 		return r
+	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_blocking_item()`
+	# @used-by :meth:`test_arch_same_issue_worktree_supersession.ArchSameIssueWorktreeSupersessionTests.test_01_deleted_worktree_code_diff_findings_superseded_by_later_same_issue_approval()`
+	# @used-by :meth:`test_arch_same_issue_worktree_supersession.ArchSameIssueWorktreeSupersessionTests.test_03_fail_closed_missing_meta_legacy_owners_traversal_and_linked_worktree()`
+	@staticmethod
+	def is_superseded_by_same_issue_approval(index: Mapping[str, Any], finding: Mapping[str, Any], *, owners: Mapping[str, Any] | None=None) -> bool:
+		r = False
+		if isinstance(finding, Mapping) and 'code_diff' == finding.get('subject_kind'):
+			f_issue = SiblingSupersessionSpecification.__norm(finding.get('issue_url'))
+			f_repo_raw = finding.get('target_repo')
+			if f_issue and SiblingSupersessionSpecification.__is_deleted_worktree(f_repo_raw):
+				eff_owners = owners if None is not owners else ((index.get('review_owners') or RepoReceiptSpecification.review_owners(index)) if isinstance(index, Mapping) else {})
+				f_owner = SiblingSupersessionSpecification.__norm(finding.get('parent_id') or eff_owners.get(str(finding.get('review_id') or '')))
+				f_repo = SiblingSupersessionSpecification.__norm_repo(f_repo_raw)
+				f_ts = SiblingSupersessionSpecification.__parse_ts(finding.get('recorded_at'))
+				approvals = index.get('approved_subjects') if isinstance(index, Mapping) else None
+				if f_owner and None is not f_ts and isinstance(approvals, Mapping):
+					r = any((SiblingSupersessionSpecification.__approval_matches_same_issue(e, f_issue, f_owner, f_repo, f_ts, eff_owners) for e in approvals.values()))
+		return r
 	# @used-by :meth:`Df.Harness.Arch.NotPlannedArchiver.NotPlannedArchiver.__resolve_parent_key()`
 	# @used-by :meth:`SiblingSupersessionSpecification.__shared_parent_url()`
 	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_06_r4_unlinked_parent_resolution_junction_root_and_linked_dot_git_refused()`
@@ -124,20 +189,25 @@ class SiblingSupersessionSpecification:
 				if isinstance(pnum, int) and (not isinstance(pnum, bool)) and int(pnum) != int(num):
 					r = f'https://github.com/{slug}/issues/{int(pnum)}'.lower()
 		return r
+	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.is_superseded_by_approval()`
 	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_05_open_sibling_cleaned_not_superseded_and_real_junction_repo_root_refused()`
 	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_06_r4_unlinked_parent_resolution_junction_root_and_linked_dot_git_refused()`
 	@staticmethod
 	def supersedes(finding: Mapping[str, Any], pkg: Mapping[str, Any], parent_id: str | None, *, finding_owner: str, target_covered: bool, roots: Sequence[Path] | None=None) -> bool:
 		r = False
-		if 'code_diff' == pkg.get('subject_kind') and 'code_diff' == finding.get('subject_kind') and target_covered:
+		if 'code_diff' == pkg.get('subject_kind') and 'code_diff' == finding.get('subject_kind'):
 			same_owner = bool(finding_owner) and SiblingSupersessionSpecification.__norm(parent_id) == finding_owner
-			f_issue = SiblingSupersessionSpecification.__norm(finding.get('issue_url'))
-			p_issue = SiblingSupersessionSpecification.__norm(pkg.get('issue_url'))
+			f_issue, p_issue = (SiblingSupersessionSpecification.__norm(finding.get('issue_url')), SiblingSupersessionSpecification.__norm(pkg.get('issue_url')))
 			f_slug, p_slug = (RepoReceiptSpecification.issue_slug(f_issue), RepoReceiptSpecification.issue_slug(p_issue))
-			if same_owner and bool(f_issue) and bool(p_issue) and f_issue != p_issue and bool(f_slug) and f_slug == p_slug:
-				repo_root = pkg.get('target_repo') or finding.get('target_repo')
-				repo_p = Path(str(repo_root)) if repo_root else None
-				eff_roots = list(roots or ()) or ([repo_p] if None is not repo_p else [])
-				r = (None is repo_p or (not dfh_is_linked(repo_p))) and None is not SiblingSupersessionSpecification.__shared_parent_url(f_issue, p_issue, eff_roots) and SiblingSupersessionSpecification.__is_closed_issue(f_issue, eff_roots) and SiblingSupersessionSpecification.__sibling_repo_clean(finding.get('target_repo'), pkg.get('target_repo'))
+			if same_owner and bool(f_issue) and bool(p_issue) and bool(f_slug) and f_slug == p_slug:
+				if f_issue == p_issue:
+					f_repo, p_repo = (SiblingSupersessionSpecification.__norm_repo(finding.get('target_repo')), SiblingSupersessionSpecification.__norm_repo(pkg.get('target_repo')))
+					p_raw = pkg.get('target_repo')
+					r = bool(p_repo) and f_repo != p_repo and (not dfh_is_linked(Path(str(p_raw)))) and SiblingSupersessionSpecification.__is_deleted_worktree(finding.get('target_repo'))
+				elif target_covered:
+					repo_root = pkg.get('target_repo') or finding.get('target_repo')
+					repo_p = Path(str(repo_root)) if repo_root else None
+					eff_roots = list(roots or ()) or ([repo_p] if None is not repo_p else [])
+					r = (None is repo_p or (not dfh_is_linked(repo_p))) and None is not SiblingSupersessionSpecification.__shared_parent_url(f_issue, p_issue, eff_roots) and SiblingSupersessionSpecification.__is_closed_issue(f_issue, eff_roots) and SiblingSupersessionSpecification.__sibling_repo_clean(finding.get('target_repo'), pkg.get('target_repo'))
 		return r

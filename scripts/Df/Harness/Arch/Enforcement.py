@@ -151,6 +151,13 @@ class Enforcement:
 	@staticmethod
 	def __index_owners(index: dict[str, Any]) -> dict[str, str]:
 		return index.get('review_owners') or RepoReceiptSpecification.review_owners(index)
+	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
+	# @used-by :meth:`Enforcement.blocking_findings()`
+	@staticmethod
+	def __is_blocking_item(index: dict[str, Any], item: Any, owners: dict[str, str], waive_cls: Any) -> bool:
+		from Df.Harness.Arch.SiblingSupersessionSpecification import SiblingSupersessionSpecification
+		active = isinstance(item, dict) and 'open' == item.get('status') and item.get('severity') in ('significant', 'critical')
+		return active and (None is waive_cls or (not waive_cls.is_waived(index, item))) and (not SiblingSupersessionSpecification.is_superseded_by_same_issue_approval(index, item, owners=owners))
 	# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
 	# @used-by :meth:`Enforcement.__commit_finding_messages()`
 	# @used-by :meth:`Enforcement.__staged_code_entries()`
@@ -252,7 +259,9 @@ class Enforcement:
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
+	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__has_blocking_issue_finding()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
 	# @used-by :meth:`Enforcement.__commit_finding_messages()`
 	# @used-by :meth:`Enforcement.__evaluate_write_against_index()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
@@ -260,6 +269,8 @@ class Enforcement:
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_01_pivot_supersession_marks_deleted_and_reset_module_findings_non_blocking()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_05_r1_isolation_pattern_gate_and_violated_persistence()`
+	# @used-by :meth:`test_arch_same_issue_worktree_supersession.ArchSameIssueWorktreeSupersessionTests.test_01_deleted_worktree_code_diff_findings_superseded_by_later_same_issue_approval()`
+	# @used-by :meth:`test_arch_same_issue_worktree_supersession.ArchSameIssueWorktreeSupersessionTests.test_02_live_worktree_earlier_approval_foreign_owner_and_other_issue_stay_blocking()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
 	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_03_not_planned_preflight_blocks_worktree_and_enforces_cap()`
 	@staticmethod
@@ -271,9 +282,7 @@ class Enforcement:
 			waive_cls = ScopedBoundaryRulingSpecification
 		out: list[dict[str, Any]] = []
 		for item in index.get('open_findings') or ():
-			if not isinstance(item, dict) or 'open' != item.get('status') or item.get('severity') not in ('significant', 'critical'):
-				continue
-			if None is not waive_cls and waive_cls.is_waived(index, item):
+			if not Enforcement.__is_blocking_item(index, item, owners, waive_cls):
 				continue
 			if (None is target or item.get('target') == target or (not item.get('target'))) and (None is conversation_id or FindingScopeSpecification.applies_to_response(item, conversation_id, owners)):
 				out.append(item)

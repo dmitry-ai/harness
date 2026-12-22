@@ -520,6 +520,7 @@ class ProjectPaths:
 	# @used-by :func:`test_sidecar_gc_and_quota_client._start_quota_server()`
 	# @used-by :meth:`Df.Core.Codec.FileUriCodec.FileUriCodec.decode_file_uri()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationHtmlResolver.ObservationHtmlResolver.resolve()`
+	# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.__is_deleted_worktree()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportInputSpecification.BlockedReportInputSpecification.__canonical_key()`
 	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.__classify_candidate()`
 	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.__open_turn_keys()`
@@ -616,6 +617,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_readonly_and_design_draft`
 	# @used-by :mod:`test_arch_review_cli`
 	# @used-by :mod:`test_arch_rules_contract`
+	# @used-by :mod:`test_arch_same_issue_worktree_supersession`
 	# @used-by :mod:`test_arch_spec_and_triggers`
 	# @used-by :mod:`test_arch_storage_owner_routing`
 	# @used-by :mod:`test_arch_strategic_pivot_store_and_reset`
