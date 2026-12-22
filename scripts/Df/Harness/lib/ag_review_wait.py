@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Arch.RoundProofSliceSpecification import RoundProofSliceSpecification
+# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
+from Df.Harness.Arch.StrategistTracePolicy import StrategistTracePolicy
 from Df.Harness.Platform.Antigravity.RetryableProofError import RetryableProofError
 from Df.Harness.lib.ag_wire import dfh_decode_planner_step_text
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_same_project_root
@@ -19,8 +21,9 @@ MAX_REVIEW_WAIT_SECONDS = 300.0
 _EXIT_ZERO_RE = re.compile(r'(?m)^Command exited with code 0\.\s*$')
 _TERMINAL_SUMMARY_STATES = frozenset({'CASCADE_RUN_STATUS_IDLE', 'IDLE', 'COMPLETED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'KILLED'})
 # 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
+# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
 # @used-by :func:`dfh_ag_review_inputs()`
-def _ag_review_input_cmds(row: dict[str, Any]) -> list[str]:
+def _ag_review_input_cmds(row: dict[str, Any], *, role: str='ARCH') -> list[str]:
 	r: list[str] = []
 	if 'PLANNER_RESPONSE' == row.get('type') and isinstance(row.get('tool_calls'), list):
 		for call in row['tool_calls']:
@@ -30,7 +33,7 @@ def _ag_review_input_cmds(row: dict[str, Any]) -> list[str]:
 			if name in ('exec', 'shell') or name.endswith(('run_command', 'exec_command')):
 				args = dfh_parse_tool_args(call.get('args', {}))
 				cmd = str(args.get('CommandLine') or args.get('cmd') or args.get('command') or '')
-				if 'review-input' in cmd:
+				if StrategistTracePolicy.is_input_command(cmd, role):
 					r.append(cmd)
 	return r
 # 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
@@ -62,7 +65,7 @@ def _is_reviewer_in_flight(conversations_db: Path, reviewer_id: str) -> bool:
 # @used-by :func:`_match_ag_output()`
 def _match_ag_receipt(obj: dict[str, Any], cmd: str, root_p: Path, parent_id: str, reviewer_id: str, role: str, step: int) -> dict[str, Any] | None:
 	r: dict[str, Any] | None = None
-	key = {'ARCH': 'arch_review_input'}.get(role, 'upwork_review_input')
+	key = StrategistTracePolicy.receipt_key(role)
 	if 1 == obj.get(key) and True is obj.get('verified') and obj.get('reviewer_id') in (None, reviewer_id) and obj.get('parent_id') == parent_id and dfh_same_project_root(obj.get('project_root'), root_p):
 		try:
 			pkg = inside(root_p, obj.get('package', ''))
@@ -79,7 +82,7 @@ def _match_ag_output(text: str, cmds: list[str], root_p: Path, parent_id: str, r
 	else:
 		r = [matched for obj in dfh_iter_embedded_json_objects(text, parse_root=False) for cmd in cmds for matched in (_match_ag_receipt(obj, cmd, root_p, parent_id, reviewer_id, role, step),) if None is not matched]
 		if not r:
-			for cand in RoundProofSliceSpecification.extract_anchored_receipt_headers(text):
+			for cand in StrategistTracePolicy.extract_anchored_receipt_headers(text, role):
 				r.extend((matched for obj in dfh_iter_embedded_json_objects(cand, parse_root=False) for cmd in cmds for matched in (_match_ag_receipt(obj, cmd, root_p, parent_id, reviewer_id, role, step),) if None is not matched))
 	return r
 # 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
@@ -146,11 +149,12 @@ def _sqlite_planner_final(conn: sqlite3.Connection, idx: int, rows: list) -> dic
 # 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__ag_has_review_input()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__slice_round()`
+# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_03_antigravity_codex_and_opencode_extract_arch_pivot_input_receipts_and_truncated_headers()`
 def dfh_ag_review_inputs(root: Any, rows: list[dict[str, Any]], parent_id: str, reviewer_id: str, *, role: str='ARCH', expected_package_sha256: str | None=None) -> list[dict[str, Any]]:
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
 	found: list[dict[str, Any]] = []
 	for pos, row in enumerate(rows):
-		cmds = _ag_review_input_cmds(row)
+		cmds = _ag_review_input_cmds(row, role=role)
 		if not cmds:
 			continue
 		for nxt in rows[pos + 1:]:

@@ -1,6 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
+from Df.Harness.Arch.StrategistTracePolicy import StrategistTracePolicy
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_same_project_root
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
 from Df.Harness.lib.storage import dfh_iter_embedded_json_objects
@@ -19,7 +21,7 @@ def _collect_output_receipts(payload: dict, call_args: str, root_p: Path, parent
 # @used-by :func:`_collect_output_receipts()`
 def _match_review_receipt(receipt: dict, root_p: Path, parent_id: str, reviewer_id: str, role: str, call_args: str, call_id: str, index: int) -> dict | None:
 	r: dict | None = None
-	key = {'ARCH': 'arch_review_input'}.get(role, 'upwork_review_input')
+	key = StrategistTracePolicy.receipt_key(role)
 	if 1 == receipt.get(key) and True is receipt.get('verified') and receipt.get('reviewer_id') == reviewer_id and receipt.get('parent_id') == parent_id and dfh_same_project_root(receipt.get('project_root'), root_p):
 		try:
 			package = inside(root_p, receipt.get('package', ''))
@@ -72,6 +74,7 @@ def dfh_codex_model(rows: list, before=None) -> dict:
 # @used-by :func:`dfh_codex_assigned_package()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__build_extra_fields()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__collect_arch_review_inputs()`
+# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_03_antigravity_codex_and_opencode_extract_arch_pivot_input_receipts_and_truncated_headers()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
 def dfh_codex_review_inputs(root, rows: list, parent_id: str, reviewer_id: str, *, role: str='AA', round_start_step: int | None=None, final_step: int | None=None, expected_package_sha256: str | None=None) -> list[dict]:
 	from Df.Harness.Arch.RoundProofSliceSpecification import RoundProofSliceSpecification
@@ -84,7 +87,7 @@ def dfh_codex_review_inputs(root, rows: list, parent_id: str, reviewer_id: str, 
 			call_id, kind = (payload.get('call_id'), payload.get('type'))
 			if kind in ('function_call', 'custom_tool_call'):
 				arguments = payload.get('input', payload.get('arguments', ''))
-				if isinstance(arguments, str) and 'review-input' in arguments:
+				if isinstance(arguments, str) and StrategistTracePolicy.is_input_command(arguments, role):
 					calls[call_id] = arguments
 			elif kind in ('function_call_output', 'custom_tool_call_output') and call_id in calls:
 				r.extend(_collect_output_receipts(payload, calls[call_id], root_p, parent_id, reviewer_id, role, call_id, index))

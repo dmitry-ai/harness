@@ -101,6 +101,7 @@ class TextWorkspaceCase(TemporaryCase):
 	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.__split_paragraph_sentences()`
 	# @used-by :meth:`Df.Harness.Arch.MarkdownArchProposalSpecification.MarkdownArchProposalSpecification.__has_affirmative_match()`
 	# @used-by :meth:`Df.Harness.Arch.RoundProofSliceSpecification.RoundProofSliceSpecification.extract_anchored_receipt_headers()`
+	# @used-by :meth:`Df.Harness.Arch.StrategistTracePolicy.StrategistTracePolicy.extract_anchored_receipt_headers()`
 	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__rewrite_plain_segment()`
 	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__shift_heading_line()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_segment()`

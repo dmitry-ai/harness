@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Arch.RoundProofSliceSpecification import RoundProofSliceSpecification
+# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
+from Df.Harness.Arch.StrategistTracePolicy import StrategistTracePolicy
 from Df.Harness.Platform.Codex.ReviewProver import ReviewProver
 from Df.Harness.Runtime.SettingsLoader import SettingsLoader
 from Df.Harness.lib.runtime_context import dfh_platform_settings
@@ -15,6 +17,7 @@ class ProofVerifier:
 	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_02_codex_round_slice_and_executor_verification_recomputation()`
 	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_04_r2_fixes_parent_prompt_bounding_empty_slice_legacy_codex_and_ag_exit0()`
 	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_05_r3_fixes_codex_trailing_token_count_r1_survival_and_prompt_bounds()`
+	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_04_proof_verifiers_and_executor_metadata_readers_support_strategist_role()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_ag_and_codex_registrars_verifiers_and_title_sync()`
 	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_02_codex_review_prover_and_verifier_split_session_and_storage_root()`
 	def __init__(self, root, native: dict[str, Any], package: str | None=None, *, storage_root=None, _ops: dict[str, Any] | None=None) -> None:
@@ -27,6 +30,7 @@ class ProofVerifier:
 	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_02_codex_round_slice_and_executor_verification_recomputation()`
 	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_04_r2_fixes_parent_prompt_bounding_empty_slice_legacy_codex_and_ag_exit0()`
 	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_05_r3_fixes_codex_trailing_token_count_r1_survival_and_prompt_bounds()`
+	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_04_proof_verifiers_and_executor_metadata_readers_support_strategist_role()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_ag_and_codex_registrars_verifiers_and_title_sync()`
 	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_02_codex_review_prover_and_verifier_split_session_and_storage_root()`
 	def run(self) -> dict[str, Any]:
@@ -34,7 +38,7 @@ class ProofVerifier:
 		ps_fn = self.__ops.get('platform_settings') or (lambda name: dfh_platform_settings(name, settings_fn=load_cfg))
 		homes_fn = self.__ops.get('extract_platform_homes') or dfh_extract_platform_homes
 		home = Path(self.__native.get('native_profile_home', '')).resolve()
-		role = (self.__native.get('executor_metadata') or {}).get('role') or 'AA'
+		role = StrategistTracePolicy.infer_role(self.__native)
 		allowed_homes = [Path(value).resolve() for value in homes_fn(ps_fn('codex'), platform='codex', include_disabled=True).values()]
 		if home not in allowed_homes:
 			raise ValueError('Saved Codex proof names an unconfigured profile')

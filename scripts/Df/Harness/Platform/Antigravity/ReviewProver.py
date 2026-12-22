@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Arch.RoundProofSliceSpecification import RoundProofSliceSpecification
+# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
+from Df.Harness.Arch.StrategistTracePolicy import StrategistTracePolicy
 from Df.Harness.Platform.Antigravity.ExecutorMetadataReader import ExecutorMetadataReader
 # 2026-12-05 "Allow child subagent parent binding in Antigravity ReviewProver": https://github.com/dmitry-ai/harness/issues/549
 from Df.Harness.Platform.Antigravity.ParentBindingSpecification import ParentBindingSpecification
@@ -22,6 +24,7 @@ class ReviewProver:
 	# @used-by :func:`agent_tools.platforms.antigravity.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
 	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_07_review_prover_orchestrator_inherit_dotted_gemini_versions_and_rogue_step_without_executor_meta()`
+	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_05_antigravity_codex_and_opencode_provers_require_and_attach_strategist_pivot_inputs()`
 	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_01_antigravity_primary_and_child_subagent_split_session_and_storage_root()`
 	def __init__(self, root, parent_id: str, reviewer_id: str, *, backend=None, instance=None, write: bool=True, wait_timeout: float=0.0, role: str='AA', storage_root=None, round_start_step: int | None=None, expected_final_step: int | None=None, expected_package_sha256: str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = Path(root).resolve()
@@ -87,7 +90,8 @@ class ReviewProver:
 			raise ValueError('Reviewer has no new completed native turn after round_start_step')
 		round_rows = RoundProofSliceSpecification.slice_ag_rows(rows, round_start_step=self.__round_start_step, final_step=final_step)
 		sliced_raw = RoundProofSliceSpecification.slice_ag_raw_bytes(raw, round_start_step=self.__round_start_step, final_step=final_step, legacy_full_raw=None is self.__round_start_step and (not self.__expected_package_sha256))
-		rev_inputs = dfh_ag_review_inputs(self.__storage_root or self.__root, round_rows, self.__parent_id, self.__reviewer_id, role=self.__role, expected_package_sha256=self.__expected_package_sha256) if self.__expected_package_sha256 or None is not self.__round_start_step else None
+		need_inputs = StrategistTracePolicy.is_strategist(self.__role) or bool(self.__expected_package_sha256) or None is not self.__round_start_step
+		rev_inputs = dfh_ag_review_inputs(self.__storage_root or self.__root, round_rows, self.__parent_id, self.__reviewer_id, role=self.__role, expected_package_sha256=self.__expected_package_sha256) if need_inputs else None
 		return (round_rows, sliced_raw, rev_inputs)
 	# @used-by :meth:`ReviewProver.run()`
 	def __verify_child_summary(self, paths: dict, expected_agent: str) -> None:

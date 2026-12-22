@@ -14,6 +14,7 @@ class PromptBiasSpecification:
 	__VALID_KINDS = frozenset({'arch', 'upwork'})
 	# @used-by :func:`Df.Harness.lib.trace_review.dfh_collect_prompt_bias_issues()`
 	# @used-by :func:`Df.Harness.lib.trace_review.dfh_prompt_bias_issues()`
+	# @used-by :meth:`Df.Harness.Arch.StrategistTracePolicy.StrategistTracePolicy.prompt_defects()`
 	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.__check_builder_neutrality()`
 	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.__check_review_json()`
 	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.__check_schema_help_result()`
@@ -62,6 +63,7 @@ class PromptBiasSpecification:
 			r.append('prompt specifies relationship="direct" without "proxy" and "irrelevant"')
 		return r
 	# @used-by :func:`Df.Harness.lib.trace_review.dfh_collect_prompt_bias_issues()`
+	# @used-by :meth:`Df.Harness.Arch.StrategistTracePolicy.StrategistTracePolicy.prompt_defects()`
 	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_02_prompt_bias_specification_upwork_and_arch_modes()`
 	def collect_issues(self, prompts: Iterable[str] | None) -> list[str]:
 		r: list[str] = []

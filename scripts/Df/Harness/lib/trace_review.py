@@ -4,6 +4,8 @@ from pathlib import Path
 # 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
 # 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
 from Df.Harness.Arch.ReviewerCallFilter import ReviewerCallFilter
+# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
+from Df.Harness.Arch.StrategistTracePolicy import StrategistTracePolicy
 from Df.Harness.Review.PromptBiasSpecification import PromptBiasSpecification
 from Df.Harness.lib.path_resolve import dfh_project_paths
 from Df.Harness.lib.path_template import dfh_is_linked
@@ -19,17 +21,15 @@ import re
 # 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
 # 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 _ARCH_PKG_RE = re.compile(r'arch-reviews[/\\]packages[/\\]([A-Za-z0-9._-]+\.json)')
+# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
 # @used-by :func:`_arch_target_repo_roots()`
 def _arch_index_packages(arch_dir: Path) -> tuple[bool, set[str]]:
 	idx_raw = arch_dir / 'index.json'
-	if not idx_raw.exists():
-		r = (True, set())
-	elif dfh_is_linked(idx_raw):
-		r = (False, set())
+	if (not idx_raw.exists()) or dfh_is_linked(idx_raw):
+		r: tuple[bool, set[str]] = (not idx_raw.exists(), set())
 	else:
 		try:
-			data = json.loads(idx_raw.resolve().read_text(encoding='utf-8'))
-			r = (True, set(data.get('packages') or ())) if isinstance(data, dict) else (False, set())
+			r = StrategistTracePolicy.index_package_digests(json.loads(idx_raw.resolve().read_text(encoding='utf-8')))
 		except (OSError, ValueError):
 			r = (False, set())
 	return r
@@ -74,7 +74,8 @@ def _read_verified_package_repo(cand: Path, pkgs_res: Path, idx_pkgs: set[str]) 
 			try:
 				raw = res.read_bytes()
 				sha = hashlib.sha256(raw).hexdigest()
-				if res.stem.endswith('-' + sha[:16]) and ((not idx_pkgs) or sha in idx_pkgs):
+				# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
+				if StrategistTracePolicy.package_stem_matches_sha(res.stem, sha) and ((not idx_pkgs) or sha in idx_pkgs):
 					val = json.loads(raw.decode('utf-8')).get('target_repo')
 					r = val.strip() if isinstance(val, str) and val.strip() else None
 			except (OSError, ValueError):
@@ -225,6 +226,7 @@ def _update_candidate_read_entry(entry: dict, rp: Path, args: dict, nxt_texts: l
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.run()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.run()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_build_native_review_proof_forwards_arch_role_on_bare_workspace()`
+# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_02_trace_review_enforces_envelope_and_grants_pivot_target_repo_access()`
 # @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_arch_role_allows_downward_target_repo_only_and_blocks_ancestors_and_aa()`
 def dfh_build_native_review_proof(root, surface: str, parent_id: str, reviewer_id: str, agent_name: str, log_path, parent_log, raw_log_bytes: bytes, final_step, final_text: str, matched_prompts, rows, *, diff_error: str='Existing reviewer proof changed; preserve both and recheck native progress', extra_fields_fn=None, write: bool=True, role: str='AA', storage_root=None) -> dict:
 	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
@@ -240,7 +242,6 @@ def dfh_build_native_review_proof(root, surface: str, parent_id: str, reviewer_i
 	proof = {'surface': surface, 'parent_id': parent_id, 'reviewer_id': reviewer_id, 'agent_name': agent_name, 'status': 'completed', 'native_log': str(log_path), 'parent_log': str(parent_log), 'native_log_sha256': digest, 'final_step': final_step, 'final_response_sha256': hashlib.sha256(final_text.encode('utf-8')).hexdigest(), 'final_response': final_text, **dfh_native_project_fields(eff_store, role=role), **sess_extra, **extra}
 	return dfh_persist_review_proof(eff_store, reviewer_id, digest, final_text, proof, write=write, diff_error=diff_error)
 # 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
-# @used-by :func:`dfh_review_trace_defects()`
 # @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_05_trace_review_delegates_role_scoped_bias_checks()`
 def dfh_collect_prompt_bias_issues(prompts, *, review_kind: str='upwork') -> list[str]:
 	return PromptBiasSpecification(review_kind=review_kind).collect_issues(prompts)
@@ -318,17 +319,18 @@ def dfh_require_turn_binding(selected, active, r, error_msg: str):
 	return r
 # 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 # 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
+# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
 # @used-by :func:`dfh_build_native_review_proof()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_codex()`
 # @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
 # @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
+# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_02_trace_review_enforces_envelope_and_grants_pivot_target_repo_access()`
+# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_06_antigravity_system_message_unwrap_and_live_pretool_isolation_parity()`
 # @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_05_trace_review_delegates_role_scoped_bias_checks()`
 def dfh_review_trace_defects(root, prompts, rows, *, role: str='AA', storage_root=None) -> tuple[list[str], list[str]]:
-	is_arch = 'ARCH' == role
-	extra_roots = _arch_target_repo_roots(root, prompts, storage_root=storage_root) if is_arch else ()
-	review_kind = 'arch' if is_arch else 'upwork'
-	return (dfh_collect_prompt_bias_issues(prompts, review_kind=review_kind), dfh_reviewer_isolation_issues(root, rows, extra_allowed_roots=extra_roots))
+	extra_roots = _arch_target_repo_roots(root, prompts, storage_root=storage_root) if StrategistTracePolicy.allows_target_repo_roots(role) else ()
+	return (StrategistTracePolicy.prompt_defects(prompts, role=role), dfh_reviewer_isolation_issues(root, rows, extra_allowed_roots=extra_roots))
 # @used-by :func:`dfh_review_trace_defects()`
 # @used-by :meth:`Df.Harness.Platform.TraceAnalyzer.TraceAnalyzer.run()`
 # @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_02_reviewer_call_filter_envelopes_anti_spoof_and_multi_call_rows()`

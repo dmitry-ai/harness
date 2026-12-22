@@ -10,6 +10,7 @@ import hashlib
 class ExecutorMetadataReader:
 	# @used-by :func:`agent_tools.platforms.opencode.native_executor_metadata()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.run()`
+	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_04_proof_verifiers_and_executor_metadata_readers_support_strategist_role()`
 	def __init__(self, root, conversation_id: str, *, role: str='primary', parent_id: str | None=None, backend=None, instance=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = root
 		self.__conversation_id = conversation_id
@@ -112,8 +113,10 @@ class ExecutorMetadataReader:
 		return r
 	# @used-by :func:`agent_tools.platforms.opencode.native_executor_metadata()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.run()`
+	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_04_proof_verifiers_and_executor_metadata_readers_support_strategist_role()`
 	def run(self) -> dict[str, Any]:
-		if self.__role not in ('primary', 'AA', 'AF', 'ARCH'):
+		# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
+		if self.__role not in ('primary', 'AA', 'AF', 'ARCH', 'STRATEGIST'):
 			raise ValueError('Unknown executor role')
 		paths = dfh_oc_paths(self.__backend, instance=self.__instance, conversation_id=self.__conversation_id, settings_fn=self.__ops.get('settings'))
 		db_path = Path(paths['db_path']).resolve()

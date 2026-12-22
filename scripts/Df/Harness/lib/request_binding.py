@@ -234,13 +234,15 @@ def dfh_native_project_id(root) -> str:
 # @used-by :func:`dfh_text_project_id()`
 def dfh_raw_text_project_id(path_val) -> str:
 	return 'text-' + hashlib.sha256(str(Path(path_val).resolve()).encode('utf-8')).hexdigest()
+# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_require_current_binding()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_require_current_binding()`
 # @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_require_current_binding()`
 # @used-by :func:`dfh_native_project_fields()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_review_project_id_and_fields_support_bare_code_workspace_for_arch_only()`
+# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_01_strategist_trace_policy_contracts_and_bare_workspace_binding()`
 def dfh_review_project_id(root, *, role: str='AA') -> str:
-	return dfh_completion_project_id(root) if 'ARCH' == role else dfh_native_project_id(root)
+	return dfh_completion_project_id(root) if role in ('ARCH', 'STRATEGIST') else dfh_native_project_id(root)
 # @used-by :func:`_validate_text_project_marker()`
 # @used-by :func:`dfh_scoped_inputs()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__hop_workspace_matches()`

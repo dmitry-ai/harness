@@ -132,6 +132,7 @@ class ReviewerIsolationPreToolGate:
 		return project_root.parent if 'code' == project_root.name and (project_root.parent / '_').is_dir() else project_root
 	# @used-by :func:`agent_tools.gates.reviewer_isolation.check()`
 	# @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_01_reviewer_isolation_pretool_gate_sqlite_identity_and_cross_repo_roots()`
+	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_06_antigravity_system_message_unwrap_and_live_pretool_isolation_parity()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		if isinstance(payload, Mapping):

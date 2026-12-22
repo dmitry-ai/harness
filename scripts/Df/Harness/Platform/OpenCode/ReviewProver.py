@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Arch.RoundProofSliceSpecification import RoundProofSliceSpecification
+# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
+from Df.Harness.Arch.StrategistTracePolicy import StrategistTracePolicy
 from Df.Harness.Platform.OpenCode.ExecutorMetadataReader import ExecutorMetadataReader
 from Df.Harness.lib.oc_db import dfh_oc_extract_subagent_session_ids, dfh_oc_part_output_text, dfh_oc_paths, dfh_oc_require_current_binding, dfh_oc_session_messages_and_parts
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_same_project_root
@@ -46,10 +48,10 @@ class ReviewProver:
 		self.__ops = _ops or {}
 	# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
 	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
+	# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
 	# @used-by :meth:`ReviewProver.__match_truncated_receipts()`
-	@staticmethod
-	def __anchored_header_slices(prefix: str) -> list[str]:
-		return RoundProofSliceSpecification.extract_anchored_receipt_headers(prefix)
+	def __anchored_header_slices(self, prefix: str) -> list[str]:
+		return StrategistTracePolicy.extract_anchored_receipt_headers(prefix, self.__role)
 	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 	# @used-by :meth:`ReviewProver.run()`
 	def __build_extra_fields(self, db_path: Path, assignment: str, rev_inputs: list[dict[str, Any]], exec_meta: dict[str, Any], resolved_inst: Any) -> dict[str, Any]:
@@ -114,7 +116,7 @@ class ReviewProver:
 		if isinstance(state, dict) and 'completed' == state.get('status') and None is state.get('error'):
 			meta = state.get('metadata') if isinstance(state.get('metadata'), dict) else {}
 			cmd = str((state.get('input') or {}).get('command') or '') if isinstance(state.get('input'), dict) else ''
-			if 'review-input' in cmd and meta.get('exit') in (None, 0):
+			if StrategistTracePolicy.is_input_command(cmd, self.__role) and meta.get('exit') in (None, 0):
 				# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
 				out_text, cid = (dfh_oc_part_output_text(pdata), str(part.get('call_id') or ''))
 				r = self.__match_part_receipts(out_text, cmd, root_p, cid, seq)
@@ -133,7 +135,7 @@ class ReviewProver:
 	# @used-by :meth:`ReviewProver.__extract_part_receipts()`
 	# @used-by :meth:`ReviewProver.__match_truncated_receipts()`
 	def __match_part_receipts(self, out_text: str, cmd: str, root_p: Path, call_id: str, seq: int) -> list[dict[str, Any]]:
-		key = {'ARCH': 'arch_review_input'}.get(self.__role, 'upwork_review_input')
+		key = StrategistTracePolicy.receipt_key(self.__role)
 		r: list[dict[str, Any]] = []
 		for obj in dfh_iter_embedded_json_objects(out_text, parse_root=False):
 			if 1 != obj.get(key) or True is not obj.get('verified') or obj.get('reviewer_id') != self.__reviewer_id or obj.get('parent_id') != self.__parent_id or (not dfh_same_project_root(obj.get('project_root'), root_p)):
@@ -241,6 +243,7 @@ class ReviewProver:
 		return (json.dumps({'messages': messages, 'parts': parts, 'session': imm_sess}, ensure_ascii=False, sort_keys=True) + '\n').encode('utf-8')
 	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 	# @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
+	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_03_antigravity_codex_and_opencode_extract_arch_pivot_input_receipts_and_truncated_headers()`
 	@classmethod
 	def collect_verified_inputs(cls, root, parent_id: str, reviewer_id: str, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]], db_path: Path, *, role: str='ARCH') -> list[dict[str, Any]]:
 		prover = cls(root, parent_id, reviewer_id, write=False, role=role)
@@ -269,7 +272,7 @@ class ReviewProver:
 			raise ValueError('Observed OpenCode reviewer model/effort differs from the native parent spawn selection')
 		round_msgs, trace_msgs, trace_parts = RoundProofSliceSpecification.slice_opencode_trace(c_msgs, c_parts, round_start_step=self.__round_start_step, final_step=final_seq)
 		rev_inputs = self.__collect_review_inputs(round_msgs, c_parts, db_path)
-		if 'ARCH' == self.__role:
+		if StrategistTracePolicy.allows_target_repo_roots(self.__role):
 			matched.extend((str(it['package']) for it in rev_inputs if it.get('package')))
 		rows = self.__build_normalized_rows(round_msgs, c_parts)
 		raw = self.canonical_trace_bytes(c_sess, trace_msgs, trace_parts)

@@ -44,8 +44,7 @@ class RoundProofSliceSpecification:
 		else:
 			r = None
 		return r
-	# @used-by :func:`Df.Harness.lib.ag_review_wait._match_ag_output()`
-	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__anchored_header_slices()`
+	# @used-by :meth:`Df.Harness.Arch.StrategistTracePolicy.StrategistTracePolicy.extract_anchored_receipt_headers()`
 	@classmethod
 	def extract_anchored_receipt_headers(cls, text: str) -> list[str]:
 		r: list[str] = []

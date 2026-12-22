@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Arch.RoundProofSliceSpecification import RoundProofSliceSpecification
+# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
+from Df.Harness.Arch.StrategistTracePolicy import StrategistTracePolicy
 from Df.Harness.Platform.OpenCode.ReviewProver import ReviewProver
 from Df.Harness.Runtime.SettingsLoader import SettingsLoader
 from Df.Harness.lib.runtime_context import dfh_platform_settings
@@ -13,6 +15,7 @@ class ProofVerifier:
 	# 2026-12-14 "Propagate storage_root across platform review provers and verifiers": https://github.com/dmitry-ai/harness/issues/717
 	# @used-by :func:`agent_tools.platforms.opencode.verify_native_proof()`
 	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_03_opencode_round_slice_and_executor_verification_recomputation()`
+	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_04_proof_verifiers_and_executor_metadata_readers_support_strategist_role()`
 	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_03_opencode_prover_verifier_and_crash_verifier_split_session_and_storage_root()`
 	def __init__(self, root, native: dict[str, Any], package: str | None=None, *, storage_root=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = root
@@ -34,6 +37,7 @@ class ProofVerifier:
 		return out
 	# @used-by :func:`agent_tools.platforms.opencode.verify_native_proof()`
 	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_03_opencode_round_slice_and_executor_verification_recomputation()`
+	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_04_proof_verifiers_and_executor_metadata_readers_support_strategist_role()`
 	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_03_opencode_prover_verifier_and_crash_verifier_split_session_and_storage_root()`
 	def run(self) -> dict[str, Any]:
 		db_raw = str(self.__native.get('native_db_path') or self.__native.get('native_log') or '').strip()
@@ -42,7 +46,7 @@ class ProofVerifier:
 		db_path = Path(db_raw).resolve()
 		if db_path not in self.__allowed_db_paths():
 			raise ValueError('Saved OpenCode proof names an unconfigured profile')
-		role = (self.__native.get('executor_metadata') or {}).get('role') or 'AA'
+		role = StrategistTracePolicy.infer_role(self.__native)
 		prover_fn = self.__ops.get('native_review_proof') or (lambda r, pid, rid, **kw: ReviewProver(r, pid, rid, _ops=self.__ops, **kw).run())
 		p_kw = {'backend': db_path, 'instance': self.__native.get('instance'), 'write': False, 'role': role}
 		if None is not self.__storage_root:
