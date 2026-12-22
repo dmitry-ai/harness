@@ -37,11 +37,13 @@ class GithubIssueEditLabelsTests(unittest.TestCase):
 				if 'PATCH' != method:
 					r = {'number': 12, 'title': 'T', 'body': 'Body', 'state': 'open', 'html_url': 'https://github.com/o/r/issues/12', 'labels': [{'name': 'bug'}, {'name': 'QA'}, {'name': 'Logging'}]}
 				return r
-			Service.bind_runtime_hooks(dump_fn=dumped.append)
+			# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
+			prev_v, prev_d = (Service._Service__verify_fn, Service._Service__dump_fn)
+			Service.bind_runtime_hooks(verify_fn=prev_v, dump_fn=dumped.append)
 			try:
 				rc = Service(api_fn=fake_api).cmd_edit(args)
 			finally:
-				Service.bind_runtime_hooks(dump_fn=None)
+				Service.bind_runtime_hooks(verify_fn=prev_v, dump_fn=prev_d)
 		self.assertEqual(0, rc)
 		self.assertTrue(any(('PATCH' == m and {'labels': ['bug', 'QA', 'Logging']} == p for m, _e, p in calls)))
 		self.assertEqual(['bug', 'QA', 'Logging'], dumped[-1].get('labels'))
@@ -68,11 +70,13 @@ class GithubIssueEditLabelsTests(unittest.TestCase):
 			# @used-by :meth:`GithubIssueEditLabelsTests.test_03_edit_labels_readback_mismatch_fails()`
 			def fake_api(_endpoint: str, *, method: str='GET', payload: dict | None=None, paginate: bool=False) -> dict:
 				return {'number': 12} if 'PATCH' == method else {'number': 12, 'title': 'T', 'body': 'Body', 'state': 'open', 'html_url': 'https://github.com/o/r/issues/12', 'labels': [{'name': 'bug'}]}
-			Service.bind_runtime_hooks(dump_fn=dumped.append)
+			# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
+			prev_v, prev_d = (Service._Service__verify_fn, Service._Service__dump_fn)
+			Service.bind_runtime_hooks(verify_fn=prev_v, dump_fn=dumped.append)
 			try:
 				rc = Service(api_fn=fake_api).cmd_edit(args)
 			finally:
-				Service.bind_runtime_hooks(dump_fn=None)
+				Service.bind_runtime_hooks(verify_fn=prev_v, dump_fn=prev_d)
 		self.assertEqual(2, rc)
 		self.assertEqual('post_flight_readback', dumped[-1].get('stage'))
 		self.assertFalse(dumped[-1].get('exact_match'))
@@ -93,10 +97,12 @@ class GithubIssueEditLabelsTests(unittest.TestCase):
 			# @used-by :meth:`GithubIssueEditLabelsTests.test_04_handles_string_label_entries_on_readback()`
 			def fake_api(_endpoint: str, *, method: str='GET', payload: dict | None=None, paginate: bool=False) -> dict:
 				return {'number': 12} if 'PATCH' == method else {'number': 12, 'title': 'T', 'body': 'Body', 'state': 'open', 'html_url': 'https://github.com/o/r/issues/12', 'labels': ['bug', 'QA']}
-			Service.bind_runtime_hooks(dump_fn=dumped.append)
+			# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
+			prev_v, prev_d = (Service._Service__verify_fn, Service._Service__dump_fn)
+			Service.bind_runtime_hooks(verify_fn=prev_v, dump_fn=dumped.append)
 			try:
 				rc = Service(api_fn=fake_api).cmd_edit(args)
 			finally:
-				Service.bind_runtime_hooks(dump_fn=None)
+				Service.bind_runtime_hooks(verify_fn=prev_v, dump_fn=prev_d)
 		self.assertEqual(0, rc)
 		self.assertEqual(['bug', 'QA'], dumped[-1].get('labels'))

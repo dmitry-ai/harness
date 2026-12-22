@@ -156,11 +156,13 @@ class TriageSplitAndRegressionGenealogyTests(unittest.TestCase):
 			dumped: list[dict] = []
 			fetched_obj = {'number': 901, 'id': 1901, 'title': 'Fix Enforcement bug', 'body': triage_body, 'state': 'open', 'html_url': url}
 			svc_fat = Service(api_fn=lambda ep, method='GET', payload=None, paginate=False: fetched_obj, conversation_id=_CID)
-			Service.bind_runtime_hooks(dump_fn=dumped.append)
+			# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
+			prev_v, prev_d = (Service._Service__verify_fn, Service._Service__dump_fn)
+			Service.bind_runtime_hooks(verify_fn=prev_v, dump_fn=dumped.append)
 			try:
 				rc_mut = svc_fat.run_verified_mutation(action='create', repo='acme/demo', consumable=[], target_locale='en-US', container_text=None, expected_title='Fix Enforcement bug', expected_body=triage_body, write_fn=lambda: 901, read_fn=lambda _n: fetched_obj, kind='issue', id_key='number', consume_input=False, project_root=ws_fat, parent_number=None)
 			finally:
-				Service.bind_runtime_hooks(dump_fn=None)
+				Service.bind_runtime_hooks(verify_fn=prev_v, dump_fn=prev_d)
 			self.assertEqual(0, rc_mut, dumped)
 	# @used-by :mod:`unittest`
 	def test_03a_triage_locks_issue_first_seeding_child_and_inheritance_while_preserving_fetch(self) -> None:
