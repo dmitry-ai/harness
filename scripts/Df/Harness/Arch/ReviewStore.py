@@ -66,6 +66,7 @@ class ReviewStore:
 	# @used-by :func:`test_review_package_state._record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
 	# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`
+	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.__record()`
 	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_01_adr_precedent_consent_in_client_and_persistence_in_storage_root()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.__record_approved()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_approved_code_diff_clears_explicitly_resolved_findings_without_files_preserving_unrelated()`
@@ -437,6 +438,9 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_02_canonical_rule_ids_and_report_contract_exposure()`
 	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_03_target_neighbors_delta_verify_and_round2_advisory_promotion()`
 	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_04_bounded_max_rounds_bonus_hard_cap_and_approval_reset()`
+	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_01_replay_778_r1_to_r15_divergence_rollback_supersession_and_boundary_ruling()`
+	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_02_replay_778_r16_to_r21_post_pivot_clean_builder_converges_without_false_reset()`
+	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_04_replay_556_716_layered_1_to_1_to_1_refinement_zero_false_resets()`
 	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_01_adr_precedent_consent_in_client_and_persistence_in_storage_root()`
 	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_02a_abort_dispatch_without_and_with_repo_and_opencode_crash()`
 	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_02b_abort_dispatch_canonical_dual_repo_and_corrupt_cand_skip()`
@@ -608,6 +612,7 @@ class ReviewStore:
 	# @used-by :func:`test_review_package_state._record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
 	# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`
+	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.__record()`
 	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_01_adr_precedent_consent_in_client_and_persistence_in_storage_root()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.__record_approved()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_approved_code_diff_clears_explicitly_resolved_findings_without_files_preserving_unrelated()`

@@ -10,6 +10,9 @@ from Df.Harness.lib.issue_turn import dfh_issue_evidence_files, dfh_workspace_re
 from Df.Harness.lib.shell import dfh_extract_issue_urls, dfh_parse_issue_url
 class BlockedReportScopeSpecification:
 	FORBIDDEN_CONVERGENCE_RE = re.compile(r'(?i)(?:\b(?:hard_blocked|hard_max_rounds|user_adr_required|recovery_subtask_required)\b|arch-auditor[^\n]{0,40}(?:round\s+(?:cap|limit|ceiling)|max\s+rounds|\u043b\u0438\u043c\u0438\u0442\w*\s+\u0440\u0430\u0443\u043d\u0434\w*|\u043f\u043e\u0442\u043e\u043b\u043e\u043a\w*\s+\u0440\u0430\u0443\u043d\u0434\w*)|(?:round\s+(?:cap|limit|ceiling)|max\s+rounds|\u043b\u0438\u043c\u0438\u0442\w*\s+\u0440\u0430\u0443\u043d\u0434\w*|\u043f\u043e\u0442\u043e\u043b\u043e\u043a\w*\s+\u0440\u0430\u0443\u043d\u0434\w*)[^\n]{0,40}arch-auditor)')
+	# 2026-12-22 "Implement controlled pivot escalation policy and CEGAR Replay verification": https://github.com/dmitry-ai/harness/issues/828
+	PIVOT_ESCALATION_RE = re.compile(r'(?i)\b(?:pivot_escalation_ready|true_norm_conflict)\b')
+	PREMATURE_PIVOT_RE = re.compile(r'(?i)\b(?:strategic_pivot_required|pivot_builder_required)\b')
 	__JSON_FENCE_RE = re.compile(r'```json[ \t]*\r?\n([\s\S]*?)\r?\n```')
 	__LANDED_UNPUSHED_TOKENS = ('ahead of', 'daily tag', 'missing pushed', 'not been pushed', 'not pushed', 'pushed to upstream', 'repo-tag', 'unpushed')
 	__WORKTREE_MARKER_RE = re.compile(r'(?i)(?:\ua616/data/worktrees/|::wt:)')
@@ -32,6 +35,7 @@ class BlockedReportScopeSpecification:
 					merged[url] = {'url': url, 'repo': parsed[0], 'number': int(parsed[1]), 'state': '', 'from_request': True}
 		return merged
 	# @used-by :meth:`BlockedReportScopeSpecification.partition_hygiene_violations()`
+	# @used-by :meth:`BlockedReportScopeSpecification.pivot_escalation_issue()`
 	# @used-by :meth:`BlockedReportScopeSpecification.unblocked_turn_issue_error()`
 	@staticmethod
 	def __documented_blocked_family(root: Path | None, response: str) -> set[str]:
@@ -46,6 +50,19 @@ class BlockedReportScopeSpecification:
 				if parent_url:
 					family.add(parent_url)
 		return family
+	# 2026-12-22 "Implement controlled pivot escalation policy and CEGAR Replay verification": https://github.com/dmitry-ai/harness/issues/828
+	# @used-by :meth:`BlockedReportScopeSpecification.__scan_pivot_index()`
+	@staticmethod
+	def __entry_matches_doc_family(root: Path, entry: Mapping[str, Any], doc_family: set[str]) -> bool:
+		e_url = str(entry.get('issue_url') or '').strip().lower()
+		r = False
+		if e_url and doc_family:
+			if e_url in doc_family:
+				r = True
+			else:
+				_, parent_url = BlockedReportScopeSpecification.__issue_state_and_parent(root, e_url, {})
+				r = None is not parent_url and parent_url in doc_family
+		return r
 	# @used-by :meth:`BlockedReportScopeSpecification.__documented_blocked_family()`
 	@staticmethod
 	def __extract_json_fence_issue_urls(response: str) -> set[str]:
@@ -70,6 +87,7 @@ class BlockedReportScopeSpecification:
 				r = True
 				break
 		return r
+	# @used-by :meth:`BlockedReportScopeSpecification.__is_verified_escalation_entry()`
 	# @used-by :meth:`BlockedReportScopeSpecification.__issue_state_and_parent()`
 	# @used-by :meth:`BlockedReportScopeSpecification.__load_evidence_state_parent()`
 	@staticmethod
@@ -117,7 +135,19 @@ class BlockedReportScopeSpecification:
 					r = True
 					break
 		return r
+	# 2026-12-22 "Implement controlled pivot escalation policy and CEGAR Replay verification": https://github.com/dmitry-ai/harness/issues/828
+	# @used-by :meth:`BlockedReportScopeSpecification.__scan_pivot_index()`
+	@staticmethod
+	def __is_verified_escalation_entry(entry: Any, pivs: Mapping[str, Any]) -> bool:
+		if not isinstance(entry, Mapping) or 'PIVOT_ESCALATION_READY' != entry.get('state'):
+			r = False
+		else:
+			piv = pivs.get(str(entry.get('active_pivot_id') or ''))
+			pc = BlockedReportScopeSpecification.__int_or_none(entry.get('pivot_count')) or 0
+			r = 1 <= pc or (isinstance(piv, Mapping) and 'TRUE_NORM_CONFLICT' == piv.get('pivot_kind'))
+		return r
 	# @used-by :meth:`BlockedReportScopeSpecification.__documented_blocked_family()`
+	# @used-by :meth:`BlockedReportScopeSpecification.__entry_matches_doc_family()`
 	# @used-by :meth:`BlockedReportScopeSpecification.__has_uncovered_open_issue()`
 	# @used-by :meth:`BlockedReportScopeSpecification.unblocked_turn_issue_error()`
 	@staticmethod
@@ -157,6 +187,38 @@ class BlockedReportScopeSpecification:
 		if u_low not in seen_low and None is not parsed and parsed[0].lower() in ws_slugs and dfh_issue_evidence_files(root, parsed[0], int(parsed[1]), include_global=False):
 			r = parsed
 		return r
+	# 2026-12-22 "Implement controlled pivot escalation policy and CEGAR Replay verification": https://github.com/dmitry-ai/harness/issues/828
+	# @used-by :meth:`BlockedReportScopeSpecification.__pivot_ledger_states()`
+	@staticmethod
+	def __pivot_index_paths(root: Path, doc_family: set[str]) -> list[Path]:
+		from Df.Harness.Arch.Enforcement import Enforcement
+		from Df.Harness.Arch.ReviewStorageRouter import ReviewStorageRouter
+		from Df.Harness.lib.path_template import dfh_is_linked
+		roots: list[Path] = [root]
+		for url in sorted(doc_family):
+			try:
+				store = ReviewStorageRouter.resolve_storage_root(root, None, kind='code_diff', issue_url=url)
+				if store not in roots:
+					roots.append(store)
+			except (OSError, ValueError):
+				pass
+		seen, out = (set(), [])
+		for idx_p in (p for rt in roots for p in Enforcement.arch_index_paths(rt, None)):
+			key = str(idx_p.resolve()).lower()
+			if (not dfh_is_linked(idx_p)) and idx_p.is_file() and key not in seen:
+				seen.add(key)
+				out.append(idx_p)
+		return out
+	# 2026-12-22 "Implement controlled pivot escalation policy and CEGAR Replay verification": https://github.com/dmitry-ai/harness/issues/828
+	# @used-by :meth:`BlockedReportScopeSpecification.pivot_escalation_issue()`
+	@staticmethod
+	def __pivot_ledger_states(root: Path | None, doc_family: set[str]) -> tuple[bool, bool]:
+		ready, premature = (False, False)
+		if None is not root and doc_family:
+			for idx_p in BlockedReportScopeSpecification.__pivot_index_paths(root, doc_family):
+				i_ready, i_prem = BlockedReportScopeSpecification.__scan_pivot_index(root, idx_p, doc_family)
+				ready, premature = (ready or i_ready, premature or i_prem)
+		return (ready, premature)
 	# @used-by :meth:`BlockedReportScopeSpecification.__is_non_deferrable_repo_violation()`
 	@staticmethod
 	def __repo_entry_matches(norm_msg: str, key: Any, val: Any) -> bool:
@@ -169,7 +231,25 @@ class BlockedReportScopeSpecification:
 				slug = str(key).strip().lower()
 			r = Path(raw_repo).resolve().as_posix().lower() in norm_msg or (bool(slug) and slug in norm_msg)
 		return r
+	# 2026-12-22 "Implement controlled pivot escalation policy and CEGAR Replay verification": https://github.com/dmitry-ai/harness/issues/828
+	# @used-by :meth:`BlockedReportScopeSpecification.__pivot_ledger_states()`
+	@staticmethod
+	def __scan_pivot_index(root: Path, idx_p: Path, doc_family: set[str]) -> tuple[bool, bool]:
+		ready, premature = (False, False)
+		try:
+			idx = json.loads(idx_p.read_text(encoding='utf-8'))
+		except (OSError, ValueError):
+			idx = None
+		ledgers = idx.get('convergence_ledgers') if isinstance(idx, Mapping) else None
+		pivs = idx.get('pivots') if isinstance(idx, Mapping) and isinstance(idx.get('pivots'), Mapping) else {}
+		if isinstance(ledgers, Mapping):
+			for entry in ledgers.values():
+				if isinstance(entry, Mapping) and BlockedReportScopeSpecification.__entry_matches_doc_family(root, entry, doc_family):
+					ready = ready or BlockedReportScopeSpecification.__is_verified_escalation_entry(entry, pivs)
+					premature = premature or entry.get('state') in ('STRATEGIC_PIVOT_REQUIRED', 'PIVOT_BUILDER_REQUIRED')
+		return (ready, premature)
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._forbidden_blocked_report_reason_issue()`
+	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_06_controlled_pivot_escalation_policy_and_sibling_closure_integration()`
 	@staticmethod
 	def forbidden_convergence_reason_issue(resp_prose: str, cont_prose: str) -> str | None:
 		hit = BlockedReportScopeSpecification.FORBIDDEN_CONVERGENCE_RE.search(resp_prose or '') or BlockedReportScopeSpecification.FORBIDDEN_CONVERGENCE_RE.search(cont_prose or '')
@@ -191,6 +271,26 @@ class BlockedReportScopeSpecification:
 			for msg in (chk or {}).get('violations') or ():
 				(blocking if BlockedReportScopeSpecification.__is_non_deferrable_repo_violation(str(msg), meta) else deferred)[gate_key].append(str(msg))
 		return (blocking, deferred)
+	# 2026-12-22 "Implement controlled pivot escalation policy and CEGAR Replay verification": https://github.com/dmitry-ai/harness/issues/828
+	# @used-by :func:`Df.Harness.lib.blocked_report_ops._forbidden_blocked_report_reason_issue()`
+	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_03_replay_502_shell_regex_thrashing_caught_early_with_true_norm_conflict_escalation()`
+	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_06_controlled_pivot_escalation_policy_and_sibling_closure_integration()`
+	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_07_pivot_escalation_scoping_malformed_index_and_storage_router_roundtrip()`
+	@staticmethod
+	def pivot_escalation_issue(root: Path | None, resp_prose: str, cont_prose: str, *, response: str | None=None) -> str | None:
+		blob = f"{resp_prose or ''}\n{cont_prose or ''}"
+		doc_family = BlockedReportScopeSpecification.__documented_blocked_family(root, resp_prose if None is response else response)
+		doc_family.update((u.strip().lower() for u in dfh_extract_issue_urls(cont_prose or '')))
+		has_ready, has_premature = BlockedReportScopeSpecification.__pivot_ledger_states(root, doc_family)
+		if has_premature:
+			r: str | None = 'FILE-3 / ARCH-2 blocked-report: --blocked-report is prohibited while the documented issue is in STRATEGIC_PIVOT_REQUIRED or PIVOT_BUILDER_REQUIRED; run the autonomous Clean-Slate CEGAR Pivot (arch-prepare-pivot -> arch-strategist -> arch-record-pivot -> --pivot-builder) instead'
+		elif (not has_ready) and BlockedReportScopeSpecification.PREMATURE_PIVOT_RE.search(blob):
+			r = 'FILE-3 / ARCH-2 blocked-report: --blocked-report is prohibited in STRATEGIC_PIVOT_REQUIRED or PIVOT_BUILDER_REQUIRED; run the autonomous Clean-Slate CEGAR Pivot (arch-prepare-pivot -> arch-strategist -> arch-record-pivot -> --pivot-builder) instead'
+		elif (not has_ready) and BlockedReportScopeSpecification.PIVOT_ESCALATION_RE.search(blob):
+			r = 'FILE-3 / ARCH-2 blocked-report: PIVOT_ESCALATION_READY / TRUE_NORM_CONFLICT escalation requires a verified PIVOT_ESCALATION_READY state (pivot_count >= 1 or recorded TRUE_NORM_CONFLICT) for the documented issue in \ua616/data/arch-reviews/index.json'
+		else:
+			r = None
+		return r
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_blocked_report_issues()`
 	@staticmethod
 	def unblocked_turn_issue_error(root: Path, response: str, turn: Mapping[str, Any] | None, turn_state: Mapping[str, Any] | None) -> str | None:

@@ -81,6 +81,7 @@ class StrategistTracePolicy:
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ProofVerifier.ProofVerifier.run()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
+	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_05_negative_security_matrix_envelope_spoof_builder_and_invariant_waiver_blocks()`
 	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_01_strategist_trace_policy_contracts_and_bare_workspace_binding()`
 	@classmethod
 	def infer_role(cls, native: Mapping[str, Any] | None) -> str:
@@ -110,6 +111,7 @@ class StrategistTracePolicy:
 	# @used-by :meth:`StrategistTracePolicy.extract_anchored_receipt_headers()`
 	# @used-by :meth:`StrategistTracePolicy.is_input_command()`
 	# @used-by :meth:`StrategistTracePolicy.prompt_defects()`
+	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_05_negative_security_matrix_envelope_spoof_builder_and_invariant_waiver_blocks()`
 	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_01_strategist_trace_policy_contracts_and_bare_workspace_binding()`
 	@classmethod
 	def is_strategist(cls, role: str | None) -> bool:

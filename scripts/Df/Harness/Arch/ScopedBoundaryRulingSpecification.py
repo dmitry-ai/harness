@@ -127,6 +127,7 @@ class ScopedBoundaryRulingSpecification:
 			r = [fid for fid in finding_ids if fid in unwaived]
 		return r
 	# @used-by :meth:`ScopedBoundaryRulingSpecification.is_waived()`
+	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_01_replay_778_r1_to_r15_divergence_rollback_supersession_and_boundary_ruling()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_05_r1_isolation_pattern_gate_and_violated_persistence()`
 	@staticmethod
@@ -147,6 +148,7 @@ class ScopedBoundaryRulingSpecification:
 	def is_waived(index: Mapping[str, Any] | None, finding: Mapping[str, Any]) -> bool:
 		return AdrPrecedentStore.is_covered_by_precedent(index, finding) or ScopedBoundaryRulingSpecification.is_covered_by_ruling(index, finding)
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__apply_pivot_commit()`
+	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_05_negative_security_matrix_envelope_spoof_builder_and_invariant_waiver_blocks()`
 	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_02_convergence_ledger_captures_merge_base_transitions_on_linked_worktree_and_honors_ruling()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_02_scoped_boundary_ruling_validation_cap_and_never_waivable_invariants()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_03_scoped_boundary_ruling_changes_subject_digest_and_artifact_hash_without_code_edit()`
@@ -191,6 +193,7 @@ class ScopedBoundaryRulingSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotValidator.StrategicPivotValidator.__check_ruling()`
 	# @used-by :meth:`ScopedBoundaryRulingSpecification.record_ruling()`
+	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_05_negative_security_matrix_envelope_spoof_builder_and_invariant_waiver_blocks()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_02_scoped_boundary_ruling_validation_cap_and_never_waivable_invariants()`
 	@staticmethod
 	def validate_ruling(ruling: Mapping[str, Any]) -> list[str]:

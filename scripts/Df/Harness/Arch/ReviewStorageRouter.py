@@ -335,6 +335,7 @@ class ReviewStorageRouter:
 	# @used-by :meth:`Df.Harness.Arch.ModuleBlobStore.ModuleBlobStore.gc_for_worktree()`
 	# @used-by :meth:`Df.Harness.Arch.NotPlannedArchiver.NotPlannedArchiver.__resolve_store_root()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__pivot_index_paths()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_prepare_cmd()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__select_unlinked_store()`
 	# @used-by :meth:`ReviewStorageRouter.iter_candidate_storage_roots()`

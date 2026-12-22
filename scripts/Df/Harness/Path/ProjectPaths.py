@@ -592,6 +592,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_audit_gates`
 	# @used-by :mod:`test_arch_auditor_tools`
 	# @used-by :mod:`test_arch_bounded_delta_convergence`
+	# @used-by :mod:`test_arch_clean_slate_cegar_pivot`
 	# @used-by :mod:`test_arch_cli_and_gate_storage_routing`
 	# @used-by :mod:`test_arch_convergence_contracts`
 	# @used-by :mod:`test_arch_cross_issue_design_isolation`

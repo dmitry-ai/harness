@@ -121,8 +121,12 @@ def _forbidden_blocked_report_reason_issue(pp: Any, response: str) -> str | None
 	resp_prose = '\n'.join((line for _, line, fenced in dfh_mask_fenced_lines(response or '') if not fenced))
 	cont_prose = ContinuationBlockerSpecification(pp.root).active_blocker_prose()
 	conv_err = BlockedReportScopeSpecification.forbidden_convergence_reason_issue(resp_prose, cont_prose)
+	# 2026-12-22 "Implement controlled pivot escalation policy and CEGAR Replay verification": https://github.com/dmitry-ai/harness/issues/828
+	piv_err = BlockedReportScopeSpecification.pivot_escalation_issue(pp.root, resp_prose, cont_prose, response=response)
 	if None is not conv_err:
 		r: str | None = conv_err
+	elif None is not piv_err:
+		r = piv_err
 	else:
 		hit = _FORBIDDEN_BLOCKED_REPORT_RE.search(resp_prose) or _FORBIDDEN_BLOCKED_REPORT_RE.search(cont_prose)
 		r = None if None is hit else 'FILE-3 / ARCH-2 blocked-report: --blocked-report is prohibited for CONTEXT_ROTATION_REQUIRED, context compaction, or step/compaction budget limits; resolve autonomously inside the active turn (recover-checkpoint, Red-First test, subtask split, or self subagent delegation)'
@@ -273,6 +277,7 @@ def dfh_audit_runner_workflow_scope(runner: Any, *, factual_kb_fn, is_deliv_fn) 
 # @used-by :func:`dfh_evaluate_check_workflow_errors()`
 # @used-by :meth:`Df.Harness.Analysis.SchemaHelp.SchemaHelp.__blocked_report()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportAuditor.BlockedReportAuditor.run()`
+# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_06_controlled_pivot_escalation_policy_and_sibling_closure_integration()`
 # @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_01_forbidden_convergence_lock_excuses_rejected_in_response_and_continuation()`
 # @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_02_unblocked_independent_open_turn_issues_rejected_while_blocked_family_and_closed_allowed()`
 # @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_04_real_issue_first_readcache_worktree_liveness_and_external_request_urls()`
