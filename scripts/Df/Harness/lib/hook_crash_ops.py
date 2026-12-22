@@ -48,15 +48,22 @@ def _issue_evidence_mentions_crash(files: list[Path], crashes: list[dict[str, An
 		except (OSError, ValueError):
 			r = False
 	return r
+# 2026-12-22 "Preserve multi-request mid-turn USER_INPUT steps in hook_crash_ops._slice_turn_rows": https://github.com/dmitry-ai/harness/issues/830
+# @used-by :func:`_slice_turn_rows()`
+def _max_request_step(turn: dict[str, Any], start_i: int) -> int:
+	steps = [int(st) for req in (turn.get('requests') or ()) if isinstance(req, dict) for st in (req.get('native_step'), req.get('step')) if isinstance(st, int) and (not isinstance(st, bool))]
+	return max(steps) if steps else start_i
+# 2026-12-22 "Preserve multi-request mid-turn USER_INPUT steps in hook_crash_ops._slice_turn_rows": https://github.com/dmitry-ai/harness/issues/830
 # @used-by :func:`dfh_load_turn_rows()`
 def _slice_turn_rows(all_rows: list[Any], turn: dict[str, Any]) -> list[dict[str, Any]]:
 	start_i = turn['start_step'] if isinstance(turn.get('start_step'), int) else 0
 	final_i = turn['final_step'] if isinstance(turn.get('final_step'), int) and turn.get('completed') else None
+	max_req_i = _max_request_step(turn, start_i)
 	out: list[dict[str, Any]] = []
 	for pos, row in enumerate(all_rows):
 		if isinstance(row, dict):
 			s_idx = row['step_index'] if isinstance(row.get('step_index'), int) else pos
-			if ('USER_INPUT' == row.get('type') and s_idx > start_i) or (None is not final_i and s_idx > final_i):
+			if ('USER_INPUT' == row.get('type') and s_idx > max_req_i) or (None is not final_i and s_idx > final_i):
 				break
 			if s_idx >= start_i:
 				out.append(row)
@@ -116,6 +123,7 @@ def dfh_has_recorded_hook_issue(root: Path, turn: dict[str, Any], value: dict[st
 # @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__collect_passing_commands()`
 # @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__collect_trace_failures()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__earliest_cli_failure_step()`
+# @used-by :meth:`test_hook_slice_multi_request_turn.HookSliceMultiRequestTurnTests.test_01_multi_request_turn_preserves_post_steering_shadow_replay_and_stops_at_next_turn()`
 # @used-by :mod:`agent_tools.hook_crash_audit`
 def dfh_load_turn_rows(native: dict[str, Any] | None, turn: dict[str, Any] | None) -> list[dict[str, Any]]:
 	src = Path(str((native or {}).get('source_file') or '')) if (native or {}).get('source_file') else None

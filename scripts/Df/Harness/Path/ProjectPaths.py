@@ -787,6 +787,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_hook_payload_contracts`
 	# @used-by :mod:`test_hook_runner_e2e_budget`
 	# @used-by :mod:`test_hook_runner_watchdog`
+	# @used-by :mod:`test_hook_slice_multi_request_turn`
 	# @used-by :mod:`test_hook_startup_and_manifest_specs`
 	# @used-by :mod:`test_hook_timing_diagnostics`
 	# @used-by :mod:`test_hook_trace_cache_and_watchdog`

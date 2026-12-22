@@ -8,6 +8,7 @@ class VerificationObserver:
 	# @used-by :func:`Df.Harness.lib.hook_verif_ops.dfh_check_runner_verification_observability()`
 	# @used-by :func:`agent_tools.verification_observability.evaluate_verification_observability()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_hook_subsystem_classes()`
+	# @used-by :meth:`test_hook_slice_multi_request_turn.HookSliceMultiRequestTurnTests.test_01_multi_request_turn_preserves_post_steering_shadow_replay_and_stops_at_next_turn()`
 	def __init__(self, root: Path, native: dict[str, Any] | None, turn: dict[str, Any] | None, value: dict[str, Any] | None, response: str | None) -> None:
 		self.__root = root
 		self.__native = native
@@ -17,6 +18,7 @@ class VerificationObserver:
 	# @used-by :func:`Df.Harness.lib.hook_verif_ops.dfh_check_runner_verification_observability()`
 	# @used-by :func:`agent_tools.verification_observability.evaluate_verification_observability()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_hook_subsystem_classes()`
+	# @used-by :meth:`test_hook_slice_multi_request_turn.HookSliceMultiRequestTurnTests.test_01_multi_request_turn_preserves_post_steering_shadow_replay_and_stops_at_next_turn()`
 	def run(self) -> dict[str, Any]:
 		unresolved = dfh_latest_unresolved_failure(dfh_detect_shadow_replay_runs(self.__native, self.__turn))
 		if None is unresolved:
