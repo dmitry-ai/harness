@@ -601,6 +601,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_evaluator_cross_repo_and_retire_bound_resolver`
 	# @used-by :mod:`test_arch_finding_scope`
 	# @used-by :mod:`test_arch_finding_supersession`
+	# @used-by :mod:`test_arch_m92_wt1_projector_and_blobs`
 	# @used-by :mod:`test_arch_pre_prepare_static_gate`
 	# @used-by :mod:`test_arch_readonly_and_design_draft`
 	# @used-by :mod:`test_arch_review_cli`

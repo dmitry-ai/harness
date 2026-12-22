@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 import ast
+import subprocess
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 # 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 from Df.Harness.Arch.EvidenceMementoHydrator import EvidenceMementoHydrator
@@ -18,6 +19,8 @@ from Df.Harness.Arch.SpecValidator import SpecValidator
 from Df.Harness.Arch.SymbolContractVerifier import SymbolContractVerifier
 # 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
+# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+from Df.Harness.Tdd.CommentDiff import CommentDiff
 from Df.Harness.Tdd.Enforcement import Enforcement as TddEnforcement
 from Df.Harness.lib.code_size_ops import dfh_build_ast_module_manifest, dfh_check_python_budget
 from Df.Harness.lib.hook_budget_ops import dfh_evaluate_hook_source, dfh_evaluate_hot_hook_transitive_budgets
@@ -117,6 +120,47 @@ class PrePrepareStaticGate:
 				details = '; '.join((f"{it['code']}: {it['message']}" for it in res.get('issues') or ())) or 'empty declared_participants'
 				errs.append(f'SPEC_FIELDS_INCOMPLETE: {details}')
 		return errs
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`PrePrepareStaticGate.__collect_git_candidates()`
+	@staticmethod
+	def __diff_base_ref(repo_p: Path, head_sha: list[str], main_sha: list[str]) -> str:
+		if head_sha != main_sha and bool(main_sha):
+			mb = PrePrepareStaticGate.__git_lines(repo_p, 'merge-base', 'main', 'HEAD')
+			r = mb[0].strip() if mb and mb[0].strip() else 'main'
+		else:
+			r = 'HEAD'
+		return r
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`PrePrepareStaticGate.__collect_git_candidates()`
+	# @used-by :meth:`PrePrepareStaticGate.__diff_base_ref()`
+	@staticmethod
+	def __git_lines(repo_p: Path, *args: str) -> list[str]:
+		cp = subprocess.run(['git', '--no-optional-locks', '-C', str(repo_p), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+		return cp.stdout.splitlines() if 0 == cp.returncode else []
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`PrePrepareStaticGate.__is_semantic_diff()`
+	@staticmethod
+	def __git_show_text(repo_p: Path, ref: str, norm: str) -> str | None:
+		cp = subprocess.run(['git', '--no-optional-locks', '-C', str(repo_p), 'show', f'{ref}:{norm}'], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+		return cp.stdout if 0 == cp.returncode else None
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
+	@staticmethod
+	def __is_prod_candidate(repo_p: Path, norm: str) -> bool:
+		skip = CodeClassifier.SKIP_SCAN_DIRS | frozenset({'.agents'})
+		in_skip = any((part.lower() in skip for part in Path(norm).parts))
+		return bool(norm) and (not in_skip) and (repo_p / norm).is_file() and ('production' == CodeClassifier(norm).classify())
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
+	@staticmethod
+	def __is_semantic_diff(repo_p: Path, base_ref: str, norm: str) -> bool:
+		base_txt = PrePrepareStaticGate.__git_show_text(repo_p, base_ref, norm)
+		if None is base_txt:
+			r = True
+		else:
+			cur_txt = (repo_p / norm).read_text(encoding='utf-8', errors='replace')
+			r = base_txt != cur_txt and CommentDiff(norm, base_txt, cur_txt).classify() not in ('comment_only', 'whitespace_only')
+		return r
 	# @used-by :meth:`PrePrepareStaticGate.__check_python_file()`
 	@staticmethod
 	def __requires_single_class(rel: str) -> bool:
@@ -196,9 +240,56 @@ class PrePrepareStaticGate:
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`PrePrepareStaticGate.__raise_pre_errors()`
+	@staticmethod
+	def check_code_diff_files(repo: Path | None, target_rels: Sequence[str], *, strict: bool=False) -> list[str]:
+		errs: list[str] = []
+		if strict and None is not repo and (Path(repo).resolve() / '.git').exists():
+			passed = {str(x).strip().replace('\\', '/').lstrip('./') for x in target_rels if str(x).strip()}
+			dirty = PrePrepareStaticGate.dirty_production_files(repo)
+			if not passed:
+				errs.append('EMPTY_CODE_DIFF_MODULES: code_diff package inside Git repository requires at least one existing production module')
+			else:
+				missing = sorted((rel for rel in dirty if rel not in passed))
+				if missing:
+					errs.append(f"OMITTED_DIRTY_PRODUCTION_FILE: code_diff omits dirty production file(s): {', '.join(missing)}")
+		return errs
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
+	@staticmethod
+	def __collect_git_candidates(repo_p: Path) -> tuple[list[str], str]:
+		diff_h = PrePrepareStaticGate.__git_lines(repo_p, 'diff', '--name-only', 'HEAD')
+		raw = diff_h if diff_h else PrePrepareStaticGate.__git_lines(repo_p, 'diff', '--cached', '--name-only')
+		raw.extend(PrePrepareStaticGate.__git_lines(repo_p, 'ls-files', '--others', '--exclude-standard'))
+		head_sha = PrePrepareStaticGate.__git_lines(repo_p, 'rev-parse', '--verify', '--quiet', 'HEAD')
+		main_sha = PrePrepareStaticGate.__git_lines(repo_p, 'rev-parse', '--verify', '--quiet', 'main')
+		if head_sha != main_sha and bool(main_sha):
+			raw.extend(PrePrepareStaticGate.__git_lines(repo_p, 'diff', '--name-only', 'main...HEAD'))
+		return (raw, PrePrepareStaticGate.__diff_base_ref(repo_p, head_sha, main_sha))
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__changed_code_diff_files()`
+	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
+	@staticmethod
+	def dirty_production_files(repo: Path | None) -> list[str]:
+		r: list[str] = []
+		if None is not repo:
+			repo_p = Path(repo).resolve()
+			if (repo_p / '.git').exists():
+				raw, base_ref = PrePrepareStaticGate.__collect_git_candidates(repo_p)
+				r = sorted({norm for item in raw if PrePrepareStaticGate.__is_prod_candidate(repo_p, norm := item.strip().replace('\\', '/').lstrip('./')) and PrePrepareStaticGate.__is_semantic_diff(repo_p, base_ref, norm)})
+		return r
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`
+	@staticmethod
+	def __raise_pre_errors(kind: str, repo: Path | None, modules: dict[str, dict[str, Any]], strict_code_diff_files: bool, remediation_errors: Sequence[str]) -> None:
+		pre_errs = list(remediation_errors) + (PrePrepareStaticGate.check_code_diff_files(repo, list(modules), strict=strict_code_diff_files) if 'code_diff' == kind else [])
+		if pre_errs:
+			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(pre_errs))
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	@staticmethod
-	def prepare_artifacts(kind: str, *, spec_text: str | None, response_text: str | None, repo: Path | None, modules: dict[str, dict[str, Any]], root: Path | None=None, unified_design: bool=False, require_unified_spec: bool=False) -> dict[str, Any]:
+	def prepare_artifacts(kind: str, *, spec_text: str | None, response_text: str | None, repo: Path | None, modules: dict[str, dict[str, Any]], root: Path | None=None, unified_design: bool=False, require_unified_spec: bool=False, strict_code_diff_files: bool=False, remediation_errors: Sequence[str]=()) -> dict[str, Any]:
+		PrePrepareStaticGate.__raise_pre_errors(kind, repo, modules, strict_code_diff_files, remediation_errors)
 		check_spec = spec_text if None is not spec_text else response_text
 		need_spec = 'design' == kind or None is not check_spec
 		spec_res = SpecValidator().validate(check_spec or '', require_full_fields='response' != kind) if need_spec else {'valid': True, 'specs': [], 'patterns': [], 'participants': [], 'idiom_exceptions': [], 'issues': []}

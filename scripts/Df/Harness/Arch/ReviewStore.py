@@ -18,6 +18,8 @@ from Df.Harness.Arch.Enforcement import Enforcement
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 from Df.Harness.Arch.IssueSpecHydrator import IssueSpecHydrator
+# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+from Df.Harness.Arch.ModuleBlobStore import ModuleBlobStore
 # 2026-12-07 "Add Tier-0 static preflight and transitive impact manifest to arch-prepare": https://github.com/dmitry-ai/harness/issues/571
 from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
 # 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
@@ -25,6 +27,8 @@ from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.ResponseUnitDigestSpecification import ResponseUnitDigestSpecification
 # 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
 from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
+# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+from Df.Harness.Arch.ReviewInputProjector import ReviewInputProjector
 # 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 from Df.Harness.Arch.ReviewLedgerWriter import ReviewLedgerWriter
 # 2026-12-02 "Add ReviewPackageState lifecycle tracking in ReviewStore": https://github.com/dmitry-ai/harness/issues/519
@@ -49,6 +53,7 @@ class ReviewStore:
 	# @used-by :func:`test_arch_epistemic_convergence._record()`
 	# @used-by :func:`test_arch_evaluator_cross_repo_and_retire_bound_resolver._record_verdict()`
 	# @used-by :func:`test_arch_finding_supersession.record()`
+	# @used-by :func:`test_arch_m92_wt1_projector_and_blobs._record()`
 	# @used-by :func:`test_arch_unified_supersession_and_delta_checklist._record()`
 	# @used-by :func:`test_arch_worktree_claims_and_adr_precedents._record_verdict()`
 	# @used-by :func:`test_convergence_sibling_supersession_and_not_planned._record()`
@@ -209,6 +214,14 @@ class ReviewStore:
 			raise ValueError(f"EPISTEMIC-CONVERGENCE-GATE ({chk['state']}): {chk['reason']}")
 		eff_delta = delta_context if None is not delta_context else ConvergenceLedger.delta_context_for_prepare(local_idx, issue_url=issue_url, kind=kind, module_hashes=mod_hashes, target_repo=target_repo, cur_text=cur_text, subject_sha256=subject_sha256, cached_approval=cached, remediation_log=remediation_log)
 		return (chk, eff_delta)
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`ReviewStore.prepare_package()`
+	@staticmethod
+	def __remediation_errors(store_root: Path, *, kind: str, issue_url: str | None, target_repo: str | None, remediation_log: Sequence[Any] | None, require_remediation: bool) -> list[str]:
+		from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
+		local_idx = ReviewIndexRepository.load(store_root)
+		open_ids = ConvergenceLedger.open_blocking_finding_ids(local_idx, issue_url=issue_url, kind=kind, target_repo=target_repo)
+		return DeltaPinnedAudit.validate_remediation_entries(remediation_log, open_ids, require_all=require_remediation)
 	# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 	# @used-by :meth:`ReviewStore.prepare_package()`
 	@staticmethod
@@ -354,6 +367,9 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_evaluator_cross_repo_and_retire_bound_resolver.ArchEvaluatorCrossRepoAndRetireBoundResolverTests.test_05b_r1_f3_f4_f5_tempdir_db_isolation_opencode_multi_ide_and_overlay_cold_roundtrip()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_approved_code_diff_clears_explicitly_resolved_findings_without_files_preserving_unrelated()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_review_store_collect_modules_preserves_dotfile_and_forwards_rejection_covered_rels()`
+	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_01_module_blob_store_roundtrip_and_gc_on_retired_repo()`
+	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_02_review_input_projector_r1_compaction_and_r2_code_diff()`
+	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_04_convergence_ledger_post_approval_delta_verify()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_01_incomplete_design_spec_fails_tier0_without_package_or_index_mutation()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_02_syntax_and_single_class_module_violations_fail_tier0()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_03_breaking_symbol_removal_blocks_omitted_consumer_and_passes_when_covered()`
@@ -419,7 +435,7 @@ class ReviewStore:
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_02_issue_spec_hydrator_auto_hydrates_child_and_parent_and_blocks_missing_worktree_spec()`
 	@staticmethod
-	def prepare_package(root: Path, parent_id: str, *, kind: str, response_text: str | None=None, spec_text: str | None=None, repo: Path | None=None, files: list[str] | None=None, issue_url: str | None=None, platform: str | None=None, instance: str | None=None, backend: Path | None=None, delta_context: dict[str, Any] | None=None, compaction_count: int=0, remediation_log: Sequence[Any] | None=None) -> dict[str, Any]:
+	def prepare_package(root: Path, parent_id: str, *, kind: str, response_text: str | None=None, spec_text: str | None=None, repo: Path | None=None, files: list[str] | None=None, issue_url: str | None=None, platform: str | None=None, instance: str | None=None, backend: Path | None=None, delta_context: dict[str, Any] | None=None, compaction_count: int=0, remediation_log: Sequence[Any] | None=None, strict_code_diff_files: bool=False, require_remediation: bool=False) -> dict[str, Any]:
 		if kind not in ReviewStore.__VALID_KINDS:
 			raise ValueError(f'Unsupported architecture review subject kind: {kind}')
 		# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
@@ -428,7 +444,8 @@ class ReviewStore:
 		merged_idx, idx_roots = ReviewStore.__merged_index(store_root)
 		# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 		spec_text, unified, require_unified = ReviewStore.__resolve_spec_context(kind, spec_text, issue_url, merged_idx, idx_roots, sess_root, store_root, eff_repo, modules)
-		art = PrePrepareStaticGate.prepare_artifacts(kind, spec_text=spec_text, response_text=response_text, repo=eff_repo, modules=modules, root=store_root, unified_design=unified, require_unified_spec=require_unified)
+		# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+		art = PrePrepareStaticGate.prepare_artifacts(kind, spec_text=spec_text, response_text=response_text, repo=eff_repo, modules=modules, root=store_root, unified_design=unified, require_unified_spec=require_unified, strict_code_diff_files=strict_code_diff_files, remediation_errors=ReviewStore.__remediation_errors(store_root, kind=kind, issue_url=issue_url, target_repo=target_repo, remediation_log=remediation_log, require_remediation=require_remediation))
 		precs = AdrPrecedentStore.scoped_precedents(merged_idx, targets=list(modules) or list(art['cluster_candidates']), issue_url=issue_url)
 		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo, precedents=precs)
 		cached = ReviewStore.__is_cached(store_root, merged_idx, subj_sha, modules, issue_url=issue_url, target_repo=target_repo, kind=kind, response_text=response_text, parent_id=parent_id, roots=idx_roots)
@@ -440,30 +457,34 @@ class ReviewStore:
 		raw = json_data(payload)
 		pkg_sha = hashlib.sha256(raw).hexdigest()
 		pkg_rel, pkg_state = ReviewLedgerWriter.register_package_index(store_root, raw, pkg_sha, payload, cached, unblock=chk.get('unblock'))
-		pkg_abs = (project_paths(store_root, exact_root=True).root / pkg_rel).resolve().as_posix()
-		return {'valid': True, 'session_root': sess_root.as_posix(), 'storage_root': store_root.as_posix(), 'package': pkg_rel, 'package_abspath': pkg_abs, 'package_sha256': pkg_sha, 'subject_kind': kind, 'subject_sha256': subj_sha, 'cached_approval': cached, 'package_state': pkg_state, 'module_hashes': payload['module_hashes'], 'impact_manifest': art['impact_manifest'], 'audit_clusters': art['audit_clusters'], 'convergence': chk}
+		ModuleBlobStore.store_repo_modules(store_root, eff_repo, modules)
+		return {'valid': True, 'session_root': sess_root.as_posix(), 'storage_root': store_root.as_posix(), 'package': pkg_rel, 'package_abspath': (project_paths(store_root, exact_root=True).root / pkg_rel).resolve().as_posix(), 'package_sha256': pkg_sha, 'subject_kind': kind, 'subject_sha256': subj_sha, 'cached_approval': cached, 'package_state': pkg_state, 'module_hashes': payload['module_hashes'], 'impact_manifest': art['impact_manifest'], 'audit_clusters': art['audit_clusters'], 'convergence': chk}
 	# @used-by :func:`agent_tools.arch.review_store.read_arch_review_input()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_review_input()`
 	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_02_canonical_rule_ids_and_report_contract_exposure()`
 	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_05a_r1_f1_f2_real_junction_refusal_in_parser_gate_and_router()`
+	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_02_review_input_projector_r1_compaction_and_r2_code_diff()`
+	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_04_convergence_ledger_post_approval_delta_verify()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_05_unmocked_cross_root_codex_record_review_writes_proof_in_storage_root()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_07_real_registry_overlay_discovery_roots_and_no_issue_artifact_key()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_08_agent_tools_facade_and_lazy_phase1_zero_registry_or_glob_calls()`
 	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_03_strawman_contract_adr_precedent_declared_alternatives_and_acyclic_arch()`
 	@staticmethod
-	def read_review_input(root: Path, package_rel: str, *, parent_id: str | None=None, reviewer_id: str | None=None, repo: Path | None=None) -> dict[str, Any]:
+	def read_review_input(root: Path, package_rel: str, *, parent_id: str | None=None, reviewer_id: str | None=None, repo: Path | None=None, full: bool=False) -> dict[str, Any]:
 		# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
 		store_root, sess_root, pkg_path, canon_rel, pkg_sha, pkg = ReviewStorageRouter.locate_package(root, package_rel, repo=repo, parent_id=parent_id)
 		store_pp = project_paths(store_root, exact_root=True)
 		# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+		# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 		contract = {'canonical_rule_ids': sorted(ReviewValidator.CANONICAL_RULE_IDS), 'round2_out_of_scope_severity': 'minor'}
-		return {'arch_review_input': 1, 'verified': True, 'project_root': store_pp.root.as_posix(), 'storage_root': store_pp.root.as_posix(), 'session_root': sess_root.as_posix(), 'package': canon_rel, 'package_abspath': pkg_path.as_posix(), 'package_sha256': pkg_sha, 'parent_id': parent_id or pkg.get('parent_id'), 'reviewer_id': reviewer_id, 'report_contract': contract, 'content': pkg}
+		return {'arch_review_input': 1, 'verified': True, 'project_root': store_pp.root.as_posix(), 'storage_root': store_pp.root.as_posix(), 'session_root': sess_root.as_posix(), 'package': canon_rel, 'package_abspath': pkg_path.as_posix(), 'package_sha256': pkg_sha, 'parent_id': parent_id or pkg.get('parent_id'), 'reviewer_id': reviewer_id, 'report_contract': contract, 'content': ReviewInputProjector.project(store_root, pkg, full=full)}
 	# @used-by :func:`agent_tools.arch.review_store.record_arch_review()`
 	# @used-by :func:`test_arch_bounded_delta_convergence._record()`
 	# @used-by :func:`test_arch_epistemic_convergence._record()`
 	# @used-by :func:`test_arch_evaluator_cross_repo_and_retire_bound_resolver._record_verdict()`
 	# @used-by :func:`test_arch_finding_supersession.record()`
+	# @used-by :func:`test_arch_m92_wt1_projector_and_blobs._record()`
 	# @used-by :func:`test_arch_unified_supersession_and_delta_checklist._record()`
 	# @used-by :func:`test_arch_worktree_claims_and_adr_precedents._record_verdict()`
 	# @used-by :func:`test_convergence_sibling_supersession_and_not_planned._record()`

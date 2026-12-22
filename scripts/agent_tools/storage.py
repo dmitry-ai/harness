@@ -191,6 +191,7 @@ def replace_bytes(path: Path, data: bytes):
 # @used-by :meth:`Df.Harness.Analysis.OwnedPublisher.OwnedPublisher.__commit_locked()`
 # @used-by :meth:`Df.Harness.Analysis.OwnedPublisher.OwnedPublisher.__write_new()`
 # @used-by :meth:`Df.Harness.Analysis.Saver.Saver.__commit_locked()`
+# @used-by :meth:`Df.Harness.Arch.ModuleBlobStore.ModuleBlobStore.store_blob()`
 # @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.register_package_index()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__save_executor_metadata()`

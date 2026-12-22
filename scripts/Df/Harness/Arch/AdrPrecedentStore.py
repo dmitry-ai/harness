@@ -138,6 +138,7 @@ class AdrPrecedentStore:
 			out.append(tail)
 		return out
 	# @used-by :meth:`AdrPrecedentStore.record_precedent()`
+	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_05_per_file_diff_cap_removal_diff_and_adr_precedent_exclusion()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04a_precedent_keys_and_user_consent_verification()`
 	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_03_strawman_contract_adr_precedent_declared_alternatives_and_acyclic_arch()`
 	@staticmethod
@@ -165,6 +166,7 @@ class AdrPrecedentStore:
 	def has_normative_disagreement(findings: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 		return [dict(f) for f in findings or () if isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in AdrPrecedentStore.__BLOCKING_SEVERITIES and str(f.get('violation_class') or '').strip().casefold() in AdrPrecedentStore.NORMATIVE_CLASSES]
 	# @used-by :meth:`AdrPrecedentStore.filter_uncovered_findings()`
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.open_blocking_finding_ids()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__has_blocking_issue_finding()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.blocking_findings()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__update_rejected_state()`

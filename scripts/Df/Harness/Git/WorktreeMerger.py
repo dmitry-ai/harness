@@ -47,6 +47,10 @@ class WorktreeMerger:
 			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 			with WorktreeCleaner.merged_cleanup_context():
 				r = self.__cleanup(self.__main_repo, self.__wt_path, force=True) if None is not self.__cleanup else WorktreeCleaner(self.__main_repo, self.__wt_path, force=True, merged=True, git_exec_fn=self.__git_exec).cleanup()
+			# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+			if isinstance(r, dict) and r.get('valid'):
+				from Df.Harness.Arch.ModuleBlobStore import ModuleBlobStore
+				ModuleBlobStore.gc_for_worktree(self.__main_repo, self.__wt_path)
 		return r
 	# 2026-12-21 "Implement CommentDiff-aware BatchWorktreeLander for parallel DAG worktrees": https://github.com/dmitry-ai/harness/issues/799
 	# @used-by :meth:`WorktreeMerger.__push_and_finish()`

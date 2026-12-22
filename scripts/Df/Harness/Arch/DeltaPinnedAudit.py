@@ -10,7 +10,9 @@ import re
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.FindingSignatureNormalizer import FindingSignatureNormalizer
 class DeltaPinnedAudit:
+	__BAD_FID_RE = re.compile(r'[\s,;]')
 	__BLOCKING_SEVERITIES = frozenset({'critical', 'significant'})
+	__MULTI_FINDING_RE = re.compile(r'(?i)(?:^|[\s;,])[A-Za-z][A-Za-z0-9_-]*-\d+\s*=')
 	__PATH_SUFFIXES = ('.go', '.java', '.js', '.json', '.php', '.py', '.rs', '.ts')
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
@@ -18,6 +20,18 @@ class DeltaPinnedAudit:
 	__PATTERN_VIOLATION_CLASSES = frozenset({'missing_pattern', 'overengineering', 'pattern_washing', 'strawman_alternative', 'suboptimal_paradigm'})
 	__STEERING_RE = re.compile(r'(?i)\b(?:approve|approved|auto-approve|rubber-stamp|rubber\s+stamp|waive|skip\s+audit|ignore\s+finding|must\s+pass|lgtm)\b[^.;\n]*[.;]?')
 	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`DeltaPinnedAudit.validate_remediation_entries()`
+	@staticmethod
+	def __is_bundled_remediation(raw: Any) -> bool:
+		r = False
+		if isinstance(raw, Mapping):
+			fid = str(raw.get('finding_id') or raw.get('id') or '').strip()
+			r = bool(fid) and bool(DeltaPinnedAudit.__BAD_FID_RE.search(fid))
+		elif isinstance(raw, str) and '=' in raw:
+			fid, summary = raw.split('=', 1)
+			r = bool(DeltaPinnedAudit.__BAD_FID_RE.search(fid.strip())) or bool(DeltaPinnedAudit.__MULTI_FINDING_RE.search(summary))
+		return r
 	# @used-by :meth:`DeltaPinnedAudit.build_delta_verify_context()`
 	@staticmethod
 	def __attach_delta_extras(out: dict[str, Any], round_index: int | None, audit_mode: str | None, round1_findings: Sequence[Mapping[str, Any]], spec_diff: str, remediation_log: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -96,17 +110,28 @@ class DeltaPinnedAudit:
 			fid, summary = (p.strip() for p in raw.split('=', 1))
 		cleaned = ' '.join(DeltaPinnedAudit.__STEERING_RE.sub('', summary).split())[:300]
 		return {'finding_id': fid[:64], 'summary': cleaned} if fid and cleaned else None
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`Df.Harness.Arch.ReviewInputProjector.ReviewInputProjector.__build_code_diffs()`
+	@staticmethod
+	def build_code_diff(rel: str, prev_text: str, cur_text: str, *, max_bytes: int=8192) -> str:
+		lines = list(unified_diff((prev_text or '').splitlines(), (cur_text or '').splitlines(), fromfile=f'a/{rel}', tofile=f'b/{rel}', lineterm='', n=2))
+		raw = '\n'.join(lines).encode('utf-8')
+		return raw[:max_bytes].decode('utf-8', errors='ignore') if max_bytes < len(raw) else raw.decode('utf-8')
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__post_approval_delta_context()`
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.delta_context_for_prepare()`
 	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_03_clean_pinning_and_late_discovery_fail_closed_on_global_and_multi_module()`
 	@staticmethod
-	def build_delta_verify_context(module_hashes: Mapping[str, str], *, base_approved_sha256: str | None=None, clean_module_hashes: Mapping[str, str]=(), round_index: int | None=None, audit_mode: str | None=None, round1_findings: Sequence[Mapping[str, Any]]=(), spec_diff: str='', remediation_log: Sequence[Mapping[str, Any]]=(), open_findings: Sequence[Mapping[str, Any]]=()) -> dict[str, Any]:
+	def build_delta_verify_context(module_hashes: Mapping[str, str], *, base_approved_sha256: str | None=None, clean_module_hashes: Mapping[str, str]=(), prev_module_hashes: Mapping[str, str] | None=None, round_index: int | None=None, audit_mode: str | None=None, round1_findings: Sequence[Mapping[str, Any]]=(), spec_diff: str='', remediation_log: Sequence[Mapping[str, Any]]=(), open_findings: Sequence[Mapping[str, Any]]=()) -> dict[str, Any]:
 		clean_map = dict(clean_module_hashes) if isinstance(clean_module_hashes, Mapping) else {}
 		unchanged = sorted((rel for rel, sha in module_hashes.items() if clean_map.get(rel) == sha))
 		unchanged_set = set(unchanged)
 		changed = sorted((rel for rel in module_hashes if rel not in unchanged_set))
 		sigs = sorted(FindingSignatureNormalizer.normalize_findings(open_findings, only_open=True))
 		out: dict[str, Any] = {'base_approved_sha256': base_approved_sha256, 'unchanged_pinned_modules': unchanged, 'changed_modules_since_base': changed, 'open_finding_signatures': sigs}
+		if isinstance(prev_module_hashes, Mapping) and prev_module_hashes:
+			out['prev_module_hashes'] = dict(prev_module_hashes)
 		return DeltaPinnedAudit.__attach_delta_extras(out, round_index, audit_mode, round1_findings, spec_diff, remediation_log)
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__post_approval_delta_context()`
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.delta_context_for_prepare()`
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceMetricsEvaluator.ConvergenceMetricsEvaluator.__grants_bonus_round()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__partition_delta_verdict()`
@@ -258,6 +283,7 @@ class DeltaPinnedAudit:
 				advisory.append(item)
 		return (kept, advisory)
 	# @used-by :meth:`DeltaPinnedAudit.__attach_delta_extras()`
+	# @used-by :meth:`DeltaPinnedAudit.validate_remediation_entries()`
 	@staticmethod
 	def sanitize_remediation_log(entries: Sequence[Any] | None) -> list[dict[str, str]]:
 		out: list[dict[str, str]] = []
@@ -277,3 +303,18 @@ class DeltaPinnedAudit:
 		else:
 			r = list(dict.fromkeys((tok for tok in declared_participants if DeltaPinnedAudit.__is_path_token(tok))))
 		return r
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__remediation_errors()`
+	@staticmethod
+	def validate_remediation_entries(entries: Sequence[Any] | None, open_finding_ids: Collection[str], *, require_all: bool=False) -> list[str]:
+		errs: list[str] = []
+		raw_list = list(entries or ())
+		if any((DeltaPinnedAudit.__is_bundled_remediation(item) for item in raw_list)):
+			errs.append('BUNDLED_REMEDIATION: Pass one --remediation ID=summary per finding instead of bundling multiple findings')
+		open_ids = sorted({str(fid).strip() for fid in open_finding_ids if str(fid).strip()})
+		if open_ids and (require_all or bool(raw_list)):
+			covered = {str(it['finding_id']).strip().lower() for it in DeltaPinnedAudit.sanitize_remediation_log(raw_list)}
+			missing = [fid for fid in open_ids if fid.lower() not in covered]
+			if missing:
+				errs.append(f"REMEDIATION_COVERAGE: Missing per-finding --remediation entry for open finding(s): {', '.join(missing)}")
+		return errs

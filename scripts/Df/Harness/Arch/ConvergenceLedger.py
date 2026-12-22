@@ -27,10 +27,13 @@ class ConvergenceLedger:
 	REPEAT_STREAK_LIMIT = 2
 	# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
 	__LEGACY_RETIRED_STATES = frozenset({'CONTEXT_ROTATION_REQUIRED', 'HARD_BLOCKED', 'USER_ADR_REQUIRED'})
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	@staticmethod
-	def __apply_approved(entry: dict[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str) -> None:
-		entry.update({'state': ConvergenceLedger.OPEN, 'total_rounds': 0, 'effective_rounds': 0, 'max_rounds': ConvergenceLedger.MAX_ROUNDS, 'rotation_epoch': 0, 'repeat_streak': 0, 'last_signatures': [], 'resolved_signatures': [], 'seen_artifact_hashes': [], 'last_spec_text': None, 'round1_package_sha256': None, 'round1_findings': [], 'round1_module_hashes': {}, 'round1_flagged_modules': [], 'cycle_open_sigs': [], 'cycle_flagged_modules': [], 'remediation': None, 'thrash_reasons': [], 'rotation_pending': False, 'base_approved_sha256': pkg_sha, 'last_approved_sha256': pkg_sha, 'last_review_id': review_id, 'last_parent_id': parent_id, 'updated_at': now_iso})
+	def __apply_approved(entry: dict[str, Any], pkg: Mapping[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str) -> None:
+		mod_hashes = dict(pkg.get('module_hashes') or {})
+		spec_txt = str(pkg.get('spec_text') or pkg.get('response_text') or '') or None
+		entry.update({'state': ConvergenceLedger.OPEN, 'total_rounds': 0, 'effective_rounds': 0, 'max_rounds': ConvergenceLedger.MAX_ROUNDS, 'rotation_epoch': 0, 'repeat_streak': 0, 'last_signatures': [], 'resolved_signatures': [], 'seen_artifact_hashes': [], 'last_spec_text': None, 'round1_package_sha256': None, 'round1_findings': [], 'round1_module_hashes': {}, 'round1_flagged_modules': [], 'cycle_open_sigs': [], 'cycle_flagged_modules': [], 'remediation': None, 'thrash_reasons': [], 'rotation_pending': False, 'clean_module_hashes': mod_hashes, 'last_approved_module_hashes': mod_hashes, 'last_approved_spec_text': spec_txt, 'base_approved_sha256': pkg_sha, 'last_approved_sha256': pkg_sha, 'last_review_id': review_id, 'last_parent_id': parent_id, 'updated_at': now_iso})
 	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	@staticmethod
@@ -122,11 +125,13 @@ class ConvergenceLedger:
 	# @used-by :meth:`ConvergenceLedger.check_prepare_allowed()`
 	# @used-by :meth:`ConvergenceLedger.consume_rotation_on_prepare()`
 	# @used-by :meth:`ConvergenceLedger.delta_context_for_prepare()`
+	# @used-by :meth:`ConvergenceLedger.open_blocking_finding_ids()`
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_adr_precedent()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__evaluate_round2_scope()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates()`
+	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_05_per_file_diff_cap_removal_diff_and_adr_precedent_exclusion()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
 	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_01_anti_ping_pong_hash_block_and_dead_post_adr_bonus_removed()`
@@ -191,6 +196,18 @@ class ConvergenceLedger:
 			entry['state'] = ConvergenceLedger.CONVERGING
 			entry['remediation'] = None
 			entry['rotation_pending'] = False
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`ConvergenceLedger.delta_context_for_prepare()`
+	@staticmethod
+	def __post_approval_delta_context(entry: Mapping[str, Any], module_hashes: Mapping[str, str], cur_text: str, remediation_log: Sequence[Any] | None) -> dict[str, Any] | None:
+		prev_h = entry.get('last_approved_module_hashes') or {}
+		prev_spec = str(entry.get('last_approved_spec_text') or '')
+		if entry.get('last_approved_sha256') and (prev_h or prev_spec):
+			spec_diff = DeltaPinnedAudit.build_spec_diff(prev_spec, cur_text)
+			r: dict[str, Any] | None = DeltaPinnedAudit.build_delta_verify_context(module_hashes, base_approved_sha256=entry.get('last_approved_sha256'), clean_module_hashes=prev_h, prev_module_hashes=prev_h, round_index=1, audit_mode='DELTA_VERIFY', spec_diff=spec_diff, remediation_log=remediation_log or ())
+		else:
+			r = None
+		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__prepare_convergence_guard()`
 	@staticmethod
 	def delta_context_for_prepare(index: Mapping[str, Any], *, issue_url: str | None, kind: str, module_hashes: Mapping[str, str], target_repo: str | None=None, cur_text: str='', subject_sha256: str | None=None, cached_approval: bool=False, remediation_log: Sequence[Any] | None=None) -> dict[str, Any] | None:
@@ -198,11 +215,27 @@ class ConvergenceLedger:
 		key = ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)
 		ledgers = index.get('convergence_ledgers') or {}
 		entry = ledgers.get(key) if isinstance(ledgers, Mapping) else None
-		if (not cached_approval) and isinstance(entry, Mapping) and ConvergenceLedger.OPEN != entry.get('state') and 1 <= int(entry.get('total_rounds') or 0) and (not ConvergenceLedger.__has_existing_package(index, subject_sha256, key)):
-			open_f = [f for f in index.get('open_findings') or () if isinstance(f, Mapping) and 'open' == f.get('status') and ConvergenceLedger.artifact_key(f.get('issue_url'), str(f.get('subject_kind') or 'design'), target_repo=f.get('target_repo')) == key]
-			mode = 'DELTA_VERIFY' if ConvergenceLedger.DELTA_VERIFY == entry.get('state') and entry.get('base_approved_sha256') else 'DELTA_CHECKLIST'
-			spec_diff = DeltaPinnedAudit.build_spec_diff(str(entry.get('last_spec_text') or ''), cur_text)
-			r = DeltaPinnedAudit.build_delta_verify_context(module_hashes, base_approved_sha256=entry.get('base_approved_sha256'), clean_module_hashes=entry.get('clean_module_hashes') or {}, round_index=int(entry.get('total_rounds') or 0) + 1, audit_mode=mode, round1_findings=entry.get('round1_findings') or (), spec_diff=spec_diff, remediation_log=remediation_log or (), open_findings=open_f)
+		if (not cached_approval) and isinstance(entry, Mapping) and (not ConvergenceLedger.__has_existing_package(index, subject_sha256, key)):
+			if ConvergenceLedger.OPEN != entry.get('state') and 1 <= int(entry.get('total_rounds') or 0):
+				open_f = [f for f in index.get('open_findings') or () if isinstance(f, Mapping) and 'open' == f.get('status') and ConvergenceLedger.artifact_key(f.get('issue_url'), str(f.get('subject_kind') or 'design'), target_repo=f.get('target_repo')) == key]
+				mode = 'DELTA_VERIFY' if ConvergenceLedger.DELTA_VERIFY == entry.get('state') and entry.get('base_approved_sha256') else 'DELTA_CHECKLIST'
+				spec_diff = DeltaPinnedAudit.build_spec_diff(str(entry.get('last_spec_text') or ''), cur_text)
+				prev_h = entry.get('last_module_hashes') or entry.get('round1_module_hashes') or {}
+				r = DeltaPinnedAudit.build_delta_verify_context(module_hashes, base_approved_sha256=entry.get('base_approved_sha256'), clean_module_hashes=entry.get('clean_module_hashes') or {}, prev_module_hashes=prev_h, round_index=int(entry.get('total_rounds') or 0) + 1, audit_mode=mode, round1_findings=entry.get('round1_findings') or (), spec_diff=spec_diff, remediation_log=remediation_log or (), open_findings=open_f)
+			elif ConvergenceLedger.OPEN == entry.get('state'):
+				r = ConvergenceLedger.__post_approval_delta_context(entry, module_hashes, cur_text, remediation_log)
+		return r
+	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__remediation_errors()`
+	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_05_per_file_diff_cap_removal_diff_and_adr_precedent_exclusion()`
+	@staticmethod
+	def open_blocking_finding_ids(index: Mapping[str, Any], *, issue_url: str | None, kind: str, target_repo: str | None=None) -> list[str]:
+		key = ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)
+		entry = (index.get('convergence_ledgers') or {}).get(key)
+		if isinstance(entry, Mapping) and 1 <= int(entry.get('total_rounds') or 0):
+			r = sorted({str(f.get('id') or '').strip() for f in index.get('open_findings') or () if isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in ('critical', 'significant') and (not AdrPrecedentStore.is_covered_by_precedent(index, f)) and ConvergenceLedger.artifact_key(f.get('issue_url'), str(f.get('subject_kind') or 'design'), target_repo=f.get('target_repo')) == key and str(f.get('id') or '').strip()})
+		else:
+			r = []
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
 	@staticmethod
@@ -217,7 +250,7 @@ class ConvergenceLedger:
 			entry['base_commit_sha'] = commit_sha
 		eff = effective_result if None is not effective_result else verdict.get('result')
 		if 'approved' == eff:
-			ConvergenceLedger.__apply_approved(entry, package_sha256, review_id, parent_id, stamp)
+			ConvergenceLedger.__apply_approved(entry, pkg, package_sha256, review_id, parent_id, stamp)
 		else:
 			ConvergenceLedger.__apply_needs_changes(index, entry, pkg, verdict, package_sha256, review_id, parent_id, stamp, findings_override=findings_override)
 		return dict(entry)
