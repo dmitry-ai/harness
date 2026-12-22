@@ -280,6 +280,7 @@ class Enforcement:
 	# @used-by :func:`agent_tools.arch.enforcement.evaluate_pre_tool_use_arch_audit()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_02_pre_tool_strict_diff_precedence_and_zero_subprocess_guard()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_05_legacy_package_fallback_avoids_full_repo_manifest_build()`
+	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.test_06_declared_functional_lib_module_passes_while_class_pattern_washing_stays_blocked()`
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_05_code_diff_red_test_unblock_and_rotation_cap()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_blocking_findings_and_codex_session_scope()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`

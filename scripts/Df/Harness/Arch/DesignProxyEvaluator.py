@@ -94,6 +94,13 @@ class DesignProxyEvaluator:
 	def __has_matching_code_diff(index: Mapping[str, Any], repo: Path | None) -> bool:
 		is_wt = None is not repo and (Path(repo).resolve() / '.git').is_file()
 		return (not is_wt) and any((isinstance(v, Mapping) and 'code_diff' == v.get('kind') and DesignProxyEvaluator.__unified_repo_matches(v, repo) for v in (index.get('approved_subjects') or {}).values()))
+	# 2026-12-22 "Allow explicitly declared functional lib modules in DesignProxyEvaluator": https://github.com/dmitry-ai/harness/issues/825
+	# @used-by :meth:`DesignProxyEvaluator.__single_entry_mismatch()`
+	@staticmethod
+	def __is_declared_functional_lib(rel: str, path_toks: list[str], sym_toks: list[str]) -> bool:
+		norm = rel.strip().replace('\\', '/').lstrip('./')
+		stem = Path(norm).stem
+		return bool(path_toks) and '/lib/' in f'/{norm}' and stem[:1].islower() and stem not in sym_toks and all((tok.rsplit('.', 1)[-1][:1].isupper() for tok in sym_toks))
 	# @used-by :meth:`DesignProxyEvaluator.__entries_mismatch()`
 	# @used-by :meth:`DesignProxyEvaluator.__unit_matches_design_entry()`
 	@staticmethod
@@ -155,7 +162,8 @@ class DesignProxyEvaluator:
 			r: str | None = f"ARCH-AUDIT-GATE: Undeclared cross-module import edge(s) in {rel}: {', '.join(bad_edges)} not in approved design allowed_cross_imports."
 		elif path_toks and (not DesignProxyEvaluator.__path_covered(rel, path_toks)):
 			r = f"ARCH-AUDIT-GATE: Pattern-washing detected — file {rel} is outside approved design Participants ({', '.join(path_toks[:6])})."
-		elif sym_toks and (not any((DesignProxyEvaluator.__symbol_matches(tok, syms) for tok in sym_toks))):
+		# 2026-12-22 "Allow explicitly declared functional lib modules in DesignProxyEvaluator": https://github.com/dmitry-ai/harness/issues/825
+		elif sym_toks and (not DesignProxyEvaluator.__is_declared_functional_lib(rel, path_toks, sym_toks)) and (not any((DesignProxyEvaluator.__symbol_matches(tok, syms) for tok in sym_toks))):
 			r = f"ARCH-AUDIT-GATE: Pattern-washing detected — declared Participants missing from {rel}: {', '.join(sym_toks[:8])}."
 		else:
 			r = None

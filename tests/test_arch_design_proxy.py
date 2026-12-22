@@ -23,6 +23,7 @@ class ArchDesignProxyTests(unittest.TestCase):
 	# @used-by :meth:`ArchDesignProxyTests.__seed_repo_with_issues()`
 	# @used-by :meth:`ArchDesignProxyTests.test_01_child_issue_proxy_approves_compliant_commit_and_blocks_undeclared_edges_and_cross_issue_leaks()`
 	# @used-by :meth:`ArchDesignProxyTests.test_04_comment_only_xref_updates_do_not_trigger_design_proxy_mismatch()`
+	# @used-by :meth:`ArchDesignProxyTests.test_06_declared_functional_lib_module_passes_while_class_pattern_washing_stays_blocked()`
 	@staticmethod
 	def __git(repo: Path, *args: str) -> None:
 		subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
@@ -31,6 +32,7 @@ class ArchDesignProxyTests(unittest.TestCase):
 	# @used-by :meth:`ArchDesignProxyTests.test_03_response_proxy_approves_completed_work_only_and_never_short_circuits_explicit_prepare()`
 	# @used-by :meth:`ArchDesignProxyTests.test_04_comment_only_xref_updates_do_not_trigger_design_proxy_mismatch()`
 	# @used-by :meth:`ArchDesignProxyTests.test_05_legacy_package_fallback_avoids_full_repo_manifest_build()`
+	# @used-by :meth:`ArchDesignProxyTests.test_06_declared_functional_lib_module_passes_while_class_pattern_washing_stays_blocked()`
 	@staticmethod
 	def __record_approved(root: Path, prep: dict, *, patterns: list[str] | None=None) -> None:
 		pats = patterns or ['Proxy']
@@ -43,6 +45,7 @@ class ArchDesignProxyTests(unittest.TestCase):
 	# @used-by :meth:`ArchDesignProxyTests.test_03_response_proxy_approves_completed_work_only_and_never_short_circuits_explicit_prepare()`
 	# @used-by :meth:`ArchDesignProxyTests.test_04_comment_only_xref_updates_do_not_trigger_design_proxy_mismatch()`
 	# @used-by :meth:`ArchDesignProxyTests.test_05_legacy_package_fallback_avoids_full_repo_manifest_build()`
+	# @used-by :meth:`ArchDesignProxyTests.test_06_declared_functional_lib_module_passes_while_class_pattern_washing_stays_blocked()`
 	@staticmethod
 	def __seed_repo_with_issues(base: Path) -> tuple[Path, Path]:
 		root = base / 'ws'
@@ -160,5 +163,24 @@ class ArchDesignProxyTests(unittest.TestCase):
 			with patch('Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.build', side_effect=AssertionError('full repo build forbidden')):
 				err = Enforcement.evaluate_pre_tool_use('write_file', {'Path': str(new_p), 'Content': ok_src}, {'cwd': str(root), 'conversationId': _CID, 'enforce_arch_audit': True})
 			self.assertIsNone(err)
+	# 2026-12-22 "Allow explicitly declared functional lib modules in DesignProxyEvaluator": https://github.com/dmitry-ai/harness/issues/825
+	# @used-by :mod:`unittest`
+	def test_06_declared_functional_lib_module_passes_while_class_pattern_washing_stays_blocked(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, repo = self.__seed_repo_with_issues(Path(td).resolve())
+			(repo / 'scripts/Df/Harness/lib').mkdir(parents=True, exist_ok=True)
+			lib_p = repo / 'scripts/Df/Harness/lib/helper_ops.py'
+			lib_p.write_text('def dfh_helper() -> int:\n\treturn 1\n', encoding='utf-8')
+			self.__git(repo, 'add', 'scripts/Df/Harness/lib/helper_ops.py')
+			self.__git(repo, 'commit', '--no-verify', '-m', 'add lib')
+			spec = '## Architecture (Software Design Patterns)\n- **Pattern:** Proxy\n- **Category:** Structural\n- **Intent:** Scope mixed class and lib modules.\n- **Participants:** `scripts/Df/Harness/Arch/AllowedDep.py` (`AllowedDep`), `scripts/Df/Harness/Arch/NewProxy.py` (`NewProxy`), `scripts/Df/Harness/lib/helper_ops.py`\n- **Collaboration:** `NewProxy` delegates to `helper_ops` and `AllowedDep`.\n- **Consequences:** Functional lib modules remain editable.\n'
+			prep = ReviewStore.prepare_package(root, _CID, kind='design', spec_text=spec, repo=repo, issue_url=_PARENT_URL)
+			self.__record_approved(root, prep)
+			lib_src = f'# 2026-12-22 "Child": {_CHILD_URL}\nfrom Df.Harness.Arch.AllowedDep import AllowedDep\ndef dfh_helper() -> int:\n\treturn 2\n'
+			self.assertIsNone(Enforcement.evaluate_pre_tool_use('write_file', {'Path': str(lib_p), 'Content': lib_src}, {'cwd': str(root), 'conversationId': _CID, 'enforce_arch_audit': True}))
+			washed_cls = f'# 2026-12-22 "Child": {_CHILD_URL}\nclass WrongName:\n\tdef run(self) -> int:\n\t\treturn 1\n'
+			err_cls = Enforcement.evaluate_pre_tool_use('write_file', {'Path': str(repo / 'scripts/Df/Harness/Arch/NewProxy.py'), 'Content': washed_cls}, {'cwd': str(root), 'conversationId': _CID, 'enforce_arch_audit': True})
+			self.assertIsNotNone(err_cls)
+			self.assertIn('Pattern-washing detected', err_cls or '')
 if '__main__' == __name__:
 	unittest.main()
