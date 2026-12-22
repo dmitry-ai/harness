@@ -4,12 +4,13 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 from Df.Harness.Platform.Codex.TurnArtifactAdapter import TurnArtifactAdapter
+# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
 from Df.Harness.lib.codex_trace import SUBAGENT_PARENT_CACHE, dfh_actual_user_input, dfh_codex_paths, dfh_codex_request_scope, dfh_codex_trace, dfh_extract_codex_spawn_output_uuids, dfh_extract_codex_target_subagents, dfh_state_db_files
 from Df.Harness.lib.request_binding import dfh_completion_project_id
 from Df.Harness.lib.trace_common import dfh_local_uri_to_path, dfh_open_readonly_sqlite, dfh_parse_tool_args
 from Df.Harness.lib.trace_effects import dfh_collect_subagent_bfs, dfh_init_turn_accumulator, dfh_record_normalized_tool_effects, dfh_summarize_turn_activity
 import json
-import re
 import sqlite3
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class TurnScanner:
@@ -262,8 +263,8 @@ class TurnScanner:
 			pre_children = self.__child_parent_map.get(sub_id, [])
 			try:
 				sub_db_row, _, _, sub_rows = dfh_codex_trace(self.__home, sub_id, paths=self.__paths, platform_settings_fn=self.__ops.get('platform_settings'), settings_fn=self.__ops.get('settings'))
-				sub_agent_path = str((sub_db_row or {}).get('agent_path') or '')
-				r = (sub_rows, not re.search('\\baf\\b', sub_agent_path, flags=re.I) and bool(acc['aa_subagent_steps'] or sub_agent_path), pre_children, lambda sid, rows: self.__visit_subagent_rows(sid, rows, anchor, turn, acc))
+				# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+				r = (sub_rows, WorkerRoleClassifier.is_aa_child('codex', (sub_db_row or {}).get('agent_path'), aa_hint=bool(acc['aa_subagent_steps'])), pre_children, lambda sid, rows: self.__visit_subagent_rows(sid, rows, anchor, turn, acc))
 			except (ValueError, OSError):
 				r = ([], False, pre_children, None)
 		return r

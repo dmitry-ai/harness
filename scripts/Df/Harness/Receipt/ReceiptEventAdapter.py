@@ -368,6 +368,7 @@ class ReceiptEventAdapter:
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._merge_oc_receipts()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__merge_receipts()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__extract_events()`
+	# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_03_opencode_turn_scanner_and_receipt_adapter_handle_code_worker_cleanly()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_02_receipt_adapter_preserves_subsecond_step_boundary_and_blocks_same_step_race()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_04_same_second_non_test_command_does_not_capture_test_receipt()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_06_f2_f3_f4_wrapper_opencode_subagent_race_and_same_second_tie_break()`

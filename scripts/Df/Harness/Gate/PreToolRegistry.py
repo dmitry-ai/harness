@@ -40,7 +40,8 @@ class PreToolRegistry:
 		# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 		'stall_circuit': frozenset({'write_file', 'edit_file', 'run_command', 'invoke_subagent'}),
 		# 2026-12-21 "Enforce subagent concurrency cap, 5h quota floor, and weekly uniform-pacing guard": https://github.com/dmitry-ai/harness/issues/810
-		'subagent_concurrency': frozenset({'invoke_subagent'}),
+		# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+		'subagent_concurrency': frozenset({'invoke_subagent', 'subagent'}),
 		# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
 		'subprocess_hygiene': frozenset({'write_file', 'edit_file', 'run_command'}),
 		'tdd': frozenset({'run_command', 'write_file', 'edit_file'}),

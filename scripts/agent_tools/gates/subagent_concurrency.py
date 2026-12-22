@@ -3,10 +3,11 @@
 from __future__ import annotations
 NAME = 'SUBAGENT-CONCURRENCY-GATE'
 PRIORITY = 47
-TOOLS = frozenset({'invoke_subagent'})
+# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+TOOLS = frozenset({'invoke_subagent', 'subagent'})
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__load_builtin_entry()`
 def check(name: str, args: dict, payload: dict | None=None) -> str | None:
-	if 'invoke_subagent' != name:
+	if name not in TOOLS:
 		r: str | None = None
 	else:
 		from Df.Harness.Gate.SubagentConcurrencyPreToolGate import SubagentConcurrencyPreToolGate

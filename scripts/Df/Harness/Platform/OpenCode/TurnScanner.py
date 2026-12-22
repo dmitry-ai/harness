@@ -4,18 +4,19 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 from Df.Harness.Platform.OpenCode.TurnArtifactAdapter import TurnArtifactAdapter
+# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
 from Df.Harness.lib.issue import dfh_is_df_issue_command_text
 from Df.Harness.lib.oc_db import dfh_ms_to_iso, dfh_oc_append_exit_code, dfh_oc_child_sessions, dfh_oc_extract_subagent_session_ids, dfh_oc_format_model, dfh_oc_part_output_text, dfh_oc_paths, dfh_oc_request_scope, dfh_oc_session_messages_and_parts
 from Df.Harness.lib.request_binding import dfh_completion_project_id
 from Df.Harness.lib.trace_effects import dfh_collect_subagent_bfs, dfh_init_turn_accumulator, dfh_record_normalized_tool_effects, dfh_summarize_turn_activity
 import json
-import re
 # 2026-12-12 "Implement OpenCode SQLite TurnScanner and platform adapter core": https://github.com/dmitry-ai/harness/issues/688
-_AF_AGENT_RE = re.compile(r'\baf\b', re.I)
 _FINAL_FINISH_VALUES = frozenset({'end_turn', 'length', 'stop'})
 class TurnScanner:
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`agent_tools.platforms.opencode.native_answers()`
+	# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_03_opencode_turn_scanner_and_receipt_adapter_handle_code_worker_cleanly()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_01_turn_scanner_propagates_part_ordinal_as_sub_step_for_same_message_tdd_ordering()`
 	# @used-by :meth:`test_primary_inspection_counter.PrimaryInspectionCounterTests.test_03_codex_and_opencode_turn_scanners_publish_primary_inspection_step_count()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_09_r3_opencode_creation_ts_consumed_cmds_worktree_land_anchor_and_scoring()`
@@ -238,8 +239,8 @@ class TurnScanner:
 			c_sess, c_msgs, c_parts = (None, [], {})
 		if None is not c_sess and c_sess.get('parent_id') == expected_parent:
 			pre_children = [c['id'] for c in dfh_oc_child_sessions(self.__db_path, sub_id) if c.get('id')]
-			agent_name = str(c_sess.get('agent') or '').strip().lower()
-			is_aa = (not _AF_AGENT_RE.search(agent_name)) and 'af-worker' != agent_name and bool(acc['aa_subagent_steps'] or agent_name)
+			# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+			is_aa = WorkerRoleClassifier.is_aa_child('opencode', c_sess.get('agent'), aa_hint=bool(acc['aa_subagent_steps']))
 			norm_rows = self.__normalized_child_read_rows(c_msgs, c_parts)
 			r = (norm_rows, is_aa, pre_children, lambda sid, _rows: self.__visit_subagent_parts(sid, c_msgs, c_parts, anchor, turn, acc))
 		return r
@@ -329,6 +330,7 @@ class TurnScanner:
 		return grand_ids
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`agent_tools.platforms.opencode.native_answers()`
+	# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_03_opencode_turn_scanner_and_receipt_adapter_handle_code_worker_cleanly()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_01_turn_scanner_propagates_part_ordinal_as_sub_step_for_same_message_tdd_ordering()`
 	# @used-by :meth:`test_primary_inspection_counter.PrimaryInspectionCounterTests.test_03_codex_and_opencode_turn_scanners_publish_primary_inspection_step_count()`
 	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_09_r3_opencode_creation_ts_consumed_cmds_worktree_land_anchor_and_scoring()`

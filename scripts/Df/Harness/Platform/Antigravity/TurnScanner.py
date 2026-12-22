@@ -5,6 +5,8 @@ from typing import Any
 from Df.Harness.Codec.PathUriCodec import PathUriCodec
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 from Df.Harness.Platform.Antigravity.TurnArtifactAdapter import TurnArtifactAdapter
+# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
 from Df.Harness.lib.ag_inputs import dfh_antigravity_paths, dfh_conversation_db_path, dfh_extract_subagent_uuids, dfh_native_inputs, dfh_request_scope, dfh_transcript_path, dfh_workspace_context
 from Df.Harness.lib.ag_wire import dfh_configuration
 from Df.Harness.lib.clarifications_ops import dfh_build_segment_metadata, dfh_merge_segment_metadata
@@ -265,7 +267,8 @@ class TurnScanner:
 				read_fn = self.__ops.get('read_jsonl_objects') or dfh_read_jsonl_objects
 				try:
 					c_rows = read_fn(child_log)
-					is_aa = 'self' == child_agent_name or (None is child_agent_name and bool(is_aa_hint))
+					# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+					is_aa = WorkerRoleClassifier.is_aa_child('antigravity', child_agent_name, aa_hint=is_aa_hint)
 					r = (c_rows, is_aa, db_grandchildren + dfh_extract_subagent_uuids(c_rows), lambda cid, rows: self.__record_subagent_calls(cid, rows, anchor_step, seg))
 				except Exception:
 					r = ([], False, (), None)

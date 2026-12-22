@@ -2,6 +2,7 @@
 name: arch-auditor
 description: "Audits software design patterns and architecture specifications as an independent read-only falsifier."
 tools: [read_file, run_command, manage_task]
+excludeDefaultComponents: true
 subagent: true
 mainAgent: false
 ---

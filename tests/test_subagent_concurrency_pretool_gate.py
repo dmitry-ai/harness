@@ -115,7 +115,8 @@ class SubagentConcurrencyPreToolGateTests(unittest.TestCase):
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 		self.assertIn('subagent_concurrency', PreToolRegistry.BUILTIN_TOOLS_MANIFEST)
-		self.assertEqual(frozenset({'invoke_subagent'}), PreToolRegistry.BUILTIN_TOOLS_MANIFEST['subagent_concurrency'])
+		# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+		self.assertEqual(frozenset({'invoke_subagent', 'subagent'}), PreToolRegistry.BUILTIN_TOOLS_MANIFEST['subagent_concurrency'])
 		self.assertIn('subagent_concurrency', GateEnforcementPolicy.NON_WAIVABLE_PRE_TOOL_MODULES)
 		self.assertFalse(GateEnforcementPolicy.can_defer_pre_tool_module('subagent_concurrency'))
 		gates = PreToolRegistry.discover(tool_name='invoke_subagent')

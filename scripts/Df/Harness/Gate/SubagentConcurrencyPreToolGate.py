@@ -11,7 +11,8 @@ import time
 class SubagentConcurrencyPreToolGate:
 	NAME = 'SUBAGENT-CONCURRENCY-GATE'
 	PRIORITY = 47
-	TOOLS = frozenset({'invoke_subagent'})
+	# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+	TOOLS = frozenset({'invoke_subagent', 'subagent'})
 	__DEFAULTS: dict[str, Any] = {
 		'enforce_weekly_uniform_pacing': True,
 		'exempt_agent_types': ('af-worker', 'arch-auditor', 'arch-strategist', 'browser', 'upwork-aa', 'upwork-af'),
@@ -24,6 +25,7 @@ class SubagentConcurrencyPreToolGate:
 	}
 	__SAFE_ID_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 	# @used-by :func:`agent_tools.gates.subagent_concurrency.check()`
+	# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_05_opencode_subagent_code_worker_enforces_subagent_concurrency_gate()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_01_exempt_auditors_and_upwork_reviewers_always_allowed()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_02_quota_5h_floor_and_weekly_uniform_pacing_block_workers()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_03_same_step_burst_ramp_and_running_count_enforce_max_concurrent()`
@@ -77,11 +79,30 @@ class SubagentConcurrencyPreToolGate:
 			pace = (1.0 - worst[1]) / max(0.001, 1.0 - worst[2])
 			r = f'Subagent worker spawn blocked: weekly quota burn exceeds uniform pace ({worst[1] * 100:.1f}% remaining vs {worst[2] * 100:.1f}% of week remaining; {pace:.2f}x uniform pace); execute sequentially in parent warm cache.'
 		return r
+	# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__count_running()`
+	@staticmethod
+	def __count_opencode_running(db_raw: Any, cid: str) -> int:
+		r = 0
+		if isinstance(db_raw, (str, Path)) and str(db_raw).strip() and (db_p := Path(db_raw)).is_file():
+			import sqlite3
+			from contextlib import closing
+			try:
+				with closing(sqlite3.connect(f'file:{db_p.as_posix()}?mode=ro', uri=True, timeout=0.5)) as conn:
+					row = conn.execute("SELECT COUNT(*) FROM session_v2 s WHERE s.parent_id=? AND NOT EXISTS (SELECT 1 FROM session_message m WHERE m.session_id=s.id AND m.type='idle' AND m.seq=(SELECT MAX(m2.seq) FROM session_message m2 WHERE m2.session_id=s.id))", (cid,)).fetchone()
+					r = int(row[0]) if None is not row and row[0] else 0
+			except (OSError, sqlite3.Error, ValueError):
+				r = 0
+		return r
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.check()`
 	def __count_running(self, payload: dict, cid: str, t_path: Path | None) -> int:
 		if None is not self.__running_fn:
 			r = max(0, int(self.__running_fn(payload, cid)))
-		elif not cid or None is t_path:
+		elif not cid:
+			r = 0
+		elif payload.get('dbPath'):
+			r = self.__count_opencode_running(payload.get('dbPath'), cid)
+		elif None is t_path:
 			r = 0
 		else:
 			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
@@ -121,18 +142,25 @@ class SubagentConcurrencyPreToolGate:
 	def __format_cap_err(active: int, requested: int, cap: int) -> str:
 		return f'Subagent worker burst blocked: {active} active + {requested} requested exceeds max_concurrent_workers={cap}; execute sequentially in parent warm cache or keep concurrent workers <= {cap}.'
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__iter_non_exempt_workers()`
-	@staticmethod
-	def __is_exempt_reviewer(item: Mapping[str, Any]) -> bool:
+	@classmethod
+	def __is_exempt_reviewer(cls, item: Mapping[str, Any]) -> bool:
 		r = False
-		tname = str(item.get('TypeName') or '').strip()
-		prompt_l = str(item.get('Prompt') or '').lower()
+		tname = cls.__item_agent_type(item)
+		prompt_l = str(item.get('Prompt') or item.get('prompt') or '').lower()
 		if 'arch-auditor' == tname or ('self' == tname and ('review-input' in prompt_l or '-inputs.json' in prompt_l)):
 			from Df.Harness.Gate.ReviewPromptPreToolGate import ReviewPromptPreToolGate
 			r = None is not ReviewPromptPreToolGate.classify_review_kind(dict(item))
 		return r
+	# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__is_exempt_reviewer()`
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__iter_non_exempt_workers()`
+	@staticmethod
+	def __item_agent_type(item: Mapping[str, Any]) -> str:
+		return str(item.get('TypeName') or item.get('subagent_type') or item.get('agent') or '').strip()
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.check()`
 	@classmethod
-	def __iter_non_exempt_workers(cls, args: Mapping[str, Any], exempt: frozenset[str]) -> list[dict[str, Any]]:
+	def __iter_non_exempt_workers(cls, args: Mapping[str, Any], exempt: frozenset[str], *, tool_name: str='invoke_subagent') -> list[dict[str, Any]]:
+		from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
 		raw_subs = args.get('Subagents')
 		if isinstance(raw_subs, str):
 			try:
@@ -141,7 +169,8 @@ class SubagentConcurrencyPreToolGate:
 				subs = []
 		else:
 			subs = raw_subs if isinstance(raw_subs, list) and raw_subs else [args]
-		return [it for it in subs if isinstance(it, dict) and str(it.get('TypeName') or '').strip() not in exempt and (not cls.__is_exempt_reviewer(it))]
+		plat = 'opencode' if 'subagent' == tool_name else 'antigravity'
+		return [it for it in subs if isinstance(it, dict) and ((tname := cls.__item_agent_type(it)) not in exempt or WorkerRoleClassifier.is_builder_agent(tname, platform=plat)) and (not cls.__is_exempt_reviewer(it))]
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__extract_buckets()`
 	@staticmethod
 	def __iter_quota_buckets(q: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -221,12 +250,12 @@ class SubagentConcurrencyPreToolGate:
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.check()`
 	@staticmethod
 	def __resolve_session_context(p_map: dict) -> tuple[str, Path | None, Path | None]:
-		if not any((p_map.get(k) for k in ('conversationId', 'sessionId', 'cwd', 'transcriptPath', 'workspacePaths'))):
+		if not any((p_map.get(k) for k in ('conversationId', 'sessionId', 'cwd', 'dbPath', 'transcriptPath', 'workspacePaths'))):
 			r: tuple[str, Path | None, Path | None] = ('', None, None)
 		else:
 			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 			cid, _, t_path, turns_pair = HookWorkspaceLocator.resolve_payload_workspace(p_map)
-			r = (cid, t_path, turns_pair[1] if None is not turns_pair else None)
+			r = (cid or str(p_map.get('sessionId') or p_map.get('conversationId') or '').strip(), t_path, turns_pair[1] if None is not turns_pair else None)
 		return r
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_and_record_ramp()`
 	@classmethod
@@ -249,6 +278,7 @@ class SubagentConcurrencyPreToolGate:
 				dfh_replace_bytes(fp, (json.dumps({'conversation_id': cid, 'timestamps': recent}, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 		return r
 	# @used-by :func:`agent_tools.gates.subagent_concurrency.check()`
+	# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_05_opencode_subagent_code_worker_enforces_subagent_concurrency_gate()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_01_exempt_auditors_and_upwork_reviewers_always_allowed()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_02_quota_5h_floor_and_weekly_uniform_pacing_block_workers()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_03_same_step_burst_ramp_and_running_count_enforce_max_concurrent()`
@@ -257,10 +287,11 @@ class SubagentConcurrencyPreToolGate:
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_07_stateless_research_payload_avoids_live_daemon_and_review_prompt_import()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
-		if 'invoke_subagent' == name and isinstance(args, Mapping):
+		# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+		if name in self.TOOLS and isinstance(args, Mapping):
 			pol = self.__load_policy()
 			exempt = frozenset((str(x) for x in (pol.get('exempt_agent_types') or ())))
-			workers = self.__iter_non_exempt_workers(args, exempt)
+			workers = self.__iter_non_exempt_workers(args, exempt, tool_name=name)
 			if workers:
 				p_map = payload if isinstance(payload, dict) else {}
 				cid, t_path, tdir = self.__resolve_session_context(p_map)

@@ -194,9 +194,11 @@ def _track_other_subagent(step_idx, name: str, scan_text: str, is_shell: bool, i
 		if step_idx not in acc['subagent_steps']:
 			acc['subagent_steps'].append(step_idx)
 		if is_spawn:
-			sub_bucket = acc['af_subagent_steps'] if re.search('(?i)"(?:task_name|agent_type|role|agent)"\\s*:\\s*"[^"]*\\baf\\b', scan_text) else acc['aa_subagent_steps']
-			if step_idx not in sub_bucket:
-				sub_bucket.append(step_idx)
+			# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+			from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
+			bkey = WorkerRoleClassifier.spawn_step_bucket(scan_text)
+			if None is not bkey and step_idx not in acc[bkey]:
+				acc[bkey].append(step_idx)
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
 # @used-by :func:`dfh_record_normalized_tool_effects()`

@@ -65,7 +65,7 @@ Trivial single-file bugfixes (`< 30` SLOC, no new classes, no new cross-module i
 
 ## 5. Independent `arch-auditor` Falsifier Protocol
 
-All architectural audits run through the dedicated read-only native subagent `arch-auditor` (`ARCH` role in `runtime.json`: `invoke_subagent` in Antigravity, `spawn_agent` in Codex) without hidden CLI LLM sessions (`REVIEW-1`).  
+All architectural audits run through the dedicated read-only native subagent `arch-auditor` (`ARCH` role in `runtime.json`: `invoke_subagent` in Antigravity with `excludeDefaultComponents: true`, `spawn_agent` in Codex, `subagent` in OpenCode) without hidden CLI LLM sessions (`REVIEW-1`); isolated linked-worktree coding workers use the cross-platform `BUILDER` role (`code-worker` on Codex/OpenCode, `self` on Antigravity) strictly gated by `REVIEW-1` quota/concurrency policy (`SUBAGENT-CONCURRENCY-GATE`) and classified via `WorkerRoleClassifier`.  
 Immutable packages, verdict receipts, convergence ledgers, and user ADR precedents live exclusively inside `<project>/ꘖ/data/arch-reviews/` (`FILE-5`, `FILE-6`).  
 
 <!-- 2026-12-08 "Align Harness rules and documentation with R2 bounded architecture workflow": https://github.com/dmitry-ai/harness/issues/618 -->  
