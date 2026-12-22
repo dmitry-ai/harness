@@ -214,7 +214,9 @@ class MetricsSummarizer:
 			kw['instance'] = resolved_instance
 		return adapter(platform).native_requests(root, conversation_id, **kw)
 	# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
+	# 2026-12-22 "Implement round-sliced review proofs and expected_package_sha256 binding": https://github.com/dmitry-ai/harness/issues/817
 	# @used-by :func:`agent_tools.metrics.native_review_proof()`
+	# @used-by :meth:`test_arch_m92_wt3_round_proof_slice.ArchM92Wt3RoundProofSliceTests.test_03_metrics_summarizer_forwards_slice_kwargs_under_upwork_platform_env()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
 	# @used-by :meth:`test_metrics_storage_root_forwarding.MetricsStorageRootForwardingTests.test_02_platform_adapter_facades_forward_storage_root_and_omit_blank()`
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_02_review_prover_and_proof_verifier_roundtrip_and_isolation()`
@@ -224,18 +226,10 @@ class MetricsSummarizer:
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_08_review_prover_truncated_midline_prefixed_and_correspondence_guards()`
 	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_09_review_prover_rejects_junction_ancestors_and_dotdot_in_saved_shell_out()`
 	@staticmethod
-	def native_review_proof(root, parent_id, reviewer_id, *, backend=None, write=True, platform=None, instance=None, wait_timeout=0.0, role='AA', storage_root=None):
+	def native_review_proof(root, parent_id, reviewer_id, *, backend=None, write=True, platform=None, instance=None, wait_timeout=0.0, role='AA', storage_root=None, round_start_step=None, expected_final_step=None, expected_package_sha256=None):
 		from agent_tools.platforms import adapter
 		platform, backend, resolved_instance = MetricsSummarizer.resolve_target(platform, backend, instance, conversation_id=reviewer_id or parent_id)
-		kw = {'backend': backend, 'write': write}
-		if None is not resolved_instance:
-			kw['instance'] = resolved_instance
-		if 0.0 < float(wait_timeout or 0.0):
-			kw['wait_timeout'] = float(wait_timeout)
-		if 'AA' != role:
-			kw['role'] = role
-		if None is not storage_root and str(storage_root).strip():
-			kw['storage_root'] = storage_root
+		kw = {'backend': backend, 'write': write, **({'instance': resolved_instance} if None is not resolved_instance else {}), **({'wait_timeout': float(wait_timeout)} if 0.0 < float(wait_timeout or 0.0) else {}), **({'role': role} if 'AA' != role else {}), **({'storage_root': storage_root} if None is not storage_root and str(storage_root).strip() else {}), **({k: v for k, v in (('round_start_step', round_start_step), ('expected_final_step', expected_final_step), ('expected_package_sha256', expected_package_sha256)) if None is not v})}
 		return adapter(platform).native_review_proof(root, parent_id, reviewer_id, **kw)
 	# @used-by :func:`agent_tools.metrics.native_tool_trace()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`

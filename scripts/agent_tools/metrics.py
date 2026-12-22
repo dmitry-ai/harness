@@ -22,6 +22,7 @@ def native_executor_metadata(root, conversation_id, *, role='primary', parent_id
 def native_requests(root, conversation_id, *, backend=None, platform=None, instance=None):
 	return MetricsSummarizer.native_requests(root, conversation_id, backend=backend, platform=platform, instance=instance)
 # 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
+# 2026-12-22 "Implement round-sliced review proofs and expected_package_sha256 binding": https://github.com/dmitry-ai/harness/issues/817
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_native_review_proof()`
 # @used-by :func:`test_finalized_project_contract._complete_review_and_finalize()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__fetch_proof()`
@@ -31,6 +32,7 @@ def native_requests(root, conversation_id, *, backend=None, platform=None, insta
 # @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_native_review_rejects_prompt_bias_and_reviewer_isolation_violations()`
 # @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_parent_model_selection_allowed_and_observed_mismatch_rejected()`
 # @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_significant_risk_cannot_finish_with_one_independent_aa()`
+# @used-by :meth:`test_arch_m92_wt3_round_proof_slice.ArchM92Wt3RoundProofSliceTests.test_03_metrics_summarizer_forwards_slice_kwargs_under_upwork_platform_env()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_codex_native_review_proof_and_verify_support_arch_role()`
 # @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_finalize_stage_accepts_unencoded_file_uri_chat_links()`
 # @used-by :meth:`test_metrics_storage_root_forwarding.MetricsStorageRootForwardingTests.test_01_metrics_summarizer_forwards_storage_root_and_omits_when_none_or_blank()`
@@ -39,8 +41,8 @@ def native_requests(root, conversation_id, *, backend=None, platform=None, insta
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_native_windows_extended_path_keeps_the_profile_boundary()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_parent_can_select_another_model_and_effort_with_native_proof()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_review_provenance_checks_parent_completion_model_and_assignment()`
-def native_review_proof(root, parent_id, reviewer_id, *, backend=None, write=True, platform=None, instance=None, wait_timeout=0.0, role='AA', storage_root=None):
-	return MetricsSummarizer.native_review_proof(root, parent_id, reviewer_id, backend=backend, write=write, platform=platform, instance=instance, wait_timeout=wait_timeout, role=role, storage_root=storage_root)
+def native_review_proof(root, parent_id, reviewer_id, *, backend=None, write=True, platform=None, instance=None, wait_timeout=0.0, role='AA', storage_root=None, round_start_step=None, expected_final_step=None, expected_package_sha256=None):
+	return MetricsSummarizer.native_review_proof(root, parent_id, reviewer_id, backend=backend, write=write, platform=platform, instance=instance, wait_timeout=wait_timeout, role=role, storage_root=storage_root, round_start_step=round_start_step, expected_final_step=expected_final_step, expected_package_sha256=expected_package_sha256)
 # @used-by :meth:`Df.Harness.Experiment.ArtifactIngestor.ArtifactIngestor.__ingest_trace()`
 # @used-by :meth:`Df.Harness.Experiment.ArtifactVerifier.ArtifactVerifier.__verify_trace()`
 # @used-by :meth:`test_experiments.ExperimentTests.test_actual_namespaced_cua_read_is_recognized_but_text_header_does_not_prove_identity()`

@@ -67,6 +67,7 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_01_adr_precedent_consent_in_client_and_persistence_in_storage_root()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.__record_approved()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_approved_code_diff_clears_explicitly_resolved_findings_without_files_preserving_unrelated()`
+	# @used-by :meth:`test_arch_m92_wt3_round_proof_slice.ArchM92Wt3RoundProofSliceTests.test_01_review_store_and_facade_forward_expected_package_sha256_and_round_start_step()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_05_unmocked_cross_root_codex_record_review_writes_proof_in_storage_root()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_09_r1_f1_to_f4_remoteless_default_canonical_dual_root_linked_repo_and_corrupt_cand()`
@@ -241,6 +242,19 @@ class ReviewStore:
 		if precedents:
 			basis['accepted_adr_precedents'] = sorted((str(p.get('precedent_key') or '') for p in precedents if p.get('precedent_key')))
 		return hashlib.sha256(json_data(basis)).hexdigest()
+	# 2026-12-22 "Implement round-sliced review proofs and expected_package_sha256 binding": https://github.com/dmitry-ai/harness/issues/817
+	# @used-by :meth:`ReviewStore.authenticate_report()`
+	@staticmethod
+	def __verify_native_evidence_slice(proof: dict[str, Any], *, expected_package_sha256: str | None, round_start_step: int | None) -> None:
+		if expected_package_sha256:
+			saved_sha = proof.get('expected_package_sha256')
+			if None is not saved_sha and saved_sha != expected_package_sha256:
+				raise ValueError('Native evidence expected_package_sha256 does not match frozen package')
+			inputs = proof.get('review_inputs')
+			if isinstance(inputs, list) and (not any((isinstance(it, dict) and it.get('package_sha256') == expected_package_sha256 for it in inputs))):
+				raise ValueError('Native evidence review_inputs do not verify frozen package_sha256')
+		if None is not round_start_step and (proof.get('round_start_step') != round_start_step or (isinstance(proof.get('final_step'), int) and proof['final_step'] <= round_start_step)):
+			raise ValueError('Native evidence round_start_step/final_step does not match requested round slice')
 	# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
 	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_abort_dispatch()`
@@ -253,19 +267,23 @@ class ReviewStore:
 		from Df.Harness.Arch.DispatchAborter import DispatchAborter
 		return DispatchAborter(root, proof_fn=proof_fn, repo=repo).abort(package_ref, parent_id=parent_id, reviewer_id=reviewer_id, reason=reason, native_evidence=native_evidence, wait_timeout=wait_timeout, platform=platform, instance=instance)
 	# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
+	# 2026-12-22 "Implement round-sliced review proofs and expected_package_sha256 binding": https://github.com/dmitry-ai/harness/issues/817
 	# @used-by :func:`agent_tools.arch.review_store._authenticate_arch_report()`
 	# @used-by :meth:`ReviewStore.__init__()`
+	# @used-by :meth:`test_arch_m92_wt3_round_proof_slice.ArchM92Wt3RoundProofSliceTests.test_02_native_evidence_branch_enforces_package_sha256_and_round_start_step()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_authenticate_report_diagnoses_fenced_native_response()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_store_roundtrip_auth_and_patch_seam()`
 	@staticmethod
-	def authenticate_report(root: Path, parent_id: str, reviewer_id: str, report_bytes: bytes, pkg_name: str, *, native_evidence: Path | None, wait_timeout: float, platform: str | None, instance: str | None, storage_root: Path | None=None) -> dict[str, Any]:
+	def authenticate_report(root: Path, parent_id: str, reviewer_id: str, report_bytes: bytes, pkg_name: str, *, native_evidence: Path | None, wait_timeout: float, platform: str | None, instance: str | None, storage_root: Path | None=None, expected_package_sha256: str | None=None, round_start_step: int | None=None) -> dict[str, Any]:
 		from agent_tools import metrics
 		s_kw = {'storage_root': storage_root} if None is not storage_root and str(storage_root).strip() else {}
 		if None is not native_evidence:
 			raw_ev = json.loads(Path(native_evidence).read_text(encoding='utf-8'))
 			proof = metrics.verify_native_proof(root, raw_ev, package=pkg_name, **s_kw)
+			ReviewStore.__verify_native_evidence_slice(proof, expected_package_sha256=expected_package_sha256, round_start_step=round_start_step)
 		else:
-			proof = metrics.native_review_proof(root, parent_id, reviewer_id, write=True, platform=platform, instance=instance, wait_timeout=wait_timeout, role='ARCH', **s_kw)
+			sl_kw = {k: v for k, v in (('expected_package_sha256', expected_package_sha256), ('round_start_step', round_start_step)) if None is not v}
+			proof = metrics.native_review_proof(root, parent_id, reviewer_id, write=True, platform=platform, instance=instance, wait_timeout=wait_timeout, role='ARCH', **s_kw, **sl_kw)
 		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
 		if hashlib.sha256(report_bytes).hexdigest() != proof.get('final_response_sha256'):
 			raise ValueError(VerdictDecoder.diagnose_digest_mismatch(report_bytes, proof.get('final_response_sha256')))
@@ -370,6 +388,8 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_01_module_blob_store_roundtrip_and_gc_on_retired_repo()`
 	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_02_review_input_projector_r1_compaction_and_r2_code_diff()`
 	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_04_convergence_ledger_post_approval_delta_verify()`
+	# @used-by :meth:`test_arch_m92_wt3_round_proof_slice.ArchM92Wt3RoundProofSliceTests.test_01_review_store_and_facade_forward_expected_package_sha256_and_round_start_step()`
+	# @used-by :meth:`test_arch_m92_wt3_round_proof_slice.ArchM92Wt3RoundProofSliceTests.test_02_native_evidence_branch_enforces_package_sha256_and_round_start_step()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_01_incomplete_design_spec_fails_tier0_without_package_or_index_mutation()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_02_syntax_and_single_class_module_violations_fail_tier0()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_03_breaking_symbol_removal_blocks_omitted_consumer_and_passes_when_covered()`
@@ -498,6 +518,7 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_01_adr_precedent_consent_in_client_and_persistence_in_storage_root()`
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.__record_approved()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_approved_code_diff_clears_explicitly_resolved_findings_without_files_preserving_unrelated()`
+	# @used-by :meth:`test_arch_m92_wt3_round_proof_slice.ArchM92Wt3RoundProofSliceTests.test_01_review_store_and_facade_forward_expected_package_sha256_and_round_start_step()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_05_unmocked_cross_root_codex_record_review_writes_proof_in_storage_root()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_09_r1_f1_to_f4_remoteless_default_canonical_dual_root_linked_repo_and_corrupt_cand()`
@@ -511,7 +532,7 @@ class ReviewStore:
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_response_unit_digest_ignores_external_host_os_section_with_workspace_root()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_genuine_arch_proposals_stay_significant_and_cached_across_prose_edits()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`
-	def record_review(self, report_bytes: bytes, *, parent_id: str, reviewer_id: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None, repo: Path | None=None) -> dict[str, Any]:
+	def record_review(self, report_bytes: bytes, *, parent_id: str, reviewer_id: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None, repo: Path | None=None, round_start_step: int | None=None) -> dict[str, Any]:
 		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
 		# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
 		verdict = VerdictDecoder.parse_verdict_bytes(report_bytes)
@@ -519,7 +540,12 @@ class ReviewStore:
 		issues = ReviewValidator().validate(verdict, pkg, package_rel=val_rel, package_sha256=pkg_sha)
 		if issues:
 			raise ValueError('Invalid arch-auditor verdict: ' + '; '.join(issues))
-		auth_kw = {'storage_root': store_root} if store_root != sess_root else {}
+		# 2026-12-22 "Implement round-sliced review proofs and expected_package_sha256 binding": https://github.com/dmitry-ai/harness/issues/817
+		auth_kw: dict[str, Any] = {'expected_package_sha256': pkg_sha}
+		if store_root != sess_root:
+			auth_kw['storage_root'] = store_root
+		if None is not round_start_step:
+			auth_kw['round_start_step'] = round_start_step
 		proof = self.__auth_fn(sess_root, parent_id, reviewer_id, report_bytes, Path(pkg_rel).name, native_evidence=native_evidence, wait_timeout=wait_timeout, platform=platform, instance=instance, **auth_kw)
 		v_sha = hashlib.sha256(report_bytes).hexdigest()
 		pp = project_paths(store_root, exact_root=True)
