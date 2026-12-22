@@ -25,6 +25,7 @@ class PivotPromptEnvelopeSpecification:
 		if None is PivotPromptEnvelopeSpecification.__PIVOT_PKG_PATH_RE.fullmatch(pkg):
 			errs.append('strategist prompt --package must be a clean pivot package path (ꘖ/data/arch-reviews/packages/pivot-*.json)')
 		return errs
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.prepare_pivot()`
 	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_02_trace_review_enforces_envelope_and_grants_pivot_target_repo_access()`
 	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_06_antigravity_system_message_unwrap_and_live_pretool_isolation_parity()`
 	# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_03_pivot_prompt_envelope_specification_enforces_strict_template_and_320_char_cap()`
@@ -45,6 +46,7 @@ class PivotPromptEnvelopeSpecification:
 	# @used-by :meth:`Df.Harness.Arch.StrategistTracePolicy.StrategistTracePolicy.__strategist_prompt_defects()`
 	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.__check_strategist_text()`
 	# @used-by :meth:`PivotPromptEnvelopeSpecification.build_prompt()`
+	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_01_sterile_packager_builds_blob_diffs_and_verified_pivot_input()`
 	# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_03_pivot_prompt_envelope_specification_enforces_strict_template_and_320_char_cap()`
 	@staticmethod
 	def issues(prompt_text: str) -> list[str]:

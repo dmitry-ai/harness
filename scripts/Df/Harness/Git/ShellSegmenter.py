@@ -82,6 +82,8 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__merge_modules()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.extract_root_from_package_ref()`
 	# @used-by :meth:`Df.Harness.Arch.SingleCodecAstChecker.SingleCodecAstChecker.__record_import()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotValidator.StrategicPivotValidator.__ast_has_symbol()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotValidator.StrategicPivotValidator.__parse_reuse_entry()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__normalize_arg_token()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.__split_inline_assignment()`
 	# @used-by :meth:`Df.Harness.Command.PythonCliFsm.PythonCliFsm.is_python_executable()`

@@ -257,6 +257,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.sync()`
 	# @used-by :meth:`Df.Harness.Analysis.Saver.Saver.__commit_locked()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.arch_dir()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__load_primary_request()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 	# @used-by :meth:`Df.Harness.Git.PolyglotTestRunner.PolyglotTestRunner.__sandbox_root()`
@@ -614,6 +615,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_rules_contract`
 	# @used-by :mod:`test_arch_spec_and_triggers`
 	# @used-by :mod:`test_arch_storage_owner_routing`
+	# @used-by :mod:`test_arch_strategic_pivot_store_and_reset`
 	# @used-by :mod:`test_arch_strategist_provenance`
 	# @used-by :mod:`test_arch_strategist_role_and_envelope`
 	# @used-by :mod:`test_arch_thrash_gate_removed`

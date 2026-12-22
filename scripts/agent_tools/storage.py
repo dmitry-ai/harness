@@ -69,6 +69,7 @@ def journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Analysis.Saver.Saver.__commit_locked()`
 # @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.locked_update()`
 # @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.record_allowed_worktree_edit()`
+# @used-by :meth:`Df.Harness.Arch.WorktreePivotResetter.WorktreePivotResetter.__clear_worktree_tracker()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__try_once()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__unqueue()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.release()`
@@ -135,6 +136,7 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :meth:`Df.Harness.Analysis.Saver.Saver.__commit_locked()`
 # @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.locked_update()`
 # @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.record_allowed_worktree_edit()`
+# @used-by :meth:`Df.Harness.Arch.WorktreePivotResetter.WorktreePivotResetter.__clear_worktree_tracker()`
 # @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__persist_evidence()`
 # @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__write_verified()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__save()`
@@ -194,6 +196,9 @@ def replace_bytes(path: Path, data: bytes):
 # @used-by :meth:`Df.Harness.Arch.ModuleBlobStore.ModuleBlobStore.store_blob()`
 # @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.register_package_index()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
+# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__freeze_pivot_payload()`
+# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__persist_report_bytes()`
+# @used-by :meth:`Df.Harness.Arch.WorktreePivotResetter.WorktreePivotResetter.__archive_and_reset()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__save_executor_metadata()`
 # @used-by :meth:`Df.Harness.Review.DispositionRecorder.DispositionRecorder.record()`
 # @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__persist_package()`

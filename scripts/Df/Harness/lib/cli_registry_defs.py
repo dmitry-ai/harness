@@ -8,7 +8,8 @@ import argparse
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 # 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-ARCH_COMMANDS = frozenset({'arch-abort-dispatch', 'arch-check', 'arch-dispatch', 'arch-prepare', 'arch-record-adr-precedent', 'arch-record-review', 'arch-review-input', 'arch-verify-factual-claim'})
+# 2026-12-22 "Implement sterile strategic pivot packaging and atomic worktree rollback": https://github.com/dmitry-ai/harness/issues/826
+ARCH_COMMANDS = frozenset({'arch-abort-dispatch', 'arch-check', 'arch-dispatch', 'arch-pivot-builder-prompt', 'arch-pivot-input', 'arch-prepare', 'arch-prepare-pivot', 'arch-record-adr-precedent', 'arch-record-pivot', 'arch-record-review', 'arch-review-input', 'arch-verify-factual-claim'})
 LITE_COMMANDS = frozenset({'lite-disable', 'lite-enable', 'lite-status'})
 REGISTRY: dict[str, dict] = {}
 _LOADED_GROUPS: set[str] = set()

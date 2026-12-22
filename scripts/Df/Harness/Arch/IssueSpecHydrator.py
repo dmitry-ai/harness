@@ -132,6 +132,7 @@ class IssueSpecHydrator:
 	def __strip_leading_json_fence(body: str) -> str:
 		return IssueSpecHydrator.__LEADING_JSON_FENCE_RE.sub('', body or '', count=1).lstrip()
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__resolve_spec_context()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__load_issue_body()`
 	@staticmethod
 	def hydrate(issue_url: str | None, roots: Sequence[Path], repo: Path | None) -> str | None:
 		r: str | None = None

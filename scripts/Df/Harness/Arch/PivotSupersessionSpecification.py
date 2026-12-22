@@ -22,6 +22,7 @@ class PivotSupersessionSpecification:
 	@staticmethod
 	def __norm_repo(value: Any) -> str:
 		return str(value or '').strip().replace('\\', '/').rstrip('/').casefold()
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__apply_pivot_commit()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_01_pivot_supersession_marks_deleted_and_reset_module_findings_non_blocking()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_06_r1_r2_delta_composition_pivot_scope_and_remediation()`
 	@staticmethod

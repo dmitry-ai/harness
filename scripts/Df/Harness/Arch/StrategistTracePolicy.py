@@ -77,6 +77,7 @@ class StrategistTracePolicy:
 		else:
 			r = (False, set())
 		return r
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.authenticate_strategist_report()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ProofVerifier.ProofVerifier.run()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
@@ -104,6 +105,7 @@ class StrategistTracePolicy:
 	def is_input_command(cls, cmd_text: str, role: str | None) -> bool:
 		txt = str(cmd_text or '')
 		return ('arch-pivot-input' in txt) if cls.is_strategist(role) else ('review-input' in txt)
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.authenticate_strategist_report()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__slice_round()`
 	# @used-by :meth:`StrategistTracePolicy.extract_anchored_receipt_headers()`
 	# @used-by :meth:`StrategistTracePolicy.is_input_command()`

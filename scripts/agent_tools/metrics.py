@@ -27,6 +27,7 @@ def native_requests(root, conversation_id, *, backend=None, platform=None, insta
 # @used-by :func:`test_finalized_project_contract._complete_review_and_finalize()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__fetch_proof()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.authenticate_report()`
+# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.authenticate_strategist_report()`
 # @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_af_or_terminal_quota_error_is_not_an_independent_completed_aa_review()`
 # @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_full_workflow_requires_native_review_and_current_kb_then_exports_complete_context()`
 # @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_native_review_rejects_prompt_bias_and_reviewer_isolation_violations()`
@@ -70,6 +71,7 @@ def summarize_instance(conversation_id, *, instance=None, platform=None, binding
 # 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_saved_evidence()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.authenticate_report()`
+# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.authenticate_strategist_report()`
 # @used-by :meth:`Df.Harness.Review.NativeProofVerifier.NativeProofVerifier.verify()`
 # @used-by :meth:`Df.Harness.Review.ReportAuthenticator.ReportAuthenticator.__auth_independent()`
 # @used-by :meth:`test_metrics_storage_root_forwarding.MetricsStorageRootForwardingTests.test_01_metrics_summarizer_forwards_storage_root_and_omits_when_none_or_blank()`

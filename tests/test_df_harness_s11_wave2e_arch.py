@@ -196,7 +196,8 @@ class DfHarnessArchWave2eTests(unittest.TestCase):
 		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
 		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-		self.assertEqual({'arch-abort-dispatch', 'arch-check', 'arch-dispatch', 'arch-prepare', 'arch-record-adr-precedent', 'arch-record-review', 'arch-review-input', 'arch-verify-factual-claim'}, set(cmds))
+		# 2026-12-22 "Implement sterile strategic pivot packaging and atomic worktree rollback": https://github.com/dmitry-ai/harness/issues/826
+		self.assertEqual({'arch-abort-dispatch', 'arch-check', 'arch-dispatch', 'arch-pivot-builder-prompt', 'arch-pivot-input', 'arch-prepare', 'arch-prepare-pivot', 'arch-record-adr-precedent', 'arch-record-pivot', 'arch-record-review', 'arch-review-input', 'arch-verify-factual-claim'}, set(cmds))
 		facade_cmds: dict[str, tuple] = {}
 		register_arch_commands(lambda n, h, a, fn, **kw: facade_cmds.setdefault(n, (fn, kw)))
 		self.assertEqual(set(cmds), set(facade_cmds))

@@ -10,6 +10,7 @@ class VerdictDecoder:
 	__PREFIXES = (b'```json\n', b'```json\r\n', b'```\n', b'```\r\n')
 	__SUFFIXES = (b'\n```', b'\r\n```', b'\n```\n', b'\r\n```\r\n')
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.authenticate_report()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.authenticate_strategist_report()`
 	@staticmethod
 	def diagnose_digest_mismatch(report_bytes: bytes, expected_sha256: str | None) -> str:
 		r = 'Arch-auditor verdict bytes differ from the authenticated native final response'
@@ -20,6 +21,7 @@ class VerdictDecoder:
 				r = 'Arch-auditor native final response wrapped the JSON verdict in a Markdown code fence (```json ... ```); emit bare JSON without code fences and re-run arch-record-review'
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.record_pivot()`
 	@staticmethod
 	def parse_verdict_bytes(report_bytes: bytes) -> dict[str, Any]:
 		text = report_bytes.decode('utf-8')

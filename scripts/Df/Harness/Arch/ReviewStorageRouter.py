@@ -220,6 +220,7 @@ class ReviewStorageRouter:
 					r = Path(prefix).resolve()
 					break
 		return r
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__find_pivot_record()`
 	# @used-by :meth:`ReviewStorageRouter.candidate_storage_roots()`
 	# @used-by :meth:`ReviewStorageRouter.locate_dispatched_target()`
 	# @used-by :meth:`ReviewStorageRouter.locate_package()`
@@ -269,6 +270,8 @@ class ReviewStorageRouter:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__load_verified_package()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.dispatch_package()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.read_review_input()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.read_pivot_input()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.record_pivot()`
 	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_05a_r1_f1_f2_real_junction_refusal_in_parser_gate_and_router()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_06_symlink_refusal_and_locate_package_root_with_local_client_index()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_09_r1_f1_to_f4_remoteless_default_canonical_dual_root_linked_repo_and_corrupt_cand()`
@@ -313,6 +316,7 @@ class ReviewStorageRouter:
 					break
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.prepare_pivot()`
 	@classmethod
 	def resolve_prepare_roots(cls, root: Path | str, parent_id: str, *, kind: str, repo: Path | str | None=None, issue_url: str | None=None, platform: str | None=None, instance: str | None=None, backend: Path | None=None) -> tuple[Path, Path, Path | None]:
 		sess = Path(root).resolve()

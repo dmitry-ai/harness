@@ -108,6 +108,7 @@ class ModuleBlobStore:
 			removed = int(ReviewIndexRepository.locked_update(root, lambda idx: ModuleBlobStore.__sweep_locked(root, bdir, idx, retired, prune_missing_repos)))
 		return removed
 	# @used-by :meth:`Df.Harness.Arch.ReviewInputProjector.ReviewInputProjector.__build_code_diffs()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__build_inter_round_diffs()`
 	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_01_module_blob_store_roundtrip_and_gc_on_retired_repo()`
 	@staticmethod
 	def read_blob_text(root: Path, digest: str) -> str | None:
@@ -121,6 +122,7 @@ class ModuleBlobStore:
 	# @used-by :meth:`ModuleBlobStore.store_repo_modules()`
 	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_01_module_blob_store_roundtrip_and_gc_on_retired_repo()`
 	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_05_per_file_diff_cap_removal_diff_and_adr_precedent_exclusion()`
+	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_01_sterile_packager_builds_blob_diffs_and_verified_pivot_input()`
 	@staticmethod
 	def store_blob(root: Path, raw: bytes, *, digest: str | None=None) -> Path:
 		actual = hashlib.sha256(raw).hexdigest()

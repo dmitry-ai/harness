@@ -145,6 +145,7 @@ class ScopedBoundaryRulingSpecification:
 	@staticmethod
 	def is_waived(index: Mapping[str, Any] | None, finding: Mapping[str, Any]) -> bool:
 		return AdrPrecedentStore.is_covered_by_precedent(index, finding) or ScopedBoundaryRulingSpecification.is_covered_by_ruling(index, finding)
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__apply_pivot_commit()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_02_scoped_boundary_ruling_validation_cap_and_never_waivable_invariants()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_03_scoped_boundary_ruling_changes_subject_digest_and_artifact_hash_without_code_edit()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_04_ruling_downgrades_out_of_scope_vectors_on_r1_and_r2_but_never_waives_data_flow_or_violated_invariant()`
@@ -186,6 +187,7 @@ class ScopedBoundaryRulingSpecification:
 			cand = rulings.get(key)
 			r = dict(cand) if isinstance(cand, Mapping) else None
 		return r
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotValidator.StrategicPivotValidator.__check_ruling()`
 	# @used-by :meth:`ScopedBoundaryRulingSpecification.record_ruling()`
 	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_02_scoped_boundary_ruling_validation_cap_and_never_waivable_invariants()`
 	@staticmethod
