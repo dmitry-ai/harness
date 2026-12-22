@@ -29,6 +29,8 @@ class PreToolRegistry:
 		'legacy_powershell': frozenset({'run_command'}),
 		# 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
 		'review_prompt': frozenset({'invoke_subagent'}),
+		# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
+		'reviewer_isolation': frozenset({'edit_file', 'read_file', 'run_command', 'write_file'}),
 		'rules_budget': frozenset({'write_file', 'edit_file'}),
 		'schedule_gate': frozenset({'schedule'}),
 		'send_message_gate': frozenset({'send_message'}),
@@ -123,6 +125,7 @@ class PreToolRegistry:
 	# @uses :func:`agent_tools.gates.journal_write.check()`
 	# @uses :func:`agent_tools.gates.legacy_powershell.check()`
 	# @uses :func:`agent_tools.gates.review_prompt.check()`
+	# @uses :func:`agent_tools.gates.reviewer_isolation.check()`
 	# @uses :func:`agent_tools.gates.rules_budget.check()`
 	# @uses :func:`agent_tools.gates.schedule_gate.check()`
 	# @uses :func:`agent_tools.gates.send_message_gate.check()`

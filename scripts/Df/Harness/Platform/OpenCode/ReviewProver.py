@@ -178,7 +178,9 @@ class ReviewProver:
 		r: dict[str, Any] | None = None
 		if isinstance(pdata, dict) and isinstance(state, dict):
 			name = str(pdata.get('name') or '')
-			if 'read' != name or 'error' != state.get('status'):
+			# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
+			from Df.Harness.Arch.ReviewerCallFilter import ReviewerCallFilter
+			if not ReviewerCallFilter.is_opencode_denied_part(name, state):
 				r = {'args': state.get('input') if isinstance(state.get('input'), dict) else {}, 'name': name}
 		return r
 	# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
@@ -223,6 +225,7 @@ class ReviewProver:
 		return [item for msg in c_msgs for part in c_parts.get(str(msg['id']), ()) for item in prover.__extract_part_receipts(part, root_p, int(msg.get('seq') or 0), db_path)]
 	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 	# @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
+	# @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_02_reviewer_call_filter_envelopes_anti_spoof_and_multi_call_rows()`
 	@classmethod
 	def normalize_rows(cls, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
 		return cls.__build_normalized_rows(c_msgs, c_parts)

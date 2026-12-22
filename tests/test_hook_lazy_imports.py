@@ -117,7 +117,8 @@ class HookLazyImportsTests(unittest.TestCase):
 	def test_discover_pre_tool_gates_tool_filtering_and_manifest_parity(self) -> None:
 		from agent_tools.gates import _BUILTIN_TOOLS_MANIFEST, discover_pre_tool_gates
 		read_names = [g['name'] for g in discover_pre_tool_gates(tool_name='read_file')]
-		self.assertEqual(['REVIEW-1-BULK-SOURCE-GATE', 'CDP-BYPASS-GATE'], read_names)
+		# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
+		self.assertEqual(['REVIEWER-ISOLATION-GATE', 'REVIEW-1-BULK-SOURCE-GATE', 'CDP-BYPASS-GATE'], read_names)
 		sched_names = [g['name'] for g in discover_pre_tool_gates(tool_name='schedule')]
 		self.assertEqual(['EXEC-4-SCHEDULE-GATE'], sched_names)
 		all_gates = discover_pre_tool_gates()

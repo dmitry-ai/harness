@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 # 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
+# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
+from Df.Harness.Arch.ReviewerCallFilter import ReviewerCallFilter
 from Df.Harness.Review.PromptBiasSpecification import PromptBiasSpecification
 from Df.Harness.lib.path_resolve import dfh_project_paths
 from Df.Harness.lib.path_template import dfh_is_linked
@@ -10,7 +12,6 @@ from Df.Harness.lib.request_binding import dfh_native_project_fields
 from Df.Harness.lib.storage import dfh_write_immutable_bytes
 from Df.Harness.lib.trace_common import dfh_parse_tool_args
 from agent_tools.research import json_data
-import ast
 import hashlib
 import json
 import re
@@ -80,6 +81,7 @@ def _read_verified_package_repo(cand: Path, pkgs_res: Path, idx_pkgs: set[str]) 
 				r = None
 	return r
 # @used-by :func:`_arch_target_repo_roots()`
+# @used-by :meth:`Df.Harness.Gate.ReviewerIsolationPreToolGate.ReviewerIsolationPreToolGate.__active_package_target_roots()`
 def _validated_target_roots(raw_repo: str, project_root: Path, daily_root: Path) -> list[Path]:
 	raw_p = Path(raw_repo)
 	out: list[Path] = []
@@ -98,11 +100,16 @@ def _validated_target_roots(raw_repo: str, project_root: Path, daily_root: Path)
 	return out
 # @used-by :func:`_iter_normalized_tool_calls()`
 def _ag_calls_from_row(rows_list: list, pos: int, row: dict) -> list[tuple]:
-	calls = row.get('tool_calls') if isinstance(row.get('tool_calls'), list) else []
-	nxt_texts = [str(nxt.get('content') or '') for nxt in rows_list[pos + 1:pos + 4] if isinstance(nxt, dict) and 'GENERIC' == nxt.get('type')]
+	calls = [c for c in (row.get('tool_calls') if isinstance(row.get('tool_calls'), list) else ()) if isinstance(c, dict)]
+	nxt_texts: list[str] = []
+	for nxt in rows_list[pos + 1:pos + max(4, len(calls) + 2)]:
+		if not (isinstance(nxt, dict) and 'GENERIC' == nxt.get('type')):
+			break
+		nxt_texts.append(str(nxt.get('content') or ''))
 	r: list[tuple] = []
-	for call in calls:
-		if isinstance(call, dict):
+	for idx, call in enumerate(calls):
+		# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
+		if not ReviewerCallFilter.is_ag_call_denied(call, nxt_texts, call_idx=idx, call_count=len(calls)):
 			args = dfh_parse_tool_args(call.get('args', {}))
 			r.append((str(call.get('name') or ''), args, str(args.get('CommandLine') or ''), nxt_texts))
 	return r
@@ -162,28 +169,10 @@ def _collect_candidate_read(root_resolved: Path, args: dict, nxt_texts: list[str
 		entry = candidate_reads.setdefault(rp.as_posix().lower(), {'path': rp, 'intervals': [], 'full_read': False, 'total_lines': 0})
 		_update_candidate_read_entry(entry, rp, args, nxt_texts)
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
-# @used-by :func:`_is_file_writing_isolation_cmd()`
-def _has_py_write_call(code: str) -> bool:
-	try:
-		tree = ast.parse(code)
-	except SyntaxError:
-		r = any((k in code.lower() for k in ('.write_bytes(', '.write_text(', 'gen_review')))
-	else:
-		r = any((isinstance(n, ast.Call) and ((isinstance(n.func, ast.Attribute) and n.func.attr in ('write_bytes', 'write_text')) or (isinstance(n.func, ast.Name) and n.func.id.startswith('gen_review'))) for n in ast.walk(tree)))
-	return r
-# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
 # @used-by :func:`_check_isolation_call()`
 def _is_file_writing_isolation_cmd(cmd_text: str) -> bool:
-	from Df.Harness.Command.CommandParser import CommandParser
-	from Df.Harness.Tdd.CommandInspector import CommandInspector
-	r = bool(CommandInspector.shell_write_targets(cmd_text))
-	if not r:
-		for inv in CommandParser.parse_all(cmd_text):
-			tgt = Path((inv.python_target if inv.is_python and 'script' == inv.python_target_kind else inv.raw_executable).replace('\\', '/')).name.lower()
-			if 'sc' == inv.executable or tgt.startswith('gen_review') or (inv.is_python and 'inline_code' == inv.python_target_kind and _has_py_write_call(inv.python_target)):
-				r = True
-				break
-	return r
+	return ReviewerCallFilter.is_unsafe_reviewer_command(cmd_text)
 # @used-by :func:`dfh_partial_candidate_read_issues()`
 # @used-by :func:`dfh_reviewer_isolation_issues()`
 def _iter_normalized_tool_calls(rows):
@@ -341,6 +330,7 @@ def dfh_review_trace_defects(root, prompts, rows, *, role: str='AA', storage_roo
 	return (dfh_collect_prompt_bias_issues(prompts, review_kind=review_kind), dfh_reviewer_isolation_issues(root, rows, extra_allowed_roots=extra_roots))
 # @used-by :func:`dfh_review_trace_defects()`
 # @used-by :meth:`Df.Harness.Platform.TraceAnalyzer.TraceAnalyzer.run()`
+# @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_02_reviewer_call_filter_envelopes_anti_spoof_and_multi_call_rows()`
 # @used-by :meth:`test_finalized_project_contract.FinalizedProjectContractTests.test_rename_project_preserves_all_seven_stages_config_journal_handoff_and_review_lineage()`
 # @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue47_partial_candidate_read_blocked()`
 # @used-by :meth:`test_project_rename.ProjectRenameTests.test_rename_preserves_launcher_handoff_reg_hash_and_review_lineage()`

@@ -227,13 +227,13 @@ class CommandParser:
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :func:`Df.Harness.lib.trace_inspection.dfh_classify_shell_tracking()`
-	# @used-by :func:`Df.Harness.lib.trace_review._is_file_writing_isolation_cmd()`
 	# @used-by :meth:`CommandParser.classify_harness_tool()`
 	# @used-by :meth:`CommandParser.is_clean_harness_recovery()`
 	# @used-by :meth:`CommandParser.is_df_issue_command()`
 	# @used-by :meth:`CommandParser.is_sanctioned_runner()`
 	# @used-by :meth:`CommandParser.parse_first()`
 	# @used-by :meth:`CommandParser.unwrap_watchdog()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewerCallFilter.ReviewerCallFilter.is_unsafe_reviewer_command()`
 	# @used-by :meth:`Df.Harness.Gate.BatchSynthesisGate.BatchSynthesisGate.__runs_build_analyses()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__worktree_full_suite_deny()`

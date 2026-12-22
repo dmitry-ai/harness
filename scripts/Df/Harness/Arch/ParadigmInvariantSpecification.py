@@ -46,6 +46,9 @@ class ParadigmInvariantSpecification:
 	__LIST_ITEM_RE = re.compile(r'^ {0,2}(?:[-*+]|\d+[.)])\s+(.+)$')
 	__MATRIX_HEAD_RE = re.compile(r'(?i)^(?:architectural\s+)?paradigm\s+matrix\b|^alternative\s+paradigms\b|^\u043c\u0430\u0442\u0440\u0438\u0446\u0430\s+(?:\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u043d\u044b\u0445\s+)?\u043f\u0430\u0440\u0430\u0434\u0438\u0433\u043c|^\u0430\u043b\u044c\u0442\u0435\u0440\u043d\u0430\u0442\u0438\u0432\u043d\u044b\u0435\s+\u043f\u0430\u0440\u0430\u0434\u0438\u0433\u043c\u044b')
 	__NA_MARKER_RE = re.compile(r'(?i)\b(?:not_applicable|not\s+applicable|n/a|\u043d\u0435\u043f\u0440\u0438\u043c\u0435\u043d\u0438\u043c\u043e)\b')
+	# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
+	__SELECTED_RE = re.compile(r'(?i)^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)?(?:(?:selected|\u0432\u044b\u0431\u0440\u0430\u043d\w*)(?:\*\*|__)?\s*[:\u2014\u2013(-]|[^:\n]{1,80}\((?!not\s+)(?:selected|\u0432\u044b\u0431\u0440\u0430\u043d\w*)\))')
+	__STRAWMAN_RE = re.compile(r'(?i)\b(?:docs?-only|documentation[- ]only|prompt[- ]only|do[- ]nothing|no[- ]enforcement|manual[- ]discipline|rely\s+on\s+memory|already[- ]refuted|sparring[- ]card)\b|\u0442\u043e\u043b\u044c\u043a\u043e\s+\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442|\u043d\u0438\u0447\u0435\u0433\u043e\s+\u043d\u0435\s+\u0434\u0435\u043b\u0430\u0442\u044c|\u043d\u0430\u0434\u0435\u044f\u0442\u044c\u0441\u044f\s+\u043d\u0430\s+\u043f\u0430\u043c\u044f\u0442\u044c')
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	__SUB_HEAD_RE = re.compile(r'^#{2,6}\s+(.+?)\s*$')
 	# @used-by :meth:`ParadigmInvariantSpecification.__validate_matrix()`
@@ -188,6 +191,16 @@ class ParadigmInvariantSpecification:
 				if cls.MIN_RATIONALE_CHARS > len(rat):
 					errs.append(f'SHALLOW_SYSTEM_INVARIANT: {inv} rationale must be >= {cls.MIN_RATIONALE_CHARS} characters (got {len(rat)})')
 		return (errs, parsed)
+	# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
+	# @used-by :meth:`ParadigmInvariantSpecification.__validate_matrix()`
+	@classmethod
+	def __strawman_error(cls, item: str) -> str | None:
+		r: str | None = None
+		if not cls.__SELECTED_RE.search(item):
+			m = cls.__STRAWMAN_RE.search(item)
+			if None is not m:
+				r = f'STRAWMAN_ALTERNATIVE: ## Paradigm Matrix alternative uses non-viable decoy token ({m.group(0)!r}); replace with a genuine orthogonal engineering paradigm'
+		return r
 	# @used-by :meth:`ParadigmInvariantSpecification.evaluate()`
 	@classmethod
 	def __validate_matrix(cls, section: str) -> tuple[list[str], list[str], int]:
@@ -200,6 +213,9 @@ class ParadigmInvariantSpecification:
 				errs.append(unk)
 			elif None is not cid and cid not in classes:
 				classes.append(cid)
+			straw = cls.__strawman_error(item)
+			if None is not straw:
+				errs.append(straw)
 		if cls.MIN_ALTERNATIVES > len(alts):
 			errs.append(f'MISSING_PARADIGM_MATRIX: ## Paradigm Matrix requires >= {cls.MIN_ALTERNATIVES} alternatives (found {len(alts)})')
 		elif cls.MIN_BOUNDARY_CLASSES > len(classes):
@@ -210,6 +226,7 @@ class ParadigmInvariantSpecification:
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__evaluate_paradigm_invariants()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
 	# @used-by :meth:`Df.Harness.Grounding.EpistemicRegimeSpecification.EpistemicRegimeSpecification.__validate_dominant_paradigm()`
+	# @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_03_paradigm_matrix_tier0_strawman_rejection_and_remediation_stagnation()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_01_paradigm_matrix_taxonomic_orthogonality_invariants_and_scoped_activation()`
 	@classmethod

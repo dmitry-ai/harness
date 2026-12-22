@@ -22,6 +22,7 @@ def capture_file_sha(path: Path) -> str | None:
 	return RenameLineage.capture_file_sha(path)
 # 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
 # @used-by :func:`Df.Harness.lib.trace_review._check_isolation_call()`
+# @used-by :meth:`Df.Harness.Gate.ReviewerIsolationPreToolGate.ReviewerIsolationPreToolGate.__check_sibling_reads()`
 # @used-by :mod:`agent_tools.project_rename_state`
 def find_sibling_project_path(raw_val: str, project_root: Path, daily_root: Path, *, extra_allowed_roots: tuple[Path, ...]=()) -> Path | None:
 	return RenameLineage.find_sibling_project_path(raw_val, project_root, daily_root, extra_allowed_roots=extra_allowed_roots)
