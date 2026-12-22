@@ -39,6 +39,7 @@ class ArtifactBackfillReconciler:
 	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_07_backend_override_all_plan_scan_codex_opencode_and_masked_metadata_fallback()`
 	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_08_codex_end_step_and_backend_guard_and_opencode_empty_db_no_disk_fallback()`
 	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_09_codex_task_started_positive_recovery_with_blank_line_and_backend_precedence()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_remain_clean()`
 	def __init__(self, project_root: str | Path, *, step: int | None=None, conversation: str | None=None, all_steps: bool=False, dry_run: bool=False, platform: str | None=None, backend: Any=None, journal_directory: Any=None) -> None:
 		self.__root, self.__step, self.__all_steps, self.__dry_run = (dfh_canonicalize_root_dir(project_root, dfh_load_registry()), step, bool(all_steps), bool(dry_run))
 		self.__conversation = str(conversation).strip() if conversation else None
@@ -56,12 +57,15 @@ class ArtifactBackfillReconciler:
 			canon_res = dfh_step_file(dfh_journal_pair_dirs(jdir)[1], g_steps[0], directory=jdir) if g_steps else ctx['res_file']
 			self.__update_turn_state(state_file, state, canon_res, full_text, group_file, new_adm)
 		return (new_adm, old_adm_file)
+	# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
 	# @used-by :meth:`ArtifactBackfillReconciler.__finalize_built_step()`
 	def __audit_composite(self, composite_text: str, ctx: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
+		from Df.Harness.Grounding.MarkdownTablePermissionSpecification import MarkdownTablePermissionSpecification
 		from agent_tools.arch.evaluator import evaluate_response_architecture
 		h_chk = HeadingNumberingEvaluator(composite_text).evaluate()
 		reqs = list((ctx['state'] or {}).get('requests') or ())
-		errs = [*PlanDeliverableSpecification.markdown_slop_issues(composite_text), *(list(h_chk.get('violations') or ()) if not h_chk.get('verified', True) else ()), *dfh_response_link_issues(self.__root, composite_text, response_path=ctx['res_file']), *EphemeralArtifactLinkSpecification.violations(composite_text), *ScatterBannerAuditor(composite_text).audit(), *ResponseAuditor(self.__root, composite_text, reqs, turn_state=ctx['state'], skip_df_analysis=True).validate()]
+		allow_tables = MarkdownTablePermissionSpecification.requests_allow_markdown_tables(reqs)
+		errs = [*PlanDeliverableSpecification.markdown_slop_issues(composite_text, allow_markdown_tables=allow_tables), *(list(h_chk.get('violations') or ()) if not h_chk.get('verified', True) else ()), *dfh_response_link_issues(self.__root, composite_text, response_path=ctx['res_file']), *EphemeralArtifactLinkSpecification.violations(composite_text), *ScatterBannerAuditor(composite_text).audit(), *ResponseAuditor(self.__root, composite_text, reqs, turn_state=ctx['state'], skip_df_analysis=True).validate()]
 		return (list(dict.fromkeys(errs)), evaluate_response_architecture(self.__root, None, composite_text, blocked_report=False, conversation_id=ctx['conversation_id'], turn_state=ctx['state']))
 	# @used-by :meth:`ArtifactBackfillReconciler.__finalize_built_step()`
 	@staticmethod

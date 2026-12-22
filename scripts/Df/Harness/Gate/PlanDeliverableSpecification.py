@@ -116,6 +116,7 @@ class PlanDeliverableSpecification:
 				r = (raw, [])
 		return r
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_remain_clean()`
 	@classmethod
 	def check_runner(cls, runner: Any) -> None:
 		if not getattr(runner, 'blocked_report', False):
@@ -125,9 +126,13 @@ class PlanDeliverableSpecification:
 			if not chk['verified']:
 				runner._fail_gate('plan_deliverable', '; '.join(chk['violations']))
 			if embedded:
+				# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
+				from Df.Harness.Grounding.MarkdownTablePermissionSpecification import MarkdownTablePermissionSpecification
+				reqs = runner.turn.get('requests') if isinstance(getattr(runner, 'turn', None), dict) else ()
+				allow_tables = MarkdownTablePermissionSpecification.requests_allow_markdown_tables(reqs)
 				spans = cls.__block_line_spans(runner.response)
-				raw_errs = set(cls.markdown_slop_issues(getattr(runner, 'raw_chat_response', '')))
-				art_errs = [e for e in cls.markdown_slop_issues(runner.response) for has_ln, loc in (cls.__locate_line_artifact(e, spans),) if None is not loc or ((not has_ln) and e not in raw_errs)]
+				raw_errs = set(cls.markdown_slop_issues(getattr(runner, 'raw_chat_response', ''), allow_markdown_tables=allow_tables))
+				art_errs = [e for e in cls.markdown_slop_issues(runner.response, allow_markdown_tables=allow_tables) for has_ln, loc in (cls.__locate_line_artifact(e, spans),) if None is not loc or ((not has_ln) and e not in raw_errs)]
 				if art_errs:
 					runner._fail_gate('doc4', '; '.join(cls.annotate_artifact_violations(runner.response, art_errs, embedded, raw_chat_violations=raw_errs)))
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_check_answer()`
@@ -155,20 +160,22 @@ class PlanDeliverableSpecification:
 		if cls.__is_plan_turn(turn) and (not present) and (not has_inline_art) and (not cls.__has_structured_inline_plan(raw)):
 			violations.append('PLAN-DELIVERABLE: /plan turn has neither an embedded user-facing plan artifact nor a structured inline plan')
 		return {'verified': not violations, 'violations': violations}
+	# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
 	# @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 	# @used-by :meth:`PlanDeliverableSpecification.check_runner()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_11_diagnostic_attribution_chat_body_non_misattribution_multi_detail_and_ephemeral_bypasses()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_remain_clean()`
 	@classmethod
-	def markdown_slop_issues(cls, content: str) -> list[str]:
+	def markdown_slop_issues(cls, content: str, *, allow_markdown_tables: bool=False) -> list[str]:
 		from Df.Harness.lib.hook_markdown_ops import dfh_markdown_slop_issues
 		raw = content or ''
 		if ARTIFACT_BEGIN_PREFIX not in raw and ARTIFACT_END_MARKER not in raw:
-			r = dfh_markdown_slop_issues(raw)
+			r = dfh_markdown_slop_issues(raw, allow_markdown_tables=allow_markdown_tables)
 		else:
 			out: list[str] = []
 			for _, line, fenced in dfh_mask_fenced_lines(raw):
 				st = line.strip()
 				out.append('' if (not fenced) and (ARTIFACT_END_MARKER == st or cls.__is_valid_begin_line(st)) else line)
-			r = dfh_markdown_slop_issues('\n'.join(out))
+			r = dfh_markdown_slop_issues('\n'.join(out), allow_markdown_tables=allow_markdown_tables)
 		return r

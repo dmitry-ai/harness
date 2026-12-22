@@ -304,11 +304,15 @@ class DfAnalysisValidator:
 				if req_key not in obj:
 					errs.append(f'DOC-5 / df-analysis: Metadata is missing required "{req_key}" key')
 		return errs
+	# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
 	# @used-by :func:`agent_tools.statements.analysis_gate_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_df_analysis_validator_general_and_section_lists()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_02_doc4_scanners_and_grounding_validators_respect_scope1_permission_and_stay_fail_closed()`
 	@classmethod
 	def analysis_gate_issues(cls, response: str, *, requests: list | tuple=(), turn_context: dict | None=None) -> list[str]:
-		return [*dfh_markdown_table_issues(response), *cls(response, requests=requests, mode='auto', turn_context=turn_context).validate()]
+		from Df.Harness.Grounding.MarkdownTablePermissionSpecification import MarkdownTablePermissionSpecification
+		tbl_errs = [] if MarkdownTablePermissionSpecification.requests_allow_markdown_tables(requests) else dfh_markdown_table_issues(response)
+		return [*tbl_errs, *cls(response, requests=requests, mode='auto', turn_context=turn_context).validate()]
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 	# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720

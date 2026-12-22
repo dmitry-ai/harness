@@ -258,6 +258,7 @@ def dfh_markdown_table_issues(text: str) -> list[str]:
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__requests_invoke_df_analysis()`
 # @used-by :meth:`Df.Harness.Grounding.EpistemicRegimeSpecification.EpistemicRegimeSpecification.__requests_ask_options()`
 # @used-by :meth:`Df.Harness.Grounding.HeadingTreeParser.HeadingTreeParser.parse()`
+# @used-by :meth:`Df.Harness.Grounding.MarkdownTablePermissionSpecification.MarkdownTablePermissionSpecification.__evaluate_text()`
 # @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__strip_fenced()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnArtifactAdapter.TurnArtifactAdapter.__mask_code_preserving_offsets()`
 def dfh_mask_fenced_lines(text: str) -> list[tuple[int, str, bool]]:

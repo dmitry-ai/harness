@@ -132,12 +132,16 @@ class CliCommandAuditor:
 		out = parse_command_outcome(text)
 		return (0 == out.get('exit_code') or ('pass' == out.get('status') and None is out.get('exit_code'))) and (not top_level_json_has_failure(text))
 	# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
+	# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
 	# @used-by :func:`agent_tools.cli_command_grounding.response_turn_gate_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_02_doc4_scanners_and_grounding_validators_respect_scope1_permission_and_stay_fail_closed()`
 	@classmethod
 	def response_turn_gate_issues(cls, root: Path, response: str, *, requests: list | tuple=(), turn: dict[str, Any] | None=None, native: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, skip_df_analysis: bool=False) -> list[str]:
 		from Df.Harness.Grounding.DfAnalysisValidator import DfAnalysisValidator
+		from Df.Harness.Grounding.MarkdownTablePermissionSpecification import MarkdownTablePermissionSpecification
 		from Df.Harness.lib.grounding_md import dfh_markdown_table_issues
 		turn_ctx = {'root': root, 'turn': turn, 'turn_state': turn_state, 'native': native}
 		df_errs = [] if skip_df_analysis else DfAnalysisValidator(response, requests=requests, mode='auto', turn_context=turn_ctx).validate()
-		return [*dfh_markdown_table_issues(response), *df_errs, *cls(response, turn=turn, native=native).audit()]
+		tbl_errs = [] if MarkdownTablePermissionSpecification.requests_allow_markdown_tables(requests) else dfh_markdown_table_issues(response)
+		return [*tbl_errs, *df_errs, *cls(response, turn=turn, native=native).audit()]
