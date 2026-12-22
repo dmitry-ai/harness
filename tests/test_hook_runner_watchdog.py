@@ -92,9 +92,10 @@ class HookRunnerWatchdogTests(unittest.TestCase):
 			t0 = time.perf_counter()
 			proc = subprocess.run([sys.executable, str(runner), 'check_markdown_slop.py'], input=payload, text=True, encoding='utf-8', capture_output=True, timeout=20, check=False)
 			elapsed = time.perf_counter() - t0
-			self.assertEqual(1, proc.returncode, proc.stderr)
+			# 2026-12-22 "Implement event-typed fail-closed watchdog timeout policy in hook runner": https://github.com/dmitry-ai/harness/issues/837
+			self.assertEqual(0, proc.returncode, proc.stderr)
 			self.assertLess(elapsed, 13.0, f'Watchdog timeout took {elapsed:.2f}s (expected < 13.0s)')
-			self.assertEqual('', proc.stdout.strip())
+			self.assertEqual('deny', json.loads(proc.stdout)['decision'])
 			self.assertIn('TimeoutError', proc.stderr)
 			fb_log = (store / 'fallback.log').read_text(encoding='utf-8')
 			self.assertIn('TimeoutError', fb_log)
@@ -116,9 +117,10 @@ class HookRunnerWatchdogTests(unittest.TestCase):
 			proc = subprocess.run([sys.executable, str(runner), 'check_markdown_slop.py'], input='{}', text=True, encoding='utf-8', capture_output=True, env=env, timeout=10, check=False)
 			elapsed = time.perf_counter() - t0
 			# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
-			self.assertEqual(1, proc.returncode, proc.stderr)
+			# 2026-12-22 "Implement event-typed fail-closed watchdog timeout policy in hook runner": https://github.com/dmitry-ai/harness/issues/837
+			self.assertEqual(0, proc.returncode, proc.stderr)
 			self.assertLess(elapsed, 4.0)
-			self.assertEqual('', proc.stdout.strip())
+			self.assertEqual('deny', json.loads(proc.stdout)['decision'])
 			self.assertTrue(pid_file.is_file())
 			hung_pid = int(pid_file.read_text(encoding='utf-8').strip())
 			time.sleep(0.1)

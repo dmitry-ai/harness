@@ -422,8 +422,9 @@ class HookTraceCacheAndWatchdogTests(unittest.TestCase):
 			env = {**os.environ, 'HARNESS_HOOK_WATCHDOG_SECONDS': '0.5'}
 			hproc = subprocess.run([sys.executable, str(runner), 'check_markdown_slop.py'], input='{}', text=True, encoding='utf-8', capture_output=True, env=env, timeout=10, check=False)
 			# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
-			self.assertEqual(1, hproc.returncode, hproc.stderr)
-			self.assertEqual('', hproc.stdout.strip())
+			# 2026-12-22 "Implement event-typed fail-closed watchdog timeout policy in hook runner": https://github.com/dmitry-ai/harness/issues/837
+			self.assertEqual(0, hproc.returncode, hproc.stderr)
+			self.assertEqual('deny', json.loads(hproc.stdout)['decision'])
 			hung_pid = int(hung_file.read_text(encoding='utf-8').strip())
 			time.sleep(0.1)
 			self.assertFalse(_is_pid_alive(hung_pid))

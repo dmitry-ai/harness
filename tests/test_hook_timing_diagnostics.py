@@ -50,7 +50,8 @@ class HookTimingDiagnosticsTests(unittest.TestCase):
 	def test_01_repository_diagnostic_constants_and_conditional_enrichment(self) -> None:
 		from Df.Harness.Perf.HookTimingLogRepository import HookTimingLogRepository
 		self.assertEqual(('cwd', 'detail'), HookTimingLogRepository.OPTIONAL_DIAGNOSTIC_FIELDS)
-		self.assertEqual(('terminate', 'error', 'timeout_fallback'), HookTimingLogRepository.DIAGNOSTIC_DECISIONS)
+		# 2026-12-22 "Implement event-typed fail-closed watchdog timeout policy in hook runner": https://github.com/dmitry-ai/harness/issues/837
+		self.assertEqual(('terminate', 'error', 'timeout_fallback', 'timeout_deny', 'timeout_recovery_allow'), HookTimingLogRepository.DIAGNOSTIC_DECISIONS)
 		self.assertEqual(400, HookTimingLogRepository.MAX_DIAGNOSTIC_CHARS)
 		with tempfile.TemporaryDirectory() as td:
 			store = Path(td).resolve()
@@ -112,7 +113,9 @@ class HookTimingDiagnosticsTests(unittest.TestCase):
 			cid = '11111111-2222-4333-8444-555555555553'
 			proc = _run_hook(runner, store, 'check_pre_invocation.py', {'conversationId': cid, 'workspacePaths': ['C:/work/timeout_proj']}, extra_env={'HARNESS_HOOK_WATCHDOG_SECONDS': '0.15'})
 			# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
-			self.assertEqual(1, proc.returncode)
+			# 2026-12-22 "Implement event-typed fail-closed watchdog timeout policy in hook runner": https://github.com/dmitry-ai/harness/issues/837
+			self.assertEqual(0, proc.returncode, proc.stderr)
+			self.assertEqual({}, json.loads(proc.stdout))
 			rows = HookTimingLogRepository(store).query(conversation_id=cid)
 			self.assertEqual(1, len(rows))
 			self.assertEqual('timeout_fallback', rows[0]['decision'])

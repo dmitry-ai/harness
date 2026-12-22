@@ -28,14 +28,88 @@ RUNNER_COMMON = (
 	'\treturn _WATCHDOG_DEFAULTS.get(script_name, 8.5)\n'
 	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
 	# 2026-12-08 "Add conditional diagnostic fields to HookTimingLogRepository and hook runner telemetry": https://github.com/dmitry-ai/harness/issues/597
+	# 2026-12-22 "Implement event-typed fail-closed watchdog timeout policy in hook runner": https://github.com/dmitry-ai/harness/issues/837
+	"_WATCHDOG_READONLY_TOOLS = frozenset({'find_by_name', 'grep_search', 'list_dir', 'read_file', 'view_file'})\n"
+	"_WATCHDOG_RECOVERY_SUBCMDS = frozenset({'answer-check', 'answer-prepare', 'install-global', 'journal-sync', 'recover-checkpoint', 'recover-turn-violation', 'runtime-promote', 'runtime-status', 'turn-begin'})\n"
+	"_WATCHDOG_SHELL_META = (';', '|', '&', '>', '<', '`', '\\n', '\\r', '\\x00', '$(', '${', '@(', '\\\\\"', \"\\\\'\")\n"
+	"_WATCHDOG_PY_FLAGS = frozenset({'-B', '-E', '-I', '-S', '-s', '-u'})\n"
+	"_WATCHDOG_PY_EXES = frozenset({'py', 'py.exe', 'python', 'python.exe', 'python3', 'python3.exe'})\n"
+	"_WATCHDOG_DENY_REASON = 'REJECTED (HOOK-WATCHDOG-TIMEOUT): PreToolUse exceeded watchdog budget; mutating call denied fail-closed.'\n"
+	'def _has_unquoted_parens(cmd: str) -> bool:\n'
+	'\tquote, r = ("", False)\n'
+	'\tfor ch in cmd:\n'
+	'\t\tif quote:\n'
+	'\t\t\tif ch == quote:\n'
+	'\t\t\t\tquote = ""\n'
+	'\t\telif ch in ("\'", \'"\'):\n'
+	'\t\t\tquote = ch\n'
+	"\t\telif ch in ('(', ')'):\n"
+	'\t\t\tr = True\n'
+	'\t\t\tbreak\n'
+	'\treturn r or bool(quote)\n'
+	'def _is_recovery_write_path(raw_path: str) -> bool:\n'
+	'\tr = False\n'
+	"\tif isinstance(raw_path, str) and raw_path.strip() and '\\x00' not in raw_path:\n"
+	"\t\tnorm = raw_path.strip().replace('\\\\', '/')\n"
+	"\t\tif not norm.endswith('/'):\n"
+	"\t\t\tparts = [p for p in norm.split('/') if p]\n"
+	"\t\t\tif '..' not in parts and '.' not in parts:\n"
+	"\t\t\t\tif 4 <= len(parts) and ('\\ua616', 'data', 'scratch') == tuple(parts[-4:-1]) and 3 < len(parts[-1]) and parts[-1].lower().endswith('.md'):\n"
+	'\t\t\t\t\tr = True\n'
+	"\t\t\t\telif 3 <= len(parts) and ('\\ua616', 'data', 'continuation.md') == tuple(parts[-3:]):\n"
+	'\t\t\t\t\tr = True\n'
+	'\treturn r\n'
+	'def _is_recovery_command(cmd: str) -> bool:\n'
+	'\tr = False\n'
+	'\tif isinstance(cmd, str) and cmd.strip() and (not any((m in cmd for m in _WATCHDOG_SHELL_META))) and (not _has_unquoted_parens(cmd)):\n'
+	'\t\timport shlex\n'
+	'\t\ttry:\n'
+	'\t\t\ttoks = [t[1:-1] if 2 <= len(t) and t[0] == t[-1] and t[0] in ("\'", \'"\') else t for t in shlex.split(cmd, posix=False)]\n'
+	'\t\texcept ValueError:\n'
+	'\t\t\ttoks = []\n'
+	"\t\tif 3 <= len(toks) and toks[0].replace('\\\\', '/').rsplit('/', 1)[-1].lower() in _WATCHDOG_PY_EXES:\n"
+	'\t\t\ti = 1\n'
+	"\t\t\twhile i < len(toks) and toks[i].startswith('-'):\n"
+	"\t\t\t\tif '-X' == toks[i] and i + 1 < len(toks):\n"
+	'\t\t\t\t\ti += 2\n'
+	'\t\t\t\telif toks[i] in _WATCHDOG_PY_FLAGS:\n'
+	'\t\t\t\t\ti += 1\n'
+	'\t\t\t\telse:\n'
+	'\t\t\t\t\ti = len(toks)\n'
+	'\t\t\t\t\tbreak\n'
+	"\t\t\tif i + 1 < len(toks) and 'harness.py' == toks[i].replace('\\\\', '/').rsplit('/', 1)[-1].lower() and toks[i + 1] in _WATCHDOG_RECOVERY_SUBCMDS:\n"
+	'\t\t\t\tr = True\n'
+	'\treturn r\n'
+	'def _watchdog_timeout_response(script_name: str, raw_stdin: str) -> tuple[str, int, str]:\n'
+	"\tif 'check_pre_invocation.py' == script_name:\n"
+	"\t\treturn ('{}', 0, 'timeout_fallback')\n"
+	"\tif 'check_stop_gate.py' == script_name:\n"
+	"\t\treturn ('', 1, 'timeout_fallback')\n"
+	'\ttry:\n'
+	'\t\tdata = json.loads(raw_stdin) if raw_stdin.strip() else None\n'
+	'\texcept ValueError:\n'
+	'\t\tdata = None\n'
+	"\ttc = data.get('toolCall') if isinstance(data, dict) and isinstance(data.get('toolCall'), dict) else None\n"
+	"\ttname = str(tc.get('name') or '').strip() if None is not tc else ''\n"
+	"\ttargs = tc.get('args') if None is not tc and isinstance(tc.get('args'), dict) else {}\n"
+	'\tif tname in _WATCHDOG_READONLY_TOOLS:\n'
+	"\t\treturn (json.dumps({'decision': 'allow'}), 0, 'timeout_fallback')\n"
+	"\tif tname in ('write_file', 'edit_file') and _is_recovery_write_path(str(targs.get('Path') or targs.get('TargetFile') or targs.get('AbsolutePath') or targs.get('path') or '')):\n"
+	"\t\treturn (json.dumps({'decision': 'allow'}), 0, 'timeout_recovery_allow')\n"
+	"\tif 'run_command' == tname and _is_recovery_command(str(targs.get('CommandLine') or targs.get('command') or '')):\n"
+	"\t\treturn (json.dumps({'decision': 'allow'}), 0, 'timeout_recovery_allow')\n"
+	"\treturn (json.dumps({'decision': 'deny', 'reason': _WATCHDOG_DENY_REASON}), 0, 'timeout_deny')\n"
 	'def _timeout_fallback_exit(store: Path, script_name: str, cur_sha: str, prev_sha: str, extra_argv: list[str], raw_stdin: str, timeout_s: float, orig_out, orig_err, *, t0: float | None=None) -> None:\n'
 	"\ttimeout_msg = f'Hook watchdog timeout after {timeout_s:g}s'\n"
+	'\tout_s, exit_rc, dec_ov = _watchdog_timeout_response(script_name, raw_stdin)\n'
 	'\t_log_fallback(store, script_name, cur_sha, prev_sha, TimeoutError(timeout_msg), err_stream=orig_err)\n'
 	"\tif '_append_hook_timing' in globals() and None is not t0:\n"
-	"\t\t_append_hook_timing(store, script_name, raw_stdin, '', 1, (time.perf_counter() - t0) * 1000.0, cur_sha, decision_override='timeout_fallback', detail_override=timeout_msg)\n"
+	'\t\t_append_hook_timing(store, script_name, raw_stdin, out_s, exit_rc, (time.perf_counter() - t0) * 1000.0, cur_sha, decision_override=dec_ov, detail_override=timeout_msg)\n'
+	'\tif out_s:\n'
+	'\t\torig_out.write(out_s)\n'
 	'\torig_out.flush()\n'
 	'\torig_err.flush()\n'
-	'\tos._exit(1)\n'
+	'\tos._exit(exit_rc)\n'
 	'def _exec_release_watchdog(store: Path, cur_sha: str, prev_sha: str, script_name: str, extra_argv: list[str], raw_stdin: str, timeout_s: float, *, t0: float | None=None) -> tuple[str, int]:\n'
 	'\torig_out, orig_err = (sys.stdout, sys.stderr)\n'
 	'\tdone = threading.Event()\n'

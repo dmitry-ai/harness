@@ -13,7 +13,8 @@ import time
 class HookTimingLogRepository:
 	BACKUP_FILENAME = 'hook-timings.jsonl.1'
 	# 2026-12-08 "Add conditional diagnostic fields to HookTimingLogRepository and hook runner telemetry": https://github.com/dmitry-ai/harness/issues/597
-	DIAGNOSTIC_DECISIONS = ('terminate', 'error', 'timeout_fallback')
+	# 2026-12-22 "Implement event-typed fail-closed watchdog timeout policy in hook runner": https://github.com/dmitry-ai/harness/issues/837
+	DIAGNOSTIC_DECISIONS = ('terminate', 'error', 'timeout_fallback', 'timeout_deny', 'timeout_recovery_allow')
 	LOG_FILENAME = 'hook-timings.jsonl'
 	MAX_BYTES = 2_097_152
 	MAX_DIAGNOSTIC_CHARS = 400
@@ -27,6 +28,9 @@ class HookTimingLogRepository:
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_02_launcher_runner_logs_hook_timings_fail_open_rotates_and_handles_concurrency()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_04_timesheet_builder_joins_sqlite_milliseconds_and_hook_timings_including_post_reply_stop()`
+	# @used-by :meth:`test_watchdog_event_typed_fail_closed.WatchdogEventTypedFailClosedTests.test_01_pretool_mutating_dispatch_and_malformed_json_fail_closed()`
+	# @used-by :meth:`test_watchdog_event_typed_fail_closed.WatchdogEventTypedFailClosedTests.test_02_pretool_readonly_and_recovery_allowlist_pass_while_chaining_denied()`
+	# @used-by :meth:`test_watchdog_event_typed_fail_closed.WatchdogEventTypedFailClosedTests.test_03_pre_invocation_emits_empty_json_and_stop_never_emits_deny()`
 	def __init__(self, store_dir: str | Path | None=None, *, max_bytes: int=MAX_BYTES) -> None:
 		self.__store_dir = HookTimingLogRepository.__resolve_store(store_dir)
 		self.__max_bytes = max(1, int(max_bytes))
@@ -162,6 +166,9 @@ class HookTimingLogRepository:
 	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_03_watchdog_timeout_fallback_preserves_detail_override_over_lkg_reason()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_02_launcher_runner_logs_hook_timings_fail_open_rotates_and_handles_concurrency()`
+	# @used-by :meth:`test_watchdog_event_typed_fail_closed.WatchdogEventTypedFailClosedTests.test_01_pretool_mutating_dispatch_and_malformed_json_fail_closed()`
+	# @used-by :meth:`test_watchdog_event_typed_fail_closed.WatchdogEventTypedFailClosedTests.test_02_pretool_readonly_and_recovery_allowlist_pass_while_chaining_denied()`
+	# @used-by :meth:`test_watchdog_event_typed_fail_closed.WatchdogEventTypedFailClosedTests.test_03_pre_invocation_emits_empty_json_and_stop_never_emits_deny()`
 	def query(self, *, conversation_id: str | None=None, start_ts: float | None=None, end_ts: float | None=None) -> list[dict[str, Any]]:
 		norm_cid = str(conversation_id).strip().lower() if conversation_id else None
 		rows = HookTimingLogRepository.__read_file(self.backup_path()) + HookTimingLogRepository.__read_file(self.log_path())

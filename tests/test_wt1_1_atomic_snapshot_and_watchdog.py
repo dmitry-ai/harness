@@ -89,7 +89,9 @@ class AtomicSnapshotAndWatchdogTests(unittest.TestCase):
 			(store / 'releases' / sha2 / 'scripts/check_markdown_slop.py').write_text('import time\ntime.sleep(30.0)\n', encoding='utf-8')
 			env = {**os.environ, 'HARNESS_HOOK_WATCHDOG_SECONDS': '0.4'}
 			t_proc = subprocess.run([sys.executable, str(runner), 'check_markdown_slop.py'], input='{}', text=True, encoding='utf-8', capture_output=True, env=env, timeout=10, check=False)
-			self.assertNotEqual(0, t_proc.returncode)
+			# 2026-12-22 "Implement event-typed fail-closed watchdog timeout policy in hook runner": https://github.com/dmitry-ai/harness/issues/837
+			self.assertEqual(0, t_proc.returncode, t_proc.stderr)
+			self.assertEqual('deny', json.loads(t_proc.stdout)['decision'])
 			self.assertFalse(lkg_marker.exists(), 'TimeoutError must not spawn secondary prev_sha subprocess')
 			self.assertIn('TimeoutError', (store / 'fallback.log').read_text(encoding='utf-8'))
 			(store / 'releases' / sha2 / 'scripts/check_markdown_slop.py').write_text('raise RuntimeError("boom")\n', encoding='utf-8')

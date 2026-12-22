@@ -15,6 +15,7 @@ class LauncherRenderer:
 	# @used-by :func:`agent_tools.runtime_launchers.harness_hook_runner_source()`
 	# @used-by :func:`test_hook_timing_diagnostics._stage_store()`
 	# @used-by :func:`test_perf_sqlite_and_hook_telemetry._stage_minimal_hook_store()`
+	# @used-by :func:`test_watchdog_event_typed_fail_closed._stage_hung_runner()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_runtime_and_shadow_subsystem_classes()`
 	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_02_launcher_renderer_and_runner_capture_terminate_and_error_diagnostics()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_02_launcher_runner_logs_hook_timings_fail_open_rotates_and_handles_concurrency()`
@@ -33,6 +34,7 @@ class LauncherRenderer:
 	# @used-by :func:`agent_tools.runtime_launchers.harness_hook_runner_source()`
 	# @used-by :func:`test_hook_timing_diagnostics._stage_store()`
 	# @used-by :func:`test_perf_sqlite_and_hook_telemetry._stage_minimal_hook_store()`
+	# @used-by :func:`test_watchdog_event_typed_fail_closed._stage_hung_runner()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_runtime_and_shadow_subsystem_classes()`
 	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_02_launcher_renderer_and_runner_capture_terminate_and_error_diagnostics()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_02_launcher_runner_logs_hook_timings_fail_open_rotates_and_handles_concurrency()`
