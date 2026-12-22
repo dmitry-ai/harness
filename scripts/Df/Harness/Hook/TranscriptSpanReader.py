@@ -61,6 +61,7 @@ class TranscriptSpanReader:
 			except OSError:
 				r = None
 		return r
+	# @used-by :meth:`Df.Harness.Grounding.MarkdownTablePermissionSpecification.MarkdownTablePermissionSpecification.__extract_user_requests_indexed()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.extract()`
 	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_02_cold_code_call_uses_shared_span_reader_append_journal_and_segment_cache()`

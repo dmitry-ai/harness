@@ -137,6 +137,7 @@ class CliCommandAuditor:
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_02_doc4_scanners_and_grounding_validators_respect_scope1_permission_and_stay_fail_closed()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_conversation_permission_propagates_across_consumers_without_future_or_cross_chat_leak()`
+	# @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_03_all_five_completion_and_grounding_consumers_skip_transcript_on_table_free_text()`
 	@classmethod
 	def response_turn_gate_issues(cls, root: Path, response: str, *, requests: list | tuple=(), turn: dict[str, Any] | None=None, native: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, skip_df_analysis: bool=False) -> list[str]:
 		from Df.Harness.Grounding.DfAnalysisValidator import DfAnalysisValidator
@@ -145,5 +146,7 @@ class CliCommandAuditor:
 		turn_ctx = {'root': root, 'turn': turn, 'turn_state': turn_state, 'native': native}
 		df_errs = [] if skip_df_analysis else DfAnalysisValidator(response, requests=requests, mode='auto', turn_context=turn_ctx).validate()
 		# 2026-12-22 "Preserve SCOPE-1 Markdown table permission across multi-turn follow-ups in the same conversation": https://github.com/dmitry-ai/harness/issues/832
-		tbl_errs = [] if MarkdownTablePermissionSpecification.conversation_allows_markdown_tables(requests, root=root, turn=turn, native=native, turn_state=turn_state) else dfh_markdown_table_issues(response)
+		# 2026-12-23 "Use O(U) indexed TraceEventCache and lazy table-permission checks across DOC-4 consumers": https://github.com/dmitry-ai/harness/issues/839
+		tbl_raw = dfh_markdown_table_issues(response)
+		tbl_errs = [] if (not tbl_raw) or MarkdownTablePermissionSpecification.conversation_allows_markdown_tables(requests, root=root, turn=turn, native=native, turn_state=turn_state) else tbl_raw
 		return [*tbl_errs, *df_errs, *cls(response, turn=turn, native=native).audit()]

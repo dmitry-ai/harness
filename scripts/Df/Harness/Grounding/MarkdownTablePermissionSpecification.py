@@ -57,6 +57,21 @@ class MarkdownTablePermissionSpecification:
 		nt = data.get('native_turn') if isinstance(data.get('native_turn'), Mapping) else {}
 		cand = data.get('native_start_step') if cls.__is_int(data.get('native_start_step')) else (data.get('start_step') if cls.__is_int(data.get('start_step')) else nt.get('start_step'))
 		return cand if cls.__is_int(cand) else None
+	# 2026-12-23 "Use O(U) indexed TraceEventCache and lazy table-permission checks across DOC-4 consumers": https://github.com/dmitry-ai/harness/issues/839
+	# @used-by :meth:`MarkdownTablePermissionSpecification.__load_requests_from_transcript()`
+	@classmethod
+	def __extract_user_requests_indexed(cls, eff: Path, max_step: int | None, *, cwd: str | Path | None=None) -> list[dict[str, str]]:
+		from Df.Harness.Hook.TraceEventCache import TraceEventCache
+		from Df.Harness.Hook.TranscriptSpanReader import TranscriptSpanReader
+		cwd_p = Path(cwd) if cwd else None
+		rows = TraceEventCache(eff, cwd=cwd_p).run()
+		if rows:
+			with TranscriptSpanReader.session():
+				r = [{'text': str(row.get('content') or row.get('text') or '')} for idx, row in enumerate(rows) if 'USER_INPUT' == row.get('type') and (None is max_step or (row['step_index'] if cls.__is_int(row.get('step_index')) else idx) <= max_step)]
+		else:
+			raw_rows = cls.__read_jsonl_rows(eff)
+			r = [{'text': str(row.get('content') or row.get('text') or '')} for idx, row in enumerate(raw_rows) if 'USER_INPUT' == row.get('type') and (None is max_step or (row['step_index'] if cls.__is_int(row.get('step_index')) else idx) <= max_step)]
+		return r
 	# @used-by :meth:`MarkdownTablePermissionSpecification.payload_allows_markdown_tables()`
 	@staticmethod
 	def __find_turns_dir(target_path: str | Path | None, cwd: str) -> Path | None:
@@ -69,8 +84,8 @@ class MarkdownTablePermissionSpecification:
 		is_db_only = bool(cls.__DB_TABLE_RE.search(part)) and (not cls.__MD_HINT_RE.search(part))
 		return (not is_db_only) and (not cls.__QUESTION_RE.search(part)) and bool(cls.__ALLOW_RE.search(part))
 	# @used-by :meth:`MarkdownTablePermissionSpecification.__extract_start_step()`
+	# @used-by :meth:`MarkdownTablePermissionSpecification.__extract_user_requests_indexed()`
 	# @used-by :meth:`MarkdownTablePermissionSpecification.__load_requests_from_opencode()`
-	# @used-by :meth:`MarkdownTablePermissionSpecification.__load_requests_from_transcript()`
 	# @used-by :meth:`MarkdownTablePermissionSpecification.__native_turns_requests()`
 	# @used-by :meth:`MarkdownTablePermissionSpecification.__step_bound()`
 	@staticmethod
@@ -90,17 +105,18 @@ class MarkdownTablePermissionSpecification:
 				rows = []
 			r = [{'text': txt} for seq, raw_d in rows if (None is max_step or (cls.__is_int(seq) and seq <= max_step)) and (txt := cls.__oc_user_text(raw_d))]
 		return r
+	# 2026-12-23 "Use O(U) indexed TraceEventCache and lazy table-permission checks across DOC-4 consumers": https://github.com/dmitry-ai/harness/issues/839
 	# @used-by :meth:`MarkdownTablePermissionSpecification.__native_conv_requests()`
 	# @used-by :meth:`MarkdownTablePermissionSpecification.payload_allows_markdown_tables()`
 	@classmethod
-	def __load_requests_from_transcript(cls, raw_path: Any, max_step: int | None=None) -> list[dict[str, str]]:
+	def __load_requests_from_transcript(cls, raw_path: Any, max_step: int | None=None, *, cwd: str | Path | None=None) -> list[dict[str, str]]:
 		r: list[dict[str, str]] = []
 		tp = Path(str(raw_path)) if isinstance(raw_path, (str, Path)) and str(raw_path).strip() else None
 		if None is not tp:
 			full_cand = tp.parent / 'transcript_full.jsonl'
 			eff = full_cand if 'transcript.jsonl' == tp.name and full_cand.is_file() else tp
-			rows = cls.__read_jsonl_rows(eff)
-			r = [{'text': str(row.get('content') or row.get('text') or '')} for idx, row in enumerate(rows) if 'USER_INPUT' == row.get('type') and (None is max_step or (row['step_index'] if cls.__is_int(row.get('step_index')) else idx) <= max_step)]
+			if eff.is_file():
+				r = cls.__extract_user_requests_indexed(eff, max_step, cwd=cwd)
 		return r
 	# @used-by :meth:`MarkdownTablePermissionSpecification.payload_allows_markdown_tables()`
 	@classmethod
@@ -115,9 +131,9 @@ class MarkdownTablePermissionSpecification:
 		return (key, data)
 	# @used-by :meth:`MarkdownTablePermissionSpecification.conversation_allows_markdown_tables()`
 	@classmethod
-	def __native_conv_requests(cls, n_map: Mapping[str, Any], s_map: Mapping[str, Any], cid: str, max_step: int | None) -> list[Any]:
+	def __native_conv_requests(cls, n_map: Mapping[str, Any], s_map: Mapping[str, Any], cid: str, max_step: int | None, *, cwd: str | Path | None=None) -> list[Any]:
 		sf = str(n_map.get('source_file') or '').strip()
-		tr_reqs = cls.__load_requests_from_transcript(sf, max_step) if sf and Path(sf).name in ('transcript.jsonl', 'transcript_full.jsonl') else []
+		tr_reqs = cls.__load_requests_from_transcript(sf, max_step, cwd=cwd) if sf and Path(sf).name in ('transcript.jsonl', 'transcript_full.jsonl') else []
 		db_cand = cls.__resolve_opencode_db(sf, str(n_map.get('native_backend') or s_map.get('native_backend') or '').strip())
 		oc_reqs = [] if tr_reqs or not db_cand else cls.__load_requests_from_opencode(db_cand, cid, max_step)
 		return tr_reqs or oc_reqs or cls.__native_turns_requests(n_map, max_step)
@@ -170,7 +186,7 @@ class MarkdownTablePermissionSpecification:
 			except (OSError, ValueError):
 				r = None
 		return r
-	# @used-by :meth:`MarkdownTablePermissionSpecification.__load_requests_from_transcript()`
+	# @used-by :meth:`MarkdownTablePermissionSpecification.__extract_user_requests_indexed()`
 	@staticmethod
 	def __read_jsonl_rows(path: Path) -> list[Mapping[str, Any]]:
 		rows: list[Mapping[str, Any]] = []
@@ -226,7 +242,7 @@ class MarkdownTablePermissionSpecification:
 				r = str(data.get('created_at') or '') <= cur_created
 		return r
 	# 2026-12-22 "Preserve SCOPE-1 Markdown table permission across multi-turn follow-ups in the same conversation": https://github.com/dmitry-ai/harness/issues/832
-	# @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
+	# @used-by :func:`Df.Harness.lib.completion_commands._allows_markdown_tables()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.check_runner()`
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.analysis_gate_issues()`
@@ -239,7 +255,7 @@ class MarkdownTablePermissionSpecification:
 		cid = str(n_map.get('conversation_id') or s_map.get('conversation_id') or t_map.get('conversation_id') or '').strip()
 		cur_reqs = list(requests) if requests else list(t_map.get('requests') or s_map.get('requests') or ())
 		max_step = cls.__step_bound(t_map, s_map, cur_reqs)
-		eff_reqs = cls.__native_conv_requests(n_map, s_map, cid, max_step)
+		eff_reqs = cls.__native_conv_requests(n_map, s_map, cid, max_step, cwd=root)
 		if not eff_reqs:
 			tdir = Path(root) / '\ua616' / 'data' / 'turns' if root else None
 			cur_key = str(s_map.get('key') or t_map.get('key') or '').strip()
@@ -247,12 +263,13 @@ class MarkdownTablePermissionSpecification:
 			cur_turn = (cls.__turn_sort_key(cur_meta, f'{cur_key}.json' if cur_key else '~'), cur_reqs)
 			eff_reqs = cls.__collect_turns_dir_requests(tdir, cid, cur_key, max_step, str(cur_meta.get('created_at') or ''), cur_turn)
 		return cls.requests_allow_markdown_tables(eff_reqs)
-	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.run()`
+	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__allow_markdown_tables()`
 	@classmethod
 	def payload_allows_markdown_tables(cls, payload: Mapping[str, Any] | None, target_path: str | Path | None=None) -> bool:
 		p_map = payload if isinstance(payload, Mapping) else {}
 		cid, cwd = (str(p_map.get('conversationId') or p_map.get('sessionId') or '').strip(), str(p_map.get('cwd') or '').strip())
-		reqs: list[Any] = cls.__load_requests_from_transcript(p_map.get('transcriptPath') or p_map.get('transcript_path')) or cls.__load_requests_from_opencode(p_map.get('dbPath') or p_map.get('db_path'), cid)
+		eff_cwd: str | Path | None = cwd or (Path(target_path).parent if target_path else None)
+		reqs: list[Any] = cls.__load_requests_from_transcript(p_map.get('transcriptPath') or p_map.get('transcript_path'), cwd=eff_cwd) or cls.__load_requests_from_opencode(p_map.get('dbPath') or p_map.get('db_path'), cid)
 		if not reqs:
 			turns_dir = cls.__find_turns_dir(target_path, cwd)
 			cur_key, cur_data = cls.__load_target_turn_file(turns_dir, target_path)

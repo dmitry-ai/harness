@@ -118,6 +118,7 @@ class PlanDeliverableSpecification:
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_remain_clean()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_conversation_permission_propagates_across_consumers_without_future_or_cross_chat_leak()`
+	# @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_03_all_five_completion_and_grounding_consumers_skip_transcript_on_table_free_text()`
 	@classmethod
 	def check_runner(cls, runner: Any) -> None:
 		if not getattr(runner, 'blocked_report', False):
@@ -129,11 +130,15 @@ class PlanDeliverableSpecification:
 			if embedded:
 				# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
 				from Df.Harness.Grounding.MarkdownTablePermissionSpecification import MarkdownTablePermissionSpecification
+				# 2026-12-23 "Use O(U) indexed TraceEventCache and lazy table-permission checks across DOC-4 consumers": https://github.com/dmitry-ai/harness/issues/839
+				from Df.Harness.lib.grounding_md import dfh_find_markdown_table_lines
 				reqs = runner.turn.get('requests') if isinstance(getattr(runner, 'turn', None), dict) else ()
 				# 2026-12-22 "Preserve SCOPE-1 Markdown table permission across multi-turn follow-ups in the same conversation": https://github.com/dmitry-ai/harness/issues/832
-				allow_tables = MarkdownTablePermissionSpecification.conversation_allows_markdown_tables(reqs, root=getattr(runner, 'root', None), turn=getattr(runner, 'turn', None), native=getattr(runner, 'native', None), turn_state=getattr(runner, 'value', None))
+				raw_chat = getattr(runner, 'raw_chat_response', '')
+				has_tbl = bool(dfh_find_markdown_table_lines(runner.response) or dfh_find_markdown_table_lines(raw_chat))
+				allow_tables = has_tbl and MarkdownTablePermissionSpecification.conversation_allows_markdown_tables(reqs, root=getattr(runner, 'root', None), turn=getattr(runner, 'turn', None), native=getattr(runner, 'native', None), turn_state=getattr(runner, 'value', None))
 				spans = cls.__block_line_spans(runner.response)
-				raw_errs = set(cls.markdown_slop_issues(getattr(runner, 'raw_chat_response', ''), allow_markdown_tables=allow_tables))
+				raw_errs = set(cls.markdown_slop_issues(raw_chat, allow_markdown_tables=allow_tables))
 				art_errs = [e for e in cls.markdown_slop_issues(runner.response, allow_markdown_tables=allow_tables) for has_ln, loc in (cls.__locate_line_artifact(e, spans),) if None is not loc or ((not has_ln) and e not in raw_errs)]
 				if art_errs:
 					runner._fail_gate('doc4', '; '.join(cls.annotate_artifact_violations(runner.response, art_errs, embedded, raw_chat_violations=raw_errs)))

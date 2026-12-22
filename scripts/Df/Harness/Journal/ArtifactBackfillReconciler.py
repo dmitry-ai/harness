@@ -42,6 +42,7 @@ class ArtifactBackfillReconciler:
 	# @used-by :meth:`test_artifact_backfill_trace_loader.ArtifactBackfillTraceLoaderTests.test_load_ag_rows_delegates_to_dfh_load_disk_index()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_remain_clean()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_conversation_permission_propagates_across_consumers_without_future_or_cross_chat_leak()`
+	# @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_03_all_five_completion_and_grounding_consumers_skip_transcript_on_table_free_text()`
 	def __init__(self, project_root: str | Path, *, step: int | None=None, conversation: str | None=None, all_steps: bool=False, dry_run: bool=False, platform: str | None=None, backend: Any=None, journal_directory: Any=None) -> None:
 		self.__root, self.__step, self.__all_steps, self.__dry_run = (dfh_canonicalize_root_dir(project_root, dfh_load_registry()), step, bool(all_steps), bool(dry_run))
 		self.__conversation = str(conversation).strip() if conversation else None
@@ -69,7 +70,9 @@ class ArtifactBackfillReconciler:
 		reqs = list((state or {}).get('requests') or ())
 		eff_turn = {**({'conversation_id': ctx.get('conversation_id'), 'start_step': ctx.get('start_step'), 'status': 'delivered', 'requests': reqs} if None is state else state), **({'status': 'delivered'} if not (state or {}).get('status') else {}), **({'start_step': ctx['start_step']} if None is not ctx.get('start_step') and None is (state or {}).get('start_step') and None is (state or {}).get('native_start_step') else {})}
 		native_ctx = {'conversation_id': ctx.get('conversation_id'), 'platform': ctx.get('platform'), 'source_file': str(ctx['transcript_path']) if ctx.get('transcript_path') else ''}
-		allow_tables = MarkdownTablePermissionSpecification.conversation_allows_markdown_tables(reqs, root=self.__root, turn=eff_turn, native=native_ctx, turn_state=state)
+		# 2026-12-23 "Use O(U) indexed TraceEventCache and lazy table-permission checks across DOC-4 consumers": https://github.com/dmitry-ai/harness/issues/839
+		from Df.Harness.lib.grounding_md import dfh_find_markdown_table_lines
+		allow_tables = bool(dfh_find_markdown_table_lines(composite_text)) and MarkdownTablePermissionSpecification.conversation_allows_markdown_tables(reqs, root=self.__root, turn=eff_turn, native=native_ctx, turn_state=state)
 		errs = [*PlanDeliverableSpecification.markdown_slop_issues(composite_text, allow_markdown_tables=allow_tables), *(list(h_chk.get('violations') or ()) if not h_chk.get('verified', True) else ()), *dfh_response_link_issues(self.__root, composite_text, response_path=ctx['res_file']), *EphemeralArtifactLinkSpecification.violations(composite_text), *ScatterBannerAuditor(composite_text).audit(), *ResponseAuditor(self.__root, composite_text, reqs, turn=eff_turn, native=native_ctx, turn_state=state, skip_df_analysis=True).validate()]
 		return (list(dict.fromkeys(errs)), evaluate_response_architecture(self.__root, None, composite_text, blocked_report=False, conversation_id=ctx['conversation_id'], turn_state=state))
 	# @used-by :meth:`ArtifactBackfillReconciler.__finalize_built_step()`
