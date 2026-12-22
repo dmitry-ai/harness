@@ -234,6 +234,7 @@ def dfh_clear_in_process_trace_cache() -> None:
 	with MEM_LOCK:
 		MEM_CACHE.clear()
 # @used-by :func:`dfh_read_from_disk()`
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__load_ag_rows()`
 # @used-by :mod:`agent_tools.trace_event_cache`
 def dfh_load_disk_index(idx_path: Path | None) -> dict | None:
 	r: dict | None = None

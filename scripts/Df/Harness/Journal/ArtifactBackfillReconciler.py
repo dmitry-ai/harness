@@ -39,6 +39,7 @@ class ArtifactBackfillReconciler:
 	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_07_backend_override_all_plan_scan_codex_opencode_and_masked_metadata_fallback()`
 	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_08_codex_end_step_and_backend_guard_and_opencode_empty_db_no_disk_fallback()`
 	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_09_codex_task_started_positive_recovery_with_blank_line_and_backend_precedence()`
+	# @used-by :meth:`test_artifact_backfill_trace_loader.ArtifactBackfillTraceLoaderTests.test_load_ag_rows_delegates_to_dfh_load_disk_index()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_remain_clean()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_conversation_permission_propagates_across_consumers_without_future_or_cross_chat_leak()`
 	def __init__(self, project_root: str | Path, *, step: int | None=None, conversation: str | None=None, all_steps: bool=False, dry_run: bool=False, platform: str | None=None, backend: Any=None, journal_directory: Any=None) -> None:
@@ -157,9 +158,11 @@ class ArtifactBackfillReconciler:
 			segs = (_BRAIN_SEG_RE.match(FileUriCodec.decode_file_uri(u.split('#', 1)[0]).replace('\\', '/')) for u in EphemeralArtifactLinkSpecification.extract_ephemeral_uris(raw_chat or ''))
 			r = next((Path(s.group(1)) for s in segs if None is not s and ((not cid) or s.group(2).lower() == cid.lower())), None)
 		return r
+	# 2026-12-22 "Delegate ArtifactBackfillReconciler trace-index loading to dfh_load_disk_index": https://github.com/dmitry-ai/harness/issues/836
 	# @used-by :meth:`ArtifactBackfillReconciler.__reconstruct_artifacts()`
 	def __load_ag_rows(self, cid: str | None, transcript_path: str | None, brain_dir: Path | None) -> list[dict[str, Any]]:
-		data = self.__read_json_dict(dfh_turns_folder(self.__root) / f'{cid}-trace-index.json') if cid else None
+		from Df.Harness.lib.hook_trace_cache import dfh_load_disk_index
+		data = dfh_load_disk_index(dfh_turns_folder(self.__root) / f'{cid}-trace-index.json') if cid else None
 		rows = [item for item in (data or {}).get('rows') or () if isinstance(item, dict)]
 		if not rows:
 			cands = ([Path(transcript_path)] if transcript_path else []) + ([brain_dir / cid / '.system_generated/logs/transcript_full.jsonl'] if None is not brain_dir and cid else [])
@@ -211,7 +214,6 @@ class ArtifactBackfillReconciler:
 	# @used-by :meth:`ArtifactBackfillReconciler.__commit_locked()`
 	# @used-by :meth:`ArtifactBackfillReconciler.__fallback_disk_artifacts()`
 	# @used-by :meth:`ArtifactBackfillReconciler.__find_matching_json()`
-	# @used-by :meth:`ArtifactBackfillReconciler.__load_ag_rows()`
 	@staticmethod
 	def __read_json_dict(path: Path | None) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
