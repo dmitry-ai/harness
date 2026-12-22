@@ -614,6 +614,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_rules_contract`
 	# @used-by :mod:`test_arch_spec_and_triggers`
 	# @used-by :mod:`test_arch_storage_owner_routing`
+	# @used-by :mod:`test_arch_strategist_role_and_envelope`
 	# @used-by :mod:`test_arch_thrash_gate_removed`
 	# @used-by :mod:`test_arch_unified_supersession_and_delta_checklist`
 	# @used-by :mod:`test_arch_verdict_and_abort`

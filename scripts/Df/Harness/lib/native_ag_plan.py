@@ -248,12 +248,14 @@ def dfh_profile_state(state: dict, name: str, path: str | Path) -> dict:
 # @used-by :func:`agent_tools.native_profiles._role_values()`
 # @used-by :func:`dfh_legacy_project_projection_paths()`
 # @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_01_native_role_generates_opencode_codex_code_worker_and_ag_exclude_default_components()`
+# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_01_native_role_and_codex_generate_read_only_arch_strategist_across_three_platforms()`
 # @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests._seed_legacy_profiles()`
 def dfh_role_values(primary: str | Path, *, settings_fn: Any=None) -> list[tuple[str, str, str, dict]]:
 	config = dfh_configuration(primary, settings_fn=settings_fn)['platforms'].get('codex') or {}
 	roles = config.get('roles') or {}
 	# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
-	values = [(role, roles[role]['agent'], PURPOSES[role], roles[role]) for role in ('AA', 'AF', 'ARCH', 'BUILDER') if role in roles]
+	# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
+	values = [(role, roles[role]['agent'], PURPOSES[role], roles[role]) for role in ('AA', 'AF', 'ARCH', 'BUILDER', 'STRATEGIST') if role in roles]
 	if any((not isinstance(name, str) or not re.fullmatch('[A-Za-z0-9_-]+', name) for _, name, _, _ in values)) or len({name for _, name, _, _ in values}) != len(values):
 		raise ValueError('Native role identifiers must be distinct safe filenames')
 	return values
@@ -262,6 +264,7 @@ def dfh_role_values(primary: str | Path, *, settings_fn: Any=None) -> list[tuple
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__build_codex_disabled()`
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__build_codex_enabled()`
 # @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_01_native_role_generates_opencode_codex_code_worker_and_ag_exclude_default_components()`
+# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_01_native_role_and_codex_generate_read_only_arch_strategist_across_three_platforms()`
 def dfh_shared_native_outputs(primary: str | Path | None=None, *, settings_fn: Any=None) -> dict[Path, str]:
 	prim_p = Path(primary if None is not primary else dfh_var_value('HARNESS_CODE')).resolve()
 	out: dict[Path, str] = {}

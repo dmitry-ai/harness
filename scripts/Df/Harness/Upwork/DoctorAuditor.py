@@ -12,6 +12,7 @@ class DoctorAuditor:
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_doctor()`
 	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_rejects_missing_or_writable_arch_auditor_tools()`
 	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_validates_read_only_shell_tools_for_arch_auditor()`
+	# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_02_doctor_auditor_validates_read_only_strategist_on_antigravity_and_opencode()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_global_custom_and_doctor()`
 	# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_03_doctor_auditor_opencode_validates_v2_read_only_permissions()`
 	# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_04_doctor_auditor_opencode_alias_scoped_bypasses_globs_and_unclosed_fm()`
@@ -22,32 +23,39 @@ class DoctorAuditor:
 		self.__check_global_fn = check_global_fn
 	# 2026-12-05 "Declare Antigravity arch-auditor tools frontmatter and validate in DoctorAuditor": https://github.com/dmitry-ai/harness/issues/541
 	# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
+	# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
 	# @used-by :meth:`DoctorAuditor.audit()`
 	@staticmethod
-	def __check_arch_auditor_role(primary: Path, active: str, roles_cfg: dict, plat_cfg: dict | None=None, doc_cfg: dict | None=None) -> dict:
+	def __check_arch_auditor_role(primary: Path, active: str, roles_cfg: dict, plat_cfg: dict | None=None, doc_cfg: dict | None=None, *, role_key: str='ARCH', default_agent: str='arch-auditor') -> dict:
 		from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
-		checkers = {'antigravity': lambda: DoctorAuditor.__check_ag_arch_auditor(primary), 'opencode': lambda: DoctorAuditor.__check_opencode_arch_auditor(primary, roles_cfg)}
+		agent = str((roles_cfg.get(role_key) or {}).get('agent') or default_agent).strip() or default_agent
+		checkers = {'antigravity': lambda: DoctorAuditor.__check_ag_arch_auditor(primary, agent=agent, require_exclude_default='STRATEGIST' == role_key), 'opencode': lambda: DoctorAuditor.__check_opencode_arch_auditor(primary, roles_cfg, role_key=role_key, default_agent=default_agent)}
 		adapter = dfh_platform_adapter_name(active, plat_cfg, config=doc_cfg or None)
-		checker = checkers.get(adapter) if 'ARCH' in roles_cfg else None
+		checker = checkers.get(adapter) if role_key in roles_cfg else None
 		return checker() if None is not checker else {'checked': False, 'issues': [], 'tools': [], 'valid': True}
 	# @used-by :meth:`DoctorAuditor.__check_arch_auditor_role()`
 	@staticmethod
-	def __check_ag_arch_auditor(primary: Path) -> dict:
-		target = primary / 'agents/arch-auditor.md'
+	def __check_ag_arch_auditor(primary: Path, *, agent: str='arch-auditor', require_exclude_default: bool=False) -> dict:
+		target = primary / f'agents/{agent}.md'
 		issues: list[str] = []
 		tools: list[str] = []
 		if not target.is_file():
-			issues.append('Missing Antigravity agents/arch-auditor.md')
+			issues.append(f'Missing Antigravity agents/{agent}.md')
 		else:
-			tools = DoctorAuditor.__parse_frontmatter_tools(target.read_text(encoding='utf-8'))
-			issues.extend((f'Antigravity arch-auditor.md frontmatter tools must include {req}' for req in ('read_file', 'run_command') if req not in tools))
-			issues.extend((f'Read-only arch-auditor.md frontmatter tools must not include {bad}' for bad in ('edit_file', 'write_file') if bad in tools))
+			raw = target.read_text(encoding='utf-8')
+			tools = DoctorAuditor.__parse_frontmatter_tools(raw)
+			issues.extend((f'Antigravity {agent}.md frontmatter tools must include {req}' for req in ('read_file', 'run_command') if req not in tools))
+			issues.extend((f'Read-only {agent}.md frontmatter tools must not include {bad}' for bad in ('edit_file', 'write_file') if bad in tools))
+			parts = raw.split('---', 2)
+			fm = parts[1] if 3 == len(parts) and raw.lstrip().startswith('---') else ''
+			if require_exclude_default and 'excludeDefaultComponents: true' not in fm:
+				issues.append(f'Antigravity {agent}.md frontmatter must declare excludeDefaultComponents: true')
 		return {'checked': True, 'issues': issues, 'tools': tools, 'valid': not issues}
 	# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
 	# @used-by :meth:`DoctorAuditor.__check_arch_auditor_role()`
 	@staticmethod
-	def __check_opencode_arch_auditor(primary: Path, roles_cfg: dict) -> dict:
-		agent = str((roles_cfg.get('ARCH') or {}).get('agent') or 'arch-auditor').strip() or 'arch-auditor'
+	def __check_opencode_arch_auditor(primary: Path, roles_cfg: dict, *, role_key: str='ARCH', default_agent: str='arch-auditor') -> dict:
+		agent = str((roles_cfg.get(role_key) or {}).get('agent') or default_agent).strip() or default_agent
 		target = primary / f'platforms/opencode/agents/{agent}.md'
 		issues: list[str] = []
 		mode, legacy, perms = ('', [], {})
@@ -164,6 +172,7 @@ class DoctorAuditor:
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_doctor()`
 	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_rejects_missing_or_writable_arch_auditor_tools()`
 	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_validates_read_only_shell_tools_for_arch_auditor()`
+	# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_02_doctor_auditor_validates_read_only_strategist_on_antigravity_and_opencode()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_global_custom_and_doctor()`
 	# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_03_doctor_auditor_opencode_validates_v2_read_only_permissions()`
 	# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_04_doctor_auditor_opencode_alias_scoped_bypasses_globs_and_unclosed_fm()`
@@ -178,6 +187,8 @@ class DoctorAuditor:
 		glob = GlobalCustomizationManager.check_global(primary=primary, git_ignore_path=self.__git_ignore_path) if None is self.__check_global_fn else self.__check_global_fn(primary=primary, git_ignore_path=self.__git_ignore_path)
 		p_rep = paths_report(check=True, registry=load_registry((primary / 'paths.json') if (primary / 'paths.json').is_file() else None, primary=primary))
 		# 2026-12-05 "Declare Antigravity arch-auditor tools frontmatter and validate in DoctorAuditor": https://github.com/dmitry-ai/harness/issues/541
+		# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
 		arch_rep = DoctorAuditor.__check_arch_auditor_role(primary, active, roles_cfg, plat_cfg, doc_cfg)
-		r = {'tool_version': self.__tool_version(primary), 'rules': len(files), 'rule_bytes': sum(sizes.values()), 'per_file_bytes': sizes, **rule_meta, 'skills': sorted((p.parent.name for p in (primary / 'skills').glob('*/SKILL.md'))), 'resolved_role_defaults': {role: role_settings(active, role) for role in ('AA', 'AF') if role in roles_cfg}, 'subagent_policy': plat_cfg.get('subagents', {'selection': 'configured_roles'}), 'surface': plat_cfg.get('surface'), 'delegation': plat_cfg.get('delegation'), 'actual_session_models_verified': False, 'environments': env_inv['environments'], 'enabled_environments': env_inv['enabled_environments'], 'instances': env_inv['instances'], 'available_handoff_targets': env_inv['available_handoff_targets'], 'paths': self.__paths_map(primary, files), 'workflow_commands': list(COMMANDS), 'internal_knowledge': 'ꘖ/KB', 'context_purpose': 'complete external export for Gemini DeepThink or another external agent', 'global_customizations': glob, 'git_ignore': glob.get('git_ignore'), 'paths_registry': {'file': p_rep['registry_file'], 'valid': p_rep['valid'], 'overlays': len(p_rep['discovered_overlays']), 'issues': p_rep['issues']}, 'arch_auditor': arch_rep, 'valid': glob['valid'] and p_rep['valid'] and arch_rep['valid']}
+		strat_rep = DoctorAuditor.__check_arch_auditor_role(primary, active, roles_cfg, plat_cfg, doc_cfg, role_key='STRATEGIST', default_agent='arch-strategist')
+		r = {'tool_version': self.__tool_version(primary), 'rules': len(files), 'rule_bytes': sum(sizes.values()), 'per_file_bytes': sizes, **rule_meta, 'skills': sorted((p.parent.name for p in (primary / 'skills').glob('*/SKILL.md'))), 'resolved_role_defaults': {role: role_settings(active, role) for role in ('AA', 'AF') if role in roles_cfg}, 'subagent_policy': plat_cfg.get('subagents', {'selection': 'configured_roles'}), 'surface': plat_cfg.get('surface'), 'delegation': plat_cfg.get('delegation'), 'actual_session_models_verified': False, 'environments': env_inv['environments'], 'enabled_environments': env_inv['enabled_environments'], 'instances': env_inv['instances'], 'available_handoff_targets': env_inv['available_handoff_targets'], 'paths': self.__paths_map(primary, files), 'workflow_commands': list(COMMANDS), 'internal_knowledge': 'ꘖ/KB', 'context_purpose': 'complete external export for Gemini DeepThink or another external agent', 'global_customizations': glob, 'git_ignore': glob.get('git_ignore'), 'paths_registry': {'file': p_rep['registry_file'], 'valid': p_rep['valid'], 'overlays': len(p_rep['discovered_overlays']), 'issues': p_rep['issues']}, 'arch_auditor': arch_rep, 'arch_strategist': strat_rep, 'valid': glob['valid'] and p_rep['valid'] and arch_rep['valid'] and strat_rep['valid']}
 		return r

@@ -110,6 +110,10 @@
 				"BUILDER": {
 					"selection": "parent",
 					"agent": "self"
+				},
+				"STRATEGIST": {
+					"selection": "parent",
+					"agent": "arch-strategist"
 				}
 			},
 			"delegation": {
@@ -171,6 +175,10 @@
 				"BUILDER": {
 					"selection": "parent",
 					"agent": "code-worker"
+				},
+				"STRATEGIST": {
+					"selection": "parent",
+					"agent": "arch-strategist"
 				}
 			},
 			"delegation": {
@@ -246,6 +254,10 @@
 				"BUILDER": {
 					"selection": "parent",
 					"agent": "code-worker"
+				},
+				"STRATEGIST": {
+					"selection": "parent",
+					"agent": "arch-strategist"
 				}
 			},
 			"delegation": {

@@ -77,6 +77,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.__import_from_module()`
 	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.__omitted_breaking()`
 	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.__used_by_rels()`
+	# @used-by :meth:`Df.Harness.Arch.PivotPromptEnvelopeSpecification.PivotPromptEnvelopeSpecification.__validate_envelope_args()`
 	# @used-by :meth:`Df.Harness.Arch.RepoOwnerResolver.RepoOwnerResolver.__parse_gitdir_target()`
 	# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__merge_modules()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.extract_root_from_package_ref()`
@@ -202,6 +203,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.__similarity()`
 	# @used-by :meth:`Df.Harness.Text.WorkspaceScopeChecker.WorkspaceScopeChecker.__permitted_sections()`
 	# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__apply_perm_kv()`
+	# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__check_ag_arch_auditor()`
 	# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__parse_frontmatter_tools()`
 	# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__parse_oc_fm_top_key()`
 	# @used-by :meth:`Df.Harness.Upwork.JobUrlParser.JobUrlParser.extract_upwork_job_url_id()`

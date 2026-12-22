@@ -36,15 +36,21 @@ class NativeRole:
 		elif 'BUILDER' == role:
 			worker = (canon / 'agents/worker.md').as_posix()
 			r = f'---\nname: {agent}\ndescription: "Implements scoped code and tests inside an assigned isolated linked worktree without nested subagents."\nmode: subagent\n{model_line}permissions:\n  - action: edit\n    resource: "*"\n    effect: allow\n  - action: shell\n    resource: "*"\n    effect: allow\n  - action: read\n    resource: "*"\n    effect: allow\n  - action: subagent\n    resource: "*"\n    effect: deny\n---\nRead the shared worker protocol: {worker}  \nEnvironment: OpenCode.  \nFollow the platform protocol ({plat_doc}) and runtime.json; edit only files inside the assigned isolated linked worktree, run targeted Red-First TDD verification without spawning nested subagents, and return a concise summary of modified paths and test outcomes.  \n<!-- https://github.com/dmitry-ai/harness/issues/820 -->  \n'
+		# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
+		elif 'STRATEGIST' == role:
+			proto = (canon / 'agents/arch-strategist-protocol.md').as_posix()
+			r = f'---\nname: {agent}\ndescription: "Performs sterile read-only strategic architectural pivot arbitration and produces a bare JSON StrategicPivotReport."\nmode: subagent\n{model_line}permissions:\n  - action: edit\n    resource: "*"\n    effect: deny\n  - action: subagent\n    resource: "*"\n    effect: deny\n  - action: shell\n    resource: "*"\n    effect: allow\n  - action: read\n    resource: "*"\n    effect: allow\n---\nRead the shared architecture strategist protocol: {proto}  \nEnvironment: OpenCode.  \nFollow the platform protocol ({plat_doc}) and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nLoad the sterile pivot package exclusively via `harness.py arch-pivot-input <project> --package <package> --reviewer "$env:OPENCODE_SESSION_ID"`, inspect files strictly read-only without modifying files, and return one compact bare JSON StrategicPivotReport directly in your final response (no Markdown code fence, no surrounding prose).  \n<!-- https://github.com/dmitry-ai/harness/issues/823 -->  \n'
 		else:
 			worker = (canon / 'agents/worker.md').as_posix()
 			r = f'---\nname: {agent}\ndescription: "Independent falsifier reviewer for Upwork analyses, articles, and proposals."\nmode: subagent\n{model_line}permissions:\n  - action: edit\n    resource: "*"\n    effect: deny\n  - action: subagent\n    resource: "*"\n    effect: deny\n  - action: shell\n    resource: "*"\n    effect: allow\n  - action: read\n    resource: "*"\n    effect: allow\n---\nRead the shared worker protocol: {worker}  \nEnvironment: OpenCode.  \nFollow the platform protocol ({plat_doc}) and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nLoad the assigned package via `harness.py review-input <project> --package <package> --platform opencode`, verify every claim against primary saved evidence strictly read-only without modifying files, and return the `schema_version: 2` JSON verdict directly in your final response without duplicating it via intermediate messages.  \n<!-- https://github.com/dmitry-ai/harness/issues/693 -->  \n'
 		return r
+	# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
 	# @used-by :func:`agent_tools.arch.native_role.codex_role_protocol_path()`
+	# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_01_native_role_and_codex_generate_read_only_arch_strategist_across_three_platforms()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_native_role_generates_antigravity_and_codex_paths()`
 	@staticmethod
 	def codex_protocol_path(canon: Path, role: str) -> str:
-		rel = 'agents/arch-protocol.md' if 'ARCH' == role else 'agents/worker.md'
+		rel = {'ARCH': 'agents/arch-protocol.md', 'STRATEGIST': 'agents/arch-strategist-protocol.md'}.get(role, 'agents/worker.md')
 		return (canon / rel).as_posix()
 	# @used-by :func:`agent_tools.arch.native_role.populate_antigravity_roles()`
 	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_native_role_and_canonical_arch_auditor_declare_shell_tools_and_bare_json()`
@@ -62,15 +68,22 @@ class NativeRole:
 			# 2026-12-05 "Declare Antigravity arch-auditor tools frontmatter and validate in DoctorAuditor": https://github.com/dmitry-ai/harness/issues/541
 			# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
 			outputs[primary / 'agents/arch-auditor.md'] = f'---\nname: arch-auditor\ndescription: "Audits software design patterns and architecture specifications as an independent read-only falsifier."\n{model_line}tools: [read_file, run_command, manage_task]\nexcludeDefaultComponents: true\nsubagent: true\nmainAgent: false\n---\nRead the shared architecture auditor protocol: {proto_p}  \nEnvironment: Antigravity.  \nFollow the platform protocol and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nLoad the frozen package exclusively via `harness.py arch-review-input`, check for missing patterns, pattern-washing, and overengineering without modifying files, and return one compact bare JSON verdict directly in your final response (no Markdown code fence, no surrounding prose) without calling `send_message`.  \n<!-- https://github.com/dmitry-ai/harness/issues/361 -->  \n'
+		# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
+		if 'STRATEGIST' in ag_roles:
+			model_line = NativeRole.__antigravity_model_line(ag_cfg, ag_roles['STRATEGIST'])
+			proto_p = (canon / 'agents/arch-strategist-protocol.md').as_posix()
+			outputs[primary / 'agents/arch-strategist.md'] = f'---\nname: arch-strategist\ndescription: "Performs sterile read-only strategic architectural pivot arbitration and produces a bare JSON StrategicPivotReport."\n{model_line}tools: [read_file, run_command, manage_task]\nexcludeDefaultComponents: true\nsubagent: true\nmainAgent: false\n---\nRead the shared architecture strategist protocol: {proto_p}  \nEnvironment: Antigravity.  \nFollow the platform protocol and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nLoad the sterile pivot package exclusively via `harness.py arch-pivot-input`, synthesize orthogonal strategies without modifying files, and return one compact bare JSON StrategicPivotReport directly in your final response (no Markdown code fence, no surrounding prose) without calling `send_message`.  \n<!-- https://github.com/dmitry-ai/harness/issues/823 -->  \n'
 	# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
 	# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_populate_opencode_shared_outputs()`
+	# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_02_doctor_auditor_validates_read_only_strategist_on_antigravity_and_opencode()`
 	# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_01_native_role_populate_opencode_emits_v2_frontmatter()`
 	@classmethod
 	def populate_opencode(cls, outputs: dict, primary: Path, canon: Path, oc_cfg: dict) -> None:
 		oc_roles = oc_cfg.get('roles') or {}
 		seen: set[str] = set()
 		# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
-		for role in ('AA', 'AF', 'ARCH', 'BUILDER'):
+		# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
+		for role in ('AA', 'AF', 'ARCH', 'BUILDER', 'STRATEGIST'):
 			if role not in oc_roles:
 				continue
 			rcfg = oc_roles[role]

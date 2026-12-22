@@ -17,34 +17,67 @@ class ReviewPromptPreToolGate:
 	__IGNORED_TYPES = frozenset({'af-worker', 'browser', 'research'})
 	__UPWORK_RE = re.compile(r'(?<![a-z0-9-])review-input\b|-inputs\.json', re.I)
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`ReviewPromptPreToolGate.__check_send_message()`
 	# @used-by :meth:`ReviewPromptPreToolGate.__check_subagent()`
-	# @used-by :meth:`ReviewPromptPreToolGate.check()`
 	@staticmethod
 	def __check_arch_text(text: str) -> str | None:
 		errs = PromptBiasSpecification(review_kind='arch').issues(text)
 		return f"Reviewer prompt (arch) biases verdict or omits negative schema outcomes: {'; '.join(errs)}. Remove biased outcome literals or include all negative options and required finding fields." if errs else None
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
 	# @used-by :meth:`ReviewPromptPreToolGate.check()`
 	@staticmethod
 	def __check_invoke_subagent(args: dict) -> str | None:
 		r: str | None = None
 		for item in ReviewPromptPreToolGate.__iter_subagent_items(args):
 			kind = ReviewPromptPreToolGate.classify_review_kind(item)
-			if None is not kind:
+			if 'strategist' == kind:
+				r = ReviewPromptPreToolGate.__check_strategist_text(str(item.get('Prompt') or ''))
+			elif None is not kind:
 				errs = PromptBiasSpecification(review_kind=kind).issues(str(item.get('Prompt') or ''))
-				if errs:
-					r = f"Reviewer prompt ({kind}) biases verdict or omits negative schema outcomes: {'; '.join(errs)}. Remove biased outcome literals or include all negative options and required finding fields."
-					break
+				r = f"Reviewer prompt ({kind}) biases verdict or omits negative schema outcomes: {'; '.join(errs)}. Remove biased outcome literals or include all negative options and required finding fields." if errs else None
+			if None is not r:
+				break
 		return r
+	# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
+	# @used-by :meth:`ReviewPromptPreToolGate.check()`
+	@staticmethod
+	def __check_send_message(args: dict, payload: dict | None) -> str | None:
+		msg = str(args.get('Message') or args.get('message') or '')
+		norm = msg.replace('\\', '/')
+		r: str | None = None
+		if None is not ReviewPromptPreToolGate.__ARCH_PKG_RE.search(norm):
+			rec = str(args.get('Recipient') or args.get('recipient') or '').strip().lower()
+			par = ReviewPromptPreToolGate.__sender_parent_id(payload)
+			if not (par and rec and par == rec):
+				from Df.Harness.Arch.PivotPromptEnvelopeSpecification import PivotPromptEnvelopeSpecification
+				r = ReviewPromptPreToolGate.__check_strategist_text(msg) if PivotPromptEnvelopeSpecification.is_pivot_package_text(norm) else ReviewPromptPreToolGate.__check_arch_text(msg)
+		return r
+	# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
+	# @used-by :meth:`ReviewPromptPreToolGate.__check_invoke_subagent()`
+	# @used-by :meth:`ReviewPromptPreToolGate.__check_send_message()`
+	# @used-by :meth:`ReviewPromptPreToolGate.__check_subagent()`
+	@staticmethod
+	def __check_strategist_text(text: str) -> str | None:
+		from Df.Harness.Arch.PivotPromptEnvelopeSpecification import PivotPromptEnvelopeSpecification
+		errs = PivotPromptEnvelopeSpecification.issues(text)
+		return f"Strategist prompt violates sterile PivotPromptEnvelopeSpecification: {'; '.join(errs)}." if errs else None
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
 	# @used-by :meth:`ReviewPromptPreToolGate.check()`
 	@staticmethod
 	def __check_subagent(args: dict) -> str | None:
 		prompt = str(args.get('prompt') or args.get('Prompt') or '')
 		agent = str(args.get('subagent_type') or args.get('agent') or args.get('TypeName') or '').strip()
 		sid = str(args.get('sessionID') or args.get('session_id') or '').strip()
-		has_pkg = None is not ReviewPromptPreToolGate.__ARCH_PKG_RE.search(prompt.replace('\\', '/'))
-		return ReviewPromptPreToolGate.__check_arch_text(prompt) if 'arch-auditor' == agent or (sid and has_pkg) else None
+		norm = prompt.replace('\\', '/')
+		if 'arch-strategist' == agent or (sid and 'arch-auditor' != agent and 'arch-reviews/packages/pivot-' in norm.lower()):
+			r = ReviewPromptPreToolGate.__check_strategist_text(prompt)
+		elif 'arch-auditor' == agent or (sid and None is not ReviewPromptPreToolGate.__ARCH_PKG_RE.search(norm)):
+			r = ReviewPromptPreToolGate.__check_arch_text(prompt)
+		else:
+			r = None
+		return r
 	# @used-by :meth:`ReviewPromptPreToolGate.__check_invoke_subagent()`
 	@staticmethod
 	def __iter_subagent_items(args: dict) -> list[dict]:
@@ -61,7 +94,7 @@ class ReviewPromptPreToolGate:
 			subs = [args]
 		return [item for item in subs if isinstance(item, dict)] if isinstance(subs, list) else []
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-	# @used-by :meth:`ReviewPromptPreToolGate.check()`
+	# @used-by :meth:`ReviewPromptPreToolGate.__check_send_message()`
 	@staticmethod
 	def __sender_parent_id(payload: dict | None) -> str:
 		r = next((str(payload[k]).strip().lower() for k in ('parentConversationId', 'parent_conversation_id', 'parentId', 'parent_id') if isinstance(payload, dict) and payload.get(k)), '')
@@ -90,6 +123,7 @@ class ReviewPromptPreToolGate:
 		return r
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :func:`agent_tools.gates.review_prompt.check()`
+	# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_04_review_prompt_pre_tool_gate_enforces_strategist_envelope_across_surfaces_and_hook_budget()`
 	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_03_pre_tool_gate_classifies_scopes_and_allows_non_review_subagents()`
 	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_01_builder_leaf_import_isolation_and_neutral_falsifier_and_standard_prompts()`
 	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_01_producer_consumer_roundtrip_review_contracts_and_validator()`
@@ -99,25 +133,23 @@ class ReviewPromptPreToolGate:
 			if 'invoke_subagent' == name:
 				r = ReviewPromptPreToolGate.__check_invoke_subagent(args)
 			elif 'send_message' == name:
-				msg = str(args.get('Message') or args.get('message') or '')
-				if None is not ReviewPromptPreToolGate.__ARCH_PKG_RE.search(msg.replace('\\', '/')):
-					rec = str(args.get('Recipient') or args.get('recipient') or '').strip().lower()
-					par = ReviewPromptPreToolGate.__sender_parent_id(payload)
-					if not (par and rec and par == rec):
-						r = ReviewPromptPreToolGate.__check_arch_text(msg)
+				r = ReviewPromptPreToolGate.__check_send_message(args, payload)
 			elif 'subagent' == name:
 				r = ReviewPromptPreToolGate.__check_subagent(args)
 		return r
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__is_exempt_reviewer()`
 	# @used-by :meth:`ReviewPromptPreToolGate.__check_invoke_subagent()`
+	# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_04_review_prompt_pre_tool_gate_enforces_strategist_envelope_across_surfaces_and_hook_budget()`
 	@staticmethod
-	def classify_review_kind(args: dict) -> Literal['arch', 'upwork'] | None:
+	def classify_review_kind(args: dict) -> Literal['arch', 'strategist', 'upwork'] | None:
 		type_name = str(args.get('TypeName') or '').strip()
 		norm_prompt = str(args.get('Prompt') or '').replace('\\', '/')
 		if type_name in ReviewPromptPreToolGate.__IGNORED_TYPES:
-			r: Literal['arch', 'upwork'] | None = None
+			r: Literal['arch', 'strategist', 'upwork'] | None = None
 		elif 'arch-auditor' == type_name:
 			r = 'arch'
+		elif 'arch-strategist' == type_name:
+			r = 'strategist'
 		elif 'self' == type_name and None is not ReviewPromptPreToolGate.__UPWORK_RE.search(norm_prompt):
 			r = 'upwork'
 		else:
