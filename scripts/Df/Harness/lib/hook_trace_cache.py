@@ -3,8 +3,11 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from Df.Harness.Hook.ActiveSegmentCache import ActiveSegmentCache
 from Df.Harness.Hook.LazyTranscriptRowProxy import LazyTranscriptRowProxy
-from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
+from Df.Harness.Hook.TraceStepJournal import TraceStepJournal
+from Df.Harness.Hook.TranscriptSpanReader import TranscriptSpanReader
+from Df.Harness.lib.storage import dfh_replace_bytes
 import hashlib
 import json
 import re
@@ -79,7 +82,8 @@ def _hydrate_index_rows(raw_rows: list, offset: int, t_path: Path) -> list[LazyT
 			break
 		meta = _extract_meta(item)
 		has_c, has_cc = (bool(item.get('has_content')), bool(item.get('has_compacted_calls')))
-		rows.append(LazyTranscriptRowProxy(meta, line_offset=lo, line_len=ll, has_content=has_c, hydrated=not has_c, content_loader=c_reader if has_c else None, has_compacted_calls=has_cc, calls_loader=tc_reader if has_cc else None))
+		# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
+		rows.append(LazyTranscriptRowProxy(meta, line_offset=lo, line_len=ll, has_content=has_c, hydrated=not has_c, content_loader=c_reader if has_c else None, has_compacted_calls=has_cc, calls_loader=tc_reader if has_cc else None, compaction_checked=bool(item.get('compaction_checked'))))
 	return rows if ok else None
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :func:`_parse_saved_bounds()`
@@ -91,24 +95,10 @@ def _is_valid_span(lo: Any, ll: Any, offset: int) -> bool:
 	return bool not in (type(lo), type(ll)) and isinstance(lo, int) and isinstance(ll, int) and 0 <= lo and 0 < ll and lo + ll <= offset
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
+# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 # @used-by :func:`_hydrate_index_rows()`
 def _make_field_reader(t_path: Path, field: str) -> Callable[[int, int], Any]:
-	# @used-by :func:`_make_field_reader()`
-	def _read(line_offset: int, line_len: int) -> Any:
-		r: Any = None
-		if 0 <= line_offset and 0 < line_len:
-			try:
-				with open(t_path, 'rb') as fh:
-					fh.seek(line_offset)
-					raw = fh.read(line_len)
-				if len(raw) == line_len:
-					obj = json.loads(raw.decode('utf-8', errors='replace'))
-					if isinstance(obj, dict) and field in obj:
-						r = obj[field]
-			except (OSError, ValueError):
-				r = None
-		return r
-	return _read
+	return TranscriptSpanReader.make_loader(t_path, field)
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :func:`dfh_parse_jsonl_bytes()`
 def _parse_line_proxy(line_bytes: bytes, line_offset: int) -> tuple[bool, LazyTranscriptRowProxy | None]:
@@ -138,7 +128,7 @@ def _parse_saved_bounds(saved: dict | None, source: str, total_bytes: int) -> tu
 			r = (offset, plen, tlen)
 	return r
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
-# @used-by :func:`dfh_read_from_disk()`
+# @used-by :func:`_read_with_handle()`
 def _read_full_file(fh, source: str, total_bytes: int, idx_path: Path | None) -> tuple[list[LazyTranscriptRowProxy], int]:
 	fh.seek(0)
 	raw = fh.read()
@@ -150,8 +140,9 @@ def _read_full_file(fh, source: str, total_bytes: int, idx_path: Path | None) ->
 		_save_disk_index(idx_path, fh, source, total_bytes, r)
 	return (r, len(raw))
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
-# @used-by :func:`dfh_read_from_disk()`
-def _read_incremental_tail(fh, saved_rows: list[LazyTranscriptRowProxy], offset: int, source: str, total_bytes: int, idx_path: Path | None) -> tuple[list[LazyTranscriptRowProxy], int]:
+# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
+# @used-by :func:`_read_with_handle()`
+def _read_incremental_tail(fh, saved_rows: list[LazyTranscriptRowProxy], offset: int, source: str, total_bytes: int, idx_path: Path | None, *, prior_delta_rows: int=0) -> tuple[list[LazyTranscriptRowProxy], int]:
 	fh.seek(offset)
 	tail_raw = fh.read()
 	added = dfh_parse_jsonl_bytes(tail_raw, base_offset=offset)
@@ -159,48 +150,42 @@ def _read_incremental_tail(fh, saved_rows: list[LazyTranscriptRowProxy], offset:
 		r: list[LazyTranscriptRowProxy] = []
 	else:
 		r = [*saved_rows, *added]
-		_save_disk_index(idx_path, fh, source, total_bytes, r)
+		TraceStepJournal.append_delta(idx_path, fh, source, offset, total_bytes, r, added, prior_delta_rows, to_entry=_to_index_entry, read_slice_sha256=_read_slice_sha256, replace_bytes=dfh_replace_bytes)
 	return (r, len(tail_raw))
+# @used-by :func:`_read_incremental_tail()`
 # @used-by :func:`_save_disk_index()`
 # @used-by :func:`_validate_disk_index()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_concurrent_save_disk_index_balks_when_sidecar_lock_busy()`
+# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_06_journal_prevents_concurrent_overlap_and_heals_corrupt_tail()`
 def _read_slice_sha256(fh, start: int, length: int) -> str:
 	fh.seek(start)
 	return hashlib.sha256(fh.read(length)).hexdigest() if 0 < length else ''
 # 2026-12-01 "Protect trace-index writes with non-blocking try-lock balking": https://github.com/dmitry-ai/harness/issues/489
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
+# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 # @used-by :func:`_read_full_file()`
-# @used-by :func:`_read_incremental_tail()`
 # @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_10_daemon_quota_client_http_exception_and_sidecar_cleaner_delimiter_and_reconciler_ttl()`
 def _save_disk_index(idx_path: Path | None, fh, source: str, total_bytes: int, rows: Sequence[Mapping[str, Any]]) -> None:
-	if None is not idx_path:
-		try:
-			with dfh_locked(idx_path.with_suffix('.lock'), timeout=0):
-				git_cache: dict[str, Any] = {}
-				prev_files: dict[str, str] = {}
-				repo_hint = idx_path.parents[3] if 3 < len(idx_path.parents) else idx_path.parent
-				compact = [_to_index_entry(row, git_cache=git_cache, prev_files=prev_files, repo_hint=repo_hint) for row in rows]
-				plen = min(total_bytes, _PREFIX_BYTES)
-				tlen = min(total_bytes, _TAIL_BYTES)
-				payload = {'has_ts_meta': True, 'offset': total_bytes, 'prefix_len': plen, 'prefix_sha256': _read_slice_sha256(fh, 0, plen), 'rows': compact, 'source': source, 'tail_len': tlen, 'tail_sha256': _read_slice_sha256(fh, total_bytes - tlen, tlen), 'version': _INDEX_VERSION}
-				dfh_replace_bytes(idx_path, (json.dumps(payload, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
-		except (OSError, TimeoutError):
-			pass
+	TraceStepJournal.save_full(idx_path, fh, source, total_bytes, rows, to_entry=_to_index_entry, read_slice_sha256=_read_slice_sha256, replace_bytes=dfh_replace_bytes)
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
+# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
+# @used-by :func:`_read_incremental_tail()`
 # @used-by :func:`_save_disk_index()`
+# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_06_journal_prevents_concurrent_overlap_and_heals_corrupt_tail()`
 def _to_index_entry(row: Mapping[str, Any], *, git_cache: dict[str, Any] | None=None, prev_files: dict[str, str] | None=None, repo_hint: Path | None=None) -> dict[str, Any]:
 	entry = row.index_entry() if isinstance(row, LazyTranscriptRowProxy) else _extract_meta(row)
 	tcs = entry.get('tool_calls')
-	if isinstance(tcs, list) and (not entry.get('has_compacted_calls')) and any((isinstance(tc, Mapping) and tc.get('name') in ('edit_file', 'write_file') for tc in tcs)):
+	if isinstance(tcs, list) and (not entry.get('has_compacted_calls')) and (not entry.get('compaction_checked')) and any((isinstance(tc, Mapping) and tc.get('name') in ('edit_file', 'write_file') for tc in tcs)):
 		from Df.Harness.Hook.TracePayloadCompactor import TracePayloadCompactor
 		entry['tool_calls'], chg = TracePayloadCompactor.compact_tool_calls(tcs, {} if None is git_cache else git_cache, {} if None is prev_files else prev_files, repo_hint)
+		entry['compaction_checked'] = True
 		if chg:
 			entry['has_compacted_calls'] = True
 	return entry
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
-# @used-by :func:`dfh_read_from_disk()`
+# @used-by :func:`_read_with_handle()`
 def _validate_disk_index(fh, saved: dict | None, source: str, total_bytes: int, t_path: Path) -> tuple[list[LazyTranscriptRowProxy], int] | None:
 	r: tuple[list[LazyTranscriptRowProxy], int] | None = None
 	bounds = _parse_saved_bounds(saved, source, total_bytes)
@@ -221,6 +206,11 @@ def _validate_disk_index(fh, saved: dict | None, source: str, total_bytes: int, 
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_truncation_safety_and_legacy_v1_invalidation()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_untracked_dir_skips_disk_index_and_stays_in_process_only()`
+# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_01_non_write_and_scratch_calls_open_transcript_zero_times()`
+# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_02_cold_code_call_uses_shared_span_reader_append_journal_and_segment_cache()`
+# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_03_trace_step_journal_compacts_at_threshold_and_recovers_truncated_tail()`
+# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_05_linked_worktree_under_agent_dir_still_enforces_issue_first()`
+# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_06_journal_prevents_concurrent_overlap_and_heals_corrupt_tail()`
 # @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_05_hook_trace_cache_preserves_model_and_token_meta_without_inflating_plain_rows()`
 # @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_06_hook_trace_cache_dedups_only_git_committed_blobs_and_retains_bounded_diff()`
 # @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_09_hook_trace_cache_cold_vs_warm_consumer_parity_timeout_fail_open_and_target_dedup()`
@@ -233,10 +223,12 @@ def _validate_disk_index(fh, saved: dict | None, source: str, total_bytes: int, 
 def dfh_clear_in_process_trace_cache() -> None:
 	with MEM_LOCK:
 		MEM_CACHE.clear()
+	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
+	ActiveSegmentCache.clear()
+# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
+# @used-by :func:`dfh_load_disk_index()`
 # @used-by :func:`dfh_read_from_disk()`
-# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__load_ag_rows()`
-# @used-by :mod:`agent_tools.trace_event_cache`
-def dfh_load_disk_index(idx_path: Path | None) -> dict | None:
+def _load_base_disk_index(idx_path: Path | None) -> dict | None:
 	r: dict | None = None
 	if None is not idx_path and idx_path.is_file():
 		try:
@@ -246,6 +238,12 @@ def dfh_load_disk_index(idx_path: Path | None) -> dict | None:
 		except (OSError, ValueError):
 			r = None
 	return r
+# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
+# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__load_ag_rows()`
+# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_06_journal_prevents_concurrent_overlap_and_heals_corrupt_tail()`
+# @used-by :mod:`agent_tools.trace_event_cache`
+def dfh_load_disk_index(idx_path: Path | None) -> dict | None:
+	return TraceStepJournal.load_combined(idx_path, _load_base_disk_index(idx_path))[0]
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :func:`_read_full_file()`
 # @used-by :func:`_read_incremental_tail()`
@@ -262,25 +260,34 @@ def dfh_parse_jsonl_bytes(raw: bytes, *, base_offset: int=0) -> list[LazyTranscr
 		if None is not proxy:
 			rows.append(proxy)
 	return rows if ok else None
+# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
+# @used-by :func:`dfh_read_from_disk()`
+def _read_with_handle(fh, saved: dict | None, delta_rows: int, source: str, total_bytes: int, idx_path: Path | None, t_path: Path) -> tuple[list[LazyTranscriptRowProxy], bool, int]:
+	matched = _validate_disk_index(fh, saved, source, total_bytes, t_path)
+	if None is matched:
+		rows, parsed_bytes = _read_full_file(fh, source, total_bytes, idx_path)
+		hit = False
+	else:
+		hit = True
+		saved_rows, offset = matched
+		rows, parsed_bytes = (list(saved_rows), 0) if offset == total_bytes else _read_incremental_tail(fh, saved_rows, offset, source, total_bytes, idx_path, prior_delta_rows=delta_rows)
+	return (rows, hit, parsed_bytes)
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 # @used-by :meth:`Df.Harness.Hook.TraceEventCache.TraceEventCache.run()`
 # @used-by :mod:`agent_tools.trace_event_cache`
 def dfh_read_from_disk(t_path: Path, source: str, total_bytes: int, idx_path: Path | None) -> tuple[list[LazyTranscriptRowProxy], bool, int]:
-	saved = dfh_load_disk_index(idx_path)
-	rows: list[LazyTranscriptRowProxy] = []
-	hit, parsed_bytes = (False, 0)
+	saved, delta_rows = TraceStepJournal.load_combined(idx_path, _load_base_disk_index(idx_path))
 	try:
-		with open(t_path, 'rb') as fh:
-			matched = _validate_disk_index(fh, saved, source, total_bytes, t_path)
-			if None is matched:
-				rows, parsed_bytes = _read_full_file(fh, source, total_bytes, idx_path)
-			else:
-				hit = True
-				saved_rows, offset = matched
-				rows, parsed_bytes = (list(saved_rows), 0) if offset == total_bytes else _read_incremental_tail(fh, saved_rows, offset, source, total_bytes, idx_path)
+		shared = TranscriptSpanReader.get_session_handle(t_path)
+		if None is not shared:
+			r = _read_with_handle(shared, saved, delta_rows, source, total_bytes, idx_path, t_path)
+		else:
+			with open(t_path, 'rb') as fh:
+				r = _read_with_handle(fh, saved, delta_rows, source, total_bytes, idx_path, t_path)
 	except OSError:
-		rows, hit, parsed_bytes = ([], False, 0)
-	return (rows, hit, parsed_bytes)
+		r = ([], False, 0)
+	return r
 # @used-by :meth:`Df.Harness.Hook.TraceEventCache.TraceEventCache.run()`
 # @used-by :mod:`agent_tools.trace_event_cache`
 def dfh_resolve_effective_transcript(transcript_path: Path) -> Path:

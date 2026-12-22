@@ -146,6 +146,7 @@ def dfh_is_df_issue_command_text(cmd: str, direct_re=None) -> bool:
 # @used-by :func:`agent_tools.issue_first_gate._is_excluded_meta_rel()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__is_non_meta_touched_path()`
 # @used-by :meth:`Df.Harness.Issue.DirtyIssueFirstScanner.DirtyIssueFirstScanner.__parse_dirty_porcelain()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_non_governed_repo_write()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`
 # @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.resolve_pending_target()`
 # @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`

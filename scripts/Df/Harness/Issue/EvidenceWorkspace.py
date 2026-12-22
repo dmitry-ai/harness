@@ -289,7 +289,8 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_tracked_evidence()`
 	# @used-by :meth:`Df.Harness.Git.MagentoModuleReleaseSpecification.MagentoModuleReleaseSpecification.evaluate_repo()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.resolve()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.resolve_target()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_non_governed_repo_write()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_target_tuple()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.similar_project_repo_slugs()`
 	@staticmethod
 	def origin_repo_slug(code_repo: Path) -> str | None:

@@ -29,7 +29,6 @@ class PageDecoder:
 	# @used-by :func:`Df.Harness.lib.config_blocks.dfh_load_project_receipt()`
 	# @used-by :func:`Df.Harness.lib.config_codex.dfh_native_config()`
 	# @used-by :func:`Df.Harness.lib.hook_stop_ops._prepared_disk_state()`
-	# @used-by :func:`Df.Harness.lib.hook_trace_cache._make_field_reader()`
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._parse_line_proxy()`
 	# @used-by :func:`Df.Harness.lib.issue.dfh_gh_api_call()`
 	# @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_config_json()`
@@ -102,6 +101,8 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__read_and_index_entry()`
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__read_raw_for_stat()`
 	# @used-by :meth:`Df.Harness.Hook.TracePayloadCompactor.TracePayloadCompactor.__make_unified_diff()`
+	# @used-by :meth:`Df.Harness.Hook.TraceStepJournal.TraceStepJournal.__apply_journal_lines()`
+	# @used-by :meth:`Df.Harness.Hook.TranscriptSpanReader.TranscriptSpanReader.__read_from_handle()`
 	# @used-by :meth:`Df.Harness.Issue.DirtyIssueFirstScanner.DirtyIssueFirstScanner.__parse_dirty_porcelain()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.read_utf8_no_bom_file()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__dirty_entries()`

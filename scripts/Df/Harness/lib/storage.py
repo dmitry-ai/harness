@@ -129,7 +129,6 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_handoff_launcher_turn()`
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_ratchet_ok()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_persist_turn_recovery()`
-# @used-by :func:`Df.Harness.lib.hook_trace_cache._save_disk_index()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_record_step()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_recover_step()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_mark_conflict_reservation_released()`
@@ -158,6 +157,8 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__update_ramp_file()`
 # @used-by :meth:`Df.Harness.Gate.TurnBudgetCounter.TurnBudgetCounter.__update_sidecar()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
+# @used-by :meth:`Df.Harness.Hook.TraceStepJournal.TraceStepJournal.append_delta()`
+# @used-by :meth:`Df.Harness.Hook.TraceStepJournal.TraceStepJournal.save_full()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__commit_step()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__mark_one_turn_abandoned()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.run()`
@@ -200,6 +201,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_ratchet_ok()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_persist_turn_recovery()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_save_guard()`
+# @used-by :func:`Df.Harness.lib.hook_trace_cache._read_incremental_tail()`
 # @used-by :func:`Df.Harness.lib.hook_trace_cache._save_disk_index()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_write_turn_reservations()`
 # @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_persist_turn_state()`
@@ -234,6 +236,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__activate_release()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__stage_and_check()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.__capture_new()`
+# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_06_journal_prevents_concurrent_overlap_and_heals_corrupt_tail()`
 def dfh_replace_bytes(path: Path, data: bytes) -> None:
 	AtomicWriter(path, data, mode='replace').run()
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_conflict()`

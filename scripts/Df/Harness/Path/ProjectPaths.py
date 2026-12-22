@@ -533,6 +533,8 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.enclosing_github_repo()`
 	# @used-by :meth:`Df.Harness.Git.MagentoComposerLocator.MagentoComposerLocator.__scan_vendor_modules()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__expand_token()`
+	# @used-by :meth:`Df.Harness.Hook.ActiveSegmentCache.ActiveSegmentCache.__make_key()`
+	# @used-by :meth:`Df.Harness.Hook.TranscriptSpanReader.TranscriptSpanReader.get_session_handle()`
 	# @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__append_v2_code_roots()`
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__check_similar_groups()`
 	# @used-by :meth:`Df.Harness.Path.Registry.Registry.__init_core_maps()`
@@ -565,6 +567,8 @@ class ProjectPaths:
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_transitive_escapes_literal_dollar_in_env_and_relative_slot_anchoring()`
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
+	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_01_non_write_and_scratch_calls_open_transcript_zero_times()`
+	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_02_cold_code_call_uses_shared_span_reader_append_journal_and_segment_cache()`
 	# @used-by :meth:`test_upwork_card_and_red_flags.UpworkCardAndRedFlagsTests.__make_project()`
 	# @used-by :meth:`test_upwork_card_and_red_flags.UpworkCardAndRedFlagsTests.test_sync_initial_hypothesis_writes_bare_url_and_no_markers()`
 	# @used-by :meth:`test_upwork_v2_root_card.UpworkV2RootCardTests.test_custom_registry_without_v2_upwork_falls_back_to_v2()`
@@ -861,6 +865,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_plan_deliverable_pipeline`
 	# @used-by :mod:`test_platform_review_storage_root`
 	# @used-by :mod:`test_polyglot_land`
+	# @used-by :mod:`test_pretool_trace_o1_journal`
 	# @used-by :mod:`test_primary_inspection_counter`
 	# @used-by :mod:`test_probe_error_claim_and_grounding`
 	# @used-by :mod:`test_probe_error_observation_strategy`

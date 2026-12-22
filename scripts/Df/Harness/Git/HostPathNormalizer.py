@@ -26,6 +26,7 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Issue.InitialScaffoldSpecification.InitialScaffoldSpecification.__norm_root()`
 	# @used-by :meth:`Df.Harness.Issue.InitialScaffoldSpecification.InitialScaffoldSpecification.__resolve_rel_path()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__collect_write_target()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_skippable_write_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_code_write_event()`
 	# @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.__norm_path()`
@@ -54,6 +55,7 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Issue.InitialScaffoldSpecification.InitialScaffoldSpecification.__norm_root()`
 	# @used-by :meth:`Df.Harness.Issue.InitialScaffoldSpecification.InitialScaffoldSpecification.__resolve_rel_path()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__collect_write_target()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_skippable_write_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_code_write_event()`
 	# @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.__norm_path()`

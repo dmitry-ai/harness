@@ -108,6 +108,8 @@ class TracePayloadCompactor:
 				r = (-1, '')
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._to_index_entry()`
+	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_02_cold_code_call_uses_shared_span_reader_append_journal_and_segment_cache()`
+	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_03_trace_step_journal_compacts_at_threshold_and_recovers_truncated_tail()`
 	@classmethod
 	def compact_tool_calls(cls, tool_calls: Any, git_cache: dict[str, Any], prev_files: dict[str, str], repo_hint: Path | None) -> tuple[Any, bool]:
 		if not isinstance(tool_calls, list):

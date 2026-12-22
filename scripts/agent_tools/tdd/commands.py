@@ -48,6 +48,7 @@ def shell_test_delete_targets(cmd: str, *, cwd: Path | None=None) -> list[Path]:
 # @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._cached_shell_writes()`
 # @used-by :func:`agent_tools.issue_first_gate.record_shell_issue_first_events()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__handle_run_command()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__can_skip_without_transcript()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__collect_pending_targets()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__evaluate_opencode()`
 # @used-by :meth:`test_issue_first_gate.IssueFirstGateCoreTests.test_shell_write_targets_detects_test_production_and_doc_writes()`

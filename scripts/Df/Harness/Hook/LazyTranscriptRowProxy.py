@@ -5,9 +5,10 @@ from collections.abc import Callable, Iterator, Mapping
 from typing import Any, override
 class LazyTranscriptRowProxy(Mapping[str, Any]):
 	# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
+	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._hydrate_index_rows()`
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._parse_line_proxy()`
-	def __init__(self, meta: dict[str, Any], *, line_offset: int, line_len: int, has_content: bool, content: Any=None, hydrated: bool=False, content_loader: Callable[[int, int], Any] | None=None, has_compacted_calls: bool=False, calls_loader: Callable[[int, int], Any] | None=None) -> None:
+	def __init__(self, meta: dict[str, Any], *, line_offset: int, line_len: int, has_content: bool, content: Any=None, hydrated: bool=False, content_loader: Callable[[int, int], Any] | None=None, has_compacted_calls: bool=False, calls_loader: Callable[[int, int], Any] | None=None, compaction_checked: bool=False) -> None:
 		self.__meta = meta
 		self.__line_offset = line_offset
 		self.__line_len = line_len
@@ -19,6 +20,7 @@ class LazyTranscriptRowProxy(Mapping[str, Any]):
 		self.__calls_hydrated = not has_compacted_calls
 		self.__calls_loader = calls_loader
 		self.__calls: Any = None
+		self.__compaction_checked = compaction_checked or has_compacted_calls
 	# @used-by python
 	# @see :meth:`collections.abc.Mapping.__contains__()`
 	@override
@@ -66,6 +68,7 @@ class LazyTranscriptRowProxy(Mapping[str, Any]):
 			self.__hydrated = True
 		return self.__content
 	# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
+	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._to_index_entry()`
 	def index_entry(self) -> dict[str, Any]:
 		r = {**self.__meta, 'line_len': self.__line_len, 'line_offset': self.__line_offset}
@@ -73,6 +76,8 @@ class LazyTranscriptRowProxy(Mapping[str, Any]):
 			r['has_content'] = True
 		if self.__has_compacted_calls:
 			r['has_compacted_calls'] = True
+		if self.__compaction_checked:
+			r['compaction_checked'] = True
 		return r
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_clients_accept_mapping_and_skip_read_file_hydration()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`
@@ -81,3 +86,22 @@ class LazyTranscriptRowProxy(Mapping[str, Any]):
 	@property
 	def is_hydrated(self) -> bool:
 		return self.__hydrated
+	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__collect_inline_code_spans()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_segment()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.unwrap_watchdog()`
+	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.expand_text()`
+	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.resolve_tokens()`
+	# @used-by :meth:`Df.Harness.Command.ShellLexer.ShellLexer.split_segments()`
+	# @used-by :meth:`Df.Harness.Command.WrapperUnwrapper.WrapperUnwrapper.__peel_py_launcher()`
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__anchor_token_span()`
+	# @used-by :meth:`Df.Harness.Hook.ActiveSegmentCache.ActiveSegmentCache.__row_sig()`
+	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__center_window()`
+	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.mask_quoted()`
+	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__extract_failure_output()`
+	# @used-by :meth:`Df.Harness.Text.Article.LinkStyleAuditor.LinkStyleAuditor.__check_bare_urls()`
+	# @used-by :meth:`Df.Harness.Text.Article.StructureAuditor.StructureAuditor.__check_line_references()`
+	# @used-by :meth:`test_command_ir.TestCommandIr.test_shell_lexer_value_objects_and_wrappers()`
+	@property
+	def span(self) -> tuple[int, int]:
+		return (self.__line_offset, self.__line_len)

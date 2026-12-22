@@ -145,7 +145,9 @@ class HookTraceCacheAndWatchdogTests(unittest.TestCase):
 			trace_event_cache.clear_in_process_trace_cache()
 			rows_after = trace_event_cache.load_transcript_rows_cached(tpath, cwd=proj)
 			self.assertEqual([row0, row1, row2], rows_after)
-			self.assertNotEqual(before_bytes, idx_path.read_bytes())
+			# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
+			from Df.Harness.Hook.TraceStepJournal import TraceStepJournal
+			self.assertTrue(TraceStepJournal.journal_path(idx_path).is_file())
 			self.assertEqual([], hook_runtime.iter_turn_state_files(turns_dir))
 	# 2026-12-01 "Protect trace-index writes with non-blocking try-lock balking": https://github.com/dmitry-ai/harness/issues/489
 	# @used-by :mod:`unittest`
