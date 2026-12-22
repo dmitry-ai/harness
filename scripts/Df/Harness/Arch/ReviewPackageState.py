@@ -145,6 +145,8 @@ class ReviewPackageState:
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.apply_dispatches()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__find_indexed_entry()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__validate_dispatch_target()`
+	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__warm_block_reason()`
 	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_04_epistemic_convergence_gate_cross_root_dispatch_prepare_unindexed_and_linked_repo()`
 	@staticmethod
 	def find_package(index: dict[str, Any], package_ref: str) -> tuple[str, dict[str, Any]] | None:

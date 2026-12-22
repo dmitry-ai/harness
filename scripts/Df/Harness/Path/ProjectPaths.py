@@ -605,6 +605,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_arch_m92_wt2_isolation_gate`
 	# @used-by :mod:`test_arch_m92_wt3_round_proof_slice`
 	# @used-by :mod:`test_arch_m92_wt3a_platform_round_slice`
+	# @used-by :mod:`test_arch_m92_wt4_warm_continuation`
 	# @used-by :mod:`test_arch_pre_prepare_static_gate`
 	# @used-by :mod:`test_arch_readonly_and_design_draft`
 	# @used-by :mod:`test_arch_review_cli`

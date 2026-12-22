@@ -144,6 +144,7 @@ def _sqlite_planner_final(conn: sqlite3.Connection, idx: int, rows: list) -> dic
 				rows.append(r)
 	return r
 # 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
+# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__ag_has_review_input()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__slice_round()`
 def dfh_ag_review_inputs(root: Any, rows: list[dict[str, Any]], parent_id: str, reviewer_id: str, *, role: str='ARCH', expected_package_sha256: str | None=None) -> list[dict[str, Any]]:
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())

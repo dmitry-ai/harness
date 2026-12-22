@@ -77,6 +77,8 @@ class ArchPrepareCommandParser:
 			r = joined.resolve()
 		return r
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_dispatch()`
+	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_send_message()`
+	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_subagent()`
 	@staticmethod
 	def extract_package_refs(text: str) -> list[str]:
 		found: list[str] = []

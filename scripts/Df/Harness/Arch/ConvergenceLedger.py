@@ -3,9 +3,12 @@
 # 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 from __future__ import annotations
 from collections.abc import Mapping, Sequence
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+import json
+import sqlite3
 import subprocess
 # 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
@@ -23,17 +26,34 @@ class ConvergenceLedger:
 	LOW_NOVELTY_RATIO = 0.98
 	MAX_BONUS_ROUNDS = 1
 	MAX_ROUNDS = 2
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	MAX_WARM_ROUNDS = 2
 	OPEN = 'OPEN'
 	REPEAT_STREAK_LIMIT = 2
+	WARM_CACHE_TTL_SECONDS = 600
+	WARM_REWRITE_RATIO_LIMIT = 0.5
 	# 2026-12-14 "Remove HARD_BLOCKED and USER_ADR_REQUIRED round-cap locks from convergence gates": https://github.com/dmitry-ai/harness/issues/726
+	__COMPACT_TYPES = frozenset({'checkpoint', 'compacted', 'context_compacted'})
 	__LEGACY_RETIRED_STATES = frozenset({'CONTEXT_ROTATION_REQUIRED', 'HARD_BLOCKED', 'USER_ADR_REQUIRED'})
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	@staticmethod
 	def __apply_approved(entry: dict[str, Any], pkg: Mapping[str, Any], pkg_sha: str, review_id: str, parent_id: str, now_iso: str) -> None:
 		mod_hashes = dict(pkg.get('module_hashes') or {})
 		spec_txt = str(pkg.get('spec_text') or pkg.get('response_text') or '') or None
-		entry.update({'state': ConvergenceLedger.OPEN, 'total_rounds': 0, 'effective_rounds': 0, 'max_rounds': ConvergenceLedger.MAX_ROUNDS, 'rotation_epoch': 0, 'repeat_streak': 0, 'last_signatures': [], 'resolved_signatures': [], 'seen_artifact_hashes': [], 'last_spec_text': None, 'round1_package_sha256': None, 'round1_findings': [], 'round1_module_hashes': {}, 'round1_flagged_modules': [], 'cycle_open_sigs': [], 'cycle_flagged_modules': [], 'remediation': None, 'thrash_reasons': [], 'rotation_pending': False, 'clean_module_hashes': mod_hashes, 'last_approved_module_hashes': mod_hashes, 'last_approved_spec_text': spec_txt, 'base_approved_sha256': pkg_sha, 'last_approved_sha256': pkg_sha, 'last_review_id': review_id, 'last_parent_id': parent_id, 'updated_at': now_iso})
+		entry.update({'state': ConvergenceLedger.OPEN, 'total_rounds': 0, 'effective_rounds': 0, 'max_rounds': ConvergenceLedger.MAX_ROUNDS, 'rotation_epoch': 0, 'repeat_streak': 0, 'last_signatures': [], 'resolved_signatures': [], 'seen_artifact_hashes': [], 'last_spec_text': None, 'round1_package_sha256': None, 'round1_findings': [], 'round1_module_hashes': {}, 'round1_flagged_modules': [], 'cycle_open_sigs': [], 'cycle_flagged_modules': [], 'remediation': None, 'thrash_reasons': [], 'rotation_pending': False, 'clean_module_hashes': mod_hashes, 'last_approved_module_hashes': mod_hashes, 'last_approved_spec_text': spec_txt, 'base_approved_sha256': pkg_sha, 'last_approved_sha256': pkg_sha, 'last_review_id': review_id, 'last_parent_id': parent_id, 'active_reviewer_id': None, 'warm_rounds_used': 0, 'last_reviewer_final_step': None, 'last_verdict_at': None, 'reviewer_compacted': False, 'updated_at': now_iso})
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`ConvergenceLedger.record_verdict()`
+	@staticmethod
+	def __apply_warm_state(entry: dict[str, Any], index: Mapping[str, Any], review_id: str, now_iso: str, *, reviewer_id: str | None=None, reviewer_final_step: int | None=None) -> None:
+		eff_rev, eff_step, compacted = ConvergenceLedger.__resolve_warm_reviewer(index, review_id, reviewer_id, reviewer_final_step)
+		if eff_rev:
+			prev_rev, eff_low = (str(entry.get('active_reviewer_id') or '').strip().lower(), eff_rev.lower())
+			prior_seen = prev_rev != eff_low and any((isinstance(r, Mapping) and str(r.get('reviewer_id') or '').strip().lower() == eff_low and r.get('review_id') != review_id for r in (*(index.get('reviews') or ()), *(index.get('aborted_dispatches') or ()))))
+			used = ConvergenceLedger.MAX_WARM_ROUNDS if prior_seen else (int(entry.get('warm_rounds_used') or 0) + 1 if prev_rev == eff_low else 0)
+			next_active = None if compacted or ConvergenceLedger.MAX_WARM_ROUNDS <= used else eff_rev
+			entry.update({'active_reviewer_id': next_active, 'warm_rounds_used': used, 'last_reviewer_final_step': eff_step, 'last_verdict_at': now_iso, 'reviewer_compacted': compacted})
 	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	@staticmethod
@@ -97,41 +117,99 @@ class ConvergenceLedger:
 			r: dict[str, Any] = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.OPEN, 'unblock': None}
 		elif None is not artifact_hash and artifact_hash in (entry.get('seen_artifact_hashes') or ()):
 			r = {'allowed': False, 'reason': 'Identical rejected artifact hash already failed arch-auditor (ping-pong resubmission blocked); modify code or spec, decompose into bounded child tasks, or delegate remediation to a self subagent before re-running arch-prepare (never exit via --blocked-report).', 'state': ConvergenceLedger.CONVERGING, 'unblock': None}
-		elif entry.get('state') in ConvergenceLedger.__LEGACY_RETIRED_STATES:
-			r = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.CONVERGING, 'unblock': None}
 		else:
-			r = {'allowed': True, 'reason': None, 'state': str(entry.get('state') or ConvergenceLedger.OPEN), 'unblock': None}
+			st = ConvergenceLedger.CONVERGING if entry.get('state') in ConvergenceLedger.__LEGACY_RETIRED_STATES else str(entry.get('state') or ConvergenceLedger.OPEN)
+			r = {'allowed': True, 'reason': None, 'state': st, 'unblock': None}
 		return r
 	# @used-by :meth:`ConvergenceLedger.delta_context_for_prepare()`
 	@staticmethod
 	def __has_existing_package(index: Mapping[str, Any], subject_sha256: str | None, key: str) -> bool:
+		return bool(subject_sha256) and any((isinstance(item, Mapping) and item.get('subject_sha256') == subject_sha256 and ReviewPackageState.ABORTED != item.get('state') and ConvergenceLedger.artifact_key(item.get('issue_url'), str(item.get('subject_kind') or 'design'), target_repo=item.get('target_repo')) == key for item in (index.get('packages') or {}).values()))
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`ConvergenceLedger.detect_proof_compaction()`
+	@staticmethod
+	def __jsonl_compacted(log_p: Path) -> bool:
 		r = False
-		if subject_sha256:
-			for item in (index.get('packages') or {}).values():
-				if isinstance(item, Mapping) and item.get('subject_sha256') == subject_sha256 and ReviewPackageState.ABORTED != item.get('state') and ConvergenceLedger.artifact_key(item.get('issue_url'), str(item.get('subject_kind') or 'design'), target_repo=item.get('target_repo')) == key:
-					r = True
-					break
+		try:
+			for ln in log_p.read_text(encoding='utf-8', errors='replace').splitlines():
+				if ln.strip().startswith('{') and any((tok in ln.lower() for tok in ConvergenceLedger.__COMPACT_TYPES)):
+					row = json.loads(ln)
+					rt = str(row.get('type') or '').lower() if isinstance(row, dict) else ''
+					pt = str(row['payload'].get('type') or '').lower() if isinstance(row, dict) and isinstance(row.get('payload'), dict) else ''
+					if rt in ConvergenceLedger.__COMPACT_TYPES or (rt in ('event_msg', 'response_item') and pt in ConvergenceLedger.__COMPACT_TYPES):
+						r = True
+						break
+		except (OSError, ValueError):
+			r = False
 		return r
 	# @used-by :meth:`ConvergenceLedger.__apply_needs_changes()`
 	@staticmethod
 	def __open_artifact_sigs(index: Mapping[str, Any], key: str) -> set[str]:
-		out: set[str] = set()
-		for f in index.get('open_findings') or ():
-			if isinstance(f, Mapping) and 'open' == f.get('status') and ConvergenceLedger.artifact_key(f.get('issue_url'), str(f.get('subject_kind') or 'design'), target_repo=f.get('target_repo')) == key:
-				out.add(FindingSignatureNormalizer.signature(f))
-		return out
+		return {FindingSignatureNormalizer.signature(f) for f in index.get('open_findings') or () if isinstance(f, Mapping) and 'open' == f.get('status') and ConvergenceLedger.artifact_key(f.get('issue_url'), str(f.get('subject_kind') or 'design'), target_repo=f.get('target_repo')) == key}
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`ConvergenceLedger.detect_proof_compaction()`
+	@staticmethod
+	def __sqlite_compacted(log_p: Path, reviewer_id: Any, final_step: Any) -> bool:
+		sid = str(reviewer_id or '').strip()
+		has_step = isinstance(final_step, int) and (not isinstance(final_step, bool))
+		r = False
+		if sid:
+			try:
+				with closing(sqlite3.connect(log_p.resolve().as_uri() + '?mode=ro', uri=True, timeout=0.5)) as conn:
+					sql = "SELECT 1 FROM session_message WHERE LOWER(session_id)=LOWER(?) AND type='compaction'" + (' AND seq<=? LIMIT 1' if has_step else ' LIMIT 1')
+					r = None is not conn.execute(sql, (sid, final_step) if has_step else (sid,)).fetchone()
+			except (OSError, sqlite3.Error):
+				r = False
+		return r
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`ConvergenceLedger.__apply_warm_state()`
+	@staticmethod
+	def __resolve_warm_reviewer(index: Mapping[str, Any], review_id: str, reviewer_id: str | None, reviewer_final_step: int | None) -> tuple[str | None, int | None, bool]:
+		matched = next((it for it in reversed(index.get('reviews') or ()) if isinstance(it, Mapping) and it.get('review_id') == review_id), None)
+		eff_rev = str(reviewer_id or (matched.get('reviewer_id') if None is not matched else '') or (review_id.split(':', 1)[0] if ':' in review_id else '')).strip() or None
+		raw_step = reviewer_final_step if None is not reviewer_final_step else (matched.get('reviewer_final_step') if None is not matched else None)
+		compacted = bool(matched.get('reviewer_compacted')) if None is not matched else False
+		return (eff_rev, raw_step if isinstance(raw_step, int) and (not isinstance(raw_step, bool)) else None, compacted)
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`ConvergenceLedger.evaluate_warm_continuation()`
+	@staticmethod
+	def __warm_reset_reason(entry: Mapping[str, Any], module_hashes: Mapping[str, str] | None, now_iso: str | None, reviewer_compacted: bool) -> str | None:
+		checks = ((ConvergenceLedger.OPEN == entry.get('state'), 'artifact_open'), (reviewer_compacted or bool(entry.get('reviewer_compacted')), 'reviewer_compacted'), (ConvergenceLedger.MAX_WARM_ROUNDS <= int(entry.get('warm_rounds_used') or 0), 'max_warm_rounds_reached'), (not str(entry.get('active_reviewer_id') or '').strip(), 'no_active_reviewer'), (ConvergenceLedger.__warm_ttl_expired(entry.get('last_verdict_at'), now_iso), 'cache_ttl_expired'), (None is not module_hashes and ConvergenceLedger.WARM_REWRITE_RATIO_LIMIT < ConvergenceLedger.__warm_rewrite_ratio(entry.get('last_module_hashes') or {}, module_hashes), 'module_rewrite_exceeded'))
+		return next((msg for cond, msg in checks if cond), None)
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`ConvergenceLedger.__warm_reset_reason()`
+	@staticmethod
+	def __warm_rewrite_ratio(prev_h: Mapping[str, str], cur_h: Mapping[str, str]) -> float:
+		union = set(prev_h) | set(cur_h)
+		return sum((1 for k in union if prev_h.get(k) != cur_h.get(k))) / len(union) if union else 0.0
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`ConvergenceLedger.__warm_reset_reason()`
+	@staticmethod
+	def __warm_ttl_expired(last_verdict_at: Any, now_iso: str | None) -> bool:
+		r = True
+		if isinstance(last_verdict_at, str) and last_verdict_at.strip():
+			try:
+				prev_dt = datetime.fromisoformat(last_verdict_at.strip().replace('Z', '+00:00'))
+				now_dt = datetime.fromisoformat(now_iso.strip().replace('Z', '+00:00')) if isinstance(now_iso, str) and now_iso.strip() else datetime.now(timezone.utc)
+				r = ConvergenceLedger.WARM_CACHE_TTL_SECONDS < (now_dt - prev_dt).total_seconds()
+			except ValueError:
+				r = True
+		return r
 	# @used-by :meth:`ConvergenceLedger.__has_existing_package()`
 	# @used-by :meth:`ConvergenceLedger.__open_artifact_sigs()`
 	# @used-by :meth:`ConvergenceLedger.check_prepare_allowed()`
 	# @used-by :meth:`ConvergenceLedger.consume_rotation_on_prepare()`
 	# @used-by :meth:`ConvergenceLedger.delta_context_for_prepare()`
+	# @used-by :meth:`ConvergenceLedger.evaluate_warm_continuation()`
 	# @used-by :meth:`ConvergenceLedger.open_blocking_finding_ids()`
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
+	# @used-by :meth:`ConvergenceLedger.round_start_step_for_reviewer()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_adr_precedent()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__evaluate_round2_scope()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates()`
 	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_05_per_file_diff_cap_removal_diff_and_adr_precedent_exclusion()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_07_r2_fixes_opencode_and_codex_compaction_detectors()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
 	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_01_anti_ping_pong_hash_block_and_dead_post_adr_bonus_removed()`
@@ -181,21 +259,28 @@ class ConvergenceLedger:
 			# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
 			r = ConvergenceLedger.__evaluate_entry_prepare(entry, artifact_hash=artifact_hash)
 		return r
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
+	@staticmethod
+	def clear_active_reviewer(index: dict[str, Any], *, reviewer_id: str | None=None, artifact_key: str | None=None) -> bool:
+		mutated, rev_low = (False, str(reviewer_id or '').strip().lower())
+		for key, entry in (index.get('convergence_ledgers') or {}).items():
+			if isinstance(entry, dict) and (None is artifact_key or key == artifact_key):
+				cur_rev = str(entry.get('active_reviewer_id') or '').strip().lower()
+				if cur_rev and ((not rev_low) or cur_rev == rev_low):
+					entry.update({'active_reviewer_id': None, 'last_reviewer_final_step': None})
+					mutated = True
+		return mutated
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.register_package_index()`
 	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates()`
 	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_02_legacy_retired_lock_states_unblocked_while_single_flight_enforced()`
 	@staticmethod
 	def consume_rotation_on_prepare(index: dict[str, Any], *, issue_url: str | None, kind: str, parent_id: str | None, target_repo: str | None=None, unblock: str | None=None) -> None:
 		ledgers = index.get('convergence_ledgers')
-		key = ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)
-		entry = ledgers.get(key) if isinstance(ledgers, dict) else None
+		entry = ledgers.get(ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)) if isinstance(ledgers, dict) else None
 		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 		if isinstance(entry, dict) and ConvergenceLedger.__can_rotate(entry, parent_id, unblock):
-			entry['rotation_epoch'] = int(entry.get('rotation_epoch') or 0) + 1
-			entry['repeat_streak'] = 0
-			entry['state'] = ConvergenceLedger.CONVERGING
-			entry['remediation'] = None
-			entry['rotation_pending'] = False
+			entry.update({'rotation_epoch': int(entry.get('rotation_epoch') or 0) + 1, 'repeat_streak': 0, 'state': ConvergenceLedger.CONVERGING, 'remediation': None, 'rotation_pending': False})
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# @used-by :meth:`ConvergenceLedger.delta_context_for_prepare()`
 	@staticmethod
@@ -225,6 +310,37 @@ class ConvergenceLedger:
 			elif ConvergenceLedger.OPEN == entry.get('state'):
 				r = ConvergenceLedger.__post_approval_delta_context(entry, module_hashes, cur_text, remediation_log)
 		return r
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_07_r2_fixes_opencode_and_codex_compaction_detectors()`
+	@staticmethod
+	def detect_proof_compaction(proof: Mapping[str, Any]) -> bool:
+		r = bool(proof.get('compacted')) or 0 < int(proof.get('compaction_count') or 0)
+		raw_log = proof.get('native_log')
+		if (not r) and isinstance(raw_log, (str, Path)) and str(raw_log).strip() and (log_p := Path(raw_log)).is_file():
+			suf = log_p.suffix.lower()
+			if 'opencode-ui' == proof.get('surface') or suf in ('.db', '.sqlite', '.sqlite3'):
+				r = ConvergenceLedger.__sqlite_compacted(log_p, proof.get('reviewer_id'), proof.get('final_step'))
+			elif '.jsonl' == suf:
+				r = ConvergenceLedger.__jsonl_compacted(log_p)
+		return r
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__prepare_convergence_guard()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__validate_dispatch_target()`
+	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__warm_block_reason()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_01_convergence_ledger_warm_lifecycle_ttl_compaction_rewrite_and_cap()`
+	@staticmethod
+	def evaluate_warm_continuation(index: Mapping[str, Any], *, issue_url: str | None, kind: str, target_repo: str | None=None, module_hashes: Mapping[str, str] | None=None, now_iso: str | None=None, reviewer_compacted: bool=False) -> dict[str, Any]:
+		key = ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)
+		ledgers = index.get('convergence_ledgers') or {}
+		entry = ledgers.get(key) if isinstance(ledgers, Mapping) else None
+		if not isinstance(entry, Mapping):
+			r: dict[str, Any] = {'eligible': False, 'active_reviewer_id': None, 'warm_rounds_used': 0, 'max_warm_rounds': ConvergenceLedger.MAX_WARM_ROUNDS, 'last_reviewer_final_step': None, 'reset_reason': 'no_active_reviewer'}
+		else:
+			reason = ConvergenceLedger.__warm_reset_reason(entry, module_hashes, now_iso, reviewer_compacted)
+			active = str(entry.get('active_reviewer_id') or '').strip() or None
+			r = {'eligible': None is reason, 'active_reviewer_id': active if None is reason else None, 'warm_rounds_used': int(entry.get('warm_rounds_used') or 0), 'max_warm_rounds': ConvergenceLedger.MAX_WARM_ROUNDS, 'last_reviewer_final_step': entry.get('last_reviewer_final_step') if None is reason else None, 'reset_reason': reason}
+		return r
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__remediation_errors()`
 	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_05_per_file_diff_cap_removal_diff_and_adr_precedent_exclusion()`
@@ -237,9 +353,12 @@ class ConvergenceLedger:
 		else:
 			r = []
 		return r
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_01_convergence_ledger_warm_lifecycle_ttl_compaction_rewrite_and_cap()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_07_r2_fixes_opencode_and_codex_compaction_detectors()`
 	@staticmethod
-	def record_verdict(index: dict[str, Any], pkg: Mapping[str, Any], verdict: Mapping[str, Any], *, review_id: str, package_sha256: str, parent_id: str, now_iso: str | None=None, effective_result: str | None=None, findings_override: Sequence[Mapping[str, Any]] | None=None) -> dict[str, Any]:
+	def record_verdict(index: dict[str, Any], pkg: Mapping[str, Any], verdict: Mapping[str, Any], *, review_id: str, package_sha256: str, parent_id: str, now_iso: str | None=None, effective_result: str | None=None, findings_override: Sequence[Mapping[str, Any]] | None=None, reviewer_id: str | None=None, reviewer_final_step: int | None=None) -> dict[str, Any]:
 		kind = str(pkg.get('subject_kind') or 'design')
 		key = ConvergenceLedger.artifact_key(pkg.get('issue_url'), kind, target_repo=pkg.get('target_repo'))
 		ledgers = index.setdefault('convergence_ledgers', {})
@@ -253,20 +372,27 @@ class ConvergenceLedger:
 			ConvergenceLedger.__apply_approved(entry, pkg, package_sha256, review_id, parent_id, stamp)
 		else:
 			ConvergenceLedger.__apply_needs_changes(index, entry, pkg, verdict, package_sha256, review_id, parent_id, stamp, findings_override=findings_override)
+			ConvergenceLedger.__apply_warm_state(entry, index, review_id, stamp, reviewer_id=reviewer_id, reviewer_final_step=reviewer_final_step)
 		return dict(entry)
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_abort_eligibility()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__build_auth_kwargs()`
+	@staticmethod
+	def round_start_step_for_reviewer(index: Mapping[str, Any], *, issue_url: str | None, kind: str, target_repo: str | None=None, reviewer_id: str) -> int | None:
+		entry = (index.get('convergence_ledgers') or {}).get(ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo))
+		active = str(entry.get('active_reviewer_id') or '').strip().lower() if isinstance(entry, Mapping) else ''
+		step = entry.get('last_reviewer_final_step') if isinstance(entry, Mapping) else None
+		return step if active and active == str(reviewer_id or '').strip().lower() and isinstance(step, int) and (not isinstance(step, bool)) else None
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.record_precedent()`
 	@staticmethod
 	def unblock_by_adr_precedent(index: dict[str, Any], artifact_key: str, *, precedent_key: str) -> dict[str, Any]:
 		entry = (index.get('convergence_ledgers') or {}).get(artifact_key)
 		if isinstance(entry, dict):
-			keys = list(entry.get('post_adr_precedent_keys') or ())
-			if precedent_key not in keys:
-				keys.append(precedent_key)
-			eff_r = int(entry.get('effective_rounds') or 0)
+			keys = list(dict.fromkeys([*(entry.get('post_adr_precedent_keys') or ()), precedent_key]))
 			# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
 			entry.pop('post_adr_bonus_rounds', None)
-			entry.update({'state': ConvergenceLedger.CONVERGING, 'remediation': None, 'rotation_pending': False, 'adr_escalated': True, 'repeat_streak': 0, 'post_adr_precedent_keys': keys, 'max_rounds': max(int(entry.get('max_rounds') or ConvergenceLedger.MAX_ROUNDS), eff_r + 1)})
+			entry.update({'state': ConvergenceLedger.CONVERGING, 'remediation': None, 'rotation_pending': False, 'adr_escalated': True, 'repeat_streak': 0, 'post_adr_precedent_keys': keys, 'max_rounds': max(int(entry.get('max_rounds') or ConvergenceLedger.MAX_ROUNDS), int(entry.get('effective_rounds') or 0) + 1)})
 			r = dict(entry)
 		else:
 			r = {}

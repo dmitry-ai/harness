@@ -104,7 +104,9 @@ class ArchConvergenceContractsTests(unittest.TestCase):
 			self.assertTrue(bool(dfh_review_trace_defects(proj, [f"Audit {prep['package']}"], [{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'read_file', 'args': {'Path': str(sibling / 'a.txt')}}]}], role='AA')[1]))
 			conv_db = backend / 'conversation_summaries.db'
 			_seed_ag_summary_db(conv_db, ((_REV_A, _CONV_A, 'arch-auditor', 'IDLE', 0), (_REV_B, _CONV_A, 'arch-auditor', 'IDLE', 0)))
-			for rid, rows in ((_REV_A, iso_rows), (_REV_B, [{'step_index': 0, 'type': 'USER_INPUT', 'content': f"Audit {prep['package']}"}, {'step_index': 1, 'type': 'PLANNER_RESPONSE', 'content': verdict_txt}])):
+			# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+			rev_b_rows = [{'step_index': 0, 'type': 'USER_INPUT', 'content': f"Audit {prep['package']}"}, {'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': f"python harness.py arch-review-input {proj.as_posix()} --package {prep['package']}"}}]}, {'step_index': 2, 'type': 'GENERIC', 'content': 'Command exited with code 0.\n' + json.dumps({'arch_review_input': 1, 'verified': True, 'project_root': proj.as_posix(), 'storage_root': proj.as_posix(), 'package': prep['package'], 'package_sha256': prep['package_sha256'], 'parent_id': _CONV_A, 'reviewer_id': _REV_B})}, {'step_index': 3, 'type': 'PLANNER_RESPONSE', 'content': verdict_txt}]
+			for rid, rows in ((_REV_A, iso_rows), (_REV_B, rev_b_rows)):
 				lp = backend / 'brain' / rid / '.system_generated/logs/transcript_full.jsonl'
 				lp.parent.mkdir(parents=True)
 				lp.write_text('\n'.join((json.dumps(r) for r in rows)) + '\n', encoding='utf-8')

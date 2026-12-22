@@ -267,6 +267,7 @@ class ReviewStorageRouter:
 			raise ValueError(f'Frozen architecture review package digest mismatch: {pkg_rel}')
 		return (loaded[0], cls.__session_root_from_pkg(loaded[4], sess), loaded[2], pkg_sha, loaded[4])
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__load_verified_package()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.dispatch_package()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.read_review_input()`
 	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_05a_r1_f1_f2_real_junction_refusal_in_parser_gate_and_router()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_06_symlink_refusal_and_locate_package_root_with_local_client_index()`

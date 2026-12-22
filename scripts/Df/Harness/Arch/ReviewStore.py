@@ -68,6 +68,9 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.__record_approved()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_approved_code_diff_clears_explicitly_resolved_findings_without_files_preserving_unrelated()`
 	# @used-by :meth:`test_arch_m92_wt3_round_proof_slice.ArchM92Wt3RoundProofSliceTests.test_01_review_store_and_facade_forward_expected_package_sha256_and_round_start_step()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_02_review_store_auto_round_start_step_and_warm_abort_pair_scoping()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_03_epistemic_and_review_prompt_gates_intercept_send_message_and_opencode_subagent()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_05_r1_fixes_warm_abort_slice_compaction_detection_dispatch_gate_and_child_report()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_05_unmocked_cross_root_codex_record_review_writes_proof_in_storage_root()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_09_r1_f1_to_f4_remoteless_default_canonical_dual_root_linked_repo_and_corrupt_cand()`
@@ -213,6 +216,8 @@ class ReviewStore:
 		chk = ConvergenceLedger.check_prepare_allowed(local_idx, issue_url=issue_url, kind=kind, parent_id=parent_id, target_repo=target_repo, repo=repo, participant_count=participant_count, cached_approval=cached, compaction_count=compaction_count, artifact_hash=art_hash)
 		if not chk['allowed']:
 			raise ValueError(f"EPISTEMIC-CONVERGENCE-GATE ({chk['state']}): {chk['reason']}")
+		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+		chk = {**chk, 'warm_continuation': ConvergenceLedger.evaluate_warm_continuation(local_idx, issue_url=issue_url, kind=kind, target_repo=target_repo, module_hashes=mod_hashes)}
 		eff_delta = delta_context if None is not delta_context else ConvergenceLedger.delta_context_for_prepare(local_idx, issue_url=issue_url, kind=kind, module_hashes=mod_hashes, target_repo=target_repo, cur_text=cur_text, subject_sha256=subject_sha256, cached_approval=cached, remediation_log=remediation_log)
 		return (chk, eff_delta)
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
@@ -242,6 +247,29 @@ class ReviewStore:
 		if precedents:
 			basis['accepted_adr_precedents'] = sorted((str(p.get('precedent_key') or '') for p in precedents if p.get('precedent_key')))
 		return hashlib.sha256(json_data(basis)).hexdigest()
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`ReviewStore.record_review()`
+	@staticmethod
+	def __build_auth_kwargs(store_root: Path, sess_root: Path, pkg_sha: str, pkg: dict[str, Any], reviewer_id: str, round_start_step: int | None) -> dict[str, Any]:
+		eff_start = round_start_step if None is not round_start_step else ConvergenceLedger.round_start_step_for_reviewer(ReviewIndexRepository.load(store_root), issue_url=pkg.get('issue_url'), kind=str(pkg.get('subject_kind') or 'design'), target_repo=pkg.get('target_repo'), reviewer_id=reviewer_id)
+		return {'expected_package_sha256': pkg_sha, **({'storage_root': store_root} if store_root != sess_root else {}), **({'round_start_step': eff_start} if None is not eff_start else {})}
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`ReviewStore.mark_packages_dispatched()`
+	@staticmethod
+	def __validate_dispatch_target(idx: dict[str, Any], package_refs: Sequence[str], norm_warm: str | None) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		for found in (ReviewPackageState.find_package(idx, ref) for ref in package_refs):
+			if None is not found:
+				sha, pe = found
+				if pe.get('state') in (ReviewPackageState.RECORDED, ReviewPackageState.CACHED):
+					r = {'allowed': False, 'reason': f"Package {pe.get('package')} is in terminal state {pe.get('state')} and cannot transition to DISPATCHED.", 'state': pe.get('state'), 'package_sha256': sha, 'matched_count': 0}
+				elif norm_warm:
+					warm = ConvergenceLedger.evaluate_warm_continuation(idx, issue_url=pe.get('issue_url'), kind=str(pe.get('subject_kind') or 'design'), target_repo=pe.get('target_repo'), module_hashes=pe.get('module_hashes'))
+					if (not warm.get('eligible')) or str(warm.get('active_reviewer_id') or '').strip().lower() != norm_warm.lower():
+						r = {'allowed': False, 'reason': f"Warm delta continuation blocked ({warm.get('reset_reason') or 'reviewer_mismatch'}): start a cold arch-auditor instead of reusing {norm_warm}.", 'state': pe.get('state'), 'package_sha256': sha, 'matched_count': 0}
+				if None is not r:
+					break
+		return r
 	# 2026-12-22 "Implement round-sliced review proofs and expected_package_sha256 binding": https://github.com/dmitry-ai/harness/issues/817
 	# @used-by :meth:`ReviewStore.authenticate_report()`
 	@staticmethod
@@ -288,11 +316,26 @@ class ReviewStore:
 		if hashlib.sha256(report_bytes).hexdigest() != proof.get('final_response_sha256'):
 			raise ValueError(VerdictDecoder.diagnose_digest_mismatch(report_bytes, proof.get('final_response_sha256')))
 		return proof
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_dispatch()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_02_review_store_auto_round_start_step_and_warm_abort_pair_scoping()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_05_r1_fixes_warm_abort_slice_compaction_detection_dispatch_gate_and_child_report()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_06_r2_fixes_ag_missing_receipt_abort_and_live_upward_send_message()`
+	@staticmethod
+	def dispatch_package(root: Path, package_ref: str, *, parent_id: str | None=None, reviewer_id: str | None=None, repo: Path | None=None) -> dict[str, Any]:
+		store_root, sess_root, _pkg_p, pkg_rel, pkg_sha, _pkg = ReviewStorageRouter.locate_package(root, package_ref, repo=repo, parent_id=parent_id)
+		res = ReviewStore.mark_packages_dispatched(store_root, (pkg_rel,), parent_id=parent_id, warm_reviewer_id=reviewer_id)
+		if (not res.get('allowed', True)) or ReviewPackageState.DISPATCHED != res.get('state'):
+			raise ValueError(str(res.get('reason') or f"Package {pkg_rel} cannot transition to DISPATCHED (state: {res.get('state')})"))
+		norm_rev = str(reviewer_id or '').strip() or None
+		return {'dispatched': True, 'session_root': sess_root.as_posix(), 'storage_root': store_root.as_posix(), 'package': pkg_rel, 'package_sha256': pkg_sha, 'state': res.get('state'), 'warm_reviewer_id': norm_rev}
 	# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
 	# 2026-12-02 "Add ReviewPackageState lifecycle tracking in ReviewStore": https://github.com/dmitry-ai/harness/issues/519
 	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 	# @used-by :func:`agent_tools.arch.review_store.inspect_arch_status()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_check()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_02_review_store_auto_round_start_step_and_warm_abort_pair_scoping()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_03_epistemic_and_review_prompt_gates_intercept_send_message_and_opencode_subagent()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_02_review_store_allows_consecutive_rejections_without_tripped_lock()`
 	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_cross_package_and_unknown_surface_replay()`
@@ -335,13 +378,32 @@ class ReviewStore:
 	# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
 	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_dispatch()`
+	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_warm_dispatch()`
+	# @used-by :meth:`ReviewStore.dispatch_package()`
 	# @used-by :meth:`ReviewStore.mark_package_dispatched()`
 	@staticmethod
-	def mark_packages_dispatched(root: Path, package_refs: Sequence[str], *, parent_id: str | None=None) -> dict[str, Any]:
+	def mark_packages_dispatched(root: Path, package_refs: Sequence[str], *, parent_id: str | None=None, warm_reviewer_id: str | None=None) -> dict[str, Any]:
 		r: dict[str, Any] = {'allowed': True, 'package_sha256': None, 'state': None, 'matched_count': 0}
 		if ReviewIndexRepository.index_path(root).is_file() and package_refs:
-			r = ReviewIndexRepository.locked_update(root, lambda idx: ReviewLedgerWriter.apply_dispatches(idx, package_refs, parent_id=parent_id))
+			norm_warm = str(warm_reviewer_id or '').strip() or None
+			# @used-by :meth:`ReviewStore.mark_packages_dispatched()`
+			def _apply(idx: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+				pre_err = ReviewStore.__validate_dispatch_target(idx, package_refs, norm_warm)
+				if None is not pre_err:
+					out: tuple[dict[str, Any], bool] = (pre_err, False)
+				else:
+					res, mut = ReviewLedgerWriter.apply_dispatches(idx, package_refs, parent_id=parent_id)
+					pe = (idx.get('packages') or {}).get(res.get('package_sha256')) if res.get('package_sha256') else None
+					if res.get('allowed') and ReviewPackageState.DISPATCHED == res.get('state') and isinstance(pe, dict):
+						mut = mut or (bool(norm_warm) or 'warm_reviewer_id' in pe)
+						pe['warm_reviewer_id'] = norm_warm if norm_warm else pe.pop('warm_reviewer_id', None)
+						if None is pe.get('warm_reviewer_id'):
+							pe.pop('warm_reviewer_id', None)
+					out = (res, mut)
+				return out
+			r = ReviewIndexRepository.locked_update(root, _apply)
 		return r
 	# 2026-12-02 "Implement ThrashCircuitState and ArchThrashGate anti-thrashing circuit breaker": https://github.com/dmitry-ai/harness/issues/520
 	# 2026-12-05 "Allow child subagent parent binding in Antigravity ReviewProver": https://github.com/dmitry-ai/harness/issues/549
@@ -390,6 +452,11 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_04_convergence_ledger_post_approval_delta_verify()`
 	# @used-by :meth:`test_arch_m92_wt3_round_proof_slice.ArchM92Wt3RoundProofSliceTests.test_01_review_store_and_facade_forward_expected_package_sha256_and_round_start_step()`
 	# @used-by :meth:`test_arch_m92_wt3_round_proof_slice.ArchM92Wt3RoundProofSliceTests.test_02_native_evidence_branch_enforces_package_sha256_and_round_start_step()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_02_review_store_auto_round_start_step_and_warm_abort_pair_scoping()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_03_epistemic_and_review_prompt_gates_intercept_send_message_and_opencode_subagent()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_04_arch_dispatch_cli_registration_and_docs_parity()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_05_r1_fixes_warm_abort_slice_compaction_detection_dispatch_gate_and_child_report()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_06_r2_fixes_ag_missing_receipt_abort_and_live_upward_send_message()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_01_incomplete_design_spec_fails_tier0_without_package_or_index_mutation()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_02_syntax_and_single_class_module_violations_fail_tier0()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_03_breaking_symbol_removal_blocks_omitted_consumer_and_passes_when_covered()`
@@ -519,6 +586,9 @@ class ReviewStore:
 	# @used-by :meth:`test_arch_design_proxy.ArchDesignProxyTests.__record_approved()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_approved_code_diff_clears_explicitly_resolved_findings_without_files_preserving_unrelated()`
 	# @used-by :meth:`test_arch_m92_wt3_round_proof_slice.ArchM92Wt3RoundProofSliceTests.test_01_review_store_and_facade_forward_expected_package_sha256_and_round_start_step()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_02_review_store_auto_round_start_step_and_warm_abort_pair_scoping()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_03_epistemic_and_review_prompt_gates_intercept_send_message_and_opencode_subagent()`
+	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_05_r1_fixes_warm_abort_slice_compaction_detection_dispatch_gate_and_child_report()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_01_prepare_input_record_roundtrip_via_repo_writes_zero_files_in_client()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_05_unmocked_cross_root_codex_record_review_writes_proof_in_storage_root()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_09_r1_f1_to_f4_remoteless_default_canonical_dual_root_linked_repo_and_corrupt_cand()`
@@ -541,11 +611,8 @@ class ReviewStore:
 		if issues:
 			raise ValueError('Invalid arch-auditor verdict: ' + '; '.join(issues))
 		# 2026-12-22 "Implement round-sliced review proofs and expected_package_sha256 binding": https://github.com/dmitry-ai/harness/issues/817
-		auth_kw: dict[str, Any] = {'expected_package_sha256': pkg_sha}
-		if store_root != sess_root:
-			auth_kw['storage_root'] = store_root
-		if None is not round_start_step:
-			auth_kw['round_start_step'] = round_start_step
+		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+		auth_kw = ReviewStore.__build_auth_kwargs(store_root, sess_root, pkg_sha, pkg, reviewer_id, round_start_step)
 		proof = self.__auth_fn(sess_root, parent_id, reviewer_id, report_bytes, Path(pkg_rel).name, native_evidence=native_evidence, wait_timeout=wait_timeout, platform=platform, instance=instance, **auth_kw)
 		v_sha = hashlib.sha256(report_bytes).hexdigest()
 		pp = project_paths(store_root, exact_root=True)
@@ -553,6 +620,11 @@ class ReviewStore:
 		v_rel = v_path.relative_to(pp.root).as_posix() if v_path.is_relative_to(pp.root) else v_path.as_posix()
 		rev_id = f'{reviewer_id}:{v_sha[:12]}'
 		# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
-		entry = {'review_id': rev_id, 'parent_id': parent_id, 'reviewer_id': reviewer_id, 'package': pkg_rel, 'package_sha256': pkg_sha, 'verdict': v_rel, 'verdict_sha256': v_sha, 'result': verdict['result'], 'subject_kind': pkg['subject_kind'], 'subject_sha256': pkg['subject_sha256'], 'recorded_at': datetime.now(timezone.utc).isoformat()}
+		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+		f_step = proof.get('final_step')
+		step_extra: dict[str, Any] = {'reviewer_final_step': f_step} if isinstance(f_step, int) and (not isinstance(f_step, bool)) else {}
+		if ConvergenceLedger.detect_proof_compaction(proof):
+			step_extra['reviewer_compacted'] = True
+		entry: dict[str, Any] = {'review_id': rev_id, 'parent_id': parent_id, 'reviewer_id': reviewer_id, 'package': pkg_rel, 'package_sha256': pkg_sha, 'verdict': v_rel, 'verdict_sha256': v_sha, 'result': verdict['result'], 'subject_kind': pkg['subject_kind'], 'subject_sha256': pkg['subject_sha256'], 'recorded_at': datetime.now(timezone.utc).isoformat(), **step_extra}
 		res = ReviewLedgerWriter.persist_review_index(store_root, pkg, verdict, entry)
 		return {'valid': True, 'session_root': sess_root.as_posix(), 'storage_root': store_root.as_posix(), 'review_id': rev_id, 'result': res['result'], 'raw_result': res['raw_result'], 'approval_provenance': res['approval_provenance'], 'advisory_backlog': res['advisory_backlog'], 'audit_duration_ms': res['audit_duration_ms'], 'verdict': v_rel, 'verdict_sha256': v_sha, 'package': pkg_rel, 'package_sha256': pkg_sha, 'cached_modules': res['cached_modules'], 'open_findings': res['open_findings'], 'convergence': res['convergence'], 'native_proof': proof.get('proof')}

@@ -180,7 +180,8 @@ class EpistemicConvergenceTests(unittest.TestCase):
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 		import agent_tools.gates.epistemic_convergence as gate_shim
-		self.assertEqual(frozenset({'invoke_subagent', 'run_command'}), gate_shim.TOOLS)
+		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+		self.assertEqual(frozenset({'invoke_subagent', 'run_command', 'send_message', 'subagent'}), gate_shim.TOOLS)
 		self.assertNotIn('write_file', gate_shim.TOOLS)
 		self.assertNotIn('edit_file', gate_shim.TOOLS)
 		self.assertIn('epistemic_convergence', GateEnforcementPolicy.NON_WAIVABLE_PRE_TOOL_MODULES)

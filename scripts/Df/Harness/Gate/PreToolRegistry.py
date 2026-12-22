@@ -19,7 +19,8 @@ class PreToolRegistry:
 		# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
 		'command_regex_ban': frozenset({'write_file', 'edit_file'}),
 		# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
-		'epistemic_convergence': frozenset({'invoke_subagent', 'run_command'}),
+		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+		'epistemic_convergence': frozenset({'invoke_subagent', 'run_command', 'send_message', 'subagent'}),
 		'external_write': frozenset({'run_command'}),
 		'git_write': frozenset({'run_command'}),
 		'issue_comment': frozenset({'write_file', 'edit_file'}),
@@ -28,7 +29,8 @@ class PreToolRegistry:
 		# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
 		'legacy_powershell': frozenset({'run_command'}),
 		# 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
-		'review_prompt': frozenset({'invoke_subagent'}),
+		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+		'review_prompt': frozenset({'invoke_subagent', 'send_message', 'subagent'}),
 		# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
 		'reviewer_isolation': frozenset({'edit_file', 'read_file', 'run_command', 'write_file'}),
 		'rules_budget': frozenset({'write_file', 'edit_file'}),

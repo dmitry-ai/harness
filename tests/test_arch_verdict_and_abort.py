@@ -169,6 +169,13 @@ class ArchVerdictAndAbortTests(unittest.TestCase):
 			with self.assertRaises(RetryableProofError):
 				DispatchAborter(self.root, proof_fn=lambda *_a, **_kw: (_ for _ in ()).throw(ValueError('no final'))).abort(prep['package'], parent_id=_PARENT, reviewer_id=_REV_A, reason='Still running')
 		ag_fenced_ok = self.__seed_ag_paths(_REV_B, prep['package'], reply='```json\n' + json.dumps(self.__valid_verdict(prep['package'], prep['package_sha256'], result='needs_changes')) + '\n```')
+		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+		ag_log_p = Path(ag_fenced_ok['brain_dir']) / _REV_B / '.system_generated/logs/transcript_full.jsonl'
+		ag_rows = [json.loads(ln) for ln in ag_log_p.read_text(encoding='utf-8').splitlines() if ln.strip()]
+		ag_rows.insert(1, {'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': f"python harness.py arch-review-input {self.root.as_posix()} --package {prep['package']}"}}]})
+		ag_rows.insert(2, {'step_index': 2, 'type': 'GENERIC', 'content': 'Command exited with code 0.\n' + json.dumps({'arch_review_input': 1, 'verified': True, 'project_root': self.root.as_posix(), 'storage_root': self.root.as_posix(), 'package': prep['package'], 'package_sha256': prep['package_sha256'], 'parent_id': _PARENT, 'reviewer_id': _REV_B})})
+		ag_rows[3]['step_index'] = 3
+		ag_log_p.write_text('\n'.join((json.dumps(r) for r in ag_rows)) + '\n', encoding='utf-8')
 		with patch('Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.resolve_target', return_value=('antigravity', None, 'A6')), patch('Df.Harness.lib.ag_inputs.dfh_antigravity_paths', return_value=ag_fenced_ok):
 			with self.assertRaisesRegex(ValueError, 'arch-record-review'):
 				DispatchAborter(self.root, proof_fn=lambda *_a, **_kw: (_ for _ in ()).throw(ValueError('no final'))).abort(prep['package'], parent_id=_PARENT, reviewer_id=_REV_B, reason='Valid fenced verdict exists')

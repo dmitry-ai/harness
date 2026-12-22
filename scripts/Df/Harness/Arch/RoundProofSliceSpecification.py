@@ -86,6 +86,8 @@ class RoundProofSliceSpecification:
 		else:
 			r = b''.join((line for line, idx in parsed if isinstance(idx, int) and (None is round_start_step or idx > round_start_step) and (None is final_step or idx <= final_step)))
 		return r
+	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__trace_response_texts()`
+	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__slice_round()`
 	@staticmethod
 	def slice_ag_rows(rows: list[dict[str, Any]], *, round_start_step: int | None=None, final_step: int | None=None) -> list[dict[str, Any]]:
@@ -99,6 +101,8 @@ class RoundProofSliceSpecification:
 			r = b''.join((line for idx, line in enumerate(raw.splitlines(keepends=True)) if (None is round_start_step or idx > round_start_step) and (None is final_step or idx <= final_step)))
 		return r
 	# @used-by :func:`Df.Harness.lib.codex_metadata.dfh_codex_review_inputs()`
+	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__trace_response_texts()`
+	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_codex()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__select_final_event()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.run()`
 	@staticmethod
