@@ -40,7 +40,7 @@ class PivotPromptEnvelopeSpecification:
 		if errs:
 			raise ValueError('; '.join(errs))
 		return prompt
-	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.__check_send_message()`
+	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.__check_pkg_message()`
 	@staticmethod
 	def is_pivot_package_text(text: str) -> bool:
 		return None is not PivotPromptEnvelopeSpecification.__PIVOT_PKG_RE.search(str(text or ''))

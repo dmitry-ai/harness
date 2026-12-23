@@ -14,7 +14,8 @@ END = '<!-- harness:native-loader:end -->'
 ISSUE = 'https://github.com/dmitry-ai/harness/issues/35'
 # 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
 # 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
-PURPOSES = {'AA': 'Independent substantive review of the five stages and KB consistency.', 'AF': 'Collection and extraction of evidence for an assigned question.', 'ARCH': 'Independent falsifier audit of software design patterns and architecture specifications.', 'BUILDER': 'Isolated linked-worktree code and test implementation worker without nested subagents.', 'STRATEGIST': 'Sterile read-only strategic pivot arbitration over divergent architecture audits.'}
+# 2026-12-23 "Register cross-platform POLICY role and PolicyPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/848
+PURPOSES = {'AA': 'Independent substantive review of the five stages and KB consistency.', 'AF': 'Collection and extraction of evidence for an assigned question.', 'ARCH': 'Independent falsifier audit of software design patterns and architecture specifications.', 'BUILDER': 'Isolated linked-worktree code and test implementation worker without nested subagents.', 'POLICY': 'Sterile read-only SCOPE-1 policy compiler producing typed PolicyDeltaReport deltas.', 'STRATEGIST': 'Sterile read-only strategic pivot arbitration over divergent architecture audits.'}
 START = '<!-- harness:native-loader:start -->'
 # @used-by :func:`Df.Harness.lib.native_ag_plan._resolve_shared_owned_hash()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_antigravity_plan()`

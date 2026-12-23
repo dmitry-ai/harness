@@ -6,7 +6,15 @@ import json
 NAME = 'REVIEWER-ISOLATION-GATE'
 PRIORITY = 15
 TOOLS = frozenset({'edit_file', 'read_file', 'run_command', 'write_file'})
-_CANDIDATE_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'child', 'strategist'})
+# 2026-12-23 "Register cross-platform POLICY role and PolicyPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/848
+_CANDIDATE_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'child', 'policy', 'policy-verifier', 'strategist'})
+# @used-by :func:`_is_candidate_child_context()`
+def _ctx_is_candidate(data: object) -> bool:
+	r = False
+	if isinstance(data, dict):
+		role, agent = (str(data.get('role') or '').strip().lower(), str(data.get('agent') or '').strip().lower())
+		r = 'primary' != role and (role in _CANDIDATE_ROLES or agent in _CANDIDATE_ROLES)
+	return r
 # @used-by :func:`_is_candidate_child_context()`
 def _find_ctx_file(cwd: str, cid: str) -> Path | None:
 	start = Path(cwd)
@@ -21,8 +29,7 @@ def _is_candidate_child_context(payload: dict) -> bool:
 	fp = _find_ctx_file(cwd, cid) if cid and cwd else None
 	if None is not fp:
 		try:
-			data = json.loads(fp.read_text(encoding='utf-8'))
-			r = isinstance(data, dict) and str(data.get('role') or '').strip().lower() in _CANDIDATE_ROLES
+			r = _ctx_is_candidate(json.loads(fp.read_text(encoding='utf-8')))
 		except (OSError, ValueError):
 			r = False
 	else:
@@ -30,6 +37,7 @@ def _is_candidate_child_context(payload: dict) -> bool:
 	return r
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__load_builtin_entry()`
 # @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_04_pointerless_dual_repo_transcript_and_db_fallback()`
+# @used-by :meth:`test_policy_verifier_role_and_envelope.PolicyVerifierRoleAndEnvelopeTests.test_05_plugin_isolation_null_coercion_and_concurrency_defaults()`
 def check(name: str, args: dict, payload: dict | None=None) -> str | None:
 	if not isinstance(payload, dict) or (not _is_candidate_child_context(payload)):
 		r: str | None = None

@@ -11,7 +11,8 @@ class ReviewerIsolationPreToolGate:
 	MUTATING_TOOLS = frozenset({'edit_file', 'write_file'})
 	PATH_KEYS = ('AbsolutePath', 'Cwd', 'DirectoryPath', 'Path', 'SearchPath', 'TargetFile', 'path', 'workdir')
 	READ_TOOLS = frozenset({'read_file'})
-	REVIEWER_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'strategist'})
+	# 2026-12-23 "Register cross-platform POLICY role and PolicyPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/848
+	REVIEWER_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'policy', 'policy-verifier', 'strategist'})
 	SHELL_TOOLS = frozenset({'run_command'})
 	# @used-by :meth:`ReviewerIsolationPreToolGate.__resolve_allowed_roots()`
 	@staticmethod
@@ -133,6 +134,7 @@ class ReviewerIsolationPreToolGate:
 	# @used-by :func:`agent_tools.gates.reviewer_isolation.check()`
 	# @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_01_reviewer_isolation_pretool_gate_sqlite_identity_and_cross_repo_roots()`
 	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_06_antigravity_system_message_unwrap_and_live_pretool_isolation_parity()`
+	# @used-by :meth:`test_policy_verifier_role_and_envelope.PolicyVerifierRoleAndEnvelopeTests.test_04_review_prompt_and_isolation_gates_enforce_policy_verifier_across_surfaces_and_budget()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		if isinstance(payload, Mapping):

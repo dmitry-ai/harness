@@ -15,7 +15,8 @@ class SubagentConcurrencyPreToolGate:
 	TOOLS = frozenset({'invoke_subagent', 'subagent'})
 	__DEFAULTS: dict[str, Any] = {
 		'enforce_weekly_uniform_pacing': True,
-		'exempt_agent_types': ('af-worker', 'arch-auditor', 'arch-strategist', 'browser', 'upwork-aa', 'upwork-af'),
+		# 2026-12-23 "Register cross-platform POLICY role and PolicyPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/848
+		'exempt_agent_types': ('af-worker', 'arch-auditor', 'arch-strategist', 'browser', 'policy-verifier', 'upwork-aa', 'upwork-af'),
 		'max_concurrent_workers': 2,
 		'min_parallel_quota_fraction': 0.25,
 		'quota_cache_ttl_seconds': 60.0,
@@ -26,6 +27,7 @@ class SubagentConcurrencyPreToolGate:
 	__SAFE_ID_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 	# @used-by :func:`agent_tools.gates.subagent_concurrency.check()`
 	# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_05_opencode_subagent_code_worker_enforces_subagent_concurrency_gate()`
+	# @used-by :meth:`test_policy_verifier_role_and_envelope.PolicyVerifierRoleAndEnvelopeTests.test_05_plugin_isolation_null_coercion_and_concurrency_defaults()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_01_exempt_auditors_and_upwork_reviewers_always_allowed()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_02_quota_5h_floor_and_weekly_uniform_pacing_block_workers()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_03_same_step_burst_ramp_and_running_count_enforce_max_concurrent()`
@@ -279,6 +281,7 @@ class SubagentConcurrencyPreToolGate:
 		return r
 	# @used-by :func:`agent_tools.gates.subagent_concurrency.check()`
 	# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_05_opencode_subagent_code_worker_enforces_subagent_concurrency_gate()`
+	# @used-by :meth:`test_policy_verifier_role_and_envelope.PolicyVerifierRoleAndEnvelopeTests.test_05_plugin_isolation_null_coercion_and_concurrency_defaults()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_01_exempt_auditors_and_upwork_reviewers_always_allowed()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_02_quota_5h_floor_and_weekly_uniform_pacing_block_workers()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_03_same_step_burst_ramp_and_running_count_enforce_max_concurrent()`

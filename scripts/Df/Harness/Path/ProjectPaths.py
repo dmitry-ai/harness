@@ -877,6 +877,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_phase1_verification_cache`
 	# @used-by :mod:`test_plan_deliverable_pipeline`
 	# @used-by :mod:`test_platform_review_storage_root`
+	# @used-by :mod:`test_policy_verifier_role_and_envelope`
 	# @used-by :mod:`test_polyglot_land`
 	# @used-by :mod:`test_pretool_trace_o1_journal`
 	# @used-by :mod:`test_primary_inspection_counter`
