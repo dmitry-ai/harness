@@ -351,6 +351,7 @@ class ActiveTurnPointer:
 			data = json.loads(p.read_text(encoding='utf-8')) if (p := cls.pointer_path(turns_dir, norm_cid)).is_file() and (not HookWorkspaceLocator.is_link(p)) else None
 		return data if isinstance(data, dict) and norm_cid == str(data.get('conversation_id') or '').strip().lower() else None
 	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__resolve_policy_inputs()`
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__find_parent_open_binding()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__resolve_telemetry_binding()`
@@ -419,6 +420,7 @@ class ActiveTurnPointer:
 	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_04_stall_circuit_gate_uses_active_turn_pointer_with_zero_heavy_or_budget_imports()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_03_liveness_probe_abandoned_transition_cleans_sidecars_and_keeps_pointer_invariant()`
 	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_03_turn_policy_repository_and_active_pointer_projection_roundtrip()`
+	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_04_stage_adapter_rule_file_surface_allows_aspect_and_compiler_default_catalog()`
 	@classmethod
 	def write(cls, turns_dir: Path | str, conversation_id: str, payload: Mapping[str, Any]) -> Path | None:
 		raw_cid = str(conversation_id or '').strip()

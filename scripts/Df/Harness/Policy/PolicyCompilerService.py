@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Aspect.AspectRegistry import AspectRegistry
 from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
@@ -112,6 +113,9 @@ class PolicyCompilerService:
 	# @used-by :meth:`PolicyCompilerService.__compile_via_extractor()`
 	@classmethod
 	def __invoke_extractor(cls, platform: str, extractor: Any, prompt: str, *, timeout: float, backend: Any, instance: Any, ops: Mapping[str, Any]) -> dict[str, Any]:
+		# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
+		if None is extractor and None is ops.get('policy_extractor') and (not str(backend or '').strip()) and (not str(instance or '').strip()):
+			raise RuntimeError('Daemon policy extraction requires an explicit profile backend or instance')
 		port = cls.__resolve_extractor(platform, extractor, backend=backend, instance=instance, ops=ops)
 		res = port.extract(prompt, timeout=min(max(0.01, float(timeout)), cls.DEFAULT_TIMEOUT_S))
 		if not isinstance(res, Mapping):
@@ -227,7 +231,8 @@ class PolicyCompilerService:
 		from Df.Harness.lib.completion_core import dfh_turns_folder
 		eff_ops = ops or {}
 		tdir = (eff_ops.get('folder') or dfh_turns_folder)(root)
-		reg = eff_ops.get('policy_registry') or AspectRegistry()
+		# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
+		reg = eff_ops.get('policy_registry') or AspectCatalog.default_registry()
 		doc = cls.compile_turn_policy(tdir, str(value.get('key') or ''), conversation_id=str(native.get('conversation_id') or value.get('conversation_id') or ''), platform=str(native.get('platform') or value.get('platform') or ''), requests=turn.get('requests') or value.get('requests') or (), clarifications=turn.get('clarifications') or value.get('clarifications') or (), registry=reg, extractor=eff_ops.get('policy_extractor'), backend=native.get('native_backend'), instance=native.get('instance'), ops=eff_ops, persist=False, existing_policy=value.get('aspect_policy') if isinstance(value.get('aspect_policy'), Mapping) else None, cur_start_step=turn.get('start_step') if int is type(turn.get('start_step')) else None)
 		value['aspect_policy'] = doc
 		return ActivePolicyProjection.project_digest(doc)
@@ -237,9 +242,11 @@ class PolicyCompilerService:
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_02_daemon_timeout_fail_closed_pending_retry_and_single_pretool_retry_cap()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_03_multi_turn_conversation_inheritance_chronological_grant_revoke_and_presets()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_06_r1_fixes_exhausted_circuit_key_pending_retry_roundtrip_locked_sig_and_turn_carry()`
+	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_04_stage_adapter_rule_file_surface_allows_aspect_and_compiler_default_catalog()`
 	@classmethod
 	def compile_turn_policy(cls, turns_dir: Path | str, turn_key: str, *, conversation_id: str, platform: str, requests: Sequence[Mapping[str, Any]], clarifications: Sequence[Mapping[str, Any]]=(), registry: AspectRegistry | None=None, extractor: Any=None, prior_policy: Mapping[str, Any] | None=None, extra_attachments: Sequence[Mapping[str, Any]]=(), timeout: float=DEFAULT_TIMEOUT_S, backend: Any=None, instance: Any=None, ops: Mapping[str, Any] | None=None, persist: bool=True, existing_policy: Mapping[str, Any] | None=None, cur_start_step: int | None=None, is_retry: bool=False) -> dict[str, Any]:
-		tdir, eff_ops, reg = (Path(turns_dir).resolve(), ops or {}, registry or AspectRegistry())
+		# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
+		tdir, eff_ops, reg = (Path(turns_dir).resolve(), ops or {}, registry or AspectCatalog.default_registry())
 		existing, eff_start = cls.__load_existing_context(tdir, turn_key, existing_policy, cur_start_step)
 		req_sha, (clar_sha, clar_cnt) = (cls.__requests_hash(requests), cls.__clarifications_hash(clarifications))
 		cb = PolicyCircuitBreaker.check(existing, requests_sha256=req_sha, clarifications_sha256=clar_sha, registry_version=reg.registry_version())

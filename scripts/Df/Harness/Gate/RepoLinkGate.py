@@ -87,6 +87,7 @@ class RepoLinkGate:
 						r.append(f'LINK-6: Cross-repository relative link {href} targets {slug}{suffix}; use a tagged GitHub URL https://github.com/{slug}/{kind}/<tag>{suffix}')
 		return r
 	# @used-by :func:`agent_tools.repo_link_gate.chat_repo_link_issues()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_repo_links_tags_and_worktree_isolation()`
 	@staticmethod
@@ -100,6 +101,7 @@ class RepoLinkGate:
 				errors.extend(RepoLinkResolver.validate_github_url(href, root))
 		return dfa_unique_fast(errors)
 	# @used-by :func:`agent_tools.repo_link_gate.file_repo_link_issues()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_issues()`
 	# @used-by :meth:`RepoLinkGate.verify_staged()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_repo_links_tags_and_worktree_isolation()`
 	@staticmethod

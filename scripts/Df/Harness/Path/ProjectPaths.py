@@ -524,7 +524,9 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Core.Codec.FileUriCodec.FileUriCodec.decode_file_uri()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationHtmlResolver.ObservationHtmlResolver.resolve()`
 	# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.__is_deleted_worktree()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_issues()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportInputSpecification.BlockedReportInputSpecification.__canonical_key()`
 	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.__classify_candidate()`
 	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.__open_turn_keys()`
@@ -1006,6 +1008,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_verification_observability`
 	# @used-by :mod:`test_watchdog_and_timeout_gate`
 	# @used-by :mod:`test_watchdog_event_typed_fail_closed`
+	# @used-by :mod:`test_wave1_aspect_checks`
 	# @used-by :mod:`test_wave1_worker_isolation`
 	# @used-by :mod:`test_wave2_pytest_xdist_and_single_pass_cov`
 	# @used-by :mod:`test_wave3_xref_and_worktree_guard`

@@ -10,6 +10,7 @@ class LocalSourceAuditor:
 	# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops._raw_doc_grounding_and_links()`
 	# @used-by :func:`agent_tools.source_grounding.local_source_grounding_issues()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__audit_touched_text()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_local_grounding()`
 	# @used-by :meth:`Df.Harness.Issue.CommentGrounder.CommentGrounder.check_grounding()`
@@ -159,6 +160,7 @@ class LocalSourceAuditor:
 		return self.__ledger_tuples
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops._raw_doc_grounding_and_links()`
 	# @used-by :func:`agent_tools.source_grounding.local_source_grounding_issues()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__audit_touched_text()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_local_grounding()`
 	# @used-by :meth:`Df.Harness.Issue.CommentGrounder.CommentGrounder.check_grounding()`

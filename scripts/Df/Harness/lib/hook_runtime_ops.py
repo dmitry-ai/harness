@@ -21,6 +21,7 @@ _WF_BOLD_SENT_RE = re.compile('[A-Za-z\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u04
 _WF_PROSE_SENT_RE = re.compile('(?:[\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451A-Za-z0-9\\u00ab\\u00bb"(),:-]+\\s+){3,}[\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451A-Za-z]{3,}[.!?]\\s+[A-Z\\u0410-\\u042f\\u0401][a-z\\u0430-\\u044f\\u0451]{2,}\\s+[\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451A-Za-z0-9]+\\s+[\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451A-Za-z0-9]+')
 # @used-by :func:`_scan_hook_line()`
 # @used-by :func:`_scan_workflow_line()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4SingleSentenceCheck.Doc4SingleSentenceCheck.evaluate()`
 def _clean_doc4_line(text: str, *, ignore_case: bool) -> str:
 	cleaned = re.sub('`[^`]*`', 'code', text)
 	cleaned = re.sub('\\[([^\\]]+)\\]\\([^)]+\\)', '\\1', cleaned)
@@ -50,6 +51,8 @@ def _scan_workflow_line(lineno: int, stripped: str, issues: list[str]) -> None:
 	elif _WF_PROSE_SENT_RE.search(cleaned):
 		issues.append(f'DOC-4 violation on line {lineno}: multiple sentences on a single line (place each sentence on its own line)')
 # @used-by :func:`dfh_scan_doc4_sentence_issues()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4HardBreakCheck.Doc4HardBreakCheck.evaluate()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4SingleSentenceCheck.Doc4SingleSentenceCheck.evaluate()`
 def _update_fence(stripped: str, in_fence: bool, marker: str) -> tuple[bool, str, bool]:
 	m_fence = _FENCE_RE.match(stripped)
 	if not m_fence:

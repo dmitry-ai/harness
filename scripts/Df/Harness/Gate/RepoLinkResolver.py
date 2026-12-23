@@ -156,6 +156,7 @@ class RepoLinkResolver:
 			r = 0 == proc.returncode
 		return r
 	# @used-by :func:`agent_tools.repo_link_gate.is_skipped_repo_link_doc()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_issues()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.verify_staged()`
 	@staticmethod
 	def is_skipped_doc(path: Path | str) -> bool:
