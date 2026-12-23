@@ -31,8 +31,9 @@ class GateEnforcementPolicy:
 	# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
 	# 2026-12-21 "Enforce subagent concurrency cap, 5h quota floor, and weekly uniform-pacing guard": https://github.com/dmitry-ai/harness/issues/810
 	# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
+	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 	NON_WAIVABLE_PRE_TOOL_MODULES = frozenset({
-		'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'command_regex_ban', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'legacy_powershell', 'review_prompt', 'reviewer_isolation', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subagent_concurrency', 'subprocess_hygiene', 'worktree_isolation',
+		'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'command_regex_ban', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'legacy_powershell', 'main_checkout_git_mutation', 'review_prompt', 'reviewer_isolation', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subagent_concurrency', 'subprocess_hygiene', 'worktree_isolation',
 	})
 	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
 	@classmethod
@@ -101,6 +102,7 @@ class GateEnforcementPolicy:
 	# @used-by :meth:`GateEnforcementPolicy.can_defer_pre_tool_violation()`
 	# @used-by :meth:`test_command_regex_ban.TestCommandRegexBanAndCliLazyImports.test_pre_tool_gate_registry_policy_and_staged_gates()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_01_policy_classification_invariants_and_fail_closed_defaults()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_04_registry_non_waivable_policy_and_hot_hook_startup_budget()`
 	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_04_registry_priority_and_non_waivable_policy_under_lite_lease()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_05_registry_non_waivable_policy_and_runtime_json_config()`
 	@staticmethod

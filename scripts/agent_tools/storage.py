@@ -73,6 +73,8 @@ def journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__try_once()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__unqueue()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.release()`
+# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__clear_lease_auth()`
+# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__write_lease_auth()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__update_single_turn_locked()`
 # @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.__clear_hold_file()`
 # @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.__write_json()`
@@ -140,6 +142,7 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__persist_evidence()`
 # @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__write_verified()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__save()`
+# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__write_lease_auth()`
 # @used-by :meth:`Df.Harness.Git.WorktreeExcludeManager.WorktreeExcludeManager.__append_pattern()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__update_single_turn_locked()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.persist_issue_evidence()`

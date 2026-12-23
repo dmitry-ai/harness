@@ -4,8 +4,11 @@ from pathlib import Path
 from typing import Any
 # 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
 from Df.Core.Git.SystemGitResolver import SystemGitResolver
+# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
+from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
+from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
 from Df.Harness.lib.path_resolve import dfh_tool_list, dfh_tool_path
-from agent_tools.git_gate import READ_SUBCOMMANDS, classify_git_argv, cleanup_stale_credential_locks, is_agent_git_context, normalize_host_path, run_git_hook, verify_git_write_invocation
+from agent_tools.git_gate import READ_SUBCOMMANDS, cleanup_stale_credential_locks, is_agent_git_context, normalize_host_path, run_git_hook, verify_git_write_invocation
 import os
 import subprocess
 import sys
@@ -18,6 +21,14 @@ class GitShim:
 	# @used-by :meth:`helpers.ShimSubprocessHarness.ShimSubprocessHarness.__resolve_real_git()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_cli_subsystem_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_dispatcher_and_git_shim_modes()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_02_pretool_and_git_shim_block_primary_mutations_and_allow_worktree()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_03_spoofed_lease_token_rejected_while_worktree_merger_succeeds()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_05_f02_multi_flag_and_env_override_bypasses_blocked()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_06_f03_f04_local_push_forms_and_benign_token_mentions()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_07_f01_f05_f06_cleanup_daily_tag_empty_sha_and_push_validator()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_08_r2_f01_to_f04_windows_push_gitdir_chained_c_and_pwsh_env()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_09_27_mutating_subcommands_and_intra_command_cd_tracking()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_10_f01_to_f06_stash_symref_post_c_gitdir_push_and_cd_flags()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_07_git_shim_forwards_std_fds_with_create_no_window()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_09_resolve_system_git_excludes_worktree_shim_and_cwd()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_11_git_exe_commit_gate_and_nested_repo_gate_work_with_shim_on_path()`
@@ -43,13 +54,16 @@ class GitShim:
 	def __prepare(self) -> tuple[list[str], dict[str, str]]:
 		mode = (self.__shim_mode or os.environ.get('GIT_SHIM_MODE') or os.environ.get('UPWORK_GIT_SHIM_MODE') or 'inject').strip().lower()
 		effective = [self.__normalize_arg_token(tok) for tok in self.__argv]
-		subcommand, has_flag = classify_git_argv(effective)
+		# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
+		sub_idx, _ = GitWriteCommandInspector.parse_git_argv(effective)
+		subcommand = effective[sub_idx].lower() if None is not sub_idx else None
+		has_flag = None is not sub_idx and '--no-optional-locks' in effective[:sub_idx]
 		if subcommand in READ_SUBCOMMANDS and (not has_flag):
 			if 'reject' == mode:
 				raise ValueError(f'EXEC-5 violation: git {subcommand} requires --no-optional-locks')
 			effective = ['--no-optional-locks', *effective]
-		elif subcommand in ('commit', 'push', 'filter-branch', 'merge', 'rebase', 'cherry-pick'):
-			verify_git_write_invocation(effective, cwd=self.__cwd)
+		elif subcommand in GitWriteCommandInspector.ROUTED_MUTATING_SUBCOMMANDS:
+			self.__verify_mutating(effective, subcommand)
 		if subcommand in _NET_SUBCOMMANDS and (not any((tok.lower().startswith('credentialstore.locktimeoutms=') for tok in effective))):
 			effective = ['-c', 'credentialstore.locktimeoutms=5000', *effective]
 		# 2026-12-08 "Replace git.cmd shim with native executable launcher and migrate WorktreeLockFinder to pwsh": https://github.com/dmitry-ai/harness/issues/620
@@ -100,12 +114,26 @@ class GitShim:
 					r = fd
 					break
 		return r
+	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
+	# @used-by :meth:`GitShim.__prepare()`
+	def __verify_mutating(self, effective: list[str], subcommand: str) -> None:
+		MainCheckoutMutationSpecification.verify_or_raise(effective, subcommand=subcommand, cwd=self.__cwd)
+		if subcommand in ('commit', 'push', 'filter-branch', 'merge', 'rebase', 'cherry-pick'):
+			verify_git_write_invocation(GitWriteCommandInspector.expand_attached_global_opts(effective), cwd=self.__cwd)
 	# @used-by :func:`git_shim.main()`
 	# @used-by :func:`git_shim.prepare_git_invocation()`
 	# @used-by :func:`git_shim.resolve_system_git()`
 	# @used-by :meth:`helpers.ShimSubprocessHarness.ShimSubprocessHarness.__resolve_real_git()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_cli_subsystem_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_dispatcher_and_git_shim_modes()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_02_pretool_and_git_shim_block_primary_mutations_and_allow_worktree()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_03_spoofed_lease_token_rejected_while_worktree_merger_succeeds()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_05_f02_multi_flag_and_env_override_bypasses_blocked()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_06_f03_f04_local_push_forms_and_benign_token_mentions()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_07_f01_f05_f06_cleanup_daily_tag_empty_sha_and_push_validator()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_08_r2_f01_to_f04_windows_push_gitdir_chained_c_and_pwsh_env()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_09_27_mutating_subcommands_and_intra_command_cd_tracking()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_10_f01_to_f06_stash_symref_post_c_gitdir_push_and_cd_flags()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_07_git_shim_forwards_std_fds_with_create_no_window()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_09_resolve_system_git_excludes_worktree_shim_and_cwd()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_11_git_exe_commit_gate_and_nested_repo_gate_work_with_shim_on_path()`

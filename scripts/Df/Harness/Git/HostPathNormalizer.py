@@ -15,6 +15,9 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__configured_excludes_file()`
 	# @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__resolve_path()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_commit_msg()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__linked_worktree_from_gitdir()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__resolve_base_dir()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__resolve_rel()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__read_commit_msg()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__resolve_commit_specs()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.__init__()`
@@ -44,6 +47,9 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__configured_excludes_file()`
 	# @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__resolve_path()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_commit_msg()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__linked_worktree_from_gitdir()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__resolve_base_dir()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__resolve_rel()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__read_commit_msg()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__resolve_commit_specs()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.__init__()`

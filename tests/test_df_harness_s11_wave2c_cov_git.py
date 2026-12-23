@@ -61,7 +61,8 @@ class DfHarnessS11Wave2CCovGitTests(unittest.TestCase):
 			(root / '.git').mkdir()
 			(root / 'msg.txt').write_text('https://github.com/o/r/issues/10\n', encoding='utf-8')
 			seen: list[tuple] = []
-			gate = SimpleNamespace(root=root, ensure_hooks=lambda: None, staged_paths=lambda: ['a.py'], verify_staged_blob_sizes=lambda p: seen.append(('blob', p)), verify_agent_staged=lambda p, **k: seen.append(('agent', p, k.get('message'))))
+			# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
+			gate = SimpleNamespace(root=root, ensure_hooks=lambda: None, is_issue_tracked=lambda: True, staged_paths=lambda: ['a.py'], verify_staged_blob_sizes=lambda p: seen.append(('blob', p)), verify_agent_staged=lambda p, **k: seen.append(('agent', p, k.get('message'))))
 			PushValidator(gate).validate(['git', 'commit', '-F', 'msg.txt', '--', 'a.py'], subcommand='commit', cwd=root, agent_context=True)
 			self.assertEqual(2, len(seen))
 			self.assertEqual(['a.py'], seen[0][1])

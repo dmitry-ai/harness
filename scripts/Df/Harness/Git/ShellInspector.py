@@ -68,7 +68,6 @@ class ShellInspector:
 			pos = max(end, start + 1)
 		return r
 	# @used-by :func:`agent_tools.shell_audit.classify_git_argv()`
-	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
 	def classify_git_argv(self, argv: list[str] | tuple[str, ...]) -> tuple[str | None, bool]:
 		tokens = list(argv)

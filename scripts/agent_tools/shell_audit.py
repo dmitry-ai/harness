@@ -35,7 +35,6 @@ def _split_shell_segments(cmd: str) -> list[str]:
 def _unquote(token: str) -> str:
 	return ShellArgCodec.unquote(token)
 # @used-by :func:`agent_tools.git_gate.verify_git_write_invocation()`
-# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__prepare()`
 # @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.is_git_commit_command()`
 # @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.is_git_rebase_command()`
 def classify_git_argv(argv: list[str] | tuple[str, ...]) -> tuple[str | None, bool]:

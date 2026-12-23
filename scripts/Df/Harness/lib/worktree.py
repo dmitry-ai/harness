@@ -20,6 +20,7 @@ def dfh_attach_land_telemetry(result: dict, plan: dict | None) -> dict:
 # @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
+# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__merge_with_lease_token()`
 # @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__push_and_finish()`
 # @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.merge()`
 # @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__fail_land()`

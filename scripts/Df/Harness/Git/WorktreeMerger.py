@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 from Df.Harness.Git.CommitTagger import CommitTagger
+# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
+from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.RepoHealthChecker import RepoHealthChecker
 from Df.Harness.Git.WorktreeCleaner import WorktreeCleaner
@@ -15,6 +17,7 @@ class WorktreeMerger:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_03_spoofed_lease_token_rejected_while_worktree_merger_succeeds()`
 	# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_01_worktree_merger_preserves_main_head_on_canary_failure()`
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool=True, push: bool, remove: bool, test_runs: int, test_res: dict | None, post_merge_fn, promote_snapshot: bool | None=None, snapshot_store: Path | None=None, tag: bool=False, plan: dict | None=None, git_exec_fn=None, cleanup_fn=None, health_fn=None, extra_tag_commits: Sequence[str]=()) -> None:
 		self.__main_repo, self.__wt_path = (main_repo, wt_path)
@@ -67,7 +70,24 @@ class WorktreeMerger:
 		from Df.Harness.Runtime.SnapshotPromoter import SnapshotPromoter
 		from agent_tools.runtime_snapshot import _canary_via_facade
 		return SnapshotPromoter(self.__main_repo, store_dir=self.__snapshot_store, base_ref=base_ref, canary_fn=_canary_via_facade)
+	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 	# @used-by :meth:`WorktreeMerger.merge()`
+	def __merge_with_lease_token(self, staged: dict | None, prev_head: str) -> dict:
+		try:
+			branch_sha = RepoGate(self.__main_repo).git('rev-parse', '--verify', self.__branch).decode('utf-8', errors='replace').strip()
+		except RuntimeError:
+			branch_sha = ''
+		with MainCheckoutMutationSpecification.merger_lease_scope(self.__main_repo, branch_sha):
+			ff = self.__git_exec(self.__main_repo, 'merge', '--ff-only', self.__branch)
+			if 0 != ff.returncode:
+				r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'ff_merge', ff.stderr.strip() or ff.stdout.strip(), test_runs=self.__test_runs, test_result=self.__test_res, plan=self.__plan)
+			else:
+				if self.__post_merge_fn:
+					self.__post_merge_fn(self.__main_repo)
+				snap, err_stage, err_msg = self.__post_merge_checks(staged, prev_head)
+				r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, err_stage, err_msg or 'Post-merge verification failed', test_runs=self.__test_runs, test_result=self.__test_res, plan=self.__plan) if None is not err_stage else self.__push_and_finish(snap)
+		return r
+	# @used-by :meth:`WorktreeMerger.__merge_with_lease_token()`
 	def __post_merge_checks(self, staged: dict | None, base_ref: str | None) -> tuple[dict | None, str | None, str | None]:
 		snap = self.__activate_staged_snapshot(staged, base_ref)
 		if None is not snap and (not snap.get('valid')):
@@ -78,7 +98,7 @@ class WorktreeMerger:
 		else:
 			r = (snap, None, None)
 		return r
-	# @used-by :meth:`WorktreeMerger.merge()`
+	# @used-by :meth:`WorktreeMerger.__merge_with_lease_token()`
 	def __push_and_finish(self, snap: dict | None) -> dict:
 		p_err = ''
 		if self.__push:
@@ -109,6 +129,7 @@ class WorktreeMerger:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
+	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_03_spoofed_lease_token_rejected_while_worktree_merger_succeeds()`
 	# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_01_worktree_merger_preserves_main_head_on_canary_failure()`
 	def merge(self) -> dict:
 		from Df.Harness.Runtime.SnapshotPromoter import SnapshotPromoter
@@ -118,14 +139,8 @@ class WorktreeMerger:
 			r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'snapshot_promote', str(staged.get('error') or 'Runtime snapshot promotion failed'), test_runs=self.__test_runs, test_result=self.__test_res, plan=self.__plan)
 		else:
 			try:
-				ff = self.__git_exec(self.__main_repo, 'merge', '--ff-only', self.__branch)
-				if 0 != ff.returncode:
-					r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'ff_merge', ff.stderr.strip() or ff.stdout.strip(), test_runs=self.__test_runs, test_result=self.__test_res, plan=self.__plan)
-				else:
-					if self.__post_merge_fn:
-						self.__post_merge_fn(self.__main_repo)
-					snap, err_stage, err_msg = self.__post_merge_checks(staged, prev_head)
-					r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, err_stage, err_msg or 'Post-merge verification failed', test_runs=self.__test_runs, test_result=self.__test_res, plan=self.__plan) if None is not err_stage else self.__push_and_finish(snap)
+				# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
+				r = self.__merge_with_lease_token(staged, prev_head)
 			finally:
 				SnapshotPromoter.cleanup_staged(staged)
 		return r
