@@ -14,6 +14,7 @@ class AspectRegistry:
 	# @used-by :func:`test_policy_compiler_lifecycle._build_registry()`
 	# @used-by :meth:`AspectRegistry.load_check()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.build_registry()`
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_02_registry_select_filters_stage_surface_and_tool_with_zero_imports()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_03_registry_lazy_load_version_hash_and_duplicate_rejection()`
@@ -28,11 +29,13 @@ class AspectRegistry:
 	# @used-by :meth:`AspectRegistry.registry_version()`
 	# @used-by :meth:`AspectRegistry.select()`
 	# @used-by :meth:`AspectRegistry.waivable_specs()`
+	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
 	def all_specs(self) -> tuple[AspectSpec, ...]:
 		return tuple(sorted(self.__specs.values(), key=lambda s: (s.priority, s.id)))
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_03_registry_lazy_load_version_hash_and_duplicate_rejection()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_02_real_prompts_grants_restrictions_and_non_directive_cases()`
+	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_01_aspect_catalog_registers_wave1_specs_with_zero_check_imports()`
 	def get(self, aspect_id: str) -> AspectSpec | None:
 		return self.__specs.get(aspect_id)
@@ -54,6 +57,7 @@ class AspectRegistry:
 	# @used-by :func:`test_daemon_policy_adapters._build_registry()`
 	# @used-by :func:`test_policy_compiler_lifecycle._build_registry()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.build_registry()`
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_02_registry_select_filters_stage_surface_and_tool_with_zero_imports()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_03_registry_lazy_load_version_hash_and_duplicate_rejection()`

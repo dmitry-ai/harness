@@ -13,6 +13,7 @@ from typing import Any
 # @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.check_chat()`
 # @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.check_file()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.audit()`
+# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__format_violations()`
 # @used-by :meth:`Df.Harness.Issue.PendingPeerFinder.PendingPeerFinder.find()`
 # @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__parse_log_index()`
 # @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.classify_test_command()`

@@ -206,7 +206,6 @@ class Regex(O):
 	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__base_heading_level()`
 	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__extract_frontmatter()`
 	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__shift_artifact_body()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4HardBreakCheck.Doc4HardBreakCheck.__is_missing_break()`
 	# @used-by :meth:`Df.Harness.Codec.PathUriCodec.PathUriCodec.normalize_host_path()`
 	# @used-by :meth:`Df.Harness.Experiment.CallChainParser.CallChainParser.__tokenize()`
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__matched_tools()`

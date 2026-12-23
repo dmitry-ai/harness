@@ -10,6 +10,7 @@ class Violation:
 	line: int | None = None
 	fingerprint: str = ''
 	severity: str = 'error'
+	# @used-by :meth:`Df.Harness.Aspect.ViolationRatchet.ViolationRatchet.__filter_aspect_excess()`
 	# @used-by :meth:`Df.Harness.Aspect.ViolationRatchet.ViolationRatchet.filter_new()`
 	def effective_fingerprint(self) -> str:
 		return self.fingerprint if self.fingerprint else f'{self.aspect_id}:{self.message}'

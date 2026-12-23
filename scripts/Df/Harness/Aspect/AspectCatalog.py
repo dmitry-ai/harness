@@ -1,13 +1,17 @@
 # 2026-12-23 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
 from __future__ import annotations
+from collections.abc import Collection
 from Df.Harness.Aspect.AspectRegistry import AspectRegistry
 from Df.Harness.Aspect.AspectSpec import AspectSpec
 from Df.Harness.Aspect.Polarity import Polarity
 from Df.Harness.Aspect.Stage import Stage
 class AspectCatalog:
+	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
+	MARKDOWN_ASPECT_IDS: frozenset[str] = frozenset({'doc4.hard_break', 'doc4.markdown_table', 'doc4.markdown_table.rule_file', 'doc4.single_sentence', 'link6.repo_blob', 'verify1.local_numbers'})
 	__DEFAULT_REGISTRY: AspectRegistry | None = None
 	__MD_MUTATION_TOOLS: frozenset[str] = frozenset({'Edit', 'MultiEdit', 'Write', 'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write_file', 'write_to_file'})
+	__SUB_REGISTRIES: dict[frozenset[str], AspectRegistry] = {}
 	# @used-by :meth:`AspectCatalog.build_registry()`
 	@classmethod
 	def __wave1_specs(cls) -> tuple[AspectSpec, ...]:
@@ -32,6 +36,7 @@ class AspectCatalog:
 		for spec in cls.__wave1_specs():
 			reg.register(spec)
 		return reg
+	# @used-by :meth:`AspectCatalog.sub_registry()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
@@ -42,3 +47,16 @@ class AspectCatalog:
 		if None is cls.__DEFAULT_REGISTRY:
 			cls.__DEFAULT_REGISTRY = cls.build_registry()
 		return cls.__DEFAULT_REGISTRY
+	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
+	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
+	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
+	@classmethod
+	def sub_registry(cls, aspect_ids: Collection[str]) -> AspectRegistry:
+		key = frozenset(aspect_ids)
+		if key not in cls.__SUB_REGISTRIES:
+			reg = AspectRegistry()
+			for spec in cls.default_registry().all_specs():
+				if spec.id in key:
+					reg.register(spec)
+			cls.__SUB_REGISTRIES[key] = reg
+		return cls.__SUB_REGISTRIES[key]

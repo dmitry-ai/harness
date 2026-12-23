@@ -101,6 +101,7 @@ class StageAdapter:
 	# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`StageAdapter.allows_aspect_for_turn()`
+	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
 	@classmethod
 	def __resolve_policy_inputs(cls, *, root: Path | str | None, turns_dir: Path | str | None, conversation_id: str | None, turn_key: str | None, turn_state: Mapping[str, Any] | None, payload: Mapping[str, Any] | None, target_path: str | None) -> tuple[Path | str | None, str | None, str | None, Mapping[str, Any] | None]:
 		ts = turn_state if isinstance(turn_state, Mapping) else {}
@@ -115,6 +116,7 @@ class StageAdapter:
 		return (tdir, cid, tk, pol_doc)
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`StageAdapter.__resolve_inferred_turn()`
+	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
 	@classmethod
 	def __resolve_scratch_target(cls, target_path: str | None) -> tuple[Path | None, str | None]:
 		r: tuple[Path | None, str | None] = (None, None)
@@ -133,7 +135,7 @@ class StageAdapter:
 		if isinstance(payload, Mapping) and (None is eff_tdir or (not eff_cid)):
 			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 			p_cid, raw_root, _, p_found = HookWorkspaceLocator.resolve_payload_workspace(payload)
-			eff_cid = eff_cid or p_cid or str(payload.get('trajectory_id') or payload.get('conversation_id') or '').strip() or None
+			eff_cid = eff_cid or p_cid or str(payload.get('trajectory_id') or payload.get('conversation_id') or payload.get('session_id') or '').strip() or None
 			if None is eff_tdir:
 				eff_tdir = p_found[1] if None is not p_found else (cls.__turns_dir_for_root(raw_root) if None is not raw_root else None)
 		return (eff_tdir, eff_cid)
@@ -171,7 +173,6 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.__check_embedded_slop()`
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.analysis_gate_issues()`
-	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__allow_markdown_tables()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_aspect_policy_propagates_across_all_six_consumers_without_cross_chat_leak()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_06_r1_fixes_scratch_ownership_stale_pointer_historical_isolation_and_custom_overlay()`
@@ -191,6 +192,8 @@ class StageAdapter:
 		return r
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
+	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
+	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_05_r1_fixes_transcript_path_session_id_link6_regex_and_doc4_ratchet_parity()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_02_doc4_atomic_checks_evaluate_ratchet_and_respect_surface_waivers()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_03_link6_and_verify1_atomic_checks_honor_surface_and_scratch_exclusions()`
 	@staticmethod
@@ -205,10 +208,13 @@ class StageAdapter:
 		ext = Path(rel_path).suffix.lower()
 		tgt = TargetDescriptor(surface=StageAdapter.infer_surface(rel_path, surface), path=rel_path, file_ext=ext, repo_root=repo_root)
 		return (tgt, StageContext(stage=Stage.GIT_STAGED, target=tgt, raw_text=staged_text, baseline_text=baseline_text, extra=extra, allow_disk_baseline=False, policy=policy))
+	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.check()`
+	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_01_failfast_mutator_normalizes_and_denies_via_gate_engine()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_02_observers_fire_under_full_policy_bypass_and_skip_allow_receipts_on_deny()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
+	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_03_scratch_drafts_skip_root_scan_and_stateless_payloads_skip_policy_disk_io()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_04_begin_live_pre_invocation_pointer_and_o1_gate_engine_short_circuit()`
 	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_01_file_tools_and_shell_bypasses_into_turns_dir_are_denied()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_02_doc4_atomic_checks_evaluate_ratchet_and_respect_surface_waivers()`
@@ -216,7 +222,7 @@ class StageAdapter:
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_04_stage_adapter_rule_file_surface_allows_aspect_and_compiler_default_catalog()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_06_r1_fixes_tool_selector_relative_rule_file_ratchet_multiplicity_and_project_root()`
 	@staticmethod
-	def for_pre_tool(payload: dict[str, Any], *, raw_text: str | None=None, baseline_text: str | None=None, surface: str | None=None, extra: dict[str, Any] | None=None, policy: TurnAspectPolicy | None=None) -> tuple[TargetDescriptor, StageContext]:
+	def for_pre_tool(payload: dict[str, Any], *, raw_text: str | None=None, baseline_text: str | None=None, surface: str | None=None, extra: dict[str, Any] | None=None, allow_disk_baseline: bool | None=None, policy: TurnAspectPolicy | None=None) -> tuple[TargetDescriptor, StageContext]:
 		tc = payload.get('toolCall') if isinstance(payload.get('toolCall'), dict) else {}
 		name = str(tc.get('name') or '').strip()
 		args = StageAdapter.__normalize_args(tc.get('args') if isinstance(tc.get('args'), dict) else {})
@@ -225,7 +231,7 @@ class StageAdapter:
 		ext = Path(path).suffix.lower() if path else ''
 		eff_raw = args['Content'] if None is raw_text and 'write_file' == name and isinstance(args.get('Content'), str) else raw_text
 		tgt = TargetDescriptor(surface=StageAdapter.infer_surface(path, surface), path=path, tool_name=name or None, file_ext=ext, repo_root=cwd)
-		return (tgt, StageContext(stage=Stage.PRE_TOOL, target=tgt, raw_text=eff_raw, baseline_text=baseline_text, tool_args=args, payload=payload, extra=extra, policy=policy))
+		return (tgt, StageContext(stage=Stage.PRE_TOOL, target=tgt, raw_text=eff_raw, baseline_text=baseline_text, tool_args=args, payload=payload, extra=extra, allow_disk_baseline=allow_disk_baseline, policy=policy))
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
 	@staticmethod
 	def for_turn_stop(state: dict[str, Any], *, raw_text: str | None=None, extra: dict[str, Any] | None=None, policy: TurnAspectPolicy | None=None) -> tuple[TargetDescriptor, StageContext]:
@@ -235,7 +241,6 @@ class StageAdapter:
 		return (tgt, StageContext(stage=Stage.TURN_STOP, target=tgt, raw_text=raw_text, baseline_text=None, payload=state, extra=extra, allow_disk_baseline=False, policy=policy))
 	# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
-	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__allow_markdown_tables()`
 	# @used-by :meth:`StageAdapter.for_git_staged()`
 	# @used-by :meth:`StageAdapter.for_pre_tool()`
 	@classmethod
@@ -259,6 +264,7 @@ class StageAdapter:
 		return r
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`StageAdapter.allows_aspect_for_turn()`
+	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_04_begin_live_pre_invocation_pointer_and_o1_gate_engine_short_circuit()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_06_r1_fixes_exhausted_circuit_key_pending_retry_roundtrip_locked_sig_and_turn_carry()`
 	@staticmethod
@@ -280,4 +286,16 @@ class StageAdapter:
 				r = TurnPolicyRepository.read_policy(turns_dir, tk)
 		else:
 			r = TurnAspectPolicy.empty()
+		return r
+	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
+	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
+	@classmethod
+	def resolve_policy_for_pre_tool(cls, payload: Mapping[str, Any] | None, *, target_path: str | None=None) -> TurnAspectPolicy:
+		has_cid = isinstance(payload, Mapping) and any((payload.get(k) for k in ('conversationId', 'conversation_id', 'sessionId', 'session_id', 'trajectory_id', 'transcriptPath')))
+		has_scratch = None is not cls.__resolve_scratch_target(target_path)[0]
+		if not (has_cid or has_scratch):
+			r = TurnAspectPolicy.empty()
+		else:
+			tdir, cid, tk, pol_doc = cls.__resolve_policy_inputs(root=None, turns_dir=None, conversation_id=None, turn_key=None, turn_state=None, payload=payload, target_path=target_path)
+			r = cls.resolve_policy(turns_dir=tdir, conversation_id=cid, turn_key=tk, policy_doc=pol_doc)
 		return r

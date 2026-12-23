@@ -57,6 +57,7 @@ class TurnPolicyRepository:
 		st = TurnPolicyRepository.__load_state_readonly(st_path)
 		raw = st.get('aspect_policy')
 		return TurnAspectPolicy.from_dict(raw if isinstance(raw, dict) else None)
+	# @used-by :func:`test_markdown_slop_gate_engine._seed_turn_policy()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_03_markdown_slop_gate_uses_compiled_aspect_policy_and_enforces_rule_file_hard_ban()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_06_r1_fixes_scratch_ownership_stale_pointer_historical_isolation_and_custom_overlay()`

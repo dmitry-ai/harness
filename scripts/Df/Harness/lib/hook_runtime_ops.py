@@ -21,7 +21,6 @@ _WF_BOLD_SENT_RE = re.compile('[A-Za-z\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u04
 _WF_PROSE_SENT_RE = re.compile('(?:[\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451A-Za-z0-9\\u00ab\\u00bb"(),:-]+\\s+){3,}[\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451A-Za-z]{3,}[.!?]\\s+[A-Z\\u0410-\\u042f\\u0401][a-z\\u0430-\\u044f\\u0451]{2,}\\s+[\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451A-Za-z0-9]+\\s+[\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451A-Za-z0-9]+')
 # @used-by :func:`_scan_hook_line()`
 # @used-by :func:`_scan_workflow_line()`
-# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4SingleSentenceCheck.Doc4SingleSentenceCheck.evaluate()`
 def _clean_doc4_line(text: str, *, ignore_case: bool) -> str:
 	cleaned = re.sub('`[^`]*`', 'code', text)
 	cleaned = re.sub('\\[([^\\]]+)\\]\\([^)]+\\)', '\\1', cleaned)
@@ -51,8 +50,6 @@ def _scan_workflow_line(lineno: int, stripped: str, issues: list[str]) -> None:
 	elif _WF_PROSE_SENT_RE.search(cleaned):
 		issues.append(f'DOC-4 violation on line {lineno}: multiple sentences on a single line (place each sentence on its own line)')
 # @used-by :func:`dfh_scan_doc4_sentence_issues()`
-# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4HardBreakCheck.Doc4HardBreakCheck.evaluate()`
-# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4SingleSentenceCheck.Doc4SingleSentenceCheck.evaluate()`
 def _update_fence(stripped: str, in_fence: bool, marker: str) -> tuple[bool, str, bool]:
 	m_fence = _FENCE_RE.match(stripped)
 	if not m_fence:
@@ -122,10 +119,12 @@ def dfh_read_last_user_segment(t_path: Path, *, prefer_full: bool=False, by_step
 	return (rows, last_ref, seg)
 # @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_markdown_slop_issues()`
 # @used-by :func:`test_upwork_intake_and_blocked_report_e2e._assert_all_kb_dual_mode_doc4()`
+# @used-by :meth:`Df.Harness.Aspect.StageContext.StageContext.doc4_sentence_issues()`
 # @used-by :meth:`Df.Harness.Workflow.KbAuditor.KbAuditor.doc4_sentence_issues()`
 # @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__is_doc4_clean()`
 # @used-by :meth:`test_hook_unification.HookUnificationTests.test_doc4_scanner_supports_hook_and_workflow_modes()`
 # @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_01_intake_indexer_emits_dual_mode_doc4_compliant_markdown()`
+# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
 # @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_02_rules_server_gate_tabled_md_reads_o1_policy_with_zero_transcript_opens()`
 # @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_02_intake_indexer_dual_mode_doc4_and_cli_recovery_roundtrip()`
 # @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_05_progress_publisher_and_renderer_pass_doc4_hook_mode_across_all_blocks()`

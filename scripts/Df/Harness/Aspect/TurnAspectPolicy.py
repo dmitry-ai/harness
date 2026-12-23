@@ -46,6 +46,7 @@ class TurnAspectPolicy:
 	# @used-by :func:`Df.Core.lib.reflection.param.type.dfr_param_type()`
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy_for_pre_tool()`
 	# @used-by :meth:`TurnAspectPolicy.from_dict()`
 	# @used-by :meth:`TurnAspectPolicy.from_digest()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_01_turn_aspect_policy_polarities_and_from_dict()`

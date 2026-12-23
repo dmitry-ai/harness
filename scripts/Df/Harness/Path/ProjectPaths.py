@@ -849,6 +849,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_magento_module_release_gate`
 	# @used-by :mod:`test_main_checkout_git_mutation_guard`
 	# @used-by :mod:`test_markdown_ratchet`
+	# @used-by :mod:`test_markdown_slop_gate_engine`
 	# @used-by :mod:`test_metadata_decomposition`
 	# @used-by :mod:`test_metadata_rules_contract`
 	# @used-by :mod:`test_metadata`

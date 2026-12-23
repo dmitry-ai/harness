@@ -150,7 +150,8 @@ class Scope1MarkdownTablePermissionTests(unittest.TestCase):
 			ActiveTurnPointer.write(c_turns, cid_live, {'canon_root': str(custom_root), 'conversation_id': cid_live, 'role': 'primary', 'turn_key': 'tk-ov', 'turns_dir': str(c_turns)})
 			TurnPolicyRepository.write_policy(c_turns, 'tk-ov', _GRANT_BOTH, conversation_id=cid_live)
 			self.assertEqual('allow', MarkdownSlopGate({'conversationId': cid_live, 'cwd': str(custom_root), 'toolCall': {'args': {'Content': _SAMPLE_TABLE_MD, 'Path': str(custom_root / 'ov.md')}, 'name': 'write_file'}}).run()['decision'])
-			with patch.object(StageAdapter, 'infer_surface', side_effect=AssertionError('must not inspect surface on table-free markdown')):
+			# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
+			with patch.object(StageAdapter, 'resolve_policy', side_effect=AssertionError('must not resolve disk policy on stateless markdown')):
 				self.assertEqual('allow', MarkdownSlopGate({'toolCall': {'args': {'Content': '# 1. Plain\n\nOne sentence.  \n', 'Path': str(root / 'plain.md')}, 'name': 'write_file'}}).run()['decision'])
 if '__main__' == __name__:
 	unittest.main()

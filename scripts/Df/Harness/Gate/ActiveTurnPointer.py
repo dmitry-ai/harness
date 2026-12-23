@@ -401,6 +401,7 @@ class ActiveTurnPointer:
 		finally:
 			if None is not tok:
 				cls.__SCOPED_CONTEXT.reset(tok)
+	# @used-by :func:`test_markdown_slop_gate_engine._seed_turn_policy()`
 	# @used-by :func:`test_turn_telemetry_recorder._seed_pointer_workspace()`
 	# @used-by :func:`test_upwork_workflow_roundtrip_and_cold_budget._seed_handoff_client_turn()`
 	# @used-by :meth:`ActiveTurnPointer.__cache_fallback_pointers()`

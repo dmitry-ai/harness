@@ -40,6 +40,12 @@ class StageContext:
 	def commonmark_tokens(self) -> tuple[Any, ...]:
 		from Df.Harness.Aspect.Providers.CommonMarkProvider import CommonMarkProvider
 		return self.get_or_compute('commonmark_tokens', lambda: CommonMarkProvider.parse(self.raw_text()))
+	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4HardBreakCheck.Doc4HardBreakCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4SingleSentenceCheck.Doc4SingleSentenceCheck.evaluate()`
+	def doc4_sentence_issues(self) -> tuple[str, ...]:
+		from Df.Harness.lib import hook_runtime_ops
+		return self.get_or_compute('doc4_sentence_issues', lambda: tuple(hook_runtime_ops.dfh_scan_doc4_sentence_issues(self.raw_text(), mode='hook')))
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	def for_baseline(self) -> StageContext:
@@ -50,6 +56,7 @@ class StageContext:
 		return self.get_or_compute('baseline_context', _build)
 	# @used-by :meth:`StageContext.baseline_text()`
 	# @used-by :meth:`StageContext.commonmark_tokens()`
+	# @used-by :meth:`StageContext.doc4_sentence_issues()`
 	# @used-by :meth:`StageContext.for_baseline()`
 	# @used-by :meth:`StageContext.parsed_commands()`
 	# @used-by :meth:`StageContext.py_ast()`
@@ -70,12 +77,11 @@ class StageContext:
 	def py_ast(self) -> Any:
 		from Df.Harness.Aspect.Providers.PythonAstProvider import PythonAstProvider
 		return self.get_or_compute('py_ast', lambda: PythonAstProvider.parse(self.raw_text()))
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4HardBreakCheck.Doc4HardBreakCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4MarkdownTableCheck.Doc4MarkdownTableCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4SingleSentenceCheck.Doc4SingleSentenceCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.evaluate()`
 	# @used-by :meth:`StageContext.commonmark_tokens()`
+	# @used-by :meth:`StageContext.doc4_sentence_issues()`
 	# @used-by :meth:`StageContext.py_ast()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_04_gate_engine_applies_ratchet_and_mutators()`

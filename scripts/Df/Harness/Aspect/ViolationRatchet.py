@@ -5,16 +5,54 @@ from collections.abc import Sequence
 from Df.Harness.Aspect.Violation import Violation
 # 2026-12-23 "Implement stdlib AspectCore metadata registry and violation ratchet": https://github.com/dmitry-ai/harness/issues/844
 class ViolationRatchet:
+	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
+	# @used-by :meth:`ViolationRatchet.__filter_doc4_by_aspect()`
+	@staticmethod
+	def __filter_aspect_excess(cand_items: Sequence[Violation], base_items: Sequence[Violation]) -> list[Violation]:
+		excess = len(cand_items) - len(base_items)
+		if 0 >= excess:
+			r: list[Violation] = []
+		else:
+			credit = Counter(((v.aspect_id, v.effective_fingerprint()) for v in base_items))
+			fresh, fallback = ([], [])
+			for v in cand_items:
+				key = (v.aspect_id, v.effective_fingerprint())
+				if 0 < credit.get(key, 0):
+					credit[key] -= 1
+					fallback.append(v)
+				else:
+					fresh.append(v)
+			r = (fresh + fallback)[:excess]
+		return r
+	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
+	# @used-by :meth:`ViolationRatchet.filter_new()`
+	@staticmethod
+	def __filter_doc4_by_aspect(candidate: Sequence[Violation], baseline: Sequence[Violation]) -> tuple[Violation, ...]:
+		base_by_id: dict[str, list[Violation]] = {}
+		cand_by_id: dict[str, list[Violation]] = {}
+		for v in baseline:
+			base_by_id.setdefault(v.aspect_id, []).append(v)
+		for v in candidate:
+			cand_by_id.setdefault(v.aspect_id, []).append(v)
+		out: list[Violation] = []
+		for aid, items in cand_by_id.items():
+			out.extend(ViolationRatchet.__filter_aspect_excess(items, base_by_id.get(aid, ())))
+		return tuple(out)
+	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_04_violation_ratchet_suppresses_baseline_and_reports_new_occurrences()`
 	@staticmethod
 	def filter_new(candidate: Sequence[Violation], baseline: Sequence[Violation]) -> tuple[Violation, ...]:
-		credit = Counter(((v.aspect_id, v.effective_fingerprint()) for v in baseline))
-		out: list[Violation] = []
-		for v in candidate:
-			key = (v.aspect_id, v.effective_fingerprint())
-			if 0 < credit.get(key, 0):
-				credit[key] -= 1
-			else:
-				out.append(v)
-		return tuple(out)
+		if candidate and all(('DOC-4' == v.rule_ref for v in candidate)):
+			r = ViolationRatchet.__filter_doc4_by_aspect(candidate, baseline)
+		else:
+			credit = Counter(((v.aspect_id, v.effective_fingerprint()) for v in baseline))
+			out: list[Violation] = []
+			for v in candidate:
+				key = (v.aspect_id, v.effective_fingerprint())
+				if 0 < credit.get(key, 0):
+					credit[key] -= 1
+				else:
+					out.append(v)
+			r = tuple(out)
+		return r
