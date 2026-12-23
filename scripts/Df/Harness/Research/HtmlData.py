@@ -156,6 +156,7 @@ class HtmlData(HTMLParser):
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__run_unittest_suite()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_atomic_appender_rotation_concurrency_and_no_stray_dir()`
 	# @used-by :meth:`test_registration_portability.RegistrationTests.test_slow_previous_success_does_not_erase_a_newer_failed_attempt()`
+	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_04_concurrent_policy_commit_and_answer_prepare_preserve_both_fields()`
 	def result(self) -> dict:
 		plain = ''.join(self.text)
 		clean_text = '\n'.join((x.strip() for x in plain.splitlines() if x.strip()))

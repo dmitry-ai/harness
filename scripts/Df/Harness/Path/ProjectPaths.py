@@ -523,6 +523,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Core.Codec.FileUriCodec.FileUriCodec.decode_file_uri()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationHtmlResolver.ObservationHtmlResolver.resolve()`
 	# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.__is_deleted_worktree()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportInputSpecification.BlockedReportInputSpecification.__canonical_key()`
 	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.__classify_candidate()`
 	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.__open_turn_keys()`
@@ -985,6 +986,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_turn_issue_disclosure`
 	# @used-by :mod:`test_turn_routing_and_handoff_m6`
 	# @used-by :mod:`test_turn_scanner_and_stop_gate_prose`
+	# @used-by :mod:`test_turn_state_perimeter_and_policy_repo`
 	# @used-by :mod:`test_turn_telemetry_and_stale_open_pruning`
 	# @used-by :mod:`test_turn_telemetry_recorder`
 	# @used-by :mod:`test_upwork_card_and_red_flags`

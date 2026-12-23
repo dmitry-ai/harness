@@ -1,0 +1,87 @@
+# 2026-12-23 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+# 2026-12-23 "Enforce turns state perimeter and locked ActiveTurnPointer policy projection": https://github.com/dmitry-ai/harness/issues/847
+class ActivePolicyProjection:
+	DIGEST_KEY = 'aspect_policy_digest'
+	# @used-by :meth:`ActivePolicyProjection.project_digest()`
+	@staticmethod
+	def __norm_map(raw: Any) -> dict[str, list[str]]:
+		out: dict[str, list[str]] = {}
+		if isinstance(raw, Mapping):
+			for key in sorted(raw):
+				aid = str(key or '').strip()
+				vals = raw[key]
+				if aid and isinstance(vals, (list, tuple, set, frozenset)):
+					clean = sorted({str(v).strip() for v in vals if str(v).strip()})
+					if clean:
+						out[aid] = clean
+		return out
+	# @used-by :meth:`ActivePolicyProjection.read_digest()`
+	# @used-by :meth:`ActivePolicyProjection.sync()`
+	@staticmethod
+	def __state_sig(path: Path) -> list[int] | None:
+		try:
+			st = path.stat()
+			r: list[int] | None = [st.st_mtime_ns, st.st_size]
+		except OSError:
+			r = None
+		return r
+	# @used-by :meth:`ActivePolicyProjection.sync()`
+	@staticmethod
+	def __sync_single(target_dir: Path, cid: str, turn_key: str, digest: dict[str, Any], state_sig: list[int] | None) -> tuple[Path | None, Path | None]:
+		ptr = ActiveTurnPointer.read(target_dir, cid)
+		written: Path | None = None
+		launcher: Path | None = None
+		if isinstance(ptr, dict) and turn_key == str(ptr.get('turn_key') or '').strip():
+			stamped = {**digest, 'policy_state_sig': state_sig}
+			updated = {**ptr, ActivePolicyProjection.DIGEST_KEY: stamped}
+			if None is not state_sig:
+				updated['state_sig'] = state_sig
+			written = ActiveTurnPointer.write(target_dir, cid, updated)
+			l_raw = str(ptr.get('launcher_turns_dir') or '').strip()
+			launcher = Path(l_raw).resolve() if l_raw else None
+		return (written, launcher)
+	# @used-by :meth:`ActivePolicyProjection.sync()`
+	@staticmethod
+	def project_digest(policy_doc: Mapping[str, Any] | None) -> dict[str, Any]:
+		doc = policy_doc if isinstance(policy_doc, Mapping) else {}
+		eff = doc.get('effective') if isinstance(doc.get('effective'), Mapping) else {}
+		raw_step = doc.get('compiled_user_step')
+		step = raw_step if isinstance(raw_step, int) and (not isinstance(raw_step, bool)) else None
+		return {
+			'active_grants': ActivePolicyProjection.__norm_map(eff.get('grants')),
+			'active_restrictions': ActivePolicyProjection.__norm_map(eff.get('restrictions')),
+			'compiled_clarifications_count': int(doc.get('compiled_clarifications_count') or 0),
+			'compiled_user_step': step,
+			'policy_sha256': str(doc.get('policy_sha256') or '').strip(),
+			'policy_verification_required': bool(doc.get('policy_verification_required')),
+		}
+	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_03_turn_policy_repository_and_active_pointer_projection_roundtrip()`
+	@staticmethod
+	def read_digest(turns_dir: Path | str, conversation_id: str, turn_key: str) -> dict[str, Any] | None:
+		ptr = ActiveTurnPointer.read(turns_dir, conversation_id)
+		tk = str(turn_key or '').strip()
+		r: dict[str, Any] | None = None
+		if isinstance(ptr, dict) and tk and tk == str(ptr.get('turn_key') or '').strip() and isinstance(ptr.get(ActivePolicyProjection.DIGEST_KEY), dict):
+			eff_turns = Path(str(ptr.get('turns_dir') or turns_dir)).resolve()
+			cur_sig = ActivePolicyProjection.__state_sig(eff_turns / f'{tk}.json')
+			dig = ptr[ActivePolicyProjection.DIGEST_KEY]
+			if None is not cur_sig and cur_sig == ptr.get('state_sig') and cur_sig == dig.get('policy_state_sig'):
+				r = dict(dig)
+		return r
+	# @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.write_policy()`
+	@staticmethod
+	def sync(turns_dir: Path | str, conversation_id: str, turn_key: str, policy_doc: Mapping[str, Any] | None) -> Path | None:
+		tdir, cid, tk = (Path(turns_dir).resolve(), str(conversation_id or '').strip(), str(turn_key or '').strip())
+		r: Path | None = None
+		if cid and tk and tdir.is_dir():
+			digest = ActivePolicyProjection.project_digest(policy_doc)
+			sig = ActivePolicyProjection.__state_sig(tdir / f'{tk}.json')
+			r, launcher = ActivePolicyProjection.__sync_single(tdir, cid, tk, digest, sig)
+			if None is not launcher and launcher.is_dir() and launcher != tdir:
+				ActivePolicyProjection.__sync_single(launcher, cid, tk, digest, sig)
+		return r

@@ -84,6 +84,9 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Arch.SingleCodecAstChecker.SingleCodecAstChecker.__record_import()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotValidator.StrategicPivotValidator.__ast_has_symbol()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotValidator.StrategicPivotValidator.__parse_reuse_entry()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__extract_cd_target()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__norm_contains_turns()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__split_candidates()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__normalize_arg_token()`
 	# @used-by :meth:`Df.Harness.Command.GitWriteCommandInspector.GitWriteCommandInspector.__extract_cd_target()`
 	# @used-by :meth:`Df.Harness.Command.GitWriteCommandInspector.GitWriteCommandInspector.__parse_env_pair()`

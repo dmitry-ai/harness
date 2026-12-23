@@ -52,9 +52,11 @@ class StageAdapter:
 		ext = Path(rel_path).suffix.lower()
 		tgt = TargetDescriptor(surface=StageAdapter.__infer_surface(rel_path, surface), path=rel_path, file_ext=ext, repo_root=repo_root)
 		return (tgt, StageContext(stage=Stage.GIT_STAGED, target=tgt, raw_text=staged_text, baseline_text=baseline_text, extra=extra, allow_disk_baseline=False))
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.check()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_01_failfast_mutator_normalizes_and_denies_via_gate_engine()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_02_observers_fire_under_full_policy_bypass_and_skip_allow_receipts_on_deny()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
+	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_01_file_tools_and_shell_bypasses_into_turns_dir_are_denied()`
 	@staticmethod
 	def for_pre_tool(payload: dict[str, Any], *, raw_text: str | None=None, baseline_text: str | None=None, surface: str | None=None, extra: dict[str, Any] | None=None) -> tuple[TargetDescriptor, StageContext]:
 		tc = payload.get('toolCall') if isinstance(payload.get('toolCall'), dict) else {}

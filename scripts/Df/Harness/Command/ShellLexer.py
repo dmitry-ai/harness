@@ -11,6 +11,7 @@ class ShellLexer:
 	__SEP_OPS = frozenset({';', '&&', '||', '|', '|&', '\n'})
 	__WORD_BREAKS = frozenset({' ', '\t', '\r', '\n', ';', '|', '&', '<', '>'})
 	# @used-by :func:`Df.Harness.lib.shadow_command._build_command_argv()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__scan_segments()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_tokens()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.extract_local_bindings()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.mask_inline_code()`
@@ -268,6 +269,7 @@ class ShellLexer:
 			if s:
 				segs.append(s)
 		return segs
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__scan_segments()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_tokens()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.extract_local_bindings()`
 	# @used-by :meth:`Df.Harness.Command.GitWriteCommandInspector.GitWriteCommandInspector.extract_git_invocations()`

@@ -1,0 +1,74 @@
+# 2026-12-23 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
+from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
+from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
+import json
+# 2026-12-23 "Enforce turns state perimeter and locked ActiveTurnPointer policy projection": https://github.com/dmitry-ai/harness/issues/847
+class TurnPolicyRepository:
+	# @used-by :meth:`TurnPolicyRepository.read_policy()`
+	@staticmethod
+	def __load_state_readonly(path: Path) -> dict[str, Any]:
+		r: dict[str, Any] = {}
+		if path.is_file() and (not HookWorkspaceLocator.is_link(path)):
+			try:
+				data = json.loads(path.read_text(encoding='utf-8'))
+				if isinstance(data, dict):
+					r = data
+			except (OSError, ValueError):
+				r = {}
+		return r
+	# @used-by :meth:`TurnPolicyRepository.write_policy()`
+	@staticmethod
+	def __load_state_strict(path: Path) -> dict[str, Any]:
+		if HookWorkspaceLocator.is_link(path):
+			raise ValueError(f'Symlinked turn state file is prohibited: {path}')
+		if not path.exists():
+			r: dict[str, Any] = {}
+		else:
+			try:
+				data = json.loads(path.read_text(encoding='utf-8'))
+			except (OSError, ValueError) as exc:
+				raise ValueError(f'Corrupt or unreadable turn state file {path}: {exc}') from exc
+			if not isinstance(data, dict):
+				raise ValueError(f'Turn state file must contain a JSON object: {path}')
+			r = data
+		return r
+	# @used-by :meth:`TurnPolicyRepository.read_policy()`
+	# @used-by :meth:`TurnPolicyRepository.write_policy()`
+	@staticmethod
+	def __resolve_state_path(turns_dir: Path, turn_key: str) -> tuple[str, Path]:
+		tk = str(turn_key or '').strip()
+		if (not tk) or tk in ('.', '..') or any((ch in tk for ch in ('/', '\\', '\x00'))):
+			raise ValueError(f'Invalid turn_key for TurnPolicyRepository: {turn_key!r}')
+		st_path = turns_dir / f'{tk}.json'
+		if st_path.parent.resolve() != turns_dir:
+			raise ValueError(f'Turn state path escapes turns_dir: {turn_key!r}')
+		return (tk, st_path)
+	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_03_turn_policy_repository_and_active_pointer_projection_roundtrip()`
+	@staticmethod
+	def read_policy(turns_dir: Path | str, turn_key: str) -> TurnAspectPolicy:
+		_, st_path = TurnPolicyRepository.__resolve_state_path(Path(turns_dir).resolve(), turn_key)
+		st = TurnPolicyRepository.__load_state_readonly(st_path)
+		raw = st.get('aspect_policy')
+		return TurnAspectPolicy.from_dict(raw if isinstance(raw, dict) else None)
+	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_03_turn_policy_repository_and_active_pointer_projection_roundtrip()`
+	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_04_concurrent_policy_commit_and_answer_prepare_preserve_both_fields()`
+	@staticmethod
+	def write_policy(turns_dir: Path | str, turn_key: str, policy_doc: Mapping[str, Any], *, conversation_id: str | None=None) -> dict[str, Any]:
+		tdir = Path(turns_dir).resolve()
+		tk, st_path = TurnPolicyRepository.__resolve_state_path(tdir, turn_key)
+		tdir.mkdir(parents=True, exist_ok=True)
+		stored = dict(policy_doc)
+		with dfh_locked(tdir / f'turn-{tk}.lock'):
+			state = TurnPolicyRepository.__load_state_strict(st_path)
+			state['aspect_policy'] = stored
+			dfh_replace_bytes(st_path, (json.dumps(state, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
+			eff_cid = str(conversation_id or state.get('conversation_id') or '').strip()
+			if eff_cid:
+				ActivePolicyProjection.sync(tdir, eff_cid, tk, stored)
+		return stored

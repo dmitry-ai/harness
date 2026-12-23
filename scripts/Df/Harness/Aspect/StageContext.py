@@ -56,6 +56,7 @@ class StageContext:
 		if key not in self.__cache:
 			self.__cache[key] = factory()
 		return self.__cache[key]
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.evaluate()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	def parsed_commands(self) -> tuple[Any, ...]:
 		from Df.Harness.Aspect.Providers.CommandAstProvider import CommandAstProvider

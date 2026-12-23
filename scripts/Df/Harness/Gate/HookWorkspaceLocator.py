@@ -180,6 +180,8 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__atomic_write_json()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.read()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__collect_cid_turns()`
+	# @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.__load_state_readonly()`
+	# @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.__load_state_strict()`
 	# @used-by :meth:`HookWorkspaceLocator.__has_competing_cid_state()`
 	# @used-by :meth:`HookWorkspaceLocator.__overlay_allows()`
 	# @used-by :meth:`HookWorkspaceLocator.expected_open_state()`

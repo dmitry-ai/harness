@@ -16,6 +16,7 @@ class Text:
 	# @used-by :func:`Df.Core.lib.text.quote.df_quote_russian()`
 	# @used-by :func:`Df.Core.lib.text.quote.df_quote_single()`
 	# @used-by :func:`Df.Harness.lib.trace_inspection._inv_is_data_segment()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__tok_has_cmd_subst()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.consume_assignment()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.expand_text()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.resolve_tokens()`

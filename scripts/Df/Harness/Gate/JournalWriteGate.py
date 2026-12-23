@@ -9,6 +9,19 @@ class JournalWriteGate:
 	PRIORITY = 50
 	TOOLS = frozenset({'run_command', 'write_file', 'edit_file'})
 	__DIR_KINDS = frozenset({'req', 'res', '\u227a', '\u227b'})
+	# 2026-12-23 "Enforce turns state perimeter and locked ActiveTurnPointer policy projection": https://github.com/dmitry-ai/harness/issues/847
+	# @used-by :meth:`JournalWriteGate.__may_touch_turns()`
+	@staticmethod
+	def __extract_path_blob(args: dict, cwd_raw: str) -> str:
+		p_raw = next((str(args[k]) for k in ('Path', 'TargetFile', 'AbsolutePath', 'path') if args.get(k)), '')
+		res = p_raw
+		if p_raw:
+			try:
+				cand = Path(p_raw)
+				res = str((Path(cwd_raw) / cand).resolve() if cwd_raw and (not cand.is_absolute()) else cand.resolve())
+			except OSError:
+				res = p_raw
+		return f'{p_raw} {res} {cwd_raw}'
 	# @used-by :meth:`JournalWriteGate.__is_journal_path()`
 	@staticmethod
 	def __is_bucket(seg: str) -> bool:
@@ -29,6 +42,18 @@ class JournalWriteGate:
 				tail = rest[2:]
 				r = (not tail) or (1 == len(tail) and JournalWriteGate.__is_bucket(tail[0]))
 		return r
+	# 2026-12-23 "Enforce turns state perimeter and locked ActiveTurnPointer policy projection": https://github.com/dmitry-ai/harness/issues/847
+	# @used-by :meth:`JournalWriteGate.check()`
+	@staticmethod
+	def __may_touch_turns(name: str, args: dict, payload: dict | None) -> bool:
+		cwd_raw = str((payload or {}).get('cwd') or '')
+		if 'run_command' == name:
+			raw = str(args.get('CommandLine') or args.get('command', ''))
+			exp = CommandParser.expand_local_vars(raw) if '$' in raw else raw
+			blob = f'{raw} {exp} {cwd_raw}'.lower()
+		else:
+			blob = JournalWriteGate.__extract_path_blob(args, cwd_raw).lower()
+		return '\ua616' in blob or '\\ua616' in blob
 	# @used-by :meth:`JournalWriteGate.check()`
 	@staticmethod
 	def __runs_record_step(cmd: str) -> bool:
@@ -44,6 +69,8 @@ class JournalWriteGate:
 	# @used-by :func:`agent_tools.gates.journal_write.check()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
+	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_01_file_tools_and_shell_bypasses_into_turns_dir_are_denied()`
+	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_02_sanctioned_harness_cli_and_readonly_commands_remain_allowed()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r = None
 		if name in ('write_file', 'edit_file'):
@@ -51,4 +78,11 @@ class JournalWriteGate:
 				r = 'FILE-3 / FILE-4: Direct write_file or edit_file to journal req/res (or \u227b/\u227a) files is prohibited; use harness.py answer-prepare to record primary responses with answer-groups receipts.'
 		elif 'run_command' == name and JournalWriteGate.__runs_record_step(args.get('CommandLine') or ''):
 			r = 'FILE-3 / FILE-4: Executing record_step.py is prohibited; use harness.py answer-prepare to record primary responses with answer-groups receipts.'
+		# 2026-12-23 "Enforce turns state perimeter and locked ActiveTurnPointer policy projection": https://github.com/dmitry-ai/harness/issues/847
+		if None is r and JournalWriteGate.__may_touch_turns(name, args or {}, payload):
+			from Df.Harness.Aspect.Checks.TurnStatePerimeterCheck import TurnStatePerimeterCheck
+			from Df.Harness.Aspect.StageAdapter import StageAdapter
+			_, ctx = StageAdapter.for_pre_tool({**(payload or {}), 'toolCall': {'args': args or {}, 'name': name}})
+			viols = TurnStatePerimeterCheck().evaluate(ctx)
+			r = viols[0].message if viols else None
 		return r
