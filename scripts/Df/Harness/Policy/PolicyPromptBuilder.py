@@ -65,6 +65,7 @@ class PolicyPromptBuilder:
 					out.append({'native_step': step, 'text': txt})
 		return out
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__compile_unlocked()`
+	# @used-by :meth:`test_cdp_browser_aspect_checks.CdpBrowserAspectChecksTests.test_01_aspect_catalog_registers_cdp_and_browser_specs_with_hard_invariants_excluded_from_policy_schema()`
 	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_01_prompt_builder_exports_waivable_only_and_separates_channels()`
 	@classmethod
 	def build(cls, registry: AspectRegistry, requests: Sequence[Mapping[str, Any]], *, clarifications: Sequence[Mapping[str, Any]]=(), prior_policy: Mapping[str, Any] | None=None, package_sha256: str='', extra_attachments: Sequence[Mapping[str, Any]]=()) -> dict[str, str]:

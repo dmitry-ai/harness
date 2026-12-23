@@ -298,6 +298,7 @@ class Workspace:
 	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_01_antigravity_nested_json_truncated_receipt_and_model_ids_slice()`
 	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_04_transitive_consumers_used_by_and_cycles_in_impact_manifest()`
 	# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.test_04_navigate_tab_waits_for_about_blank_before_next_url()`
+	# @used-by :meth:`test_cdp_browser_aspect_checks.CdpBrowserAspectChecksTests.test_01_aspect_catalog_registers_cdp_and_browser_specs_with_hard_invariants_excluded_from_policy_schema()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_turn_begin_message_answer_prepare_cmd_executes_first_try()`
 	# @used-by :meth:`test_df_qa.TestDfQa.test_dump_and_dumper()`
 	# @used-by :meth:`test_gate_registry.GateRegistryTests.test_builtin_pre_tool_gates_discovered_in_strict_priority_order()`

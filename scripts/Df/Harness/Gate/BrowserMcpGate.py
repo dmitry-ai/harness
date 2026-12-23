@@ -50,6 +50,7 @@ class BrowserMcpGate:
 		return r
 	# @used-by :func:`agent_tools.gates.browser_mcp._turn_has_background_mcp_new_page()`
 	# @used-by :meth:`BrowserMcpGate.__check_mcp_tool()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.BrowserUserTabCheck.BrowserUserTabCheck.evaluate()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_browser_bulk_read_external_write_and_registry_gates()`
 	@staticmethod
 	def turn_has_background_mcp_new_page(payload: dict) -> bool:

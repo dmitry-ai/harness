@@ -51,6 +51,9 @@ class CdpBypassGate:
 	# @used-by :func:`agent_tools.gates.cdp_bypass._is_inside_harness_code()`
 	# @used-by :meth:`CdpBypassGate.__check_read_perimeter()`
 	# @used-by :meth:`CdpBypassGate.is_inside_sanctioned_code()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.BrowserProfileAccessCheck.BrowserProfileAccessCheck.__is_secondary_profile_file()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.CdpActivePortCheck.CdpActivePortCheck.__is_active_port_path()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.CdpCookieStorageCheck.CdpCookieStorageCheck.__is_protected_storage()`
 	@staticmethod
 	def is_inside_harness_code(raw_path: str) -> bool:
 		r = False
@@ -72,6 +75,7 @@ class CdpBypassGate:
 		return r
 	# @used-by :func:`agent_tools.gates.cdp_bypass._is_inside_sanctioned_code()`
 	# @used-by :meth:`CdpBypassGate.__check_write_content()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.CdpLoopbackScriptCheck.CdpLoopbackScriptCheck.__check_write()`
 	@staticmethod
 	def is_inside_sanctioned_code(raw_path: str) -> bool:
 		r = CdpBypassGate.is_inside_harness_code(raw_path)

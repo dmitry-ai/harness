@@ -10,11 +10,34 @@ class AspectCatalog:
 	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 	ANSWER_DOC4_ASPECT_IDS: frozenset[str] = frozenset({'doc4.hard_break', 'doc4.markdown_table', 'doc4.single_sentence'})
 	ANSWER_LINK6_ASPECT_IDS: frozenset[str] = frozenset({'link6.repo_blob'})
+	# 2026-12-23 "Decompose CDP and browser MCP guards into atomic AspectCatalog checks": https://github.com/dmitry-ai/harness/issues/870
+	BROWSER_MCP_ASPECT_IDS: frozenset[str] = frozenset({'browser.mcp_config_autoconnect', 'browser.user_tab_guard', 'cdp.loopback_script'})
+	CDP_ASPECT_IDS: frozenset[str] = frozenset({'browser.profile_access', 'cdp.active_port', 'cdp.cookie_storage', 'cdp.loopback_script', 'cdp.windows_lnk_max_path'})
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	MARKDOWN_ASPECT_IDS: frozenset[str] = frozenset({'doc4.hard_break', 'doc4.markdown_table', 'doc4.markdown_table.rule_file', 'doc4.single_sentence', 'link6.repo_blob', 'verify1.local_numbers'})
 	__DEFAULT_REGISTRY: AspectRegistry | None = None
 	__MD_MUTATION_TOOLS: frozenset[str] = frozenset({'Edit', 'MultiEdit', 'Write', 'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write_file', 'write_to_file'})
 	__SUB_REGISTRIES: dict[frozenset[str], AspectRegistry] = {}
+	# 2026-12-23 "Decompose CDP and browser MCP guards into atomic AspectCatalog checks": https://github.com/dmitry-ai/harness/issues/870
+	# @used-by :meth:`AspectCatalog.build_registry()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.BrowserMcpConfigCheck.BrowserMcpConfigCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.BrowserProfileAccessCheck.BrowserProfileAccessCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.BrowserUserTabCheck.BrowserUserTabCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.CdpActivePortCheck.CdpActivePortCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.CdpCookieStorageCheck.CdpCookieStorageCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.CdpLoopbackScriptCheck.CdpLoopbackScriptCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.CdpWindowsLnkCheck.CdpWindowsLnkCheck.evaluate()`
+	@staticmethod
+	def __cdp_browser_specs() -> tuple[AspectSpec, ...]:
+		return (
+			AspectSpec(id='cdp.active_port', rule_ref='EXEC-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=15, tool_selector=frozenset({'edit_file', 'read_file', 'write_file'}), module_path='Df.Harness.Aspect.Checks.CdpActivePortCheck', class_name='CdpActivePortCheck'),
+			AspectSpec(id='cdp.cookie_storage', rule_ref='EXEC-6', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=20, tool_selector=frozenset({'edit_file', 'read_file', 'write_file'}), module_path='Df.Harness.Aspect.Checks.CdpCookieStorageCheck', class_name='CdpCookieStorageCheck'),
+			AspectSpec(id='cdp.loopback_script', rule_ref='EXEC-1', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=25, tool_selector=frozenset({'edit_file', 'invoke_subagent', 'run_command', 'write_file'}), module_path='Df.Harness.Aspect.Checks.CdpLoopbackScriptCheck', class_name='CdpLoopbackScriptCheck'),
+			AspectSpec(id='browser.mcp_config_autoconnect', rule_ref='EXEC-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=30, tool_selector=frozenset({'edit_file', 'write_file'}), module_path='Df.Harness.Aspect.Checks.BrowserMcpConfigCheck', class_name='BrowserMcpConfigCheck'),
+			AspectSpec(id='browser.user_tab_guard', rule_ref='EXEC-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=35, tool_selector=frozenset({'mcp_*'}), module_path='Df.Harness.Aspect.Checks.BrowserUserTabCheck', class_name='BrowserUserTabCheck'),
+			AspectSpec(id='cdp.windows_lnk_max_path', rule_ref='EXEC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=40, tool_selector=frozenset({'run_command'}), module_path='Df.Harness.Aspect.Checks.CdpWindowsLnkCheck', class_name='CdpWindowsLnkCheck'),
+			AspectSpec(id='browser.profile_access', rule_ref='EXEC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=45, tool_selector=frozenset({'edit_file', 'read_file', 'write_file'}), module_path='Df.Harness.Aspect.Checks.BrowserProfileAccessCheck', class_name='BrowserProfileAccessCheck'),
+		)
 	# @used-by :meth:`AspectCatalog.build_registry()`
 	@classmethod
 	def __wave1_specs(cls) -> tuple[AspectSpec, ...]:
@@ -29,6 +52,7 @@ class AspectCatalog:
 			AspectSpec(id='verify1.local_numbers', rule_ref='VERIFY-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'markdown_file', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=140, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck', class_name='Verify1LocalNumbersCheck'),
 		)
 	# @used-by :meth:`AspectCatalog.default_registry()`
+	# @used-by :meth:`test_cdp_browser_aspect_checks.CdpBrowserAspectChecksTests.test_01_aspect_catalog_registers_cdp_and_browser_specs_with_hard_invariants_excluded_from_policy_schema()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_01_aspect_catalog_registers_wave1_specs_with_zero_check_imports()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_02_doc4_atomic_checks_evaluate_ratchet_and_respect_surface_waivers()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_03_link6_and_verify1_atomic_checks_honor_surface_and_scratch_exclusions()`
@@ -36,7 +60,7 @@ class AspectCatalog:
 	@classmethod
 	def build_registry(cls) -> AspectRegistry:
 		reg = AspectRegistry()
-		for spec in cls.__wave1_specs():
+		for spec in (*cls.__wave1_specs(), *cls.__cdp_browser_specs()):
 			reg.register(spec)
 		return reg
 	# @used-by :meth:`AspectCatalog.sub_registry()`
@@ -52,6 +76,7 @@ class AspectCatalog:
 		return cls.__DEFAULT_REGISTRY
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_markdown_slop_issues()`
+	# @used-by :func:`test_cdp_browser_aspect_checks._eval_pre_tool()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.evaluate_answer_aspects()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
 	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`

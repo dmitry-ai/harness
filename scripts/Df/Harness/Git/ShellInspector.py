@@ -93,6 +93,7 @@ class ShellInspector:
 	def prohibited_git_write_commands(self, text: str) -> list[str]:
 		return GitWriteAudit(text).detect()
 	# 2026-12-14 "Add BrowserShortcutAudit Specification to CdpBypassGate to block unsafe Windows shortcut mutations": https://github.com/dmitry-ai/harness/issues/737
+	# @used-by :meth:`Df.Harness.Aspect.Checks.CdpWindowsLnkCheck.CdpWindowsLnkCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.__check_run_command()`
 	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_03_allows_readonly_shortcut_inspection_and_short_clean_repair()`
 	def prohibited_shortcut_mutation_commands(self, text: str) -> list[str]:
