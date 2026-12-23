@@ -5,6 +5,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
+from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 # 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 from Df.Harness.Tdd.WorktreeScope import WorktreeScope
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
@@ -169,12 +171,13 @@ class ReceiptEventAdapter:
 		cmd_s = str(rec.get('command_text') or ' '.join((str(a) for a in (rec.get('argv') or ()))) or str(rec.get('runner') or 'test'))
 		return {'cmd': cmd_s, 'commit_scope': None, 'cwd': ReceiptEventAdapter.__resolve_receipt_cwd(rec, targets), 'from_receipt': True, 'is_git_commit': False, 'kind': 'command', 'outcome': {'exit_code': rc, 'has_fail_log': is_fail, 'is_failure': is_fail, 'is_pass': is_pass, 'status': 'pass' if is_pass else ('fail' if is_fail else 'unknown')}, 'same_step_concurrent': same_step_concurrent, 'step': int(step), 'sub_step': int(concurrent_sub_step) if same_step_concurrent else int(sub_step), 'test_info': {'has_ordinary_test': True, 'has_worktree_land': False, 'is_full_suite': is_full, 'is_test_cmd': True, 'ordinary_full_suite': is_full, 'rigged_failure': False, 'target_paths': targets, 'worktree_land_only': False}}
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`ReceiptEventAdapter.__project_tdd_receipt()`
 	@staticmethod
 	def __project_worktree_land(rec: Mapping[str, Any], step: int, sub_step: int, *, same_step_concurrent: bool=False, concurrent_sub_step: int=0) -> dict[str, Any]:
-		ok = bool(rec.get('ok')) and 0 == int(rec.get('exit_code', 0))
+		ok = bool(rec.get('ok')) and 0 == int(rec.get('exit_code', 0)) and OutcomeParser.is_valid_land_selection(rec.get('selection_mode'), rec.get('impact_proof_sha256'))
 		main_r, wt_p = (str(rec.get('main_repo') or ''), str(rec.get('worktree_path') or ''))
-		return {'cmd': f'harness.py worktree-land {wt_p or main_r}', 'commit_scope': None, 'cwd': main_r or wt_p, 'from_receipt': True, 'is_git_commit': False, 'kind': 'command', 'outcome': {'exit_code': 0 if ok else 1, 'has_fail_log': not ok, 'is_failure': not ok, 'is_pass': ok, 'status': 'pass' if ok else 'fail', 'worktree_land_failed': not ok, 'worktree_land_full_green': ok, 'worktree_land_main_repo': main_r or None}, 'same_step_concurrent': same_step_concurrent, 'step': int(step), 'sub_step': int(concurrent_sub_step) if same_step_concurrent else int(sub_step), 'test_info': {'has_ordinary_test': False, 'has_worktree_land': True, 'is_full_suite': True, 'is_test_cmd': True, 'ordinary_full_suite': False, 'rigged_failure': False, 'target_paths': [t for t in (wt_p, main_r) if t], 'worktree_land_only': True}}
+		return {'cmd': f'harness.py worktree-land {wt_p or main_r}', 'commit_scope': None, 'cwd': main_r or wt_p, 'from_receipt': True, 'is_git_commit': False, 'kind': 'command', 'outcome': {'exit_code': 0 if ok else 1, 'has_fail_log': not ok, 'is_failure': not ok, 'is_pass': ok, 'status': 'pass' if ok else 'fail', 'worktree_land_failed': not ok, 'worktree_land_full_green': ok, 'worktree_land_main_repo': main_r or None}, 'same_step_concurrent': same_step_concurrent, 'step': int(step), 'sub_step': int(concurrent_sub_step) if same_step_concurrent else int(sub_step), 'test_info': {'has_ordinary_test': False, 'has_worktree_land': True, 'is_full_suite': ok, 'is_test_cmd': True, 'ordinary_full_suite': False, 'rigged_failure': False, 'target_paths': [t for t in (wt_p, main_r) if t], 'worktree_land_only': True}}
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`ReceiptEventAdapter.__score_test_bonuses()`
 	@staticmethod
@@ -392,6 +395,7 @@ class ReceiptEventAdapter:
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_10_r3_f1_f2_opencode_failed_cleanup_exit_and_unmapped_future_denied()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_11_r5_f1_f2_long_earlier_denied_step_and_write_only_cleanup_fallback()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_12_opencode_denied_write_scanner_and_cleanup_main_repo_fallback()`
+	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_06_outcome_parser_and_receipt_adapter_fail_closed_on_impact_proof()`
 	@classmethod
 	def merge_tdd_events(cls, events: Sequence[dict[str, Any]], receipts: Sequence[Mapping[str, Any]], *, step_timestamps: Mapping[Any, Any] | None=None, has_run_command: bool=True, default_step: int=0, self_actor_id: str | None=None, subagent_steps: Collection[int] | None=None, denied_writes: Any=None) -> list[dict[str, Any]]:
 		merged = list(events or ())

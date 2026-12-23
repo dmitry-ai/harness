@@ -187,6 +187,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Research.ObservationBundleScanner.ObservationBundleScanner.__scan_raw_json_title()`
 	# @used-by :meth:`Df.Harness.Research.ObservationBundleScanner.ObservationBundleScanner.__scan_raw_response()`
 	# @used-by :meth:`Df.Harness.Research.UserUrlPolicy.UserUrlPolicy.apex_host()`
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__diff_entries()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__extract_pattern()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__has_single_test()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__is_cmd_path()`

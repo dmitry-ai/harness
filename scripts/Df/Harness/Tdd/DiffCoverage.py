@@ -136,6 +136,7 @@ class DiffCoverage:
 		cov_summary = {'valid': not uncovered, 'checked_functions': checked, 'uncovered': uncovered}
 		return {'valid': bool(tdd_chk.get('verified', True)) and cov_summary['valid'], 'read_only': True, 'role': role, 'turn_key': turn_key, 'tdd_check': tdd_chk, 'diff_coverage': cov_summary, 'event_count': len(turn_obj.get('tdd_events') or ())}
 	# @used-by :func:`agent_tools.tdd.diff_coverage.evaluate_collected_diff_coverage()`
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__eval_subset_cov()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_single_pass_cov()`
 	# @used-by :meth:`DiffCoverage.run_trace()`
@@ -146,9 +147,11 @@ class DiffCoverage:
 		uncovered, checked = DiffCoverage.__find_uncovered(repo_root, added_funcs, hits)
 		return {'valid': 0 == exit_code and (not uncovered), 'exit_code': exit_code, 'timed_out': timed_out, 'backend': DiffCoverageHook.resolve_trace_backend(trace_backend), 'checked_functions': checked, 'uncovered': uncovered, 'targeted_modules': list(targeted_modules or ())}
 	# @used-by :func:`agent_tools.tdd.diff_coverage.find_added_production_functions()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_python_suite_with_cov()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`DiffCoverage.verify_repo()`
 	# @used-by :meth:`DiffCoverage.verify_worktree()`
+	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_07_config_aspects_to_dict_and_overlay_composition_with_subset_diff_cov()`
+	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_08_f1_to_f4_live_cache_rebase_hit_staged_promotion_anchor_live_cov_and_fixture_fail_closed()`
 	@staticmethod
 	def find_added_production_functions(repo_root: Path, *, base_ref: str='HEAD', include_working_tree: bool=False) -> dict[str, list[dict[str, Any]]]:
 		added: dict[str, list[dict[str, Any]]] = {}

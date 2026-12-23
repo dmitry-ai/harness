@@ -85,6 +85,7 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.__read_tag_refs()`
 	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.__branch_touched()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__read_text_arg()`
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__stage_impact_index()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__are_unchecked_out_branches()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.extract_added_diff_urls()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.git()`
@@ -130,6 +131,10 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Research.NetworkLinkChecker.NetworkLinkChecker.fetch_page()`
 	# @used-by :meth:`Df.Harness.Review.PackageReader.PackageReader.__validate_current()`
 	# @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__load_and_check()`
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__browser_subgraph_sha()`
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__diff_entries()`
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__git_show()`
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__git_tree_sha()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.__parse_batch_blobs()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__decode_git_blob()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__git_diff_entries()`

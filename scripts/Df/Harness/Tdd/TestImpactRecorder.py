@@ -131,6 +131,7 @@ if '1' == os.environ.get('HARNESS_RECORD_IMPACT') and os.environ.get('HARNESS_IM
 			os.environ['HARNESS_IMPACT_NODEID'] = self.__prev_env_nodeid
 		else:
 			os.environ.pop('HARNESS_IMPACT_NODEID', None)
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier1_anchor()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_04_test_impact_recorder_subprocess_sitecustomize_and_conftest_xdist_worker()`
 	@staticmethod
 	def prepare_env_overlay(repo_root: Path, work_dir: Path, *, base_pythonpath: str | None=None) -> tuple[dict[str, str], Path]:

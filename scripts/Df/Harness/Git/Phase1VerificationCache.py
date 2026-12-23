@@ -18,9 +18,11 @@ class Phase1VerificationCache:
 	MAX_ENTRIES = 32
 	SCHEMA_VERSION = 1
 	__SAFE_KEY_CHARS = frozenset('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-')
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier2_live()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_03_invalidation_on_tree_or_plan_change_and_dirty_worktree()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_04_lru_32_entry_rotation_ttl_expiry_and_fail_closed_corruption()`
+	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_03_phase1_cache_tier2_live_subgraph_key_survives_non_browser_main_commits()`
 	def __init__(self, main_repo: Path | str, *, cache_dir: Path | str | None=None, max_entries: int=MAX_ENTRIES, ttl_seconds: float=DEFAULT_TTL_SECONDS) -> None:
 		self.__main_repo = Path(main_repo).resolve()
 		self.__cache_dir = Path(cache_dir).resolve() if None is not cache_dir else (project_paths(self.__main_repo).data_dir / 'land-cache').resolve()
@@ -102,25 +104,33 @@ class Phase1VerificationCache:
 		else:
 			fp.unlink(missing_ok=True)
 		return r
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`Phase1VerificationCache.verify_or_run()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_03_invalidation_on_tree_or_plan_change_and_dirty_worktree()`
-	def compute_key(self, wt_path: Path | str, target_branch: str, plan: dict[str, Any]) -> str | None:
+	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_03_phase1_cache_tier2_live_subgraph_key_survives_non_browser_main_commits()`
+	def compute_key(self, wt_path: Path | str, target_branch: str, plan: dict[str, Any], *, suite_tier: str='tier1_full', selection_sha256: str='', browser_subgraph_sha256: str='') -> str | None:
 		wt = Path(wt_path).resolve()
 		r: str | None = None
 		try:
 			wt_gate = RepoGate(wt)
 			if not wt_gate.git('status', '--porcelain').strip():
-				main_tree = RepoGate(self.__main_repo).git('rev-parse', '--verify', f'{target_branch}^{{tree}}').decode('utf-8', errors='replace').strip()
-				cand_tree = wt_gate.git('rev-parse', '--verify', 'HEAD^{tree}').decode('utf-8', errors='replace').strip()
-				plan_sha = Phase1VerificationCache.__canonical_plan_sha(wt, target_branch, plan)
-				key_obj = {'candidate_tree_sha': cand_tree, 'main_repo': self.__main_repo.as_posix().lower(), 'main_tree_sha': main_tree, 'plan_sha256': plan_sha, 'schema_version': Phase1VerificationCache.SCHEMA_VERSION}
-				r = hashlib.sha256(json.dumps(key_obj, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
+				if 'tier2_live' == suite_tier:
+					if browser_subgraph_sha256:
+						key_obj = {'browser_subgraph_sha256': browser_subgraph_sha256, 'main_repo': self.__main_repo.as_posix().lower(), 'schema_version': Phase1VerificationCache.SCHEMA_VERSION, 'selection_sha256': selection_sha256, 'suite_tier': suite_tier}
+						r = hashlib.sha256(json.dumps(key_obj, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
+				else:
+					main_tree = RepoGate(self.__main_repo).git('rev-parse', '--verify', f'{target_branch}^{{tree}}').decode('utf-8', errors='replace').strip()
+					cand_tree = wt_gate.git('rev-parse', '--verify', 'HEAD^{tree}').decode('utf-8', errors='replace').strip()
+					plan_sha = Phase1VerificationCache.__canonical_plan_sha(wt, target_branch, plan)
+					key_obj = {'candidate_tree_sha': cand_tree, 'main_repo': self.__main_repo.as_posix().lower(), 'main_tree_sha': main_tree, 'plan_sha256': plan_sha, 'schema_version': Phase1VerificationCache.SCHEMA_VERSION, 'selection_sha256': selection_sha256, 'suite_tier': suite_tier}
+					r = hashlib.sha256(json.dumps(key_obj, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
 		except (OSError, RuntimeError):
 			r = None
 		return r
 	# @used-by :meth:`Phase1VerificationCache.verify_or_run()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_03_invalidation_on_tree_or_plan_change_and_dirty_worktree()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_04_lru_32_entry_rotation_ttl_expiry_and_fail_closed_corruption()`
+	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_03_phase1_cache_tier2_live_subgraph_key_survives_non_browser_main_commits()`
 	def lookup(self, key: str | None) -> tuple[int, dict[str, Any]] | None:
 		r: tuple[int, dict[str, Any]] | None = None
 		if key and self.__cache_dir.is_dir():
@@ -135,6 +145,7 @@ class Phase1VerificationCache:
 	# @used-by :meth:`Phase1VerificationCache.verify_or_run()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_03_invalidation_on_tree_or_plan_change_and_dirty_worktree()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_04_lru_32_entry_rotation_ttl_expiry_and_fail_closed_corruption()`
+	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_03_phase1_cache_tier2_live_subgraph_key_survives_non_browser_main_commits()`
 	def store(self, key: str | None, test_runs: int, test_res: dict[str, Any] | None) -> bool:
 		r = False
 		if key and Phase1VerificationCache.__is_valid_result(test_runs, test_res):
@@ -151,12 +162,14 @@ class Phase1VerificationCache:
 			except (OSError, TimeoutError, TypeError, ValueError):
 				r = False
 		return r
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier2_live()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
-	def verify_or_run(self, wt_path: Path | str, target_branch: str, plan: dict[str, Any], *, eff_run: bool, run_fn: Callable[[], tuple[dict | None, int, dict | None]]) -> tuple[dict | None, int, dict | None]:
+	def verify_or_run(self, wt_path: Path | str, target_branch: str, plan: dict[str, Any], *, eff_run: bool, run_fn: Callable[[], tuple[dict | None, int, dict | None]], suite_tier: str='tier1_full', selection_sha256: str='', browser_subgraph_sha256: str='') -> tuple[dict | None, int, dict | None]:
 		if not eff_run:
 			r = run_fn()
 		else:
-			key = self.compute_key(wt_path, target_branch, plan)
+			key = self.compute_key(wt_path, target_branch, plan, suite_tier=suite_tier, selection_sha256=selection_sha256, browser_subgraph_sha256=browser_subgraph_sha256)
 			hit = self.lookup(key) if None is not key else None
 			if None is not hit:
 				r = (None, hit[0], hit[1])

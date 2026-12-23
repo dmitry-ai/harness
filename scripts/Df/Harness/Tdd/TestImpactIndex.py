@@ -28,10 +28,13 @@ class TestImpactIndex:
 				if py_file.is_file() and '__pycache__' not in py_file.parts:
 					sym_hashes.update(AstSymbolHasher.hash_file(py_file, py_file.relative_to(repo_root).as_posix()))
 		return sym_hashes
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__effective_index_path()`
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.finalize_landed_impact_index()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_02_test_impact_index_atomic_save_load_merge_shards_and_selective_counter()`
 	@staticmethod
 	def default_path(project_root: Path | None=None) -> Path:
 		return project_paths(PRIMARY if None is project_root else project_root).data_dir / 'test-impact-index.json'
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.finalize_landed_impact_index()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_02_test_impact_index_atomic_save_load_merge_shards_and_selective_counter()`
 	@staticmethod
 	def increment_selective_commits(path: Path) -> int:
@@ -43,8 +46,12 @@ class TestImpactIndex:
 			data['updated_at'] = datetime.now(timezone.utc).isoformat()
 			TestImpactIndex.save(path, data)
 		return r
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.finalize_landed_impact_index()`
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.select()`
 	# @used-by :meth:`TestImpactIndex.increment_selective_commits()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_02_test_impact_index_atomic_save_load_merge_shards_and_selective_counter()`
+	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
+	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_05_worktree_lander_and_batch_lander_dual_channel_proof_and_selective_counter()`
 	@staticmethod
 	def load(path: Path) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
@@ -56,6 +63,7 @@ class TestImpactIndex:
 			except (OSError, ValueError):
 				r = None
 		return r
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__stage_impact_index()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_02_test_impact_index_atomic_save_load_merge_shards_and_selective_counter()`
 	@staticmethod
 	def merge_shards(shards_dir: Path, *, repo_root: Path, anchor_commit_sha: str) -> dict[str, Any]:
@@ -72,6 +80,9 @@ class TestImpactIndex:
 							merged.setdefault(str(key), set()).update((str(n) for n in nodes if str(n).strip()))
 		root = repo_root.resolve()
 		return {'anchor_commit_sha': str(anchor_commit_sha or '').strip(), 'aspect_to_tests': {k: sorted(v) for k, v in sorted(merged.items())}, 'config_hashes': TestImpactIndex.__collect_config_hashes(root), 'schema_version': TestImpactIndex.SCHEMA_VERSION, 'selective_commits_since_anchor': 0, 'symbol_hashes': TestImpactIndex.__collect_symbol_hashes(root), 'updated_at': datetime.now(timezone.utc).isoformat()}
+	# @used-by :func:`test_w3_selective_land_runner._write_index()`
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__stage_impact_index()`
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.finalize_landed_impact_index()`
 	# @used-by :meth:`TestImpactIndex.increment_selective_commits()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_02_test_impact_index_atomic_save_load_merge_shards_and_selective_counter()`
 	@staticmethod
@@ -79,6 +90,8 @@ class TestImpactIndex:
 		path.parent.mkdir(parents=True, exist_ok=True)
 		replace_bytes(path, (json.dumps(payload, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 		return path
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_config_file()`
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__map_changed_symbols()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_02_test_impact_index_atomic_save_load_merge_shards_and_selective_counter()`
 	@staticmethod
 	def tests_for_aspects(index: dict[str, Any], aspect_keys: set[str]) -> set[str]:

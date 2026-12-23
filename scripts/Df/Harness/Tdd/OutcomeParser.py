@@ -55,6 +55,7 @@ class OutcomeParser:
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_outcome_service_substantive_and_worktree_scope()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_01_outcome_parser_detects_compound_exit_zero_rebase_conflict_without_done_marker()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_outcome_parser_worktree_land_json_truncation_and_log_fallback()`
+	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_06_outcome_parser_and_receipt_adapter_fail_closed_on_impact_proof()`
 	def __init__(self, outputs: list[str] | tuple[str, ...] | str, *, task_log_paths: list[Path] | None=None, first_fn=None) -> None:
 		self.__outputs = outputs
 		self.__task_log_paths = task_log_paths
@@ -72,6 +73,7 @@ class OutcomeParser:
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_outcome_service_substantive_and_worktree_scope()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_01_outcome_parser_detects_compound_exit_zero_rebase_conflict_without_done_marker()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_outcome_parser_worktree_land_json_truncation_and_log_fallback()`
+	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_06_outcome_parser_and_receipt_adapter_fail_closed_on_impact_proof()`
 	def parse(self) -> dict:
 		parts = [self.__outputs] if isinstance(self.__outputs, str) else [str(o) for o in (self.__outputs or ()) if o]
 		combined = '\n'.join(parts)
@@ -120,13 +122,22 @@ class OutcomeParser:
 				break
 		return r
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`OutcomeParser.__find_land_pass_repo()`
 	@staticmethod
 	def __is_valid_land_pass_obj(obj: dict) -> bool:
 		runs = obj.get('test_runs')
 		tr = obj.get('test_result')
 		total = tr.get('total_tests') if isinstance(tr, dict) else None
-		return True is obj.get('valid') and int is type(runs) and 0 < runs and isinstance(tr, dict) and True is tr.get('ok') and (None is total or (int is type(total) and 0 < total))
+		base_ok = True is obj.get('valid') and int is type(runs) and 0 < runs and isinstance(tr, dict) and True is tr.get('ok') and (None is total or (int is type(total) and 0 < total))
+		if not base_ok or (not isinstance(tr, dict)):
+			r = False
+		else:
+			m_top, m_tr = (obj.get('selection_mode'), tr.get('selection_mode'))
+			p_top, p_tr = (obj.get('impact_proof_sha256'), tr.get('impact_proof_sha256'))
+			same = (None is m_top or None is m_tr or m_top == m_tr) and (None is p_top or None is p_tr or p_top == p_tr)
+			r = same and OutcomeParser.is_valid_land_selection(m_top if None is not m_top else m_tr, p_top if None is not p_top else p_tr)
+		return r
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 	# @used-by :meth:`OutcomeParser.__classify_worktree_land_json()`
 	@staticmethod
@@ -247,6 +258,18 @@ class OutcomeParser:
 				r = 0
 			elif OutcomeParser.__NODE_FAIL_LOG_RE.search(text):
 				r = 1
+		return r
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
+	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__project_worktree_land()`
+	# @used-by :meth:`OutcomeParser.__is_valid_land_pass_obj()`
+	@staticmethod
+	def is_valid_land_selection(selection_mode: object, impact_proof_sha256: object) -> bool:
+		if selection_mode in (None, '', 'full_anchor'):
+			r = True
+		elif 'impact_subset' == selection_mode:
+			r = isinstance(impact_proof_sha256, str) and 64 == len(impact_proof_sha256) and all((ch in '0123456789abcdef' for ch in impact_proof_sha256.lower()))
+		else:
+			r = False
 		return r
 	# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
 	# @used-by :func:`agent_tools.tdd.outcomes._uri_to_local_path()`

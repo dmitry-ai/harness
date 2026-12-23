@@ -1019,6 +1019,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_w1a_narrow_flags_and_browser_slot`
 	# @used-by :mod:`test_w1b_live_browser_tier`
 	# @used-by :mod:`test_w2_impact_recorder_and_index`
+	# @used-by :mod:`test_w3_selective_land_runner`
 	# @used-by :mod:`test_watchdog_and_timeout_gate`
 	# @used-by :mod:`test_watchdog_event_typed_fail_closed`
 	# @used-by :mod:`test_wave1_aspect_checks`

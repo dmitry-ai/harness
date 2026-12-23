@@ -17,12 +17,14 @@ class WorktreeRebaseVerifier:
 	__MAX_XREF_FILES = 64
 	__XREF_LINE_RE = re.compile(r'^\s*#\s*@used-by\s+(.+?)\s*$', re.M)
 	__XREF_ROLE_RE = re.compile(r'^:(class|func|meth|mod):`?([A-Za-z0-9_.]+)')
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__run_optimistic_loop()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_worktree_lock_finder_rebase_and_removal_guard()`
 	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_03_pre_commit_and_worktree_land_block_unparented_multi_issue_turn_commit()`
+	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_05_worktree_lander_and_batch_lander_dual_channel_proof_and_selective_counter()`
 	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_03_worktree_rebase_verifier_single_pass_diff_coverage_and_timings()`
 	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_03a_cli_run_tests_worktree_guard_and_verifier_env()`
 	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_03_worktree_rebase_verifier_preflight_fails_fast_on_uncovered_diff_without_full_suite()`
@@ -31,12 +33,15 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_06_transitive_two_hop_xref_and_non_xref_repo_fallback()`
 	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_07_mod_role_external_runner_tags_and_preflight_fanout_cap()`
 	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_08_multi_seed_self_mod_decorated_local_and_symbol_precise_prod_edges()`
-	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool, workers: int | None, no_tests_reason: str | None=None, git_exec_fn=None, polyglot_test_fn=None) -> None:
+	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool, workers: int | None, no_tests_reason: str | None=None, git_exec_fn=None, polyglot_test_fn=None, force_full_anchor: bool=False, impact_index_path: Path | None=None, record_impact: bool=False) -> None:
 		self.__main_repo, self.__wt_path = (main_repo, wt_path)
 		self.__branch, self.__target_branch = (branch, target_branch)
 		self.__run_tests, self.__workers, self.__no_tests_reason = (run_tests, workers, no_tests_reason)
 		self.__git_exec = git_exec_fn if None is not git_exec_fn else dfh_git_exec
 		self.__polyglot_test = polyglot_test_fn
+		self.__force_full_anchor = bool(force_full_anchor)
+		self.__impact_index_path = impact_index_path
+		self.__record_impact = bool(record_impact)
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_uncached_land_checks()`
 	def __check_diff_coverage(self, test_runs: int, test_res: dict | None, plan: dict | None, *, cov: dict | None=None) -> dict | None:
 		from agent_tools.doc5_replay_audit import verify_worktree_answer_gate_corpus
@@ -150,14 +155,14 @@ class WorktreeRebaseVerifier:
 				ok = self.__dispatch_xref_tags(tests_dir, cur, self.__collect_node_tags(cur, None, None), hits, queue)
 		return ok
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`WorktreeRebaseVerifier.__resolve_xref_target()`
 	def __resolve_sphinx_target(self, tests_dir: Path, role: str, parts: list[str], cur_file: Path) -> tuple[str, str | Path | tuple[Path, str | None] | None]:
 		head = parts[0]
 		if 'unittest' == head:
 			r: tuple[str, str | Path | tuple[Path, str | None] | None] = ('ignore', None)
 		elif head.startswith('test_'):
-			cand = tests_dir / f'{head}.py'
-			r = ('test', cand) if cand.is_file() else ('unresolved', None)
+			r = WorktreeRebaseVerifier.__resolve_test_target(tests_dir, head)
 		elif 'mod' != role and (1 == len(parts) or head == cur_file.stem):
 			r = ('local', parts[-1])
 		else:
@@ -167,6 +172,12 @@ class WorktreeRebaseVerifier:
 			else:
 				r = ('prod', (hit, None if 'mod' == role else parts[-1]))
 		return r
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
+	# @used-by :meth:`WorktreeRebaseVerifier.__resolve_sphinx_target()`
+	@staticmethod
+	def __resolve_test_target(tests_dir: Path, head: str) -> tuple[str, Path | None]:
+		hit_t = next((p for p in (tests_dir / f'{head}.py', tests_dir / 'live' / f'{head}.py') if p.is_file()), None)
+		return ('test', hit_t) if None is not hit_t else ('unresolved', None)
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__dispatch_xref_tags()`
 	def __resolve_xref_target(self, tests_dir: Path, raw_rest: str, cur_file: Path) -> tuple[str, str | Path | tuple[Path, str | None] | None]:
@@ -178,36 +189,54 @@ class WorktreeRebaseVerifier:
 			r = self.__resolve_sphinx_target(tests_dir, m.group(1), parts, cur_file) if None is not m and parts else ('unresolved', None)
 		return r
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
-	# @used-by :meth:`WorktreeRebaseVerifier.__run_python_suite_with_cov()`
-	def __run_added_cov_suite(self, tests_dir: Path, added: dict, timings_path: Path | None) -> tuple[bool, int, dict | None, dict]:
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_full_anchor()`
+	def __run_added_cov_suite(self, tests_dir: Path, added: dict, timings_path: Path | None, *, impact_env: dict[str, str] | None=None) -> tuple[bool, int, dict | None, dict]:
 		from agent_tools.parallel_runner import run_parallel_tests
 		all_tests = sorted(tests_dir.glob('test_*.py'))
 		targeted, closed = self.__select_preflight_tests(tests_dir, added, len(all_tests))
 		if (not targeted) and all_tests:
-			r: tuple[bool, int, dict | None, dict] = (True, 0, None, self.__uncovered_summary(added)) if closed else self.__run_single_pass_cov(tests_dir, added, timings_path)
+			r: tuple[bool, int, dict | None, dict] = (True, 0, None, self.__uncovered_summary(added)) if closed else self.__run_single_pass_cov(tests_dir, added, timings_path, impact_env=impact_env)
 		elif DiffCoverageHook.should_run_preflight(len(targeted), len(all_tests)):
 			pre_ok, pre_res, cov = self.__run_preflight_cov(tests_dir, added, targeted)
 			if not pre_ok:
 				r = (False, 1, pre_res, cov)
 			elif cov.get('valid'):
-				res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, emit_receipt=False)
+				res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, env_extra=impact_env, emit_receipt=False)
 				r = (bool(res.get('ok')), 2, res, cov)
 			else:
-				r = (True, 1, pre_res, cov) if closed else self.__run_single_pass_cov(tests_dir, added, timings_path)
+				r = (True, 1, pre_res, cov) if closed else self.__run_single_pass_cov(tests_dir, added, timings_path, impact_env=impact_env)
 		else:
-			r = self.__run_single_pass_cov(tests_dir, added, timings_path)
+			r = self.__run_single_pass_cov(tests_dir, added, timings_path, impact_env=impact_env)
+		return r
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_python_suite_with_cov()`
+	def __run_full_anchor(self, tests_dir: Path, added: dict, timings_path: Path | None, impact_env: dict[str, str] | None) -> tuple[bool, int, dict | None, dict]:
+		from agent_tools.parallel_runner import run_parallel_tests
+		if not added:
+			res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, env_extra=impact_env, emit_receipt=False)
+			r: tuple[bool, int, dict | None, dict] = (bool(res.get('ok')), 1, res, {'valid': True, 'checked_functions': 0, 'uncovered': []})
+		else:
+			r = self.__run_added_cov_suite(tests_dir, added, timings_path, impact_env=impact_env)
 		return r
 	# 2026-12-23 "Implement tree-addressed Phase1VerificationCache preserving TDD-FULL-GATE receipts (WT-5)": https://github.com/dmitry-ai/harness/issues/841
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
 	def __run_land_checks(self) -> tuple[dict | None, int, dict | None, dict]:
+		from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 		from Df.Harness.Git.Phase1VerificationCache import Phase1VerificationCache
 		from agent_tools.tdd.diff_executability import resolve_land_test_plan
 		plan = resolve_land_test_plan(self.__wt_path, self.__target_branch, run_tests=self.__run_tests, no_tests_reason=self.__no_tests_reason, project_root=project_paths(self.__main_repo).root)
 		if plan['blocked_error']:
 			r = (self.__fail_land('no_tests_blocked', str(plan['blocked_error']), plan=plan), 0, None, plan)
 		else:
-			eff_run = bool(plan['should_run_tests'])
-			err, test_runs, test_res = Phase1VerificationCache(self.__main_repo).verify_or_run(self.__wt_path, self.__target_branch, plan, eff_run=eff_run, run_fn=lambda: self.__run_uncached_land_checks(eff_run, plan))
+			eff_run, tests_dir = (bool(plan['should_run_tests']), self.__wt_path / 'tests')
+			suite_runner = LandSuiteRunner(self.__main_repo, self.__wt_path, self.__target_branch, workers=self.__workers, force_full_anchor=self.__force_full_anchor, impact_index_path=self.__impact_index_path, record_impact=self.__record_impact)
+			added = DiffCoverage.find_added_production_functions(self.__wt_path, base_ref=self.__target_branch, include_working_tree=False) if eff_run and tests_dir.is_dir() else {}
+			xref_mods = [p.relative_to(tests_dir).as_posix() for p in self.__walk_xref_callers(tests_dir, added, max_tests=32)[0]] if added else []
+			sel = suite_runner.select_plan(xref_test_modules=xref_mods) if eff_run and tests_dir.is_dir() else None
+			s_tier = 'tier1_subset' if None is not sel and 'impact_subset' == sel.mode else 'tier1_full'
+			err, test_runs, test_res = Phase1VerificationCache(self.__main_repo).verify_or_run(self.__wt_path, self.__target_branch, plan, eff_run=eff_run, suite_tier=s_tier, selection_sha256=sel.impact_proof_sha256 if None is not sel else '', run_fn=lambda: self.__run_uncached_land_checks(eff_run, plan, suite_runner=suite_runner, selection=sel, added=added))
 			r = (err, test_runs, test_res, plan)
 		return r
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
@@ -224,31 +253,28 @@ class WorktreeRebaseVerifier:
 		return (ok, res, cov)
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_tests_suite()`
-	def __run_python_suite_with_cov(self, tests_dir: Path) -> tuple[bool, int, dict | None, dict]:
-		from agent_tools.parallel_runner import run_parallel_tests
+	def __run_python_suite_with_cov(self, tests_dir: Path, *, suite_runner, selection, added: dict, plan: dict) -> tuple[bool, int, dict | None, dict]:
 		data_dir = project_paths(self.__main_repo).data_dir
 		timings_path = data_dir / 'test-timings.json' if data_dir.is_dir() else None
-		added = DiffCoverage.find_added_production_functions(self.__wt_path, base_ref=self.__target_branch, include_working_tree=False)
-		if not added:
-			res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, emit_receipt=False)
-			r: tuple[bool, int, dict | None, dict] = (bool(res.get('ok')), 1, res, {'valid': True, 'checked_functions': 0, 'uncovered': []})
-		else:
-			r = self.__run_added_cov_suite(tests_dir, added, timings_path)
-		return r
+		return suite_runner.run_suite(tests_dir, selection=selection, added=added, timings_path=timings_path, plan=plan, anchor_fn=lambda imp_env: self.__run_full_anchor(tests_dir, added, timings_path, imp_env))
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
-	def __run_single_pass_cov(self, tests_dir: Path, added: dict, timings_path: Path | None) -> tuple[bool, int, dict, dict]:
+	def __run_single_pass_cov(self, tests_dir: Path, added: dict, timings_path: Path | None, *, impact_env: dict[str, str] | None=None) -> tuple[bool, int, dict, dict]:
+		from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 		from agent_tools.parallel_runner import run_parallel_tests
 		base_pp = PytestWorkstealRunner.strip_host_env(os.environ).get('PYTHONPATH', '')
 		with tempfile.TemporaryDirectory() as td:
 			overlay, cov_dir = DiffCoverageHook(self.__wt_path, added, Path(td)).prepare_env_overlay(base_pythonpath=base_pp)
-			res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, env_extra=overlay, emit_receipt=False)
+			eff_env = LandSuiteRunner.compose_env_overlays(overlay, impact_env)
+			res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, env_extra=eff_env, emit_receipt=False)
 			ok = bool(res.get('ok'))
 			cov = DiffCoverage.evaluate_collected(self.__wt_path, added, cov_dir, exit_code=0 if ok else 1, timed_out=bool(res.get('timed_out')))
 		return (ok, 1, res, cov)
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_uncached_land_checks()`
-	def __run_tests_suite(self, eff_run: bool) -> tuple[bool, int, dict | None, dict | None]:
+	def __run_tests_suite(self, eff_run: bool, *, suite_runner, selection, added: dict, plan: dict) -> tuple[bool, int, dict | None, dict | None]:
 		tests_dir = self.__wt_path / 'tests'
 		if not eff_run:
 			r: tuple[bool, int, dict | None, dict | None] = (True, 0, None, None)
@@ -259,7 +285,7 @@ class WorktreeRebaseVerifier:
 			try:
 				if tests_dir.is_dir():
 					# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-					r = self.__run_python_suite_with_cov(tests_dir)
+					r = self.__run_python_suite_with_cov(tests_dir, suite_runner=suite_runner, selection=selection, added=added, plan=plan)
 				else:
 					ok, res = self.__polyglot_test(self.__main_repo, self.__wt_path, base_ref=self.__target_branch) if None is not self.__polyglot_test else PolyglotTestRunner(self.__main_repo, self.__wt_path, base_ref=self.__target_branch).run()
 					r = (ok, 1 if None is not res else 0, res, None)
@@ -270,9 +296,10 @@ class WorktreeRebaseVerifier:
 					os.environ['HARNESS_LAND_VERIFIER'] = prev_land
 		return r
 	# 2026-12-23 "Implement tree-addressed Phase1VerificationCache preserving TDD-FULL-GATE receipts (WT-5)": https://github.com/dmitry-ai/harness/issues/841
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
-	def __run_uncached_land_checks(self, eff_run: bool, plan: dict) -> tuple[dict | None, int, dict | None]:
-		ok_tests, test_runs, test_res, cov_res = self.__run_tests_suite(eff_run)
+	def __run_uncached_land_checks(self, eff_run: bool, plan: dict, *, suite_runner, selection, added: dict) -> tuple[dict | None, int, dict | None]:
+		ok_tests, test_runs, test_res, cov_res = self.__run_tests_suite(eff_run, suite_runner=suite_runner, selection=selection, added=added, plan=plan)
 		if not ok_tests:
 			stage = str((test_res or {}).get('failure_stage') or 'tests')
 			msg = 'Host state mutated during sandboxed tests' if 'host_mutation' == stage else ('Sandboxed land tests timed out' if (test_res or {}).get('timed_out') else 'Full test suite failed on rebased worktree')
@@ -281,13 +308,16 @@ class WorktreeRebaseVerifier:
 			err = self.__check_diff_coverage(test_runs, test_res, plan, cov=cov_res) if eff_run else None
 		return (err, test_runs, test_res)
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
 	def __select_preflight_tests(self, tests_dir: Path, added: dict, total_tests: int) -> tuple[list[Path], bool]:
-		found = {p.resolve(): p for p in DiffCoverage.select_targeted_test_modules(self.__wt_path, list(added), base_ref=self.__target_branch, include_working_tree=False)}
+		t_root = tests_dir.resolve()
+		found = {p.resolve(): p for p in DiffCoverage.select_targeted_test_modules(self.__wt_path, list(added), base_ref=self.__target_branch, include_working_tree=False) if p.resolve().parent == t_root}
 		max_tests = max(1, min(32, total_tests // 4))
 		xref_tests, closed = self.__walk_xref_callers(tests_dir, added, max_tests=max_tests)
 		for cand in xref_tests:
-			found.setdefault(cand.resolve(), cand)
+			if cand.resolve().parent == t_root:
+				found.setdefault(cand.resolve(), cand)
 		return (sorted(found.values()), closed)
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
@@ -296,6 +326,7 @@ class WorktreeRebaseVerifier:
 		uncovered = [f"{rel}:{fn['name']} (L{fn.get('start_line', fn.get('lineno', 1))})" for rel, v in sorted(added.items()) for fn in v]
 		return {'valid': False, 'checked_functions': len(uncovered), 'uncovered': uncovered}
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`WorktreeRebaseVerifier.__select_preflight_tests()`
 	def __walk_xref_callers(self, tests_dir: Path, added: dict, *, max_tests: int) -> tuple[list[Path], bool]:
 		queue: list[tuple[Path, int | None, str | None]] = [(self.__wt_path / rel, int(fn.get('start_line', fn.get('lineno', 1))), None) for rel, funcs in sorted(added.items()) for fn in funcs]

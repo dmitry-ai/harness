@@ -24,6 +24,7 @@ class AstSymbolHasher:
 	@staticmethod
 	def __sha(text: str) -> str:
 		return hashlib.sha256(text.encode('utf-8')).hexdigest()
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_script_py()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_01_ast_symbol_hasher_ignores_comments_and_xref_tags_while_detecting_body_and_module_changes()`
 	@staticmethod
 	def diff_symbol_maps(before: dict[str, str], after: dict[str, str]) -> set[str]:
@@ -43,6 +44,7 @@ class AstSymbolHasher:
 			src = ''
 		return AstSymbolHasher.hash_source(src, rel_posix) if src else {}
 	# @used-by :meth:`AstSymbolHasher.hash_file()`
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_script_py()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_01_ast_symbol_hasher_ignores_comments_and_xref_tags_while_detecting_body_and_module_changes()`
 	@staticmethod
 	def hash_source(source: str, rel_posix: str) -> dict[str, str]:
@@ -59,6 +61,7 @@ class AstSymbolHasher:
 			if mod_parts:
 				r[f'{rel_posix}::<module>'] = AstSymbolHasher.__sha('\n'.join(mod_parts))
 		return r
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_entry()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactRecorder.TestImpactRecorder.__on_open()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_06_direct_callback_and_config_predicate_contracts()`
 	@staticmethod
