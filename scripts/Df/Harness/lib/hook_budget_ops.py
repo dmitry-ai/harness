@@ -307,6 +307,7 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 # @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_05_stage_context_and_providers_preserve_hook_startup_budgets()`
 # @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_04_observers_and_adapters_preserve_hook_startup_budgets()`
 # @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_04_registry_non_waivable_policy_and_hot_hook_startup_budget()`
+# @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests.test_04_policy_circuit_breaker_blocks_unchanged_retries_and_opens_on_change()`
 # @used-by :meth:`test_policy_verifier_role_and_envelope.PolicyVerifierRoleAndEnvelopeTests.test_04_review_prompt_and_isolation_gates_enforce_policy_verifier_across_surfaces_and_budget()`
 # @used-by :meth:`test_policy_verifier_role_and_envelope.PolicyVerifierRoleAndEnvelopeTests.test_05_plugin_isolation_null_coercion_and_concurrency_defaults()`
 # @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_remain_clean()`

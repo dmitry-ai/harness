@@ -26,6 +26,7 @@ class ReviewProver:
 	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_07_review_prover_orchestrator_inherit_dotted_gemini_versions_and_rogue_step_without_executor_meta()`
 	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_05_antigravity_codex_and_opencode_provers_require_and_attach_strategist_pivot_inputs()`
 	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_01_antigravity_primary_and_child_subagent_split_session_and_storage_root()`
+	# @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests.test_02_executor_metadata_readers_and_antigravity_prover_accept_policy_role()`
 	def __init__(self, root, parent_id: str, reviewer_id: str, *, backend=None, instance=None, write: bool=True, wait_timeout: float=0.0, role: str='AA', storage_root=None, round_start_step: int | None=None, expected_final_step: int | None=None, expected_package_sha256: str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = Path(root).resolve()
 		self.__storage_root = Path(storage_root).resolve() if None is not storage_root else None
@@ -90,7 +91,8 @@ class ReviewProver:
 			raise ValueError('Reviewer has no new completed native turn after round_start_step')
 		round_rows = RoundProofSliceSpecification.slice_ag_rows(rows, round_start_step=self.__round_start_step, final_step=final_step)
 		sliced_raw = RoundProofSliceSpecification.slice_ag_raw_bytes(raw, round_start_step=self.__round_start_step, final_step=final_step, legacy_full_raw=None is self.__round_start_step and (not self.__expected_package_sha256))
-		need_inputs = StrategistTracePolicy.is_strategist(self.__role) or bool(self.__expected_package_sha256) or None is not self.__round_start_step
+		# 2026-12-23 "Implement POLICY provenance verification and circuit breaker": https://github.com/dmitry-ai/harness/issues/849
+		need_inputs = StrategistTracePolicy.is_strategist(self.__role) or StrategistTracePolicy.is_policy(self.__role) or bool(self.__expected_package_sha256) or None is not self.__round_start_step
 		rev_inputs = dfh_ag_review_inputs(self.__storage_root or self.__root, round_rows, self.__parent_id, self.__reviewer_id, role=self.__role, expected_package_sha256=self.__expected_package_sha256) if need_inputs else None
 		return (round_rows, sliced_raw, rev_inputs)
 	# @used-by :meth:`ReviewProver.run()`

@@ -68,7 +68,8 @@ class ExecutorMetadataReader:
 	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_06_fail_closed_tier_roles_reject_tiers_while_browser_flash_remains_allowed()`
 	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_07_review_prover_orchestrator_inherit_dotted_gemini_versions_and_rogue_step_without_executor_meta()`
 	def run(self) -> dict[str, Any]:
-		if self.__role not in ('primary', 'AA', 'AF', 'ARCH', 'STRATEGIST', 'browser'):
+		# 2026-12-23 "Implement POLICY provenance verification and circuit breaker": https://github.com/dmitry-ai/harness/issues/849
+		if self.__role not in ('primary', 'AA', 'AF', 'ARCH', 'POLICY', 'STRATEGIST', 'browser'):
 			raise ValueError('Unknown executor role')
 		paths = dfh_antigravity_paths(backend=self.__backend, instance=self.__instance, conversation_id=self.__conversation_id, settings_fn=self.__ops.get('settings'))
 		backend = Path(paths['backend_dir'])

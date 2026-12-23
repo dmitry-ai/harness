@@ -25,6 +25,7 @@ class PolicyPromptEnvelopeSpecification:
 		if None is PolicyPromptEnvelopeSpecification.__POLICY_PKG_PATH_RE.fullmatch(pkg):
 			errs.append('policy prompt --package must be a clean policy package path (\ua616/data/policy-packages/policy-*.json)')
 		return errs
+	# @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests.test_01_strategist_trace_policy_supports_policy_role_receipts_and_envelope()`
 	# @used-by :meth:`test_policy_verifier_role_and_envelope.PolicyVerifierRoleAndEnvelopeTests.test_03_policy_prompt_envelope_specification_enforces_strict_template_and_320_char_cap()`
 	# @used-by :meth:`test_policy_verifier_role_and_envelope.PolicyVerifierRoleAndEnvelopeTests.test_04_review_prompt_and_isolation_gates_enforce_policy_verifier_across_surfaces_and_budget()`
 	@staticmethod
@@ -40,6 +41,7 @@ class PolicyPromptEnvelopeSpecification:
 	@staticmethod
 	def is_policy_package_text(text: str) -> bool:
 		return None is not PolicyPromptEnvelopeSpecification.__POLICY_PKG_RE.search(str(text or ''))
+	# @used-by :meth:`Df.Harness.Arch.StrategistTracePolicy.StrategistTracePolicy.__policy_prompt_defects()`
 	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.__check_policy_text()`
 	# @used-by :meth:`PolicyPromptEnvelopeSpecification.build_prompt()`
 	# @used-by :meth:`test_policy_verifier_role_and_envelope.PolicyVerifierRoleAndEnvelopeTests.test_03_policy_prompt_envelope_specification_enforces_strict_template_and_320_char_cap()`

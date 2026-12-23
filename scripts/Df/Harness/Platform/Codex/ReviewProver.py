@@ -19,6 +19,7 @@ class ReviewProver:
 	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_05_r3_fixes_codex_trailing_token_count_r1_survival_and_prompt_bounds()`
 	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_05_antigravity_codex_and_opencode_provers_require_and_attach_strategist_pivot_inputs()`
 	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_02_codex_review_prover_and_verifier_split_session_and_storage_root()`
+	# @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests.test_02_executor_metadata_readers_and_antigravity_prover_accept_policy_role()`
 	def __init__(self, root, parent_id: str, reviewer_id: str, *, backend=None, instance=None, write: bool=True, wait_timeout: float=0.0, role: str='AA', storage_root=None, round_start_step: int | None=None, expected_final_step: int | None=None, expected_package_sha256: str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = root
 		self.__storage_root = storage_root
@@ -47,7 +48,8 @@ class ReviewProver:
 	# @used-by :meth:`ReviewProver.run()`
 	def __collect_arch_review_inputs(self, rows: list, matched: list[str], final_index: int | None=None) -> list[dict] | None:
 		r: list[dict] | None = None
-		if StrategistTracePolicy.allows_target_repo_roots(self.__role):
+		# 2026-12-23 "Implement POLICY provenance verification and circuit breaker": https://github.com/dmitry-ai/harness/issues/849
+		if StrategistTracePolicy.allows_target_repo_roots(self.__role) or StrategistTracePolicy.is_policy(self.__role):
 			try:
 				r = dfh_codex_review_inputs(self.__storage_root or self.__root, rows, self.__parent_id, self.__reviewer_id, role=self.__role, round_start_step=self.__round_start_step, final_step=final_index, expected_package_sha256=self.__expected_package_sha256)
 				matched.extend((str(it['package']) for it in r if it.get('package')))
