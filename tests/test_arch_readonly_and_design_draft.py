@@ -123,9 +123,9 @@ class ArchReadOnlyAndDesignDraftTests(unittest.TestCase):
 		calls: list[str] = []
 		payload = {'toolCall': {'name': 'write_file', 'args': {'Path': 'docs/bad.md', 'Content': '# x'}}, 'cwd': str(_REPO)}
 		with patch.object(TurnTelemetryRecorder, 'record_allowed_write_telemetry', side_effect=lambda *a, **kw: calls.append('recorded')):
-			with patch('agent_tools.gates.run_pre_tool_gates', return_value={'decision': 'allow'}):
-				with patch.object(RulesServerGate, '_RulesServerGate__apply_markdown_slop', return_value={'decision': 'deny', 'reason': 'MARKDOWN_SLOP'}):
-					dec = RulesServerGate(payload).run()
+			# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
+			with patch('agent_tools.gates.run_pre_tool_gates', return_value={'decision': 'deny', 'reason': 'MARKDOWN_SLOP'}):
+				dec = RulesServerGate(payload).run()
 		self.assertEqual('deny', dec['decision'])
 		self.assertEqual([], calls)
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
