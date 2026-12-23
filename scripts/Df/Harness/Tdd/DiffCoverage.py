@@ -213,18 +213,22 @@ class DiffCoverage:
 					exit_code = -1
 			r = DiffCoverage.evaluate_collected(repo_root, added_funcs, cov_dir, exit_code=exit_code, timed_out=timed_out, trace_backend=trace_backend, targeted_modules=[m.name for m in test_modules])
 		return r
+	# 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
 	# @used-by :func:`agent_tools.tdd.diff_coverage.select_targeted_test_modules()`
+	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__related_test_stems()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__select_preflight_tests()`
 	# @used-by :meth:`DiffCoverage.verify_repo()`
 	# @used-by :meth:`DiffCoverage.verify_worktree()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_diff_contract_coverage_and_executability()`
+	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_05_diff_coverage_select_targeted_test_modules_finds_tests_live_modules()`
 	@staticmethod
 	def select_targeted_test_modules(repo_root: Path, changed_prod_rels: list[str], *, base_ref: str='HEAD', include_working_tree: bool=False) -> list[Path]:
 		tests_dir = repo_root / 'tests'
 		if not tests_dir.is_dir():
 			r: list[Path] = []
 		else:
-			all_tests = sorted(tests_dir.glob('test_*.py'))
+			live_dir = tests_dir / 'live'
+			all_tests = sorted([*tests_dir.glob('test_*.py'), *(live_dir.glob('test_*.py') if live_dir.is_dir() else ())])
 			if 5 >= len(all_tests):
 				r = all_tests
 			else:

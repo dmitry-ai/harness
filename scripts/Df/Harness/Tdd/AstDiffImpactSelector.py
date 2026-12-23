@@ -183,6 +183,7 @@ class AstDiffImpactSelector:
 		checks = ((force_full_anchor, 'force_full_anchor'), (not diff_ok, 'git_diff_error'), (not all_t1, 'no_tier1_modules'), (None is index, 'missing_or_invalid_index'), (None is not index and int(index.get('selective_commits_since_anchor') or 0) >= max_selective_commits, 'anchor_drift_limit'), (ctx['global_infra'], 'global_infra_changed'), (ctx['unindexed_non_py'], 'unindexed_non_py_change'), (ctx['unmapped'], 'unmapped_aspect'), (not ctx['sel_t1'], 'empty_selection'), (bool(all_t1) and len(ctx['sel_t1']) > max_fanout_ratio * len(all_t1), 'fanout_threshold_exceeded'))
 		return next((reason for cond, reason in checks if cond), None)
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.select_plan()`
+	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__related_test_stems()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_01_ast_diff_impact_selector_subset_comment_invariance_and_xref_union()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_02_ast_diff_impact_selector_fail_closed_fallbacks()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_07_config_aspects_to_dict_and_overlay_composition_with_subset_diff_cov()`

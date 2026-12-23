@@ -10,6 +10,7 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 class WorktreeExcludeManager:
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_prepare_worktrees_base_dir()`
 	# @used-by :func:`agent_tools.git_ignore.ensure_worktree_dir_ignored()`
+	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`
 	# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.store()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	def __init__(self, base_dir: Path | str) -> None:
@@ -65,6 +66,7 @@ class WorktreeExcludeManager:
 		return (entries, gitlinks, warnings)
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_prepare_worktrees_base_dir()`
 	# @used-by :func:`agent_tools.git_ignore.ensure_worktree_dir_ignored()`
+	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`
 	# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.store()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	def ensure(self) -> dict:

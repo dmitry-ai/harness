@@ -70,6 +70,7 @@ def journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.locked_update()`
 # @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.record_allowed_worktree_edit()`
 # @used-by :meth:`Df.Harness.Arch.WorktreePivotResetter.WorktreePivotResetter.__clear_worktree_tracker()`
+# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__try_once()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__unqueue()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.release()`
@@ -146,6 +147,7 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :meth:`Df.Harness.Arch.WorktreePivotResetter.WorktreePivotResetter.__clear_worktree_tracker()`
 # @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__persist_evidence()`
 # @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__write_verified()`
+# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__save()`
 # @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__write_lease_auth()`
 # @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.__read_valid_locked()`

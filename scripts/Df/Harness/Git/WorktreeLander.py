@@ -6,6 +6,8 @@ from pathlib import Path
 from Df.Harness.Git.DirtyMainChecker import DirtyMainChecker
 # 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
+# 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
+from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
 from Df.Harness.Git.LandingLease import LandingLease
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.WorktreeMerger import WorktreeMerger
@@ -26,6 +28,7 @@ class WorktreeLander:
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_04_merge_base_ignores_newer_main_commits_and_sibling_prefix_does_not_collide()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_05_opencode_mixed_case_session_id_and_none_test_result_guard()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_05_worktree_lander_and_batch_lander_dual_channel_proof_and_selective_counter()`
+	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_04_worktree_lander_and_batch_lander_record_attempts_and_block_on_escalation()`
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, cfg: dict, *, max_optimistic_retries: int=2) -> None:
 		self.__main_repo = main_repo
 		self.__wt_path = wt_path
@@ -154,6 +157,7 @@ class WorktreeLander:
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_03_no_tests_override_on_executable_diff_does_not_forge_worktree_land_receipt()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_04_merge_base_ignores_newer_main_commits_and_sibling_prefix_does_not_collide()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_05_worktree_lander_and_batch_lander_dual_channel_proof_and_selective_counter()`
+	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_04_worktree_lander_and_batch_lander_record_attempts_and_block_on_escalation()`
 	def land(self) -> dict:
 		# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 		started_ts = datetime.now(timezone.utc).isoformat()
@@ -165,7 +169,8 @@ class WorktreeLander:
 			if not parity['verified']:
 				r = self.__annotate(dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'tdd_parity', '; '.join(parity['violations'][:3])), land_mode='optimistic', optimistic_retries=0, total_test_runs=0)
 			else:
-				r = self.__run_optimistic_loop()
+				# 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
+				r = LandTimeoutEscalationSpecification.run_guarded(self.__main_repo, self.__wt_path, self.__branch, target_branch=self.__cfg['target_branch'], workers=self.__cfg['workers'], run_fn=self.__run_optimistic_loop, ledger_path=self.__cfg.get('land_attempts_path'), turn_key=self.__cfg.get('turn_key'), impact_index_path=self.__cfg.get('impact_index_path'))
 		# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 		# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
 		self.__record_land_receipt(r, started_ts=started_ts)

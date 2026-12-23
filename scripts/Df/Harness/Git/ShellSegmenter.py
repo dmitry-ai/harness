@@ -125,6 +125,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.__porcelain_paths()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__parse_refs()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__resolve_target()`
+	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__related_test_stems()`
 	# @used-by :meth:`Df.Harness.Git.MagentoModuleReleaseSpecification.MagentoModuleReleaseSpecification.__read_local_tag_shas()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_immutable_daily_tag()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.main_repo()`

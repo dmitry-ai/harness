@@ -64,6 +64,7 @@ class Later(datetime):
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitState.StallCircuitState.__write_state()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBudgetCounter.TurnBudgetCounter.__update_sidecar()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.land()`
+	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.__build_entry()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
 	# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__mark_one_turn_abandoned()`
 	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.record_hold()`

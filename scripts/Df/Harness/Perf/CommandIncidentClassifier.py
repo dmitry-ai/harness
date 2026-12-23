@@ -216,6 +216,7 @@ class CommandIncidentClassifier:
 			end_ts = (step_max if None is not step_max else row_max) if is_done else cls.__first_ts(state_srcs, ('response_timestamp', 'completed_at', 'end_ts'))
 		return (start_ts, end_ts)
 	# @used-by :meth:`CommandIncidentClassifier.collect_turn_timeout_incidents()`
+	# @used-by :meth:`CommandIncidentClassifier.detect_repeated_infra_incidents()`
 	@classmethod
 	def __resolve_turn_window(cls, tc: dict[str, Any], store_dir: str | Path | None, rows: list[dict[str, Any]] | None=None) -> tuple[str, float | None, float | None, str | Path | None]:
 		turn = tc.get('turn') if isinstance(tc.get('turn'), dict) else None
@@ -243,19 +244,22 @@ class CommandIncidentClassifier:
 		vals = raw_steps.values() if isinstance(raw_steps, dict) else (raw_steps if isinstance(raw_steps, (list, tuple)) else ())
 		stamps = [ts for item in vals if None is not (ts := cls.__parse_ts(item))]
 		return (min(stamps), max(stamps)) if stamps else (None, None)
+	# 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
 	# @used-by :meth:`CommandIncidentClassifier.__collect_bg_promo_hits()`
 	# @used-by :meth:`CommandIncidentClassifier.__inspect_row_call()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__classify_infra_failure()`
 	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_01_snapshot_promote_and_phase2_failures_classified_actionable_without_receipts()`
 	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_04_worktree_merger_e2e_fallback_spike_warns_without_blocking_and_row_window_works()`
 	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_05_turn_scanner_window_priority_stage_disclosure_recovery_parity_truncation_and_ps_vars()`
+	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_03_land_timeout_incident_detector_and_command_incident_classifier_integration()`
 	@classmethod
 	def classify_command_output(cls, cmd: str, out_txt: str, exit_code: int | None) -> dict[str, Any] | None:
+		from Df.Harness.Perf.LandTimeoutIncidentDetector import LandTimeoutIncidentDetector
 		r: dict[str, Any] | None = None
 		sub = cls.__infra_subcommand(cmd) if (not isinstance(exit_code, bool)) and exit_code in (None, 1, 2) else None
 		if None is not sub:
 			for obj in cls.extract_json_objects(out_txt):
-				hit = cls.__match_failure_obj(sub, obj)
+				hit = cls.__match_failure_obj(sub, obj) or LandTimeoutIncidentDetector.classify_land_output(sub, obj)
 				if None is not hit:
 					r = hit
 					break
@@ -277,19 +281,21 @@ class CommandIncidentClassifier:
 					elapsed = rec.get('elapsed_ms', 0)
 					r.append({'decision': dec, 'detail': f'{dec} on {script} ({event}, {elapsed}ms)'[:120], 'event': event, 'harness_cli_only': False, 'kind': dec, 'script': script, 'ts': str(rec.get('ts') or '')})
 		return r
+	# 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_detect_hook_crashes()`
+	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_03_land_timeout_incident_detector_and_command_incident_classifier_integration()`
+	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_06_f1_to_f6_production_turn_state_default_workers_index_batch_repair_lease_and_kind()`
 	@classmethod
 	def detect_repeated_infra_incidents(cls, rows: list[dict[str, Any]], turn: dict[str, Any] | None, *, native: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, store_dir: str | Path | None=None) -> list[dict[str, Any]]:
-		r: list[dict[str, Any]] = []
-		promo_hits = cls.__collect_trace_promo_hits(rows)
-		if cls.SCOPE4_REPEAT_THRESHOLD <= len(promo_hits):
-			for step_idx, hit in promo_hits:
-				stage = str(hit.get('stage') or 'snapshot_promote')
-				r.append({'error': hit['detail'], 'hook': stage, 'kind': 'snapshot_promote_failure', 'stage': stage, 'step': step_idx})
-		deny_hits = [it for it in cls.collect_turn_timeout_incidents({'native': native, 'turn': turn, 'turn_state': turn_state}, store_dir=store_dir, rows=rows) if 'timeout_deny' == it['kind']]
+		from Df.Harness.Perf.LandTimeoutIncidentDetector import LandTimeoutIncidentDetector
+		r = LandTimeoutIncidentDetector.collect_trace_incidents(cls.__collect_trace_promo_hits(rows), cls.SCOPE4_REPEAT_THRESHOLD)
+		tc = {'native': native, 'turn': turn, 'turn_state': turn_state}
+		deny_hits = [it for it in cls.collect_turn_timeout_incidents(tc, store_dir=store_dir, rows=rows) if 'timeout_deny' == it['kind']]
 		if cls.SCOPE4_REPEAT_THRESHOLD <= len(deny_hits):
 			start_step = turn['start_step'] if isinstance((turn or {}).get('start_step'), int) else 0
 			r.append({'count': len(deny_hits), 'error': f"Repeated timeout_deny ({len(deny_hits)}x): {deny_hits[0]['detail']}", 'hook': 'timeout_deny', 'kind': 'timeout_deny', 'step': start_step})
+		_, start_ts, end_ts, _ = cls.__resolve_turn_window(tc, store_dir, rows=rows)
+		r.extend(LandTimeoutIncidentDetector.detect_from_context(turn, turn_state, start_ts=start_ts, end_ts=end_ts))
 		return r
 	# @used-by :meth:`CommandIncidentClassifier.classify_command_output()`
 	@classmethod

@@ -9,6 +9,8 @@ import uuid
 from Df.Harness.Git.DirtyMainChecker import DirtyMainChecker
 # 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
+# 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
+from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
 from Df.Harness.Git.LandingLease import LandingLease
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.WorktreeCleaner import WorktreeCleaner
@@ -29,6 +31,7 @@ class BatchWorktreeLander:
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_02_batch_lander_phase2_retry_hits_cache_across_new_commit_sha()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_05_worktree_lander_and_batch_lander_dual_channel_proof_and_selective_counter()`
+	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_04_worktree_lander_and_batch_lander_record_attempts_and_block_on_escalation()`
 	def __init__(self, worktrees: Sequence[Path | str], cfg: dict, *, max_optimistic_retries: int=2) -> None:
 		self.__raw_wts = tuple((Path(w) for w in worktrees))
 		self.__cfg = cfg
@@ -337,12 +340,14 @@ class BatchWorktreeLander:
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_02_batch_lander_phase2_retry_hits_cache_across_new_commit_sha()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_05_worktree_lander_and_batch_lander_dual_channel_proof_and_selective_counter()`
+	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_04_worktree_lander_and_batch_lander_record_attempts_and_block_on_escalation()`
 	def land(self) -> dict:
 		started_ts = datetime.now(timezone.utc).isoformat()
 		err, main_repo, items = self.__preflight()
 		if None is not err or None is main_repo:
 			r = err if None is not err else self.__fail(self.__raw_wts[0].resolve(), self.__raw_wts[0].resolve(), '', 'preflight', 'Batch preflight failed', worktrees=self.__raw_wts)
 		else:
-			r = self.__run_optimistic_loop(main_repo, items)
+			# 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
+			r = LandTimeoutEscalationSpecification.run_guarded(main_repo, items[0]['wt'], items[0]['branch'], target_branch=self.__cfg['target_branch'], workers=self.__cfg['workers'], run_fn=lambda: self.__run_optimistic_loop(main_repo, items), ledger_path=self.__cfg.get('land_attempts_path'), turn_key=self.__cfg.get('turn_key'), extra_fail_fields={'batch': True, 'worktrees': [i['wt'].as_posix() for i in items], 'tip_shas': [], 'tags': []}, extra_worktrees=[i['wt'] for i in items[1:]], impact_index_path=self.__cfg.get('impact_index_path'))
 			self.__record_batch_receipts(main_repo, items, r, started_ts=started_ts)
 		return r

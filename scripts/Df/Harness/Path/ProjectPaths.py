@@ -260,6 +260,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.arch_dir()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__load_primary_request()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
+	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.default_path()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__lease_auth_path()`
 	# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.__init__()`
@@ -1020,6 +1021,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_w1b_live_browser_tier`
 	# @used-by :mod:`test_w2_impact_recorder_and_index`
 	# @used-by :mod:`test_w3_selective_land_runner`
+	# @used-by :mod:`test_w4_land_timeout_escalation`
 	# @used-by :mod:`test_watchdog_and_timeout_gate`
 	# @used-by :mod:`test_watchdog_event_typed_fail_closed`
 	# @used-by :mod:`test_wave1_aspect_checks`
