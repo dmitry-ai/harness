@@ -116,6 +116,7 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
 	# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__read_last_jsonl_obj()`
 	# @used-by :meth:`Df.Harness.Perf.AntigravitySqliteTimelineAdapter.AntigravitySqliteTimelineAdapter.__decode_hook_decision()`
+	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__expand_with_bg_log()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__scan_generic_row()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetCommon.TimesheetCommon.load_jsonl_rows()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__register_single()`

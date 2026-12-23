@@ -7,8 +7,10 @@ import json
 import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 _HOOK_CRASH_RE = re.compile(r'JSON hook "([^"]+)" failed[^\r\n]*', re.IGNORECASE)
-_HOOK_FAILURE_WORD_RE = re.compile(r'(?i)(?:fail(?:ed|ure)?|crash\w*|timeout|exit\s+status\s+[1-9]\d*|таймаут\w*|падени\w*|сбо[йяею]\w*|упал\w*|ошибк\w*|обрыв\w*)')
+# 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
+_HOOK_FAILURE_WORD_RE = re.compile(r'(?i)(?:fail(?:ed|ure)?|crash\w*|timeout(?:_deny|_fallback)?|deni(?:ed|al)|exit\s+status\s+[1-9]\d*|таймаут\w*|падени\w*|сбо[йяею]\w*|упал\w*|ошибк\w*|обрыв\w*|отклон\w*)')
 _HOOK_TOPIC_RE = re.compile(r'(?i)(?:json\s+hook|pretooluse|stop\s+gate|preinvocation|rules-and-server-gate|doc4-anti-slop-gate|final-turn-gate|harness_hook_runner|хук[а-я]*)')
+_INFRA_TOPIC_TOKENS = ('ff_merge', 'post_land_health', 'runtime-promote', 'snapshot_promote', 'timeout_deny', 'timeout_fallback', 'worktree-batch-land', 'worktree-land', 'worktree_cleanup')
 # @used-by :func:`dfh_has_recorded_hook_issue()`
 def _collect_issue_refs(turn: dict[str, Any], value: dict[str, Any] | None) -> list[tuple[str, int]]:
 	raw_items: list[Any] = list(turn.get('issue_actions') or ())
@@ -24,7 +26,7 @@ def _collect_issue_refs(turn: dict[str, Any], value: dict[str, Any] | None) -> l
 			if slug and isinstance(num, int) and (not isinstance(num, bool)):
 				refs.append((slug, num))
 	return refs
-# @used-by :func:`dfh_detect_hook_crashes()`
+# @used-by :func:`_extract_row_hook_crashes()`
 def _extract_hook_error(row: dict[str, Any]) -> tuple[str, str] | None:
 	r: tuple[str, str] | None = None
 	if 'ERROR' == str(row.get('status') or '').strip().upper():
@@ -33,6 +35,16 @@ def _extract_hook_error(row: dict[str, Any]) -> tuple[str, str] | None:
 			if None is not m:
 				r = (m.group(1), m.group(0).strip())
 				break
+	return r
+# 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
+# @used-by :func:`dfh_detect_hook_crashes()`
+def _extract_row_hook_crashes(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+	r: list[dict[str, Any]] = []
+	for pos, row in enumerate(rows):
+		hit = _extract_hook_error(row)
+		if None is not hit:
+			step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos
+			r.append({'error': hit[1], 'hook': hit[0], 'step': step_idx})
 	return r
 # @used-by :func:`dfh_has_recorded_hook_issue()`
 def _issue_evidence_mentions_crash(files: list[Path], crashes: list[dict[str, Any]]) -> bool:
@@ -47,6 +59,20 @@ def _issue_evidence_mentions_crash(files: list[Path], crashes: list[dict[str, An
 			r = dfh_text_documents_hook_crash(blob, crashes)
 		except (OSError, ValueError):
 			r = False
+	return r
+# 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
+# @used-by :func:`dfh_build_violation_recovery_receipt()`
+def _load_turn_state_optional(root_p: Path, key: str) -> dict[str, Any] | None:
+	r: dict[str, Any] | None = None
+	if key:
+		sf = dfh_project_paths(root_p, exact_root=True).turns_dir / f'{key}.json'
+		if sf.is_file():
+			try:
+				parsed = json.loads(sf.read_text(encoding='utf-8'))
+				if isinstance(parsed, dict):
+					r = parsed
+			except (OSError, ValueError):
+				r = None
 	return r
 # 2026-12-22 "Preserve multi-request mid-turn USER_INPUT steps in hook_crash_ops._slice_turn_rows": https://github.com/dmitry-ai/harness/issues/830
 # @used-by :func:`_slice_turn_rows()`
@@ -68,13 +94,16 @@ def _slice_turn_rows(all_rows: list[Any], turn: dict[str, Any]) -> list[dict[str
 			if s_idx >= start_i:
 				out.append(row)
 	return out
+# 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_recover_turn_violation()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
+# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_05_turn_scanner_window_priority_stage_disclosure_recovery_parity_truncation_and_ps_vars()`
 # @used-by :mod:`agent_tools.hook_crash_audit`
-def dfh_build_violation_recovery_receipt(root_p: Path, key: str, turn: dict[str, Any], reason: str | None, now_fn, *, native: dict[str, Any] | None=None) -> tuple[dict[str, Any], Any]:
+def dfh_build_violation_recovery_receipt(root_p: Path, key: str, turn: dict[str, Any], reason: str | None, now_fn, *, native: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None) -> tuple[dict[str, Any], Any]:
 	exec5_v = list(turn.get('exec5_violations') or [])
 	http_v = list(turn.get('http_fetch_violations') or [])
-	hook_v = dfh_detect_hook_crashes(native, turn)
+	eff_state = turn_state if None is not turn_state else _load_turn_state_optional(root_p, key)
+	hook_v = dfh_detect_hook_crashes(native, turn, turn_state=eff_state)
 	receipt = {
 		'covered_exec5_steps': [it.get('step') for it in exec5_v if None is not it.get('step')],
 		'covered_hook_crash_steps': [it.get('step') for it in hook_v if None is not it.get('step')],
@@ -95,21 +124,20 @@ def dfh_check_runner_hook_crashes(runner) -> None:
 	runner.value['hook_crash_check'] = chk
 	if not chk['verified']:
 		runner._fail_gate('hook_crash', chk['detail'])
+# 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
 # @used-by :func:`dfh_build_violation_recovery_receipt()`
 # @used-by :meth:`Df.Harness.Hook.CrashAuditor.CrashAuditor.run()`
 # @used-by :meth:`test_snapshot_canary_and_hook_crash_audit.SnapshotCanaryAndHookCrashAuditTests.test_hook_crash_audit_blocks_silent_omission_and_accepts_disclosed_issue_or_recovery()`
 # @used-by :mod:`agent_tools.hook_crash_audit`
-def dfh_detect_hook_crashes(native: dict[str, Any] | None, turn: dict[str, Any] | None) -> list[dict[str, Any]]:
+def dfh_detect_hook_crashes(native: dict[str, Any] | None, turn: dict[str, Any] | None, *, turn_state: dict[str, Any] | None=None) -> list[dict[str, Any]]:
 	explicit = (turn or {}).get('hook_crashes')
 	if isinstance(explicit, list):
 		r = [dict(it) for it in explicit if isinstance(it, dict)]
 	else:
-		r = []
-		for pos, row in enumerate(dfh_load_turn_rows(native, turn)):
-			hit = _extract_hook_error(row)
-			if None is not hit:
-				step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos
-				r.append({'error': hit[1], 'hook': hit[0], 'step': step_idx})
+		rows = dfh_load_turn_rows(native, turn)
+		r = _extract_row_hook_crashes(rows)
+		from Df.Harness.Perf.CommandIncidentClassifier import CommandIncidentClassifier
+		r.extend(CommandIncidentClassifier.detect_repeated_infra_incidents(rows, turn, native=native, turn_state=turn_state))
 	return r
 # 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 # @used-by :meth:`Df.Harness.Hook.CrashAuditor.CrashAuditor.run()`
@@ -165,5 +193,6 @@ def dfh_text_documents_hook_crash(text: str | None, crashes: list[dict[str, Any]
 	else:
 		low = raw.lower()
 		named = any((str(c.get('hook') or '').lower() in low for c in crashes if c.get('hook')))
-		r = (named or bool(_HOOK_TOPIC_RE.search(raw))) and bool(_HOOK_FAILURE_WORD_RE.search(raw))
+		infra = any((tok in low for tok in _INFRA_TOPIC_TOKENS))
+		r = (named or infra or bool(_HOOK_TOPIC_RE.search(raw))) and bool(_HOOK_FAILURE_WORD_RE.search(raw))
 	return r

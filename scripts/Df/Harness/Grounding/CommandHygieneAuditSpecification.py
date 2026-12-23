@@ -16,7 +16,7 @@ _KEYS = {
 	'harness_clis': ('df_github_issue.py', 'harness.py', 'upwork_project.py', 'validate_step.py'),
 	'incidents': ('cli_failures', 'command_hygiene_failures', 'hook_crashes', 'incidents', 'pretool_denials', 'timeout_fallbacks'),
 }
-_POINT_SPECS = (('where and what errors occurred', re.compile(r'(?i)(?:где\s+и\s+какие|какие\s+ошибки|where\s+and\s+what|what\s+errors?|exit\s*(?:code|status)\s*[=:]?\s*[1-9]|\brc\s*=\s*[1-9]|pretooluse|timeout_fallback|шаг\w*\s*\d+|step\s*\d+|`[^`\n]{3,}`|«[^»]{4,}»)')), ('why they occurred', re.compile(r'(?i)(?:почему|причин\w*|из-за|потому\s+что|вызван\w*|обусловлен\w*|root\s+cause|\bwhy\b|\bcause[ds]?\b|\breason\b|because\b|due\s+to\b)')), ('how to eliminate them systemically', re.compile(r'(?i)(?:как\s+системно|системн\w*\s+(?:устран\w*|исправ\w*|решени\w*|мер\w*|защит\w*)|устран\w*\s+системно|предотврат\w*|systemic\w*\s+(?:fix|eliminat\w*|prevent\w*|remediat\w*|guard\w*|solution)|how\s+to\s+(?:eliminate|prevent|fix)|eliminate\s+[^\n]{0,40}systemic|guardrail|pre-?tool\s+gate|code-outline|active_worktrees)')))
+_POINT_SPECS = (('where and what errors occurred', re.compile(r'(?i)(?:где\s+и\s+какие|какие\s+ошибки|where\s+and\s+what|what\s+errors?|exit\s*(?:code|status)\s*[=:]?\s*[1-9]|\brc\s*=\s*[1-9]|pretooluse|timeout_fallback|timeout_deny|snapshot_promote|шаг\w*\s*\d+|step\s*\d+|`[^`\n]{3,}`|«[^»]{4,}»)')), ('why they occurred', re.compile(r'(?i)(?:почему|причин\w*|из-за|потому\s+что|вызван\w*|обусловлен\w*|root\s+cause|\bwhy\b|\bcause[ds]?\b|\breason\b|because\b|due\s+to\b)')), ('how to eliminate them systemically', re.compile(r'(?i)(?:как\s+системно|системн\w*\s+(?:устран\w*|исправ\w*|решени\w*|мер\w*|защит\w*)|устран\w*\s+системно|предотврат\w*|systemic\w*\s+(?:fix|eliminat\w*|prevent\w*|remediat\w*|guard\w*|solution)|how\s+to\s+(?:eliminate|prevent|fix)|eliminate\s+[^\n]{0,40}systemic|guardrail|pre-?tool\s+gate|code-outline|active_worktrees)')))
 _PRETOOL_DENY_RE = re.compile(r'(?im)(?:tool\s+call\s+denied\s+by\s+pre-?tool\s+hook|pre-?tool(?:\s+use)?\s+hook[^\n]{0,60}(?:denied|rejected|blocked)|(?:denied|rejected|blocked)\s+by\s+pre-?tool(?:\s*use)?(?:\s+hook)?|\bpretooluse\b[^\n]{0,60}(?:denied|rejected|blocked)|^REJECTED\s*[:(\[]|decision["\']?\s*[:=]\s*["\']?deny\b)')
 _TIMEOUT_RE = re.compile(r'(?i)(?:\btimeout_fallback\b|watchdog\s+timeout|(?:command|process|step|tool|execution)\s+timed\s+out|\btimed\s+out\s+after\s+\d+)')
 _TOOL_ERR_HEAD_RE = re.compile(r'(?i)^\s*(?:encountered\s+error|error\s*:|tool\s+call\s+denied|pre-?tool(?:\s+use)?\s+hook|rejected\s*[:(\[]|hook\s+(?:denied|rejected|blocked)|timeout_fallback|watchdog\s+timeout|(?:command|process|step|tool|execution)\s+timed\s+out|\{[^\n]{0,300}"decision"\s*:\s*"deny")')
@@ -33,9 +33,22 @@ class CommandHygieneAuditSpecification:
 			if missing:
 				miss_s = ', '.join(missing)
 				errs.append(f'DOC-5 / COMMAND_HYGIENE_MISSING_POINTS: Command-Line Hygiene analysis must substantively cover all 3 points (missing: {miss_s})')
+	# 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
+	# @used-by :meth:`CommandHygieneAuditSpecification.__inspect_cmd()`
+	# @used-by :meth:`CommandHygieneAuditSpecification.__record_bg_hit()`
+	@staticmethod
+	def __classify_infra_failure(cmd: str, out_txt: str, exit_code: int | None) -> dict[str, Any] | None:
+		from Df.Harness.Perf.CommandIncidentClassifier import CommandIncidentClassifier
+		return CommandIncidentClassifier.classify_command_output(cmd, out_txt, exit_code)
+	# 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
+	# @used-by :meth:`CommandHygieneAuditSpecification.detect_cli_failures()`
+	@staticmethod
+	def __collect_hook_timeout_incidents(tc: dict[str, Any], rows: list[dict[str, Any]] | None=None) -> list[dict[str, Any]]:
+		from Df.Harness.Perf.CommandIncidentClassifier import CommandIncidentClassifier
+		return CommandIncidentClassifier.collect_turn_timeout_incidents(tc, rows=rows)
 	# @used-by :meth:`CommandHygieneAuditSpecification.detect_cli_failures()`
 	@classmethod
-	def __collect_trace_failures(cls, turn: dict[str, Any] | None, native: dict[str, Any] | None) -> list[dict[str, Any]]:
+	def __collect_trace_failures(cls, turn: dict[str, Any] | None, native: dict[str, Any] | None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 		from Df.Harness.lib.hook_crash_ops import dfh_load_turn_rows
 		from Df.Harness.lib.trace import dfh_row_outputs
 		rows, hits, bg_map, last_edit = (dfh_load_turn_rows(native, turn), [], {}, '')
@@ -46,7 +59,7 @@ class CommandHygieneAuditSpecification:
 				last_edit = cls.__update_edit_kind(call, last_edit)
 				cls.__inspect_call(call, outs[idx] if idx < len(outs) else '\n'.join(outs), last_edit, bg_map, hits)
 		cls.__record_bg_failures(rows, bg_map, hits)
-		return hits
+		return (hits, rows)
 	# @used-by :meth:`CommandHygieneAuditSpecification.extract_companion_block()`
 	@staticmethod
 	def __has_doc5_meta_child(node: HeadingNode, is_mixed: bool) -> bool:
@@ -76,17 +89,19 @@ class CommandHygieneAuditSpecification:
 			hits.append({'detail': 'PreToolUse denial on run_command', 'harness_cli_only': False, 'kind': 'pretool_denial'})
 		elif rc in (None, 124) and _TIMEOUT_RE.search(out_txt):
 			hits.append({'detail': 'timeout_fallback on run_command', 'harness_cli_only': False, 'kind': 'timeout_fallback'})
+		elif None is not (promo := cls.__classify_infra_failure(cmd, out_txt, rc)):
+			hits.append(promo)
 		elif cls.__is_real_cmd_failure(cmd, out, last_edit):
 			is_to = bool(_TIMEOUT_RE.search(out_txt))
 			hits.append({'detail': f"{'timeout_fallback on ' + cmd[:90] if is_to else cmd[:100] + f' (exit {rc})'}", 'harness_cli_only': (not is_to) and cls.__is_harness_cli(cmd), 'kind': 'timeout_fallback' if is_to else 'exit_nonzero'})
 	# @used-by :meth:`CommandHygieneAuditSpecification.__inspect_cmd()`
-	# @used-by :meth:`CommandHygieneAuditSpecification.__record_bg_failures()`
+	# @used-by :meth:`CommandHygieneAuditSpecification.__record_bg_hit()`
 	@staticmethod
 	def __is_harness_cli(cmd: str) -> bool:
 		from Df.Harness.Command.CommandParser import CommandParser
 		return any((Path(str((inv.python_target if inv.is_python and 'script' == inv.python_target_kind else inv.raw_executable) or '').replace('\\', '/')).name.lower() in _KEYS['harness_clis'] for inv in CommandParser.parse_all(cmd)))
 	# @used-by :meth:`CommandHygieneAuditSpecification.__inspect_cmd()`
-	# @used-by :meth:`CommandHygieneAuditSpecification.__record_bg_failures()`
+	# @used-by :meth:`CommandHygieneAuditSpecification.__record_bg_hit()`
 	@staticmethod
 	def __is_real_cmd_failure(cmd: str, out: dict[str, Any], last_edit: str) -> bool:
 		from Df.Harness.Grounding.Doc5RequirementChecker import Doc5RequirementChecker
@@ -140,13 +155,21 @@ class CommandHygieneAuditSpecification:
 		for row in rows:
 			m_fin = OutcomeParser.BG_TASK_FINISHED_RE.search(str(row.get('content') or '')) if row.get('type') in ('EPHEMERAL_MESSAGE', 'SYSTEM_MESSAGE', 'GENERIC') else None
 			if None is not m_fin and m_fin.group(1).strip() in bg_map:
-				cmd, edit_k, res_txt = (*bg_map[m_fin.group(1).strip()], m_fin.group(2))
-				out = OutcomeParser(res_txt).parse()
-				if out.get('exit_code') in (None, 124) and _TIMEOUT_RE.search(res_txt):
-					hits.append({'detail': f'timeout_fallback on {cmd[:90]}', 'harness_cli_only': False, 'kind': 'timeout_fallback'})
-				elif cls.__is_real_cmd_failure(cmd, out, edit_k):
-					is_to = bool(_TIMEOUT_RE.search(res_txt))
-					hits.append({'detail': f'timeout_fallback on {cmd[:90]}' if is_to else f'{cmd[:100]} (bg exit nonzero)', 'harness_cli_only': (not is_to) and cls.__is_harness_cli(cmd), 'kind': 'timeout_fallback' if is_to else 'exit_nonzero'})
+				cmd, edit_k = bg_map[m_fin.group(1).strip()]
+				cls.__record_bg_hit(cmd, edit_k, m_fin.group(2), hits)
+	# 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
+	# @used-by :meth:`CommandHygieneAuditSpecification.__record_bg_failures()`
+	@classmethod
+	def __record_bg_hit(cls, cmd: str, edit_k: str, res_txt: str, hits: list[dict[str, Any]]) -> None:
+		from Df.Harness.Tdd.OutcomeParser import OutcomeParser
+		out = OutcomeParser(res_txt).parse()
+		if out.get('exit_code') in (None, 124) and _TIMEOUT_RE.search(res_txt):
+			hits.append({'detail': f'timeout_fallback on {cmd[:90]}', 'harness_cli_only': False, 'kind': 'timeout_fallback'})
+		elif None is not (promo := cls.__classify_infra_failure(cmd, res_txt, out.get('exit_code'))):
+			hits.append(promo)
+		elif cls.__is_real_cmd_failure(cmd, out, edit_k):
+			is_to = bool(_TIMEOUT_RE.search(res_txt))
+			hits.append({'detail': f'timeout_fallback on {cmd[:90]}' if is_to else f'{cmd[:100]} (bg exit nonzero)', 'harness_cli_only': (not is_to) and cls.__is_harness_cli(cmd), 'kind': 'timeout_fallback' if is_to else 'exit_nonzero'})
 	# @used-by :meth:`CommandHygieneAuditSpecification.__collect_trace_failures()`
 	@classmethod
 	def __update_edit_kind(cls, call: dict[str, Any], last_edit: str) -> str:
@@ -159,6 +182,7 @@ class CommandHygieneAuditSpecification:
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_mixed_blocks()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_problem_blocks()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__dispatch_mode()`
+	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_01_snapshot_promote_and_phase2_failures_classified_actionable_without_receipts()`
 	@classmethod
 	def audit_blocks(cls, blocks: list[dict[str, Any]], turn_context: dict[str, Any] | None, *, mode: str='problem') -> list[str]:
 		errs, cli_fails, has_f3, has_hygiene = ([], cls.detect_cli_failures(turn_context), cls.has_file3_violations(turn_context), False)
@@ -188,13 +212,18 @@ class CommandHygieneAuditSpecification:
 	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_06_r1_consumer_roundtrip_evaluator_blocked_report_resolver_replay_and_fenced_json_hygiene()`
 	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_07_r2_no_false_positive_on_read_file_or_exit0_stdout_and_stateless_jsonl_isolation()`
 	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_08_r3_red_tdd_and_diag_cli_mentioning_timeout_exempt_and_malformed_json_or_write_to_file_safe()`
+	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_01_snapshot_promote_and_phase2_failures_classified_actionable_without_receipts()`
+	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_02_fallback_spike_surfaces_warning_without_blocking_merge_and_turn_timeouts_surface()`
+	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_04_worktree_merger_e2e_fallback_spike_warns_without_blocking_and_row_window_works()`
+	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_05_turn_scanner_window_priority_stage_disclosure_recovery_parity_truncation_and_ps_vars()`
 	@classmethod
 	def detect_cli_failures(cls, turn_context: dict[str, Any] | None) -> list[dict[str, Any]]:
 		tc = turn_context if isinstance(turn_context, dict) else {}
 		raw = [*cls.__load_jsonl_incidents(tc), *(it for src in (tc, tc.get('turn'), tc.get('turn_state')) if isinstance(src, dict) for k in _KEYS['incidents'] if isinstance(src.get(k), list) for it in src[k])] if tc else []
 		turn, native = (tc.get('turn'), tc.get('native'))
-		trace = cls.__collect_trace_failures(turn, native) if isinstance(turn, dict) and 'standalone' != turn.get('turn_id') and isinstance(native, dict) else []
-		return [*[n for it in raw if None is not (n := cls.__normalize_incident(it))], *trace]
+		trace, rows = cls.__collect_trace_failures(turn, native) if isinstance(turn, dict) and 'standalone' != turn.get('turn_id') and isinstance(native, dict) else ([], [])
+		timeouts = cls.__collect_hook_timeout_incidents(tc, rows=rows) if tc else []
+		return [*[n for it in raw if None is not (n := cls.__normalize_incident(it))], *trace, *timeouts]
 	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.__append_top_companions()`
 	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.__extract_problem()`
 	# @used-by :meth:`Df.Harness.Grounding.StandaloneProblemSchema.StandaloneProblemSchema.__process_h1()`

@@ -155,6 +155,7 @@ class TimesheetCommon:
 	# @used-by :meth:`Df.Harness.Perf.CodexTimesheetAnalyzer.CodexTimesheetAnalyzer.__build_codex_result()`
 	# @used-by :meth:`Df.Harness.Perf.CodexTimesheetAnalyzer.CodexTimesheetAnalyzer.__process_codex_row()`
 	# @used-by :meth:`Df.Harness.Perf.CodexTimesheetAnalyzer.CodexTimesheetAnalyzer.__record_codex_event()`
+	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__parse_ts()`
 	# @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__matches()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__row_epoch()`
 	@staticmethod

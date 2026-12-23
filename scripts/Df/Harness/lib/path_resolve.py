@@ -190,6 +190,7 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by :func:`Df.Harness.lib.config_codex.dfh_configure_codex_project()`
 # @used-by :func:`Df.Harness.lib.config_codex.dfh_native_config()`
 # @used-by :func:`Df.Harness.lib.config_codex.dfh_project_rule_paths()`
+# @used-by :func:`Df.Harness.lib.hook_crash_ops._load_turn_state_optional()`
 # @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_load_violation_receipt()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_scratch_answer_path()`
 # @used-by :func:`Df.Harness.lib.journal.dfh_turns_dir()`

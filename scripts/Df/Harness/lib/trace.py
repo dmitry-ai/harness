@@ -20,6 +20,7 @@ def _parse_call_args(raw_args: Any) -> dict[str, Any]:
 # @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__record_call_outcome()`
 # @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__inspect_call()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__inspect_call_failure()`
+# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__inspect_row_call()`
 # @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_trace_and_timesheet_helpers()`
 def dfh_cmd_from_call(call: dict[str, Any]) -> str:
 	name = str(call.get('name') or '')
@@ -55,6 +56,7 @@ def dfh_read_ag_rows(path: Path) -> list[dict[str, Any]]:
 # @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__collect_passing_commands()`
 # @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__collect_trace_failures()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__earliest_cli_failure_step()`
+# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__collect_trace_promo_hits()`
 # @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_trace_and_timesheet_helpers()`
 def dfh_row_outputs(rows: list[dict[str, Any]], pos: int) -> list[str]:
 	r: list[str] = []

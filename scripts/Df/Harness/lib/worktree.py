@@ -5,6 +5,7 @@ from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 import subprocess
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
+# 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
 # @used-by :func:`agent_tools.worktree_flow._attach_land_telemetry()`
 # @used-by :func:`dfh_fail_land()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
@@ -13,7 +14,24 @@ def dfh_attach_land_telemetry(result: dict, plan: dict | None) -> dict:
 	if None is not plan:
 		from agent_tools.tdd.diff_executability import format_land_diff_telemetry
 		result.update(format_land_diff_telemetry(plan))
+	snap_warns = dfh_collect_snapshot_warnings(result.get('runtime_snapshot'))
+	if snap_warns:
+		warns = list(result.get('warnings') or ())
+		for msg in snap_warns:
+			if msg not in warns:
+				warns.append(msg)
+		result['warnings'] = warns
 	return result
+# 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
+# @used-by :func:`dfh_attach_land_telemetry()`
+def dfh_collect_snapshot_warnings(snap: dict | None) -> list[str]:
+	r: list[str] = []
+	fb = snap.get('fallback_audit') if isinstance(snap, dict) else None
+	if isinstance(fb, dict) and bool(fb.get('spike_detected')):
+		cnt, thr = (fb.get('new_timeout_count', 0), fb.get('threshold', 0))
+		since = fb.get('since') or 'start'
+		r.append(f'Runtime snapshot fallback TimeoutError spike detected ({cnt} >= {thr} since {since}); hotfix landing allowed because fail_on_fallback_spike=False')
+	return r
 # @used-by :func:`agent_tools.worktree_flow._fail_land()`
 # @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__fail()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`

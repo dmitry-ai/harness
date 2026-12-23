@@ -926,6 +926,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_single_codec_boundary`
 	# @used-by :mod:`test_snapshot_canary_and_hook_crash_audit`
 	# @used-by :mod:`test_snapshot_latency_and_delegation_policy`
+	# @used-by :mod:`test_snapshot_promote_incident_observability`
 	# @used-by :mod:`test_source_diagnostics_scanner`
 	# @used-by :mod:`test_source_grounding`
 	# @used-by :mod:`test_stall_circuit_breaker`
@@ -1162,6 +1163,7 @@ class ProjectPaths:
 			out.update({'code_repos_exist': {p.as_posix(): p.is_dir() for p in self.code_repos}, 'linked_roots_exist': {p.as_posix(): p.exists() for p in self.linked_roots}, 'paths_exist': {k: self.__path_exists(v) for k, v in paths_view.items()}, 'similar_projects_exist': {p.as_posix(): p.is_dir() for p in sim}})
 		return out
 	# @used-by :func:`Df.Harness.lib.completion_core.dfh_turns_folder()`
+	# @used-by :func:`Df.Harness.lib.hook_crash_ops._load_turn_state_optional()`
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_load_violation_receipt()`
 	# @used-by :func:`Df.Harness.lib.journal.dfh_turns_dir()`
 	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.__turns_dir_for_root()`
