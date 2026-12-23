@@ -84,68 +84,6 @@ class TextWorkspaceCase(TemporaryCase):
 			value = {'schema_version': 3, 'facts': captured['facts']}
 		r = (text_claims.save_registry(self.project, value), value)
 		return r
-	# @used-by :func:`Df.Harness.lib.code_size_ops._code_lines_and_semicolons()`
-	# @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_profile_agents()`
-	# @used-by :func:`Df.Harness.lib.text_core.dfh_bold_spans()`
-	# @used-by :func:`Df.Harness.lib.text_core.dfh_excerpt()`
-	# @used-by :func:`Df.Harness.lib.text_core.dfh_prose_spans()`
-	# @used-by :func:`Df.Harness.lib.text_core.dfh_reference_document()`
-	# @used-by :func:`Df.Harness.lib.text_core.dfh_sentences()`
-	# @used-by :func:`Df.Harness.lib.text_sections.dfh_content_blocks()`
-	# @used-by :func:`test_daemon_policy_adapters._start_mock_server()`
-	# @used-by :func:`test_sidecar_gc_and_quota_client._start_quota_server()`
-	# @used-by :meth:`Df.Harness.Analysis.Claim.QuantityMatcher.QuantityMatcher.__check_excerpt()`
-	# @used-by :meth:`Df.Harness.Analysis.Claim.QuantityMatcher.QuantityMatcher.__collect_unit_cands()`
-	# @used-by :meth:`Df.Harness.Analysis.Claim.QuantityMatcher.QuantityMatcher.__sign_before()`
-	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__extract_heading_section()`
-	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__slice_heading_match()`
-	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.__split_paragraph_sentences()`
-	# @used-by :meth:`Df.Harness.Arch.MarkdownArchProposalSpecification.MarkdownArchProposalSpecification.__has_affirmative_match()`
-	# @used-by :meth:`Df.Harness.Arch.RoundProofSliceSpecification.RoundProofSliceSpecification.extract_anchored_receipt_headers()`
-	# @used-by :meth:`Df.Harness.Arch.StrategistTracePolicy.StrategistTracePolicy.extract_anchored_receipt_headers()`
-	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__rewrite_plain_segment()`
-	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__shift_heading_line()`
-	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_segment()`
-	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.mask_inline_code()`
-	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.unwrap_watchdog()`
-	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.expand_text()`
-	# @used-by :meth:`Df.Harness.Command.ShellLexer.ShellLexer.split_segments()`
-	# @used-by :meth:`Df.Harness.Gate.CodeStyleAnalyzer.CodeStyleAnalyzer.__scan_tokens()`
-	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__anchor_token_span()`
-	# @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.__trailing_comment_urls()`
-	# @used-by :meth:`Df.Harness.Git.IssueActionExtractor.IssueActionExtractor.__decode_text()`
-	# @used-by :meth:`Df.Harness.Grounding.CandidateAdmissibilitySpecification.CandidateAdmissibilitySpecification.__check_method_prohibitions()`
-	# @used-by :meth:`Df.Harness.Grounding.CliOutputJsonParser.CliOutputJsonParser.extract_objects()`
-	# @used-by :meth:`Df.Harness.Grounding.DomainFactExtractor.DomainFactExtractor.__extract_kv_matches()`
-	# @used-by :meth:`Df.Harness.Grounding.DomainFactExtractor.DomainFactExtractor.ticket_message_issues()`
-	# @used-by :meth:`Df.Harness.Grounding.HypothesisCoverageSpecification.HypothesisCoverageSpecification.__append_named_latin()`
-	# @used-by :meth:`Df.Harness.Grounding.LocalHarnessDefectBlockerSpecification.LocalHarnessDefectBlockerSpecification.__paragraph_hit()`
-	# @used-by :meth:`Df.Harness.Grounding.LocalHarnessDefectBlockerSpecification.LocalHarnessDefectBlockerSpecification.__spans()`
-	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__has_unnegated_match()`
-	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__proposal_slice()`
-	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.has_enumerated_slop_title()`
-	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.extract_json_objects()`
-	# @used-by :meth:`Df.Harness.Platform.Codex.TurnArtifactAdapter.TurnArtifactAdapter.__extract_unmasked_plans()`
-	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__match_truncated_receipts()`
-	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__matches_sqlite_bounds()`
-	# @used-by :meth:`Df.Harness.Project.AttachmentKbSyncer.AttachmentKbSyncer.replace_section2()`
-	# @used-by :meth:`Df.Harness.Research.EvidenceGrepper.EvidenceGrepper.__clip_snippet()`
-	# @used-by :meth:`Df.Harness.Research.MarkdownExtractor.MarkdownExtractor.__collect_html_anchors()`
-	# @used-by :meth:`Df.Harness.Research.MarkdownHeadingParser.MarkdownHeadingParser.__collect_rows()`
-	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.lex_php()`
-	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.lex_python()`
-	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.mask_quoted()`
-	# @used-by :meth:`Df.Harness.Tdd.MarkupCommentLexer.MarkupCommentLexer.__consume_astro_frontmatter()`
-	# @used-by :meth:`Df.Harness.Tdd.MarkupCommentLexer.MarkupCommentLexer.lex_sfc()`
-	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__consume_partial_match()`
-	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__iter_top_level_json_dicts()`
-	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__start_browser_heartbeat()`
-	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__start_heartbeat()`
-	# @used-by :meth:`Df.Harness.Text.Article.LinkStyleAuditor.LinkStyleAuditor.__check_bare_urls()`
-	# @used-by :meth:`Df.Harness.Text.Article.StructureAuditor.StructureAuditor.__check_line_references()`
-	# @used-by :meth:`Df.Harness.Text.Article.StructureAuditor.StructureAuditor.__check_section_link()`
-	# @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.__check_removal_sentence()`
-	# @used-by :meth:`Df.Harness.Upwork.PdfLigatureRepairer.PdfLigatureRepairer.__collect_stream_repairs()`
 	# @used-by :meth:`TextClaimRevisionTests.test_changed_primary_bytes_invalidate_an_existing_semantic_check()`
 	# @used-by :meth:`TextMapTests.test_limited_claim_rejects_lazy_conditional_qualification()`
 	# @used-by :meth:`TextMapTests.test_standalone_proposal_map_needs_no_five_analysis_stages()`
@@ -159,28 +97,11 @@ class TextWorkspaceCase(TemporaryCase):
 	# @used-by :meth:`TextTransactionTests.test_successful_mechanical_apply_has_a_receipt_and_preserves_original()`
 	# @used-by :meth:`TextTransactionTests.test_target_indirection_created_after_capture_cannot_redirect_apply()`
 	# @used-by :meth:`TextTransactionTests.test_workspace_and_integrity_verifier_single_pass_invariants()`
-	# @used-by :meth:`test_agent_tools.LinkTests.test_real_http_redirect_anchor_and_404()`
-	# @used-by :meth:`test_analysis_workflow.MetricsTests.test_collect_http_positional_batch_extract_profile_and_14_url_evidence_query()`
-	# @used-by :meth:`test_analysis_workflow.ResearchTests.test_real_get_and_cross_origin_redirect_strip_authentication()`
-	# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.setUp()`
-	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_04_live_loopback_http_opencode_daemon_compiles_policy_into_markdown_slop_gate()`
-	# @used-by :meth:`test_context_and_storage_determinism.ContextAndStorageDeterminismTests.test_locked_create_on_held_zero_byte_lock_waits_without_permission_error()`
-	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_unrelated_registry_revision_and_target_do_not_invalidate_selected_history()`
-	# @used-by :meth:`test_landing_lease.LandingLeaseTests.test_fifo_ordering_prevents_starvation()`
-	# @used-by :meth:`test_optimistic_worktree_land.OptimisticWorktreeLandTests.test_targeted_wait_blocks_when_turn_touches_leased_repo_or_worktree()`
-	# @used-by :meth:`test_path_cache_and_diff_cov_perf.PathCacheAndDiffCovPerfTests.test_path_cache_rlock_handles_concurrent_eviction_and_clear()`
-	# @used-by :meth:`test_repo_wait_and_retry.RepoWaitAndRetryTests.test_wait_repo_reacts_to_lease_release_dead_pid_and_clean_tree()`
-	# @used-by :meth:`test_review_target_claim_and_wait_m5.ReviewTargetClaimAndWaitM5Tests.test_native_review_proof_retryable_flag_and_bounded_wait_for_final_response()`
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.setUp()`
-	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_real_http_failure_and_redirect_are_saved_once_per_base_url()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_session_lock_serializes_preflight_with_its_action()`
 	# @used-by :meth:`test_text_integration.TextBoundaryTests.test_links_only_allows_url_presentation_but_preserves_crlf_and_anchor_words()`
 	# @used-by :meth:`test_text_integration.TextBoundaryTests.test_matching_request_blocks_direct_write_but_unrelated_journal_is_allowed()`
 	# @used-by :meth:`test_text_integration.TextBoundaryTests.test_missing_map_is_an_invalid_result_instead_of_a_crash()`
 	# @used-by :meth:`test_text_integration.TextReviewTests.setUp()`
-	# @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_antigravity_journal_conversation_auto_titling_and_comma_append()`
-	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_03_worker_semaphore_browser_slot_is_reentrant_isolated_from_json_and_recovers_dead_pid()`
-	# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_02_worker_semaphore_fair_share_heartbeat_and_barrier()`
 	def start(self, base='1. The captured page contains the concern.\n', **overrides):
 		relative = overrides.get('target', 'result/EN/proposal.md')
 		target = self.project_file(relative, base)

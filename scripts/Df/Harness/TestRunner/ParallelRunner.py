@@ -29,6 +29,7 @@ class ParallelRunner:
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
 	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
+	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_05_parallel_and_suite_runners_guard_save_timings_map_for_partial_node_targets()`
 	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_02_pytest_runner_parses_durations_failed_module_and_persists_timings_file()`
 	def __init__(self, tests_dir: Path | str, *, workers: int | None=None, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, failfast: bool=True, buffer_output: bool=True, module_timeout: float=300.0, timings_file: Path | None=None, runner: str='auto', env_extra: dict[str, str] | None=None, slot_budget_fn=None, emit_receipt: bool=True, low_priority: bool=True) -> None:
 		self.__tests_dir = tests_dir
@@ -52,6 +53,7 @@ class ParallelRunner:
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
 	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
+	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_05_parallel_and_suite_runners_guard_save_timings_map_for_partial_node_targets()`
 	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_02_pytest_runner_parses_durations_failed_module_and_persists_timings_file()`
 	def run(self) -> dict:
 		root = Path(self.__tests_dir).resolve()
@@ -78,7 +80,8 @@ class ParallelRunner:
 		else:
 			results = ParallelRunner.__run_unittest_modules(root, mod_list, eff_workers=eff_workers, failfast=self.__failfast, buffer_output=self.__buffer_output, module_timeout=self.__module_timeout, env_extra=self.__env_extra)
 			summary = ParallelRunner.__summarize_results(results, total_modules=len(mod_list), workers=eff_workers, elapsed=time.monotonic() - started)
-		if summary['ok']:
+		# 2026-12-23 "Implement PEP 669 dynamic test impact recording and atomic index persistence": https://github.com/dmitry-ai/harness/issues/864
+		if summary['ok'] and (not ParallelRunner.has_partial_node_targets(self.__modules)):
 			ParallelRunner.save_timings_map(self.__timings_file, summary.get('module_durations') or {})
 		return summary
 	# @used-by :meth:`ParallelRunner.__spawn_and_wait_module()`
@@ -231,10 +234,18 @@ class ParallelRunner:
 				size = 0
 			return (-float(t_map.get(path.stem, -1.0)), -size, path.stem)
 		return sorted(found, key=_sort_key)
+	# 2026-12-23 "Implement PEP 669 dynamic test impact recording and atomic index persistence": https://github.com/dmitry-ai/harness/issues/864
+	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
+	# @used-by :meth:`ParallelRunner.__execute_selected_runner()`
+	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_05_parallel_and_suite_runners_guard_save_timings_map_for_partial_node_targets()`
+	@staticmethod
+	def has_partial_node_targets(modules: list[str] | tuple[str, ...] | None) -> bool:
+		return any(('::' in str(m) for m in (modules or ())))
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
 	# @used-by :meth:`ParallelRunner.run()`
 	# @used-by :meth:`ParallelRunner.save_timings_map()`
+	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_05_parallel_and_suite_runners_guard_save_timings_map_for_partial_node_targets()`
 	@staticmethod
 	def load_timings(cache_path: Path | None) -> dict[str, float]:
 		r: dict[str, float] = {}
@@ -247,14 +258,19 @@ class ParallelRunner:
 				r = {}
 		return r
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# 2026-12-23 "Implement PEP 669 dynamic test impact recording and atomic index persistence": https://github.com/dmitry-ai/harness/issues/864
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
 	# @used-by :meth:`ParallelRunner.__execute_selected_runner()`
+	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_05_parallel_and_suite_runners_guard_save_timings_map_for_partial_node_targets()`
 	@staticmethod
-	def save_timings_map(cache_path: Path | None, durations: dict[str, float]) -> None:
+	def save_timings_map(cache_path: Path | None, durations: dict[str, float], *, partial_modules: set[str] | None=None) -> None:
 		if None is not cache_path and durations:
 			existing = ParallelRunner.load_timings(cache_path)
+			skip = partial_modules or set()
 			for mod, dur in durations.items():
-				existing[str(mod)] = float(dur)
+				key = str(mod)
+				if '::' not in key and key not in skip:
+					existing[key] = float(dur)
 			try:
 				replace_bytes(cache_path, (json.dumps(existing, ensure_ascii=False, indent=2, sort_keys=True) + '\n').encode('utf-8'))
 			except OSError:

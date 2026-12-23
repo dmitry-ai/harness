@@ -279,6 +279,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.__sync_bare_urls()`
 	# @used-by :meth:`Df.Harness.Research.Collector.Collector.__persist_fresh()`
 	# @used-by :meth:`Df.Harness.Research.Collector.Collector.collect()`
+	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.default_path()`
 	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.default_slots_dir()`
 	# @used-by :meth:`Df.Harness.Text.ClaimRegistryStore.ClaimRegistryStore.save()`
 	# @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__find_snapshot()`
@@ -555,6 +556,8 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Research.UserUrlPolicy.UserUrlPolicy.format_card_url()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.__find_uncovered()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverageHook.DiffCoverageHook.prepare_env_overlay()`
+	# @used-by :meth:`Df.Harness.Tdd.TestImpactRecorder.TestImpactRecorder.__init__()`
+	# @used-by :meth:`Df.Harness.Tdd.TestImpactRecorder.TestImpactRecorder.__rel_repo_path()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorExtensionJunction.AnchorExtensionJunction.__state()`
 	# @used-by :meth:`Df.Harness.Upwork.AttachmentDownloader.AttachmentDownloader.__build_headers()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_init()`
@@ -583,6 +586,7 @@ class ProjectPaths:
 	# @used-by :meth:`test_upwork_v2_root_card.UpworkV2RootCardTests.test_custom_registry_without_v2_upwork_falls_back_to_v2()`
 	# @used-by :meth:`test_upwork_v2_root_card.UpworkV2RootCardTests.test_legacy_v2_readme_fallback_works_across_card_consumers()`
 	# @used-by :meth:`test_upwork_v2_root_card.UpworkV2RootCardTests.test_profile_routing_separates_upwork_and_standalone_v2_repos()`
+	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_03_test_impact_recorder_records_in_process_symbols_config_reads_and_free_tool_id()`
 	# @used-by :mod:`check_markdown_slop`
 	# @used-by :mod:`check_rules_and_server_gate`
 	# @used-by :mod:`df_article`
@@ -1014,6 +1018,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_verification_observability`
 	# @used-by :mod:`test_w1a_narrow_flags_and_browser_slot`
 	# @used-by :mod:`test_w1b_live_browser_tier`
+	# @used-by :mod:`test_w2_impact_recorder_and_index`
 	# @used-by :mod:`test_watchdog_and_timeout_gate`
 	# @used-by :mod:`test_watchdog_event_typed_fail_closed`
 	# @used-by :mod:`test_wave1_aspect_checks`
