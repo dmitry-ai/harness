@@ -318,6 +318,7 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 # @used-by :meth:`test_policy_verifier_role_and_envelope.PolicyVerifierRoleAndEnvelopeTests.test_05_plugin_isolation_null_coercion_and_concurrency_defaults()`
 # @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_remain_clean()`
 # @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_04_hot_hook_transitive_budgets_remain_clean()`
+# @used-by :meth:`test_tdd_count_repo_test_files_cache.TddCountRepoTestFilesCacheTests.test_04_hot_hook_transitive_budgets_remain_clean()`
 # @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_05_hot_hook_transitive_budgets_remain_clean()`
 # @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_03_hot_hook_transitive_ast_budget_catches_forbidden_imports_in_under_50ms_without_lib_false_positives()`
 def dfh_evaluate_hot_hook_transitive_budgets(repo_root: Path, target_rels: Sequence[str]) -> list[str]:

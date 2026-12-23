@@ -59,6 +59,8 @@ class CodeClassifier:
 	# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
 	__SCOPED_PROJ_REPOS: ContextVar[dict[str, list[Path]] | None] = ContextVar('df_code_classifier_proj_repos', default=None)
 	__SCOPED_SCOPE_CACHE: ContextVar[dict[str, Path] | None] = ContextVar('df_code_classifier_scope_cache', default=None)
+	# 2026-12-23 "Memoize CodeClassifier test count and scan test directories first": https://github.com/dmitry-ai/harness/issues/852
+	__SCOPED_TEST_COUNTS: ContextVar[dict[str, int] | None] = ContextVar('df_code_classifier_test_counts', default=None)
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._cached_shell_writes()`
 	# @used-by :func:`agent_tools.tdd.classifier.classify_code_path()`
 	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.requires_design_spec()`
@@ -92,7 +94,7 @@ class CodeClassifier:
 		else:
 			r = 'test' if CodeClassifier.is_test_file(self.__path, content=self.__content) else 'production'
 		return r
-	# @used-by :meth:`CodeClassifier.count_repo_test_files()`
+	# @used-by :meth:`CodeClassifier.__count_repo_test_files_uncached()`
 	@staticmethod
 	def __count_dir_tests(dp: Path, filenames: list[str], cap: int) -> int:
 		r = 0
@@ -100,6 +102,21 @@ class CodeClassifier:
 			if CodeClassifier.is_test_file(dp / fn):
 				r += 1
 				if cap <= r:
+					break
+		return r
+	# 2026-12-23 "Memoize CodeClassifier test count and scan test directories first": https://github.com/dmitry-ai/harness/issues/852
+	# @used-by :meth:`CodeClassifier.count_repo_test_files()`
+	@staticmethod
+	def __count_repo_test_files_uncached(root: Path) -> int:
+		r = 0
+		if root.is_dir():
+			for dirpath, dirnames, filenames in os.walk(root):
+				dirnames[:] = sorted(
+					(d for d in dirnames if d not in CodeClassifier.SKIP_SCAN_DIRS and d.lower() not in CodeClassifier.SKIP_SCAN_DIRS),
+					key=lambda d: d.lower() not in CodeClassifier.TEST_DIR_SEGMENTS,
+				)
+				r += CodeClassifier.__count_dir_tests(Path(dirpath), filenames, 2 - r)
+				if 2 <= r:
 					break
 		return r
 	# @used-by :meth:`CodeClassifier.__resolve_code_scope_uncached()`
@@ -180,20 +197,29 @@ class CodeClassifier:
 				r = CodeClassifier.__match_deleted_repo(uniq, rel)
 				break
 		return r
+	# 2026-12-23 "Memoize CodeClassifier test count and scan test directories first": https://github.com/dmitry-ai/harness/issues/852
 	# @used-by :func:`agent_tools.tdd.classifier.count_repo_test_files()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.classify_test_command()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_diff_contract_executability_and_coverage_end_to_end()`
+	# @used-by :meth:`test_tdd_count_repo_test_files_cache.TddCountRepoTestFilesCacheTests.test_01_count_repo_test_files_scans_test_dirs_before_scripts()`
+	# @used-by :meth:`test_tdd_count_repo_test_files_cache.TddCountRepoTestFilesCacheTests.test_02_scoped_scope_cache_memoizes_count_repo_test_files_and_resets_on_exit()`
 	@staticmethod
 	def count_repo_test_files(scope_root: Path | None) -> int:
 		r = 0
 		if None is not scope_root:
-			root = Path(scope_root)
-			if root.is_dir():
-				for dirpath, dirnames, filenames in os.walk(root):
-					dirnames[:] = [d for d in dirnames if d not in CodeClassifier.SKIP_SCAN_DIRS and d.lower() not in CodeClassifier.SKIP_SCAN_DIRS]
-					r += CodeClassifier.__count_dir_tests(Path(dirpath), filenames, 2 - r)
-					if 2 <= r:
-						break
+			raw = Path(scope_root)
+			try:
+				root = raw.resolve()
+			except OSError:
+				root = raw
+			cache = CodeClassifier.__SCOPED_TEST_COUNTS.get()
+			ckey = str(root)
+			if None is not cache and ckey in cache:
+				r = cache[ckey]
+			else:
+				r = CodeClassifier.__count_repo_test_files_uncached(root)
+				if None is not cache:
+					cache[ckey] = r
 		return r
 	# @used-by :func:`agent_tools.tdd.classifier._has_shebang()`
 	# @used-by :meth:`CodeClassifier.is_software_code_file()`
@@ -296,17 +322,23 @@ class CodeClassifier:
 				cache[ckey] = r
 		return r
 	# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+	# 2026-12-23 "Memoize CodeClassifier test count and scan test directories first": https://github.com/dmitry-ai/harness/issues/852
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_extract_tdd_events()`
+	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.evaluate()`
 	# @used-by :meth:`test_deleted_worktree_ancestor_scope.DeletedWorktreeAncestorScopeTests.test_deleted_worktree_file_resolves_to_unique_owning_repo_via_ancestor()`
 	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_04_code_classifier_scoped_scope_cache_deduplicates_deleted_worktree_resolution()`
+	# @used-by :meth:`test_tdd_count_repo_test_files_cache.TddCountRepoTestFilesCacheTests.test_02_scoped_scope_cache_memoizes_count_repo_test_files_and_resets_on_exit()`
 	@classmethod
 	@contextmanager
 	def scoped_scope_cache(cls) -> Iterator[None]:
 		s_tok = cls.__SCOPED_SCOPE_CACHE.set({}) if None is cls.__SCOPED_SCOPE_CACHE.get() else None
 		p_tok = cls.__SCOPED_PROJ_REPOS.set({}) if None is cls.__SCOPED_PROJ_REPOS.get() else None
+		c_tok = cls.__SCOPED_TEST_COUNTS.set({}) if None is cls.__SCOPED_TEST_COUNTS.get() else None
 		try:
 			yield
 		finally:
+			if None is not c_tok:
+				cls.__SCOPED_TEST_COUNTS.reset(c_tok)
 			if None is not p_tok:
 				cls.__SCOPED_PROJ_REPOS.reset(p_tok)
 			if None is not s_tok:

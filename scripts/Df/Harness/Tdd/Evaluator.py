@@ -28,6 +28,7 @@ class Evaluator:
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_02_evaluator_enters_rebase_conflict_on_compound_ps_rebase_exit_zero_and_clears_on_continue()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_03_compound_abort_clears_or_prevents_rebase_conflict_and_preserves_red_gate()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_04_readonly_rebase_inspection_and_unresolved_continue_keep_rebase_conflict()`
+	# @used-by :meth:`test_tdd_count_repo_test_files_cache.TddCountRepoTestFilesCacheTests.test_03_evaluator_evaluate_activates_scoped_scope_cache_across_test_commands()`
 	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_evaluator_full_green_after_php_vendor_bin_phpunit()`
 	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_parallel_test_edit_and_run_command_rejected_while_next_step_verifies_red()`
 	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_02_turn_scanner_child_trace_and_subagent_same_step_race_rejection_parity()`
@@ -76,6 +77,7 @@ class Evaluator:
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_02_evaluator_enters_rebase_conflict_on_compound_ps_rebase_exit_zero_and_clears_on_continue()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_03_compound_abort_clears_or_prevents_rebase_conflict_and_preserves_red_gate()`
 	# @used-by :meth:`test_tdd_compound_rebase_conflict.TddCompoundRebaseConflictTests.test_04_readonly_rebase_inspection_and_unresolved_continue_keep_rebase_conflict()`
+	# @used-by :meth:`test_tdd_count_repo_test_files_cache.TddCountRepoTestFilesCacheTests.test_03_evaluator_evaluate_activates_scoped_scope_cache_across_test_commands()`
 	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_evaluator_full_green_after_php_vendor_bin_phpunit()`
 	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_01_same_step_parallel_test_edit_and_run_command_rejected_while_next_step_verifies_red()`
 	# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_02_turn_scanner_child_trace_and_subagent_same_step_race_rejection_parity()`
@@ -106,19 +108,20 @@ class Evaluator:
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_11_r5_f1_f2_long_earlier_denied_step_and_write_only_cleanup_fallback()`
 	def evaluate(self) -> dict:
 		scopes, orders, violations, failfast_warnings, exempt_cache = ({}, {}, [], [], {})
-		for order, _, ev in Evaluator.__order_tdd_events(self.__events):
-			kind, step = (ev.get('kind'), order[0])
-			if 'file_write' == kind:
-				self.__apply_file_write_event(ev, step, order, scopes, orders, violations, exempt_cache)
-			elif 'command' == kind:
-				Evaluator.__apply_command_event(ev, step, order, scopes, orders, failfast_warnings)
-			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
-			elif 'worktree_cleanup' == kind:
-				Evaluator.__retire_worktree_scope(ev, scopes, orders, violations)
-		if self.__require_final_full_green:
-			violations.extend(self.__collect_final_green_violations(scopes, orders, exempt_cache))
-		r = {'scopes': scopes, 'verified': not violations, 'violations': violations, **({'failfast_warnings': failfast_warnings} if failfast_warnings else {})}
-		return r
+		# 2026-12-23 "Memoize CodeClassifier test count and scan test directories first": https://github.com/dmitry-ai/harness/issues/852
+		with CodeClassifier.scoped_scope_cache():
+			for order, _, ev in Evaluator.__order_tdd_events(self.__events):
+				kind, step = (ev.get('kind'), order[0])
+				if 'file_write' == kind:
+					self.__apply_file_write_event(ev, step, order, scopes, orders, violations, exempt_cache)
+				elif 'command' == kind:
+					Evaluator.__apply_command_event(ev, step, order, scopes, orders, failfast_warnings)
+				# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+				elif 'worktree_cleanup' == kind:
+					Evaluator.__retire_worktree_scope(ev, scopes, orders, violations)
+			if self.__require_final_full_green:
+				violations.extend(self.__collect_final_green_violations(scopes, orders, exempt_cache))
+		return {'scopes': scopes, 'verified': not violations, 'violations': violations, **({'failfast_warnings': failfast_warnings} if failfast_warnings else {})}
 	# @used-by :meth:`Evaluator.evaluate()`
 	def __apply_file_write_event(self, ev: dict, step: int, order: tuple[int, int, int], scopes: dict[str, dict], orders: dict[str, dict], violations: list[str], exempt_cache: dict[tuple[str, str], bool]) -> None:
 		cls = ev.get('classification')
