@@ -167,6 +167,7 @@ def dfh_oc_part_output_text(part_data: dict[str, Any]) -> str:
 # @used-by :func:`dfh_oc_native_requests()`
 # @used-by :func:`dfh_oc_require_current_binding()`
 # @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.DaemonPolicyAdapter.DaemonPolicyAdapter.__resolve_service()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.run()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.run()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TitleSyncer.TitleSyncer.__sync_live()`

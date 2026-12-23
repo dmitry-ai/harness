@@ -310,6 +310,7 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 # @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_05_aspect_core_is_stdlib_only_and_preserves_hook_startup_budgets()`
 # @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_05_stage_context_and_providers_preserve_hook_startup_budgets()`
 # @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_04_observers_and_adapters_preserve_hook_startup_budgets()`
+# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_05_daemon_policy_adapters_preserve_hot_hook_startup_budgets()`
 # @used-by :meth:`test_hook_startup_budgets.HookStartupBudgetsTests.test_01_static_ast_policies_separate_dimension_from_dynamic_importtime()`
 # @used-by :meth:`test_hook_startup_budgets.HookStartupBudgetsTests.test_02_pre_invocation_forbids_eager_policy_imports_and_enforces_tight_static_ceiling()`
 # @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_04_registry_non_waivable_policy_and_hot_hook_startup_budget()`

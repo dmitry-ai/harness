@@ -519,6 +519,7 @@ class ProjectPaths:
 	# @used-by :func:`conftest.configure_test_environment()`
 	# @used-by :func:`test_chrome_extension_installer._start_probe_server()`
 	# @used-by :func:`test_chrome_ua_extension._start_ua_server()`
+	# @used-by :func:`test_daemon_policy_adapters._start_mock_server()`
 	# @used-by :func:`test_sidecar_gc_and_quota_client._start_quota_server()`
 	# @used-by :meth:`Df.Core.Codec.FileUriCodec.FileUriCodec.decode_file_uri()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationHtmlResolver.ObservationHtmlResolver.resolve()`
@@ -695,6 +696,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_cross_repo_issue_urls`
 	# @used-by :mod:`test_cross_repo_null_issue_and_problem_metadata_cli`
 	# @used-by :mod:`test_cross_turn_issue_provenance`
+	# @used-by :mod:`test_daemon_policy_adapters`
 	# @used-by :mod:`test_deleted_worktree_ancestor_scope`
 	# @used-by :mod:`test_deliverable_envelope_codec`
 	# @used-by :mod:`test_deliverable_reconciliation_parity`

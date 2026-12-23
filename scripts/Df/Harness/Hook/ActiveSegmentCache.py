@@ -69,6 +69,7 @@ class ActiveSegmentCache:
 	# @used-by :meth:`Df.Harness.Gate.BulkSourceReadGate.BulkSourceReadGate.__update_streak()`
 	# @used-by :meth:`Df.Harness.Hook.TranscriptSpanReader.TranscriptSpanReader.session()`
 	# @used-by :meth:`Df.Harness.Meta.ProjectIdentity.ProjectIdentity.load_projects_dir_items()`
+	# @used-by :meth:`Df.Harness.Platform.Antigravity.DaemonPolicyAdapter.DaemonPolicyAdapter.clear_model_cache()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__index_profile_subagents()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.git_head_text()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__batch_capture()`
