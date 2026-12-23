@@ -49,6 +49,7 @@ class TurnPolicyRepository:
 		if st_path.parent.resolve() != turns_dir:
 			raise ValueError(f'Turn state path escapes turns_dir: {turn_key!r}')
 		return (tk, st_path)
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
 	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_03_turn_policy_repository_and_active_pointer_projection_roundtrip()`
 	@staticmethod
 	def read_policy(turns_dir: Path | str, turn_key: str) -> TurnAspectPolicy:
@@ -56,6 +57,7 @@ class TurnPolicyRepository:
 		st = TurnPolicyRepository.__load_state_readonly(st_path)
 		raw = st.get('aspect_policy')
 		return TurnAspectPolicy.from_dict(raw if isinstance(raw, dict) else None)
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
 	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_03_turn_policy_repository_and_active_pointer_projection_roundtrip()`
 	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_04_concurrent_policy_commit_and_answer_prepare_preserve_both_fields()`
 	@staticmethod

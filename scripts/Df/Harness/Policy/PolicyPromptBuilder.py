@@ -64,6 +64,7 @@ class PolicyPromptBuilder:
 				if txt:
 					out.append({'native_step': step, 'text': txt})
 		return out
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__compile_unlocked()`
 	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_01_prompt_builder_exports_waivable_only_and_separates_channels()`
 	@classmethod
 	def build(cls, registry: AspectRegistry, requests: Sequence[Mapping[str, Any]], *, clarifications: Sequence[Mapping[str, Any]]=(), prior_policy: Mapping[str, Any] | None=None, package_sha256: str='', extra_attachments: Sequence[Mapping[str, Any]]=()) -> dict[str, str]:

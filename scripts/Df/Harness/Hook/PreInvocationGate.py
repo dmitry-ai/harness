@@ -20,21 +20,18 @@ class PreInvocationGate:
 		self.__settings_fn = settings_fn
 		self.__begin_fn = begin_fn
 	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`PreInvocationGate.__sync_handed_off_pointer()`
 	# @used-by :meth:`PreInvocationGate.__write_active_pointer()`
 	@staticmethod
-	def __pointer_doc(ctx: dict, canon_root: Path, turns_dir: Path, turn_key: str, step: int | None, *, handoff_target: Path | None, launcher_turns: Path | None, turn_id: str | None) -> dict:
-		cid = ctx['conversation_id']
-		plat = str(ctx.get('platform') or 'antigravity')
-		st_p = turns_dir / f'{turn_key}.json'
-		try:
-			st = st_p.stat()
-			s_sig: list[int] | None = [st.st_mtime_ns, st.st_size]
-		except OSError:
-			s_sig = None
+	def __pointer_doc(ctx: dict, canon_root: Path, turns_dir: Path, turn_key: str, step: int | None, *, handoff_target: Path | None, launcher_turns: Path | None, turn_id: str | None, policy_digest: dict | None=None) -> dict:
+		cid, plat = (ctx['conversation_id'], str(ctx.get('platform') or 'antigravity'))
+		s_sig = PreInvocationGate.__state_sig(turns_dir / f'{turn_key}.json')
 		prefix = 'oc' if 'opencode' == plat else 'ag'
 		eff_tid = turn_id or (f'{prefix}-{cid}-{step}' if None is not step else None)
 		extra = {'db_path': str(ctx['db_path'].resolve()), 'platform': 'opencode', 'session_id': cid} if 'opencode' == plat and None is not ctx.get('db_path') else {}
+		if isinstance(policy_digest, dict):
+			extra['aspect_policy_digest'] = {'policy_state_sig': s_sig, **policy_digest}
 		return {**extra, 'backend': str(ctx['backend'].resolve()), 'canon_root': str(canon_root.resolve()), 'conversation_id': cid, 'handoff_target_root': str(handoff_target.resolve()) if None is not handoff_target else None, 'launcher_turns_dir': str(launcher_turns.resolve()) if None is not launcher_turns else None, 'native_start_step': step, 'role': 'primary', 'schema_version': 1, 'state_sig': s_sig, 't_path': str(ctx['t_path'].resolve()) if None is not ctx.get('t_path') else None, 'turn_id': eff_tid, 'turn_key': turn_key, 'turns_dir': str(turns_dir.resolve())}
 	# 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
 	# @used-by :meth:`PreInvocationGate.run()`
@@ -89,6 +86,16 @@ class PreInvocationGate:
 					# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 					r = dfh_format_turn_begin_message(canon_root, res, conversation_id=conversation_id, platform=plat)
 		return r
+	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
+	# @used-by :meth:`PreInvocationGate.__pointer_doc()`
+	@staticmethod
+	def __state_sig(path: Path) -> list[int] | None:
+		try:
+			st = path.stat()
+			r: list[int] | None = [st.st_mtime_ns, st.st_size]
+		except OSError:
+			r = None
+		return r
 	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 	# @used-by :meth:`PreInvocationGate.__resolve_target()`
 	@staticmethod
@@ -121,7 +128,8 @@ class PreInvocationGate:
 		turns_dir = dfh_journal.dfh_turns_dir(canon_root, explicit_only=True)
 		l_root = ctx.get('launcher_root')
 		l_turns = dfh_journal.dfh_turns_dir(l_root, explicit_only=True) if None is not l_root else None
-		doc = PreInvocationGate.__pointer_doc(ctx, canon_root, turns_dir, str(res['turn_key']), ctx.get('max_user_step'), handoff_target=canon_root if None is not l_turns else None, launcher_turns=l_turns, turn_id=None)
+		# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
+		doc = PreInvocationGate.__pointer_doc(ctx, canon_root, turns_dir, str(res['turn_key']), ctx.get('max_user_step'), handoff_target=canon_root if None is not l_turns else None, launcher_turns=l_turns, turn_id=None, policy_digest=res.get('aspect_policy_digest'))
 		if turns_dir.is_dir():
 			ActiveTurnPointer.write(turns_dir, cid, doc)
 		if None is not l_turns and l_turns.is_dir() and l_turns.resolve() != turns_dir.resolve():

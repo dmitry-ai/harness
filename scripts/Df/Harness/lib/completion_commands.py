@@ -6,8 +6,6 @@ from Df.Harness.Completion.AnswerPreparer import AnswerPreparer
 from Df.Harness.Completion.JournalReconciler import JournalReconciler
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 from Df.Harness.Completion.TurnReceiptRepository import TurnReceiptRepository
-# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
-from Df.Harness.Completion.TurnTelemetryRepository import TurnTelemetryRepository
 from Df.Harness.Journal.OpenTurnSyncer import OpenTurnSyncer
 from Df.Harness.lib.blocked_report_ops import dfh_evaluate_check_workflow_errors
 from Df.Harness.lib.cli_input import dfh_consume_scratch_input, dfh_load_operation_input
@@ -54,8 +52,9 @@ def _assert_expected_turn_key(expected_turn_key: str | None, actual_turn_key: An
 		if actual != expected_turn_key.strip().lower():
 			raise ValueError(f'Resolved turn_key={expected_turn_key} does not match active native turn {actual_turn_key!r}')
 # @used-by :func:`_begin_live()`
-def _attach_begin_extras(result: dict[str, Any], root: Path, native: dict[str, Any], value: dict[str, Any], launcher_handoff: list[dict], foreign_rec: list[dict], native_rec: dict | None, ops: dict[str, Any]) -> dict[str, Any]:
-	optional = (('reserved_journal_steps', list(value['reserved_journal_steps']) if value.get('reserved_journal_steps') else None), ('handed_off_to', value.get('handed_off_to')), ('launcher_handoff', launcher_handoff), ('foreign_reconciliation', foreign_rec))
+def _attach_begin_extras(result: dict[str, Any], root: Path, native: dict[str, Any], value: dict[str, Any], launcher_handoff: list[dict], foreign_rec: list[dict], native_rec: dict | None, ops: dict[str, Any], *, policy_digest: dict[str, Any] | None=None) -> dict[str, Any]:
+	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
+	optional = (('aspect_policy_digest', policy_digest), ('reserved_journal_steps', list(value['reserved_journal_steps']) if value.get('reserved_journal_steps') else None), ('handed_off_to', value.get('handed_off_to')), ('launcher_handoff', launcher_handoff), ('foreign_reconciliation', foreign_rec))
 	for field, item in optional:
 		if item:
 			result[field] = item
@@ -83,18 +82,17 @@ def _begin_live(root: Path, native: dict[str, Any], turn: dict[str, Any], journa
 	native_rec, foreign_rec = dfh_reconcile_before_begin(root, native, turn, key, journal_directory, folder_fn=folder_fn, dir_fn=dir_fn, read_fn=read_fn, sync_fn=sync_fn, key_fn=key_fn)
 	with (ops.get('locked') or dfh_locked)(dfh_turn_lock(root, key, ops=ops)):
 		path, value = (ops.get('state') or (lambda r, n, t, **kw: dfh_load_turn_state(r, n, t, ops=ops, **kw)))(root, native, turn, journal_directory=journal_directory, strict_journal=True)
+		policy_digest: dict[str, Any] | None = None
 		if 'handed_off' != value.get('status'):
 			dfh_sync_begin_turn_state(root, value, native, turn, native_rec, dir_fn=dir_fn, recorded_fn=dfh_recorded, reserve_fn=dfh_reserve_turn_steps)
 			if value['compaction_check'].get('occurred') and (not turn.get('completed')) and value.get('status') not in ('delivered', 'conflict'):
 				value['compaction_check']['index_file'] = dfh_write_compaction_index_file(root, value['key'], turn, value['compaction_check'], folder_fn=folder_fn, now_fn=ops.get('now') or dfh_now, json_fn=ops.get('json') or dfh_json, hash_fn=ops.get('hash') or dfh_hash)
 			# 2026-12-21 "Implement two-phase TelemetryDigestWriter under telemetry directory": https://github.com/dmitry-ai/harness/issues/812
 			_capture_begin_quota(native, value, ops)
-			(ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=ops)))(path, value)
-			# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
-			if 'open' == value.get('status'):
-				TurnTelemetryRepository.sync_begin_telemetry(root, native, turn, value, launcher_handoff, folder_fn)
+			# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
+			policy_digest = _persist_begin_state(root, path, native, turn, value, launcher_handoff, folder_fn, ops)
 	result = _build_begin_result(root, path, value, turn, dry_run=False, ops=ops)
-	return _attach_begin_extras(result, root, native, value, launcher_handoff, foreign_rec, native_rec, ops)
+	return _attach_begin_extras(result, root, native, value, launcher_handoff, foreign_rec, native_rec, ops, policy_digest=policy_digest)
 # @used-by :func:`_begin_live()`
 # @used-by :func:`dfh_begin()`
 def _build_begin_result(root: Path, path: Path, value: dict[str, Any], turn: dict[str, Any], *, dry_run: bool, ops: dict[str, Any]) -> dict[str, Any]:
@@ -218,6 +216,12 @@ def _load_check_context(root_p: Path, eff_conv: str | None, eff_plat: str, backe
 			turn_key = (ops.get('key') or dfh_turn_key)(native, turn_obj)
 			r = ('child', turn_key, native, turn_obj, _child_check_value(root_p, native, turn_key, turn_obj, ops))
 	return r
+# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
+# @used-by :func:`_begin_live()`
+def _persist_begin_state(root: Path, path: Path, native: dict[str, Any], turn: dict[str, Any], value: dict[str, Any], launcher_handoff: list[dict], folder_fn: Any, ops: dict[str, Any]) -> dict[str, Any] | None:
+	from Df.Harness.Policy.PolicyCompilerService import PolicyCompilerService
+	persist_fn = ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=ops))
+	return PolicyCompilerService.finalize_begin_locked(root, path, native, turn, value, launcher_handoff=launcher_handoff, folder_fn=folder_fn, persist_fn=persist_fn, ops=ops)
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`_execute_prepare_or_check()`
 # @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_01_cli_completion_ops_turn_begin_prepare_and_title_sync()`
@@ -278,6 +282,7 @@ def _validate_prepare_response(response: Any) -> None:
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_turn_begin()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
+# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_04_begin_live_pre_invocation_pointer_and_o1_gate_engine_short_circuit()`
 # @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_03_turn_begin_captures_quota_start_once_with_fail_open_and_preserves_on_repeat()`
 def dfh_begin(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, dry_run: bool=False, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}

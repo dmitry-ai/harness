@@ -6,6 +6,7 @@ from typing import Any
 import hashlib
 import json
 class PolicyCircuitBreaker:
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
 	# @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests.test_04_policy_circuit_breaker_blocks_unchanged_retries_and_opens_on_change()`
 	@staticmethod
 	def check(existing_policy: Mapping[str, Any] | None, *, requests_sha256: str, clarifications_sha256: str, registry_version: str) -> dict[str, Any]:

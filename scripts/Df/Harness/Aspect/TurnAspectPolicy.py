@@ -1,5 +1,6 @@
 # 2026-12-23 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 from Df.Harness.Aspect.AspectSpec import AspectSpec
@@ -13,16 +14,18 @@ class TurnAspectPolicy:
 	presets: frozenset[str] = frozenset()
 	policy_sha256: str = ''
 	policy_verification_required: bool = False
+	pending_retry: bool = False
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
 	# @used-by :meth:`TurnAspectPolicy.is_active()`
 	@staticmethod
 	def __matches_surface(surfaces: frozenset[str] | None, surface: str) -> bool:
 		return None is not surfaces and ('any' in surfaces or surface in surfaces)
 	# @used-by :meth:`TurnAspectPolicy.from_dict()`
+	# @used-by :meth:`TurnAspectPolicy.from_digest()`
 	@staticmethod
 	def __norm_surface_map(raw: Any) -> dict[str, frozenset[str]]:
 		out: dict[str, frozenset[str]] = {}
-		if isinstance(raw, dict):
+		if isinstance(raw, Mapping):
 			for key, vals in raw.items():
 				aid = str(key or '').strip()
 				if aid and isinstance(vals, (list, tuple, set, frozenset)):
@@ -42,26 +45,41 @@ class TurnAspectPolicy:
 	# @used-by :func:`Df.Core.lib.lang.call._bind_named_param()`
 	# @used-by :func:`Df.Core.lib.reflection.param.type.dfr_param_type()`
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
 	# @used-by :meth:`TurnAspectPolicy.from_dict()`
+	# @used-by :meth:`TurnAspectPolicy.from_digest()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_01_turn_aspect_policy_polarities_and_from_dict()`
 	@classmethod
 	def empty(cls) -> TurnAspectPolicy:
 		return cls()
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
 	# @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.read_policy()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_01_turn_aspect_policy_polarities_and_from_dict()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_03_gate_engine_short_circuits_granted_aspect_with_zero_imports_and_runs_observers()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_02_observers_fire_under_full_policy_bypass_and_skip_allow_receipts_on_deny()`
+	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_06_r1_fixes_exhausted_circuit_key_pending_retry_roundtrip_locked_sig_and_turn_carry()`
 	@classmethod
-	def from_dict(cls, data: dict[str, Any] | None) -> TurnAspectPolicy:
-		if not isinstance(data, dict):
+	def from_dict(cls, data: Mapping[str, Any] | None) -> TurnAspectPolicy:
+		if not isinstance(data, Mapping):
 			r = cls.empty()
 		else:
-			eff = data.get('effective') if isinstance(data.get('effective'), dict) else {}
+			eff = data.get('effective') if isinstance(data.get('effective'), Mapping) else {}
 			grants = cls.__norm_surface_map(eff.get('grants'))
 			restrictions = cls.__norm_surface_map(eff.get('restrictions'))
 			raw_presets = data.get('presets')
 			presets = frozenset((str(p).strip() for p in raw_presets if str(p).strip())) if isinstance(raw_presets, (list, tuple, set, frozenset)) else frozenset()
-			r = cls(grants=grants, restrictions=restrictions, presets=presets, policy_sha256=str(data.get('policy_sha256') or '').strip(), policy_verification_required=bool(data.get('policy_verification_required')))
+			r = cls(grants=grants, restrictions=restrictions, presets=presets, policy_sha256=str(data.get('policy_sha256') or '').strip(), policy_verification_required=bool(data.get('policy_verification_required')), pending_retry=bool(data.get('pending_retry')))
+		return r
+	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
+	@classmethod
+	def from_digest(cls, digest: Mapping[str, Any] | None) -> TurnAspectPolicy:
+		if not isinstance(digest, Mapping):
+			r = cls.empty()
+		else:
+			raw_presets = digest.get('presets')
+			presets = frozenset((str(p).strip() for p in raw_presets if str(p).strip())) if isinstance(raw_presets, (list, tuple, set, frozenset)) else frozenset()
+			r = cls(grants=cls.__norm_surface_map(digest.get('active_grants')), restrictions=cls.__norm_surface_map(digest.get('active_restrictions')), presets=presets, policy_sha256=str(digest.get('policy_sha256') or '').strip(), policy_verification_required=bool(digest.get('policy_verification_required')), pending_retry=bool(digest.get('pending_retry')))
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_checks()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_01_turn_aspect_policy_polarities_and_from_dict()`

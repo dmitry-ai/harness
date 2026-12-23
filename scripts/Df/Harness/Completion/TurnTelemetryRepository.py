@@ -195,7 +195,7 @@ class TurnTelemetryRepository:
 				r = r if None is not r else wrote_l
 		return r
 	# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
-	# @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.finalize_begin_locked()`
 	@classmethod
 	def sync_begin_telemetry(cls, root: Path, native: dict[str, Any], turn: dict[str, Any], value: dict[str, Any], launcher_handoff: Sequence[dict[str, Any]], folder_fn: Any) -> dict[str, Any]:
 		from Df.Harness.lib.path_resolve import dfh_same_project_root

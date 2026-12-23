@@ -81,6 +81,7 @@ class PolicyReportValidator:
 		if not isinstance(parsed, dict):
 			raise ValueError('PolicyDeltaReport root must be a JSON object')
 		return parsed
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__compile_via_extractor()`
 	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_02_report_validator_enforces_bare_json_waivable_polarity_and_types()`
 	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_06_r1_failover_strict_types_and_malformed_json_error()`
 	@classmethod

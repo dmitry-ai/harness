@@ -30,13 +30,16 @@ class ActivePolicyProjection:
 		except OSError:
 			r = None
 		return r
+	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`ActivePolicyProjection.sync()`
 	@staticmethod
-	def __sync_single(target_dir: Path, cid: str, turn_key: str, digest: dict[str, Any], state_sig: list[int] | None) -> tuple[Path | None, Path | None]:
+	def __sync_single(target_dir: Path, source_turns: Path, cid: str, turn_key: str, digest: dict[str, Any], state_sig: list[int] | None) -> tuple[Path | None, Path | None]:
 		ptr = ActiveTurnPointer.read(target_dir, cid)
 		written: Path | None = None
 		launcher: Path | None = None
-		if isinstance(ptr, dict) and turn_key == str(ptr.get('turn_key') or '').strip():
+		ptr_turns_raw = str(ptr.get('turns_dir') or '').strip() if isinstance(ptr, dict) else ''
+		owns_source = (not ptr_turns_raw) or Path(ptr_turns_raw).resolve() == source_turns
+		if isinstance(ptr, dict) and turn_key == str(ptr.get('turn_key') or '').strip() and owns_source:
 			stamped = {**digest, 'policy_state_sig': state_sig}
 			updated = {**ptr, ActivePolicyProjection.DIGEST_KEY: stamped}
 			if None is not state_sig:
@@ -45,21 +48,32 @@ class ActivePolicyProjection:
 			l_raw = str(ptr.get('launcher_turns_dir') or '').strip()
 			launcher = Path(l_raw).resolve() if l_raw else None
 		return (written, launcher)
+	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`ActivePolicyProjection.sync()`
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.sync_begin_projection()`
 	@staticmethod
 	def project_digest(policy_doc: Mapping[str, Any] | None) -> dict[str, Any]:
 		doc = policy_doc if isinstance(policy_doc, Mapping) else {}
 		eff = doc.get('effective') if isinstance(doc.get('effective'), Mapping) else {}
 		raw_step = doc.get('compiled_user_step')
 		step = raw_step if isinstance(raw_step, int) and (not isinstance(raw_step, bool)) else None
+		raw_presets = doc.get('presets')
+		presets = sorted({str(p).strip().lower() for p in raw_presets if isinstance(p, str) and p.strip()}) if isinstance(raw_presets, (list, tuple, set, frozenset)) else []
 		return {
 			'active_grants': ActivePolicyProjection.__norm_map(eff.get('grants')),
 			'active_restrictions': ActivePolicyProjection.__norm_map(eff.get('restrictions')),
 			'compiled_clarifications_count': int(doc.get('compiled_clarifications_count') or 0),
 			'compiled_user_step': step,
+			'pending_retry': bool(doc.get('pending_retry')),
 			'policy_sha256': str(doc.get('policy_sha256') or '').strip(),
 			'policy_verification_required': bool(doc.get('policy_verification_required')),
+			'presets': presets,
 		}
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
+	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_01_compile_turn_policy_circuit_breaker_cache_hit_and_clarification_recompute()`
+	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_02_daemon_timeout_fail_closed_pending_retry_and_single_pretool_retry_cap()`
+	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_06_r1_fixes_exhausted_circuit_key_pending_retry_roundtrip_locked_sig_and_turn_carry()`
 	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_03_turn_policy_repository_and_active_pointer_projection_roundtrip()`
 	@staticmethod
 	def read_digest(turns_dir: Path | str, conversation_id: str, turn_key: str) -> dict[str, Any] | None:
@@ -73,7 +87,9 @@ class ActivePolicyProjection:
 			if None is not cur_sig and cur_sig == ptr.get('state_sig') and cur_sig == dig.get('policy_state_sig'):
 				r = dict(dig)
 		return r
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.sync_begin_projection()`
 	# @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.write_policy()`
+	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_07_active_policy_projection_ignores_foreign_turns_dir_in_shadow_clone()`
 	@staticmethod
 	def sync(turns_dir: Path | str, conversation_id: str, turn_key: str, policy_doc: Mapping[str, Any] | None) -> Path | None:
 		tdir, cid, tk = (Path(turns_dir).resolve(), str(conversation_id or '').strip(), str(turn_key or '').strip())
@@ -81,7 +97,7 @@ class ActivePolicyProjection:
 		if cid and tk and tdir.is_dir():
 			digest = ActivePolicyProjection.project_digest(policy_doc)
 			sig = ActivePolicyProjection.__state_sig(tdir / f'{tk}.json')
-			r, launcher = ActivePolicyProjection.__sync_single(tdir, cid, tk, digest, sig)
+			r, launcher = ActivePolicyProjection.__sync_single(tdir, tdir, cid, tk, digest, sig)
 			if None is not launcher and launcher.is_dir() and launcher != tdir:
-				ActivePolicyProjection.__sync_single(launcher, cid, tk, digest, sig)
+				ActivePolicyProjection.__sync_single(launcher, tdir, cid, tk, digest, sig)
 		return r

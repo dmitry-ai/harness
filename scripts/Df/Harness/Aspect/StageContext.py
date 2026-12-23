@@ -5,8 +5,10 @@ from typing import Any
 from Df.Harness.Aspect.Providers.TextBaselineProvider import TextBaselineProvider
 from Df.Harness.Aspect.Stage import Stage
 from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
+from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 # 2026-12-23 "Implement StageContext flyweight providers and GateEngine pipeline": https://github.com/dmitry-ai/harness/issues/845
 class StageContext:
+	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.for_answer_prepare()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.for_git_staged()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.for_pre_tool()`
@@ -16,7 +18,8 @@ class StageContext:
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_03_gate_engine_short_circuits_granted_aspect_with_zero_imports_and_runs_observers()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_04_gate_engine_applies_ratchet_and_mutators()`
-	def __init__(self, *, stage: Stage, target: TargetDescriptor, raw_text: str | None=None, baseline_text: str | None=None, tool_args: dict[str, Any] | None=None, payload: dict[str, Any] | None=None, extra: dict[str, Any] | None=None, allow_disk_baseline: bool | None=None) -> None:
+	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_04_begin_live_pre_invocation_pointer_and_o1_gate_engine_short_circuit()`
+	def __init__(self, *, stage: Stage, target: TargetDescriptor, raw_text: str | None=None, baseline_text: str | None=None, tool_args: dict[str, Any] | None=None, payload: dict[str, Any] | None=None, extra: dict[str, Any] | None=None, allow_disk_baseline: bool | None=None, policy: TurnAspectPolicy | None=None) -> None:
 		self.stage = stage
 		self.target = target
 		self.__raw_text = raw_text
@@ -25,6 +28,7 @@ class StageContext:
 		self.tool_args: dict[str, Any] = dict(tool_args) if isinstance(tool_args, dict) else {}
 		self.payload: dict[str, Any] = dict(payload) if isinstance(payload, dict) else {}
 		self.extra: dict[str, Any] = dict(extra) if isinstance(extra, dict) else {}
+		self.policy: TurnAspectPolicy | None = policy
 		self.__cache: dict[str, Any] = {}
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
 	# @used-by :meth:`StageContext.for_baseline()`
@@ -42,7 +46,7 @@ class StageContext:
 		# @used-by :meth:`StageContext.for_baseline()`
 		def _build() -> StageContext:
 			base = self.baseline_text()
-			return StageContext(stage=self.stage, target=self.target, raw_text='' if None is base else base, baseline_text=None, tool_args=self.tool_args, payload=self.payload, extra=self.extra, allow_disk_baseline=False)
+			return StageContext(stage=self.stage, target=self.target, raw_text='' if None is base else base, baseline_text=None, tool_args=self.tool_args, payload=self.payload, extra=self.extra, allow_disk_baseline=False, policy=self.policy)
 		return self.get_or_compute('baseline_context', _build)
 	# @used-by :meth:`StageContext.baseline_text()`
 	# @used-by :meth:`StageContext.commonmark_tokens()`
@@ -82,4 +86,4 @@ class StageContext:
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	def with_tool_args(self, updated: dict[str, Any]) -> StageContext:
 		merged = {**self.tool_args, **updated}
-		return StageContext(stage=self.stage, target=self.target, raw_text=self.__raw_text, baseline_text=self.__baseline_text, tool_args=merged, payload=self.payload, extra=self.extra, allow_disk_baseline=self.__allow_disk_baseline)
+		return StageContext(stage=self.stage, target=self.target, raw_text=self.__raw_text, baseline_text=self.__baseline_text, tool_args=merged, payload=self.payload, extra=self.extra, allow_disk_baseline=self.__allow_disk_baseline, policy=self.policy)
