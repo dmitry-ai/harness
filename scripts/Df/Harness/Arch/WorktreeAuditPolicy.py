@@ -154,6 +154,7 @@ class WorktreeAuditPolicy:
 			res = Path(repo).resolve()
 			r = RepoOwnerResolver.resolve_repo_owner(res) or res.parent
 		return r
+	# @used-by :meth:`Df.Harness.Aspect.Observers.PreToolReceiptObserver.PreToolReceiptObserver.__record_worktree_edit()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_worktree_edit()`
 	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_01_replay_778_r1_to_r15_divergence_rollback_supersession_and_boundary_ruling()`
 	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_03_worktree_pivot_resetter_rolls_back_intermediate_commits_and_clears_tracker()`

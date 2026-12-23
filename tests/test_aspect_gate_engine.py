@@ -100,8 +100,9 @@ class AspectGateEngineTests(unittest.TestCase):
 		reg.register(AspectSpec(id='doc4.markdown_table', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply'}), module_path=ghost, class_name='NeverLoaded'))
 		observed: list[tuple] = []
 		class _Obs:
+			# 2026-12-23 "Implement PostDecisionObserver layer and FailfastMutator stage adapters": https://github.com/dmitry-ai/harness/issues/846
 			# @used-by :meth:`AspectGateEngineTests.test_03_gate_engine_short_circuits_granted_aspect_with_zero_imports_and_runs_observers()`
-			def on_decision(self, stage, target, decision, applied_events) -> None:
+			def on_decision(self, stage, target, ctx, decision, applied_events) -> None:
 				observed.append((stage, target.surface, decision['decision'], len(applied_events)))
 		pol = TurnAspectPolicy.from_dict({'effective': {'grants': {'doc4.markdown_table': ['chat_reply']}}, 'policy_sha256': 'p1'})
 		eng = GateEngine(reg, observers=(_Obs(),))

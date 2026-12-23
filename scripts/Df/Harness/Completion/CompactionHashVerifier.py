@@ -158,6 +158,7 @@ class CompactionHashVerifier:
 	def receipt_covers_checkpoint(receipt: Mapping[str, Any] | None, last_cp: Any) -> bool:
 		cov = receipt.get('covered_checkpoint_step') if isinstance(receipt, Mapping) else None
 		return isinstance(receipt, Mapping) and (None is last_cp or (isinstance(cov, int) and cov >= last_cp))
+	# @used-by :meth:`Df.Harness.Aspect.Observers.PreToolReceiptObserver.PreToolReceiptObserver.__record_read_digest()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_read_digest()`
 	# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_05b_r2_legacy_v1_relative_digest_root_resolution()`
 	@classmethod

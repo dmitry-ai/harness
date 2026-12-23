@@ -257,6 +257,7 @@ class WriteClassificationReceipt:
 			cat = DiffExecutability.classify_text_diff(target_path, old_disk, new_text, repo_root=scope, project_root=cwd or scope)
 			r = {'classification': path_cls, 'diff_category': cat, 'non_executable': cat in DiffExecutability.NON_EXECUTABLE_CATEGORIES, 'path': str(target_path), 'scope': str(scope), 'scope_key': WorktreeScope.resolve_key(target_path, scope), 'tool': name}
 		return r
+	# @used-by :meth:`Df.Harness.Aspect.Observers.PreToolReceiptObserver.PreToolReceiptObserver.__record_write_classification()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_write_classification()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_07_opencode_write_only_cleanup_anchor_mixed_case_subagent_and_skip_lookup()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_09_r2_f1_f2_f3_denied_steal_cleanup_future_and_handoff_turns_dir()`

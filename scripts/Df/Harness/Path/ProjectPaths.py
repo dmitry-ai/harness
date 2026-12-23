@@ -561,6 +561,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Workflow.ProgressPublisher.ProgressPublisher.publish()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_04_check_mode_reports_without_creating_and_config_without_keys_is_skipped()`
 	# @used-by :meth:`test_anchor_junction_diagnostics.AnchorJunctionDiagnosticsTests.test_04_profile_without_stable_path_reports_no_junction()`
+	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
 	# @used-by :meth:`test_df_dotpy_bootstrap.DfDotPyBootstrapTests.test_df_bootstrap_loads_dotpy_packages_and_sibling_modules()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_in_process_cache_shares_single_disk_read_across_pre_tool_gates()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`
@@ -641,6 +642,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_ask_question_pre_tool_gate`
 	# @used-by :mod:`test_aspect_core_registry`
 	# @used-by :mod:`test_aspect_gate_engine`
+	# @used-by :mod:`test_aspect_observers_and_mutators`
 	# @used-by :mod:`test_atomic_prepare_and_narrowed_reconcile_m7`
 	# @used-by :mod:`test_authenticated_batch_capture`
 	# @used-by :mod:`test_background_wait_and_tdd_inheritance`

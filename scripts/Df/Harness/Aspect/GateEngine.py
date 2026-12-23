@@ -14,6 +14,8 @@ from Df.Harness.Aspect.ViolationRatchet import ViolationRatchet
 class GateEngine:
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_03_gate_engine_short_circuits_granted_aspect_with_zero_imports_and_runs_observers()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_04_gate_engine_applies_ratchet_and_mutators()`
+	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_01_failfast_mutator_normalizes_and_denies_via_gate_engine()`
+	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_02_observers_fire_under_full_policy_bypass_and_skip_allow_receipts_on_deny()`
 	def __init__(self, registry: AspectRegistry, *, mutators: Sequence[Any]=(), observers: Sequence[Any]=()) -> None:
 		self.__registry = registry
 		self.__mutators = tuple(mutators)
@@ -27,10 +29,12 @@ class GateEngine:
 		else:
 			r = found
 		return r
+	# 2026-12-23 "Implement PostDecisionObserver layer and FailfastMutator stage adapters": https://github.com/dmitry-ai/harness/issues/846
 	# @used-by :meth:`GateEngine.evaluate()`
-	def __notify(self, stage: Stage, target: TargetDescriptor, decision: dict[str, Any], applied_events: tuple[dict[str, Any], ...]) -> None:
+	# @uses :meth:`Df.Harness.Aspect.PostDecisionObserver.PostDecisionObserver.on_decision()`
+	def __notify(self, stage: Stage, target: TargetDescriptor, ctx: StageContext, decision: dict[str, Any], applied_events: tuple[dict[str, Any], ...]) -> None:
 		for obs in self.__observers:
-			obs.on_decision(stage, target, decision, applied_events)
+			obs.on_decision(stage, target, ctx, decision, applied_events)
 	# @used-by :meth:`GateEngine.evaluate()`
 	def __run_checks(self, stage: Stage, target: TargetDescriptor, ctx: StageContext, policy: TurnAspectPolicy) -> tuple[tuple[Violation, ...], tuple[dict[str, Any], ...]]:
 		violations: list[Violation] = []
@@ -42,30 +46,35 @@ class GateEngine:
 			if policy.is_active(spec, target):
 				violations.extend(self.__eval_single(spec, ctx))
 		return (tuple(violations), tuple(events))
+	# 2026-12-23 "Implement PostDecisionObserver layer and FailfastMutator stage adapters": https://github.com/dmitry-ai/harness/issues/846
 	# @used-by :meth:`GateEngine.evaluate()`
-	def __run_mutators(self, stage: Stage, target: TargetDescriptor, ctx: StageContext) -> tuple[str | None, dict[str, Any] | None, StageContext]:
-		err: str | None = None
+	# @uses :meth:`Df.Harness.Aspect.ToolCallMutator.ToolCallMutator.mutate()`
+	def __run_mutators(self, stage: Stage, target: TargetDescriptor, ctx: StageContext) -> tuple[str | None, str, dict[str, Any] | None, StageContext]:
+		err, gate_id = (None, 'mutator')
 		overwrite: dict[str, Any] | None = None
 		eff_ctx = ctx
 		for mut in self.__mutators:
 			m_err, m_ov = mut.mutate(stage, target, eff_ctx)
 			if m_err:
-				err = str(m_err)
+				err, gate_id = (str(m_err), str(getattr(mut, 'NAME', '') or 'mutator'))
 				break
 			if isinstance(m_ov, dict) and m_ov:
 				overwrite = {**(overwrite or {}), **m_ov}
 				eff_ctx = eff_ctx.with_tool_args(m_ov)
-		return (err, overwrite, eff_ctx)
+		return (err, gate_id, overwrite, eff_ctx)
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_03_gate_engine_short_circuits_granted_aspect_with_zero_imports_and_runs_observers()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_04_gate_engine_applies_ratchet_and_mutators()`
+	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_01_failfast_mutator_normalizes_and_denies_via_gate_engine()`
+	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_02_observers_fire_under_full_policy_bypass_and_skip_allow_receipts_on_deny()`
 	def evaluate(self, stage: Stage, target: TargetDescriptor, ctx: StageContext, policy: TurnAspectPolicy | None=None) -> dict[str, Any]:
 		eff_pol = TurnAspectPolicy.empty() if None is policy else policy
-		mut_err, overwrite, eff_ctx = self.__run_mutators(stage, target, ctx)
+		# 2026-12-23 "Implement PostDecisionObserver layer and FailfastMutator stage adapters": https://github.com/dmitry-ai/harness/issues/846
+		mut_err, mut_gate, overwrite, eff_ctx = self.__run_mutators(stage, target, ctx)
 		if None is not mut_err:
-			viols: tuple[Violation, ...] = (Violation(aspect_id='mutator', rule_ref='EXEC-2', message=mut_err),)
+			viols: tuple[Violation, ...] = (Violation(aspect_id=mut_gate, rule_ref='EXEC-2', message=mut_err),)
 			events: tuple[dict[str, Any], ...] = ()
 		else:
 			viols, events = self.__run_checks(stage, target, eff_ctx, eff_pol)
-		decision: dict[str, Any] = {'applied_policy_events': events, 'decision': 'deny' if viols else 'allow', 'overwrite': overwrite, 'policy_sha256': eff_pol.policy_sha256, 'violations': viols}
-		self.__notify(stage, target, decision, events)
+		decision: dict[str, Any] = {'applied_policy_events': events, 'decision': 'deny' if viols else 'allow', 'overwrite': None if viols else overwrite, 'policy_sha256': eff_pol.policy_sha256, 'violations': viols}
+		self.__notify(stage, target, eff_ctx, decision, events)
 		return decision

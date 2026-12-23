@@ -7,6 +7,10 @@ from Df.Harness.Aspect.Stage import Stage
 from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
 # 2026-12-23 "Implement StageContext flyweight providers and GateEngine pipeline": https://github.com/dmitry-ai/harness/issues/845
 class StageContext:
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.for_answer_prepare()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.for_git_staged()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.for_pre_tool()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.for_turn_stop()`
 	# @used-by :meth:`StageContext.for_baseline()`
 	# @used-by :meth:`StageContext.with_tool_args()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
@@ -25,6 +29,7 @@ class StageContext:
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
 	# @used-by :meth:`StageContext.for_baseline()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
+	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
 	def baseline_text(self) -> str | None:
 		return self.get_or_compute('baseline_text', lambda: TextBaselineProvider.read_baseline(self.target.path, self.__baseline_text, allow_disk_fallback=self.__allow_disk_baseline))
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
@@ -64,6 +69,7 @@ class StageContext:
 	# @used-by :meth:`StageContext.py_ast()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_04_gate_engine_applies_ratchet_and_mutators()`
+	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
 	def raw_text(self) -> str:
 		return self.get_or_compute('raw_text', lambda: TextBaselineProvider.resolve_text(self.target.path, self.__raw_text))
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
