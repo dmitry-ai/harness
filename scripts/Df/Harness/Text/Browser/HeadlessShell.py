@@ -17,9 +17,9 @@ class HeadlessShell:
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__lazy_headless_fetch()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__run_browser_url()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__shell_ctx()`
+	# @used-by :meth:`live.test_live_headless_shell.LiveHeadlessShellTests.test_03_live_headless_shell_read_only_cdp_expressions_contract()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_cdp_session_headless_shell_and_dom_poller()`
 	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_03_headless_shell_and_mcp_args_propagate_user_agent_flag()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
 	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_05_headless_shell_uses_normal_priority_skips_mocked_slot_and_releases_on_error()`
 	def __init__(self, config=None, *, executable=None, use_browser_slot: bool | None=None):
 		self.config = settings() if None is config else config
@@ -35,9 +35,9 @@ class HeadlessShell:
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__lazy_headless_fetch()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__run_browser_url()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__shell_ctx()`
+	# @used-by :meth:`live.test_live_headless_shell.LiveHeadlessShellTests.test_03_live_headless_shell_read_only_cdp_expressions_contract()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_cdp_session_headless_shell_and_dom_poller()`
 	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_03_headless_shell_and_mcp_args_propagate_user_agent_flag()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
 	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_05_headless_shell_uses_normal_priority_skips_mocked_slot_and_releases_on_error()`
 	# @uses :meth:`Df.Harness.TestRunner.ProcessTree.ProcessTree.normal_popen_kwargs()`
 	# @uses :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.browser_slot()`
@@ -63,8 +63,8 @@ class HeadlessShell:
 			raise
 		return self
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__shell_ctx()`
+	# @used-by :meth:`live.test_live_headless_shell.LiveHeadlessShellTests.test_03_live_headless_shell_read_only_cdp_expressions_contract()`
 	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_03_headless_shell_and_mcp_args_propagate_user_agent_flag()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
 	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_05_headless_shell_uses_normal_priority_skips_mocked_slot_and_releases_on_error()`
 	def __exit__(self, exc_type, exc, tb):
 		self.close()

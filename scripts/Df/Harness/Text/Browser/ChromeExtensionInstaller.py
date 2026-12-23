@@ -16,9 +16,9 @@ class ChromeExtensionInstaller:
 	__OPEN_EXISTING = 3
 	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_chrome_install_ext()`
+	# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests.test_01_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`
 	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_02_discovers_user_profiles_and_builds_default_plan_harness_default_only_df_all()`
 	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_03_running_chrome_guard_refuses_without_mutating_user_data_dir()`
-	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_04_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`
 	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_04_chrome_pipe_runner_acquires_slot_uses_normal_priority_and_polls_preferences()`
 	def __init__(self, *, user_data_dir: Path | str | None=None, chrome_exe: Path | str | None=None, df_extension_dir: Path | str | None=None, harness_extension_dir: Path | str | None=None, profiles: list[str] | tuple[str, ...] | None=None, extensions: list[Path | str] | tuple[Path | str, ...] | None=None, config: dict | None=None, timeout: float=ChromePipeRunner.DEFAULT_TIMEOUT) -> None:
 		self.__config = settings() if None is config else config
@@ -103,8 +103,8 @@ class ChromeExtensionInstaller:
 					numbered.append((int(entry.name[8:]), entry.name))
 		return (['Default'] if has_default else []) + [name for _, name in sorted(numbered)]
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_chrome_install_ext()`
+	# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests.test_01_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`
 	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_03_running_chrome_guard_refuses_without_mutating_user_data_dir()`
-	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_04_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`
 	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_04_chrome_pipe_runner_acquires_slot_uses_normal_priority_and_polls_preferences()`
 	def install(self, *, check: bool=False) -> dict:
 		profiles = self.__profiles if self.__profiles else self.discover_profiles()

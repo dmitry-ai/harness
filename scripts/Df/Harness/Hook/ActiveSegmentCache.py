@@ -75,8 +75,8 @@ class ActiveSegmentCache:
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__batch_capture()`
 	# @used-by :meth:`Df.Harness.Upwork.DocxExtractor.DocxExtractor.__handle_fld_char()`
 	# @used-by :meth:`helpers.ShimSubprocessHarness.ShimSubprocessHarness.__cleanup_templates()`
-	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests._assert_persisted()`
-	# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_05_bad_feed_preserves_cached_version_and_dynamic_update_propagates_to_http_and_js()`
+	# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests._assert_persisted()`
+	# @used-by :meth:`live.test_live_chrome_ua_extension.LiveChromeUaExtensionTests.test_02_dynamic_feed_update_propagates_to_http_and_js()`
 	# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_create_prepends_tab_indented_json_metadata_header_and_supports_opt_out()`
 	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_selected_review_entry_mutation_or_deletion_remains_conflict()`
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_begin_live_window_mutation_invalidates_cached_native_and_blocks_superseded_prepare()`

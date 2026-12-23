@@ -21,22 +21,26 @@ class PytestWorkstealRunner:
 	__FAILED_RE = re.compile(r'\b(\d+)\s+(?:failed|errors?)\b')
 	__PASSED_RE = re.compile(r'\b(\d+)\s+passed\b')
 	__SKIPPED_RE = re.compile(r'\b(\d+)\s+skipped\b')
+	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_worksteal()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
+	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_01_pytest_worksteal_runner_honors_low_priority_and_ignores_live_dir_on_root_run()`
 	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_02_pytest_worksteal_runner_spawns_with_low_priority_worker_kwargs()`
-	def __init__(self, tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, timeout: float=300.0, env_extra: dict[str, str] | None=None) -> None:
+	def __init__(self, tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=True) -> None:
 		self.__tests_dir = tests_dir
 		self.__modules = modules
 		self.__workers = workers
 		self.__failfast = failfast
 		self.__timeout = timeout
 		self.__env_extra = env_extra
+		self.__low_priority = bool(low_priority)
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_worksteal()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
+	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_01_pytest_worksteal_runner_honors_low_priority_and_ignores_live_dir_on_root_run()`
 	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_02_pytest_worksteal_runner_spawns_with_low_priority_worker_kwargs()`
 	def run(self) -> dict:
 		# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
@@ -46,7 +50,8 @@ class PytestWorkstealRunner:
 		env = {'HARNESS_TEST_NO_FSYNC': '1', **PytestWorkstealRunner.strip_host_env(os.environ), 'HARNESS_TEST_IN_WORKER': '1', 'PYTHONUNBUFFERED': '1', 'PYTHONUTF8': '1', 'GIT_OPTIONAL_LOCKS': '0', **(self.__env_extra or {})}
 		started = time.monotonic()
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-		rc, timed_out, output = PytestWorkstealRunner.__execute_pytest(cmd, run_cwd, env, timeout=self.__timeout, failfast=self.__failfast and 1 < int(self.__workers) and 1 < len(self.__modules))
+		# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
+		rc, timed_out, output = PytestWorkstealRunner.__execute_pytest(cmd, run_cwd, env, timeout=self.__timeout, failfast=self.__failfast and 1 < int(self.__workers) and 1 < len(self.__modules), low_priority=self.__low_priority)
 		passed, failed, skipped = PytestWorkstealRunner.__parse_pytest_counts(output)
 		total = passed + failed + skipped
 		ok = (0 == rc) and (not timed_out) and (0 < total)
@@ -83,14 +88,18 @@ class PytestWorkstealRunner:
 		cmd.extend(PytestWorkstealRunner.__target_args(modules, tests_dir, run_cwd))
 		return cmd
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :meth:`PytestWorkstealRunner.run()`
+	# @uses :meth:`Df.Harness.TestRunner.ProcessTree.ProcessTree.normal_popen_kwargs()`
+	# @uses :meth:`Df.Harness.TestRunner.ProcessTree.ProcessTree.worker_popen_kwargs()`
 	@staticmethod
-	def __execute_pytest(cmd: list[str], run_cwd: Path, env: dict[str, str], *, timeout: float, failfast: bool) -> tuple[int, bool, str]:
+	def __execute_pytest(cmd: list[str], run_cwd: Path, env: dict[str, str], *, timeout: float, failfast: bool, low_priority: bool=True) -> tuple[int, bool, str]:
 		with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
 			log_path = Path(td) / 'pytest.log'
 			with open(log_path, 'wb') as out_file:
 				# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
-				proc = subprocess.Popen(cmd, cwd=str(run_cwd), stdin=subprocess.DEVNULL, stdout=out_file, stderr=subprocess.STDOUT, env=env, **ProcessTree.worker_popen_kwargs())
+				popen_kw = ProcessTree.worker_popen_kwargs() if low_priority else ProcessTree.normal_popen_kwargs()
+				proc = subprocess.Popen(cmd, cwd=str(run_cwd), stdin=subprocess.DEVNULL, stdout=out_file, stderr=subprocess.STDOUT, env=env, **popen_kw)
 				rc, timed_out = PytestWorkstealRunner.__wait_proc(proc, log_path, timeout=timeout, failfast=failfast)
 			output = log_path.read_text(encoding='utf-8', errors='replace') if log_path.is_file() else ''
 		return (rc, timed_out, output)
@@ -170,20 +179,21 @@ class PytestWorkstealRunner:
 		base = float(module_timeout)
 		return base if 1 >= module_count else max(base, min(900.0, base * 3.0))
 	# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
+	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :meth:`PytestWorkstealRunner.__build_pytest_cmd()`
 	@staticmethod
 	def __target_args(modules: list[Path], tests_dir: Path | None, run_cwd: Path | None) -> list[str]:
 		rel_mods = [m.relative_to(run_cwd).as_posix() if None is not run_cwd and m.is_relative_to(run_cwd) else str(m) for m in modules]
+		r = rel_mods
 		if None is not tests_dir and tests_dir.is_dir():
-			skip = frozenset({'.git', '__pycache__', 'node_modules', 'venv', '.venv', '\ua616', '\ua66e', '\U0001f56e'})
+			skip = frozenset({'.git', '.venv', '__pycache__', 'live', 'node_modules', 'venv', '\ua616', '\ua66e', '\U0001f56e'})
 			std = {p.resolve() for p in tests_dir.rglob('test_*.py') if p.is_file() and (not any((pt in skip for pt in p.relative_to(tests_dir).parts[:-1])))}
 			has_alt = any((p.is_file() and (not any((pt in skip for pt in p.relative_to(tests_dir).parts[:-1]))) for p in tests_dir.rglob('*_test.py')))
 			if std and (not has_alt) and std == {m.resolve() for m in modules}:
-				r = [tests_dir.relative_to(run_cwd).as_posix() if None is not run_cwd and tests_dir.is_relative_to(run_cwd) else str(tests_dir)]
-			else:
-				r = rel_mods
-		else:
-			r = rel_mods
+				t_arg = tests_dir.relative_to(run_cwd).as_posix() if None is not run_cwd and tests_dir.is_relative_to(run_cwd) else str(tests_dir)
+				live_dir = tests_dir / 'live'
+				live_arg = live_dir.relative_to(run_cwd).as_posix() if None is not run_cwd and live_dir.is_relative_to(run_cwd) else str(live_dir)
+				r = [f'--ignore={live_arg}', t_arg] if live_dir.is_dir() else [t_arg]
 		return r
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# @used-by :meth:`PytestWorkstealRunner.__execute_pytest()`
@@ -215,27 +225,29 @@ class PytestWorkstealRunner:
 		req = str(runner or 'auto').strip().lower()
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 		return 'pytest' if req in ('auto', 'pytest') and PytestWorkstealRunner.xdist_available() else 'unittest'
+	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_for_parallel()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__execute_selected_runner()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	@staticmethod
-	def run_for_parallel(tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None) -> dict:
+	def run_for_parallel(tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=True) -> dict:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 		eff_timeout = PytestWorkstealRunner.__suite_timeout(module_timeout, len(modules))
-		raw = PytestWorkstealRunner(tests_dir, modules, workers=workers, failfast=failfast, timeout=eff_timeout, env_extra=env_extra).run()
+		raw = PytestWorkstealRunner(tests_dir, modules, workers=workers, failfast=failfast, timeout=eff_timeout, env_extra=env_extra, low_priority=low_priority).run()
 		ok = bool(raw['ok'])
 		mod_durs = dict(raw.get('module_durations') or {})
 		slowest = sorted(({'duration': dur, 'module': mod} for mod, dur in mod_durs.items()), key=lambda x: -x['duration'])[:10]
 		status_line = f"Ran {raw['total_tests']} tests in {raw['elapsed']:.3f}s\n" + ('OK' if ok else 'FAILED')
 		return {'duration_seconds': raw['elapsed'], 'exit_code': 0 if ok else 1, 'failed_module': raw.get('failed_module'), 'failure_output': '' if ok else PytestWorkstealRunner.__extract_failure_output(raw['output']), 'module_durations': mod_durs, 'ok': ok, 'passed_modules': len(modules) if ok else 0, 'runner': 'pytest', 'slowest_modules': slowest, 'summary': status_line, 'timed_out': raw['timed_out'], 'total_modules': len(modules), 'total_tests': raw['total_tests'], 'valid': ok, 'workers': workers}
+	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_for_suite()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	@staticmethod
-	def run_for_suite(base: Path, ordered: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None) -> dict:
+	def run_for_suite(base: Path, ordered: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=True) -> dict:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 		eff_timeout = PytestWorkstealRunner.__suite_timeout(module_timeout, len(ordered))
-		raw = PytestWorkstealRunner(base, ordered, workers=workers, failfast=failfast, timeout=eff_timeout, env_extra=env_extra).run()
+		raw = PytestWorkstealRunner(base, ordered, workers=workers, failfast=failfast, timeout=eff_timeout, env_extra=env_extra, low_priority=low_priority).run()
 		ok = bool(raw['ok'])
 		mod_durs = dict(raw.get('module_durations') or {})
 		failed_mods = sorted({Path(m).stem for m in PytestWorkstealRunner.__FAILED_MOD_RE.findall(raw['output'] or '')})

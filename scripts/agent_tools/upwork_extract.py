@@ -18,8 +18,8 @@ def _eval_session(mux, session_id, expression, *, await_promise=False, read_only
 # @used-by :mod:`agent_tools.upwork_extract`
 def attachment_path(directory: Path, filename: str) -> Path:
 	return AttachmentDownloader.attachment_path(directory, filename)
+# @used-by :meth:`live.test_live_headless_shell.LiveHeadlessShellTests.test_03_live_headless_shell_read_only_cdp_expressions_contract()`
 # @used-by :meth:`test_onboarding.AttachmentTests.test_access_denied_and_unloaded_pages_are_not_job_captures()`
-# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
 # @used-by :mod:`agent_tools.upwork_extract`
 def decode_page(page, job_id):
 	return PageDecoder(page, job_id).decode()

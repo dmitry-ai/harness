@@ -199,6 +199,9 @@ class WorkerSemaphore:
 	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromePipeRunner.ChromePipeRunner.run()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessShell.HeadlessShell.__enter__()`
+	# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests._assert_persisted()`
+	# @used-by :meth:`live.test_live_chrome_ua_extension.LiveChromeUaExtensionTests.test_01_live_chrome_loads_extension_from_unicode_path_and_syncs_http_js_and_app_version()`
+	# @used-by :meth:`live.test_live_chrome_ua_extension.LiveChromeUaExtensionTests.test_02_dynamic_feed_update_propagates_to_http_and_js()`
 	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_03_worker_semaphore_browser_slot_is_reentrant_isolated_from_json_and_recovers_dead_pid()`
 	@staticmethod
 	def browser_slot(*, slots_dir: Path | str | None=None, timeout: float=180.0, ttl_s: float=60.0, poll_interval: float=0.1, heartbeat_interval: float | None=None):

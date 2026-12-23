@@ -15,10 +15,10 @@ from agent_tools.runtime import settings
 class HeadlessDomCollector:
 	# @used-by :func:`agent_tools.text_browser.collect_headless_dom()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
+	# @used-by :meth:`live.test_live_headless_shell.LiveHeadlessShellTests.test_01_live_headless_shell_emits_modern_ua_sec_ch_ua_and_js_identity()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_headless_shell_and_headless_dom_collector()`
 	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_04_headless_dom_collector_applies_cdp_override_before_navigation()`
-	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_05_live_headless_shell_emits_modern_ua_sec_ch_ua_and_js_identity()`
 	def __init__(self, root, url, *, timeout=15, config=None, headless_shell=None):
 		self.__root = root
 		self.__url = url
@@ -80,10 +80,10 @@ class HeadlessDomCollector:
 				yield launched
 	# @used-by :func:`agent_tools.text_browser.collect_headless_dom()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
+	# @used-by :meth:`live.test_live_headless_shell.LiveHeadlessShellTests.test_01_live_headless_shell_emits_modern_ua_sec_ch_ua_and_js_identity()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_headless_shell_and_headless_dom_collector()`
 	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_04_headless_dom_collector_applies_cdp_override_before_navigation()`
-	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_05_live_headless_shell_emits_modern_ua_sec_ch_ua_and_js_identity()`
 	def collect(self) -> dict:
 		if None is self.__root or not str(self.__root).strip():
 			raise ValueError('An explicit project root is required')

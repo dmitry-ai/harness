@@ -590,50 +590,15 @@ class TextBrowserTests(unittest.TestCase):
 	# 2026-11-16
 	# "Isolate public DOM captures in chrome-headless-shell, enforce fail-closed primary Chrome profile verification, and block loopback CDP bypasses":
 	# https://github.com/dmitry-ai/harness/issues/80
+	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :mod:`unittest`
-	def test_m1_live_headless_shell_public_isolation_and_h_chs_6_static_skip(self):
-		from http.server import BaseHTTPRequestHandler, HTTPServer
-		from agent_tools.research import Response, collect_browser, collect_http, collect_plan
-		from agent_tools.text_browser import resolve_headless_shell
+	def test_m1_public_isolation_and_h_chs_6_static_skip(self):
+		from agent_tools.research import Response, collect_browser, collect_http
 		with self.assertRaises(PermissionError):
 			collect_browser(self.root, 'https://example.invalid/public', scope='public', cdp_port=9222)
 		json_obs = collect_http(self.root, 'https://example.invalid/api.json', fetcher=lambda u, h, t: Response(u, 200, 'application/json', b'{"ok":true}'), browser='auto')
 		self.assertEqual(json_obs['kind'], 'http')
 		self.assertFalse(json_obs.get('browser_fallback'))
-		try:
-			resolve_headless_shell()
-		except FileNotFoundError:
-			self.skipTest('chrome-headless-shell not installed on host')
-		class SpaHandler(BaseHTTPRequestHandler):
-			# @used-by :meth:`TextBrowserTests.test_m1_live_headless_shell_public_isolation_and_h_chs_6_static_skip()`
-			def log_message(self, *args):
-				pass
-			# @used-by :meth:`TextBrowserTests.test_m1_live_headless_shell_public_isolation_and_h_chs_6_static_skip()`
-			def do_GET(self):
-				self.send_response(200)
-				self.send_header('Content-Type', 'text/html; charset=utf-8')
-				self.end_headers()
-				html = '<!DOCTYPE html><html><head><title>SPA</title><style>' + ('body{}' * 1400) + '</style></head><body><noscript>Enable JavaScript</noscript><script>document.body.innerHTML="<h1>Headless Rendered</h1><p>Clean isolated public DOM capture.</p>";</script></body></html>'
-				self.wfile.write(html.encode('utf-8'))
-		server = HTTPServer(('127.0.0.1', 0), SpaHandler)
-		thread = threading.Thread(target=server.serve_forever, daemon=True)
-		thread.start()
-		try:
-			spa_url = f'http://127.0.0.1:{server.server_port}/spa'
-			batch = collect_plan(self.root, {'requests': [{'url': spa_url, 'profile': 'html'}]}, browser='auto')
-			self.assertTrue(batch['complete'], batch)
-			item = batch['results'][0]
-			self.assertEqual(item['kind'], 'dom')
-			self.assertTrue(item.get('browser_fallback_from_http'))
-			self.assertEqual(item.get('target_mode'), 'ephemeral_headless_context')
-			self.assertGreater(item.get('word_count', 0), 0)
-			saved_id = json.loads((self.root / 'ꘖ/KB' / item['cdp_identity']).read_text(encoding='utf-8'))
-			self.assertEqual(saved_id['profile']['status'], 'verified')
-			self.assertEqual(saved_id['profile']['mode'], 'ephemeral_headless_shell')
-			self.assertIn('HeadlessChrome/', saved_id['browser'])
-		finally:
-			server.shutdown()
-			server.server_close()
 	# 2026-11-16
 	# "Isolate public DOM captures in chrome-headless-shell, enforce fail-closed primary Chrome profile verification, and block loopback CDP bypasses":
 	# https://github.com/dmitry-ai/harness/issues/80
@@ -673,12 +638,11 @@ class TextBrowserTests(unittest.TestCase):
 	# 2026-11-23
 	# "Replace getElementById with querySelector in read-only CDP registry and verify on live headless Chromium":
 	# https://github.com/dmitry-ai/harness/issues/130
+	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :mod:`unittest`
-	def test_read_only_cdp_expressions_live_headless_shell_contract(self):
+	def test_read_only_cdp_expressions_registry_contract(self):
 		import ast
-		from http.server import BaseHTTPRequestHandler, HTTPServer
-		import time
-		from agent_tools.text_browser import CDPSession, ManagedHeadlessShell, READ_ONLY_CDP_EXPRESSIONS, resolve_headless_shell
+		from agent_tools.text_browser import READ_ONLY_CDP_EXPRESSIONS
 		from agent_tools import upwork_extract
 		self.assertEqual(set(READ_ONLY_CDP_EXPRESSIONS), {'dom_capture', 'minimal_dom_capture', 'upwork_page_state', 'user_agent'})
 		self.assertEqual(upwork_extract._PAGE_STATE_EXPR, READ_ONLY_CDP_EXPRESSIONS['upwork_page_state'])
@@ -694,64 +658,5 @@ class TextBrowserTests(unittest.TestCase):
 					if 'throwOnSideEffect' in keys and 'expression' in keys:
 						expr_val = node.values[keys.index('expression')]
 						self.assertFalse(isinstance(expr_val, ast.Constant) and isinstance(expr_val.value, str), f'Inline literal throwOnSideEffect expression in {mod_name}; register it in READ_ONLY_CDP_EXPRESSIONS')
-		try:
-			resolve_headless_shell()
-		except FileNotFoundError:
-			self.skipTest('chrome-headless-shell not installed on host')
-		nuxt_payload = json.dumps([{'vuex': 1}, {'jobDetails': 2}, {'job': 3, 'buyer': 6, 'workHistory': 7, 'openJobs': 8}, {'ciphertext': 4, 'title': 5, 'description': 5}, '~021234567890', 'Live Chromium Contract Job', {}, [], []])
-		class NuxtHandler(BaseHTTPRequestHandler):
-			# @used-by :meth:`TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
-			def log_message(self, *args):
-				pass
-			# @used-by :meth:`TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
-			def do_GET(self):
-				self.send_response(200)
-				self.send_header('Content-Type', 'text/html; charset=utf-8')
-				self.end_headers()
-				html = f'<!DOCTYPE html><html><head><title>Contract Page</title></head><body><h1>Contract Heading</h1><p>Body text for live throwOnSideEffect verification.</p><script id="__NUXT_DATA__" type="application/json">{nuxt_payload}</script></body></html>'
-				self.wfile.write(html.encode('utf-8'))
-		server = HTTPServer(('127.0.0.1', 0), NuxtHandler)
-		thread = threading.Thread(target=server.serve_forever, daemon=True)
-		thread.start()
-		try:
-			page_url = f'http://127.0.0.1:{server.server_port}/job'
-			with ManagedHeadlessShell() as shell, CDPSession(shell.browser_ws) as mux:
-				ctx_id = mux.send('Target.createBrowserContext', {})['browserContextId']
-				target_id = mux.send('Target.createTarget', {'url': page_url, 'browserContextId': ctx_id})['targetId']
-				page_sid = mux.attach_target(target_id)
-				try:
-					deadline = time.time() + 10.0
-					page_state = None
-					while time.time() < deadline:
-						res = mux.send('Runtime.evaluate', {'expression': READ_ONLY_CDP_EXPRESSIONS['upwork_page_state'], 'throwOnSideEffect': True, 'returnByValue': True}, session_id=page_sid)
-						self.assertIsNone(res.get('exceptionDetails'), res)
-						val = res.get('result', {}).get('value')
-						if isinstance(val, dict) and val.get('nuxt') and 'complete' == val.get('readyState'):
-							page_state = val
-							break
-						time.sleep(0.1)
-					self.assertIsNotNone(page_state)
-					decoded = upwork_extract.decode_page(page_state, '~021234567890')
-					self.assertEqual(decoded['job']['title'], 'Live Chromium Contract Job')
-					self.assertEqual(page_state['title'], 'Contract Page')
-					self.assertEqual(page_state['heading'], 'Contract Heading')
-					self.assertIn('live throwOnSideEffect verification', page_state['body'])
-					for name, expr in READ_ONLY_CDP_EXPRESSIONS.items():
-						res = mux.send('Runtime.evaluate', {'expression': expr, 'throwOnSideEffect': True, 'returnByValue': True}, session_id=page_sid)
-						self.assertIsNone(res.get('exceptionDetails'), f'{name} failed under throwOnSideEffect=True: {res}')
-						val = res.get('result', {}).get('value')
-						if 'user_agent' == name:
-							self.assertIsInstance(val, str)
-							self.assertTrue(val.strip())
-						else:
-							self.assertIsInstance(val, dict, name)
-							if 'html' in val:
-								self.assertIn('Contract Heading', val['html'])
-				finally:
-					mux.detach_target(page_sid)
-					mux.send('Target.disposeBrowserContext', {'browserContextId': ctx_id})
-		finally:
-			server.shutdown()
-			server.server_close()
 if '__main__' == __name__:
 	unittest.main()

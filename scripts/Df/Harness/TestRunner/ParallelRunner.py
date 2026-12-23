@@ -3,6 +3,8 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
+from Df.Harness.Tdd.NarrowPytestFlagSpecification import NarrowPytestFlagSpecification
 from Df.Harness.TestRunner.ProcessTree import ProcessTree
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
@@ -18,6 +20,7 @@ import uuid
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class ParallelRunner:
 	__RAN_RE = re.compile(r'(?m)^Ran\s+(\d+)\s+tests?\s+in\s+')
+	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :func:`agent_tools.parallel_runner.run_parallel_tests()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
@@ -25,8 +28,9 @@ class ParallelRunner:
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_perf_ag_timesheet_and_parallel_runner_timeout()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
+	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
 	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_02_pytest_runner_parses_durations_failed_module_and_persists_timings_file()`
-	def __init__(self, tests_dir: Path | str, *, workers: int | None=None, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, failfast: bool=True, buffer_output: bool=True, module_timeout: float=300.0, timings_file: Path | None=None, runner: str='auto', env_extra: dict[str, str] | None=None, slot_budget_fn=None, emit_receipt: bool=True) -> None:
+	def __init__(self, tests_dir: Path | str, *, workers: int | None=None, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, failfast: bool=True, buffer_output: bool=True, module_timeout: float=300.0, timings_file: Path | None=None, runner: str='auto', env_extra: dict[str, str] | None=None, slot_budget_fn=None, emit_receipt: bool=True, low_priority: bool=True) -> None:
 		self.__tests_dir = tests_dir
 		self.__workers = workers
 		self.__pattern = pattern
@@ -39,6 +43,7 @@ class ParallelRunner:
 		self.__env_extra = env_extra
 		self.__slot_budget_fn = slot_budget_fn
 		self.__emit_receipt = bool(emit_receipt)
+		self.__low_priority = bool(low_priority)
 	# @used-by :func:`agent_tools.parallel_runner.run_parallel_tests()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
@@ -46,6 +51,7 @@ class ParallelRunner:
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_perf_ag_timesheet_and_parallel_runner_timeout()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
+	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
 	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_02_pytest_runner_parses_durations_failed_module_and_persists_timings_file()`
 	def run(self) -> dict:
 		root = Path(self.__tests_dir).resolve()
@@ -64,10 +70,11 @@ class ParallelRunner:
 			ParallelRunner.__emit_test_receipt(root, summary, modules=self.__modules, pattern=self.__pattern)
 		return summary
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :meth:`ParallelRunner.run()`
 	def __execute_selected_runner(self, root: Path, mod_list: list[Path], eff_workers: int, started: float) -> dict:
 		if 'pytest' == PytestWorkstealRunner.resolve_runner_mode(self.__runner):
-			summary = PytestWorkstealRunner.run_for_parallel(root, mod_list, workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra=self.__env_extra)
+			summary = PytestWorkstealRunner.run_for_parallel(root, mod_list, workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra=self.__env_extra, low_priority=self.__low_priority)
 		else:
 			results = ParallelRunner.__run_unittest_modules(root, mod_list, eff_workers=eff_workers, failfast=self.__failfast, buffer_output=self.__buffer_output, module_timeout=self.__module_timeout, env_extra=self.__env_extra)
 			summary = ParallelRunner.__summarize_results(results, total_modules=len(mod_list), workers=eff_workers, elapsed=time.monotonic() - started)
@@ -94,11 +101,13 @@ class ParallelRunner:
 				except OSError:
 					pass
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :meth:`ParallelRunner.run()`
+	# @uses :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.has_narrowing_subdir()`
 	@staticmethod
 	def __emit_test_receipt(root: Path, summary: dict, *, modules: list[str] | tuple[str, ...] | None, pattern: str) -> None:
-		scope = root.parent if 'tests' == root.name else root
-		narrow = bool(modules) or ('*' not in pattern and '?' not in pattern)
+		scope = root.parent if 'tests' == root.name else (root.parents[1] if 'live' == root.name and 'tests' == root.parent.name else root)
+		narrow = bool(modules) or ('*' not in pattern and '?' not in pattern) or NarrowPytestFlagSpecification.has_narrowing_subdir((str(root),))
 		run_id = str(os.environ.get('HARNESS_RECEIPT_RUN_ID') or '').strip() or uuid.uuid4().hex
 		ok = bool(summary.get('ok'))
 		ExecutionReceiptRepository.record('test_run', {'runner': str(summary.get('runner') or 'unittest'), 'scope_root': str(scope), 'is_full_suite': not narrow, 'exit_code': int(summary.get('exit_code', 1)), 'passed': int(summary.get('total_tests') or 0) if ok else 0, 'failed': 0 if ok else 1, 'skipped': 0, 'targets': [str(root)], 'run_id': run_id, 'elapsed': float(summary.get('duration_seconds') or 0.0)}, target_path=scope, from_runner=True)
@@ -202,6 +211,8 @@ class ParallelRunner:
 		return max(1, min(max(1, int(module_count)), WorkerSemaphore.default_max_slots()))
 	# @used-by :func:`agent_tools.parallel_runner.discover_test_modules()`
 	# @used-by :meth:`ParallelRunner.run()`
+	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
+	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_03_repo_tests_live_modules_exist_and_are_excluded_from_tier1_discovery()`
 	@staticmethod
 	def discover_modules(tests_dir: Path | str, *, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, timings: dict[str, float] | None=None) -> list[Path]:
 		root = Path(tests_dir).resolve()

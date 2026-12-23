@@ -3,6 +3,8 @@ from __future__ import annotations
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
+from Df.Harness.Tdd.NarrowPytestFlagSpecification import NarrowPytestFlagSpecification
 # 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 from Df.Harness.TestRunner.ParallelRunner import ParallelRunner
 from Df.Harness.TestRunner.ProcessTree import ProcessTree
@@ -20,16 +22,19 @@ import uuid
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class SuiteRunner:
 	__RAN_RE = re.compile(r'(?m)^Ran\s+(\d+)\s+tests?\s+in\s+')
-	__SKIP_DIRS = frozenset({'.git', '__pycache__', 'node_modules', 'venv', '.venv', '\ua616', '\ua66e', '\U0001f56e'})
+	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
+	__SKIP_DIRS = frozenset({'.git', '.venv', '__pycache__', 'live', 'node_modules', 'venv', '\ua616', '\ua66e', '\U0001f56e'})
 	__SKIPPED_RE = re.compile(r'\bskipped=(\d+)\b')
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :func:`agent_tools.suite_runner.run_test_suite()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_failfast_timeout_and_format_text()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
+	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
 	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_02_pytest_runner_parses_durations_failed_module_and_persists_timings_file()`
-	def __init__(self, tests_dir: Path | str | None=None, *, workers: int | None=None, module_timeout: float=300.0, failfast: bool=True, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, runner: str='auto', slot_budget_fn=None, timings_file: Path | None=None) -> None:
+	def __init__(self, tests_dir: Path | str | None=None, *, workers: int | None=None, module_timeout: float=300.0, failfast: bool=True, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, runner: str='auto', slot_budget_fn=None, timings_file: Path | None=None, low_priority: bool=True) -> None:
 		self.__tests_dir = tests_dir
 		self.__workers = workers
 		self.__module_timeout = module_timeout
@@ -39,11 +44,13 @@ class SuiteRunner:
 		self.__runner = runner
 		self.__slot_budget_fn = slot_budget_fn
 		self.__timings_file = timings_file
+		self.__low_priority = bool(low_priority)
 	# @used-by :func:`agent_tools.suite_runner.run_test_suite()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_failfast_timeout_and_format_text()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
+	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
 	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_02_pytest_runner_parses_durations_failed_module_and_persists_timings_file()`
 	def run(self) -> dict:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
@@ -56,7 +63,8 @@ class SuiteRunner:
 		with budget_fn(req_workers) as lease:
 			eff_workers = min(max(1, int(lease['granted'])), len(ordered))
 			if 'pytest' == PytestWorkstealRunner.resolve_runner_mode(self.__runner):
-				r = PytestWorkstealRunner.run_for_suite(base, ordered, workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout)
+				# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
+				r = PytestWorkstealRunner.run_for_suite(base, ordered, workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout, low_priority=self.__low_priority)
 			else:
 				results = SuiteRunner.__run_unittest_suite(base, ordered, eff_workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout)
 				r = SuiteRunner.__summarize_suite(base, ordered, results, eff_workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout, elapsed=round(time.monotonic() - started, 3))
@@ -66,11 +74,13 @@ class SuiteRunner:
 		SuiteRunner.__emit_receipt(base, r, modules=self.__modules, pattern=self.__pattern)
 		return r
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :meth:`SuiteRunner.run()`
+	# @uses :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.has_narrowing_subdir()`
 	@staticmethod
 	def __emit_receipt(base: Path, report: dict, *, modules: list[str] | tuple[str, ...] | None, pattern: str) -> None:
-		scope = base.parent if 'tests' == base.name else base
-		narrow = bool(modules) or ('*' not in pattern and '?' not in pattern)
+		scope = base.parent if 'tests' == base.name else (base.parents[1] if 'live' == base.name and 'tests' == base.parent.name else base)
+		narrow = bool(modules) or ('*' not in pattern and '?' not in pattern) or NarrowPytestFlagSpecification.has_narrowing_subdir((str(base),))
 		run_id = str(os.environ.get('HARNESS_RECEIPT_RUN_ID') or '').strip() or uuid.uuid4().hex
 		passed = int(report.get('total_tests') or 0) if report.get('ok') else 0
 		failed = 0 if report.get('ok') else max(1, int(report.get('failed_modules') or 0) + int(report.get('timed_out_modules') or 0))
@@ -214,6 +224,8 @@ class SuiteRunner:
 	# @used-by :meth:`Df.Harness.Perf.SuiteProfiler.SuiteProfiler.profile()`
 	# @used-by :meth:`SuiteRunner.run()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
+	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
+	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_03_repo_tests_live_modules_exist_and_are_excluded_from_tier1_discovery()`
 	@staticmethod
 	def discover_modules(tests_dir: Path | str | None=None, *, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, timings: dict[str, float] | None=None) -> tuple[Path, list[Path]]:
 		base = SuiteRunner.__resolve_tests_dir(tests_dir)

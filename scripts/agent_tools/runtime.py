@@ -322,14 +322,15 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :meth:`Df.Harness.Upwork.ProjectDirResolver.ProjectDirResolver.resolve_or_create()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.initialize()`
 # @used-by :meth:`Df.Harness.Workflow.RegistrationStatusChecker.RegistrationStatusChecker.status()`
+# @used-by :meth:`live.test_live_headless_shell.LiveHeadlessShellTests.test_01_live_headless_shell_emits_modern_ua_sec_ch_ua_and_js_identity()`
 # @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_copied_materialized_config_stays_isolated_from_live_profiles()`
 # @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_escapes_template_literals_and_rejects_traversal_and_symlinks()`
 # @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_live_runtime_uses_addons_profiles_json_source_and_paths_registers_profile_manager_tests()`
 # @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_projects_addons_profiles_with_overrides_and_env_expansion()`
 # @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_rejects_conflicts_malformed_schema_and_unknown_overrides()`
 # @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_native_profiles_generates_arch_auditor_for_antigravity_and_codex()`
-# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests._assert_bad_feed_preserves_cached()`
 # @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_03_ua_config_js_builds_dynamic_rule_from_stable_feed_via_node()`
+# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_04_bad_feed_preserves_cached_version_via_node()`
 # @used-by :meth:`test_cleanup.CleanupTests.setUp()`
 # @used-by :meth:`test_cleanup_audit.CleanupAuditTests.setUp()`
 # @used-by :meth:`test_cleanup_integration.CleanupIntegrationTests.setUp()`
@@ -337,7 +338,6 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests._build_fixture()`
 # @used-by :meth:`test_finalized_project_contract.FinalizedProjectContractTests.setUp()`
 # @used-by :meth:`test_git_ignore.GlobalGitIgnoreTests._make_primary()`
-# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_05_live_headless_shell_emits_modern_ua_sec_ch_ua_and_js_identity()`
 # @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.setUp()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.setUp()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_live_runtime_declares_environments_instances_enabled_states_and_system_paths()`

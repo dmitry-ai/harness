@@ -187,8 +187,8 @@ def dfh_http_json(url):
 # @used-by :func:`dfh_transport()`
 # @used-by :meth:`Df.Harness.Text.Browser.CdpSession.CdpSession.__enter__()`
 # @used-by :meth:`Df.Harness.Text.Browser.ChromePipeRunner.ChromePipeRunner.run()`
-# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests._assert_bad_feed_preserves_cached()`
 # @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_03_ua_config_js_builds_dynamic_rule_from_stable_feed_via_node()`
+# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_04_bad_feed_preserves_cached_version_via_node()`
 # @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
 def dfh_node_binary(config):
 	return config.get('text', {}).get('browser', {}).get('node') or config.get('platforms', {}).get('codex', {}).get('node')
@@ -286,8 +286,8 @@ def dfh_resolve_cdp_port(config=None, explicit_port=None):
 	return r
 # @used-by :func:`dfh_headless_mcp_args()`
 # @used-by :meth:`Df.Harness.Text.Browser.HeadlessShell.HeadlessShell.__init__()`
-# @used-by :meth:`test_text_browser.TextBrowserTests.test_m1_live_headless_shell_public_isolation_and_h_chs_6_static_skip()`
-# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
+# @used-by :meth:`live.test_live_headless_shell.LiveHeadlessShellTests.test_02_live_headless_shell_public_spa_dom_capture()`
+# @used-by :meth:`live.test_live_headless_shell.LiveHeadlessShellTests.test_03_live_headless_shell_read_only_cdp_expressions_contract()`
 def dfh_resolve_headless_shell(config=None):
 	cfg = settings() if None is config else config
 	r = next((cand.resolve() for cand in dfh_headless_shell_candidates(cfg) if cand.is_file()), None)

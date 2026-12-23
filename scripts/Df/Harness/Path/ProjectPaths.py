@@ -517,8 +517,8 @@ class ProjectPaths:
 	# @used-by :func:`check_pre_invocation._ensure_scripts_on_path()`
 	# @used-by :func:`check_stop_gate._ensure_scripts_on_path()`
 	# @used-by :func:`conftest.configure_test_environment()`
-	# @used-by :func:`test_chrome_extension_installer._start_probe_server()`
-	# @used-by :func:`test_chrome_ua_extension._start_ua_server()`
+	# @used-by :func:`live.test_live_chrome_extension_installer._start_probe_server()`
+	# @used-by :func:`live.test_live_chrome_ua_extension._start_ua_server()`
 	# @used-by :func:`test_daemon_policy_adapters._start_mock_server()`
 	# @used-by :func:`test_sidecar_gc_and_quota_client._start_quota_server()`
 	# @used-by :meth:`Df.Core.Codec.FileUriCodec.FileUriCodec.decode_file_uri()`
@@ -591,6 +591,9 @@ class ProjectPaths:
 	# @used-by :mod:`git_fixture_cache`
 	# @used-by :mod:`git_shim`
 	# @used-by :mod:`harness`
+	# @used-by :mod:`live.test_live_chrome_extension_installer`
+	# @used-by :mod:`live.test_live_chrome_ua_extension`
+	# @used-by :mod:`live.test_live_headless_shell`
 	# @used-by :mod:`safe_commit`
 	# @used-by :mod:`snapshot_draft`
 	# @used-by :mod:`split_project_rules`
@@ -1010,6 +1013,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_user_url_policy`
 	# @used-by :mod:`test_verification_observability`
 	# @used-by :mod:`test_w1a_narrow_flags_and_browser_slot`
+	# @used-by :mod:`test_w1b_live_browser_tier`
 	# @used-by :mod:`test_watchdog_and_timeout_gate`
 	# @used-by :mod:`test_watchdog_event_typed_fail_closed`
 	# @used-by :mod:`test_wave1_aspect_checks`

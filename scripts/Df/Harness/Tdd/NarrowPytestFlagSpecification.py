@@ -44,6 +44,8 @@ class NarrowPytestFlagSpecification:
 	def has_narrowing_pytest_option(option: object) -> bool:
 		return None is not option and any((bool(getattr(option, attr, None)) for attr in NarrowPytestFlagSpecification.__NARROW_OPT_ATTRS))
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__match_harness_run_tests()`
+	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__emit_test_receipt()`
+	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__emit_receipt()`
 	@staticmethod
 	def has_narrowing_subdir(args: Sequence[str]) -> bool:
 		return any((NarrowPytestFlagSpecification.__is_narrow_subdir_token(tok) for tok in NarrowPytestFlagSpecification.__iter_positionals(args)))
