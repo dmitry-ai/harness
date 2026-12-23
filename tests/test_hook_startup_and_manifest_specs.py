@@ -142,28 +142,26 @@ class HookStartupAndManifestSpecsTests(unittest.TestCase):
 		self.assertTrue(spec.evaluate_importtime('check_stop_gate.py', ('json', 'agent_tools.statements')))
 		self.assertTrue(spec.evaluate_importtime('check_rules_and_server_gate.py', ('json', 'agent_tools.path_registry')))
 		self.assertTrue(spec.evaluate_importtime('check_markdown_slop.py', ('json', 'Df.Harness.Path.ProjectPaths')))
+	# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
 	# @used-by :mod:`unittest`
 	def test_03_manifest_overlap_spec_detects_embedded_and_duplicate_dispatch(self) -> None:
 		from Df.Harness.Gate.HookManifestOverlapSpecification import HookManifestOverlapSpecification
 		from Df.Harness.Upwork.GlobalCustomizationManager import GlobalCustomizationManager
 		spec = HookManifestOverlapSpecification()
-		self.assertEqual([], spec.verify_staged(WT_ROOT, ['platforms/antigravity/hooks.json', 'scripts/Df/Harness/Upwork/GlobalCustomizationManager.py', 'scripts/Df/Harness/Hook/RulesServerGate.py'], use_index=False))
+		self.assertEqual([], spec.verify_staged(WT_ROOT, ['platforms/antigravity/hooks.json', 'scripts/Df/Harness/Upwork/GlobalCustomizationManager.py'], use_index=False))
 		live_hooks = GlobalCustomizationManager.canonical_global_hooks(WT_ROOT)
-		embed_rg = 'class RulesServerGate:\n\t@staticmethod\n\tdef __apply_markdown_slop(name, args, dec, payload, pending):\n\t\tif name in ("edit_file", "write_file"):\n\t\t\tfrom Df.Harness.Hook.MarkdownSlopGate import MarkdownSlopGate\n\t\t\treturn MarkdownSlopGate(payload).run()\n\t\treturn dec\n\tdef run(self):\n\t\treturn self.__apply_markdown_slop("write_file", {}, {}, {}, {})\n'
-		self.assertTrue(spec.is_satisfied_by(live_hooks, embed_rg))
-		dup_embedded = {**live_hooks, 'doc4-anti-slop-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file', 'hooks': [{'type': 'command', 'command': 'python harness_hook_runner.py check_markdown_slop.py', 'timeout': 10}]}]}}
-		self.assertTrue(spec.evaluate_manifest(dup_embedded, embed_rg))
-		self.assertTrue(spec.evaluate_manifest(dup_embedded, None))
-		no_embed_rg = 'class RulesServerGate:\n\tdef run(self):\n\t\treturn {"decision": "allow"}\n'
-		self.assertEqual([], spec.evaluate_manifest(dup_embedded, no_embed_rg))
-		yoda_write_rg = 'class RulesServerGate:\n\tdef run(self, name=""):\n\t\tif "write_file" == name:\n\t\t\treturn MarkdownSlopGate({}).run()\n\t\treturn {}\n'
-		self.assertEqual({'check_markdown_slop.py': frozenset({'write_file'})}, spec.detect_embedded_gates(yoda_write_rg)[0])
+		self.assertTrue(spec.is_satisfied_by(live_hooks))
+		self.assertFalse(hasattr(spec, 'EMBEDDED_GATE_SCRIPTS'))
+		self.assertFalse(hasattr(spec, 'detect_embedded_gates'))
+		self.assertFalse(spec.is_target('scripts/Df/Harness/Hook/RulesServerGate.py'))
 		dup_script = {**live_hooks, 'extra-rules': {'PreToolUse': [{'matcher': 'write_file', 'hooks': [{'type': 'command', 'command': 'python harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 10}]}]}}
-		self.assertTrue(spec.evaluate_manifest(dup_script, embed_rg))
-		bad_gcm = 'class GlobalCustomizationManager:\n\t@staticmethod\n\tdef canonical_global_hooks(primary=None):\n\t\treturn {"doc4-anti-slop-gate": {"PreToolUse": [{"matcher": "write_file|edit_file", "hooks": [{"type": "command", "command": "python harness_hook_runner.py check_markdown_slop.py"}]}]}, "rules-and-server-gate": {"PreToolUse": [{"matcher": "write_file|edit_file", "hooks": [{"type": "command", "command": "python harness_hook_runner.py check_rules_and_server_gate.py"}]}]}}\n'
-		self.assertTrue(spec.evaluate_global_customization_source(bad_gcm, embed_rg))
-		self.assertTrue(spec.evaluate_manifest_json('{not valid json', embed_rg))
-		self.assertTrue(spec.evaluate_global_customization_source('def broken(:\n', embed_rg))
+		self.assertTrue(spec.evaluate_manifest(dup_script))
+		bad_rx = {**live_hooks, 'bad-rx': {'PreToolUse': [{'matcher': '[unclosed', 'hooks': [{'type': 'command', 'command': 'python harness_hook_runner.py check_rules_and_server_gate.py'}]}]}}
+		self.assertTrue(spec.evaluate_manifest(bad_rx))
+		bad_gcm = 'class GlobalCustomizationManager:\n\t@staticmethod\n\tdef canonical_global_hooks(primary=None):\n\t\treturn {"extra-rules": {"PreToolUse": [{"matcher": "write_file|edit_file", "hooks": [{"type": "command", "command": "python harness_hook_runner.py check_rules_and_server_gate.py"}]}]}, "rules-and-server-gate": {"PreToolUse": [{"matcher": "write_file|edit_file", "hooks": [{"type": "command", "command": "python harness_hook_runner.py check_rules_and_server_gate.py"}]}]}}\n'
+		self.assertTrue(spec.evaluate_global_customization_source(bad_gcm))
+		self.assertTrue(spec.evaluate_manifest_json('{not valid json'))
+		self.assertTrue(spec.evaluate_global_customization_source('def broken(:\n'))
 	# @used-by :mod:`unittest`
 	def test_04_turn_begin_command_spec_validates_source_and_runtime_message(self) -> None:
 		from Df.Harness.Gate.TurnBeginCommandSpecification import TurnBeginCommandSpecification
@@ -198,10 +196,11 @@ class HookStartupAndManifestSpecsTests(unittest.TestCase):
 			pre_p.write_text(orig_pre, encoding='utf-8')
 			hooks_p = repo / 'platforms/antigravity/hooks.json'
 			hooks_obj = json.loads(hooks_p.read_text(encoding='utf-8'))
-			hooks_obj['doc4-anti-slop-gate'] = {'PreToolUse': [{'matcher': 'write_file|edit_file', 'hooks': [{'type': 'command', 'command': 'python harness_hook_runner.py check_markdown_slop.py', 'timeout': 10}]}]}
+			# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
+			hooks_obj['extra-rules'] = {'PreToolUse': [{'matcher': 'write_file|edit_file', 'hooks': [{'type': 'command', 'command': 'python harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 10}]}]}
 			hooks_p.write_text(json.dumps(hooks_obj, indent=2) + '\n', encoding='utf-8')
 			_git(repo, 'add', 'platforms/antigravity/hooks.json')
-			self.assertTrue(any(('HookManifestOverlapSpecification' in e or 'check_markdown_slop.py' in e for e in StagedGates(repo, ['platforms/antigravity/hooks.json'], use_index=True).verify())))
+			self.assertTrue(any(('HookManifestOverlapSpecification' in e or 'check_rules_and_server_gate.py' in e for e in StagedGates(repo, ['platforms/antigravity/hooks.json'], use_index=True).verify())))
 			ops_p = repo / 'scripts/Df/Harness/lib/hook_pre_invocation_ops.py'
 			ops_p.write_text('# 2026-12-06 Dmitrii Fediuk https://github.com/dmitrii-fediuk\ndef dfh_format_turn_begin_message(canon_root, res):\n\treturn {"injectSteps": [{"systemMessage": {"systemMessage": f"turn_key={res}"}}]}\n', encoding='utf-8')
 			_git(repo, 'add', 'scripts/Df/Harness/lib/hook_pre_invocation_ops.py')
@@ -231,9 +230,9 @@ class HookStartupAndManifestSpecsTests(unittest.TestCase):
 			self.assertFalse(blocked['valid'], blocked)
 			self.assertFalse(blocked['promoted'], blocked)
 			self.assertEqual(sha1, json.loads((store / 'current.json').read_text(encoding='utf-8'))['current'])
-			bad_gcm = 'class GlobalCustomizationManager:\n\t@staticmethod\n\tdef canonical_global_hooks(primary=None):\n\t\treturn {"doc4-anti-slop-gate": {"PreToolUse": [{"matcher": "write_file|edit_file", "hooks": [{"type": "command", "command": "python harness_hook_runner.py check_markdown_slop.py"}]}]}, "rules-and-server-gate": {"PreToolUse": [{"matcher": "write_file|edit_file", "hooks": [{"type": "command", "command": "python harness_hook_runner.py check_rules_and_server_gate.py"}]}]}}\n'
-			embed_rg = 'class RulesServerGate:\n\tdef __apply_markdown_slop(self, name, payload):\n\t\tif name in ("edit_file", "write_file"):\n\t\t\treturn MarkdownSlopGate(payload).run()\n\tdef run(self):\n\t\treturn self.__apply_markdown_slop("write_file", {})\n'
-			st_dup = _seed_staging_dir(root, 'st_dup', gcm_src=bad_gcm, rg_gate_src=embed_rg)
+			# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
+			bad_gcm = 'class GlobalCustomizationManager:\n\t@staticmethod\n\tdef canonical_global_hooks(primary=None):\n\t\treturn {"extra-rules": {"PreToolUse": [{"matcher": "write_file|edit_file", "hooks": [{"type": "command", "command": "python harness_hook_runner.py check_rules_and_server_gate.py"}]}]}, "rules-and-server-gate": {"PreToolUse": [{"matcher": "write_file|edit_file", "hooks": [{"type": "command", "command": "python harness_hook_runner.py check_rules_and_server_gate.py"}]}]}}\n'
+			st_dup = _seed_staging_dir(root, 'st_dup', gcm_src=bad_gcm)
 			self.assertFalse(dfh_run_hook_spec_canary(st_dup)[0])
 			bad_ops = 'def dfh_format_turn_begin_message(canon_root, res, *, conversation_id=None):\n\treturn {"injectSteps": [{"systemMessage": {"systemMessage": f"Harness PreInvocation: turn-begin initialized (turn_key={res[\'turn_key\']})."}}]}\n'
 			st_ops = _seed_staging_dir(root, 'st_ops', ops_src=bad_ops)
@@ -252,7 +251,8 @@ class HookStartupAndManifestSpecsTests(unittest.TestCase):
 			_git(repo, 'add', 'scripts/Df/Harness/Upwork/CliRunner.py')
 			self.assertTrue(any(('HookStartupBudgetSpecification' in e for e in StagedGates(repo, ['scripts/Df/Harness/Upwork/CliRunner.py'], use_index=True).verify())))
 			gcm_p = repo / 'scripts/Df/Harness/Upwork/GlobalCustomizationManager.py'
-			gcm_p.write_text('# 2026-12-06 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nclass GlobalCustomizationManager:\n\t# @used-by :mod:`Df.Harness.Upwork.GlobalCustomizationManager`\n\t@staticmethod\n\tdef canonical_global_hooks(primary=None) -> dict:\n\t\treturn {"doc4-anti-slop-gate": {"PreToolUse": [{"matcher": "write_file|edit_file", "hooks": [{"type": "command", "command": "python harness_hook_runner.py check_markdown_slop.py"}]}]}, "rules-and-server-gate": {"PreToolUse": [{"matcher": "write_file|edit_file", "hooks": [{"type": "command", "command": "python harness_hook_runner.py check_rules_and_server_gate.py"}]}]}}\n', encoding='utf-8')
+			# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
+			gcm_p.write_text('# 2026-12-06 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nclass GlobalCustomizationManager:\n\t# @used-by :mod:`Df.Harness.Upwork.GlobalCustomizationManager`\n\t@staticmethod\n\tdef canonical_global_hooks(primary=None) -> dict:\n\t\treturn {"extra-rules": {"PreToolUse": [{"matcher": "write_file|edit_file", "hooks": [{"type": "command", "command": "python harness_hook_runner.py check_rules_and_server_gate.py"}]}]}, "rules-and-server-gate": {"PreToolUse": [{"matcher": "write_file|edit_file", "hooks": [{"type": "command", "command": "python harness_hook_runner.py check_rules_and_server_gate.py"}]}]}}\n', encoding='utf-8')
 			_git(repo, 'add', 'scripts/Df/Harness/Upwork/GlobalCustomizationManager.py')
 			self.assertTrue(any(('HookManifestOverlapSpecification' in e for e in StagedGates(repo, ['scripts/Df/Harness/Upwork/GlobalCustomizationManager.py'], use_index=True).verify())))
 if '__main__' == __name__:

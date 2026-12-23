@@ -8,7 +8,7 @@ import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class MarkdownSlopGate:
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
-	# @used-by :meth:`MarkdownSlopGate.run()`
+	# @used-by :meth:`MarkdownSlopGate.check_violation()`
 	def __evaluate_content(self, content: str, baseline: str | None, resolved: str) -> str | None:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 		from Df.Harness.Aspect.GateEngine import GateEngine
@@ -31,8 +31,8 @@ class MarkdownSlopGate:
 			unique = dfa_unique_fast([v.message for v in viols])
 			r = unique[0] if 1 == len(unique) else f'{len(unique)} grounding issues: ' + '; '.join(unique)
 		return r
+	# @used-by :func:`agent_tools.gates.markdown_slop.check()`
 	# @used-by :func:`check_markdown_slop._evaluate_payload()`
-	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_markdown_slop()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_02_real_prompts_grants_restrictions_and_non_directive_cases()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_03_multi_turn_grant_inherit_and_revoke_lifecycle()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_04_live_loopback_http_opencode_daemon_compiles_policy_into_markdown_slop_gate()`
@@ -72,9 +72,25 @@ class MarkdownSlopGate:
 			self.__record_deferral(resolved, pending_deferrals)
 			r = {'decision': 'allow'}
 		return r
+	# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
+	# @used-by :func:`agent_tools.gates.markdown_slop.check()`
+	# @used-by :meth:`MarkdownSlopGate.run()`
+	def check_violation(self) -> str | None:
+		tool_call = self.__payload.get('toolCall', {})
+		name, args = (tool_call.get('name', ''), tool_call.get('args', {}))
+		raw_p = str(args.get('Path', '') or '')
+		cwd = str(self.__payload.get('cwd') or '').strip()
+		p_obj = Path(raw_p) if raw_p else None
+		resolved = str(p_obj if None is p_obj or p_obj.is_absolute() or (not cwd) else Path(cwd) / p_obj) if None is not p_obj else ''
+		norm_p = resolved.replace('\\', '/').lower()
+		r: str | None = None
+		if name in ('write_file', 'edit_file') and resolved and norm_p.endswith('.md') and (not dfh_is_request_journal_file(norm_p)):
+			content, baseline = dfh_resolve_markdown_content_with_baseline(name, args, resolved)
+			r = self.__evaluate_content(content, baseline, resolved) if content and isinstance(content, str) else None
+		return r
 	# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
+	# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
 	# @used-by :func:`check_markdown_slop._evaluate_payload()`
-	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_markdown_slop()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_02_real_prompts_grants_restrictions_and_non_directive_cases()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_03_multi_turn_grant_inherit_and_revoke_lifecycle()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_04_live_loopback_http_opencode_daemon_compiles_policy_into_markdown_slop_gate()`
@@ -92,21 +108,5 @@ class MarkdownSlopGate:
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
 	def run(self, *, pending_deferrals: dict | None=None) -> dict:
-		tool_call = self.__payload.get('toolCall', {})
-		name, args = (tool_call.get('name', ''), tool_call.get('args', {}))
-		raw_p = str(args.get('Path', '') or '')
-		cwd = str(self.__payload.get('cwd') or '').strip()
-		p_obj = Path(raw_p) if raw_p else None
-		resolved = str(p_obj if None is p_obj or p_obj.is_absolute() or (not cwd) else Path(cwd) / p_obj) if None is not p_obj else ''
-		norm_p = resolved.replace('\\', '/').lower()
-		decision = {'decision': 'allow'}
-		if name in ('write_file', 'edit_file') and resolved and norm_p.endswith('.md') and (not dfh_is_request_journal_file(norm_p)):
-			# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
-			# 2026-12-23 "Use O(U) indexed TraceEventCache and lazy table-permission checks across DOC-4 consumers": https://github.com/dmitry-ai/harness/issues/839
-			# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
-			content, baseline = dfh_resolve_markdown_content_with_baseline(name, args, resolved)
-			violation = self.__evaluate_content(content, baseline, resolved) if content and isinstance(content, str) else None
-			if violation:
-				# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-				decision = self.__resolve_violation_decision(violation, pending_deferrals)
-		return decision
+		violation = self.check_violation()
+		return self.__resolve_violation_decision(violation, pending_deferrals) if violation else {'decision': 'allow'}

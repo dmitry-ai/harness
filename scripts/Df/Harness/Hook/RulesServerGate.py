@@ -10,6 +10,7 @@ class RulesServerGate:
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_08_markdown_slop_gate_and_rules_failfast_policy_enforcement()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_13_rules_server_gate_allow_flushes_deferred_gates_atomically()`
+	# @used-by :meth:`test_markdown_slop_builtin_gate.MarkdownSlopBuiltinGateTests.test_02_markdown_slop_builtin_check_lazy_on_non_md_and_enforced_via_rules_server_gate()`
 	# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
@@ -32,17 +33,6 @@ class RulesServerGate:
 				r = {'decision': 'deny', 'reason': f'REJECTED (EXEC-2-TEST-FAILFAST-GATE): {ff_err}'}
 			elif ff_overwrite:
 				r = {'decision': 'allow', 'overwrite': ff_overwrite, 'reason': 'EXEC-2-TEST-FAILFAST-GATE: Normalized test command fail-fast and WaitMsBeforeAsync.'}
-		return r
-	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
-	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-	# @used-by :meth:`RulesServerGate.run()`
-	@staticmethod
-	def __apply_markdown_slop(name: str, args: dict, decision: dict, payload: dict, pending_deferrals: dict) -> dict:
-		r = decision
-		raw_p = str((args or {}).get('Path') or '').strip()
-		if 'allow' == decision.get('decision') and name in ('edit_file', 'write_file') and raw_p.lower().endswith('.md'):
-			from Df.Harness.Hook.MarkdownSlopGate import MarkdownSlopGate
-			r = MarkdownSlopGate(payload).run(pending_deferrals=pending_deferrals)
 		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`RulesServerGate.run()`
@@ -68,6 +58,7 @@ class RulesServerGate:
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_08_markdown_slop_gate_and_rules_failfast_policy_enforcement()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_13_rules_server_gate_allow_flushes_deferred_gates_atomically()`
+	# @used-by :meth:`test_markdown_slop_builtin_gate.MarkdownSlopBuiltinGateTests.test_02_markdown_slop_builtin_check_lazy_on_non_md_and_enforced_via_rules_server_gate()`
 	# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
 	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
@@ -87,8 +78,8 @@ class RulesServerGate:
 			from Df.Harness.Gate.StallCircuitGate import StallCircuitGate
 			with ActiveTurnPointer.scoped_turn_context():
 				# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
-				dec = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending), cwd=self.__payload.get('cwd'))
-				r = self.__apply_markdown_slop(name, args, dec, self.__payload, pending)
+				# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
+				r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending), cwd=self.__payload.get('cwd'))
 				self.__flush_pending_deferrals(r, pending)
 				self.__flush_telemetry(name, args, r)
 				StallCircuitGate().record_outcome(name, args, self.__payload, r, denied_gate=StallCircuitGate.extract_denied_gate(r.get('reason')), denied_reason=r.get('reason'))

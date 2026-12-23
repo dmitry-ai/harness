@@ -81,7 +81,7 @@ def dfh_is_abbreviation_end(text: str) -> bool:
 # @used-by :func:`dfh_check_markdown_content()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_file_issues()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.__should_skip()`
-# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.run()`
+# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.check_violation()`
 def dfh_is_request_journal_file(norm_p: str) -> bool:
 	return '/req/' in norm_p or bool(re.search('(?:^|/)\\ua66e/(?:[^/]+/)?\\u227b/', norm_p))
 # @used-by :func:`dfh_check_markdown_content()`
@@ -142,7 +142,7 @@ def dfh_resolve_markdown_content(name: str, args: dict, path: str):
 	return dfh_resolve_markdown_content_with_baseline(name, args, path)[0]
 # 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
 # @used-by :func:`dfh_resolve_markdown_content()`
-# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.run()`
+# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.check_violation()`
 def dfh_resolve_markdown_content_with_baseline(name: str, args: dict, path: str) -> tuple[str | None, str | None]:
 	p_file = Path(path)
 	raw_doc: str | None = None

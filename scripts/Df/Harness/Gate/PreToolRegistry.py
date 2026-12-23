@@ -30,6 +30,8 @@ class PreToolRegistry:
 		'legacy_powershell': frozenset({'run_command'}),
 		# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 		'main_checkout_git_mutation': frozenset({'run_command'}),
+		# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
+		'markdown_slop': frozenset({'edit_file', 'write_file'}),
 		# 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
 		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 		'review_prompt': frozenset({'invoke_subagent', 'send_message', 'subagent'}),
@@ -130,6 +132,7 @@ class PreToolRegistry:
 	# @uses :func:`agent_tools.gates.journal_write.check()`
 	# @uses :func:`agent_tools.gates.legacy_powershell.check()`
 	# @uses :func:`agent_tools.gates.main_checkout_git_mutation.check()`
+	# @uses :func:`agent_tools.gates.markdown_slop.check()`
 	# @uses :func:`agent_tools.gates.review_prompt.check()`
 	# @uses :func:`agent_tools.gates.reviewer_isolation.check()`
 	# @uses :func:`agent_tools.gates.rules_budget.check()`
@@ -273,6 +276,7 @@ class PreToolRegistry:
 	# @used-by :meth:`test_arch_epistemic_convergence.EpistemicConvergenceTests.test_06_gate_never_locks_writes_enforces_single_flight_and_zero_lite_ask()`
 	# @used-by :meth:`test_arch_thrash_gate_removed.ArchThrashGateRemovedTests.test_01_arch_thrash_gate_is_deregistered_and_modules_deleted()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_gate_registry_repo_tag_and_rules_auditor()`
+	# @used-by :meth:`test_markdown_slop_builtin_gate.MarkdownSlopBuiltinGateTests.test_01_markdown_slop_registered_as_builtin_gate_and_deferrable_policy()`
 	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_04_registry_priority_and_non_waivable_policy_under_lite_lease()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_05_registry_non_waivable_policy_and_runtime_json_config()`
 	# @used-by :meth:`test_subprocess_hygiene_run_command_nul.SubprocessHygieneRunCommandNulTests.test_03_registry_wiring_and_non_waivable_policy()`

@@ -9,12 +9,12 @@ import json
 import re
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 class HookManifestOverlapSpecification:
-	EMBEDDED_GATE_SCRIPTS: dict[str, tuple[str, frozenset[str]]] = {'MarkdownSlopGate': ('check_markdown_slop.py', frozenset({'edit_file', 'write_file'}))}
 	GLOBAL_CUSTOMIZATION_PATH = 'scripts/Df/Harness/Upwork/GlobalCustomizationManager.py'
 	HOOKS_JSON_PATH = 'platforms/antigravity/hooks.json'
 	KNOWN_TOOLS = ('ask_question', 'edit_file', 'invoke_subagent', 'mcp_chrome_new_page', 'read_file', 'run_command', 'schedule', 'send_message', 'write_file')
-	RULES_SERVER_GATE_PATH = 'scripts/Df/Harness/Hook/RulesServerGate.py'
-	TARGET_PATHS = frozenset({GLOBAL_CUSTOMIZATION_PATH, HOOKS_JSON_PATH, RULES_SERVER_GATE_PATH})
+	# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
+	TARGET_PATHS = frozenset({GLOBAL_CUSTOMIZATION_PATH, HOOKS_JSON_PATH})
+	__BUILTIN_STANDALONE_SCRIPTS: dict[str, str] = {'markdown_slop': 'check_markdown_slop.py'}
 	__HOOK_SCRIPT_RE = re.compile(r'\b(check_[a-z0-9_]+\.py)\b', re.I)
 	__SENTINEL = object()
 	# @used-by :meth:`HookManifestOverlapSpecification.__extract_event_entries()`
@@ -41,6 +41,26 @@ class HookManifestOverlapSpecification:
 			upd = cls.__eval_ast_expr(stmt.value.args[0], methods, env, seen)
 			if isinstance(upd, dict):
 				env[stmt.value.func.value.id].update(upd)
+	# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
+	# @used-by :meth:`HookManifestOverlapSpecification.evaluate_manifest()`
+	@classmethod
+	def __check_builtin_script_overlaps(cls, entries: list[dict[str, Any]], cands: set[str], source_label: str) -> list[str]:
+		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
+		r: list[str] = []
+		rg_entries = [e for e in entries if 'PreToolUse' == e['event'] and 'check_rules_and_server_gate.py' == e['script'].lower()]
+		for rg in rg_entries:
+			rg_tools = cls.__matched_tools(rg['matcher'], cands)
+			for mod_key, script in cls.__BUILTIN_STANDALONE_SCRIPTS.items():
+				guarded = PreToolRegistry.BUILTIN_TOOLS_MANIFEST.get(mod_key)
+				if not guarded:
+					continue
+				active = rg_tools & set(guarded)
+				for other in entries:
+					if 'PreToolUse' == other['event'] and other['script'].lower() == script.lower():
+						overlap = sorted(active & cls.__matched_tools(other['matcher'], cands))
+						if overlap:
+							r.append(f"HookManifestOverlapSpecification: {other['group']} ({script}) overlaps builtin {mod_key} in {rg['group']} for {','.join(overlap)} in {source_label}")
+		return r
 	# @used-by :meth:`HookManifestOverlapSpecification.evaluate_manifest()`
 	@classmethod
 	def __check_duplicate_entries(cls, entries: list[dict[str, Any]], cands: set[str], source_label: str) -> list[str]:
@@ -53,21 +73,6 @@ class HookManifestOverlapSpecification:
 						overlap = [left['matcher']]
 					if overlap:
 						r.append(f"HookManifestOverlapSpecification: duplicate {left['event']} dispatch of {left['script']} across {left['group']} and {right['group']} for {','.join(overlap)} in {source_label}")
-		return r
-	# @used-by :meth:`HookManifestOverlapSpecification.evaluate_manifest()`
-	@classmethod
-	def __check_embedded_overlaps(cls, entries: list[dict[str, Any]], embedded: dict[str, frozenset[str]], cands: set[str], source_label: str) -> list[str]:
-		r: list[str] = []
-		rg_entries = [e for e in entries if 'PreToolUse' == e['event'] and 'check_rules_and_server_gate.py' == e['script'].lower()]
-		for rg in rg_entries:
-			rg_tools = cls.__matched_tools(rg['matcher'], cands)
-			for emb_script, guarded_tools in embedded.items():
-				active_embedded = rg_tools & set(guarded_tools)
-				for other in entries:
-					if 'PreToolUse' == other['event'] and other['script'].lower() == emb_script.lower():
-						overlap = sorted(active_embedded & cls.__matched_tools(other['matcher'], cands))
-						if overlap:
-							r.append(f"HookManifestOverlapSpecification: {other['group']} ({emb_script}) overlaps RulesServerGate embedded dispatch in {rg['group']} for {','.join(overlap)} in {source_label}")
 		return r
 	# @used-by :meth:`HookManifestOverlapSpecification.__eval_ast_expr()`
 	@classmethod
@@ -157,20 +162,8 @@ class HookManifestOverlapSpecification:
 					cls.__append_hook_commands(out, group, event, matcher, entry['hooks'])
 			elif isinstance(entry, Mapping) and entry.get('command'):
 				cls.__append_hook_commands(out, group, event, '*', (entry,))
-	# @used-by :meth:`HookManifestOverlapSpecification.__scan_embedded_in_tree()`
-	@staticmethod
-	def __extract_guarded_tools(fn: ast.FunctionDef, default_tools: frozenset[str]) -> frozenset[str]:
-		found: set[str] = set()
-		for node in ast.walk(fn):
-			if isinstance(node, ast.Compare):
-				for comp in (node.left, *node.comparators):
-					if isinstance(comp, (ast.Tuple, ast.List, ast.Set)):
-						found.update((el.value for el in comp.elts if isinstance(el, ast.Constant) and isinstance(el.value, str) and el.value in HookManifestOverlapSpecification.KNOWN_TOOLS))
-					elif isinstance(comp, ast.Constant) and isinstance(comp.value, str) and comp.value in HookManifestOverlapSpecification.KNOWN_TOOLS:
-						found.add(comp.value)
-		return frozenset(found) if found else default_tools
+	# @used-by :meth:`HookManifestOverlapSpecification.__check_builtin_script_overlaps()`
 	# @used-by :meth:`HookManifestOverlapSpecification.__check_duplicate_entries()`
-	# @used-by :meth:`HookManifestOverlapSpecification.__check_embedded_overlaps()`
 	@staticmethod
 	def __matched_tools(matcher: str, candidates: set[str]) -> set[str]:
 		if '*' == matcher:
@@ -199,24 +192,6 @@ class HookManifestOverlapSpecification:
 		while r.startswith('./') or r.startswith('/'):
 			r = r[2:] if r.startswith('./') else r[1:]
 		return r
-	# @used-by :meth:`HookManifestOverlapSpecification.__scan_embedded_in_tree()`
-	@staticmethod
-	def __reachable_class_methods(cls_node: ast.ClassDef, entry_name: str) -> list[ast.FunctionDef]:
-		methods = {n.name: n for n in cls_node.body if isinstance(n, ast.FunctionDef)}
-		queue = [entry_name] if entry_name in methods else []
-		visited: set[str] = set()
-		ordered: list[ast.FunctionDef] = []
-		while queue:
-			cur = queue.pop(0)
-			if cur in visited:
-				continue
-			visited.add(cur)
-			fn = methods[cur]
-			ordered.append(fn)
-			for sub in ast.walk(fn):
-				if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and sub.func.attr in methods and sub.func.attr not in visited:
-					queue.append(sub.func.attr)
-		return ordered
 	# @used-by :meth:`HookManifestOverlapSpecification.verify_staged()`
 	@staticmethod
 	def __read_repo_text(repo: Path, rel: str, use_index: bool) -> str | None:
@@ -236,32 +211,6 @@ class HookManifestOverlapSpecification:
 			r = fn.id
 		else:
 			r = None
-		return r
-	# @used-by :meth:`HookManifestOverlapSpecification.detect_embedded_gates()`
-	@classmethod
-	def __scan_embedded_in_tree(cls, tree: ast.Module) -> dict[str, frozenset[str]]:
-		cls_node = next((n for n in tree.body if isinstance(n, ast.ClassDef) and 'RulesServerGate' == n.name), None)
-		fns = cls.__reachable_class_methods(cls_node, 'run') if None is not cls_node else []
-		found: dict[str, frozenset[str]] = {}
-		for fn in fns:
-			names = {n.id for n in ast.walk(fn) if isinstance(n, ast.Name)} | {a.name for n in ast.walk(fn) if isinstance(n, ast.ImportFrom) for a in n.names}
-			for gate_cls, (script, default_tools) in cls.EMBEDDED_GATE_SCRIPTS.items():
-				if gate_cls in names:
-					found[script] = cls.__extract_guarded_tools(fn, default_tools)
-		return found
-	# @used-by :meth:`HookManifestOverlapSpecification.evaluate_manifest()`
-	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_03_manifest_overlap_spec_detects_embedded_and_duplicate_dispatch()`
-	@classmethod
-	def detect_embedded_gates(cls, rules_server_gate_source: str | None) -> tuple[dict[str, frozenset[str]], list[str]]:
-		if None is rules_server_gate_source:
-			r: tuple[dict[str, frozenset[str]], list[str]] = ({script: tools for script, tools in cls.EMBEDDED_GATE_SCRIPTS.values()}, [])
-		else:
-			try:
-				tree = ast.parse(rules_server_gate_source)
-			except SyntaxError as exc:
-				r = ({}, [f'HookManifestOverlapSpecification: syntax error in {cls.RULES_SERVER_GATE_PATH}: {exc.msg}'])
-			else:
-				r = (cls.__scan_embedded_in_tree(tree), [])
 		return r
 	# @used-by :meth:`HookManifestOverlapSpecification.verify_staged()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_03_manifest_overlap_spec_detects_embedded_and_duplicate_dispatch()`
@@ -283,23 +232,25 @@ class HookManifestOverlapSpecification:
 				else:
 					r = [f'HookManifestOverlapSpecification: unable to statically resolve canonical_global_hooks() manifest in {source_label}']
 		return r
+	# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops._evaluate_hook_spec_report()`
 	# @used-by :meth:`HookManifestOverlapSpecification.evaluate_global_customization_source()`
 	# @used-by :meth:`HookManifestOverlapSpecification.evaluate_manifest_json()`
 	# @used-by :meth:`HookManifestOverlapSpecification.is_satisfied_by()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_03_manifest_overlap_spec_detects_embedded_and_duplicate_dispatch()`
+	# @used-by :meth:`test_markdown_slop_builtin_gate.MarkdownSlopBuiltinGateTests.test_03_hook_manifest_overlap_spec_retired_embedded_branch_and_keeps_duplicate_checks()`
 	@classmethod
 	def evaluate_manifest(cls, manifest: Mapping[str, Any], rules_server_gate_source: str | None=None, *, source_label: str=HOOKS_JSON_PATH) -> list[str]:
 		if not isinstance(manifest, Mapping):
 			r = [f'HookManifestOverlapSpecification: hook manifest must be a JSON object in {source_label}']
 		else:
-			embedded, parse_errs = cls.detect_embedded_gates(rules_server_gate_source)
 			entries, entry_errs = cls.__extract_entries(manifest)
 			cands = cls.__matcher_candidates(entries)
-			r = parse_errs + entry_errs + cls.__check_duplicate_entries(entries, cands, source_label) + cls.__check_embedded_overlaps(entries, embedded, cands, source_label)
+			r = entry_errs + cls.__check_duplicate_entries(entries, cands, source_label) + cls.__check_builtin_script_overlaps(entries, cands, source_label)
 		return r
 	# @used-by :meth:`HookManifestOverlapSpecification.verify_staged()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_03_manifest_overlap_spec_detects_embedded_and_duplicate_dispatch()`
+	# @used-by :meth:`test_markdown_slop_builtin_gate.MarkdownSlopBuiltinGateTests.test_03_hook_manifest_overlap_spec_retired_embedded_branch_and_keeps_duplicate_checks()`
 	@classmethod
 	def evaluate_manifest_json(cls, raw_json: str, rules_server_gate_source: str | None=None, *, source_label: str=HOOKS_JSON_PATH) -> list[str]:
 		try:
@@ -314,9 +265,11 @@ class HookManifestOverlapSpecification:
 	def is_satisfied_by(cls, manifest: Mapping[str, Any], rules_server_gate_source: str | None=None) -> bool:
 		return 0 == len(cls.evaluate_manifest(manifest, rules_server_gate_source))
 	# @used-by :meth:`HookManifestOverlapSpecification.verify_staged()`
+	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_03_manifest_overlap_spec_detects_embedded_and_duplicate_dispatch()`
 	@classmethod
 	def is_target(cls, rel_path: str) -> bool:
 		return cls.__norm_rel(rel_path) in cls.TARGET_PATHS
+	# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_03_manifest_overlap_spec_detects_embedded_and_duplicate_dispatch()`
 	@classmethod
@@ -325,13 +278,12 @@ class HookManifestOverlapSpecification:
 		r: list[str] = []
 		if touched:
 			repo = Path(repo_root).resolve()
-			rg_src = cls.__read_repo_text(repo, cls.RULES_SERVER_GATE_PATH, use_index)
-			if cls.HOOKS_JSON_PATH in touched or cls.RULES_SERVER_GATE_PATH in touched:
+			if cls.HOOKS_JSON_PATH in touched:
 				hooks_raw = cls.__read_repo_text(repo, cls.HOOKS_JSON_PATH, use_index)
 				if None is not hooks_raw:
-					r.extend(cls.evaluate_manifest_json(hooks_raw, rg_src, source_label=cls.HOOKS_JSON_PATH))
-			if cls.GLOBAL_CUSTOMIZATION_PATH in touched or cls.RULES_SERVER_GATE_PATH in touched:
+					r.extend(cls.evaluate_manifest_json(hooks_raw, source_label=cls.HOOKS_JSON_PATH))
+			if cls.GLOBAL_CUSTOMIZATION_PATH in touched:
 				gcm_src = cls.__read_repo_text(repo, cls.GLOBAL_CUSTOMIZATION_PATH, use_index)
 				if None is not gcm_src:
-					r.extend(cls.evaluate_global_customization_source(gcm_src, rg_src, source_label=cls.GLOBAL_CUSTOMIZATION_PATH))
+					r.extend(cls.evaluate_global_customization_source(gcm_src, source_label=cls.GLOBAL_CUSTOMIZATION_PATH))
 		return r
