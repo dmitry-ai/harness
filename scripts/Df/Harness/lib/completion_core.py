@@ -476,6 +476,7 @@ def dfh_sync_antigravity_conversation_title(root: str | Path, native: dict[str, 
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_persist_turn_recovery()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
 # @used-by :func:`agent_tools.completion._completion_ops()`
+# @used-by :func:`test_composite_answer_consumer_parity._make_turn()`
 # @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.resolve_active_turn_consent()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.run()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`

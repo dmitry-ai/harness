@@ -138,13 +138,14 @@ def dfh_authored_nonquote_hrefs(content: str) -> list[str]:
 				html.feed(block.content)
 			_collect_inline_hrefs(block, html, hrefs, _bare_urls)
 	return [*hrefs, *html.links]
+# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 # @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 # @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_completion_and_grounding_match_chat_reply_link_policy()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_compaction_and_response_links()`
-def dfh_response_link_issues(root_p: Path, response: str, *, response_path: Path | None=None, scratch_dir: Path | None=None) -> list[str]:
+def dfh_response_link_issues(root_p: Path, response: str, *, response_path: Path | None=None, scratch_dir: Path | None=None, policy=None) -> list[str]:
 	from agent_tools.links import chat_reply_link_issues, heading_anchors, references
-	errors: list[str] = list(chat_reply_link_issues(response, root=root_p))
+	errors: list[str] = list(chat_reply_link_issues(response, root=root_p, policy=policy))
 	available_self = set(references(response)[1]) | heading_anchors(response)
 	base_dirs = _resolve_base_dirs(root_p, response_path, scratch_dir)
 	for href in dict.fromkeys(dfh_authored_nonquote_hrefs(response)):

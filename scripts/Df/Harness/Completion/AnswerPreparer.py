@@ -21,6 +21,9 @@ class AnswerPreparer:
 	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
 	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
+	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_01_answer_check_prepare_and_grounding_parity_on_doc4_surface_grants()`
+	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_02_link6_waiver_honored_uniformly_across_links_and_source_grounding()`
+	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_03_blocked_report_doc4_parity_and_lazy_answer_checks_gate()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_04_answer_preparer_builds_composite_preserves_raw_body_sha_and_writes_artifacts_header()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_07_arch1_inside_embedded_plan_and_preparer_doc4_block()`
@@ -298,7 +301,7 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.run()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.check_runner()`
 	# @used-by :meth:`Df.Harness.Gate.EphemeralArtifactLinkSpecification.EphemeralArtifactLinkSpecification.check_runner()`
-	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.__check_embedded_slop()`
+	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.__check_answer_doc4()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.check_runner()`
 	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.check_runner()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.check_runner()`
@@ -325,6 +328,9 @@ class AnswerPreparer:
 			self._fail_gate('journal_admission', str(exc), admission_failed=True, cause=exc)
 		self.value.pop('admission_failure', None)
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_01_answer_check_prepare_and_grounding_parity_on_doc4_surface_grants()`
+	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_02_link6_waiver_honored_uniformly_across_links_and_source_grounding()`
+	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_03_blocked_report_doc4_parity_and_lazy_answer_checks_gate()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_04_answer_preparer_builds_composite_preserves_raw_body_sha_and_writes_artifacts_header()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_07_arch1_inside_embedded_plan_and_preparer_doc4_block()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_09_lite_mode_cross_gate_non_waivable_parity_prevents_stop_gate_self_lock()`

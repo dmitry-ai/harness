@@ -77,7 +77,8 @@ class JournalMetadataIntegrationTests(unittest.TestCase):
 			finally:
 				cdb.close()
 
-			clean_body = 'Exact clean chat answer.\nSecond line preserved.  '
+			# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
+			clean_body = 'Exact clean chat answer.  \nSecond line preserved.  '
 			prepared = completion.prepare(proj, clean_body, cid, platform='antigravity', backend=backend, watch=False)
 			self.assertTrue(prepared['ready'])
 			self.assertEqual(prepared['body_sha256'], hashlib.sha256(clean_body.encode('utf-8')).hexdigest())

@@ -183,11 +183,12 @@ class TurnCompletionAgBTests(AntigravityCompletionBase):
 		self.assertTrue(rec['http_fetch_check'].get('recovered_via_receipt'))
 		prepared = completion.prepare(self.project, 'Final after recovery.', self.cid, platform='antigravity', backend=self.backend, watch=False)
 		self.assertTrue(prepared['ready'])
+	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 	# @used-by :mod:`unittest`
 	def test_crlf_prepared_journal_and_system_message_subagent_completion_do_not_conflict(self):
-		prepared = completion.prepare(self.project, 'Line 1\r\nLine 2\r\n', self.cid, platform='antigravity', backend=self.backend, watch=False)
+		prepared = completion.prepare(self.project, 'Line 1\r\n\r\nLine 2\r\n', self.cid, platform='antigravity', backend=self.backend, watch=False)
 		self.assertTrue(prepared['ready'])
-		self.finish('Line 1\nLine 2')
+		self.finish('Line 1\n\nLine 2')
 		synced = self.sync()['turns'][0]
 		self.assertEqual(synced['status'], 'delivered')
 		self.assertTrue(synced['delivery_verified'])

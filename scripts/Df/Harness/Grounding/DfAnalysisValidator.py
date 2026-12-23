@@ -307,6 +307,7 @@ class DfAnalysisValidator:
 	# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :func:`agent_tools.statements.analysis_gate_issues()`
+	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_01_answer_check_prepare_and_grounding_parity_on_doc4_surface_grants()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_df_analysis_validator_general_and_section_lists()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_02_doc4_scanners_and_grounding_validators_use_turn_aspect_policy_not_regex_prose()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_aspect_policy_propagates_across_all_six_consumers_without_cross_chat_leak()`
@@ -318,10 +319,10 @@ class DfAnalysisValidator:
 		if not tbl_raw:
 			tbl_errs: list[str] = []
 		else:
-			from Df.Harness.Aspect.StageAdapter import StageAdapter
-			nat, trn = (tc.get('native') or {}, tc.get('turn') or {})
-			cid = nat.get('conversation_id') or trn.get('conversation_id')
-			tbl_errs = [] if StageAdapter.allows_aspect_for_turn('doc4.markdown_table', 'chat_reply', root=tc.get('root'), conversation_id=cid, turn_key=trn.get('key'), turn_state=tc.get('turn_state')) else tbl_raw
+			# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
+			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+			pol = PlanDeliverableSpecification.resolve_answer_policy(root=tc.get('root'), turn=tc.get('turn'), native=tc.get('native'), turn_state=tc.get('turn_state'))
+			tbl_errs = PlanDeliverableSpecification.evaluate_answer_aspects(response, ('doc4.markdown_table',), policy=pol)
 		return [*tbl_errs, *cls(response, requests=requests, mode='auto', turn_context=turn_context).validate()]
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586

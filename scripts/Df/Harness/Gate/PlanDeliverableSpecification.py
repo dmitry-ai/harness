@@ -11,7 +11,6 @@ _ATX_HEADING_RE = re.compile(r'^\s*#{1,6}\s+\S')
 _LINE_NUM_RE = re.compile(r'\b[Ll]ine\s+(\d+)\b')
 _PLAN_REQ_RE = re.compile(r'^\s*/plan(?:\s|$)', re.IGNORECASE)
 class PlanDeliverableSpecification:
-	# @used-by :meth:`PlanDeliverableSpecification.__check_embedded_slop()`
 	# @used-by :meth:`PlanDeliverableSpecification.annotate_artifact_violations()`
 	# @used-by :meth:`PlanDeliverableSpecification.split_composite_segments()`
 	@classmethod
@@ -35,22 +34,15 @@ class PlanDeliverableSpecification:
 				cur = None
 		return spans
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
+	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 	# @used-by :meth:`PlanDeliverableSpecification.check_runner()`
 	@classmethod
-	def __check_embedded_slop(cls, runner: Any, embedded: list[dict[str, Any]]) -> None:
-		from Df.Harness.lib.grounding_md import dfh_find_markdown_table_lines
-		raw_chat = getattr(runner, 'raw_chat_response', '')
-		allow_tables = False
-		if dfh_find_markdown_table_lines(runner.response) or dfh_find_markdown_table_lines(raw_chat):
-			from Df.Harness.Aspect.StageAdapter import StageAdapter
-			nat, trn = (getattr(runner, 'native', None) or {}, getattr(runner, 'turn', None) or {})
-			cid = nat.get('conversation_id') or trn.get('conversation_id')
-			allow_tables = StageAdapter.allows_aspect_for_turn('doc4.markdown_table', 'chat_reply', root=getattr(runner, 'root', None), conversation_id=cid, turn_key=trn.get('key'), turn_state=getattr(runner, 'value', None))
-		spans = cls.__block_line_spans(runner.response)
-		raw_errs = set(cls.markdown_slop_issues(raw_chat, allow_markdown_tables=allow_tables))
-		art_errs = [e for e in cls.markdown_slop_issues(runner.response, allow_markdown_tables=allow_tables) for has_ln, loc in (cls.__locate_line_artifact(e, spans),) if None is not loc or ((not has_ln) and e not in raw_errs)]
-		if art_errs:
-			runner._fail_gate('doc4', '; '.join(cls.annotate_artifact_violations(runner.response, art_errs, embedded, raw_chat_violations=raw_errs)))
+	def __check_answer_doc4(cls, runner: Any) -> None:
+		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+		pol = cls.resolve_answer_policy(root=getattr(runner, 'root', None), turn=getattr(runner, 'turn', None), native=getattr(runner, 'native', None), turn_state=getattr(runner, 'value', None))
+		errs = cls.evaluate_answer_aspects(str(getattr(runner, 'response', '') or ''), AspectCatalog.ANSWER_DOC4_ASPECT_IDS, policy=pol)
+		if errs:
+			runner._fail_gate('doc4', '; '.join(errs))
 	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 	# @used-by :meth:`PlanDeliverableSpecification.evaluate_answer_aspects()`
 	@staticmethod
@@ -84,7 +76,6 @@ class PlanDeliverableSpecification:
 	@staticmethod
 	def __is_valid_begin_line(stripped: str) -> bool:
 		return stripped.startswith(ARTIFACT_BEGIN_PREFIX) and stripped.endswith(' -->') and None is not dfh_decode_begin_marker(stripped[len(ARTIFACT_BEGIN_PREFIX):-4])
-	# @used-by :meth:`PlanDeliverableSpecification.__check_embedded_slop()`
 	# @used-by :meth:`PlanDeliverableSpecification.annotate_artifact_violations()`
 	@staticmethod
 	def __locate_line_artifact(msg: str, spans: list[tuple[str, int, int, int]]) -> tuple[bool, str | None]:
@@ -98,7 +89,6 @@ class PlanDeliverableSpecification:
 					break
 		return (has_ln, located)
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.run()`
-	# @used-by :meth:`PlanDeliverableSpecification.__check_embedded_slop()`
 	# @used-by :meth:`PlanDeliverableSpecification.annotate_detail()`
 	@classmethod
 	def annotate_artifact_violations(cls, composite_text: str, violations: list[str], embedded_artifacts: list[dict[str, Any]] | None=None, *, raw_chat_violations: set[str] | None=None) -> list[str]:
@@ -127,6 +117,7 @@ class PlanDeliverableSpecification:
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__init_composite()`
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_unprepared_response()`
 	# @used-by :meth:`PlanDeliverableSpecification.collect_check_payload()`
+	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_01_answer_check_prepare_and_grounding_parity_on_doc4_surface_grants()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_10_assemble_filters_private_dedups_active_inline_and_is_idempotent()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_11_diagnostic_attribution_chat_body_non_misattribution_multi_detail_and_ephemeral_bypasses()`
 	@classmethod
@@ -144,6 +135,7 @@ class PlanDeliverableSpecification:
 			else:
 				r = (raw, [])
 		return r
+	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_use_aspect_policy()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_aspect_policy_propagates_across_all_six_consumers_without_cross_chat_leak()`
@@ -156,8 +148,7 @@ class PlanDeliverableSpecification:
 			runner.value['plan_deliverable_check'] = chk
 			if not chk['verified']:
 				runner._fail_gate('plan_deliverable', '; '.join(chk['violations']))
-			if embedded:
-				cls.__check_embedded_slop(runner, embedded)
+		cls.__check_answer_doc4(runner)
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_check_answer()`
 	@classmethod
 	def collect_check_payload(cls, collector, response: str, turn_obj: dict[str, Any] | None) -> dict[str, Any]:
@@ -191,7 +182,13 @@ class PlanDeliverableSpecification:
 			violations.append('PLAN-DELIVERABLE: /plan turn has neither an embedded user-facing plan artifact nor a structured inline plan')
 		return {'verified': not violations, 'violations': violations}
 	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
+	# @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__doc4_messages()`
+	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
+	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.analysis_gate_issues()`
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.chat_reply_link_issues()`
+	# @used-by :meth:`PlanDeliverableSpecification.__check_answer_doc4()`
+	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_03_blocked_report_doc4_parity_and_lazy_answer_checks_gate()`
 	# @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_02_independent_chat_reply_and_plan_artifact_waivers_in_doc4_and_link6()`
 	@classmethod
 	def evaluate_answer_aspects(cls, composite_text: str, aspect_ids: Collection[str], *, policy: Any=None, extra: dict[str, Any] | None=None) -> list[str]:
@@ -207,9 +204,7 @@ class PlanDeliverableSpecification:
 				out.append(cls.__format_segment_violation(tgt.surface, tgt.segment_id, v.message))
 		return out
 	# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
-	# @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
-	# @used-by :meth:`PlanDeliverableSpecification.__check_embedded_slop()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_11_diagnostic_attribution_chat_body_non_misattribution_multi_detail_and_ephemeral_bypasses()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_use_aspect_policy()`
 	@classmethod
@@ -226,23 +221,34 @@ class PlanDeliverableSpecification:
 			r = dfh_markdown_slop_issues('\n'.join(out), allow_markdown_tables=allow_markdown_tables)
 		return r
 	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
+	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
+	# @used-by :func:`Df.Harness.lib.completion_commands._resolve_answer_policy()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__doc4_messages()`
+	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
+	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.analysis_gate_issues()`
+	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__init__()`
+	# @used-by :meth:`PlanDeliverableSpecification.__check_answer_doc4()`
 	# @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_03_resolve_answer_policy_and_o1_lazy_markdown_slop_without_substring_filter()`
 	@staticmethod
-	def resolve_answer_policy(*, root: Any=None, turns_dir: Any=None, conversation_id: str | None=None, turn_key: str | None=None, turn_state: dict[str, Any] | None=None) -> Any:
+	def resolve_answer_policy(*, root: Any=None, turns_dir: Any=None, conversation_id: str | None=None, turn_key: str | None=None, turn_state: dict[str, Any] | None=None, turn: dict[str, Any] | None=None, native: dict[str, Any] | None=None) -> Any:
 		from pathlib import Path
 		from Df.Harness.Aspect.StageAdapter import StageAdapter
 		from Df.Harness.lib.completion_core import dfh_turns_folder
 		tdir = Path(turns_dir) if None is not turns_dir else dfh_turns_folder(root) if None is not root else None
-		cid = conversation_id or (turn_state.get('conversation_id') if isinstance(turn_state, dict) else None)
-		tk = turn_key or (turn_state.get('key') if isinstance(turn_state, dict) else None)
-		pol_doc = turn_state.get('aspect_policy') if isinstance(turn_state, dict) and isinstance(turn_state.get('aspect_policy'), dict) else None
+		nat = native if isinstance(native, dict) else {}
+		trn = turn if isinstance(turn, dict) else {}
+		val = turn_state if isinstance(turn_state, dict) else {}
+		cid = conversation_id or nat.get('conversation_id') or trn.get('conversation_id') or val.get('conversation_id')
+		tk = turn_key or val.get('key') or trn.get('key')
+		pol_doc = val.get('aspect_policy') if isinstance(val.get('aspect_policy'), dict) else None
 		return StageAdapter.resolve_policy(turns_dir=tdir, conversation_id=cid, turn_key=tk, policy_doc=pol_doc)
 	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
+	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 	# @used-by :meth:`PlanDeliverableSpecification.composite_targets()`
 	# @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_01_composite_segments_split_chat_reply_and_plan_artifact_preserving_line_numbers()`
 	@classmethod
 	def split_composite_segments(cls, composite_text: str) -> list[dict[str, Any]]:
-		raw = composite_text or ''
+		raw = (composite_text or '').replace('\r\n', '\n')
 		spans = cls.__block_line_spans(raw)
 		if not spans:
 			r = [{'segment_id': None, 'start_line': 1, 'surface': 'chat_reply', 'text': raw}]

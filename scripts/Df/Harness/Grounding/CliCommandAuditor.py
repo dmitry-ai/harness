@@ -149,7 +149,8 @@ class CliCommandAuditor:
 		if not tbl_raw:
 			tbl_errs: list[str] = []
 		else:
-			from Df.Harness.Aspect.StageAdapter import StageAdapter
-			cid = (native or {}).get('conversation_id') or (turn or {}).get('conversation_id')
-			tbl_errs = [] if StageAdapter.allows_aspect_for_turn('doc4.markdown_table', 'chat_reply', root=root, conversation_id=cid, turn_key=(turn or {}).get('key'), turn_state=turn_state) else tbl_raw
+			# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
+			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+			pol = PlanDeliverableSpecification.resolve_answer_policy(root=root, turn=turn, native=native, turn_state=turn_state)
+			tbl_errs = PlanDeliverableSpecification.evaluate_answer_aspects(response, ('doc4.markdown_table',), policy=pol)
 		return [*tbl_errs, *df_errs, *cls(response, turn=turn, native=native).audit()]

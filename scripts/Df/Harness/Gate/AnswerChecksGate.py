@@ -42,7 +42,7 @@ class AnswerChecksGate:
 			'addon_observability': bool((ctx.get('addon_obs_chk') or {}).get('verified', True)), 'architecture': bool((ctx.get('arch_chk') or {}).get('verified', True)),
 			'causal_probability': not ctx['prob_errs'], 'code_lifecycle': bool(ctx['lifecycle_chk'].get('verified', True)),
 			'compaction': bool(ctx['comp_chk'].get('verified', True) and (not ctx['evicted_cited'])), 'delegation': bool(ctx['del_chk'].get('verified', True) and (not ctx['del_chk'].get('aa_partial_read_violations'))),
-			'doc4': not ctx['doc4_errs'], 'ephemeral_artifact_link': bool((ctx.get('ephemeral_artifact_link_chk') or {}).get('verified', True)), 'exec5': bool(ctx['exec5_chk'].get('verified', True)),
+			'doc4': not (ctx.get('doc4_errs') or []), 'ephemeral_artifact_link': bool((ctx.get('ephemeral_artifact_link_chk') or {}).get('verified', True)), 'exec5': bool(ctx['exec5_chk'].get('verified', True)),
 			# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 			'heading_numbering': bool((ctx.get('heading_numbering_chk') or {}).get('verified', True)),
 			'hook_crash': bool((ctx.get('hook_crash_chk') or {}).get('verified', True)), 'http_fetch': bool(ctx['http_chk'].get('verified', True)),
@@ -72,6 +72,20 @@ class AnswerChecksGate:
 		if 'primary' == ctx['role'] and (not del_chk.get('verified', True)):
 			msgs.append(f"REVIEW-1 / KB-3 violation in active turn: bulk primary-agent research (tool_steps={del_chk.get('tool_step_count', 0)}, max_streak={del_chk.get('max_unpersisted_step_streak', 0)} > {del_chk.get('max_unpersisted_steps', 40)}) executed without A.F/A.A subagent delegation or incremental \ua616/KB persistence")
 		return msgs
+	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
+	# @used-by :meth:`AnswerChecksGate.run()`
+	@staticmethod
+	def __doc4_messages(ctx: dict) -> list[str]:
+		errs = ctx.get('doc4_errs')
+		if None is errs and None is not ctx.get('response'):
+			from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+			pol = ctx.get('aspect_policy')
+			if None is pol:
+				pol = PlanDeliverableSpecification.resolve_answer_policy(root=ctx.get('root'), turns_dir=ctx.get('turns_dir'), conversation_id=ctx.get('conversation_id'), turn_key=ctx.get('turn_key'), turn=ctx.get('turn'), native=ctx.get('native'), turn_state=ctx.get('value'))
+			errs = PlanDeliverableSpecification.evaluate_answer_aspects(str(ctx.get('response') or ''), AspectCatalog.ANSWER_DOC4_ASPECT_IDS, policy=pol)
+			ctx['doc4_errs'] = errs
+		return list(errs or ())
 	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
 	# @used-by :meth:`AnswerChecksGate.run()`
 	@staticmethod
@@ -221,7 +235,8 @@ class AnswerChecksGate:
 			ctx['verification_observability_chk'] = chk
 		return [] if (chk or {}).get('verified', True) else [str(chk.get('detail') or 'EXEC-2 / VERIFY-4 verification_observability_check: unresolved shadow-replay failure in active turn')]
 	ANSWER_GATES = (
-		('doc4', 'response.doc4', lambda c: list(c['doc4_errs'])),
+		# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
+		('doc4', 'response.doc4', __doc4_messages),
 		# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 		('heading_numbering', 'response.heading_numbering', __heading_numbering_messages),
 		('links', 'response.links', lambda c: list(c['link_errs'])),
@@ -254,6 +269,7 @@ class AnswerChecksGate:
 	# @used-by :func:`agent_tools.gates.answer_checks.run_answer_gates()`
 	# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_03_scoped_hygiene_partition_blocks_non_deferrable_main_and_landed_violations_with_check_prepare_parity()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
+	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_03_blocked_report_doc4_parity_and_lazy_answer_checks_gate()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
 	# @used-by :meth:`test_heading_numbering_gates.HeadingNumberingGatesTests.test_02_answer_gate_stop_gate_and_policy_wiring()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
@@ -266,6 +282,7 @@ class AnswerChecksGate:
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__architecture_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__compaction_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__delegation_messages()`
+	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__doc4_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__ephemeral_artifact_link_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__evicted_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__exec5_messages()`

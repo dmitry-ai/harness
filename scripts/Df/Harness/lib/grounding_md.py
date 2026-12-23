@@ -195,11 +195,9 @@ def dfh_extract_top_sections(text: str) -> dict[int, tuple[str, str]]:
 		elif None is not cur:
 			sections[cur][1].append(raw)
 	return {k: (title, '\n'.join(lines)) for k, (title, lines) in sections.items()}
-# @used-by :func:`Df.Harness.lib.completion_commands._allows_markdown_tables()`
 # @used-by :func:`agent_tools.statements.find_markdown_table_lines()`
 # @used-by :func:`dfh_markdown_table_issues()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Doc4MarkdownTableCheck.Doc4MarkdownTableCheck.evaluate()`
-# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.__check_embedded_slop()`
 # @used-by :meth:`Df.Harness.Issue.Linter.Linter.__check_body_blocks()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 def dfh_find_markdown_table_lines(text: str) -> list[int]:

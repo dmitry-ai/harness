@@ -126,22 +126,13 @@ def _child_check_value(root_p: Path, native: dict[str, Any], turn_key: str, turn
 	folder_fn, read_fn = (ops.get('folder') or dfh_turns_folder, ops.get('read') or dfh_read_meta)
 	comp_fn = ops.get('compaction_status') or (lambda r, k, t: dfh_compaction_status(r, k, t, folder_fn=folder_fn, read_fn=read_fn, is_deliv_fn=dfh_is_client_deliverable_path))
 	return {'key': turn_key, 'platform': native['platform'], 'conversation_id': native['conversation_id'], 'exec5_check': dfh_exec5_status(turn_obj, root_p, turn_key, ops=ops), 'http_fetch_check': dfh_http_fetch_status(turn_obj, root_p, turn_key, ops=ops), 'compaction_check': comp_fn(root_p, turn_key, turn_obj), 'delegation_check': dfh_delegation_status(root_p, turn_obj)}
-# 2026-12-23 "Use O(U) indexed TraceEventCache and lazy table-permission checks across DOC-4 consumers": https://github.com/dmitry-ai/harness/issues/839
-# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
-# @used-by :func:`_collect_check_payload()`
-def _allows_markdown_tables(text: str, requests_list: list, root_p: Path, turn_obj: dict[str, Any], native: dict | None, value_obj: dict[str, Any]) -> bool:
-	from Df.Harness.lib.grounding_md import dfh_find_markdown_table_lines
-	r = False
-	if dfh_find_markdown_table_lines(text):
-		from Df.Harness.Aspect.StageAdapter import StageAdapter
-		cid = (native or {}).get('conversation_id') or (turn_obj or {}).get('conversation_id')
-		r = StageAdapter.allows_aspect_for_turn('doc4.markdown_table', 'chat_reply', root=root_p, conversation_id=cid, turn_key=value_obj.get('key'), turn_state=value_obj)
-	return r
 # 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 # @used-by :func:`dfh_check_answer()`
 def _collect_check_payload(root_p: Path, pp: Any, role: str, turn_key: str | None, native: dict | None, turn_obj: dict[str, Any], value_obj: dict[str, Any], response: str, response_path: Any, journal_directory: Any, blocked_report: bool, ops: dict[str, Any]) -> dict[str, Any]:
+	from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 	from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
 	from Df.Harness.Grounding.ProblemReportEvaluator import ProblemReportEvaluator
 	from agent_tools.causal_checks import unsupported_probability_claims
@@ -160,11 +151,9 @@ def _collect_check_payload(root_p: Path, pp: Any, role: str, turn_key: str | Non
 	prob_rep_chk = ProblemReportEvaluator(root_p, turn_obj, value_obj, response, requests=requests_list, native=native, blocked_report=bool(blocked_report)).evaluate()
 	cid = native.get('conversation_id') if isinstance(native, dict) else value_obj.get('conversation_id')
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
-	# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
-	# 2026-12-22 "Preserve SCOPE-1 Markdown table permission across multi-turn follow-ups in the same conversation": https://github.com/dmitry-ai/harness/issues/832
-	# 2026-12-23 "Use O(U) indexed TraceEventCache and lazy table-permission checks across DOC-4 consumers": https://github.com/dmitry-ai/harness/issues/839
-	allow_tables = _allows_markdown_tables(response, requests_list, root_p, turn_obj, native, value_obj)
-	return {'root': root_p, 'native': native, 'turn': turn_obj, 'value': value_obj, 'response': response, 'role': role, 'blocked_report': bool(blocked_report), 'doc4_errs': PlanDeliverableSpecification.markdown_slop_issues(response, allow_markdown_tables=allow_tables), 'heading_numbering_chk': _eval_heading_numbering(response), 'link_errs': dfh_response_link_issues(root_p, response, response_path=response_path, scratch_dir=pp.scratch_dir), 'prob_errs': [f'DOC-2: Unsupported causal probability basis: {item}' for item in unsupported_probability_claims(response)], 'source_errs': response_source_and_kb_issues(root_p, response, requests_list, touched_files=turn_obj.get('touched_files'), turn=turn_obj, native=native, turn_state=value_obj, skip_df_analysis=True), 'problem_report_chk': prob_rep_chk, 'lang_errs': lang_fn(requests_list, response), 'exec5_chk': value_obj['exec5_check'], 'hook_crash_chk': dfh_hook_crash_status(root_p, native, turn_obj, value_obj, response), 'http_chk': value_obj['http_fetch_check'], 'comp_chk': comp_chk, 'evicted_cited': dfh_find_evicted_cited_files(root_p, pp, turn_key, comp_chk, response) if has_trace else [], 'del_chk': del_chk, 'issue_first_chk': dfh_call_turn_status(if_fn, root_p, turn_obj, conversation_id=cid, turn_key=turn_key) if has_trace else {'verified': True, 'repos': {}, 'violations': []}, 'lifecycle_chk': lc_fn(root_p, turn_obj, value_obj if 'primary' == role else None, response=response), 'tdd_chk': dfh_call_turn_status(tdd_fn, root_p, turn_obj, conversation_id=cid, turn_key=turn_key) if has_trace else {'verified': True, 'scopes': {}, 'violations': []}, 'wf_errs': wf_errs}
+	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
+	pol = _resolve_answer_policy(root_p, turn_obj, native, value_obj)
+	return {'aspect_policy': pol, 'root': root_p, 'native': native, 'turn': turn_obj, 'value': value_obj, 'response': response, 'role': role, 'blocked_report': bool(blocked_report), 'doc4_errs': PlanDeliverableSpecification.evaluate_answer_aspects(response, AspectCatalog.ANSWER_DOC4_ASPECT_IDS, policy=pol), 'heading_numbering_chk': _eval_heading_numbering(response), 'link_errs': dfh_response_link_issues(root_p, response, response_path=response_path, scratch_dir=pp.scratch_dir, policy=pol), 'prob_errs': [f'DOC-2: Unsupported causal probability basis: {item}' for item in unsupported_probability_claims(response)], 'source_errs': response_source_and_kb_issues(root_p, response, requests_list, touched_files=turn_obj.get('touched_files'), turn=turn_obj, native=native, turn_state=value_obj, skip_df_analysis=True), 'problem_report_chk': prob_rep_chk, 'lang_errs': lang_fn(requests_list, response), 'exec5_chk': value_obj['exec5_check'], 'hook_crash_chk': dfh_hook_crash_status(root_p, native, turn_obj, value_obj, response), 'http_chk': value_obj['http_fetch_check'], 'comp_chk': comp_chk, 'evicted_cited': dfh_find_evicted_cited_files(root_p, pp, turn_key, comp_chk, response) if has_trace else [], 'del_chk': del_chk, 'issue_first_chk': dfh_call_turn_status(if_fn, root_p, turn_obj, conversation_id=cid, turn_key=turn_key) if has_trace else {'verified': True, 'repos': {}, 'violations': []}, 'lifecycle_chk': lc_fn(root_p, turn_obj, value_obj if 'primary' == role else None, response=response), 'tdd_chk': dfh_call_turn_status(tdd_fn, root_p, turn_obj, conversation_id=cid, turn_key=turn_key) if has_trace else {'verified': True, 'scopes': {}, 'violations': []}, 'wf_errs': wf_errs}
 # @used-by :func:`dfh_execute_completion()`
 def _dispatch_completion_table(args: Any, ops: dict[str, Any]) -> dict[str, Any]:
 	begin_fn = ops.get('begin') or (lambda r, c=None, **kw: dfh_begin(r, c, ops=ops, **kw))
@@ -224,6 +213,11 @@ def _persist_begin_state(root: Path, path: Path, native: dict[str, Any], turn: d
 	from Df.Harness.Policy.PolicyCompilerService import PolicyCompilerService
 	persist_fn = ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=ops))
 	return PolicyCompilerService.finalize_begin_locked(root, path, native, turn, value, launcher_handoff=launcher_handoff, folder_fn=folder_fn, persist_fn=persist_fn, ops=ops)
+# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
+# @used-by :func:`_collect_check_payload()`
+def _resolve_answer_policy(root_p: Path, turn_obj: dict[str, Any], native: dict | None, value_obj: dict[str, Any]) -> Any:
+	from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+	return PlanDeliverableSpecification.resolve_answer_policy(root=root_p, turn=turn_obj, native=native, turn_state=value_obj)
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`_execute_prepare_or_check()`
 # @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_01_cli_completion_ops_turn_begin_prepare_and_title_sync()`
@@ -281,8 +275,10 @@ def _validate_prepare_response(response: Any) -> None:
 # @used-by :func:`_dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.begin()`
 # @used-by :func:`dfh_prepare_once()`
+# @used-by :func:`test_composite_answer_consumer_parity._setup_policy_turn()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_turn_begin()`
+# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_03_blocked_report_doc4_parity_and_lazy_answer_checks_gate()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
 # @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_04_begin_live_pre_invocation_pointer_and_o1_gate_engine_short_circuit()`
 # @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_03_turn_begin_captures_quota_start_once_with_fail_open_and_preserves_on_repeat()`
@@ -310,6 +306,9 @@ def dfh_begin(root: Any, conversation: Any=None, *, platform: Any=None, backend:
 # @used-by :func:`_execute_prepare_or_check()`
 # @used-by :func:`agent_tools.completion.check_answer()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_answer_check()`
+# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_01_answer_check_prepare_and_grounding_parity_on_doc4_surface_grants()`
+# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_02_link6_waiver_honored_uniformly_across_links_and_source_grounding()`
+# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_03_blocked_report_doc4_parity_and_lazy_answer_checks_gate()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
 # @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_06_env_session_check_answer_readonly_turn_and_journal_sync()`
 # @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_03_answer_check_assembles_composite_and_catches_arch1_doc4_file6_with_artifact_diagnostics()`

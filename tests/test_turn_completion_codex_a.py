@@ -203,9 +203,10 @@ class TurnCompletionCodexATests(CompletionCaseBase):
 		path.write_text(json.dumps(state), encoding='utf-8')
 		self.begin()
 		self.assertEqual(json.loads(path.read_text(encoding='utf-8'))['instruction_snapshot']['capture_stage'], 'existing-state-upgrade')
+	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 	# @used-by :mod:`unittest`
 	def test_prepare_readback_is_exact_but_delivery_requires_native_completion(self):
-		text = 'Answer with Unicode ꘖ.\r\n  Spaces preserved.  '
+		text = 'Answer with Unicode ꘖ.\r\n\r\n  Spaces preserved.  '
 		result = self.prepare(text)
 		self.assertTrue(result['ready'])
 		self.assertFalse(result['delivery_verified'])

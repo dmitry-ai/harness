@@ -37,8 +37,10 @@ class ResponseAuditor:
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_response_auditor_aliases_www_subpages_and_blocks_authored_www()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_uncaptured_client_intake_www_url_has_no_deadlock()`
 	def __init__(self, root: Path, response: str, requests: list[dict], *, touched_files=None, turn=None, native=None, turn_state=None, skip_df_analysis: bool=False) -> None:
+		from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
 		self.root, self.response, self.requests, self.touched_files, self.turn, self.native, self.turn_state, self.skip_df_analysis = (Path(root).resolve(), response, requests, touched_files, turn, native, turn_state, bool(skip_df_analysis))
-		self.errors = list(LinkAuditor.chat_reply_link_issues(response, root=self.root))
+		# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
+		self.errors = list(LinkAuditor.chat_reply_link_issues(response, root=self.root, policy=PlanDeliverableSpecification.resolve_answer_policy(root=self.root, turn=turn, native=native, turn_state=turn_state)))
 		self.local_repo_urls: set[str] = set()
 		self.authored_links: list[tuple[str, str]] = []
 		self.authored_urls: list[str] = []
