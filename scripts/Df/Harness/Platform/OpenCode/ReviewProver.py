@@ -272,8 +272,8 @@ class ReviewProver:
 			raise ValueError('Observed OpenCode reviewer model/effort differs from the native parent spawn selection')
 		round_msgs, trace_msgs, trace_parts = RoundProofSliceSpecification.slice_opencode_trace(c_msgs, c_parts, round_start_step=self.__round_start_step, final_step=final_seq)
 		rev_inputs = self.__collect_review_inputs(round_msgs, c_parts, db_path)
-		# 2026-12-23 "Implement POLICY provenance verification and circuit breaker": https://github.com/dmitry-ai/harness/issues/849
-		if StrategistTracePolicy.allows_target_repo_roots(self.__role) or StrategistTracePolicy.is_policy(self.__role):
+		# 2026-12-23 "Remove POLICY subagent role from pre-tool gates and provenance provers": https://github.com/dmitry-ai/harness/issues/856
+		if StrategistTracePolicy.allows_target_repo_roots(self.__role):
 			matched.extend((str(it['package']) for it in rev_inputs if it.get('package')))
 		rows = self.__build_normalized_rows(round_msgs, c_parts)
 		raw = self.canonical_trace_bytes(c_sess, trace_msgs, trace_parts)

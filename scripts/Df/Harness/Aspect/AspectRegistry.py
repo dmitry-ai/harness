@@ -21,7 +21,6 @@ class AspectRegistry:
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_04_gate_engine_applies_ratchet_and_mutators()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_01_failfast_mutator_normalizes_and_denies_via_gate_engine()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_02_observers_fire_under_full_policy_bypass_and_skip_allow_receipts_on_deny()`
-	# @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests._build_registry()`
 	def __init__(self) -> None:
 		self.__specs: dict[str, AspectSpec] = {}
 		self.__checks: dict[str, AtomicCheck] = {}
@@ -60,7 +59,6 @@ class AspectRegistry:
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_03_gate_engine_short_circuits_granted_aspect_with_zero_imports_and_runs_observers()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_04_gate_engine_applies_ratchet_and_mutators()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_02_observers_fire_under_full_policy_bypass_and_skip_allow_receipts_on_deny()`
-	# @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests._build_registry()`
 	def register(self, spec: AspectSpec) -> None:
 		if spec.id in self.__specs:
 			raise ValueError(f'Duplicate AspectSpec id: {spec.id}')
@@ -88,7 +86,6 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__compile_unlocked()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyPromptBuilder.PolicyPromptBuilder.__catalog_entries()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyReportValidator.PolicyReportValidator.validate_report()`
-	# @used-by :meth:`Df.Harness.Policy.SubagentPolicyVerifierAdapter.SubagentPolicyVerifierAdapter.validate_report()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
 	def waivable_specs(self) -> tuple[AspectSpec, ...]:
 		return tuple(sorted((s for s in self.all_specs() if s.waivable and Polarity.HARD_INVARIANT != s.polarity), key=lambda s: s.id))

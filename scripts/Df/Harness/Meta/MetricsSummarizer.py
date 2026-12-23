@@ -216,7 +216,6 @@ class MetricsSummarizer:
 	# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 	# 2026-12-22 "Implement round-sliced review proofs and expected_package_sha256 binding": https://github.com/dmitry-ai/harness/issues/817
 	# @used-by :func:`agent_tools.metrics.native_review_proof()`
-	# @used-by :meth:`Df.Harness.Policy.SubagentPolicyVerifierAdapter.SubagentPolicyVerifierAdapter.__obtain_native_proof()`
 	# @used-by :meth:`test_arch_m92_wt3_round_proof_slice.ArchM92Wt3RoundProofSliceTests.test_03_metrics_summarizer_forwards_slice_kwargs_under_upwork_platform_env()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
 	# @used-by :meth:`test_metrics_storage_root_forwarding.MetricsStorageRootForwardingTests.test_02_platform_adapter_facades_forward_storage_root_and_omit_blank()`

@@ -116,8 +116,8 @@ class ExecutorMetadataReader:
 	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_04_proof_verifiers_and_executor_metadata_readers_support_strategist_role()`
 	def run(self) -> dict[str, Any]:
 		# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
-		# 2026-12-23 "Implement POLICY provenance verification and circuit breaker": https://github.com/dmitry-ai/harness/issues/849
-		if self.__role not in ('primary', 'AA', 'AF', 'ARCH', 'POLICY', 'STRATEGIST'):
+		# 2026-12-23 "Remove POLICY subagent role from pre-tool gates and provenance provers": https://github.com/dmitry-ai/harness/issues/856
+		if self.__role not in ('primary', 'AA', 'AF', 'ARCH', 'STRATEGIST'):
 			raise ValueError('Unknown executor role')
 		paths = dfh_oc_paths(self.__backend, instance=self.__instance, conversation_id=self.__conversation_id, settings_fn=self.__ops.get('settings'))
 		db_path = Path(paths['db_path']).resolve()
