@@ -417,6 +417,8 @@ class ActiveTurnPointer:
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_08_turn_budget_counter_lazy_trace_event_cache_and_reconciler_cleanup()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_10_r2_fail_closed_backend_missing_step_and_delivered_fast_exit_no_resurrect()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_13_r3_dual_repo_nested_agents_opt_out_never_unwraps_to_parent()`
+	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_03_multi_turn_grant_inherit_and_revoke_lifecycle()`
+	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_04_live_loopback_http_opencode_daemon_compiles_policy_into_markdown_slop_gate()`
 	# @used-by :meth:`test_cross_project_worktree_arch_index.CrossProjectWorktreeArchIndexTests.test_02_codex_and_opencode_bound_workspace_resolution_and_handoff()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests._seed_turn()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_07_active_policy_projection_ignores_foreign_turns_dir_in_shadow_clone()`

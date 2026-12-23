@@ -647,6 +647,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_aspect_core_registry`
 	# @used-by :mod:`test_aspect_gate_engine`
 	# @used-by :mod:`test_aspect_observers_and_mutators`
+	# @used-by :mod:`test_aspect_policy_end_to_end`
 	# @used-by :mod:`test_atomic_prepare_and_narrowed_reconcile_m7`
 	# @used-by :mod:`test_authenticated_batch_capture`
 	# @used-by :mod:`test_background_wait_and_tdd_inheritance`
@@ -884,7 +885,6 @@ class ProjectPaths:
 	# @used-by :mod:`test_platform_review_storage_root`
 	# @used-by :mod:`test_policy_compiler_lifecycle`
 	# @used-by :mod:`test_policy_provenance_and_circuit_breaker`
-	# @used-by :mod:`test_policy_verifier_role_and_envelope`
 	# @used-by :mod:`test_polyglot_land`
 	# @used-by :mod:`test_pretool_trace_o1_journal`
 	# @used-by :mod:`test_primary_inspection_counter`

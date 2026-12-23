@@ -35,6 +35,7 @@ class AspectCatalog:
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
+	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_02_real_prompts_grants_restrictions_and_non_directive_cases()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_01_aspect_catalog_registers_wave1_specs_with_zero_check_imports()`
 	@classmethod
 	def default_registry(cls) -> AspectRegistry:

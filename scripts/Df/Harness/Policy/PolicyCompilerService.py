@@ -238,6 +238,9 @@ class PolicyCompilerService:
 		return ActivePolicyProjection.project_digest(doc)
 	# @used-by :meth:`PolicyCompilerService.compile_in_begin()`
 	# @used-by :meth:`PolicyCompilerService.maybe_retry_pending()`
+	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_02_real_prompts_grants_restrictions_and_non_directive_cases()`
+	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_03_multi_turn_grant_inherit_and_revoke_lifecycle()`
+	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_04_live_loopback_http_opencode_daemon_compiles_policy_into_markdown_slop_gate()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_01_compile_turn_policy_circuit_breaker_cache_hit_and_clarification_recompute()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_02_daemon_timeout_fail_closed_pending_retry_and_single_pretool_retry_cap()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_03_multi_turn_conversation_inheritance_chronological_grant_revoke_and_presets()`

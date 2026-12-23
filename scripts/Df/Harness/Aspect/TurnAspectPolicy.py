@@ -57,6 +57,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_01_turn_aspect_policy_polarities_and_from_dict()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_03_gate_engine_short_circuits_granted_aspect_with_zero_imports_and_runs_observers()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_02_observers_fire_under_full_policy_bypass_and_skip_allow_receipts_on_deny()`
+	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_02_real_prompts_grants_restrictions_and_non_directive_cases()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_06_r1_fixes_exhausted_circuit_key_pending_retry_roundtrip_locked_sig_and_turn_carry()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_02_doc4_atomic_checks_evaluate_ratchet_and_respect_surface_waivers()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_03_link6_and_verify1_atomic_checks_honor_surface_and_scratch_exclusions()`
@@ -86,6 +87,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_checks()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_01_turn_aspect_policy_polarities_and_from_dict()`
+	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_02_real_prompts_grants_restrictions_and_non_directive_cases()`
 	def is_active(self, spec: AspectSpec, target: TargetDescriptor) -> bool:
 		if Polarity.HARD_INVARIANT == spec.polarity:
 			r = True

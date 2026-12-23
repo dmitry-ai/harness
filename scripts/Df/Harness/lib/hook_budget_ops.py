@@ -310,14 +310,13 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 # @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_05_aspect_core_is_stdlib_only_and_preserves_hook_startup_budgets()`
 # @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_05_stage_context_and_providers_preserve_hook_startup_budgets()`
 # @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_04_observers_and_adapters_preserve_hook_startup_budgets()`
+# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_01_policy_verifier_manifests_role_and_pretool_filters_are_retired()`
 # @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_05_daemon_policy_adapters_preserve_hot_hook_startup_budgets()`
 # @used-by :meth:`test_hook_startup_budgets.HookStartupBudgetsTests.test_01_static_ast_policies_separate_dimension_from_dynamic_importtime()`
 # @used-by :meth:`test_hook_startup_budgets.HookStartupBudgetsTests.test_02_pre_invocation_forbids_eager_policy_imports_and_enforces_tight_static_ceiling()`
 # @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_04_registry_non_waivable_policy_and_hot_hook_startup_budget()`
 # @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_05_hot_hook_startup_and_transitive_budgets_clean()`
 # @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests.test_03_policy_circuit_breaker_blocks_unchanged_retries_and_opens_on_change()`
-# @used-by :meth:`test_policy_verifier_role_and_envelope.PolicyVerifierRoleAndEnvelopeTests.test_04_review_prompt_and_isolation_gates_enforce_policy_verifier_across_surfaces_and_budget()`
-# @used-by :meth:`test_policy_verifier_role_and_envelope.PolicyVerifierRoleAndEnvelopeTests.test_05_plugin_isolation_null_coercion_and_concurrency_defaults()`
 # @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_use_aspect_policy()`
 # @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_04_hot_hook_transitive_budgets_remain_clean()`
 # @used-by :meth:`test_tdd_count_repo_test_files_cache.TddCountRepoTestFilesCacheTests.test_04_hot_hook_transitive_budgets_remain_clean()`

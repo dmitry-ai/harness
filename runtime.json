@@ -111,10 +111,6 @@
 					"selection": "parent",
 					"agent": "self"
 				},
-				"POLICY": {
-					"selection": "parent",
-					"agent": "policy-verifier"
-				},
 				"STRATEGIST": {
 					"selection": "parent",
 					"agent": "arch-strategist"
@@ -179,10 +175,6 @@
 				"BUILDER": {
 					"selection": "parent",
 					"agent": "code-worker"
-				},
-				"POLICY": {
-					"selection": "parent",
-					"agent": "policy-verifier"
 				},
 				"STRATEGIST": {
 					"selection": "parent",
@@ -263,10 +255,6 @@
 					"selection": "parent",
 					"agent": "code-worker"
 				},
-				"POLICY": {
-					"selection": "parent",
-					"agent": "policy-verifier"
-				},
 				"STRATEGIST": {
 					"selection": "parent",
 					"agent": "arch-strategist"
@@ -343,7 +331,6 @@
 			"arch-auditor",
 			"arch-strategist",
 			"browser",
-			"policy-verifier",
 			"research",
 			"upwork-aa",
 			"upwork-af"

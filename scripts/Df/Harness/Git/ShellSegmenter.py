@@ -174,7 +174,6 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnArtifactAdapter.TurnArtifactAdapter.__brain_rel_path()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__parse_model_spec()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnArtifactAdapter.TurnArtifactAdapter.__plan_artifact_id()`
-	# @used-by :meth:`Df.Harness.Policy.PolicyPromptEnvelopeSpecification.PolicyPromptEnvelopeSpecification.__validate_envelope_args()`
 	# @used-by :meth:`Df.Harness.Project.DriftAuditor.DriftAuditor.audit()`
 	# @used-by :meth:`Df.Harness.Project.LabelStateUpdater.LabelStateUpdater.update()`
 	# @used-by :meth:`Df.Harness.Project.LabelValidator.LabelValidator.is_valid_domain()`

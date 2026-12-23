@@ -6,8 +6,8 @@ import json
 NAME = 'REVIEWER-ISOLATION-GATE'
 PRIORITY = 15
 TOOLS = frozenset({'edit_file', 'read_file', 'run_command', 'write_file'})
-# 2026-12-23 "Register cross-platform POLICY role and PolicyPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/848
-_CANDIDATE_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'child', 'policy', 'policy-verifier', 'strategist'})
+# 2026-12-23 "Retire policy-verifier role manifests and pre-tool filters": https://github.com/dmitry-ai/harness/issues/857
+_CANDIDATE_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'child', 'strategist'})
 # @used-by :func:`_is_candidate_child_context()`
 def _ctx_is_candidate(data: object) -> bool:
 	r = False
@@ -37,7 +37,6 @@ def _is_candidate_child_context(payload: dict) -> bool:
 	return r
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__load_builtin_entry()`
 # @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_04_pointerless_dual_repo_transcript_and_db_fallback()`
-# @used-by :meth:`test_policy_verifier_role_and_envelope.PolicyVerifierRoleAndEnvelopeTests.test_05_plugin_isolation_null_coercion_and_concurrency_defaults()`
 def check(name: str, args: dict, payload: dict | None=None) -> str | None:
 	if not isinstance(payload, dict) or (not _is_candidate_child_context(payload)):
 		r: str | None = None
