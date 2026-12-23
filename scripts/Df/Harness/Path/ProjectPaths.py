@@ -928,6 +928,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_runtime_snapshot`
 	# @used-by :mod:`test_scatter_banner_gate`
 	# @used-by :mod:`test_schema_help_and_analysis_merge_m10`
+	# @used-by :mod:`test_scope1_markdown_table_permission`
 	# @used-by :mod:`test_scratch_slop_and_grounding_loc_m7`
 	# @used-by :mod:`test_secondary_profile_read`
 	# @used-by :mod:`test_service_finalization_exempt_and_sync_all_open`

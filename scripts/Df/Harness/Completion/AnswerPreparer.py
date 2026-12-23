@@ -298,6 +298,7 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.run()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.check_runner()`
 	# @used-by :meth:`Df.Harness.Gate.EphemeralArtifactLinkSpecification.EphemeralArtifactLinkSpecification.check_runner()`
+	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.__check_embedded_slop()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.check_runner()`
 	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.check_runner()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.check_runner()`

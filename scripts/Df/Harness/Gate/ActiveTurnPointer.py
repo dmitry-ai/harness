@@ -288,6 +288,7 @@ class ActiveTurnPointer:
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__finalize_delivered_sidecars()`
 	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.on_turn_abandoned()`
 	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_02_pointer_write_read_atomic_and_turn_key_checked_cleanup_with_launcher()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_06_r1_fixes_scratch_ownership_stale_pointer_historical_isolation_and_custom_overlay()`
 	@classmethod
 	def clear_if_turn_key(cls, turns_dir: Path | str, conversation_id: str, turn_key: str) -> bool:
 		tk = str(turn_key or '').strip()
@@ -316,6 +317,9 @@ class ActiveTurnPointer:
 	# @used-by :meth:`ActiveTurnPointer.__resolve_fast()`
 	# @used-by :meth:`ActiveTurnPointer.__unlink_if_match()`
 	# @used-by :meth:`ActiveTurnPointer.write()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__follow_pointer_handoff()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__resolve_pointer_turn()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__scratch_target_allowed()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__read_existing_pointer()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.sync_handoff_pointer()`
 	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.__sync_single()`
@@ -351,7 +355,6 @@ class ActiveTurnPointer:
 			data = json.loads(p.read_text(encoding='utf-8')) if (p := cls.pointer_path(turns_dir, norm_cid)).is_file() and (not HookWorkspaceLocator.is_link(p)) else None
 		return data if isinstance(data, dict) and norm_cid == str(data.get('conversation_id') or '').strip().lower() else None
 	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
-	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__resolve_policy_inputs()`
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__find_parent_open_binding()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__resolve_telemetry_binding()`
@@ -418,7 +421,10 @@ class ActiveTurnPointer:
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests._seed_turn()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_07_active_policy_projection_ignores_foreign_turns_dir_in_shadow_clone()`
 	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_04_stall_circuit_gate_uses_active_turn_pointer_with_zero_heavy_or_budget_imports()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_03_markdown_slop_gate_uses_compiled_aspect_policy_and_enforces_rule_file_hard_ban()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_06_r1_fixes_scratch_ownership_stale_pointer_historical_isolation_and_custom_overlay()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_03_liveness_probe_abandoned_transition_cleans_sidecars_and_keeps_pointer_invariant()`
+	# @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_02_rules_server_gate_tabled_md_reads_o1_policy_with_zero_transcript_opens()`
 	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_03_turn_policy_repository_and_active_pointer_projection_roundtrip()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_04_stage_adapter_rule_file_surface_allows_aspect_and_compiler_default_catalog()`
 	@classmethod

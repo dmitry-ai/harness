@@ -26,6 +26,7 @@ class DotPyFinder(MetaPathFinder):
 		return r
 	# @used-by :meth:`Harness.Tdd.DiffCoverage.DiffCoverage.__pytest_argv()`
 	# @used-by :meth:`Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.xdist_available()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_01_legacy_regex_table_permission_module_is_retired()`
 	# @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_doctor_and_turn_begin_exclude_addons_health()`
 	def find_spec(self, fullname: str, path=None, target=None) -> ModuleSpec | None:
 		hit = self.__resolve_target(fullname)

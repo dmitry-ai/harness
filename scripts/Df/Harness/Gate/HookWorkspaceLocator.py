@@ -157,6 +157,7 @@ class HookWorkspaceLocator:
 			cid = m.group(1).lower() if None is not m else cid
 			r = (cid if _UUID_RE.fullmatch(cid) else '', cwd_p, cls.__path_from_raw(t_raw) if t_raw else None)
 		return r
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__turns_dir_for_root()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__follow_fast_handoff()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fast()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__scan_parent_open_turn()`
@@ -174,6 +175,7 @@ class HookWorkspaceLocator:
 		else:
 			r = (cur, def_dir) if def_dir.is_dir() and (not any((cls.is_link(s) for s in (cur / '\ua616', cur / '\ua616/data', def_dir)))) else None
 		return r
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__read_turn_state_json()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__collect_candidate_paths()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__is_matching_launcher_turn()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__read_budget_snapshot()`
@@ -210,6 +212,7 @@ class HookWorkspaceLocator:
 						u_row = conn.execute("SELECT MAX(seq) FROM session_message WHERE session_id=? AND type='user'", (real_id,)).fetchone()
 						r = ('primary', real_id, int(u_row[0]) if u_row and None is not u_row[0] else None)
 		return r
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__resolve_turns_and_cid()`
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__resolve_session_context()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_write_telemetry()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_payload_identity()`

@@ -148,7 +148,6 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__char_script()`
 	# @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__extract_body_prose()`
 	# @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__locale_to_target()`
-	# @used-by :meth:`Df.Harness.Grounding.MarkdownTablePermissionSpecification.MarkdownTablePermissionSpecification.__evaluate_text()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_external_refs()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__extract_inline_block_refs()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.is_descriptive_title_label()`

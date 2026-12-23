@@ -10,8 +10,8 @@ _ATX_HEADING_RE = re.compile(r'^\s*#{1,6}\s+\S')
 _LINE_NUM_RE = re.compile(r'\b[Ll]ine\s+(\d+)\b')
 _PLAN_REQ_RE = re.compile(r'^\s*/plan(?:\s|$)', re.IGNORECASE)
 class PlanDeliverableSpecification:
+	# @used-by :meth:`PlanDeliverableSpecification.__check_embedded_slop()`
 	# @used-by :meth:`PlanDeliverableSpecification.annotate_artifact_violations()`
-	# @used-by :meth:`PlanDeliverableSpecification.check_runner()`
 	@classmethod
 	def __block_line_spans(cls, composite_text: str) -> list[tuple[str, int, int, int]]:
 		spans: list[tuple[str, int, int, int]] = []
@@ -32,6 +32,23 @@ class PlanDeliverableSpecification:
 				spans.append((cur[0], cur[1], ln_no, cur[2]))
 				cur = None
 		return spans
+	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
+	# @used-by :meth:`PlanDeliverableSpecification.check_runner()`
+	@classmethod
+	def __check_embedded_slop(cls, runner: Any, embedded: list[dict[str, Any]]) -> None:
+		from Df.Harness.lib.grounding_md import dfh_find_markdown_table_lines
+		raw_chat = getattr(runner, 'raw_chat_response', '')
+		allow_tables = False
+		if dfh_find_markdown_table_lines(runner.response) or dfh_find_markdown_table_lines(raw_chat):
+			from Df.Harness.Aspect.StageAdapter import StageAdapter
+			nat, trn = (getattr(runner, 'native', None) or {}, getattr(runner, 'turn', None) or {})
+			cid = nat.get('conversation_id') or trn.get('conversation_id')
+			allow_tables = StageAdapter.allows_aspect_for_turn('doc4.markdown_table', 'chat_reply', root=getattr(runner, 'root', None), conversation_id=cid, turn_key=trn.get('key'), turn_state=getattr(runner, 'value', None))
+		spans = cls.__block_line_spans(runner.response)
+		raw_errs = set(cls.markdown_slop_issues(raw_chat, allow_markdown_tables=allow_tables))
+		art_errs = [e for e in cls.markdown_slop_issues(runner.response, allow_markdown_tables=allow_tables) for has_ln, loc in (cls.__locate_line_artifact(e, spans),) if None is not loc or ((not has_ln) and e not in raw_errs)]
+		if art_errs:
+			runner._fail_gate('doc4', '; '.join(cls.annotate_artifact_violations(runner.response, art_errs, embedded, raw_chat_violations=raw_errs)))
 	# @used-by :meth:`PlanDeliverableSpecification.evaluate()`
 	@staticmethod
 	def __has_structured_inline_plan(response_text: str) -> bool:
@@ -55,8 +72,8 @@ class PlanDeliverableSpecification:
 	@staticmethod
 	def __is_valid_begin_line(stripped: str) -> bool:
 		return stripped.startswith(ARTIFACT_BEGIN_PREFIX) and stripped.endswith(' -->') and None is not dfh_decode_begin_marker(stripped[len(ARTIFACT_BEGIN_PREFIX):-4])
+	# @used-by :meth:`PlanDeliverableSpecification.__check_embedded_slop()`
 	# @used-by :meth:`PlanDeliverableSpecification.annotate_artifact_violations()`
-	# @used-by :meth:`PlanDeliverableSpecification.check_runner()`
 	@staticmethod
 	def __locate_line_artifact(msg: str, spans: list[tuple[str, int, int, int]]) -> tuple[bool, str | None]:
 		m = _LINE_NUM_RE.search(msg)
@@ -69,8 +86,8 @@ class PlanDeliverableSpecification:
 					break
 		return (has_ln, located)
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.run()`
+	# @used-by :meth:`PlanDeliverableSpecification.__check_embedded_slop()`
 	# @used-by :meth:`PlanDeliverableSpecification.annotate_detail()`
-	# @used-by :meth:`PlanDeliverableSpecification.check_runner()`
 	@classmethod
 	def annotate_artifact_violations(cls, composite_text: str, violations: list[str], embedded_artifacts: list[dict[str, Any]] | None=None, *, raw_chat_violations: set[str] | None=None) -> list[str]:
 		spans = cls.__block_line_spans(composite_text) if embedded_artifacts else []
@@ -116,9 +133,9 @@ class PlanDeliverableSpecification:
 				r = (raw, [])
 		return r
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
-	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_remain_clean()`
-	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_conversation_permission_propagates_across_consumers_without_future_or_cross_chat_leak()`
-	# @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_03_all_five_completion_and_grounding_consumers_skip_transcript_on_table_free_text()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_use_aspect_policy()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_aspect_policy_propagates_across_all_six_consumers_without_cross_chat_leak()`
+	# @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_03_all_five_completion_and_grounding_consumers_skip_policy_lookup_on_table_free_text()`
 	@classmethod
 	def check_runner(cls, runner: Any) -> None:
 		if not getattr(runner, 'blocked_report', False):
@@ -128,20 +145,7 @@ class PlanDeliverableSpecification:
 			if not chk['verified']:
 				runner._fail_gate('plan_deliverable', '; '.join(chk['violations']))
 			if embedded:
-				# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
-				from Df.Harness.Grounding.MarkdownTablePermissionSpecification import MarkdownTablePermissionSpecification
-				# 2026-12-23 "Use O(U) indexed TraceEventCache and lazy table-permission checks across DOC-4 consumers": https://github.com/dmitry-ai/harness/issues/839
-				from Df.Harness.lib.grounding_md import dfh_find_markdown_table_lines
-				reqs = runner.turn.get('requests') if isinstance(getattr(runner, 'turn', None), dict) else ()
-				# 2026-12-22 "Preserve SCOPE-1 Markdown table permission across multi-turn follow-ups in the same conversation": https://github.com/dmitry-ai/harness/issues/832
-				raw_chat = getattr(runner, 'raw_chat_response', '')
-				has_tbl = bool(dfh_find_markdown_table_lines(runner.response) or dfh_find_markdown_table_lines(raw_chat))
-				allow_tables = has_tbl and MarkdownTablePermissionSpecification.conversation_allows_markdown_tables(reqs, root=getattr(runner, 'root', None), turn=getattr(runner, 'turn', None), native=getattr(runner, 'native', None), turn_state=getattr(runner, 'value', None))
-				spans = cls.__block_line_spans(runner.response)
-				raw_errs = set(cls.markdown_slop_issues(raw_chat, allow_markdown_tables=allow_tables))
-				art_errs = [e for e in cls.markdown_slop_issues(runner.response, allow_markdown_tables=allow_tables) for has_ln, loc in (cls.__locate_line_artifact(e, spans),) if None is not loc or ((not has_ln) and e not in raw_errs)]
-				if art_errs:
-					runner._fail_gate('doc4', '; '.join(cls.annotate_artifact_violations(runner.response, art_errs, embedded, raw_chat_violations=raw_errs)))
+				cls.__check_embedded_slop(runner, embedded)
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_check_answer()`
 	@classmethod
 	def collect_check_payload(cls, collector, response: str, turn_obj: dict[str, Any] | None) -> dict[str, Any]:
@@ -170,9 +174,9 @@ class PlanDeliverableSpecification:
 	# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
 	# @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
-	# @used-by :meth:`PlanDeliverableSpecification.check_runner()`
+	# @used-by :meth:`PlanDeliverableSpecification.__check_embedded_slop()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_11_diagnostic_attribution_chat_body_non_misattribution_multi_detail_and_ephemeral_bypasses()`
-	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_remain_clean()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_use_aspect_policy()`
 	@classmethod
 	def markdown_slop_issues(cls, content: str, *, allow_markdown_tables: bool=False) -> list[str]:
 		from Df.Harness.lib.hook_markdown_ops import dfh_markdown_slop_issues
