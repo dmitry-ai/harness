@@ -1,0 +1,69 @@
+# 2026-12-23 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+import hashlib
+import importlib
+import json
+from Df.Harness.Aspect.AspectSpec import AspectSpec
+from Df.Harness.Aspect.AtomicCheck import AtomicCheck
+from Df.Harness.Aspect.Polarity import Polarity
+from Df.Harness.Aspect.Stage import Stage
+from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
+# 2026-12-23 "Implement stdlib AspectCore metadata registry and violation ratchet": https://github.com/dmitry-ai/harness/issues/844
+class AspectRegistry:
+	# @used-by :meth:`AspectRegistry.load_check()`
+	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
+	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_02_registry_select_filters_stage_surface_and_tool_with_zero_imports()`
+	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_03_registry_lazy_load_version_hash_and_duplicate_rejection()`
+	def __init__(self) -> None:
+		self.__specs: dict[str, AspectSpec] = {}
+		self.__checks: dict[str, AtomicCheck] = {}
+		self.__version: str | None = None
+	# @used-by :meth:`AspectRegistry.registry_version()`
+	# @used-by :meth:`AspectRegistry.select()`
+	# @used-by :meth:`AspectRegistry.waivable_specs()`
+	def all_specs(self) -> tuple[AspectSpec, ...]:
+		return tuple(sorted(self.__specs.values(), key=lambda s: (s.priority, s.id)))
+	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_03_registry_lazy_load_version_hash_and_duplicate_rejection()`
+	def get(self, aspect_id: str) -> AspectSpec | None:
+		return self.__specs.get(aspect_id)
+	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_03_registry_lazy_load_version_hash_and_duplicate_rejection()`
+	# @uses :meth:`Df.Harness.Aspect.AtomicCheck.AtomicCheck.evaluate()`
+	def load_check(self, spec: AspectSpec) -> AtomicCheck:
+		cached = self.__checks.get(spec.id)
+		if None is not cached:
+			r = cached
+		else:
+			mod = importlib.import_module(spec.module_path)
+			cls = getattr(mod, spec.class_name)
+			inst = cls()
+			if not isinstance(inst, AtomicCheck):
+				raise TypeError(f'{spec.module_path}.{spec.class_name} does not implement AtomicCheck')
+			self.__checks[spec.id] = inst
+			r = inst
+		return r
+	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
+	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_02_registry_select_filters_stage_surface_and_tool_with_zero_imports()`
+	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_03_registry_lazy_load_version_hash_and_duplicate_rejection()`
+	def register(self, spec: AspectSpec) -> None:
+		if spec.id in self.__specs:
+			raise ValueError(f'Duplicate AspectSpec id: {spec.id}')
+		self.__specs[spec.id] = spec
+		self.__checks.pop(spec.id, None)
+		self.__version = None
+	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_03_registry_lazy_load_version_hash_and_duplicate_rejection()`
+	def registry_version(self) -> str:
+		if None is self.__version:
+			raw = json.dumps([s.to_metadata() for s in self.all_specs()], sort_keys=True, separators=(',', ':'))
+			self.__version = hashlib.sha256(raw.encode('utf-8')).hexdigest()
+		return self.__version
+	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_02_registry_select_filters_stage_surface_and_tool_with_zero_imports()`
+	# @uses :meth:`Df.Harness.Aspect.AspectSpec.AspectSpec.matches()`
+	def select(self, stage: Stage, target: TargetDescriptor) -> tuple[AspectSpec, ...]:
+		return tuple((s for s in self.all_specs() if s.matches(stage, target)))
+	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
+	def waivable_ids(self) -> frozenset[str]:
+		return frozenset((s.id for s in self.waivable_specs()))
+	# @used-by :meth:`AspectRegistry.waivable_ids()`
+	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
+	def waivable_specs(self) -> tuple[AspectSpec, ...]:
+		return tuple(sorted((s for s in self.all_specs() if s.waivable and Polarity.HARD_INVARIANT != s.polarity), key=lambda s: s.id))
