@@ -61,7 +61,7 @@ def dfh_check_markdown_content(content, path=None, *, baseline: str | None=None,
 				r = dfh_check_doc_grounding_and_links(proj_root, content, p_obj, baseline=baseline)
 	return r
 # @used-by :func:`dfh_check_markdown_content()`
-# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_issues()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_file_issues()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.evaluate()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
 def dfh_infer_project_root(target: Path) -> Path:
@@ -79,13 +79,13 @@ def dfh_is_abbreviation_end(text: str) -> bool:
 	from Df.Harness.lib.hook_runtime_ops import ABBR_RE
 	return bool(ABBR_RE.search(text.rstrip()))
 # @used-by :func:`dfh_check_markdown_content()`
-# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_issues()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_file_issues()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.__should_skip()`
 # @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.run()`
 def dfh_is_request_journal_file(norm_p: str) -> bool:
 	return '/req/' in norm_p or bool(re.search('(?:^|/)\\ua66e/(?:[^/]+/)?\\u227b/', norm_p))
 # @used-by :func:`dfh_check_markdown_content()`
-# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_issues()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_file_issues()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.__should_skip()`
 def dfh_is_scratch_draft_file(norm_p: str) -> bool:
 	return '/data/scratch/' in norm_p

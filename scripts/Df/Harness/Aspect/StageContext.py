@@ -2,7 +2,6 @@
 from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
-from Df.Harness.Aspect.Providers.TextBaselineProvider import TextBaselineProvider
 from Df.Harness.Aspect.Stage import Stage
 from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
@@ -35,7 +34,17 @@ class StageContext:
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
 	def baseline_text(self) -> str | None:
-		return self.get_or_compute('baseline_text', lambda: TextBaselineProvider.read_baseline(self.target.path, self.__baseline_text, allow_disk_fallback=self.__allow_disk_baseline))
+		# @used-by :meth:`StageContext.baseline_text()`
+		def _load() -> str | None:
+			if None is not self.__baseline_text:
+				r: str | None = self.__baseline_text
+			elif not self.__allow_disk_baseline:
+				r = None
+			else:
+				from Df.Harness.Aspect.Providers.TextBaselineProvider import TextBaselineProvider
+				r = TextBaselineProvider.read_baseline(self.target.path, self.__baseline_text, allow_disk_fallback=True)
+			return r
+		return self.get_or_compute('baseline_text', _load)
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	def commonmark_tokens(self) -> tuple[Any, ...]:
 		from Df.Harness.Aspect.Providers.CommonMarkProvider import CommonMarkProvider
@@ -87,7 +96,15 @@ class StageContext:
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_04_gate_engine_applies_ratchet_and_mutators()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
 	def raw_text(self) -> str:
-		return self.get_or_compute('raw_text', lambda: TextBaselineProvider.resolve_text(self.target.path, self.__raw_text))
+		# @used-by :meth:`StageContext.raw_text()`
+		def _load() -> str:
+			if None is not self.__raw_text:
+				r = self.__raw_text
+			else:
+				from Df.Harness.Aspect.Providers.TextBaselineProvider import TextBaselineProvider
+				r = TextBaselineProvider.resolve_text(self.target.path, self.__raw_text)
+			return r
+		return self.get_or_compute('raw_text', _load)
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	def tier0_index(self) -> Mapping[str, str]:
 		from Df.Harness.Aspect.Providers.Tier0IndexProvider import Tier0IndexProvider

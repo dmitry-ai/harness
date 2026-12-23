@@ -62,16 +62,17 @@ class StageAdapter:
 	# @used-by :meth:`StageAdapter.__scratch_target_allowed()`
 	@staticmethod
 	def __read_turn_state_json(tdir: Path | str, tk: str) -> dict[str, Any] | None:
-		from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
-		import json
 		p = Path(tdir) / f'{tk}.json'
 		r: dict[str, Any] | None = None
-		if p.is_file() and (not HookWorkspaceLocator.is_link(p)):
-			try:
-				obj = json.loads(p.read_text(encoding='utf-8'))
-				r = obj if isinstance(obj, dict) else None
-			except (OSError, ValueError):
-				pass
+		if p.is_file():
+			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
+			import json
+			if not HookWorkspaceLocator.is_link(p):
+				try:
+					obj = json.loads(p.read_text(encoding='utf-8'))
+					r = obj if isinstance(obj, dict) else None
+				except (OSError, ValueError):
+					pass
 		return r
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`StageAdapter.__resolve_policy_inputs()`
@@ -132,7 +133,7 @@ class StageAdapter:
 	def __resolve_turns_and_cid(cls, tdir: Path | str | None, cid: str | None, root: Path | str | None, payload: Mapping[str, Any] | None) -> tuple[Path | str | None, str | None]:
 		eff_tdir = tdir if None is not tdir else (cls.__turns_dir_for_root(Path(root)) if None is not root else None)
 		eff_cid = cid
-		if isinstance(payload, Mapping) and (None is eff_tdir or (not eff_cid)):
+		if isinstance(payload, Mapping) and (None is eff_tdir or (not eff_cid)) and any((payload.get(k) for k in ('conversationId', 'conversation_id', 'cwd', 'sessionId', 'session_id', 'trajectory_id', 'transcriptPath', 'workspacePaths'))):
 			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 			p_cid, raw_root, _, p_found = HookWorkspaceLocator.resolve_payload_workspace(payload)
 			eff_cid = eff_cid or p_cid or str(payload.get('trajectory_id') or payload.get('conversation_id') or payload.get('session_id') or '').strip() or None
@@ -292,7 +293,8 @@ class StageAdapter:
 	@classmethod
 	def resolve_policy_for_pre_tool(cls, payload: Mapping[str, Any] | None, *, target_path: str | None=None) -> TurnAspectPolicy:
 		has_cid = isinstance(payload, Mapping) and any((payload.get(k) for k in ('conversationId', 'conversation_id', 'sessionId', 'session_id', 'trajectory_id', 'transcriptPath')))
-		has_scratch = None is not cls.__resolve_scratch_target(target_path)[0]
+		s_tdir, s_tk = cls.__resolve_scratch_target(target_path)
+		has_scratch = None is not s_tdir and bool(s_tk) and (s_tdir / f'{s_tk}.json').is_file()
 		if not (has_cid or has_scratch):
 			r = TurnAspectPolicy.empty()
 		else:

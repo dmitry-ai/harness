@@ -101,7 +101,7 @@ class RepoLinkGate:
 				errors.extend(RepoLinkResolver.validate_github_url(href, root))
 		return dfa_unique_fast(errors)
 	# @used-by :func:`agent_tools.repo_link_gate.file_repo_link_issues()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_issues()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_file_issues()`
 	# @used-by :meth:`RepoLinkGate.verify_staged()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_repo_links_tags_and_worktree_isolation()`
 	@staticmethod

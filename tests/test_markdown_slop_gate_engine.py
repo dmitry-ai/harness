@@ -89,6 +89,9 @@ class MarkdownSlopGateEngineTests(unittest.TestCase):
 				self.assertEqual('allow', MarkdownSlopGate({'toolCall': {'args': {'Content': 'Clean sentence.  \n', 'Path': str(scr)}, 'name': 'write_file'}}).run()['decision'])
 			with patch.object(TurnPolicyRepository, 'read_policy', side_effect=AssertionError('stateless must not read policy')), patch.object(ActiveTurnPointer, 'read', side_effect=AssertionError('stateless must not read pointer')):
 				self.assertEqual('allow', MarkdownSlopGate({'toolCall': {'args': {'Content': '# 1. Plain\n\nOne sentence.  \n', 'Path': str(plain)}, 'name': 'write_file'}}).run()['decision'])
+			(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+			with patch.object(StageAdapter, '_StageAdapter__resolve_policy_inputs', side_effect=AssertionError('missing turn json must short-circuit before HookWorkspaceLocator')):
+				self.assertEqual('allow', MarkdownSlopGate({'toolCall': {'args': {'Content': '4879 x 3589 = 17510731.  \n', 'Path': str(scr)}, 'name': 'write_file'}}).run()['decision'])
 	# @used-by :mod:`unittest`
 	def test_04_hot_hook_budgets_remain_clean_for_stage3a1_targets(self) -> None:
 		from Df.Harness.lib.hook_budget_ops import dfh_evaluate_hot_hook_transitive_budgets
