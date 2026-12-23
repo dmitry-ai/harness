@@ -311,6 +311,7 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 # @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_05_stage_context_and_providers_preserve_hook_startup_budgets()`
 # @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_04_observers_and_adapters_preserve_hook_startup_budgets()`
 # @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_01_policy_verifier_manifests_role_and_pretool_filters_are_retired()`
+# @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_04_hot_hook_transitive_budgets_clean_for_stage3b_expand()`
 # @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_05_daemon_policy_adapters_preserve_hot_hook_startup_budgets()`
 # @used-by :meth:`test_hook_startup_budgets.HookStartupBudgetsTests.test_01_static_ast_policies_separate_dimension_from_dynamic_importtime()`
 # @used-by :meth:`test_hook_startup_budgets.HookStartupBudgetsTests.test_02_pre_invocation_forbids_eager_policy_imports_and_enforces_tight_static_ceiling()`

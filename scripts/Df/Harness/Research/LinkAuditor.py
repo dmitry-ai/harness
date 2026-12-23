@@ -122,15 +122,18 @@ class LinkAuditor:
 			except (KeyError, ValueError, IndexError, TypeError):
 				r = f'Missing JSON pointer: {href}'
 		return r
+	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 	# @used-by :func:`agent_tools.links.chat_reply_link_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__init__()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_01_ephemeral_artifact_link_spec_blocks_brain_user_docs_and_allows_diagnostic_logs()`
 	@classmethod
-	def chat_reply_link_issues(cls, content: str, *, root: Path | None=None) -> list[str]:
+	def chat_reply_link_issues(cls, content: str, *, root: Path | None=None, policy=None) -> list[str]:
 		# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 		from Df.Harness.Gate.EphemeralArtifactLinkSpecification import EphemeralArtifactLinkSpecification
-		from agent_tools.repo_link_gate import chat_repo_link_issues
-		return cls.readable_link_issues(content, allow_unencoded_file_uri=True) + chat_repo_link_issues(content, root=root) + EphemeralArtifactLinkSpecification.violations(content)
+		from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+		repo_errs = PlanDeliverableSpecification.evaluate_answer_aspects(content, AspectCatalog.ANSWER_LINK6_ASPECT_IDS, policy=policy, extra={'project_root': root})
+		return cls.readable_link_issues(content, allow_unencoded_file_uri=True) + repo_errs + EphemeralArtifactLinkSpecification.violations(content)
 	# @used-by :meth:`LinkAuditor.chat_reply_link_issues()`
 	# @used-by :meth:`LinkAuditor.validate_content()`
 	# @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_chat_reply_link_issues_allows_unencoded_file_uri_and_rejects_encoded()`

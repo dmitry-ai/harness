@@ -16,6 +16,7 @@ class DeliverableEnvelopeCodec:
 			elif isinstance(item, dict):
 				out.append(TurnArtifactDescriptor.from_dict(item))
 		return out
+	# @used-by :func:`test_composite_answer_gate_engine._build_composite()`
 	# @used-by :func:`test_deliverable_reconciliation_parity._build_sample_composite()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.assemble_for_turn()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__process_step()`

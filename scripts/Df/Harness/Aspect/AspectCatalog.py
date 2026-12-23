@@ -7,6 +7,9 @@ from Df.Harness.Aspect.AspectSpec import AspectSpec
 from Df.Harness.Aspect.Polarity import Polarity
 from Df.Harness.Aspect.Stage import Stage
 class AspectCatalog:
+	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
+	ANSWER_DOC4_ASPECT_IDS: frozenset[str] = frozenset({'doc4.hard_break', 'doc4.markdown_table', 'doc4.single_sentence'})
+	ANSWER_LINK6_ASPECT_IDS: frozenset[str] = frozenset({'link6.repo_blob'})
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	MARKDOWN_ASPECT_IDS: frozenset[str] = frozenset({'doc4.hard_break', 'doc4.markdown_table', 'doc4.markdown_table.rule_file', 'doc4.single_sentence', 'link6.repo_blob', 'verify1.local_numbers'})
 	__DEFAULT_REGISTRY: AspectRegistry | None = None
@@ -19,10 +22,10 @@ class AspectCatalog:
 		return (
 			AspectSpec(id='file3.turn_state_perimeter', rule_ref='FILE-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=10, module_path='Df.Harness.Aspect.Checks.TurnStatePerimeterCheck', class_name='TurnStatePerimeterCheck'),
 			AspectSpec(id='doc4.markdown_table.rule_file', rule_ref='DOC-4', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=95, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4MarkdownTableCheck', class_name='Doc4MarkdownTableCheck'),
-			AspectSpec(id='doc4.markdown_table', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file'}), default_lifetime='conversation', ratchet_legacy=True, priority=100, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4MarkdownTableCheck', class_name='Doc4MarkdownTableCheck'),
-			AspectSpec(id='doc4.single_sentence', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=110, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4SingleSentenceCheck', class_name='Doc4SingleSentenceCheck'),
-			AspectSpec(id='doc4.hard_break', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=120, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4HardBreakCheck', class_name='Doc4HardBreakCheck'),
-			AspectSpec(id='link6.repo_blob', rule_ref='LINK-6', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=130, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Link6RepoBlobCheck', class_name='Link6RepoBlobCheck'),
+			AspectSpec(id='doc4.markdown_table', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file', 'plan_artifact'}), default_lifetime='conversation', ratchet_legacy=True, priority=100, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4MarkdownTableCheck', class_name='Doc4MarkdownTableCheck'),
+			AspectSpec(id='doc4.single_sentence', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file', 'plan_artifact', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=110, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4SingleSentenceCheck', class_name='Doc4SingleSentenceCheck'),
+			AspectSpec(id='doc4.hard_break', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file', 'plan_artifact', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=120, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4HardBreakCheck', class_name='Doc4HardBreakCheck'),
+			AspectSpec(id='link6.repo_blob', rule_ref='LINK-6', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file', 'plan_artifact', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=130, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Link6RepoBlobCheck', class_name='Link6RepoBlobCheck'),
 			AspectSpec(id='verify1.local_numbers', rule_ref='VERIFY-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'markdown_file', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=140, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck', class_name='Verify1LocalNumbersCheck'),
 		)
 	# @used-by :meth:`AspectCatalog.default_registry()`
@@ -48,6 +51,8 @@ class AspectCatalog:
 			cls.__DEFAULT_REGISTRY = cls.build_registry()
 		return cls.__DEFAULT_REGISTRY
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
+	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_markdown_slop_issues()`
+	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.evaluate_answer_aspects()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
 	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
 	@classmethod

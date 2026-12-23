@@ -117,7 +117,6 @@ def dfh_read_last_user_segment(t_path: Path, *, prefer_full: bool=False, by_step
 	rows = dfh_read_jsonl_dicts(eff_path)
 	last_ref, seg = dfh_slice_after_last_user(rows, by_step_index)
 	return (rows, last_ref, seg)
-# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_markdown_slop_issues()`
 # @used-by :func:`test_upwork_intake_and_blocked_report_e2e._assert_all_kb_dual_mode_doc4()`
 # @used-by :meth:`Df.Harness.Aspect.StageContext.StageContext.doc4_sentence_issues()`
 # @used-by :meth:`Df.Harness.Workflow.KbAuditor.KbAuditor.doc4_sentence_issues()`

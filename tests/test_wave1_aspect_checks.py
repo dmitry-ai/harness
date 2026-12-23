@@ -29,7 +29,8 @@ class Wave1AspectChecksTests(unittest.TestCase):
 		self.assertEqual(Polarity.HARD_INVARIANT, reg.get('file3.turn_state_perimeter').polarity)
 		self.assertNotIn('file3.turn_state_perimeter', reg.waivable_ids())
 		tbl = reg.get('doc4.markdown_table')
-		self.assertEqual(frozenset({'chat_reply', 'markdown_file'}), tbl.allowed_surfaces)
+		# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
+		self.assertEqual(frozenset({'chat_reply', 'markdown_file', 'plan_artifact'}), tbl.allowed_surfaces)
 		self.assertEqual('conversation', tbl.default_lifetime)
 		self.assertTrue(tbl.ratchet_legacy)
 		for aid in ('doc4.markdown_table', 'doc4.single_sentence', 'doc4.hard_break', 'link6.repo_blob', 'verify1.local_numbers'):

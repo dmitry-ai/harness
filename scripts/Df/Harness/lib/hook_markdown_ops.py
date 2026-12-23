@@ -90,6 +90,7 @@ def dfh_is_request_journal_file(norm_p: str) -> bool:
 def dfh_is_scratch_draft_file(norm_p: str) -> bool:
 	return '/data/scratch/' in norm_p
 # 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
+# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 # @used-by :func:`_slop_violation()`
 # @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.markdown_slop_issues()`
 # @used-by :meth:`test_arch_audit_gates.ArchAuditGatesTests.test_stage4_docs_document_arch_audit_gate_and_lint_cleanly()`
@@ -104,6 +105,7 @@ def dfh_is_scratch_draft_file(norm_p: str) -> bool:
 # @used-by :meth:`test_cli_registry.CliRegistryTests.test_modular_docs_and_per_feature_test_rule_valid()`
 # @used-by :meth:`test_code_formatting_rules.CodeFormattingRulesContractTests._assert_clean_doc()`
 # @used-by :meth:`test_code_size_gate.CodeSizeGateTests.test_rules_doc_codifies_code4_size_ratchet()`
+# @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_03_resolve_answer_policy_and_o1_lazy_markdown_slop_without_substring_filter()`
 # @used-by :meth:`test_df_analysis.DfAnalysisGatesTests.test_markdown_table_blocked_across_doc4_hook_linter_and_grounding()`
 # @used-by :meth:`test_df_analysis_companion_tracks.DfAnalysisCompanionTracksTests.test_skill_rules_and_docs_codify_mandatory_separate_companion_tracks()`
 # @used-by :meth:`test_df_analysis_rules_contract.DfAnalysisRulesAndSkillContractTests.test_df_analysis_skill_discovered_by_native_profiles_and_lints_cleanly()`
@@ -133,9 +135,14 @@ def dfh_is_scratch_draft_file(norm_p: str) -> bool:
 # @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_04_arch_protocol_documents_ast_manifest_and_forbids_manual_code4()`
 # @used-by :meth:`test_worktree_flow.WorktreeFlowTests.test_exec5_documents_worktree_and_landing_only_host_mutations()`
 def dfh_markdown_slop_issues(content: str, *, allow_markdown_tables: bool=False) -> list[str]:
-	from Df.Harness.lib.hook_runtime_ops import dfh_scan_doc4_sentence_issues
-	issues = dfh_scan_doc4_sentence_issues(content, mode='hook')
-	return [msg for msg in issues if 'Markdown table detected' not in msg] if allow_markdown_tables else issues
+	from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+	from Df.Harness.Aspect.GateEngine import GateEngine
+	from Df.Harness.Aspect.StageAdapter import StageAdapter
+	from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+	ids = ('doc4.single_sentence', 'doc4.hard_break') if allow_markdown_tables else AspectCatalog.ANSWER_DOC4_ASPECT_IDS
+	tgt, ctx = StageAdapter.for_answer_prepare(content or '', surface='chat_reply')
+	res = GateEngine(AspectCatalog.sub_registry(ids)).evaluate(ctx.stage, tgt, ctx, TurnAspectPolicy.empty())
+	return [v.message for v in res['violations']]
 # 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
 def dfh_resolve_markdown_content(name: str, args: dict, path: str):

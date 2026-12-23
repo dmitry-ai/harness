@@ -17,15 +17,17 @@ def _bare_urls(text: str):
 # @used-by :mod:`agent_tools.links`
 def _document_urls(text: str):
 	return dfh_document_urls(text)
+# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 # @used-by :func:`Df.Harness.lib.completion_links.dfh_response_link_issues()`
 # @used-by :meth:`Df.Harness.Workflow.AnswerRecorder.AnswerRecorder.record()`
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.run()`
 # @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_chat_reply_link_issues_allows_unencoded_file_uri_and_rejects_encoded()`
+# @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_02_independent_chat_reply_and_plan_artifact_waivers_in_doc4_and_link6()`
 # @used-by :meth:`test_repo_link_gate.RepoLinkGateTests.test_rejects_file_uri_to_github_repo_and_allows_non_repo_and_gitignored_files()`
 # @used-by :meth:`test_repo_link_gate.RepoLinkGateTests.test_validates_github_blob_and_tree_tags_paths_lines_and_anchors()`
 # @used-by :mod:`agent_tools.links`
-def chat_reply_link_issues(content: str, *, root: Path | None=None) -> list[str]:
-	return LinkAuditor.chat_reply_link_issues(content, root=root)
+def chat_reply_link_issues(content: str, *, root: Path | None=None, policy=None) -> list[str]:
+	return LinkAuditor.chat_reply_link_issues(content, root=root, policy=policy)
 # @used-by :meth:`Df.Harness.Cli.Dispatcher.Dispatcher.__run_validate_links()`
 # @used-by :meth:`test_agent_tools.LinkTests.test_anchor_html_parser_handles_spacing_entities_and_case()`
 # @used-by :meth:`test_agent_tools.LinkTests.test_failed_cached_fetch_reports_each_anchor()`

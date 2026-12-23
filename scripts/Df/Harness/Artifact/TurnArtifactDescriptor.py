@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 import hashlib
 class TurnArtifactDescriptor:
+	# @used-by :func:`test_composite_answer_gate_engine._build_composite()`
 	# @used-by :func:`test_deliverable_reconciliation_parity._build_sample_composite()`
 	# @used-by :func:`test_plan_deliverable_pipeline._make_turn()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__fallback_disk_artifacts()`
@@ -68,6 +69,7 @@ class TurnArtifactDescriptor:
 			title=str(data.get('title') or '').strip(),
 			user_facing=bool(data.get('user_facing', True)),
 		)
+	# @used-by :func:`test_composite_answer_gate_engine._build_composite()`
 	# @used-by :func:`test_plan_deliverable_pipeline._make_turn()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__fallback_disk_artifacts()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`

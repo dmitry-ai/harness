@@ -28,11 +28,12 @@ class Link6RepoBlobCheck:
 				r = RepoLinkGate.check_file(p_obj, text, repo_root=proj_root)
 		return r
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
+	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 	# @used-by :meth:`Link6RepoBlobCheck.evaluate()`
 	@staticmethod
 	def __collect_issues(ctx: StageContext, text: str) -> list[str]:
 		exp_root = ctx.extra.get('project_root')
-		if Stage.ANSWER_PREPARE == ctx.stage and 'chat_reply' == ctx.target.surface:
+		if Stage.ANSWER_PREPARE == ctx.stage and ctx.target.surface in ('chat_reply', 'plan_artifact'):
 			from Df.Harness.Gate.RepoLinkGate import RepoLinkGate
 			raw_root = exp_root or ctx.target.repo_root
 			r = RepoLinkGate.check_chat(text, root=Path(str(raw_root)).resolve() if raw_root else None)
