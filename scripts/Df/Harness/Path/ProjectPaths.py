@@ -1009,6 +1009,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_upwork_workflow_roundtrip_and_cold_budget`
 	# @used-by :mod:`test_user_url_policy`
 	# @used-by :mod:`test_verification_observability`
+	# @used-by :mod:`test_w1a_narrow_flags_and_browser_slot`
 	# @used-by :mod:`test_watchdog_and_timeout_gate`
 	# @used-by :mod:`test_watchdog_event_typed_fail_closed`
 	# @used-by :mod:`test_wave1_aspect_checks`

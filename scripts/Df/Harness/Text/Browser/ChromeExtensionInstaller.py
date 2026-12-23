@@ -4,37 +4,23 @@ from __future__ import annotations
 from ctypes import wintypes
 from pathlib import Path
 import ctypes
-import json
 import os
 import socket
-import subprocess
-from Df.Harness.lib.browser import NO_WINDOW, dfh_node_binary
+# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
+from Df.Harness.Text.Browser.ChromePipeRunner import ChromePipeRunner
 from agent_tools.path_registry import load_registry
 from agent_tools.runtime import settings
-_NODE_PIPE_INSTALLER = (
-	"import {spawn} from 'node:child_process';"
-	"const cfg=JSON.parse(process.env.HARNESS_EXT_INSTALL_CFG||'{}');"
-	"const child=spawn(cfg.chrome,cfg.args,{stdio:['ignore','ignore','ignore','pipe','pipe'],windowsHide:true});"
-	'const w=child.stdio[3],r=child.stdio[4];'
-	'let buf=Buffer.alloc(0),seq=0,closing=false;const pending=new Map();'
-	'const rejectAll=err=>{for(const [,p] of pending){p.reject(err);}pending.clear();};'
-	"const exitPromise=new Promise(resolve=>child.once('exit',(code,sig)=>{if(!closing)rejectAll(new Error(`Chrome exited early (${code}/${sig})`));resolve(code??0);}));"
-	"child.on('error',err=>rejectAll(err));"
-	"const fail=m=>{try{child.kill();}catch{}process.stderr.write(String(m)+'\\n');process.exit(1);};"
-	"const timer=setTimeout(()=>fail('Timed out installing Chrome extensions via pipe'),Math.max(5000,(cfg.timeout||20)*1000));"
-	"r.on('data',chunk=>{buf=Buffer.concat([buf,chunk]);let i;while((i=buf.indexOf(0))!==-1){const raw=buf.subarray(0,i).toString('utf8');buf=buf.subarray(i+1);if(!raw)continue;const msg=JSON.parse(raw);if(msg.id&&pending.has(msg.id)){const p=pending.get(msg.id);pending.delete(msg.id);if(msg.error)p.reject(new Error(JSON.stringify(msg.error)));else p.resolve(msg.result||{});}}});"
-	"const send=(method,params={},sessionId)=>new Promise((resolve,reject)=>{if(child.exitCode!==null||child.signalCode!==null){reject(new Error('Chrome already exited'));return;}const id=++seq;pending.set(id,{resolve,reject});const msg=sessionId?{id,method,params,sessionId}:{id,method,params};w.write(JSON.stringify(msg)+'\\0');});"
-	"(async()=>{try{const {targetId}=await send('Target.createTarget',{url:'chrome://extensions/',hidden:true});const {sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});let ready=false;for(let k=0;k<30;k++){const ev=await send('Runtime.evaluate',{expression:'Boolean(chrome&&chrome.developerPrivate&&chrome.developerPrivate.updateProfileConfiguration)',returnByValue:true},sessionId);if(ev&&ev.exceptionDetails)throw new Error('developerPrivate probe failed: '+JSON.stringify(ev.exceptionDetails));if(ev&&ev.result&&ev.result.value){ready=true;break;}await new Promise(ok=>setTimeout(ok,100));}if(!ready)throw new Error('chrome.developerPrivate.updateProfileConfiguration unavailable');const devRes=await send('Runtime.evaluate',{expression:'chrome.developerPrivate.updateProfileConfiguration({inDeveloperMode:true})',awaitPromise:true},sessionId);if(devRes&&devRes.exceptionDetails)throw new Error('updateProfileConfiguration failed: '+JSON.stringify(devRes.exceptionDetails));try{await send('Target.closeTarget',{targetId});}catch{}const out=[];for(const p of cfg.extensions){const res=await send('Extensions.loadUnpacked',{path:p});const extId=String(res&&res.id?res.id:'');if(!extId)throw new Error('Extensions.loadUnpacked returned empty id for '+p);out.push({extension_id:extId,path:p});}await new Promise(ok=>setTimeout(ok,400));closing=true;try{await send('Browser.close',{});}catch{}if(child.exitCode===null&&child.signalCode===null){await Promise.race([exitPromise,new Promise(ok=>setTimeout(ok,6000))]);}try{if(child.exitCode===null&&child.signalCode===null)child.kill();}catch{}clearTimeout(timer);process.stdout.write(JSON.stringify(out)+'\\n');process.exit(0);}catch(e){clearTimeout(timer);fail(e&&e.message?e.message:e);}})();"
-)
 class ChromeExtensionInstaller:
 	__ERROR_SHARING_VIOLATION = 32
 	__GENERIC_READ = 0x80000000
 	__OPEN_EXISTING = 3
+	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_chrome_install_ext()`
 	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_02_discovers_user_profiles_and_builds_default_plan_harness_default_only_df_all()`
 	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_03_running_chrome_guard_refuses_without_mutating_user_data_dir()`
 	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_04_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`
-	def __init__(self, *, user_data_dir: Path | str | None=None, chrome_exe: Path | str | None=None, df_extension_dir: Path | str | None=None, harness_extension_dir: Path | str | None=None, profiles: list[str] | tuple[str, ...] | None=None, extensions: list[Path | str] | tuple[Path | str, ...] | None=None, config: dict | None=None, timeout: float=20.0) -> None:
+	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_04_chrome_pipe_runner_acquires_slot_uses_normal_priority_and_polls_preferences()`
+	def __init__(self, *, user_data_dir: Path | str | None=None, chrome_exe: Path | str | None=None, df_extension_dir: Path | str | None=None, harness_extension_dir: Path | str | None=None, profiles: list[str] | tuple[str, ...] | None=None, extensions: list[Path | str] | tuple[Path | str, ...] | None=None, config: dict | None=None, timeout: float=ChromePipeRunner.DEFAULT_TIMEOUT) -> None:
 		self.__config = settings() if None is config else config
 		reg = load_registry()
 		browser = (self.__config.get('text') or {}).get('browser') or {}
@@ -65,17 +51,11 @@ class ChromeExtensionInstaller:
 				except OSError:
 					r = False
 		return r
+	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# @used-by :meth:`ChromeExtensionInstaller.install()`
+	# @uses :meth:`Df.Harness.Text.Browser.ChromePipeRunner.ChromePipeRunner.run()`
 	def __install_for_profile(self, profile_name: str, ext_paths: list[str]) -> list[dict[str, str]]:
-		node = dfh_node_binary(self.__config)
-		if not node:
-			raise ValueError('Configure a Node runtime for Chrome pipe extension installation')
-		payload = {'args': self.__build_launch_args(profile_name), 'chrome': str(self.__chrome_exe), 'extensions': [str(Path(p).resolve()) for p in ext_paths], 'timeout': self.__timeout}
-		env = {**os.environ, 'HARNESS_EXT_INSTALL_CFG': json.dumps(payload)}
-		proc = subprocess.run([node, '--input-type=module', '-e', _NODE_PIPE_INSTALLER], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=self.__timeout + 10.0, env=env, creationflags=NO_WINDOW)
-		if 0 != proc.returncode:
-			raise RuntimeError(f'Chrome pipe extension install failed for {profile_name}: {proc.stderr.strip() or proc.stdout.strip()}')
-		return json.loads(proc.stdout.strip())
+		return ChromePipeRunner(self.__config).run(chrome_exe=self.__chrome_exe, launch_args=self.__build_launch_args(profile_name), profile_name=profile_name, profile_dir=self.__user_data_dir / profile_name, ext_paths=ext_paths, timeout=self.__timeout)
 	# @used-by :meth:`ChromeExtensionInstaller.is_chrome_running()`
 	def __lockfile_held(self) -> bool:
 		lock = self.__user_data_dir / 'lockfile'
@@ -125,6 +105,7 @@ class ChromeExtensionInstaller:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_chrome_install_ext()`
 	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_03_running_chrome_guard_refuses_without_mutating_user_data_dir()`
 	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_04_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`
+	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_04_chrome_pipe_runner_acquires_slot_uses_normal_priority_and_polls_preferences()`
 	def install(self, *, check: bool=False) -> dict:
 		profiles = self.__profiles if self.__profiles else self.discover_profiles()
 		plan = self.build_plan()

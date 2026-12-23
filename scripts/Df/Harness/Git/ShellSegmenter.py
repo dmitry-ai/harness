@@ -194,6 +194,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__resolve_range_recipes()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__resolve_worktree_git_dirs()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.git_main_repo_root()`
+	# @used-by :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.__extract_opt()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__header_exit_code()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__iter_top_level_json_dicts()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.extract_bg_task_ids()`
@@ -273,6 +274,7 @@ class ShellSegmenter:
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
 	# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_used_leaf_does_not_make_unused_sibling_a_premise()`
 	# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_begin_result_and_pre_invocation_emit_conversation_id_and_runnable_command()`
+	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_05_headless_shell_uses_normal_priority_skips_mocked_slot_and_releases_on_error()`
 	# @used-by :mod:`Df.Harness.lib.ag_wire`
 	def split(self) -> list[str]:
 		return ShellLexer(self.__cmd).split_segments()

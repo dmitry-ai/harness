@@ -3,12 +3,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
+from Df.Harness.Tdd.NarrowPytestFlagSpecification import NarrowPytestFlagSpecification
 import os
 import time
 # 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 class PytestReceiptPlugin:
 	# @used-by :func:`conftest.pytest_configure()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_pytest_receipt_plugin_emits_receipt_and_suppresses_in_test_items()`
+	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_01_narrow_pytest_flag_specification_and_command_inspector_reject_filters_and_subdirs()`
 	def __init__(self, *, target_path: Path | str | None=None, turns_dir: Path | str | None=None, conversation_id: str | None=None) -> None:
 		self.__target_path = Path(target_path).resolve() if None is not target_path else Path.cwd().resolve()
 		self.__turns_dir = Path(turns_dir).resolve() if None is not turns_dir else None
@@ -21,13 +24,16 @@ class PytestReceiptPlugin:
 		self.__prev_suppress: str | None = None
 		self.__had_suppress = False
 		self.__started = time.monotonic()
+	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# @used-by :meth:`PytestReceiptPlugin.pytest_sessionfinish()`
+	# @uses :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.has_narrowing_pytest_option()`
+	# @uses :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.is_full_suite_args()`
 	@staticmethod
-	def __is_full_suite_args(args: list[str]) -> bool:
-		has_filter = any(('-k' == a or a.startswith('-k') or '::' in a for a in args))
-		pos = [a for a in args if a and (not a.startswith('-'))]
-		has_single_file = any((a.lower().endswith('.py') for a in pos))
-		return (not has_filter) and (not has_single_file)
+	def __is_full_suite_config(cfg: Any) -> bool:
+		inv_args = getattr(getattr(cfg, 'invocation_params', None), 'args', None)
+		raw_args = [str(a) for a in (inv_args if None is not inv_args else (getattr(cfg, 'args', None) or ()))]
+		opt = getattr(cfg, 'option', None)
+		return NarrowPytestFlagSpecification.is_full_suite_args(raw_args) and (not NarrowPytestFlagSpecification.has_narrowing_pytest_option(opt))
 	# @used-by :meth:`PytestReceiptPlugin.pytest_runtest_logreport()`
 	def __record_node_target(self, nodeid: str) -> None:
 		raw_file = str(nodeid or '').split('::', 1)[0].strip()
@@ -72,11 +78,13 @@ class PytestReceiptPlugin:
 		else:
 			os.environ.pop('HARNESS_RECEIPT_SUPPRESS', None)
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_pytest_receipt_plugin_emits_receipt_and_suppresses_in_test_items()`
+	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_01_narrow_pytest_flag_specification_and_command_inspector_reject_filters_and_subdirs()`
 	# @used-by pytest
 	def pytest_sessionfinish(self, session: Any, exitstatus: int) -> None:
-		raw_args = [str(a) for a in (getattr(getattr(session, 'config', None), 'args', None) or ())]
+		cfg = getattr(session, 'config', None)
+		raw_args = [str(a) for a in (getattr(cfg, 'args', None) or ())]
 		targets = self.__targets or [a for a in raw_args if a and (not a.startswith('-'))]
-		data: dict[str, Any] = {'runner': 'pytest', 'scope_root': str(self.__target_path), 'is_full_suite': PytestReceiptPlugin.__is_full_suite_args(raw_args), 'exit_code': int(exitstatus), 'passed': self.__passed, 'failed': self.__failed, 'skipped': self.__skipped, 'targets': targets, 'elapsed': round(time.monotonic() - self.__started, 3)}
+		data: dict[str, Any] = {'runner': 'pytest', 'scope_root': str(self.__target_path), 'is_full_suite': PytestReceiptPlugin.__is_full_suite_config(cfg), 'exit_code': int(exitstatus), 'passed': self.__passed, 'failed': self.__failed, 'skipped': self.__skipped, 'targets': targets, 'elapsed': round(time.monotonic() - self.__started, 3)}
 		run_id = str(os.environ.get('HARNESS_RECEIPT_RUN_ID') or '').strip()
 		if run_id:
 			data['run_id'] = run_id

@@ -6,6 +6,8 @@ from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Command.ParsedInvocation import ParsedInvocation
 from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
+# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
+from Df.Harness.Tdd.NarrowPytestFlagSpecification import NarrowPytestFlagSpecification
 from Df.Harness.Tdd.PhpRunnerResolver import PhpRunnerResolver
 from agent_tools.shell_audit import normalize_host_path
 import ast
@@ -43,6 +45,7 @@ class CommandInspector:
 	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_php_wrapper_phpunit_directory_is_full_suite()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_command_inspector_and_service_exempt_with_cpython_x_and_w_flags()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_command_inspector_classifies_worktree_land_variants()`
+	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_01_narrow_pytest_flag_specification_and_command_inspector_reject_filters_and_subdirs()`
 	def __init__(self, cmd: str, *, scope_root: Path | None=None, unique_fn=None) -> None:
 		self.__cmd, self.__scope_root, self.__unique_fn = (cmd, scope_root, unique_fn)
 	# @used-by :meth:`CommandInspector.__embedded_targets()`
@@ -119,7 +122,6 @@ class CommandInspector:
 		r.extend(CommandInspector.__embedded_targets(inv))
 		return r
 	# @used-by :meth:`CommandInspector.__match_harness_run_tests()`
-	# @used-by :meth:`CommandInspector.__match_py_runner()`
 	@staticmethod
 	def __extract_pattern(args: tuple[str, ...]) -> str | None:
 		return next((args[i + 1] if t in ('-p', '--pattern') else t.split('=', 1)[1] for i, t in enumerate(args) if (t in ('-p', '--pattern') and i + 1 < len(args)) or t.startswith(('-p=', '--pattern='))), None)
@@ -127,14 +129,12 @@ class CommandInspector:
 	# @used-by :meth:`CommandInspector.__match_harness_run_tests()`
 	# @used-by :meth:`CommandInspector.__match_js_runner()`
 	# @used-by :meth:`CommandInspector.__match_other_runner()`
-	# @used-by :meth:`CommandInspector.__match_py_runner()`
 	@staticmethod
 	def __has_flag(args: tuple[str, ...], flags: tuple[str, ...]) -> bool:
 		return any((a == fl or a.startswith(fl + '=') for a in args for fl in flags))
 	# @used-by :meth:`CommandInspector.__match_direct_script()`
 	# @used-by :meth:`CommandInspector.__match_js_runner()`
 	# @used-by :meth:`CommandInspector.__match_other_runner()`
-	# @used-by :meth:`CommandInspector.__match_py_runner()`
 	# @used-by :meth:`CommandInspector.single_test_file_in_args()`
 	@staticmethod
 	def __has_single_test(args: tuple[str, ...]) -> bool:
@@ -182,13 +182,15 @@ class CommandInspector:
 		elif 'cargo' == exe and args and 'test' == args[0].lower():
 			r = (not CommandInspector.__has_flag(args[1:], ('--test',))) and (0 == len([t for t in args[1:] if (not t.startswith('-')) and '--' != t]))
 		return r
+	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# @used-by :meth:`CommandInspector.__classify_inv()`
+	# @uses :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.has_narrowing_subdir()`
 	@staticmethod
 	def __match_harness_run_tests(inv: ParsedInvocation) -> bool | None:
 		r: bool | None = None
 		if CommandInspector.__is_harness_script(inv) and inv.args and 'run-tests' == inv.args[0].lower():
 			pat = CommandInspector.__extract_pattern(inv.args[1:])
-			r = (not CommandInspector.__has_flag(inv.args[1:], ('--module',))) and (None is pat or '*' in pat or '?' in pat)
+			r = (not CommandInspector.__has_flag(inv.args[1:], ('--module',))) and (None is pat or '*' in pat or '?' in pat) and (not NarrowPytestFlagSpecification.has_narrowing_subdir(inv.args[1:]))
 		return r
 	# @used-by :meth:`CommandInspector.__classify_inv()`
 	@staticmethod
@@ -224,20 +226,12 @@ class CommandInspector:
 		tail = CommandInspector.__ps_build_script_tail(inv.args) if CommandInspector.__norm_exe(inv.raw_executable) in ('powershell', 'pwsh') else None
 		skip = False if None is tail else any(('-skiptests' == a.lower() or (a.lower().startswith('-skiptests:') and a.lower().split(':', 1)[1] not in ('$false', 'false', '0')) for a in tail))
 		return True if (None is not tail) and (not skip) else None
+	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# @used-by :meth:`CommandInspector.__classify_inv()`
+	# @uses :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.match_py_runner()`
 	@staticmethod
 	def __match_py_runner(inv: ParsedInvocation) -> bool | None:
-		exe, args, r = (CommandInspector.__norm_exe(inv.raw_executable), inv.args, None)
-		mod = inv.python_target.lower() if inv.is_python and 'module' == inv.python_target_kind else ''
-		if 'unittest' == mod:
-			if any(('discover' == a.lower() for a in args)):
-				pat = CommandInspector.__extract_pattern(args)
-				r = None is pat or '*' in pat or '?' in pat
-			else:
-				r = (0 == len([a for a in args if a and (not a.startswith('-'))])) and (not CommandInspector.__has_flag(args, ('-k',)))
-		elif mod in ('nosetests', 'pytest', 'tox') or exe in ('nosetests', 'pytest', 'tox'):
-			r = (not CommandInspector.__has_flag(args, ('-k',))) and (not any(('::' in a for a in args))) and (not CommandInspector.__has_single_test(args))
-		return r
+		return NarrowPytestFlagSpecification.match_py_runner(inv, CommandInspector.__norm_exe(inv.raw_executable))
 	# @used-by :meth:`CommandInspector.__extract_inv_write_targets()`
 	# @used-by :meth:`CommandInspector.__iter_delete_paths()`
 	# @used-by :meth:`CommandInspector.__match_direct_script()`
@@ -338,6 +332,7 @@ class CommandInspector:
 	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_php_wrapper_phpunit_directory_is_full_suite()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_command_inspector_and_service_exempt_with_cpython_x_and_w_flags()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_command_inspector_classifies_worktree_land_variants()`
+	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_01_narrow_pytest_flag_specification_and_command_inspector_reject_filters_and_subdirs()`
 	def classify_test_command(self) -> dict:
 		if not isinstance(self.__cmd, str) or not self.__cmd.strip():
 			r = {'has_ordinary_test': False, 'has_worktree_land': False, 'is_full_suite': False, 'is_test_cmd': False, 'ordinary_full_suite': False, 'rigged_failure': False, 'target_paths': [], 'worktree_land_only': False}

@@ -272,6 +272,7 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__has_single_test()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__match_direct_script()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.shell_test_delete_targets()`
+	# @used-by :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.is_full_suite_args()`
 	# @used-by :meth:`Df.Harness.Tdd.SubstantiveTestChecker.SubstantiveTestChecker.__nonpy_source_text_issues()`
 	# @used-by :meth:`Df.Harness.Tdd.SubstantiveTestChecker.SubstantiveTestChecker.ast_expr_contains_code_literal()`
 	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_01_python_production_camel_spec_modules_classify_as_production()`

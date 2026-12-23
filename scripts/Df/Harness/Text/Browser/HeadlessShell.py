@@ -4,47 +4,68 @@ from pathlib import Path
 import subprocess
 import tempfile
 import time
+# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
+from Df.Harness.TestRunner.ProcessTree import ProcessTree
+from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
 from Df.Harness.Text.Browser.UserAgentProfile import UserAgentProfile
-from Df.Harness.lib.browser import NO_WINDOW, dfh_checked_ws, dfh_http_json, dfh_read_active_port_file, dfh_resolve_headless_shell
+from Df.Harness.lib.browser import dfh_checked_ws, dfh_http_json, dfh_read_active_port_file, dfh_resolve_headless_shell
 from agent_tools.runtime import settings
+_REAL_POPEN = subprocess.Popen
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class HeadlessShell:
+	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__lazy_headless_fetch()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__run_browser_url()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__shell_ctx()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_cdp_session_headless_shell_and_dom_poller()`
 	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_03_headless_shell_and_mcp_args_propagate_user_agent_flag()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
-	def __init__(self, config=None, *, executable=None):
+	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_05_headless_shell_uses_normal_priority_skips_mocked_slot_and_releases_on_error()`
+	def __init__(self, config=None, *, executable=None, use_browser_slot: bool | None=None):
 		self.config = settings() if None is config else config
 		self.executable = Path(executable) if executable else dfh_resolve_headless_shell(self.config)
+		self.__use_browser_slot = use_browser_slot
+		self.__slot_ctx = None
 		self.__temp_dir = None
 		self.__proc = None
 		self.endpoint = None
 		self.browser_ws = None
 		self.version = None
+	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__lazy_headless_fetch()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__run_browser_url()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__shell_ctx()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_cdp_session_headless_shell_and_dom_poller()`
 	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_03_headless_shell_and_mcp_args_propagate_user_agent_flag()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
+	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_05_headless_shell_uses_normal_priority_skips_mocked_slot_and_releases_on_error()`
+	# @uses :meth:`Df.Harness.TestRunner.ProcessTree.ProcessTree.normal_popen_kwargs()`
+	# @uses :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.browser_slot()`
 	def __enter__(self):
 		if not self.executable.is_file():
 			raise FileNotFoundError(f'Configured chrome-headless-shell executable does not exist: {self.executable}')
-		self.__temp_dir = tempfile.TemporaryDirectory(prefix='harness-chs-')
-		udd = Path(self.__temp_dir.name)
-		# 2026-12-14 "Adapt chrome-headless-shell to Stable 159 with User-Agent and Client Hints override": https://github.com/dmitry-ai/harness/issues/729
-		ua_flag = UserAgentProfile.from_executable(self.executable, suffix=UserAgentProfile.config_suffix(self.config)).cli_flag()
-		argv = [str(self.executable), '--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-sync', '--remote-debugging-port=0', f'--user-data-dir={udd}', ua_flag]
-		self.__proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
-		port = self.__wait_active_port(udd / 'DevToolsActivePort')
-		self.endpoint = f'http://127.0.0.1:{port}'
-		self.__wait_version()
+		want_slot = (subprocess.Popen is _REAL_POPEN) if None is self.__use_browser_slot else bool(self.__use_browser_slot)
+		if want_slot:
+			self.__slot_ctx = WorkerSemaphore.browser_slot()
+			self.__slot_ctx.__enter__()
+		try:
+			self.__temp_dir = tempfile.TemporaryDirectory(prefix='harness-chs-')
+			udd = Path(self.__temp_dir.name)
+			# 2026-12-14 "Adapt chrome-headless-shell to Stable 159 with User-Agent and Client Hints override": https://github.com/dmitry-ai/harness/issues/729
+			ua_flag = UserAgentProfile.from_executable(self.executable, suffix=UserAgentProfile.config_suffix(self.config)).cli_flag()
+			argv = [str(self.executable), '--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-sync', '--remote-debugging-port=0', f'--user-data-dir={udd}', ua_flag]
+			self.__proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **ProcessTree.normal_popen_kwargs())
+			port = self.__wait_active_port(udd / 'DevToolsActivePort')
+			self.endpoint = f'http://127.0.0.1:{port}'
+			self.__wait_version()
+		except Exception:
+			self.close()
+			raise
 		return self
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__shell_ctx()`
 	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_03_headless_shell_and_mcp_args_propagate_user_agent_flag()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_live_headless_shell_contract()`
+	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_05_headless_shell_uses_normal_priority_skips_mocked_slot_and_releases_on_error()`
 	def __exit__(self, exc_type, exc, tb):
 		self.close()
 		return False
@@ -96,6 +117,8 @@ class HeadlessShell:
 		if not self.browser_ws:
 			self.close()
 			raise RuntimeError('chrome-headless-shell /json/version did not become ready')
+	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
+	# @used-by :meth:`HeadlessShell.__enter__()`
 	# @used-by :meth:`HeadlessShell.__exit__()`
 	# @used-by :meth:`HeadlessShell.__wait_active_port()`
 	# @used-by :meth:`HeadlessShell.__wait_version()`
@@ -112,3 +135,7 @@ class HeadlessShell:
 				temp_dir.cleanup()
 			except OSError:
 				pass
+		slot_ctx = self.__slot_ctx
+		self.__slot_ctx = None
+		if None is not slot_ctx:
+			slot_ctx.__exit__(None, None, None)

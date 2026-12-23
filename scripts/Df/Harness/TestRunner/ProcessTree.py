@@ -11,6 +11,8 @@ class ProcessTree:
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	BELOW_NORMAL_PRIORITY = getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0x00004000)
 	NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
+	NORMAL_PRIORITY = getattr(subprocess, 'NORMAL_PRIORITY_CLASS', 0x00000020)
 	POPEN_TREE_KWARGS: dict = {'creationflags': NO_WINDOW} if df_is_windows() else {'start_new_session': True}
 	# @used-by :func:`agent_tools.process_tree.kill_process_tree()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__poll_proc()`
@@ -75,6 +77,14 @@ class ProcessTree:
 						pass
 				r += 1
 		return r
+	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromePipeRunner.ChromePipeRunner.run()`
+	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessShell.HeadlessShell.__enter__()`
+	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_02_process_tree_normal_popen_kwargs_windows_and_posix()`
+	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_05_headless_shell_uses_normal_priority_skips_mocked_slot_and_releases_on_error()`
+	@classmethod
+	def normal_popen_kwargs(cls) -> dict:
+		return {'creationflags': cls.NO_WINDOW | cls.NORMAL_PRIORITY} if df_is_windows() else {'start_new_session': True}
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__execute_pytest()`
 	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_01_process_tree_worker_popen_kwargs_sets_below_normal_priority_on_windows_and_nice_on_posix()`
