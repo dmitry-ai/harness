@@ -54,6 +54,8 @@ class CodeClassifier:
 		'conftest.py', 'helpers.py', 'test_helpers.py', 'testutils.py', 'test_utils.py', 'fixtures.py',
 		'testworkspace.cs', 'windowlifecyclehost.cs', 'runhidden.vbs', 'assertions.java', 'assertions.hpp',
 	})
+	# 2026-12-23 "Prevent CodeClassifier from misclassifying production Specification modules as test files": https://github.com/dmitry-ai/harness/issues/493
+	TEST_PY_CAMEL_SUFFIX_RE = re.compile(r'.+(?:Test|Tests|Regression)$')
 	# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
 	__SCOPED_PROJ_REPOS: ContextVar[dict[str, list[Path]] | None] = ContextVar('df_code_classifier_proj_repos', default=None)
 	__SCOPED_SCOPE_CACHE: ContextVar[dict[str, Path] | None] = ContextVar('df_code_classifier_scope_cache', default=None)
@@ -66,6 +68,8 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__staged_entry_texts()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_file_write_event()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.classify_write()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_01_python_production_camel_spec_modules_classify_as_production()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_02_actual_test_files_across_languages_remain_test()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	def __init__(self, path: str | Path, *, content: str | None=None) -> None:
 		self.__path = path
@@ -79,6 +83,8 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__staged_entry_texts()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_file_write_event()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.classify_write()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_01_python_production_camel_spec_modules_classify_as_production()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_02_actual_test_files_across_languages_remain_test()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	def classify(self) -> str:
 		if not CodeClassifier.is_software_code_file(self.__path, content=self.__content):
@@ -242,6 +248,8 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.shell_test_delete_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.SubstantiveTestChecker.SubstantiveTestChecker.__nonpy_source_text_issues()`
 	# @used-by :meth:`Df.Harness.Tdd.SubstantiveTestChecker.SubstantiveTestChecker.ast_expr_contains_code_literal()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_01_python_production_camel_spec_modules_classify_as_production()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_02_actual_test_files_across_languages_remain_test()`
 	@staticmethod
 	def is_test_file(path: str | Path, *, content: str | None=None) -> bool:
 		if not CodeClassifier.is_software_code_file(path, content=content):
@@ -250,7 +258,9 @@ class CodeClassifier:
 			p = Path(str(path))
 			dir_parts_low = [part.lower() for part in p.parts[:-1]]
 			stem = p.stem
-			r = any((seg in CodeClassifier.TEST_DIR_SEGMENTS for seg in dir_parts_low)) or bool(CodeClassifier.TEST_FILENAME_RE.match(stem)) or bool(CodeClassifier.TEST_CAMEL_SUFFIX_RE.match(stem)) or p.name.lower() in CodeClassifier.TEST_HELPER_FILENAMES
+			# 2026-12-23 "Prevent CodeClassifier from misclassifying production Specification modules as test files": https://github.com/dmitry-ai/harness/issues/493
+			camel_re = CodeClassifier.TEST_PY_CAMEL_SUFFIX_RE if p.suffix.lower() in ('.py', '.pyi', '.pyx') else CodeClassifier.TEST_CAMEL_SUFFIX_RE
+			r = any((seg in CodeClassifier.TEST_DIR_SEGMENTS for seg in dir_parts_low)) or bool(CodeClassifier.TEST_FILENAME_RE.match(stem)) or bool(camel_re.match(stem)) or p.name.lower() in CodeClassifier.TEST_HELPER_FILENAMES
 		return r
 	# @used-by :func:`agent_tools.tdd.classifier._norm_posix()`
 	# @used-by :meth:`CodeClassifier.__resolve_code_scope_uncached()`

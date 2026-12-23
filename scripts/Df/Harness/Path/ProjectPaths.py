@@ -666,6 +666,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_cli_common`
 	# @used-by :mod:`test_cli_output_json`
 	# @used-by :mod:`test_cli_registry`
+	# @used-by :mod:`test_code_classifier_python_spec`
 	# @used-by :mod:`test_code_fanout_gates`
 	# @used-by :mod:`test_code_formatting_rules`
 	# @used-by :mod:`test_code_outline_and_evidence_excerpt`
