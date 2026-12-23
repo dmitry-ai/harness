@@ -14,6 +14,8 @@ class AspectRegistry:
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_02_registry_select_filters_stage_surface_and_tool_with_zero_imports()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_03_registry_lazy_load_version_hash_and_duplicate_rejection()`
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_03_gate_engine_short_circuits_granted_aspect_with_zero_imports_and_runs_observers()`
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_04_gate_engine_applies_ratchet_and_mutators()`
 	def __init__(self) -> None:
 		self.__specs: dict[str, AspectSpec] = {}
 		self.__checks: dict[str, AtomicCheck] = {}
@@ -44,6 +46,8 @@ class AspectRegistry:
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_02_registry_select_filters_stage_surface_and_tool_with_zero_imports()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_03_registry_lazy_load_version_hash_and_duplicate_rejection()`
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_03_gate_engine_short_circuits_granted_aspect_with_zero_imports_and_runs_observers()`
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_04_gate_engine_applies_ratchet_and_mutators()`
 	def register(self, spec: AspectSpec) -> None:
 		if spec.id in self.__specs:
 			raise ValueError(f'Duplicate AspectSpec id: {spec.id}')

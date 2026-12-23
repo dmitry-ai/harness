@@ -1,0 +1,78 @@
+# 2026-12-23 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from collections.abc import Callable, Mapping
+from typing import Any
+from Df.Harness.Aspect.Providers.TextBaselineProvider import TextBaselineProvider
+from Df.Harness.Aspect.Stage import Stage
+from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
+# 2026-12-23 "Implement StageContext flyweight providers and GateEngine pipeline": https://github.com/dmitry-ai/harness/issues/845
+class StageContext:
+	# @used-by :meth:`StageContext.for_baseline()`
+	# @used-by :meth:`StageContext.with_tool_args()`
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_03_gate_engine_short_circuits_granted_aspect_with_zero_imports_and_runs_observers()`
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_04_gate_engine_applies_ratchet_and_mutators()`
+	def __init__(self, *, stage: Stage, target: TargetDescriptor, raw_text: str | None=None, baseline_text: str | None=None, tool_args: dict[str, Any] | None=None, payload: dict[str, Any] | None=None, extra: dict[str, Any] | None=None, allow_disk_baseline: bool | None=None) -> None:
+		self.stage = stage
+		self.target = target
+		self.__raw_text = raw_text
+		self.__baseline_text = baseline_text
+		self.__allow_disk_baseline = (Stage.PRE_TOOL == stage and None is not raw_text) if None is allow_disk_baseline else bool(allow_disk_baseline)
+		self.tool_args: dict[str, Any] = dict(tool_args) if isinstance(tool_args, dict) else {}
+		self.payload: dict[str, Any] = dict(payload) if isinstance(payload, dict) else {}
+		self.extra: dict[str, Any] = dict(extra) if isinstance(extra, dict) else {}
+		self.__cache: dict[str, Any] = {}
+	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
+	# @used-by :meth:`StageContext.for_baseline()`
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
+	def baseline_text(self) -> str | None:
+		return self.get_or_compute('baseline_text', lambda: TextBaselineProvider.read_baseline(self.target.path, self.__baseline_text, allow_disk_fallback=self.__allow_disk_baseline))
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
+	def commonmark_tokens(self) -> tuple[Any, ...]:
+		from Df.Harness.Aspect.Providers.CommonMarkProvider import CommonMarkProvider
+		return self.get_or_compute('commonmark_tokens', lambda: CommonMarkProvider.parse(self.raw_text()))
+	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
+	def for_baseline(self) -> StageContext:
+		# @used-by :meth:`StageContext.for_baseline()`
+		def _build() -> StageContext:
+			base = self.baseline_text()
+			return StageContext(stage=self.stage, target=self.target, raw_text='' if None is base else base, baseline_text=None, tool_args=self.tool_args, payload=self.payload, extra=self.extra, allow_disk_baseline=False)
+		return self.get_or_compute('baseline_context', _build)
+	# @used-by :meth:`StageContext.baseline_text()`
+	# @used-by :meth:`StageContext.commonmark_tokens()`
+	# @used-by :meth:`StageContext.for_baseline()`
+	# @used-by :meth:`StageContext.parsed_commands()`
+	# @used-by :meth:`StageContext.py_ast()`
+	# @used-by :meth:`StageContext.raw_text()`
+	# @used-by :meth:`StageContext.tier0_index()`
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
+	def get_or_compute(self, key: str, factory: Callable[[], Any]) -> Any:
+		if key not in self.__cache:
+			self.__cache[key] = factory()
+		return self.__cache[key]
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
+	def parsed_commands(self) -> tuple[Any, ...]:
+		from Df.Harness.Aspect.Providers.CommandAstProvider import CommandAstProvider
+		cmd = str(self.tool_args.get('CommandLine') or self.tool_args.get('command') or '')
+		return self.get_or_compute('parsed_commands', lambda: CommandAstProvider.parse(cmd))
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
+	def py_ast(self) -> Any:
+		from Df.Harness.Aspect.Providers.PythonAstProvider import PythonAstProvider
+		return self.get_or_compute('py_ast', lambda: PythonAstProvider.parse(self.raw_text()))
+	# @used-by :meth:`StageContext.commonmark_tokens()`
+	# @used-by :meth:`StageContext.py_ast()`
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_04_gate_engine_applies_ratchet_and_mutators()`
+	def raw_text(self) -> str:
+		return self.get_or_compute('raw_text', lambda: TextBaselineProvider.resolve_text(self.target.path, self.__raw_text))
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
+	def tier0_index(self) -> Mapping[str, str]:
+		from Df.Harness.Aspect.Providers.Tier0IndexProvider import Tier0IndexProvider
+		paths = self.extra.get('tier0_paths') or ()
+		return self.get_or_compute('tier0_index', lambda: Tier0IndexProvider.build(paths))
+	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_mutators()`
+	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
+	def with_tool_args(self, updated: dict[str, Any]) -> StageContext:
+		merged = {**self.tool_args, **updated}
+		return StageContext(stage=self.stage, target=self.target, raw_text=self.__raw_text, baseline_text=self.__baseline_text, tool_args=merged, payload=self.payload, extra=self.extra, allow_disk_baseline=self.__allow_disk_baseline)

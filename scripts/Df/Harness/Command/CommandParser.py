@@ -235,6 +235,7 @@ class CommandParser:
 	# @used-by :meth:`CommandParser.parse_first()`
 	# @used-by :meth:`CommandParser.unwrap_watchdog()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewerCallFilter.ReviewerCallFilter.is_unsafe_reviewer_command()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.CommandAstProvider.CommandAstProvider.parse()`
 	# @used-by :meth:`Df.Harness.Gate.BatchSynthesisGate.BatchSynthesisGate.__runs_build_analyses()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__worktree_full_suite_deny()`

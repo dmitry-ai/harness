@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from Df.Harness.Aspect.Violation import Violation
 # 2026-12-23 "Implement stdlib AspectCore metadata registry and violation ratchet": https://github.com/dmitry-ai/harness/issues/844
 class ViolationRatchet:
+	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_04_violation_ratchet_suppresses_baseline_and_reports_new_occurrences()`
 	@staticmethod
 	def filter_new(candidate: Sequence[Violation], baseline: Sequence[Violation]) -> tuple[Violation, ...]:
