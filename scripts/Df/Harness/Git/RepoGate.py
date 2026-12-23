@@ -61,6 +61,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__are_unchecked_out_branches()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__matches_target_sha()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.merger_lease_scope()`
+	# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.compute_key()`
 	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__dirty_files()`
 	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__init__()`
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__plan()`
@@ -191,6 +192,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__sync_combined_xref()`
 	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.find_blocking()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__matches_target_sha()`
+	# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.compute_key()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.begin()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__branch_sha()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`

@@ -25,6 +25,7 @@ class BatchWorktreeLander:
 	__DOCBLOCK_EDGE_RE = re.compile(r'^\s*(?:/\*\*|\*/)\s*$')
 	__UNUSED_USED_BY_RE = re.compile(r'^\s*(?:#|//|\*)\s*(?:-\s*)?@used-by\s+unused\s*$')
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
+	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_02_batch_lander_phase2_retry_hits_cache_across_new_commit_sha()`
 	def __init__(self, worktrees: Sequence[Path | str], cfg: dict, *, max_optimistic_retries: int=2) -> None:
 		self.__raw_wts = tuple((Path(w) for w in worktrees))
 		self.__cfg = cfg
@@ -230,7 +231,8 @@ class BatchWorktreeLander:
 		if ok_land and 0 < test_runs and isinstance(tr, dict) and True is tr.get('ok') and (None is total or (int is type(total) and 0 < total)):
 			for it in items:
 				target_p = it['wt'] if None is not ExecutionReceiptRepository.resolve_turns_dir(it['wt']) else main_repo
-				ExecutionReceiptRepository.record('worktree_land', {'main_repo': str(main_repo), 'worktree_path': str(it['wt']), 'branch': it['branch'], 'ok': True, 'test_runs': test_runs, 'exit_code': 0, 'batch': True, 'started_ts': started_ts}, target_path=target_p, from_runner=True)
+				# 2026-12-23 "Implement tree-addressed Phase1VerificationCache preserving TDD-FULL-GATE receipts (WT-5)": https://github.com/dmitry-ai/harness/issues/841
+				ExecutionReceiptRepository.record('worktree_land', {'main_repo': str(main_repo), 'worktree_path': str(it['wt']), 'branch': it['branch'], 'ok': True, 'phase1_cached': bool(tr.get('phase1_cached')), 'test_runs': test_runs, 'exit_code': 0, 'batch': True, 'started_ts': started_ts}, target_path=target_p, from_runner=True)
 	# @used-by :meth:`BatchWorktreeLander.__replay_worktrees()`
 	def __replay_item_commits(self, main_repo: Path, staging: Path, item: dict) -> tuple[str | None, int]:
 		err, n_commits, skip = (None, 0, item['xref_only'])
@@ -326,6 +328,7 @@ class BatchWorktreeLander:
 					r = am.stderr.strip() or am.stdout.strip() or 'Failed to amend combined xref sync'
 		return r
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
+	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_02_batch_lander_phase2_retry_hits_cache_across_new_commit_sha()`
 	def land(self) -> dict:
 		started_ts = datetime.now(timezone.utc).isoformat()
 		err, main_repo, items = self.__preflight()

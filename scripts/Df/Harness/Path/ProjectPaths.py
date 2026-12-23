@@ -262,6 +262,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__lease_auth_path()`
+	# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.__init__()`
 	# @used-by :meth:`Df.Harness.Git.PolyglotTestRunner.PolyglotTestRunner.__sandbox_root()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_python_suite_with_cov()`
 	# @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.load()`
@@ -867,6 +868,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_perf_profile_tests`
 	# @used-by :mod:`test_perf_sqlite_and_hook_telemetry`
 	# @used-by :mod:`test_perf_timesheet`
+	# @used-by :mod:`test_phase1_verification_cache`
 	# @used-by :mod:`test_plan_deliverable_pipeline`
 	# @used-by :mod:`test_platform_review_storage_root`
 	# @used-by :mod:`test_polyglot_land`

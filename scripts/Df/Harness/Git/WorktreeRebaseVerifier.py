@@ -32,16 +32,12 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_07_mod_role_external_runner_tags_and_preflight_fanout_cap()`
 	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_08_multi_seed_self_mod_decorated_local_and_symbol_precise_prod_edges()`
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool, workers: int | None, no_tests_reason: str | None=None, git_exec_fn=None, polyglot_test_fn=None) -> None:
-		self.__main_repo = main_repo
-		self.__wt_path = wt_path
-		self.__branch = branch
-		self.__target_branch = target_branch
-		self.__run_tests = run_tests
-		self.__workers = workers
-		self.__no_tests_reason = no_tests_reason
+		self.__main_repo, self.__wt_path = (main_repo, wt_path)
+		self.__branch, self.__target_branch = (branch, target_branch)
+		self.__run_tests, self.__workers, self.__no_tests_reason = (run_tests, workers, no_tests_reason)
 		self.__git_exec = git_exec_fn if None is not git_exec_fn else dfh_git_exec
 		self.__polyglot_test = polyglot_test_fn
-	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_uncached_land_checks()`
 	def __check_diff_coverage(self, test_runs: int, test_res: dict | None, plan: dict | None, *, cov: dict | None=None) -> dict | None:
 		from agent_tools.doc5_replay_audit import verify_worktree_answer_gate_corpus
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
@@ -51,11 +47,8 @@ class WorktreeRebaseVerifier:
 			r: dict | None = self.__fail_land('diff_coverage', cov_msg, test_runs=test_runs, test_result=test_res, plan=plan)
 		else:
 			corpus = verify_worktree_answer_gate_corpus(self.__wt_path, self.__target_branch)
-			if corpus.get('valid'):
-				r = None
-			else:
-				bad = ', '.join([*(corpus.get('false_positives') or ()), *(corpus.get('false_negatives') or ())][:8]) or str(corpus.get('error') or 'corpus regression')
-				r = self.__fail_land('answer_gate_corpus', f'Answer-gate feature-turn corpus regression: {bad}', test_runs=test_runs, test_result=test_res, plan=plan)
+			bad = ', '.join([*(corpus.get('false_positives') or ()), *(corpus.get('false_negatives') or ())][:8]) or str(corpus.get('error') or 'corpus regression')
+			r = None if corpus.get('valid') else self.__fail_land('answer_gate_corpus', f'Answer-gate feature-turn corpus regression: {bad}', test_runs=test_runs, test_result=test_res, plan=plan)
 		return r
 	# 2026-12-14 "Enforce fail-fast parent requirement in Service and Git gates": https://github.com/dmitry-ai/harness/issues/750
 	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
@@ -125,6 +118,7 @@ class WorktreeRebaseVerifier:
 		return tags
 	# @used-by :meth:`WorktreeRebaseVerifier.__check_diff_coverage()`
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_uncached_land_checks()`
 	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
 	def __fail_land(self, stage: str, error: str, *, test_runs: int=0, test_result: dict | None=None, plan: dict | None=None) -> dict:
 		return dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, stage, error, test_runs=test_runs, test_result=test_result, plan=plan)
@@ -203,22 +197,17 @@ class WorktreeRebaseVerifier:
 		else:
 			r = self.__run_single_pass_cov(tests_dir, added, timings_path)
 		return r
+	# 2026-12-23 "Implement tree-addressed Phase1VerificationCache preserving TDD-FULL-GATE receipts (WT-5)": https://github.com/dmitry-ai/harness/issues/841
 	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
 	def __run_land_checks(self) -> tuple[dict | None, int, dict | None, dict]:
+		from Df.Harness.Git.Phase1VerificationCache import Phase1VerificationCache
 		from agent_tools.tdd.diff_executability import resolve_land_test_plan
 		plan = resolve_land_test_plan(self.__wt_path, self.__target_branch, run_tests=self.__run_tests, no_tests_reason=self.__no_tests_reason, project_root=project_paths(self.__main_repo).root)
 		if plan['blocked_error']:
 			r = (self.__fail_land('no_tests_blocked', str(plan['blocked_error']), plan=plan), 0, None, plan)
 		else:
 			eff_run = bool(plan['should_run_tests'])
-			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-			ok_tests, test_runs, test_res, cov_res = self.__run_tests_suite(eff_run)
-			if not ok_tests:
-				stage = str((test_res or {}).get('failure_stage') or 'tests')
-				msg = 'Host state mutated during sandboxed tests' if 'host_mutation' == stage else ('Sandboxed land tests timed out' if (test_res or {}).get('timed_out') else 'Full test suite failed on rebased worktree')
-				err = self.__fail_land(stage, msg, test_runs=test_runs, test_result=test_res, plan=plan)
-			else:
-				err = self.__check_diff_coverage(test_runs, test_res, plan, cov=cov_res) if eff_run else None
+			err, test_runs, test_res = Phase1VerificationCache(self.__main_repo).verify_or_run(self.__wt_path, self.__target_branch, plan, eff_run=eff_run, run_fn=lambda: self.__run_uncached_land_checks(eff_run, plan))
 			r = (err, test_runs, test_res, plan)
 		return r
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
@@ -258,7 +247,7 @@ class WorktreeRebaseVerifier:
 			ok = bool(res.get('ok'))
 			cov = DiffCoverage.evaluate_collected(self.__wt_path, added, cov_dir, exit_code=0 if ok else 1, timed_out=bool(res.get('timed_out')))
 		return (ok, 1, res, cov)
-	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_uncached_land_checks()`
 	def __run_tests_suite(self, eff_run: bool) -> tuple[bool, int, dict | None, dict | None]:
 		tests_dir = self.__wt_path / 'tests'
 		if not eff_run:
@@ -280,6 +269,17 @@ class WorktreeRebaseVerifier:
 				else:
 					os.environ['HARNESS_LAND_VERIFIER'] = prev_land
 		return r
+	# 2026-12-23 "Implement tree-addressed Phase1VerificationCache preserving TDD-FULL-GATE receipts (WT-5)": https://github.com/dmitry-ai/harness/issues/841
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
+	def __run_uncached_land_checks(self, eff_run: bool, plan: dict) -> tuple[dict | None, int, dict | None]:
+		ok_tests, test_runs, test_res, cov_res = self.__run_tests_suite(eff_run)
+		if not ok_tests:
+			stage = str((test_res or {}).get('failure_stage') or 'tests')
+			msg = 'Host state mutated during sandboxed tests' if 'host_mutation' == stage else ('Sandboxed land tests timed out' if (test_res or {}).get('timed_out') else 'Full test suite failed on rebased worktree')
+			err: dict | None = self.__fail_land(stage, msg, test_runs=test_runs, test_result=test_res, plan=plan)
+		else:
+			err = self.__check_diff_coverage(test_runs, test_res, plan, cov=cov_res) if eff_run else None
+		return (err, test_runs, test_res)
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
 	def __select_preflight_tests(self, tests_dir: Path, added: dict, total_tests: int) -> tuple[list[Path], bool]:

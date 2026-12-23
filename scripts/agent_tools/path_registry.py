@@ -202,6 +202,7 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 # @used-by :meth:`Df.Harness.Git.MagentoComposerLocator.MagentoComposerLocator.__collect_project_repos()`
 # @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__lease_auth_path()`
+# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.__init__()`
 # @used-by :meth:`Df.Harness.Git.PolyglotTestRunner.PolyglotTestRunner.__sandbox_root()`
 # @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.is_issue_tracked()`
 # @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.tdd_project_root()`

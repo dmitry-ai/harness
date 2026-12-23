@@ -75,6 +75,8 @@ def journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.release()`
 # @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__clear_lease_auth()`
 # @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__write_lease_auth()`
+# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.lookup()`
+# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.store()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__update_single_turn_locked()`
 # @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.__clear_hold_file()`
 # @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.__write_json()`
@@ -143,6 +145,8 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__write_verified()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__save()`
 # @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__write_lease_auth()`
+# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.__read_valid_locked()`
+# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.store()`
 # @used-by :meth:`Df.Harness.Git.WorktreeExcludeManager.WorktreeExcludeManager.__append_pattern()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__update_single_turn_locked()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.persist_issue_evidence()`

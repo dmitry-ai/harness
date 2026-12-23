@@ -53,6 +53,7 @@ def is_git_path_non_executable(repo_root: Path, rel_posix: str, *, disk_text: st
 def is_non_executable_diff(path: str | Path, old_text: str | None, new_text: str | None, *, repo_root: Path | None=None, message: str | None=None, project_root: Path | None=None) -> bool:
 	return DiffExecutability.is_non_executable_diff(path, old_text, new_text, repo_root=repo_root, message=message, project_root=project_root)
 # @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
+# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_03_invalidation_on_tree_or_plan_change_and_dirty_worktree()`
 # @used-by :mod:`agent_tools.tdd.diff_executability`
 # @used-by :mod:`agent_tools.tdd_gate`
 # @used-by :mod:`agent_tools.tdd`
