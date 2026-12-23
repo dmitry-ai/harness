@@ -178,7 +178,6 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :meth:`Df.Harness.Review.MerkleCacheUpdater.MerkleCacheUpdater.update()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.record_exemption()`
 # @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.save()`
-# @used-by :meth:`Df.Harness.Tdd.TestImpactRecorder.TestImpactRecorder.stop_and_flush()`
 # @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.save_timings_map()`
 # @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__renew_browser_lease()`
 # @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__try_reserve_browser()`

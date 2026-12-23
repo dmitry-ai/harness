@@ -201,6 +201,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.extract_bg_task_ids()`
 	# @used-by :meth:`Df.Harness.Tdd.ServiceExempt.ServiceExempt.__is_service_write_path()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactRecorder.TestImpactRecorder.__normalize_qualname()`
+	# @used-by :meth:`Df.Harness.Tdd.TestImpactRecorder.TestImpactRecorder.prepare_env_overlay()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__extract_cmd_worktree_ids()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__iter_git_flag_paths()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__worktree_project_prefix()`

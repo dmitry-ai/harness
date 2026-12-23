@@ -150,7 +150,7 @@ class W2ImpactRecorderAndIndexTests(unittest.TestCase):
 			pm = SimpleNamespace(hasplugin=lambda n: False, register=lambda obj, name: registered.append((obj, name)))
 			cfg = SimpleNamespace(pluginmanager=pm, workerinput={'workerid': 'gw0'})
 			import conftest
-			with patch.dict(os.environ, {'HARNESS_RECORD_IMPACT': '1', 'HARNESS_IMPACT_DIR': str(shards_dir), 'HARNESS_IMPACT_REPO': str(repo)}, clear=False):
+			with patch.dict(os.environ, {'HARNESS_IMPACT_DIR': str(shards_dir), 'HARNESS_IMPACT_NODEID': '', 'HARNESS_IMPACT_REPO': str(repo), 'HARNESS_RECORD_IMPACT': '1'}, clear=False):
 				conftest.pytest_configure(cfg)
 			self.assertTrue(any(('df_harness_impact_plugin' == name for _, name in registered)), registered)
 			self.assertFalse(any(('df_harness_receipt_plugin' == name for _, name in registered)), registered)
@@ -212,5 +212,68 @@ class W2ImpactRecorderAndIndexTests(unittest.TestCase):
 			data = json.loads(shard.read_text(encoding='utf-8'))
 			self.assertEqual(['tests/test_direct.py::test_cb'], data.get('cfg:runtime.json'))
 			self.assertEqual(['tests/test_direct.py::test_cb'], data.get('sym:scripts/a.py::<module>'))
+	# 2026-12-23 "Prevent recursive sitecustomize chaining in TestImpactRecorder": https://github.com/dmitry-ai/harness/issues/867
+	# @used-by :mod:`unittest`
+	def test_07_stacked_sitecustomize_overlays_do_not_recurse_infinitely(self) -> None:
+		from Df.Harness.Tdd.TestImpactRecorder import TestImpactRecorder
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			repo = root / 'repo'
+			(repo / 'scripts').mkdir(parents=True)
+			(repo / 'scripts/calc.py').write_text('def add(a: int, b: int) -> int:\n\treturn a + b\n', encoding='utf-8')
+			ov1, _sd1 = TestImpactRecorder.prepare_env_overlay(repo, root / 'ov1', base_pythonpath=str(repo / 'scripts'))
+			self.assertNotIn(str(SCRIPTS), ov1['PYTHONPATH'])
+			ov2, sd2 = TestImpactRecorder.prepare_env_overlay(repo, root / 'ov2', base_pythonpath=ov1['PYTHONPATH'])
+			env = {**os.environ, **ov2, 'HARNESS_IMPACT_NODEID': 'tests/test_stack.py::T::test_nested'}
+			proc = subprocess.run([sys.executable, '-c', 'import calc; assert 5 == calc.add(2, 3)'], cwd=str(repo), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30, check=False)
+			self.assertEqual(0, proc.returncode, proc.stderr)
+			self.assertNotIn('RecursionError', proc.stderr)
+			self.assertGreaterEqual(len(list(sd2.glob('*.json'))), 1)
+	# 2026-12-23 "Prevent recursive sitecustomize chaining in TestImpactRecorder": https://github.com/dmitry-ai/harness/issues/867
+	# @used-by :mod:`unittest`
+	def test_08_stacked_overlays_execute_downstream_sitecustomize_once(self) -> None:
+		from Df.Harness.Tdd.TestImpactRecorder import TestImpactRecorder
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			repo, cov_site, counter = (root / 'repo', root / 'cov_site', root / 'counter.txt')
+			(repo / 'scripts').mkdir(parents=True)
+			cov_site.mkdir()
+			(repo / 'scripts/calc.py').write_text('def add(a: int, b: int) -> int:\n\treturn a + b\n', encoding='utf-8')
+			(cov_site / 'sitecustomize.py').write_text(f"from pathlib import Path\np = Path({str(counter)!r})\nc = int(p.read_text(encoding='utf-8')) if p.is_file() else 0\np.write_text(str(c + 1), encoding='utf-8')\n", encoding='utf-8')
+			ov1, _sd1 = TestImpactRecorder.prepare_env_overlay(repo, root / 'ov1', base_pythonpath=f"{cov_site}{os.pathsep}{repo / 'scripts'}")
+			ov2, sd2 = TestImpactRecorder.prepare_env_overlay(repo, root / 'ov2', base_pythonpath=ov1['PYTHONPATH'])
+			env = {**os.environ, **ov2, 'HARNESS_IMPACT_NODEID': 'tests/test_stack.py::T::test_once'}
+			proc = subprocess.run([sys.executable, '-c', 'import calc; assert 5 == calc.add(2, 3)'], cwd=str(repo), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30, check=False)
+			self.assertEqual(0, proc.returncode, proc.stderr)
+			self.assertEqual('1', counter.read_text(encoding='utf-8').strip())
+			self.assertGreaterEqual(len(list(sd2.glob('*.json'))), 1)
+	# 2026-12-23 "Prevent recursive sitecustomize chaining in TestImpactRecorder": https://github.com/dmitry-ai/harness/issues/867
+	# @used-by :mod:`unittest`
+	def test_09_subprocess_sitecustomize_keeps_sys_modules_free_of_df_agent_tools_ast_and_pathlib(self) -> None:
+		from Df.Harness.Tdd.TestImpactRecorder import TestImpactRecorder
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			repo = root / 'repo'
+			(repo / 'scripts').mkdir(parents=True)
+			(repo / 'scripts/calc.py').write_text('def add(a: int, b: int) -> int:\n\treturn a + b\n', encoding='utf-8')
+			(repo / 'runtime.json').write_text('{}\n', encoding='utf-8')
+			overlay, shards_dir = TestImpactRecorder.prepare_env_overlay(repo, root / 'ov', base_pythonpath=str(repo / 'scripts'))
+			probe = "import calc, sys; assert 5 == calc.add(2, 3); bad = sorted(m for m in sys.modules if m in ('ast', 'pathlib', 'Df', 'agent_tools') or m.startswith(('Df.', 'agent_tools.'))); assert not bad, bad; open('runtime.json', encoding='utf-8').read()"
+			env = {**os.environ, **overlay, 'HARNESS_IMPACT_NODEID': 'tests/test_iso.py::T::test_clean'}
+			proc = subprocess.run([sys.executable, '-c', probe], cwd=str(repo), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30, check=False)
+			self.assertEqual(0, proc.returncode, proc.stderr)
+			shards = list(shards_dir.glob('*.json'))
+			self.assertEqual(1, len(shards))
+			data = json.loads(shards[0].read_text(encoding='utf-8'))
+			self.assertEqual(['tests/test_iso.py::T::test_clean'], data.get('sym:scripts/calc.py::add'))
+			self.assertEqual(['tests/test_iso.py::T::test_clean'], data.get('cfg:runtime.json'))
+	# 2026-12-23 "Prevent recursive sitecustomize chaining in TestImpactRecorder": https://github.com/dmitry-ai/harness/issues/867
+	# @used-by :mod:`unittest`
+	def test_10_prepare_env_overlay_clears_inherited_harness_impact_nodeid(self) -> None:
+		from Df.Harness.Tdd.TestImpactRecorder import TestImpactRecorder
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			overlay, _shards = TestImpactRecorder.prepare_env_overlay(root, root / 'ov')
+			self.assertEqual('', overlay.get('HARNESS_IMPACT_NODEID'))
 if '__main__' == __name__:
 	unittest.main()
