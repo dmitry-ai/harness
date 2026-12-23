@@ -17,17 +17,19 @@ HOOK_TARGET_RULES: dict[str, dict[str, Any]] = {
 	'scripts/Df/Harness/Upwork/CliRunner.py': {'allowed_top_prefixes': ('agent_tools.runtime',), 'forbidden_top_prefixes': ('agent_tools', 'Df')},
 	'scripts/agent_tools/__init__.py': {'allowed_top_exact': frozenset({'__future__', 'importlib'}), 'forbid_relative': True, 'forbid_top_dynamic': True},
 	'scripts/check_markdown_slop.py': {'forbidden_top_prefixes': ('agent_tools', 'Df.Harness.Analysis', 'Df.Harness.Completion', 'Df.Harness.Gate', 'Df.Harness.Git', 'Df.Harness.Path', 'Df.Harness.Runtime', 'Df.Harness.Tdd')},
-	'scripts/check_pre_invocation.py': {'fast_fn_prefixes': ('_fast_',), 'fast_fns': frozenset({'_try_fast_exit', 'main'}), 'forbidden_in_payload_fn': ('agent_tools.completion', 'agent_tools.runtime', 'agent_tools.statements', 'Df.Harness.Completion', 'Df.Harness.lib.completion_commands', 'Df.Harness.lib.completion_core'), 'forbidden_top_prefixes': ('agent_tools', 'Df'), 'payload_fn': 'evaluate_pre_invocation_payload'},
+	# 2026-12-23 "Clarify REVIEW-1 control-plane boundary and fix hook AST startup budgets": https://github.com/dmitry-ai/harness/issues/850
+	'scripts/check_pre_invocation.py': {'fast_fn_prefixes': ('_fast_',), 'fast_fns': frozenset({'_try_fast_exit', 'main'}), 'forbidden_in_payload_fn': ('agent_tools.completion', 'agent_tools.runtime', 'agent_tools.statements', 'Df.Harness.Completion', 'Df.Harness.Policy', 'Df.Harness.lib.completion_commands', 'Df.Harness.lib.completion_core'), 'forbidden_top_prefixes': ('agent_tools', 'Df'), 'payload_fn': 'evaluate_pre_invocation_payload'},
 	'scripts/check_rules_and_server_gate.py': {'forbidden_top_prefixes': ('agent_tools', 'Df.Harness.Analysis', 'Df.Harness.Completion', 'Df.Harness.Gate', 'Df.Harness.Git', 'Df.Harness.Hook.MarkdownSlopGate', 'Df.Harness.Hook.PreInvocationGate', 'Df.Harness.Hook.StopGate', 'Df.Harness.Path', 'Df.Harness.Runtime', 'Df.Harness.Tdd')},
 	'scripts/check_stop_gate.py': {'forbidden_top_prefixes': ('agent_tools', 'Df')},
 }
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# 2026-12-23 "Clarify REVIEW-1 control-plane boundary and fix hook AST startup budgets": https://github.com/dmitry-ai/harness/issues/850
 HOOK_TRANSITIVE_POLICIES: dict[str, dict[str, Any]] = {
-	'check_markdown_slop.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_markdown_slop.py']['forbidden_prefixes'] + ('Df.Harness.Arch', 'Df.Harness.Meta', 'markdown_it'), 'max_modules': 150, 'roots': ('scripts/check_markdown_slop.py', 'scripts/Df/Harness/Hook/MarkdownSlopGate.py')},
-	'check_pre_invocation.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_pre_invocation.py']['forbidden_prefixes'], 'max_modules': 160, 'roots': ('scripts/check_pre_invocation.py', 'scripts/pre_invocation_oc_fast.py')},
-	'PreInvocationGate.py': {'forbidden': HOOK_TARGET_RULES['scripts/check_pre_invocation.py']['forbidden_in_payload_fn'] + ('Df.Harness.Analysis', 'Df.Harness.Arch', 'Df.Harness.Meta', 'Df.Harness.Shadow', 'markdown_it'), 'max_modules': 160, 'roots': ('scripts/Df/Harness/Hook/PreInvocationGate.py',)},
-	'check_rules_and_server_gate.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_rules_and_server_gate.py']['forbidden_prefixes'] + ('Df.Harness.Arch', 'Df.Harness.Meta', 'markdown_it'), 'max_modules': 175, 'roots': ('scripts/check_rules_and_server_gate.py', 'scripts/Df/Harness/Hook/RulesServerGate.py', 'scripts/Df/Harness/Gate/PreToolRegistry.py')},
-	'check_stop_gate.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_stop_gate.py']['forbidden_prefixes'] + ('Df.Harness.Meta', 'markdown_it'), 'max_modules': 245, 'roots': ('scripts/check_stop_gate.py', 'scripts/Df/Harness/Hook/StopGate.py')},
+	'check_markdown_slop.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_markdown_slop.py']['forbidden_prefixes'] + ('Df.Harness.Arch', 'Df.Harness.Meta', 'markdown_it'), 'max_static_modules': 24, 'roots': ('scripts/check_markdown_slop.py', 'scripts/Df/Harness/Hook/MarkdownSlopGate.py')},
+	'check_pre_invocation.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_pre_invocation.py']['forbidden_prefixes'], 'max_static_modules': 16, 'roots': ('scripts/check_pre_invocation.py', 'scripts/pre_invocation_oc_fast.py')},
+	'PreInvocationGate.py': {'forbidden': HOOK_TARGET_RULES['scripts/check_pre_invocation.py']['forbidden_in_payload_fn'] + ('Df.Harness.Analysis', 'Df.Harness.Arch', 'Df.Harness.Meta', 'Df.Harness.Shadow', 'markdown_it'), 'max_static_modules': 50, 'roots': ('scripts/Df/Harness/Hook/PreInvocationGate.py',)},
+	'check_rules_and_server_gate.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_rules_and_server_gate.py']['forbidden_prefixes'] + ('Df.Harness.Arch', 'Df.Harness.Meta', 'markdown_it'), 'max_static_modules': 24, 'roots': ('scripts/check_rules_and_server_gate.py', 'scripts/Df/Harness/Hook/RulesServerGate.py', 'scripts/Df/Harness/Gate/PreToolRegistry.py')},
+	'check_stop_gate.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_stop_gate.py']['forbidden_prefixes'] + ('Df.Harness.Meta', 'markdown_it'), 'max_static_modules': 90, 'roots': ('scripts/check_stop_gate.py', 'scripts/Df/Harness/Hook/StopGate.py')},
 }
 _TOP_IMPORTS_CACHE: dict[tuple[str, int, int], tuple[str, ...]] = {}
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
@@ -254,6 +256,7 @@ def _top_level_violation(rel: str, mod: str, is_rel: bool, is_dyn: bool, lineno:
 	return r
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 # @used-by :func:`dfh_evaluate_hot_hook_transitive_budgets()`
+# @used-by :meth:`test_hook_startup_budgets.HookStartupBudgetsTests.test_01_static_ast_policies_separate_dimension_from_dynamic_importtime()`
 def _walk_hook_closure(repo_p: Path, scripts_dir: Path, entry_rels: tuple[str, ...]) -> tuple[set[str], set[str]]:
 	seen_rels: set[str] = set()
 	seen_mods: set[str] = set()
@@ -286,6 +289,7 @@ def dfh_evaluate_hook_importtime(hook_name: str, imported_modules: Collection[st
 	return r
 # @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
 # @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.evaluate_source()`
+# @used-by :meth:`test_hook_startup_budgets.HookStartupBudgetsTests.test_02_pre_invocation_forbids_eager_policy_imports_and_enforces_tight_static_ceiling()`
 # @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_01_stdlib_layers_code_size_ops_and_hook_budget_ops_parity()`
 def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 	rel = dfh_norm_hook_rel(rel_path)
@@ -306,6 +310,8 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 # @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_05_aspect_core_is_stdlib_only_and_preserves_hook_startup_budgets()`
 # @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_05_stage_context_and_providers_preserve_hook_startup_budgets()`
 # @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_04_observers_and_adapters_preserve_hook_startup_budgets()`
+# @used-by :meth:`test_hook_startup_budgets.HookStartupBudgetsTests.test_01_static_ast_policies_separate_dimension_from_dynamic_importtime()`
+# @used-by :meth:`test_hook_startup_budgets.HookStartupBudgetsTests.test_02_pre_invocation_forbids_eager_policy_imports_and_enforces_tight_static_ceiling()`
 # @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_04_registry_non_waivable_policy_and_hot_hook_startup_budget()`
 # @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests.test_04_policy_circuit_breaker_blocks_unchanged_retries_and_opens_on_change()`
 # @used-by :meth:`test_policy_verifier_role_and_envelope.PolicyVerifierRoleAndEnvelopeTests.test_04_review_prompt_and_isolation_gates_enforce_policy_verifier_across_surfaces_and_budget()`
@@ -327,9 +333,10 @@ def dfh_evaluate_hot_hook_transitive_budgets(repo_root: Path, target_rels: Seque
 			bad = sorted({m for m in seen_mods if _matches_prefix(m, pol['forbidden'])})
 			if bad:
 				errs.append(f"HookStartupBudgetSpecification: {hook_name} transitively imports forbidden module(s): {', '.join(bad[:8])}")
-			max_mods = int(pol['max_modules'])
+			# 2026-12-23 "Clarify REVIEW-1 control-plane boundary and fix hook AST startup budgets": https://github.com/dmitry-ai/harness/issues/850
+			max_mods = int(pol['max_static_modules'])
 			if max_mods < len(seen_mods):
-				errs.append(f'HookStartupBudgetSpecification: {hook_name} static transitive closure reached {len(seen_mods)} modules (budget <= {max_mods})')
+				errs.append(f'HookStartupBudgetSpecification: {hook_name} static local AST closure reached {len(seen_mods)} modules (budget <= {max_mods})')
 	return errs
 # @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.is_target()`
 def dfh_is_hook_budget_target(rel_path: str) -> bool:
