@@ -35,7 +35,7 @@ def dfh_gate_paths(paths, *, response=None) -> list:
 # @used-by :func:`Df.Harness.lib.completion_record._commit_or_verify_journal_group()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_record_step()`
 # @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_aged_real_source_and_nested_semantic_approval_preserve_both_platforms()`
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_later_conflicting_probe_rejects_new_publication_but_preserves_history()`
+# @used-by :meth:`test_historical_admission_revisions.HistoricalAdmissionRevisionsTests.test_later_conflicting_probe_rejects_new_publication_but_preserves_history()`
 # @used-by :meth:`test_text_workflow.TextTransactionTests.test_workspace_and_integrity_verifier_single_pass_invariants()`
 def dfh_gate_requests(paths, requests, response, *, capture: bool=False) -> list:
 	from Df.Harness.Text.Workspace import Workspace

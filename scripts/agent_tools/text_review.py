@@ -8,7 +8,7 @@ from Df.Harness.Text.ReviewPreparer import ReviewPreparer
 from Df.Harness.Text.ReviewRecorder import ReviewRecorder
 from Df.Harness.lib.text_review import SCOPES, TEXT_CHECKS, dfh_source_reviews as _source_reviews, dfh_text_report_contract as report_contract, dfh_text_review_issues as _issues, dfh_text_review_state as _state
 from .review import register_package_handler
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_historical_successor_lineage_preserves_history_when_later_reviewer_trace_is_unverified()`
+# @used-by :meth:`test_historical_admission_legacy.HistoricalAdmissionLegacyTests.test_historical_successor_lineage_preserves_history_when_later_reviewer_trace_is_unverified()`
 def approval_integrity(root, approval, *, versioned_inputs=(), require_live_proof=True):
 	return ApprovalIntegrityChecker(root, approval, versioned_inputs=versioned_inputs, require_live_proof=require_live_proof).check()
 # @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_aged_real_source_and_nested_semantic_approval_preserve_both_platforms()`
@@ -23,7 +23,7 @@ def prepare(root, check, parent_id, spec=None):
 # @used-by :mod:`agent_tools.text_review`
 def read_package(root, reference, *, require_current=True, applied=False):
 	return ReviewPackageReader(root, reference, require_current=require_current, applied=applied).read()
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.check_and_review()`
+# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.check_and_review()`
 # @used-by :meth:`test_source_admission.SourceAdmissionTests.test_full_native_review_fixture_requires_and_preserves_source_assessments()`
 # @used-by :meth:`test_text_integration.TextReviewTests.record_fixture()`
 # @used-by :meth:`test_text_integration.TextReviewTests.test_parent_cannot_authorize_its_own_text()`

@@ -46,7 +46,7 @@ def dfh_check_doc_grounding_and_links(proj_root: Path, content: str, p_obj: Path
 # @used-by :meth:`test_repo_link_gate.RepoLinkGateTests.test_issue_linter_staged_gate_and_markdown_hook_enforce_repo_link_ban()`
 # @used-by :meth:`test_scratch_slop_and_grounding_loc_m7.ScratchSlopAndGroundingLocM7Tests.test_non_scratch_md_reports_all_unique_grounding_issues_with_line_numbers_and_relpaths()`
 # @used-by :meth:`test_scratch_slop_and_grounding_loc_m7.ScratchSlopAndGroundingLocM7Tests.test_scratch_draft_defers_grounding_but_keeps_doc4_syntax_checks()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_parallel_turn_scratch_isolation_and_budget_gate()`
+# @used-by :meth:`test_turn_completion_ag_c.TurnCompletionAgCTests.test_parallel_turn_scratch_isolation_and_budget_gate()`
 def dfh_check_markdown_content(content, path=None, *, baseline: str | None=None, allow_markdown_tables: bool=False) -> str | None:
 	r: str | None = None
 	if content and isinstance(content, str):

@@ -157,7 +157,7 @@ def grounded_numbers_for_claim(claim, index=None, visited=None, _memo=None):
 	return NumericGrounding(claim, index, visited, _memo).grounded_numbers()
 # @used-by :meth:`Df.Harness.Grounding.ActiveCorpusBuilder.ActiveCorpusBuilder.resolve_text_helpers()`
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__build_hydrated_info()`
-# @used-by :meth:`test_turn_completion.ResponseEvidenceAuditorTests.test_multi_segment_quote_and_thousand_grouped_numeric_tokens()`
+# @used-by :meth:`test_turn_completion_auditors.ResponseEvidenceAuditorTests.test_multi_segment_quote_and_thousand_grouped_numeric_tokens()`
 # @used-by :mod:`agent_tools.claims`
 # @used-by :mod:`agent_tools.source_grounding`
 def source_numeric_tokens(raw_text: str) -> set[str]:

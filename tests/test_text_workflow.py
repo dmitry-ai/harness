@@ -55,7 +55,7 @@ class TextWorkspaceCase(TemporaryCase):
 	# @used-by :meth:`TextTransactionTests.test_target_indirection_created_after_capture_cannot_redirect_apply()`
 	# @used-by :meth:`TextTransactionTests.test_unregistered_candidate_output_requires_cas_and_keeps_history()`
 	# @used-by :meth:`TextWorkspaceCase.start()`
-	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.check_and_review()`
+	# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.check_and_review()`
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_full_native_review_fixture_requires_and_preserves_source_assessments()`
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_real_http_failure_and_redirect_are_saved_once_per_base_url()`
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_source_check_cli_preserves_success_and_failed_receipts_with_exit_codes()`

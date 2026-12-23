@@ -10,7 +10,8 @@ import tokenize
 PROD_FILE_SLOC_LIMIT = 300
 PROD_FUNC_SLOC_LIMIT = 20
 PROD_MCCABE_LIMIT = 8
-TEST_FILE_SLOC_LIMIT = 600
+# 2026-12-24 "Enforce 300-SLOC test module budget and decompose top slow test monoliths": https://github.com/dmitry-ai/harness/issues/868
+TEST_FILE_SLOC_LIMIT = 300
 TEST_FUNC_SLOC_LIMIT = 40
 TEST_MCCABE_LIMIT = 12
 _BRANCH_NODES = (ast.If, ast.IfExp, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler)

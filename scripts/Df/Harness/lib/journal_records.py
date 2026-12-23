@@ -106,7 +106,7 @@ def _validate_answer_group_meta(directory: Path, group: dict, requests: list[str
 # @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.__collect_journal_steps()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
 # @used-by :meth:`test_resume_exports.ResumeExportTests.test_group_crash_reserves_all_numbers_and_preserves_previous_context()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_adopt_requests_isolates_foreign_answer_group_mismatch()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_adopt_requests_isolates_foreign_answer_group_mismatch()`
 def dfh_answer_groups(directory: str | Path, *, request_ids: Any=None) -> list[dict]:
 	eff = Path(directory).resolve()
 	req_dir, res_dir = dfh_journal_pair_dirs(eff)
@@ -128,7 +128,7 @@ def dfh_answer_groups(directory: str | Path, *, request_ids: Any=None) -> list[d
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_stale_open_reservations()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_statuses_and_journal()`
-# @used-by :meth:`test_turn_completion.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
+# @used-by :meth:`test_turn_completion_auditors.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
 def dfh_completed_request_group_index(directory: Path) -> dict[str, tuple[dict, int]]:
 	r: dict[str, tuple[dict, int]] = {}
 	for _, group in dfh_iter_answer_group_records(directory, ignore_errors=True):
@@ -203,7 +203,7 @@ def dfh_iter_answer_group_records(directory: Path, *, ignore_errors: bool=False)
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_unprepared_response()`
 # @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_02_completion_record_and_orphan_matching_preserve_raw_body_sha256()`
 # @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
-# @used-by :meth:`test_turn_completion.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
+# @used-by :meth:`test_turn_completion_auditors.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
 def dfh_matching_group_response(directory: Path, req_ids: list[str], response: str) -> str | None:
 	eff = Path(directory).resolve()
 	_, res_dir = dfh_journal_pair_dirs(eff)

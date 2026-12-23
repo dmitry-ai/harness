@@ -48,7 +48,7 @@ class PageDecoder:
 	# @used-by :func:`agent_tools.worktree_flow._current_branch()`
 	# @used-by :func:`test_arch_audit_gates._record_verdict()`
 	# @used-by :func:`test_failfast_and_schedule_gate._run_hook()`
-	# @used-by :func:`test_turn_completion.assert_journal_response_body()`
+	# @used-by :func:`turn_completion_bases.assert_journal_response_body()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.ManifestPrimaryVerifier.ManifestPrimaryVerifier.__load_state()`
 	# @used-by :meth:`Df.Harness.Analysis.ContentObservationStrategy.ContentObservationStrategy.load()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__load_base()`

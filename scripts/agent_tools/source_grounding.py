@@ -61,7 +61,7 @@ def detect_prose_locale(prose: str) -> dict:
 	return LocaleVerifier.detect_prose_locale(prose)
 # @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__build_data()`
 # @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue45_provenance_tiers_and_tier2_rejection()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_issue51_post_finalize_deliverable_decoupling_journal_persistence_and_grounding_cache()`
+# @used-by :meth:`test_turn_completion_ag_c.TurnCompletionAgCTests.test_issue51_post_finalize_deliverable_decoupling_journal_persistence_and_grounding_cache()`
 # @used-by :mod:`agent_tools.source_grounding`
 def discover_entity_tier0_sources(root: Path, text: str) -> list[dict]:
 	return Tier0Index.for_root(root).discover_entities(text)
@@ -107,7 +107,7 @@ def load_fact_ledger(root: Path) -> list[dict]:
 # @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue46_fact_tuple_ledger_and_contradictions()`
 # @used-by :meth:`test_issue_preflight_and_batch.IssuePreflightAndBatchTests.test_test_summary_counts_allowed_alongside_blob_link_while_ungrounded_numbers_fail()`
 # @used-by :meth:`test_scratch_slop_and_grounding_loc_m7.ScratchSlopAndGroundingLocM7Tests.test_scratch_draft_defers_grounding_but_keeps_doc4_syntax_checks()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_client_deliverable_grounding_and_evicted_step_output_gate()`
+# @used-by :meth:`test_turn_completion_ag_c.TurnCompletionAgCTests.test_client_deliverable_grounding_and_evicted_step_output_gate()`
 # @used-by :mod:`agent_tools.source_grounding`
 def local_source_grounding_issues(root: Path, content: str, *, doc_path: Path | None=None, observed_texts: dict | None=None, cache: dict | None=None, _visited: set | None=None) -> list[str]:
 	return LocalSourceAuditor(root, content, doc_path=doc_path, observed_texts=observed_texts, cache=cache, visited=_visited).run()

@@ -33,7 +33,7 @@ def add_question(root, ident, question, impact, done_when, inputs, outputs, *, r
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_codex_workflow_reviews_current_kb_and_exports_exact_native_request_and_reply()`
 # @used-by :meth:`test_portability.CodexEvidenceTests.test_exact_user_text_job_scope_and_cross_platform_request_merge()`
 # @used-by :meth:`test_resume_exports.ResumeExportTests.test_multiple_exact_requests_share_one_answer_and_adoption_does_not_duplicate()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_adopt_and_unadopt_requests_lifecycle()`
+# @used-by :meth:`test_turn_completion_ag_c.TurnCompletionAgCTests.test_adopt_and_unadopt_requests_lifecycle()`
 # @used-by :mod:`agent_tools.workflow`
 def adopt_requests(root, conversation_id, *, allow_finalized=False, backend=None, platform=None):
 	return WorkflowStateEngine(root, update_fn=update).adopt_requests(conversation_id, allow_finalized=allow_finalized, backend=backend, platform=platform)
@@ -174,11 +174,11 @@ def kb_paths(root):
 # @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_classifier_has_significant_flags_and_post_finalize_synthetic_claims()`
 # @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_quorum_evaluator_selects_authorized_group_and_checks_approval_current()`
 # @used-by :meth:`test_runtime_cache_and_evidence_fastpath_m9.RuntimeCacheAndEvidenceFastpathM9Tests.test_authorize_deduplicates_evidence_issues_across_check_project()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_unadopted_substantive_followup_in_tracked_project_cannot_bypass_review()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_unpersisted_source_reads_and_af_worker_cannot_bypass_substantive_review()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_tracked_prepare_preserves_finalizer_receipt_without_duplicate_pair()`
-# @used-by :meth:`test_turn_completion.CompletionCase.tracked()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_unadopted_substantive_followup_in_tracked_project_cannot_bypass_review()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_unpersisted_source_reads_and_af_worker_cannot_bypass_substantive_review()`
+# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_tracked_prepare_preserves_finalizer_receipt_without_duplicate_pair()`
 # @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_01_full_e2e_real_incoming_capture_intake_doc4_questions_and_finalize()`
+# @used-by :meth:`turn_completion_bases.CompletionCaseBase.tracked()`
 # @used-by :mod:`agent_tools.workflow`
 def load(root):
 	return WorkflowStateEngine(root).load()
@@ -323,9 +323,9 @@ def review_input(root, package):
 # @used-by :mod:`agent_tools.workflow`
 def stage_statuses(root, state):
 	return WorkflowStateEngine(root).stage_statuses(state)
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_unadopted_substantive_followup_in_tracked_project_cannot_bypass_review()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_unpersisted_source_reads_and_af_worker_cannot_bypass_substantive_review()`
-# @used-by :meth:`test_turn_completion.CompletionCase.tracked()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_unadopted_substantive_followup_in_tracked_project_cannot_bypass_review()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_unpersisted_source_reads_and_af_worker_cannot_bypass_substantive_review()`
+# @used-by :meth:`turn_completion_bases.CompletionCaseBase.tracked()`
 # @used-by :mod:`agent_tools.workflow`
 def state_path(root):
 	return WorkflowStateEngine(root).state_path()
@@ -344,7 +344,7 @@ def state_path(root):
 def status(root, *, state=None, statuses=None):
 	return WorkflowStateEngine(root).status(state=state, statuses=statuses)
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_unadopt_requests()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_adopt_and_unadopt_requests_lifecycle()`
+# @used-by :meth:`test_turn_completion_ag_c.TurnCompletionAgCTests.test_adopt_and_unadopt_requests_lifecycle()`
 # @used-by :mod:`agent_tools.workflow`
 def unadopt_requests(root, conversation_id=None, request_ids=None):
 	return WorkflowStateEngine(root, update_fn=update).unadopt_requests(conversation_id=conversation_id, request_ids=request_ids)

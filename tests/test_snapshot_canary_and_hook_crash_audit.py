@@ -11,8 +11,8 @@ WT_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = WT_ROOT / 'scripts'
 if str(SCRIPTS) not in sys.path:
 	sys.path.insert(0, str(SCRIPTS))
-# @used-by :meth:`SnapshotCanaryAndHookCrashAuditTests.test_promote_rejects_chatty_pre_tool_use_snapshot_and_keeps_current()`
-# @used-by :meth:`SnapshotCanaryAndHookCrashAuditTests.test_promote_rejects_slow_pre_tool_use_snapshot_and_keeps_current()`
+# @used-by :meth:`test_snapshot_canary_promotion_rejections.SnapshotCanaryPromotionRejectionsTests.test_promote_rejects_chatty_pre_tool_use_snapshot_and_keeps_current()`
+# @used-by :meth:`test_snapshot_canary_promotion_rejections.SnapshotCanaryPromotionRejectionsTests.test_promote_rejects_slow_pre_tool_use_snapshot_and_keeps_current()`
 def _commit_rg(repo: Path, source: str, message: str) -> None:
 	(repo / 'scripts/check_rules_and_server_gate.py').write_text(source, encoding='utf-8')
 	_git(repo, 'add', 'scripts/check_rules_and_server_gate.py')
@@ -22,8 +22,8 @@ def _commit_rg(repo: Path, source: str, message: str) -> None:
 def _git(repo: Path, *args: str) -> str:
 	proc = subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30, check=True)
 	return (proc.stdout or '').strip()
-# @used-by :meth:`SnapshotCanaryAndHookCrashAuditTests.test_promote_rejects_chatty_pre_tool_use_snapshot_and_keeps_current()`
-# @used-by :meth:`SnapshotCanaryAndHookCrashAuditTests.test_promote_rejects_slow_pre_tool_use_snapshot_and_keeps_current()`
+# @used-by :meth:`test_snapshot_canary_promotion_rejections.SnapshotCanaryPromotionRejectionsTests.test_promote_rejects_chatty_pre_tool_use_snapshot_and_keeps_current()`
+# @used-by :meth:`test_snapshot_canary_promotion_rejections.SnapshotCanaryPromotionRejectionsTests.test_promote_rejects_slow_pre_tool_use_snapshot_and_keeps_current()`
 def _seed_canary_repo(base: Path) -> Path:
 	repo = base / 'proj/\u2c0f/\u227b/\u2655/\u26ef'
 	(repo / 'scripts/agent_tools/gates').mkdir(parents=True, exist_ok=True)
@@ -66,6 +66,7 @@ def _write_transcript(path: Path, rows: list[dict]) -> Path:
 # 2026-11-25
 # "Add PreToolUse canary probe to runtime snapshot validation and turn hook-crash audit":
 # https://github.com/dmitry-ai/harness/issues/251
+# 2026-12-24 "Enforce 300-SLOC test module budget and decompose top slow test monoliths": https://github.com/dmitry-ai/harness/issues/868
 class SnapshotCanaryAndHookCrashAuditTests(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def test_answer_check_enforces_hook_crash_gate(self) -> None:
@@ -136,36 +137,5 @@ class SnapshotCanaryAndHookCrashAuditTests(unittest.TestCase):
 		self.assertEqual(2.0, CANARY_MAX_SECONDS)
 		ok, detail = run_pre_tool_use_canary(WT_ROOT)
 		self.assertTrue(ok, detail)
-	# @used-by :mod:`unittest`
-	def test_promote_rejects_chatty_pre_tool_use_snapshot_and_keeps_current(self) -> None:
-		from agent_tools.runtime_snapshot import promote_runtime_snapshot
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			repo = _seed_canary_repo(root)
-			store = root / 'store'
-			sha1 = promote_runtime_snapshot(repo, store_dir=store)['commit_sha']
-			chatty_rg = 'import json\nimport subprocess\nimport sys\ndef _evaluate_payload(payload):\n\tfor _ in range(3):\n\t\tsubprocess.run(["git", "--version"], stdin=subprocess.DEVNULL, capture_output=True, check=False)\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
-			_commit_rg(repo, chatty_rg, 'chatty regression')
-			bad = promote_runtime_snapshot(repo, store_dir=store)
-			self.assertFalse(bad['valid'], bad)
-			self.assertFalse(bad['promoted'], bad)
-			self.assertIn('subprocess', bad.get('error', '').lower())
-			self.assertEqual(sha1, json.loads((store / 'current.json').read_text(encoding='utf-8'))['current'])
-	# 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
-	# @used-by :mod:`unittest`
-	def test_promote_rejects_slow_pre_tool_use_snapshot_and_keeps_current(self) -> None:
-		from agent_tools.runtime_snapshot import promote_runtime_snapshot
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			repo = _seed_canary_repo(root)
-			store = root / 'store'
-			sha1 = promote_runtime_snapshot(repo, store_dir=store)['commit_sha']
-			reopen_rg = 'import json\nimport sys\ndef _evaluate_payload(payload):\n\ttp = payload.get("transcriptPath", "")\n\targs = (payload.get("toolCall") or {}).get("args") or {}\n\tif tp and str(args.get("Path", "")).endswith(".py"):\n\t\tfor _ in range(5):\n\t\t\twith open(tp, "rb") as fh:\n\t\t\t\tfh.read(4)\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
-			_commit_rg(repo, reopen_rg, 'transcript reopen regression')
-			bad = promote_runtime_snapshot(repo, store_dir=store)
-			self.assertFalse(bad['valid'], bad)
-			self.assertFalse(bad['promoted'], bad)
-			self.assertIn('open', bad.get('error', '').lower())
-			self.assertEqual(sha1, json.loads((store / 'current.json').read_text(encoding='utf-8'))['current'])
 if '__main__' == __name__:
 	unittest.main()

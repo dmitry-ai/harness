@@ -96,9 +96,9 @@ def resolve_touched_repo_file(path: Path, is_tracked_fn) -> tuple[Path, str] | N
 # @used-by :meth:`test_active_worktrees_diagnostics.ActiveWorktreesDiagnosticsTests.test_02_active_worktrees_included_in_recover_checkpoint_dry_run_live_and_compaction_index()`
 # @used-by :meth:`test_active_worktrees_diagnostics.ActiveWorktreesDiagnosticsTests.test_03_turn_begin_message_and_worktree_isolation_gate_surface_active_worktrees()`
 # @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_01_batch_land_resolves_shared_xref_overlap_runs_single_suite_tags_both_tips_and_passes_close_verifier()`
-# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
 # @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_03_cli_multi_worktree_dispatch_legacy_namespace_and_dirty_main_multi_branch()`
-# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_04_three_way_replay_preserves_concurrent_main_edits_manual_uses_and_blocks_empty_issue_drop()`
+# @used-by :meth:`test_batch_worktree_lander_conflicts.BatchWorktreeLanderConflictsTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
+# @used-by :meth:`test_batch_worktree_lander_conflicts.BatchWorktreeLanderConflictsTests.test_04_three_way_replay_preserves_concurrent_main_edits_manual_uses_and_blocks_empty_issue_drop()`
 # @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_antigravity_ps_deleted_worktree_commit_rebase_and_land_green()`
 # @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_child_subagent_blocked_when_parent_issue_closed_or_missing_evidence()`
 # @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_child_subagent_inherits_verified_open_parent_from_turn_state_and_summary_db()`
@@ -153,9 +153,9 @@ def worktree_begin(repo: Path | str, task_id: str, *, base_ref: str='main', work
 # @used-by :func:`_merge_and_finalize()`
 # @used-by :func:`worktree_land()`
 # @used-by :func:`worktree_land_batch()`
-# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
 # @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_03_cli_multi_worktree_dispatch_legacy_namespace_and_dirty_main_multi_branch()`
-# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_04_three_way_replay_preserves_concurrent_main_edits_manual_uses_and_blocks_empty_issue_drop()`
+# @used-by :meth:`test_batch_worktree_lander_conflicts.BatchWorktreeLanderConflictsTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
+# @used-by :meth:`test_batch_worktree_lander_conflicts.BatchWorktreeLanderConflictsTests.test_04_three_way_replay_preserves_concurrent_main_edits_manual_uses_and_blocks_empty_issue_drop()`
 # @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_antigravity_ps_deleted_worktree_commit_rebase_and_land_green()`
 # @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_child_subagent_blocked_when_parent_issue_closed_or_missing_evidence()`
 # @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_child_subagent_inherits_verified_open_parent_from_turn_state_and_summary_db()`
@@ -226,8 +226,8 @@ def worktree_land(worktree: Path | str, *, target_branch: str='main', run_tests:
 # 2026-12-21 "Implement CommentDiff-aware BatchWorktreeLander for parallel DAG worktrees": https://github.com/dmitry-ai/harness/issues/799
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_worktree_land()`
 # @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_01_batch_land_resolves_shared_xref_overlap_runs_single_suite_tags_both_tips_and_passes_close_verifier()`
-# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
-# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_04_three_way_replay_preserves_concurrent_main_edits_manual_uses_and_blocks_empty_issue_drop()`
+# @used-by :meth:`test_batch_worktree_lander_conflicts.BatchWorktreeLanderConflictsTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
+# @used-by :meth:`test_batch_worktree_lander_conflicts.BatchWorktreeLanderConflictsTests.test_04_three_way_replay_preserves_concurrent_main_edits_manual_uses_and_blocks_empty_issue_drop()`
 # @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_04_batch_worktree_lander_preserves_main_head_on_canary_failure()`
 def worktree_land_batch(worktrees: Sequence[Path | str], *, target_branch: str='main', run_tests: bool=True, push: bool=False, remove: bool=True, owner: str | None=None, wait_timeout: float=600.0, leases_dir: Path | None=None, workers: int | None=None, post_merge_fn=None, promote_snapshot: bool | None=None, snapshot_store: Path | None=None, tag: bool=False, max_optimistic_retries: int=2, no_tests_reason: str | None=None, worktrees_dir: Path | str | None=None) -> dict:
 	if worktrees and None is leases_dir:

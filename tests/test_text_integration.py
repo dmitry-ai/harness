@@ -19,7 +19,7 @@ class TextReviewTests(TextWorkspaceCase):
 	# 2026-11-26
 	# "Apply cross-reference annotations across Harness Python and JavaScript":
 	# https://github.com/dmitry-ai/harness/issues/305
-	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.fixture()`
+	# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.fixture()`
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_full_native_review_fixture_requires_and_preserves_source_assessments()`
 	# @used-by :mod:`unittest`
 	# @see :meth:`test_text_workflow.TextWorkspaceCase.setUp()`

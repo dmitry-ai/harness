@@ -99,6 +99,7 @@ class CodeSizeGateTests(unittest.TestCase):
 		self.assertTrue(any((';' in e or 'semicolon' in e.lower() for e in errs_s)))
 		safe_str = "def ok():\n\treturn 'a; b; c'\n"
 		self.assertEqual(check_python_size_violations(Path('scripts/ok.py'), safe_str), [])
+	# 2026-12-24 "Enforce 300-SLOC test module budget and decompose top slow test monoliths": https://github.com/dmitry-ai/harness/issues/868
 	# @used-by :mod:`unittest`
 	def test_new_file_and_function_limits_and_test_soft_limits(self):
 		from agent_tools.code_size_gate import check_python_size_violations
@@ -109,7 +110,12 @@ class CodeSizeGateTests(unittest.TestCase):
 		huge_file = ''.join((self._make_func(f'fn_{i}', 10) for i in range(32)))
 		errs_file = check_python_size_violations(Path('scripts/big.py'), huge_file)
 		self.assertTrue(any(('300' in e for e in errs_file)))
-		self.assertEqual(check_python_size_violations(Path('tests/test_big.py'), huge_file), [])
+		errs_test_file = check_python_size_violations(Path('tests/test_big.py'), huge_file)
+		self.assertTrue(any(('300' in e for e in errs_test_file)), errs_test_file)
+		self.assertEqual(check_python_size_violations(Path('tests/test_big.py'), huge_file, baseline_source=huge_file), [])
+		grown_test = huge_file + self._make_func('fn_extra', 5)
+		errs_grown = check_python_size_violations(Path('tests/test_big.py'), grown_test, baseline_source=huge_file)
+		self.assertTrue(any(('ratchet' in e.lower() for e in errs_grown)), errs_grown)
 	# 2026-11-26
 	# "Codify navigable cross-reference standards and override SLOC exemption":
 	# https://github.com/dmitry-ai/harness/issues/286

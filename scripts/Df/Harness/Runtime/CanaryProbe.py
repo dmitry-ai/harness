@@ -19,8 +19,8 @@ class CanaryProbe:
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_validate_staged_release()`
 	# @used-by :func:`agent_tools.snapshot_canary.run_pre_tool_use_canary()`
 	# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_01_budget_spec_constants_and_predicates_are_deterministic()`
-	# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
-	# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_06_live_worktree_passes_structural_canary_with_zero_scratch_opens_and_rescans()`
+	# @used-by :meth:`test_canary_structural_budget_live.CanaryStructuralBudgetLiveTests.test_06_live_worktree_passes_structural_canary_with_zero_scratch_opens_and_rescans()`
+	# @used-by :meth:`test_canary_structural_budget_regressions.CanaryStructuralBudgetRegressionsTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_14_canary_probe_succeeds_even_with_shim_dir_on_path()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_15_system_git_resolver_and_canary_probe_from_shim_cwd()`
@@ -49,8 +49,8 @@ class CanaryProbe:
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_validate_staged_release()`
 	# @used-by :func:`agent_tools.snapshot_canary.run_pre_tool_use_canary()`
 	# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_01_budget_spec_constants_and_predicates_are_deterministic()`
-	# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
-	# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_06_live_worktree_passes_structural_canary_with_zero_scratch_opens_and_rescans()`
+	# @used-by :meth:`test_canary_structural_budget_live.CanaryStructuralBudgetLiveTests.test_06_live_worktree_passes_structural_canary_with_zero_scratch_opens_and_rescans()`
+	# @used-by :meth:`test_canary_structural_budget_regressions.CanaryStructuralBudgetRegressionsTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_14_canary_probe_succeeds_even_with_shim_dir_on_path()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_15_system_git_resolver_and_canary_probe_from_shim_cwd()`

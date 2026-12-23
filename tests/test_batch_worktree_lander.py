@@ -17,25 +17,25 @@ for _p in (SCRIPTS, TESTS):
 # 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
 from git_fixture_cache import clone_template_committed_pair
 # @used-by :func:`_commit_all()`
-# @used-by :meth:`BatchWorktreeLanderTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
+# @used-by :meth:`test_batch_worktree_lander_conflicts.BatchWorktreeLanderConflictsTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
 def _git(repo: Path, *args: str) -> str:
 	proc = subprocess.run(['git', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=True, timeout=60)
 	return (proc.stdout or '').strip()
 # @used-by :meth:`BatchWorktreeLanderTests.test_01_batch_land_resolves_shared_xref_overlap_runs_single_suite_tags_both_tips_and_passes_close_verifier()`
-# @used-by :meth:`BatchWorktreeLanderTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
 # @used-by :meth:`BatchWorktreeLanderTests.test_03_cli_multi_worktree_dispatch_legacy_namespace_and_dirty_main_multi_branch()`
-# @used-by :meth:`BatchWorktreeLanderTests.test_04_three_way_replay_preserves_concurrent_main_edits_manual_uses_and_blocks_empty_issue_drop()`
 # @used-by :meth:`BatchWorktreeLanderTests.test_05_xref_classifier_matches_js_java_link_tags_and_preserves_manual_and_new_unused()`
+# @used-by :meth:`test_batch_worktree_lander_conflicts.BatchWorktreeLanderConflictsTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
+# @used-by :meth:`test_batch_worktree_lander_conflicts.BatchWorktreeLanderConflictsTests.test_04_three_way_replay_preserves_concurrent_main_edits_manual_uses_and_blocks_empty_issue_drop()`
 def _commit_all(repo: Path, msg: str) -> str:
 	_git(repo, 'add', '-A')
 	_git(repo, 'commit', '--no-verify', '-m', msg)
 	return _git(repo, 'rev-parse', 'HEAD')
 # 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
 # @used-by :meth:`BatchWorktreeLanderTests.test_01_batch_land_resolves_shared_xref_overlap_runs_single_suite_tags_both_tips_and_passes_close_verifier()`
-# @used-by :meth:`BatchWorktreeLanderTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
 # @used-by :meth:`BatchWorktreeLanderTests.test_03_cli_multi_worktree_dispatch_legacy_namespace_and_dirty_main_multi_branch()`
-# @used-by :meth:`BatchWorktreeLanderTests.test_04_three_way_replay_preserves_concurrent_main_edits_manual_uses_and_blocks_empty_issue_drop()`
 # @used-by :meth:`BatchWorktreeLanderTests.test_05_xref_classifier_matches_js_java_link_tags_and_preserves_manual_and_new_unused()`
+# @used-by :meth:`test_batch_worktree_lander_conflicts.BatchWorktreeLanderConflictsTests.test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure()`
+# @used-by :meth:`test_batch_worktree_lander_conflicts.BatchWorktreeLanderConflictsTests.test_04_three_way_replay_preserves_concurrent_main_edits_manual_uses_and_blocks_empty_issue_drop()`
 def _init_batch_repo(base: Path) -> tuple[Path, Path, Path]:
 	proj, remote = (base / 'proj', base / 'origin.git')
 	repo = proj / 'repo'
@@ -43,6 +43,7 @@ def _init_batch_repo(base: Path) -> tuple[Path, Path, Path]:
 	files = {'scripts/shared.py': '# @used-by unused\ndef helper() -> int:\n\treturn 1\n', 'tests/test_smoke.py': 'import sys, unittest\nfrom pathlib import Path\nsys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))\nimport shared\nclass SmokeT(unittest.TestCase):\n\tdef test_ok(self):\n\t\tself.assertEqual(1, shared.helper())\n'}
 	clone_template_committed_pair(repo, remote, key='batch-worktree-lander', files=files, commit_message='init')
 	return (proj, repo, proj / '\ua616/data/worktrees')
+# 2026-12-24 "Enforce 300-SLOC test module budget and decompose top slow test monoliths": https://github.com/dmitry-ai/harness/issues/868
 # @used-by :mod:`unittest`
 class BatchWorktreeLanderTests(unittest.TestCase):
 	# @used-by :mod:`unittest`
@@ -82,46 +83,6 @@ class BatchWorktreeLanderTests(unittest.TestCase):
 			self.assertTrue(v1['verified'], v1)
 			self.assertTrue(v2['verified'], v2)
 	# @used-by :mod:`unittest`
-	def test_02_batch_land_blocks_semantic_and_non_xref_overlap_and_preserves_worktrees_on_test_failure(self) -> None:
-		from agent_tools.worktree_flow import worktree_begin, worktree_cleanup, worktree_land_batch
-		with tempfile.TemporaryDirectory() as td:
-			proj, repo, wt_base = _init_batch_repo(Path(td).resolve())
-			init_head = _git(repo, 'rev-parse', 'HEAD')
-			wt1 = Path(worktree_begin(repo, 'ov-1', worktrees_dir=wt_base)['worktree'])
-			wt2 = Path(worktree_begin(repo, 'ov-2', worktrees_dir=wt_base)['worktree'])
-			(wt1 / 'scripts/shared.py').write_text('# @used-by unused\ndef helper() -> int:\n\treturn 10\n', encoding='utf-8', newline='\n')
-			_commit_all(wt1, 'sem 1')
-			(wt2 / 'scripts/shared.py').write_text('# @used-by unused\ndef helper() -> int:\n\treturn 20\n', encoding='utf-8', newline='\n')
-			_commit_all(wt2, 'sem 2')
-			res_sem = worktree_land_batch([wt1, wt2], run_tests=True, leases_dir=proj / '\ua616/data/leases', worktrees_dir=wt_base)
-			self.assertFalse(res_sem['valid'])
-			self.assertEqual('batch_overlap', res_sem['stage'])
-			self.assertEqual(0, res_sem['test_runs'])
-			self.assertEqual(init_head, _git(repo, 'rev-parse', 'HEAD'))
-			wt3 = Path(worktree_begin(repo, 'cmt-1', worktrees_dir=wt_base)['worktree'])
-			wt4 = Path(worktree_begin(repo, 'cmt-2', worktrees_dir=wt_base)['worktree'])
-			(wt3 / 'scripts/shared.py').write_text('# author note A\n# @used-by unused\ndef helper() -> int:\n\treturn 1\n', encoding='utf-8', newline='\n')
-			_commit_all(wt3, 'cmt 1')
-			(wt4 / 'scripts/shared.py').write_text('# author note B\n# @used-by unused\ndef helper() -> int:\n\treturn 1\n', encoding='utf-8', newline='\n')
-			_commit_all(wt4, 'cmt 2')
-			res_cmt = worktree_land_batch([wt3, wt4], run_tests=True, leases_dir=proj / '\ua616/data/leases', worktrees_dir=wt_base)
-			self.assertFalse(res_cmt['valid'])
-			self.assertEqual('batch_overlap', res_cmt['stage'])
-			wt5 = Path(worktree_begin(repo, 'fail-1', worktrees_dir=wt_base)['worktree'])
-			wt6 = Path(worktree_begin(repo, 'fail-2', worktrees_dir=wt_base)['worktree'])
-			(wt5 / 'scripts/ok_a.py').write_text('# @used-by unused\ndef ok_a() -> int:\n\treturn 1\n', encoding='utf-8', newline='\n')
-			_commit_all(wt5, 'ok a')
-			(wt6 / 'tests/test_fail.py').write_text('import unittest\nclass FailT(unittest.TestCase):\n\tdef test_boom(self):\n\t\tself.assertEqual(1, 2)\n', encoding='utf-8', newline='\n')
-			_commit_all(wt6, 'bad test')
-			res_fail = worktree_land_batch([wt5, wt6], run_tests=True, workers=1, leases_dir=proj / '\ua616/data/leases', worktrees_dir=wt_base)
-			self.assertFalse(res_fail['valid'])
-			self.assertEqual('tests', res_fail['stage'])
-			self.assertTrue(wt5.is_dir() and wt6.is_dir())
-			self.assertEqual([], list(wt_base.glob('batch-land-*')))
-			self.assertEqual(init_head, _git(repo, 'rev-parse', 'HEAD'))
-			for wt in (wt1, wt2, wt3, wt4, wt5, wt6):
-				worktree_cleanup(repo, wt, force=True)
-	# @used-by :mod:`unittest`
 	def test_03_cli_multi_worktree_dispatch_legacy_namespace_and_dirty_main_multi_branch(self) -> None:
 		from Df.Harness.Git.DirtyMainChecker import DirtyMainChecker
 		from Df.Harness.lib import cli_registry_handlers as rh
@@ -147,44 +108,6 @@ class BatchWorktreeLanderTests(unittest.TestCase):
 				self.assertEqual(1, mock_single.call_count)
 			worktree_cleanup(repo, wt1, force=True)
 			worktree_cleanup(repo, wt2, force=True)
-	# @used-by :mod:`unittest`
-	def test_04_three_way_replay_preserves_concurrent_main_edits_manual_uses_and_blocks_empty_issue_drop(self) -> None:
-		from agent_tools.worktree_flow import worktree_begin, worktree_cleanup, worktree_land_batch
-		with tempfile.TemporaryDirectory() as td:
-			proj, repo, wt_base = _init_batch_repo(Path(td).resolve())
-			wt1 = Path(worktree_begin(repo, 'adv-1', worktrees_dir=wt_base)['worktree'])
-			wt2 = Path(worktree_begin(repo, 'adv-2', worktrees_dir=wt_base)['worktree'])
-			(wt1 / 'scripts/mod_c.py').write_text('from shared import helper\n# @used-by unused\ndef call_c() -> int:\n\treturn helper()\n', encoding='utf-8', newline='\n')
-			(wt1 / 'scripts/shared.py').write_text('# @used-by :func:`mod_c.call_c()`\ndef helper() -> int:\n\treturn 1\n', encoding='utf-8', newline='\n')
-			_commit_all(wt1, 'https://github.com/acme/demo/issues/201')
-			(wt2 / 'scripts/mod_d.py').write_text('# @used-by unused\ndef call_d() -> int:\n\treturn 2\n', encoding='utf-8', newline='\n')
-			_commit_all(wt2, 'https://github.com/acme/demo/issues/202')
-			(repo / 'scripts/shared.py').write_text('# @used-by unused\ndef helper() -> int:\n\treturn 99\n', encoding='utf-8', newline='\n')
-			_commit_all(repo, 'concurrent main edit')
-			res = worktree_land_batch([wt1, wt2], run_tests=False, no_tests_reason='Testing 3-way preservation of concurrent main edits', remove=True, max_optimistic_retries=0, leases_dir=proj / '\ua616/data/leases', worktrees_dir=wt_base)
-			self.assertTrue(res['valid'], res)
-			self.assertEqual('fifo_fallback', res['land_mode'])
-			self.assertIn('return 99', (repo / 'scripts/shared.py').read_text(encoding='utf-8'))
-			wt3 = Path(worktree_begin(repo, 'uses-1', worktrees_dir=wt_base)['worktree'])
-			wt4 = Path(worktree_begin(repo, 'uses-2', worktrees_dir=wt_base)['worktree'])
-			(wt3 / 'scripts/shared.py').write_text('# @uses :func:`other.fn()`\n# @used-by unused\ndef helper() -> int:\n\treturn 99\n', encoding='utf-8', newline='\n')
-			_commit_all(wt3, 'manual uses tag')
-			(wt4 / 'scripts/shared.py').write_text('# @uses :func:`another.fn()`\n# @used-by unused\ndef helper() -> int:\n\treturn 99\n', encoding='utf-8', newline='\n')
-			_commit_all(wt4, 'manual uses tag 2')
-			res_u = worktree_land_batch([wt3, wt4], run_tests=False, no_tests_reason='Testing manual @uses overlap detection', leases_dir=proj / '\ua616/data/leases', worktrees_dir=wt_base)
-			self.assertFalse(res_u['valid'])
-			self.assertEqual('batch_overlap', res_u['stage'])
-			wt5 = Path(worktree_begin(repo, 'xref-only-1', worktrees_dir=wt_base)['worktree'])
-			wt6 = Path(worktree_begin(repo, 'xref-only-2', worktrees_dir=wt_base)['worktree'])
-			(wt5 / 'scripts/shared.py').write_text('# @used-by :func:`fake.x()`\ndef helper() -> int:\n\treturn 99\n', encoding='utf-8', newline='\n')
-			_commit_all(wt5, 'https://github.com/acme/demo/issues/203')
-			(wt6 / 'doc_e.md').write_text('# E\n', encoding='utf-8')
-			_commit_all(wt6, 'doc e')
-			res_x = worktree_land_batch([wt5, wt6], run_tests=False, no_tests_reason='Testing fail-closed on dropped xref-only issue commit', leases_dir=proj / '\ua616/data/leases', worktrees_dir=wt_base)
-			self.assertFalse(res_x['valid'])
-			self.assertEqual('batch_replay', res_x['stage'])
-			for wt in (wt3, wt4, wt5, wt6):
-				worktree_cleanup(repo, wt, force=True)
 	# @used-by :mod:`unittest`
 	def test_05_xref_classifier_matches_js_java_link_tags_and_preserves_manual_and_new_unused(self) -> None:
 		from Df.Harness.Git.BatchWorktreeLander import BatchWorktreeLander

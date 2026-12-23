@@ -113,7 +113,7 @@ def journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`test_context_and_storage_determinism.ContextAndStorageDeterminismTests.test_locked_create_on_held_zero_byte_lock_waits_without_permission_error()`
 # @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_prepare_once_reuses_begin_native_scan_and_invalidates_on_mutation()`
 # @used-by :meth:`test_parallel_runner.ParallelRunnerTests.test_storage_locked_concurrent_threads_no_permission_error()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_waiting_for_writer_lock_does_not_allow_a_stale_ready_result()`
+# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_waiting_for_writer_lock_does_not_allow_a_stale_ready_result()`
 def locked(path: Path, timeout: float=15, *, create=True):
 	return dfh_locked(path, timeout=timeout, create=create)
 # @used-by :meth:`Df.Harness.Review.PackageEnvelopeReader.PackageEnvelopeReader.read_envelope()`
@@ -200,7 +200,7 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :meth:`test_storage_fsync_guard.StorageFsyncGuardTests.test_fsync_runs_by_default_and_when_env_is_zero()`
 # @used-by :meth:`test_storage_fsync_guard.StorageFsyncGuardTests.test_fsync_skipped_inside_tempdir_when_env_is_one()`
 # @used-by :meth:`test_storage_fsync_guard.StorageFsyncGuardTests.test_fsync_still_runs_outside_tempdir_even_when_env_is_one()`
-# @used-by :meth:`test_turn_completion.WatcherLifecycleTests.test_equal_byte_replacement_does_not_create_temporary_files_or_touch_mtime()`
+# @used-by :meth:`test_turn_completion_auditors.WatcherLifecycleTests.test_equal_byte_replacement_does_not_create_temporary_files_or_touch_mtime()`
 def replace_bytes(path: Path, data: bytes):
 	dfh_replace_bytes(path, data)
 # @used-by :func:`Df.Harness.lib.browser.dfh_save_cdp_identity()`

@@ -18,7 +18,7 @@ def _is_harness_metadata_obj(obj: Any) -> bool:
 	return HeaderRenderer.is_harness_metadata_obj(obj)
 # @used-by :func:`Df.Harness.lib.cleanup_lifecycle_ops._step_response_time()`
 # @used-by :func:`Df.Harness.lib.completion_record._maybe_prepend_journal_metadata()`
-# @used-by :func:`test_turn_completion.assert_journal_response_body()`
+# @used-by :func:`turn_completion_bases.assert_journal_response_body()`
 # @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.prepend()`
 # @used-by :meth:`test_cleanup.CleanupReportTests.test_cli_logs_actual_stdin_answer_from_either_platform_without_running_cleanup()`
 # @used-by :meth:`test_cleanup.CleanupReportTests.test_exact_answer_and_filename_use_the_same_istanbul_time_across_utc_midnight()`

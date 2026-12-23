@@ -64,7 +64,7 @@ class TextDiagnosticsTests(unittest.TestCase):
 	# @used-by :meth:`TextDiagnosticsTests.test_path_manifest_reports_actual_trigger_and_missing_source()`
 	# @used-by :meth:`TextDiagnosticsTests.test_projection_receipt_detects_manual_edit_without_writing()`
 	# @used-by :meth:`TextDiagnosticsTests.test_stub_skill_resolves_canonical_instead_of_false_duplicate()`
-	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.check_and_review()`
+	# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.check_and_review()`
 	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_proof_evidence_review_document_and_journal_changes_remain_conflicts()`
 	def source(self, report, path):
 		return next((item for item in report['sources'] if item['path'] == str(path.resolve())))

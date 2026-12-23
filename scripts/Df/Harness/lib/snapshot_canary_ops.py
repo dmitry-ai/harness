@@ -241,9 +241,9 @@ def dfh_run_hook_spec_canary(staging: Path, *, timeout_seconds: float=60.0) -> t
 # 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
 # @used-by :func:`agent_tools.snapshot_canary._large_canary_via_facade()`
 # @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.run()`
-# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
-# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_06_live_worktree_passes_structural_canary_with_zero_scratch_opens_and_rescans()`
-# @used-by :meth:`test_snapshot_latency_and_delegation_policy.SnapshotLatencyAndDelegationPolicyTests.test_live_worktree_passes_large_transcript_latency_canary()`
+# @used-by :meth:`test_canary_structural_budget_live.CanaryStructuralBudgetLiveTests.test_06_live_worktree_passes_structural_canary_with_zero_scratch_opens_and_rescans()`
+# @used-by :meth:`test_canary_structural_budget_regressions.CanaryStructuralBudgetRegressionsTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
+# @used-by :meth:`test_snapshot_latency_canary_live.SnapshotLatencyCanaryLiveTests.test_live_worktree_passes_large_transcript_latency_canary()`
 # @used-by :mod:`agent_tools.snapshot_latency_canary`
 def dfh_run_large_transcript_latency_canary(staging: Path, *, max_median_seconds: float=LARGE_CANARY_MAX_MEDIAN_SECONDS, runs: int=LARGE_CANARY_RUNS, target_bytes: int=LARGE_TRANSCRIPT_BYTES, hang_timeout_seconds: float=CanaryStructuralBudget.IN_PROBE_HANG_WATCHDOG_SECONDS) -> tuple[bool, str]:
 	_ = max_median_seconds

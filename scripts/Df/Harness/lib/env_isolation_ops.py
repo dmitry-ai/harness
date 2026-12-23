@@ -232,7 +232,10 @@ def dfh_audit_worktree_land_gate_contracts(scripts_dir: Path, tests_dir: Path, *
 	return errs
 # @used-by :func:`dfh_isolated_subprocess_env()`
 # @used-by :func:`test_finalized_project_contract._iso_env()`
+# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.setUp()`
 # @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.setUp()`
+# @used-by :meth:`test_canary_structural_budget_live.CanaryStructuralBudgetLiveTests.setUp()`
+# @used-by :meth:`test_canary_structural_budget_regressions.CanaryStructuralBudgetRegressionsTests.setUp()`
 # @used-by :meth:`test_cleanup.CleanupReportTests.test_cli_logs_actual_stdin_answer_from_either_platform_without_running_cleanup()`
 # @used-by :meth:`test_cleanup.CleanupReportTests.test_empty_answer_or_naive_timestamp_does_not_create_a_log()`
 # @used-by :meth:`test_cleanup.CleanupReportTests.test_exact_answer_and_filename_use_the_same_istanbul_time_across_utc_midnight()`
@@ -248,16 +251,17 @@ def dfh_audit_worktree_land_gate_contracts(scripts_dir: Path, tests_dir: Path, *
 # @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_01_cli_and_service_support_edit_labels()`
 # @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_03_edit_labels_readback_mismatch_fails()`
 # @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_04_handles_string_label_entries_on_readback()`
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.setUp()`
 # @used-by :meth:`test_issue_first_completion.IssueFirstTurnCompletionAndGitTests.setUp()`
 # @used-by :meth:`test_issue_first_completion.IssueFirstTurnCompletionAndGitTests.test_cli_issue_first_check_read_only_and_legacy_delivered_immutability()`
 # @used-by :meth:`test_mixed_commit_audit.MixedCommitAuditTests.setUp()`
 # @used-by :meth:`test_runtime_snapshot.RuntimeSnapshotTests.setUp()`
 # @used-by :meth:`test_snapshot_latency_and_delegation_policy.SnapshotLatencyAndDelegationPolicyTests.setUp()`
+# @used-by :meth:`test_snapshot_latency_canary_live.SnapshotLatencyCanaryLiveTests.setUp()`
+# @used-by :meth:`test_snapshot_latency_canary_promotion.SnapshotLatencyCanaryPromotionTests.setUp()`
 # @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.setUp()`
 # @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.test_cli_ratchet_ok_and_tdd_check_commands()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.setUp()`
-# @used-by :meth:`test_turn_completion.CompletionCase.setUp()`
+# @used-by :meth:`turn_completion_bases.AntigravityCompletionBase.setUp()`
+# @used-by :meth:`turn_completion_bases.CompletionCaseBase.setUp()`
 def dfh_isolated_host_env(**overrides: str) -> dict[str, str]:
 	r = {k: '' for k in HOST_PROFILE_ENV_VARS}
 	r.update(overrides)

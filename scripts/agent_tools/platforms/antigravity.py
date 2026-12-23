@@ -76,8 +76,8 @@ def discover_live_daemon(backend=None, *, instance=None, conversation_id=None, p
 # @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue45_post_checkpoint_res_citation_and_issue48_recursive_subagent_aggregation()`
 # @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue48_antigravity_multiturn_subagent_isolation_mid_invocation()`
 # @used-by :meth:`test_multiturn_handoff_stop_guard_and_schedule_m1.MultiturnHandoffStopGuardAndScheduleM1Tests.test_schedule_timers_and_stdout_prose_do_not_merge_completed_turn1_into_turn2()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_unfinished_parallel_subagent_turn_merges_with_next_request_and_blocks_english_stub_on_russian_request()`
-# @used-by :meth:`test_turn_completion.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_unfinished_parallel_subagent_turn_merges_with_next_request_and_blocks_english_stub_on_russian_request()`
+# @used-by :meth:`test_turn_completion_auditors.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
 def native_answers(root, conversation_id, *, backend=None, instance=None):
 	return AntigravityTurnScanner(root, conversation_id, backend=backend, instance=instance, _ops=_ag_ops()).scan()
 # @used-by :meth:`test_executor_metadata.ExecutorMetadataTests.ag_read()`

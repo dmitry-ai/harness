@@ -53,7 +53,7 @@ def _refresh_known_overlay_links(reg: PathRegistry) -> dict[str, Path]:
 def canonicalize_root_dir(value: str | Path, *, registry: PathRegistry | None=None) -> Path:
 	return dfh_canonicalize_root_dir(value, registry or load_registry())
 # @used-by :func:`git_fixture_cache._clear_harness_caches()`
-# @used-by :func:`test_historical_admission._restore_tree_in_place()`
+# @used-by :func:`historical_admission_base.restore_tree_in_place()`
 # @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__apply_mutations()`
 # @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__rollback()`
 # @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_escapes_template_literals_and_rejects_traversal_and_symlinks()`

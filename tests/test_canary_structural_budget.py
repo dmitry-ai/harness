@@ -21,9 +21,9 @@ from agent_tools.env_isolation_contracts import isolated_host_env
 from git_fixture_cache import clone_template_committed_pair
 # @used-by :meth:`CanaryStructuralBudgetTests.test_02_os_scheduler_sleep_without_io_regression_passes_promote_runtime_snapshot()`
 # @used-by :meth:`CanaryStructuralBudgetTests.test_03_pure_python_reopen_regression_fails_promotion()`
-# @used-by :meth:`CanaryStructuralBudgetTests.test_04_monolithic_index_rewrite_fails_promotion()`
-# @used-by :meth:`CanaryStructuralBudgetTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
-# @used-by :meth:`CanaryStructuralBudgetTests.test_07_large_canary_blocks_tabled_md_transcript_reopen_regression()`
+# @used-by :meth:`test_canary_structural_budget_live.CanaryStructuralBudgetLiveTests.test_07_large_canary_blocks_tabled_md_transcript_reopen_regression()`
+# @used-by :meth:`test_canary_structural_budget_regressions.CanaryStructuralBudgetRegressionsTests.test_04_monolithic_index_rewrite_fails_promotion()`
+# @used-by :meth:`test_canary_structural_budget_regressions.CanaryStructuralBudgetRegressionsTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
 def _commit_rg(repo: Path, source: str, message: str) -> None:
 	(repo / 'scripts/check_rules_and_server_gate.py').write_text(source, encoding='utf-8')
 	_git(repo, 'add', 'scripts/check_rules_and_server_gate.py')
@@ -34,9 +34,9 @@ def _git(repo: Path, *args: str) -> str:
 	return (proc.stdout or '').strip()
 # @used-by :meth:`CanaryStructuralBudgetTests.test_02_os_scheduler_sleep_without_io_regression_passes_promote_runtime_snapshot()`
 # @used-by :meth:`CanaryStructuralBudgetTests.test_03_pure_python_reopen_regression_fails_promotion()`
-# @used-by :meth:`CanaryStructuralBudgetTests.test_04_monolithic_index_rewrite_fails_promotion()`
-# @used-by :meth:`CanaryStructuralBudgetTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
-# @used-by :meth:`CanaryStructuralBudgetTests.test_07_large_canary_blocks_tabled_md_transcript_reopen_regression()`
+# @used-by :meth:`test_canary_structural_budget_live.CanaryStructuralBudgetLiveTests.test_07_large_canary_blocks_tabled_md_transcript_reopen_regression()`
+# @used-by :meth:`test_canary_structural_budget_regressions.CanaryStructuralBudgetRegressionsTests.test_04_monolithic_index_rewrite_fails_promotion()`
+# @used-by :meth:`test_canary_structural_budget_regressions.CanaryStructuralBudgetRegressionsTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
 def _seed_canary_repo(base: Path) -> Path:
 	repo = base / 'proj/\u2c0f/\u227b/\u2655/\u26ef'
 	good_rg = 'import json\nimport sys\ndef _evaluate_payload(payload):\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
@@ -59,6 +59,7 @@ def _seed_canary_repo(base: Path) -> Path:
 			files[rel] = src.read_text(encoding='utf-8')
 	clone_template_committed_pair(repo, base / '.seed-origin.git', key='canary-structural-budget', files=files, commit_message='init')
 	return repo
+# 2026-12-24 "Enforce 300-SLOC test module budget and decompose top slow test monoliths": https://github.com/dmitry-ai/harness/issues/868
 class CanaryStructuralBudgetTests(unittest.TestCase):
 	# @used-by :meth:`unittest.TestCase.setUp()`
 	# @used-by :mod:`unittest`
@@ -114,76 +115,6 @@ class CanaryStructuralBudgetTests(unittest.TestCase):
 			sha1 = promote_runtime_snapshot(repo, store_dir=store)['commit_sha']
 			reopen_rg = 'import json, sys\ndef _evaluate_payload(payload):\n\ttp = payload.get("transcriptPath", "")\n\targs = (payload.get("toolCall") or {}).get("args") or {}\n\tif tp and str(args.get("Path", "")).endswith(".py"):\n\t\tfor _ in range(5):\n\t\t\twith open(tp, "rb") as fh:\n\t\t\t\tfh.read(8)\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
 			_commit_rg(repo, reopen_rg, 'reopen transcript regression')
-			bad = promote_runtime_snapshot(repo, store_dir=store)
-			self.assertFalse(bad['valid'], bad)
-			self.assertFalse(bad['promoted'], bad)
-			self.assertIn('open', bad.get('error', '').lower())
-			self.assertEqual(sha1, json.loads((store / 'current.json').read_text(encoding='utf-8'))['current'])
-	# @used-by :mod:`unittest`
-	def test_04_monolithic_index_rewrite_fails_promotion(self) -> None:
-		from agent_tools.runtime_snapshot import promote_runtime_snapshot
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			repo = _seed_canary_repo(root)
-			store = root / 'store'
-			sha1 = promote_runtime_snapshot(repo, store_dir=store)['commit_sha']
-			rewrite_rg = 'import json, pathlib, sys\ndef _evaluate_payload(payload):\n\ttp = payload.get("transcriptPath", "")\n\targs = (payload.get("toolCall") or {}).get("args") or {}\n\tif tp and str(args.get("Path", "")).endswith(".py"):\n\t\t(pathlib.Path(tp).parent / "canary-trace-index.json").write_bytes(b"x" * 24000)\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
-			_commit_rg(repo, rewrite_rg, 'monolithic index rewrite regression')
-			bad = promote_runtime_snapshot(repo, store_dir=store)
-			self.assertFalse(bad['valid'], bad)
-			self.assertFalse(bad['promoted'], bad)
-			self.assertIn('index', bad.get('error', '').lower())
-			self.assertEqual(sha1, json.loads((store / 'current.json').read_text(encoding='utf-8'))['current'])
-	# @used-by :mod:`unittest`
-	def test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion(self) -> None:
-		from Df.Harness.Runtime.CanaryProbe import CanaryProbe
-		from Df.Harness.lib.snapshot_canary_ops import dfh_run_large_transcript_latency_canary
-		from agent_tools.runtime_snapshot import promote_runtime_snapshot
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			repo = _seed_canary_repo(root)
-			store = root / 'store'
-			sha1 = promote_runtime_snapshot(repo, store_dir=store)['commit_sha']
-			hang_rg = 'import json, sys, time\ndef _evaluate_payload(payload):\n\ttime.sleep(20)\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
-			_commit_rg(repo, hang_rg, 'literal hang regression')
-			ok_fast, det_fast = CanaryProbe(repo, hang_timeout_seconds=0.8, large_canary_fn=lambda _p: (True, '{}'), spec_canary_fn=lambda _p: (True, '{}')).run()
-			self.assertFalse(ok_fast, det_fast)
-			self.assertIn('hang', det_fast.lower())
-			ok_large, det_large = dfh_run_large_transcript_latency_canary(repo, runs=1, target_bytes=4096, hang_timeout_seconds=0.8)
-			self.assertFalse(ok_large, det_large)
-			self.assertIn('hang', det_large.lower())
-			bad = promote_runtime_snapshot(repo, store_dir=store)
-			self.assertFalse(bad['valid'], bad)
-			self.assertFalse(bad['promoted'], bad)
-			self.assertIn('hang', bad.get('error', '').lower())
-			self.assertEqual(sha1, json.loads((store / 'current.json').read_text(encoding='utf-8'))['current'])
-	# @used-by :mod:`unittest`
-	def test_06_live_worktree_passes_structural_canary_with_zero_scratch_opens_and_rescans(self) -> None:
-		from Df.Harness.Runtime.CanaryProbe import CanaryProbe
-		from Df.Harness.Runtime.CanaryStructuralBudget import CanaryStructuralBudget
-		from Df.Harness.lib.snapshot_canary_ops import dfh_run_large_transcript_latency_canary
-		ok_large, det_large = dfh_run_large_transcript_latency_canary(WT_ROOT)
-		self.assertTrue(ok_large, det_large)
-		meta = json.loads(det_large)
-		self.assertGreaterEqual(meta['transcript_bytes'], CanaryStructuralBudget.LARGE_TRANSCRIPT_BYTES)
-		self.assertEqual(CanaryStructuralBudget.LARGE_CANARY_RUNS, meta['runs'])
-		self.assertEqual(0, meta['scratch_opens'])
-		self.assertLessEqual(meta['table_md_opens'], CanaryStructuralBudget.MAX_COLD_CODE_OPENS)
-		self.assertLessEqual(meta['cold_code_opens'], CanaryStructuralBudget.MAX_COLD_CODE_OPENS)
-		self.assertLessEqual(meta['index_bytes_written'], CanaryStructuralBudget.MAX_INDEX_WRITE_BYTES)
-		self.assertEqual(0, meta['compactor_rescans'])
-		ok_all, det_all = CanaryProbe(WT_ROOT).run()
-		self.assertTrue(ok_all, det_all)
-	# @used-by :mod:`unittest`
-	def test_07_large_canary_blocks_tabled_md_transcript_reopen_regression(self) -> None:
-		from agent_tools.runtime_snapshot import promote_runtime_snapshot
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			repo = _seed_canary_repo(root)
-			store = root / 'store'
-			sha1 = promote_runtime_snapshot(repo, store_dir=store)['commit_sha']
-			bad_tbl_rg = 'import json, sys\ndef _evaluate_payload(payload):\n\ttp = payload.get("transcriptPath", "")\n\targs = (payload.get("toolCall") or {}).get("args") or {}\n\tif tp and "| --- |" in str(args.get("Content", "")):\n\t\tfor _ in range(5):\n\t\t\twith open(tp, "rb") as fh:\n\t\t\t\tfh.read(8)\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
-			_commit_rg(repo, bad_tbl_rg, 'tabled md reopen regression')
 			bad = promote_runtime_snapshot(repo, store_dir=store)
 			self.assertFalse(bad['valid'], bad)
 			self.assertFalse(bad['promoted'], bad)

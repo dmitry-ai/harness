@@ -659,6 +659,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_atomic_prepare_and_narrowed_reconcile_m7`
 	# @used-by :mod:`test_authenticated_batch_capture`
 	# @used-by :mod:`test_background_wait_and_tdd_inheritance`
+	# @used-by :mod:`test_batch_worktree_lander_conflicts`
 	# @used-by :mod:`test_batch_worktree_lander`
 	# @used-by :mod:`test_blocked_report_anti_escape_and_scoped_hygiene`
 	# @used-by :mod:`test_blocked_report_code_workspace`
@@ -670,6 +671,8 @@ class ProjectPaths:
 	# @used-by :mod:`test_bounded_foreign_sync`
 	# @used-by :mod:`test_browser_shortcut_audit`
 	# @used-by :mod:`test_budget_status_scoping`
+	# @used-by :mod:`test_canary_structural_budget_live`
+	# @used-by :mod:`test_canary_structural_budget_regressions`
 	# @used-by :mod:`test_canary_structural_budget`
 	# @used-by :mod:`test_chat_reply_link_issues_m5`
 	# @used-by :mod:`test_chrome_extension_installer`
@@ -950,7 +953,10 @@ class ProjectPaths:
 	# @used-by :mod:`test_single_child_sub_issue_gate`
 	# @used-by :mod:`test_single_codec_boundary`
 	# @used-by :mod:`test_snapshot_canary_and_hook_crash_audit`
+	# @used-by :mod:`test_snapshot_canary_promotion_rejections`
 	# @used-by :mod:`test_snapshot_latency_and_delegation_policy`
+	# @used-by :mod:`test_snapshot_latency_canary_live`
+	# @used-by :mod:`test_snapshot_latency_canary_promotion`
 	# @used-by :mod:`test_snapshot_promote_incident_observability`
 	# @used-by :mod:`test_source_diagnostics_scanner`
 	# @used-by :mod:`test_source_grounding`
@@ -1002,6 +1008,12 @@ class ProjectPaths:
 	# @used-by :mod:`test_turn_begin_status_and_auditors`
 	# @used-by :mod:`test_turn_begin_ux_and_receipt_repo`
 	# @used-by :mod:`test_turn_budget_pretool_gate`
+	# @used-by :mod:`test_turn_completion_ag_a`
+	# @used-by :mod:`test_turn_completion_ag_b`
+	# @used-by :mod:`test_turn_completion_ag_c`
+	# @used-by :mod:`test_turn_completion_auditors`
+	# @used-by :mod:`test_turn_completion_codex_a`
+	# @used-by :mod:`test_turn_completion_codex_b`
 	# @used-by :mod:`test_turn_completion`
 	# @used-by :mod:`test_turn_issue_disclosure`
 	# @used-by :mod:`test_turn_routing_and_handoff_m6`
@@ -1041,6 +1053,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_wt1_1_atomic_snapshot_and_watchdog`
 	# @used-by :mod:`test_wt1_2_runner_priority_and_preflight_cov`
 	# @used-by :mod:`test_xref_gate`
+	# @used-by :mod:`turn_completion_bases`
 	# @used-by :mod:`upwork_project`
 	# @used-by :mod:`validate_anchors`
 	# @used-by :mod:`validate_links`

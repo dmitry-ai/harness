@@ -78,13 +78,13 @@ class ActiveSegmentCache:
 	# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests._assert_persisted()`
 	# @used-by :meth:`live.test_live_chrome_ua_extension.LiveChromeUaExtensionTests.test_02_dynamic_feed_update_propagates_to_http_and_js()`
 	# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_create_prepends_tab_indented_json_metadata_header_and_supports_opt_out()`
-	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_selected_review_entry_mutation_or_deletion_remains_conflict()`
+	# @used-by :meth:`test_historical_admission_revisions.HistoricalAdmissionRevisionsTests.test_selected_review_entry_mutation_or_deletion_remains_conflict()`
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_begin_live_window_mutation_invalidates_cached_native_and_blocks_superseded_prepare()`
 	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_prepare_once_reuses_begin_native_scan_and_invalidates_on_mutation()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_07_daemon_quota_client_reuses_daemon_queries_both_rpcs_and_fails_open()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_collect_browser_never_hijacks_open_user_tab_without_tab_id_and_uses_hidden_target()`
 	# @used-by :meth:`test_turn_completion.CodexTurnScannerTests.test_service_steps_parity_subagent_cache_and_bfs_depth_cap()`
-	# @used-by :meth:`test_turn_completion.ResponseEvidenceAuditorTests.test_stage_isolation_extracts_refs_and_validates_observation_bundle()`
+	# @used-by :meth:`test_turn_completion_auditors.ResponseEvidenceAuditorTests.test_stage_isolation_extracts_refs_and_validates_observation_bundle()`
 	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_05_headless_shell_uses_normal_priority_skips_mocked_slot_and_releases_on_error()`
 	@classmethod
 	def clear(cls) -> None:

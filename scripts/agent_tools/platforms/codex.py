@@ -43,9 +43,9 @@ def _trace(home, conversation_id, *, paths=None):
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_instance_flag_and_codex_auto_lookup_for_handoff_and_audit()`
 # @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue48_codex_subagent_aggregation_ignores_read_output_uuids()`
 # @used-by :meth:`test_turn_completion.CodexTurnScannerTests.test_service_steps_parity_subagent_cache_and_bfs_depth_cap()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_external_journal_cannot_bypass_the_current_client_document_gate()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_matching_native_request_ids_reuse_an_existing_record_answer_group()`
-# @used-by :meth:`test_turn_completion.CompletionCase.tracked()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_external_journal_cannot_bypass_the_current_client_document_gate()`
+# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_matching_native_request_ids_reuse_an_existing_record_answer_group()`
+# @used-by :meth:`turn_completion_bases.CompletionCaseBase.tracked()`
 def native_answers(root, conversation_id, *, backend=None, instance=None):
 	return CodexTurnScanner(root, conversation_id, backend=backend, instance=instance, _ops=_cx_ops()).scan()
 # @used-by :meth:`test_executor_metadata.ExecutorMetadataTests.test_codex_aa_and_af_use_actual_spawn_selection()`

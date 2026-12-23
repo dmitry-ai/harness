@@ -224,9 +224,9 @@ def dfh_format_conversation_journal_title(steps: Any) -> str:
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_effective_response()`
 # @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_lite_lease()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__update_turn_state()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_instruction_snapshot_inventories_sources_without_claiming_model_delivery()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_malformed_local_rule_registration_is_retained_as_an_inventory_error()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_tracked_prepare_preserves_finalizer_receipt_without_duplicate_pair()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_instruction_snapshot_inventories_sources_without_claiming_model_delivery()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_malformed_local_rule_registration_is_retained_as_an_inventory_error()`
+# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_tracked_prepare_preserves_finalizer_receipt_without_duplicate_pair()`
 def dfh_hash(value: bytes) -> str:
 	return hashlib.sha256(value).hexdigest()
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556

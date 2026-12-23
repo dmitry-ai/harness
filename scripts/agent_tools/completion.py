@@ -76,7 +76,7 @@ def _budget_status(root, turn):
 def _build_compaction_file_index(root: Path, pre_reads: list[str], post_reads: list[str], evicted_unreread: list[str]) -> list[dict]:
 	return dfh_build_compaction_file_index(root, pre_reads, post_reads, evicted_unreread, hash_fn=_hash)
 # @used-by :func:`_completion_ops()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_client_deliverable_grounding_and_evicted_step_output_gate()`
+# @used-by :meth:`test_turn_completion_ag_c.TurnCompletionAgCTests.test_client_deliverable_grounding_and_evicted_step_output_gate()`
 def _compaction_status(root, key, turn):
 	return dfh_compaction_status(root, key, turn, folder_fn=_folder, read_fn=_read, is_deliv_fn=_is_client_deliverable_path)
 # @used-by :func:`_completion_ops()`
@@ -92,7 +92,7 @@ def _directory(root, selected=None):
 def _exec5_status(turn, root=None, key=None):
 	return dfh_exec5_status(turn, root, key, ops=_completion_ops())
 # @used-by :func:`_completion_ops()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_legacy_complete_group_without_turn_state_exposes_proof_gap_without_readmission()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_legacy_complete_group_without_turn_state_exposes_proof_gap_without_readmission()`
 def _group(root, native, turn, response, directory, *, allow_reprepare=False):
 	return dfh_group(root, native, turn, response, directory, allow_reprepare=allow_reprepare, ops=_completion_ops())
 # @used-by unused
@@ -112,7 +112,7 @@ def _journal_lock(root):
 def _matches_recorded_response(recorded, raw_response: str, raw_sha: str) -> bool:
 	return dfh_matches_recorded_response(recorded, raw_response, raw_sha, ops=_completion_ops())
 # @used-by :func:`_completion_ops()`
-# @used-by :func:`test_turn_completion.completed_tail_is_immutable()`
+# @used-by :func:`turn_completion_bases.completed_tail_is_immutable()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__resolve_turn_key()`
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_prepared_or_missing_tail_turn_remains_rejected()`
@@ -122,7 +122,7 @@ def _matches_recorded_response(recorded, raw_response: str, raw_sha: str) -> boo
 # @used-by :meth:`test_runtime_cache_and_evidence_fastpath_m9.RuntimeCacheAndEvidenceFastpathM9Tests.test_tdd_and_issue_first_check_skip_shell_violation_scanning()`
 # @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_begin_result_and_pre_invocation_emit_conversation_id_and_runnable_command()`
 # @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_cli_turn_resolution_codex_context_and_multiturn_binding()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_legacy_complete_group_without_turn_state_exposes_proof_gap_without_readmission()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_legacy_complete_group_without_turn_state_exposes_proof_gap_without_readmission()`
 def _native(root, conversation=None, *, platform=None, backend=None):
 	return dfh_native_scan(root, conversation, platform=platform, backend=backend, ops=_completion_ops())
 # @used-by :func:`_completion_ops()`
@@ -150,7 +150,7 @@ def _prepare_once(root, response, conversation=None, *, response_path=None, plat
 	return dfh_prepare_once(root, response, conversation, response_path=response_path, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, blocked_report=blocked_report, expected_turn_key=expected_turn_key, ops=_completion_ops())
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`_completion_ops()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_steering_during_journal_write_preserves_history_without_granting_readiness()`
+# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_steering_during_journal_write_preserves_history_without_granting_readiness()`
 def _record(root, native, turn, response, directory, *, existing=None, purpose='publication', allow_reprepare=False, adopt_conflict=False):
 	return dfh_record(root, native, turn, response, directory, existing=existing, purpose=purpose, allow_reprepare=allow_reprepare, adopt_conflict=adopt_conflict, ops=_completion_ops())
 # @used-by unused
@@ -182,7 +182,7 @@ def _write_compaction_index_file(root: Path, key: str, turn: dict, comp_check: d
 # @used-by :func:`check_pre_invocation._lazy_begin()`
 # @used-by :func:`test_finalized_project_contract._seed_pre_review()`
 # @used-by :func:`test_stop_emergency_capture_and_foreign_sync._reserve_foreign()`
-# @used-by :func:`test_turn_completion.completed_tail_is_immutable()`
+# @used-by :func:`turn_completion_bases.completed_tail_is_immutable()`
 # @used-by :meth:`test_ask_question_clarifications_m8.AskQuestionClarificationsM8Tests.test_antigravity_scanner_and_turn_state_preserve_clarifications_without_breaking_user_turns()`
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
 # @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_conflict_sync_prune_and_adopt_conflict_preserves_multi_step_reservation()`
@@ -216,20 +216,20 @@ def _write_compaction_index_file(root: Path, key: str, turn: dict, comp_check: d
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_pre_invocation_hook_idempotent_turn_begin_child_skip_terminate_and_dry_run()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_registered_empty_launcher_project_tracks_pre_init_failures_and_hands_off_to_daily_project()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_similar_projects_parity_gate_stop_hook_pre_invocation_and_exemption()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_antigravity_begin_and_prepare_never_register_or_start_background_work()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_issue51_post_finalize_deliverable_decoupling_journal_persistence_and_grounding_cache()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_journal_sync_adopt_conflict_recovers_failed_turn()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_kb_persistence_checks_target_path_not_scratch_content()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_parallel_turn_scratch_isolation_and_budget_gate()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_post_finalize_turn_with_adopted_request_skips_authorize_when_non_substantive()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_universal_gates_m1_to_m6_for_external_writes_dict_issues_and_kb_mutations()`
-# @used-by :meth:`test_turn_completion.CompletionCase.begin()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_begin_and_prepare_cannot_register_or_start_a_daemon_even_with_legacy_watch_true()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_begin_reconciles_previous_delivery_in_the_same_foreground_call()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_child_foreign_root_and_foreign_profile_never_create_user_pairs()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_steering_during_begin_invalidates_the_prepared_request_snapshot()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_switching_active_native_turn_during_prepare_records_no_answer()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_antigravity_begin_and_prepare_never_register_or_start_background_work()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_kb_persistence_checks_target_path_not_scratch_content()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_post_finalize_turn_with_adopted_request_skips_authorize_when_non_substantive()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_universal_gates_m1_to_m6_for_external_writes_dict_issues_and_kb_mutations()`
+# @used-by :meth:`test_turn_completion_ag_c.TurnCompletionAgCTests.test_issue51_post_finalize_deliverable_decoupling_journal_persistence_and_grounding_cache()`
+# @used-by :meth:`test_turn_completion_ag_c.TurnCompletionAgCTests.test_journal_sync_adopt_conflict_recovers_failed_turn()`
+# @used-by :meth:`test_turn_completion_ag_c.TurnCompletionAgCTests.test_parallel_turn_scratch_isolation_and_budget_gate()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_begin_and_prepare_cannot_register_or_start_a_daemon_even_with_legacy_watch_true()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_switching_active_native_turn_during_prepare_records_no_answer()`
+# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_begin_reconciles_previous_delivery_in_the_same_foreground_call()`
+# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_child_foreign_root_and_foreign_profile_never_create_user_pairs()`
+# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_steering_during_begin_invalidates_the_prepared_request_snapshot()`
 # @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_02_handoff_launcher_turn_and_begin_live_wire_telemetry_consolidation_and_pointers()`
+# @used-by :meth:`turn_completion_bases.CompletionCaseBase.begin()`
 def begin(root, conversation=None, *, platform=None, backend=None, watch=False, watch_dir=None, journal_directory=None, dry_run=False):
 	return dfh_begin(root, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, dry_run=dry_run, ops=_completion_ops())
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
@@ -294,7 +294,8 @@ def issue_first_check_turn(root, conversation=None, *, platform=None, backend=No
 # @used-by :func:`_completion_ops()`
 # @used-by :func:`test_contract_invariants._run_parity_defect_case()`
 # @used-by :func:`test_finalized_project_contract._complete_review_and_finalize()`
-# @used-by :func:`test_turn_completion.completed_tail_is_immutable()`
+# @used-by :func:`turn_completion_bases.completed_tail_is_immutable()`
+# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.deliver()`
 # @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_answer_check_and_prepare_reject_misaligned_pending_without_writing_journal()`
 # @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
 # @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_admits_documented_prior_conversation_blocker_issue_e2e()`
@@ -307,9 +308,8 @@ def issue_first_check_turn(root, conversation=None, *, platform=None, backend=No
 # @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_04_blocked_report_emits_workflow_adoption_diagnostics_for_orphaned_and_unadopted_requests()`
 # @used-by :meth:`test_cli_command_grounding.CliCommandGroundingTests.test_prepare_rejects_unverified_cli_recommendation()`
 # @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_04_lite_isolation_consent_and_post_turn_auto_expiration()`
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.deliver()`
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_failed_semantic_admission_is_not_granted_by_a_later_valid_apply()`
 # @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_new_admission_still_rejects_aged_sources_and_cannot_recover_failed_gate()`
+# @used-by :meth:`test_historical_admission_revisions.HistoricalAdmissionRevisionsTests.test_failed_semantic_admission_is_not_granted_by_a_later_valid_apply()`
 # @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue45_post_checkpoint_res_citation_and_issue48_recursive_subagent_aggregation()`
 # @used-by :meth:`test_issue_first_completion.IssueFirstTurnCompletionAndGitTests.test_antigravity_issue_first_gate_blocks_retroactive_and_passes_parent_then_tdd()`
 # @used-by :meth:`test_issue_first_completion.IssueFirstTurnCompletionAndGitTests.test_codex_apply_patch_and_exec_command_issue_first_gate()`
@@ -336,30 +336,30 @@ def issue_first_check_turn(root, conversation=None, *, platform=None, backend=No
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_compaction_index_offload_stdout_bounds_delivery_cleanup_and_dry_run_non_bypass()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_registered_empty_launcher_project_tracks_pre_init_failures_and_hands_off_to_daily_project()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_similar_projects_parity_gate_stop_hook_pre_invocation_and_exemption()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.assert_repeated_delivery_is_read_only()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_adhoc_http_fetch_in_shell_blocks_and_collect_http_persists()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_antigravity_begin_and_prepare_never_register_or_start_background_work()`
 # @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_code_and_issue_lifecycle_gate_blocks_uncommitted_unpushed_and_open_issue_in_prepare()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_crlf_prepared_journal_and_system_message_subagent_completion_do_not_conflict()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_excessive_unpersisted_tool_steps_without_subagent_or_kb_write_blocks()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_external_article_link_requires_kb_grounding_and_matching_observed_title()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_issue51_post_finalize_deliverable_decoupling_journal_persistence_and_grounding_cache()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_local_source_grounding_blocks_fabricated_quotes_identifiers_and_currencies()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_mid_turn_checkpoint_blocks_until_recover_checkpoint()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_post_checkpoint_unreread_source_blocks_analysis_and_response()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_post_finalize_turn_with_adopted_request_skips_authorize_when_non_substantive()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_recover_turn_violation_unblocks_prepare_and_gate_blocks_direct_journal_writes()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_repeated_antigravity_preparation_preserves_all_domain_bytes_and_mtimes()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_repeated_conflict_preserves_all_domain_bytes_and_mtimes()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_unadopted_substantive_followup_in_tracked_project_cannot_bypass_review()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_unencoded_file_uri_accepted_in_prepare_and_reconciled_in_sync()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_unfinished_parallel_subagent_turn_merges_with_next_request_and_blocks_english_stub_on_russian_request()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_universal_gates_m1_to_m6_for_external_writes_dict_issues_and_kb_mutations()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_universal_source_kb_check_blocks_reddit_js_shell_unverified_short_links_missing_anchors_and_fake_quotes()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_unpersisted_source_reads_and_af_worker_cannot_bypass_substantive_review()`
-# @used-by :meth:`test_turn_completion.CompletionCase.prepare()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_begin_and_prepare_cannot_register_or_start_a_daemon_even_with_legacy_watch_true()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_adhoc_http_fetch_in_shell_blocks_and_collect_http_persists()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_antigravity_begin_and_prepare_never_register_or_start_background_work()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_excessive_unpersisted_tool_steps_without_subagent_or_kb_write_blocks()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_external_article_link_requires_kb_grounding_and_matching_observed_title()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_mid_turn_checkpoint_blocks_until_recover_checkpoint()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_repeated_antigravity_preparation_preserves_all_domain_bytes_and_mtimes()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_repeated_conflict_preserves_all_domain_bytes_and_mtimes()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_unadopted_substantive_followup_in_tracked_project_cannot_bypass_review()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_unencoded_file_uri_accepted_in_prepare_and_reconciled_in_sync()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_universal_source_kb_check_blocks_reddit_js_shell_unverified_short_links_missing_anchors_and_fake_quotes()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_crlf_prepared_journal_and_system_message_subagent_completion_do_not_conflict()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_local_source_grounding_blocks_fabricated_quotes_identifiers_and_currencies()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_post_checkpoint_unreread_source_blocks_analysis_and_response()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_post_finalize_turn_with_adopted_request_skips_authorize_when_non_substantive()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_recover_turn_violation_unblocks_prepare_and_gate_blocks_direct_journal_writes()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_unfinished_parallel_subagent_turn_merges_with_next_request_and_blocks_english_stub_on_russian_request()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_universal_gates_m1_to_m6_for_external_writes_dict_issues_and_kb_mutations()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_unpersisted_source_reads_and_af_worker_cannot_bypass_substantive_review()`
+# @used-by :meth:`test_turn_completion_ag_c.TurnCompletionAgCTests.test_issue51_post_finalize_deliverable_decoupling_journal_persistence_and_grounding_cache()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_begin_and_prepare_cannot_register_or_start_a_daemon_even_with_legacy_watch_true()`
 # @used-by :meth:`test_verification_observability.VerificationObservabilityTests.test_prepare_enforces_verification_observability_check()`
+# @used-by :meth:`turn_completion_bases.AntigravityCompletionBase.assert_repeated_delivery_is_read_only()`
+# @used-by :meth:`turn_completion_bases.CompletionCaseBase.prepare()`
 def prepare(root, response, conversation=None, *, response_path=None, platform=None, backend=None, watch=False, watch_dir=None, journal_directory=None, wait_timeout: float=0.0, wait_poll: float=1.0, blocked_report: bool=False, expected_turn_key=None):
 	return dfh_prepare(root, response, conversation, response_path=response_path, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, wait_timeout=wait_timeout, wait_poll=wait_poll, blocked_report=blocked_report, expected_turn_key=expected_turn_key, ops=_completion_ops())
 # @used-by unused
@@ -370,38 +370,38 @@ def reconcile_unprepared_delivery(root, conversation=None, *, platform=None, bac
 	return dfh_reconcile_unprepared_delivery(root, conversation, platform=platform, backend=backend, from_step=from_step, journal_directory=journal_directory, ops=_completion_ops())
 # @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue45_post_checkpoint_res_citation_and_issue48_recursive_subagent_aggregation()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_compaction_index_offload_stdout_bounds_delivery_cleanup_and_dry_run_non_bypass()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_mid_turn_checkpoint_blocks_until_recover_checkpoint()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_post_checkpoint_unreread_source_blocks_analysis_and_response()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_codex_compaction_and_adhoc_http_fetch_gates()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_mid_turn_checkpoint_blocks_until_recover_checkpoint()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_post_checkpoint_unreread_source_blocks_analysis_and_response()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_codex_compaction_and_adhoc_http_fetch_gates()`
 def recover_checkpoint(root, conversation=None, *, platform=None, backend=None, dry_run=False):
 	return dfh_recover_checkpoint(root, conversation, platform=platform, backend=backend, dry_run=dry_run, ops=_completion_ops())
 # @used-by :meth:`test_issue_first_completion.IssueFirstTurnCompletionAndGitTests.test_antigravity_issue_first_gate_blocks_retroactive_and_passes_parent_then_tdd()`
 # @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.test_antigravity_tdd_gate_blocks_violations_and_passes_full_bg_green()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_recover_turn_violation_unblocks_prepare_and_gate_blocks_direct_journal_writes()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_recover_turn_violation_unblocks_prepare_and_gate_blocks_direct_journal_writes()`
 def recover_turn_violation(root, conversation=None, *, reason=None, platform=None, backend=None):
 	return dfh_recover_turn_violation(root, conversation, reason=reason, platform=platform, backend=backend, ops=_completion_ops())
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_similar_projects_parity_gate_stop_hook_pre_invocation_and_exemption()`
 def similar_project_exempt(root, peer, reason, conversation=None, *, platform=None, backend=None):
 	return dfh_similar_project_exempt(root, peer, reason, conversation, platform=platform, backend=backend, ops=_completion_ops())
 # @used-by :func:`_completion_ops()`
-# @used-by :func:`test_turn_completion.foreground_sync_preserves_admitted_delivery()`
+# @used-by :func:`turn_completion_bases.foreground_sync_preserves_admitted_delivery()`
+# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.assert_stable()`
+# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.deliver()`
 # @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_all_open_prune_then_all_open_adopt_conflict_reuses_reserved_steps()`
 # @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_conflict_sync_prune_and_adopt_conflict_preserves_multi_step_reservation()`
 # @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_stale_released_conflict_pruning_and_acknowledged_gap_rejection()`
 # @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_steered_unprepared_turn_still_preserves_active_prefix_step()`
 # @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_04_lite_isolation_consent_and_post_turn_auto_expiration()`
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.assert_stable()`
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.deliver()`
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_failed_semantic_admission_is_not_granted_by_a_later_valid_apply()`
 # @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_legacy_record_has_visible_proof_gap_and_unchanged_history()`
 # @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_new_admission_still_rejects_aged_sources_and_cannot_recover_failed_gate()`
 # @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_proof_evidence_review_document_and_journal_changes_remain_conflicts()`
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_real_pre_change_legacy_conflict_remains_conflict_permanently()`
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_real_pre_change_legacy_record_reports_legacy_proof_gap_and_remains_stable()`
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_reconciliation_receipt_tampering_or_deletion_remains_conflict()`
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_replaying_an_older_applied_target_is_not_a_later_legitimate_revision()`
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_selected_review_entry_mutation_or_deletion_remains_conflict()`
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_unreconciled_target_edit_temporary_conflict_preserves_original_delivery_provenance()`
+# @used-by :meth:`test_historical_admission_legacy.HistoricalAdmissionLegacyTests.test_real_pre_change_legacy_conflict_remains_conflict_permanently()`
+# @used-by :meth:`test_historical_admission_legacy.HistoricalAdmissionLegacyTests.test_real_pre_change_legacy_record_reports_legacy_proof_gap_and_remains_stable()`
+# @used-by :meth:`test_historical_admission_legacy.HistoricalAdmissionLegacyTests.test_reconciliation_receipt_tampering_or_deletion_remains_conflict()`
+# @used-by :meth:`test_historical_admission_legacy.HistoricalAdmissionLegacyTests.test_unreconciled_target_edit_temporary_conflict_preserves_original_delivery_provenance()`
+# @used-by :meth:`test_historical_admission_revisions.HistoricalAdmissionRevisionsTests.test_failed_semantic_admission_is_not_granted_by_a_later_valid_apply()`
+# @used-by :meth:`test_historical_admission_revisions.HistoricalAdmissionRevisionsTests.test_replaying_an_older_applied_target_is_not_a_later_legitimate_revision()`
+# @used-by :meth:`test_historical_admission_revisions.HistoricalAdmissionRevisionsTests.test_selected_review_entry_mutation_or_deletion_remains_conflict()`
 # @used-by :meth:`test_issue_first_completion.IssueFirstTurnCompletionAndGitTests.test_cli_issue_first_check_read_only_and_legacy_delivered_immutability()`
 # @used-by :meth:`test_journal_idle_sync_and_liveness.JournalIdleSyncAndLivenessTests.test_all_open_syncs_idle_prepared_turn()`
 # @used-by :meth:`test_journal_metadata.JournalMetadataIntegrationTests.test_antigravity_prepare_prepends_metadata_and_stop_gate_and_sync_accept_clean_chat_reply()`
@@ -414,9 +414,9 @@ def similar_project_exempt(root, peer, reason, conversation=None, *, platform=No
 # @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.test_sync_preserves_legacy_delivered_turn_bytes_without_tdd_check()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_compaction_index_offload_stdout_bounds_delivery_cleanup_and_dry_run_non_bypass()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_registered_empty_launcher_project_tracks_pre_init_failures_and_hands_off_to_daily_project()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.sync()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_journal_sync_adopt_conflict_recovers_failed_turn()`
-# @used-by :meth:`test_turn_completion.CompletionCase.sync()`
+# @used-by :meth:`test_turn_completion_ag_c.TurnCompletionAgCTests.test_journal_sync_adopt_conflict_recovers_failed_turn()`
+# @used-by :meth:`turn_completion_bases.AntigravityCompletionBase.sync()`
+# @used-by :meth:`turn_completion_bases.CompletionCaseBase.sync()`
 def sync(root, conversation=None, *, platform=None, backend=None, from_step=0, journal_directory=None, adopt_conflict=False, all_open=False, _preloaded_native=None):
 	return dfh_sync(root, conversation, platform=platform, backend=backend, from_step=from_step, journal_directory=journal_directory, adopt_conflict=adopt_conflict, all_open=all_open, _preloaded_native=_preloaded_native, ops=_completion_ops())
 # @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_01_cli_completion_ops_turn_begin_prepare_and_title_sync()`

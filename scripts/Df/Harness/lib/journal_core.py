@@ -111,7 +111,7 @@ def dfh_digest(data: bytes) -> str:
 # @used-by :func:`dfh_resolve_migrated_step_file()`
 # @used-by :func:`dfh_step_file()`
 # @used-by :meth:`test_agent_tools.JournalTests.test_o_journal_20_entry_bucketing_and_partial_range_normalization()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_orphan_pair_adopted_without_duplicate_and_overwritten_claimed_pair_flags_conflict()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_orphan_pair_adopted_without_duplicate_and_overwritten_claimed_pair_flags_conflict()`
 def dfh_find_step_file(side_dir: Path, step: int) -> Path | None:
 	r: Path | None = None
 	side_p = Path(side_dir)
@@ -154,11 +154,11 @@ def dfh_is_step_md(path: Path) -> bool:
 # @used-by :func:`_resolve_dual_pair_names()`
 # @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.__check_duplicates()`
 # @used-by :meth:`test_readable_links.ReadableProjectTests.test_record_answer_blocks_encoded_authored_links_before_any_journal_mutation()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_concurrent_native_reconciliation_creates_one_pair()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_foreground_integrity_check_preserves_a_deleted_completed_journal_file()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_matching_native_request_ids_reuse_an_existing_record_answer_group()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_missing_completed_group_receipt_cannot_create_a_duplicate_exchange()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_native_sync_recovers_a_completely_skipped_prepare_once()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_concurrent_native_reconciliation_creates_one_pair()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_native_sync_recovers_a_completely_skipped_prepare_once()`
+# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_foreground_integrity_check_preserves_a_deleted_completed_journal_file()`
+# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_matching_native_request_ids_reuse_an_existing_record_answer_group()`
+# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_missing_completed_group_receipt_cannot_create_a_duplicate_exchange()`
 def dfh_iter_side_step_files(side_dir: Path) -> list[tuple[int, Path]]:
 	side_p = Path(side_dir)
 	found: dict[int, Path] = {}
@@ -309,7 +309,7 @@ def dfh_raw_state_dir(eff: Path, *, data_root: Path | None=None) -> Path:
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_v1_journal_only_upgrade_preserves_v1_project_layout_and_historical_receipts()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
 # @used-by :meth:`test_turn_completion.AnswerPreparationRunnerTests.test_gate_id_auto_clearing_and_resolve_journal_dir()`
-# @used-by :meth:`test_turn_completion.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
+# @used-by :meth:`test_turn_completion_auditors.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
 def dfh_resolve_journal_dir(root: Path, selected=None) -> Path:
 	pp = dfh_project_paths(Path(root).resolve(), exact_root=True)
 	if selected:
@@ -410,11 +410,11 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_data_dir_for_supports_exact_root_and_state_dir_skips_host_scan()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_antigravity_journal_conversation_auto_titling_and_comma_append()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_registered_empty_launcher_project_tracks_pre_init_failures_and_hands_off_to_daily_project()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_adopt_requests_isolates_foreign_answer_group_mismatch()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_orphan_pair_adopted_without_duplicate_and_overwritten_claimed_pair_flags_conflict()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_complete_group_metadata_tamper_does_not_pass_historical_identity()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_legacy_complete_group_without_turn_state_exposes_proof_gap_without_readmission()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_missing_completed_group_receipt_cannot_create_a_duplicate_exchange()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_adopt_requests_isolates_foreign_answer_group_mismatch()`
+# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_orphan_pair_adopted_without_duplicate_and_overwritten_claimed_pair_flags_conflict()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_complete_group_metadata_tamper_does_not_pass_historical_identity()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_legacy_complete_group_without_turn_state_exposes_proof_gap_without_readmission()`
+# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_missing_completed_group_receipt_cannot_create_a_duplicate_exchange()`
 def dfh_state_dir(directory: Path) -> Path:
 	return dfh_raw_state_dir(dfh_canonicalize_journal_dir_identity(directory))
 # @used-by :func:`Df.Harness.lib.completion_record._build_record_receipt()`
@@ -444,7 +444,7 @@ def dfh_state_dir(directory: Path) -> Path:
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
 # @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_06_multistep_backfill_preserves_canonical_first_step_response_file()`
 # @used-by :meth:`test_journal_metadata.JournalMetadataIntegrationTests.test_codex_prepare_reprepare_and_unprepared_recovery_prepend_metadata()`
-# @used-by :meth:`test_turn_completion.CompletionCase.saved()`
+# @used-by :meth:`turn_completion_bases.CompletionCaseBase.saved()`
 def dfh_step_file(side_dir: Path, step: int, *, directory: Path | None=None) -> Path:
 	side_p = Path(side_dir)
 	found = dfh_find_step_file(side_p, step)

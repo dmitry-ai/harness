@@ -12,7 +12,7 @@ from Df.Harness.lib.text_sources import SOURCE_MAX_AGE, dfh_check_claim_sources 
 # @used-by unused
 def _evaluate(root, candidate, spec):
 	return SourceEvaluator(root, candidate, spec).evaluate()
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_later_conflicting_probe_rejects_new_publication_but_preserves_history()`
+# @used-by :meth:`test_historical_admission_revisions.HistoricalAdmissionRevisionsTests.test_later_conflicting_probe_rejects_new_publication_but_preserves_history()`
 # @used-by :meth:`test_source_admission.SourceAdmissionTests.test_a_later_failed_probe_cannot_be_overridden_by_minting_an_older_success()`
 # @used-by :meth:`test_source_admission.SourceAdmissionTests.test_changing_candidate_does_not_erase_a_later_failure_of_the_same_url()`
 # @used-by :meth:`test_source_admission.SourceAdmissionTests.test_later_failure_invalidates_apply_and_an_already_applied_gate()`
@@ -25,7 +25,7 @@ def probe_links(root, candidate, *, fetcher=None):
 # @used-by :meth:`test_source_admission.SourceAdmissionTests.test_plain_authored_verified_objects_and_changed_candidates_are_rejected()`
 def read_source_check(root, candidate, reference):
 	return SourceReceiptReader(root, candidate, reference).read()
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.check_and_review()`
+# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.check_and_review()`
 # @used-by :meth:`test_source_admission.SourceAdmissionTests.saved()`
 # @used-by :meth:`test_source_admission.SourceAdmissionTests.test_full_native_review_fixture_requires_and_preserves_source_assessments()`
 # @used-by :meth:`test_source_admission.SourceAdmissionTests.test_m5_intake_job_snapshot_source_check_provenance_and_attempt_isolation()`

@@ -123,7 +123,7 @@ def protected_browser_perimeter(config=None) -> dict:
 	return dfh_protected_browser_perimeter(config)
 # @used-by :func:`Df.Harness.lib.trace_effects.dfh_collect_shell_violations()`
 # @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_read_git_and_git_shim_and_unflagged_detector()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_unflagged_git_read_allows_env_assignment()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_unflagged_git_read_allows_env_assignment()`
 def unflagged_git_read_commands(text: str) -> list[str]:
 	return _INSPECTOR.unflagged_git_read_commands(text)
 # @used-by :func:`Df.Harness.lib.trace_effects.dfh_collect_shell_violations()`

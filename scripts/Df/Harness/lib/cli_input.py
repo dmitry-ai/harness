@@ -107,7 +107,7 @@ def dfh_dump_json(payload: Any, *, stream: Any=None) -> None:
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
 # @used-by :meth:`test_cli_common.CliCommonTests.test_scratch_consumption_sha256_and_parallel_answer_guard()`
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_input_guards_and_error_payloads()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_parallel_turn_scratch_isolation_and_budget_gate()`
+# @used-by :meth:`test_turn_completion_ag_c.TurnCompletionAgCTests.test_parallel_turn_scratch_isolation_and_budget_gate()`
 def dfh_load_operation_input(args: Any, path: Any) -> bytes:
 	if getattr(args, 'consume_input', False) and '-' != str(path):
 		dfh_verify_scratch_input_path(args.project, path)

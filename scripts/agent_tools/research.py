@@ -109,8 +109,8 @@ def collect_browser_batch(root, urls, *, profile='html', scope='public', session
 # @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_collect_http_auto_fallback_to_browser_on_reddit_js_challenge_shell()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_m1_public_isolation_and_h_chs_6_static_skip()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_adhoc_http_fetch_in_shell_blocks_and_collect_http_persists()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_universal_source_kb_check_blocks_reddit_js_shell_unverified_short_links_missing_anchors_and_fake_quotes()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_adhoc_http_fetch_in_shell_blocks_and_collect_http_persists()`
+# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_universal_source_kb_check_blocks_reddit_js_shell_unverified_short_links_missing_anchors_and_fake_quotes()`
 # @used-by :mod:`agent_tools.research`
 def collect_http(root, url, *, profile='html', scope='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age=86400, headers=None, context=None, fetcher=None, browser='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None, headless_shell=None):
 	return HttpCollector(root, url, profile=profile, scope=scope, session_id=session_id, chrome_profile=chrome_profile, browser_context_id=browser_context_id, refresh_reason=refresh_reason, max_age=max_age, headers=headers, context=context, fetcher=fetcher, browser=browser, cdp_port=cdp_port, cdp_fetcher=cdp_fetcher, http_get=http_get, cdp_call=cdp_call, headless_shell=headless_shell).collect()

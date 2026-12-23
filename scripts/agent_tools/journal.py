@@ -23,9 +23,9 @@ def _publish(directory: Path, step: int, state: dict, *, recovering: bool=False)
 # @used-by :meth:`test_journal_integrity.JournalIntegrityM4Tests.test_record_answer_subtracts_overlapping_request_ids_and_excludes_stale_steps_from_title()`
 # @used-by :meth:`test_path_registry.PathRegistryTests.test_v1_journal_only_upgrade_preserves_v1_project_layout_and_historical_receipts()`
 # @used-by :meth:`test_resume_exports.ResumeExportTests.test_group_crash_reserves_all_numbers_and_preserves_previous_context()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_legacy_complete_group_without_turn_state_exposes_proof_gap_without_readmission()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_matching_native_request_ids_reuse_an_existing_record_answer_group()`
-# @used-by :meth:`test_turn_completion.CompletionCase.test_old_exact_native_turn_receipts_are_not_duplicated()`
+# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_legacy_complete_group_without_turn_state_exposes_proof_gap_without_readmission()`
+# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_matching_native_request_ids_reuse_an_existing_record_answer_group()`
+# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_old_exact_native_turn_receipts_are_not_duplicated()`
 def record_answer(directory, requests, response, turn, request_ids=None, *, adopt_steps=None, admission=None, admission_roots=None, allow_reprepare=False, reserved_turn_key=None, adopt_conflict=False):
 	return Publisher(directory, requests, response, turn, request_ids, adopt_steps=adopt_steps, admission=admission, admission_roots=admission_roots, allow_reprepare=allow_reprepare, reserved_turn_key=reserved_turn_key, adopt_conflict=adopt_conflict, ops={'create_bytes': create_bytes, 'publish': _publish}).run()
 # @used-by :meth:`test_agent_tools.JournalTests.test_empty_payload_has_no_side_effect()`

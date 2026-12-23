@@ -137,13 +137,13 @@ class SourceAdmissionTests(TextWorkspaceCase):
 	# @used-by :meth:`SourceAdmissionTests.test_primary_byte_or_metadata_change_invalidates_a_previously_valid_check()`
 	# @used-by :meth:`SourceAdmissionTests.test_reviewer_can_collect_its_own_equal_bytes_without_invalidating_the_author()`
 	# @used-by :meth:`SourceAdmissionTests.test_valid_dom_capture_identity_can_resolve_the_http_channel_failure()`
-	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.check_and_review()`
-	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_explicit_reconciled_baseline_preserves_history_without_granting_publication()`
-	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_failed_semantic_admission_is_not_granted_by_a_later_valid_apply()`
-	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_historical_successor_lineage_preserves_history_when_later_reviewer_trace_is_unverified()`
-	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_later_legitimate_applied_revision_does_not_invalidate_old_answer()`
+	# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.check_and_review()`
 	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_proof_evidence_review_document_and_journal_changes_remain_conflicts()`
-	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_replaying_an_older_applied_target_is_not_a_later_legitimate_revision()`
+	# @used-by :meth:`test_historical_admission_legacy.HistoricalAdmissionLegacyTests.test_explicit_reconciled_baseline_preserves_history_without_granting_publication()`
+	# @used-by :meth:`test_historical_admission_legacy.HistoricalAdmissionLegacyTests.test_historical_successor_lineage_preserves_history_when_later_reviewer_trace_is_unverified()`
+	# @used-by :meth:`test_historical_admission_revisions.HistoricalAdmissionRevisionsTests.test_failed_semantic_admission_is_not_granted_by_a_later_valid_apply()`
+	# @used-by :meth:`test_historical_admission_revisions.HistoricalAdmissionRevisionsTests.test_later_legitimate_applied_revision_does_not_invalidate_old_answer()`
+	# @used-by :meth:`test_historical_admission_revisions.HistoricalAdmissionRevisionsTests.test_replaying_an_older_applied_target_is_not_a_later_legitimate_revision()`
 	def checked(self, records):
 		return text_workflow.check(self.project, self.op['id'], self.candidate, {'source_checks': records})
 	# @used-by :meth:`SourceAdmissionTests.test_real_http_failure_and_redirect_are_saved_once_per_base_url()`

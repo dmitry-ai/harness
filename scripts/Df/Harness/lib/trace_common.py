@@ -49,7 +49,7 @@ def dfh_is_waiting_status_stub(text: str) -> bool:
 # @used-by :func:`Df.Harness.lib.ag_inputs._match_event_subagents()`
 # @used-by :func:`Df.Harness.lib.trace_effects._track_invoke_subagent()`
 # @used-by :func:`Df.Harness.lib.trace_inspection.dfh_is_investigation_subagent()`
-# @used-by :meth:`test_turn_completion.TraceCommonTests.test_iter_antigravity_subagents_and_kb_persistence_parity()`
+# @used-by :meth:`test_turn_completion_auditors.TraceCommonTests.test_iter_antigravity_subagents_and_kb_persistence_parity()`
 def dfh_iter_antigravity_subagents(call) -> list[dict]:
 	r: list[dict] = []
 	if isinstance(call, dict) and 'invoke_subagent' == call.get('name'):
