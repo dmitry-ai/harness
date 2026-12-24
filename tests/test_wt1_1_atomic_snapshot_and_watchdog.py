@@ -70,14 +70,15 @@ class AtomicSnapshotAndWatchdogTests(unittest.TestCase):
 			self.assertTrue(any((rel_dir / 'scripts').rglob('*.pyc')))
 			remaining = {p.name for p in (store / 'releases').iterdir() if p.is_dir()}
 			self.assertEqual({shas[-1], shas[-2]}, remaining)
+	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
 	# @used-by :mod:`unittest`
 	def test_03_launcher_watchdog_single_10s_budget_no_lkg_spawn_on_timeout(self) -> None:
 		from Df.Harness.lib.runtime_launcher_templates import RUNNER_COMMON
 		from test_hook_runner_watchdog import _seed_two_releases
-		self.assertIn("'check_rules_and_server_gate.py': 8.5", RUNNER_COMMON)
-		self.assertIn("'check_markdown_slop.py': 8.5", RUNNER_COMMON)
-		self.assertIn("'check_pre_invocation.py': 10.0", RUNNER_COMMON)
-		self.assertIn("'check_stop_gate.py': 10.0", RUNNER_COMMON)
+		self.assertIn("'check_rules_and_server_gate.py': 25.0", RUNNER_COMMON)
+		self.assertIn("'check_markdown_slop.py': 25.0", RUNNER_COMMON)
+		self.assertIn("'check_pre_invocation.py': 25.0", RUNNER_COMMON)
+		self.assertIn("'check_stop_gate.py': 25.0", RUNNER_COMMON)
 		self.assertNotIn('import subprocess', RUNNER_COMMON)
 		self.assertNotIn('_CHILD_RUNPY', RUNNER_COMMON)
 		with tempfile.TemporaryDirectory() as td:
@@ -86,8 +87,8 @@ class AtomicSnapshotAndWatchdogTests(unittest.TestCase):
 			lkg_marker = base / 'lkg_ran.txt'
 			lkg_code = f'import json, pathlib, sys\nsys.stdin.read()\npathlib.Path({str(lkg_marker)!r}).write_text("ran", encoding="utf-8")\nsys.stdout.write(json.dumps({{"decision": "allow", "lkg": True}}))\n'
 			(store / 'releases' / sha1 / 'scripts/check_markdown_slop.py').write_text(lkg_code, encoding='utf-8')
-			(store / 'releases' / sha2 / 'scripts/check_markdown_slop.py').write_text('import time\ntime.sleep(30.0)\n', encoding='utf-8')
-			env = {**os.environ, 'HARNESS_HOOK_WATCHDOG_SECONDS': '0.4'}
+			(store / 'releases' / sha2 / 'scripts/check_markdown_slop.py').write_text('import time\ntime.sleep(2.0)\n', encoding='utf-8')
+			env = {**os.environ, 'HARNESS_HOOK_WATCHDOG_SECONDS': '0.15'}
 			t_proc = subprocess.run([sys.executable, str(runner), 'check_markdown_slop.py'], input='{}', text=True, encoding='utf-8', capture_output=True, env=env, timeout=10, check=False)
 			# 2026-12-22 "Implement event-typed fail-closed watchdog timeout policy in hook runner": https://github.com/dmitry-ai/harness/issues/837
 			self.assertEqual(0, t_proc.returncode, t_proc.stderr)

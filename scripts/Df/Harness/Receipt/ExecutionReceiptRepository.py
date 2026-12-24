@@ -197,6 +197,7 @@ class ExecutionReceiptRepository:
 			except ValueError:
 				r = None
 		return r
+	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__has_harness_self_repair_context()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__collect_receipt_issues()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.load_issue_receipts()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.load_tdd_receipts()`

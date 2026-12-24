@@ -10,16 +10,28 @@ class GlobalCustomizationManager:
 	# 2026-12-06 "Consolidate doc4-anti-slop-gate into RulesServerGate and skip scratch root scan": https://github.com/dmitry-ai/harness/issues/557
 	RETIRED_GLOBAL_HOOKS = ('doc4-anti-slop-gate',)
 	UNDECLARED_ANTIGRAVITY_HOME = 'current-undeclared'
-	# 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
-	# @used-by :meth:`GlobalCustomizationManager.canonical_global_hooks()`
+	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+	# @used-by :meth:`GlobalCustomizationManager.legacy_timeout_global_hooks()`
 	# @used-by :meth:`GlobalCustomizationManager.pre_lazy_global_hooks()`
 	@staticmethod
-	def __build_runner_hooks(python_cmd: str) -> dict:
+	def __build_legacy_timeout_hooks(python_cmd: str) -> dict:
 		return {
 			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|run_command|read_file|mcp_.*|invoke_subagent|schedule|send_message|ask_question', 'hooks': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 10}]}]},
 			'final-turn-gate': {
 				'PreInvocation': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_pre_invocation.py', 'timeout': 15}],
 				'Stop': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_stop_gate.py', 'timeout': 15}],
+			},
+		}
+	# 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
+	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+	# @used-by :meth:`GlobalCustomizationManager.canonical_global_hooks()`
+	@staticmethod
+	def __build_runner_hooks(python_cmd: str) -> dict:
+		return {
+			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|run_command|read_file|mcp_.*|invoke_subagent|schedule|send_message|ask_question', 'hooks': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 30}]}]},
+			'final-turn-gate': {
+				'PreInvocation': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_pre_invocation.py', 'timeout': 30}],
+				'Stop': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_stop_gate.py', 'timeout': 30}],
 			},
 		}
 	# @used-by :func:`agent_tools.upwork_project.antigravity_global_config_dirs()`
@@ -51,6 +63,7 @@ class GlobalCustomizationManager:
 	# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_canonical_global_hooks_omits_duplicate_markdown_slop_gate_entry()`
 	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_canonical_hooks_manifest_git_wrapper_runner_and_pre_invocation_emit_lazy_imports()`
 	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_install_native_profiles_upgrades_pre_lazy_current_matcher_hooks_without_conflict()`
+	# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_01_manifest_and_watchdog_defaults_raised_to_30s_and_25s()`
 	@staticmethod
 	def canonical_global_hooks(primary=PRIMARY_AGENTS_DIR, *, config_dir: str | Path | None=None) -> dict:
 		from Df.Harness.lib.runtime_launcher_templates import dfh_python_cmd_prefix
@@ -122,9 +135,17 @@ class GlobalCustomizationManager:
 			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|run_command|read_file|mcp_.*|invoke_subagent', 'hooks': [{'type': 'command', 'command': 'python harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 10}]}]},
 			'final-turn-gate': {'Stop': [{'type': 'command', 'command': 'python harness_hook_runner.py check_stop_gate.py', 'timeout': 15}]},
 		}
+	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+	# @used-by :func:`Df.Harness.lib.native_ag_plan._merge_ag_hooks()`
+	# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_05_stateless_install_upgrades_legacy_lazy_10s_hooks_to_30s_without_conflict()`
+	@staticmethod
+	def legacy_timeout_global_hooks(primary=PRIMARY_AGENTS_DIR) -> dict:
+		from Df.Harness.lib.runtime_launcher_templates import dfh_python_cmd_prefix
+		return GlobalCustomizationManager.__build_legacy_timeout_hooks(dfh_python_cmd_prefix())
 	# 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
 	# @used-by :func:`Df.Harness.lib.native_ag_plan._merge_ag_hooks()`
 	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_install_native_profiles_upgrades_pre_lazy_current_matcher_hooks_without_conflict()`
+	# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_01_manifest_and_watchdog_defaults_raised_to_30s_and_25s()`
 	@staticmethod
 	def pre_lazy_global_hooks(primary=PRIMARY_AGENTS_DIR) -> dict:
-		return GlobalCustomizationManager.__build_runner_hooks('python')
+		return GlobalCustomizationManager.__build_legacy_timeout_hooks('python')

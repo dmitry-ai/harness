@@ -53,7 +53,10 @@ class PreToolRegistry:
 		'worktree_isolation': frozenset({'write_file', 'edit_file', 'run_command'}),
 		'xref': frozenset({'write_file', 'edit_file'}),
 	}
+	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+	SLOW_GATE_SLA_MS = 500.0
 	__FAST_NON_CODE_EXTS = frozenset({'.csv', '.ini', '.json', '.jsonl', '.log', '.md', '.rst', '.toml', '.txt', '.xml', '.yaml', '.yml'})
+	__LAST_METRICS: dict = {'culprit_elapsed_ms': 0.0, 'culprit_gate': None, 'gate_timings_ms': {}}
 	__MODULE_ENTRY_CACHE: dict[str, dict | None] = {}
 	__NON_PRE_TOOL_MODULES = frozenset({'answer_checks', 'stop_checks'})
 	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
@@ -78,6 +81,7 @@ class PreToolRegistry:
 	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_03_post_green_comment_edit_versus_multiline_string_hash_line_classification()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_01_all_five_write_tools_full_file_classification_and_multiline_string_guard()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_08_chunk_allow_multiple_fail_closed_window_and_cmakelists_guard()`
+	# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_03_pre_tool_registry_tracks_elapsed_ms_and_culprit_gate()`
 	# @used-by :meth:`test_worktree_logical_budget.WorktreeLogicalBudgetTests.test_04_pre_disk_write_record_and_malformed_sources_fail_closed()`
 	def __init__(self, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> None:
 		self.__pkg_name = pkg_name
@@ -212,6 +216,16 @@ class PreToolRegistry:
 					_, new_text, _, _ = TddEnforcement.compute_edited_content(name, args, target)
 					WorktreeAuditPolicy.record_allowed_worktree_edit(wt, target.relative_to(wt).as_posix(), new_text=new_text)
 	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+	# @used-by :meth:`PreToolRegistry.__run_chain()`
+	@classmethod
+	def __record_gate_timings(cls, timings: dict[str, float]) -> None:
+		culprit, max_ms = max(timings.items(), key=lambda item: item[1], default=(None, 0.0))
+		over_sla = None is not culprit and cls.SLOW_GATE_SLA_MS < max_ms
+		cls.__LAST_METRICS = {'culprit_elapsed_ms': max_ms if over_sla else 0.0, 'culprit_gate': culprit if over_sla else None, 'gate_timings_ms': dict(timings)}
+		if over_sla:
+			import sys
+			sys.stderr.write(f'[PreToolRegistry] SLA warning: culprit_gate={culprit} elapsed_ms={max_ms:.1f} (> {cls.SLOW_GATE_SLA_MS:.0f}ms)\n')
 	# @used-by :meth:`PreToolRegistry.__run_chain()`
 	def __record_write_classification(self, name: str, args: dict, payload: dict, decision: dict) -> None:
 		if 'allow' == decision.get('decision') and 'agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.__WRITE_CLASS_TOOLS:
@@ -225,18 +239,19 @@ class PreToolRegistry:
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`PreToolRegistry.run()`
 	def __run_chain(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None, record_stall: bool, pending_deferrals: dict | None) -> dict:
-		r = {'decision': 'allow'}
-		denied_gate: str | None = None
-		denied_reason: str | None = None
-		lease_box: list = []
-		deferred_mods: list[str] = []
+		import time
+		r, denied_gate, denied_reason = ({'decision': 'allow'}, None, None)
+		lease_box, deferred_mods, timings = ([], [], {})
 		for gate in PreToolRegistry.discover(tool_name=name, extra_dirs=extra_dirs, pkg_name=self.__pkg_name, pkg_dir=self.__pkg_dir):
+			t0 = time.perf_counter()
 			err = gate['check'](name, args, payload)
+			timings[gate['name']] = round((time.perf_counter() - t0) * 1000.0, 3)
 			# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 			if err and (not self.__try_defer_gate(gate, payload, lease_box, deferred_mods, tool_name=name, reason=str(err))):
 				denied_gate, denied_reason = (gate['name'], str(err))
 				r = {'decision': 'deny', 'reason': f"REJECTED ({gate['name']}): {err}"}
 				break
+		self.__record_gate_timings(timings)
 		PreToolRegistry.__finalize_deferrals(r, lease_box, deferred_mods, pending_deferrals)
 		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 		self.__record_worktree_edit(name, args, payload, r)
@@ -290,6 +305,11 @@ class PreToolRegistry:
 				gates.extend(PreToolRegistry.__load_extra_dir(Path(d), tool_name=tool_name))
 			gates.sort(key=lambda item: (item['priority'], item['name']))
 		return gates
+	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+	# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_03_pre_tool_registry_tracks_elapsed_ms_and_culprit_gate()`
+	@classmethod
+	def last_run_metrics(cls) -> dict:
+		return {**cls.__LAST_METRICS, 'gate_timings_ms': dict(cls.__LAST_METRICS['gate_timings_ms'])}
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
 	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02b_worktree_policy_never_shadows_design_and_tracks_post_allow()`
@@ -309,6 +329,7 @@ class PreToolRegistry:
 	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_03_post_green_comment_edit_versus_multiline_string_hash_line_classification()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_01_all_five_write_tools_full_file_classification_and_multiline_string_guard()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_08_chunk_allow_multiple_fail_closed_window_and_cmakelists_guard()`
+	# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_03_pre_tool_registry_tracks_elapsed_ms_and_culprit_gate()`
 	# @used-by :meth:`test_worktree_logical_budget.WorktreeLogicalBudgetTests.test_04_pre_disk_write_record_and_malformed_sources_fail_closed()`
 	def run(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True, pending_deferrals: dict | None=None) -> dict:
 		if not ('agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and isinstance(payload, dict) and payload):

@@ -19,7 +19,8 @@ class CommandIncidentClassifier:
 	__VALID_FALSE_RE = re.compile(r'"valid"\s*:\s*false\b', re.IGNORECASE)
 	SCOPE4_REPEAT_THRESHOLD = 2
 	SNAPSHOT_FAILURE_STAGES = frozenset({'ff_merge', 'post_land_health', 'push', 'snapshot_promote', 'worktree_cleanup'})
-	TIMEOUT_DECISIONS = frozenset({'timeout_deny', 'timeout_fallback'})
+	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+	TIMEOUT_DECISIONS = frozenset({'timeout_deny', 'timeout_fallback', 'timeout_self_repair_allow'})
 	# @used-by :meth:`CommandIncidentClassifier.__collect_trace_promo_hits()`
 	@classmethod
 	def __collect_bg_promo_hits(cls, rows: list[dict[str, Any]], bg_map: dict[str, tuple[str, int]], hits: list[tuple[int, dict[str, Any]]]) -> None:

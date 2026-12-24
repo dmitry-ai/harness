@@ -126,6 +126,7 @@ def build_shared_native(primary=PRIMARY, *, check=False):
 # @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_05_opencode_override_isolation_case_rename_and_shared_retirement()`
 # @used-by :meth:`test_portability.ProjectionTests.test_shared_generation_uses_one_owner_across_projects_and_profile_install()`
 # @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_install_native_profiles_upgrades_pre_lazy_current_matcher_hooks_without_conflict()`
+# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_05_stateless_install_upgrades_legacy_lazy_10s_hooks_to_30s_without_conflict()`
 def install_native_profiles(target_profiles=None, *, check=False, primary=PRIMARY, config_dirs=None, codex_homes=None, opencode_dirs=None, git_ignore_path=None):
 	return dfh_install_native_profiles(target_profiles, check=check, primary=primary, config_dirs=config_dirs, codex_homes=codex_homes, opencode_dirs=opencode_dirs, git_ignore_path=git_ignore_path, settings_fn=_active_settings, ops=_facade_ops())
 # @used-by :meth:`test_native_profiles.NativeProfileTests.test_edited_project_projection_blocks_all_retirements()`

@@ -1062,6 +1062,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_w4_land_timeout_escalation`
 	# @used-by :mod:`test_watchdog_and_timeout_gate`
 	# @used-by :mod:`test_watchdog_event_typed_fail_closed`
+	# @used-by :mod:`test_watchdog_worktree_self_repair_and_quota`
 	# @used-by :mod:`test_wave1_aspect_checks`
 	# @used-by :mod:`test_wave1_worker_isolation`
 	# @used-by :mod:`test_wave2_pytest_xdist_and_single_pass_cov`

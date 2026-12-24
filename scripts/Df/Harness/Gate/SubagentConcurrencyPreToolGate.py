@@ -21,6 +21,11 @@ class SubagentConcurrencyPreToolGate:
 		'min_parallel_quota_fraction': 0.25,
 		'quota_cache_ttl_seconds': 60.0,
 		'ramp_window_seconds': 15.0,
+		# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+		'self_repair_max_concurrent_workers': 1,
+		'self_repair_min_5h_fraction': 0.10,
+		'self_repair_min_weekly_fraction': 0.05,
+		'self_repair_repo': 'dmitry-ai/harness',
 		'weekly_pacing_tolerance': 0.0,
 		'weekly_window_seconds': 604800.0,
 	}
@@ -33,11 +38,26 @@ class SubagentConcurrencyPreToolGate:
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_04_quota_cache_ttl_and_fail_open_when_daemon_unavailable()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_06_r1_sqlite_live_children_flat_and_paired_weekly_buckets_locator_and_runtime_exempt()`
 	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_07_stateless_research_payload_avoids_live_daemon_and_review_prompt_import()`
+	# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_04_subagent_concurrency_harness_self_repair_quota_carveout()`
 	def __init__(self, *, now_fn: Callable[[], float] | None=None, policy_override: Mapping[str, Any] | None=None, quota_fn: Callable[[], Mapping[str, Any] | None] | None=None, running_fn: Callable[[dict, str], int] | None=None) -> None:
 		self.__now_fn = now_fn or time.time
 		self.__policy_override = policy_override
 		self.__quota_fn = quota_fn
 		self.__running_fn = running_fn
+	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__has_harness_self_repair_context()`
+	@classmethod
+	def __active_turn_start_ts(cls, turns_dir: Path, cid: str) -> float | None:
+		from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
+		cid_low, r = (cid.lower(), None)
+		for tf in sorted(turns_dir.glob('*.json'), key=lambda p: p.stat().st_mtime_ns, reverse=True):
+			if tf.name.endswith(AUX_TURN_SUFFIXES):
+				continue
+			obj = cls.__read_json_dict(tf)
+			if 'open' == obj.get('status') and str(obj.get('conversation_id') or '').strip().lower() == cid_low:
+				r = cls.__parse_iso_ts(obj.get('started_at') or obj.get('created_at'))
+				break
+		return r
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.check()`
 	def __check_and_record_ramp(self, turns_dir: Path | None, cid: str, requested: int, running: int, policy: dict[str, Any]) -> str | None:
 		cap, win, now = (int(policy['max_concurrent_workers']), float(policy['ramp_window_seconds']), float(self.__now_fn()))
@@ -52,9 +72,9 @@ class SubagentConcurrencyPreToolGate:
 				r = self.__format_cap_err(running, requested, cap) if cap < running + requested else None
 		return r
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.check()`
-	def __check_quota(self, turns_dir: Path | None, policy: dict[str, Any]) -> str | None:
+	def __check_quota(self, turns_dir: Path | None, cid: str, policy: dict[str, Any]) -> tuple[str | None, bool]:
 		q = self.__load_quota(turns_dir, float(policy['quota_cache_ttl_seconds']))
-		r: str | None = None
+		r, used_sr = (None, False)
 		if isinstance(q, Mapping):
 			rem_5h, wk_pairs = self.__extract_buckets(q)
 			floor_5h = float(policy['min_parallel_quota_fraction'])
@@ -62,6 +82,22 @@ class SubagentConcurrencyPreToolGate:
 				r = f'Subagent worker spawn blocked: 5h quota remaining is {rem_5h * 100:.1f}% (< {floor_5h * 100:.0f}% floor); execute sequentially in parent warm cache.'
 			elif policy['enforce_weekly_uniform_pacing'] and wk_pairs:
 				r = self.__check_weekly_pairs(wk_pairs, policy)
+			if None is not r and self.__has_harness_self_repair_context(cid, turns_dir, policy):
+				sr_err = self.__check_self_repair_quota(rem_5h, wk_pairs, policy)
+				r, used_sr = (sr_err, None is sr_err)
+		return (r, used_sr)
+	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_quota()`
+	@staticmethod
+	def __check_self_repair_quota(rem_5h: float | None, wk_pairs: list[tuple[float, float]], policy: Mapping[str, Any]) -> str | None:
+		floor_5h, floor_wk = (float(policy['self_repair_min_5h_fraction']), float(policy['self_repair_min_weekly_fraction']))
+		rem_wk = min((p[0] for p in wk_pairs)) if wk_pairs else None
+		if None is not rem_5h and floor_5h > rem_5h:
+			r: str | None = f'Subagent HARNESS_SELF_REPAIR blocked: 5h quota remaining is {rem_5h * 100:.1f}% (< {floor_5h * 100:.0f}% floor).'
+		elif None is not rem_wk and floor_wk > rem_wk:
+			r = f'Subagent HARNESS_SELF_REPAIR blocked: weekly quota remaining is {rem_wk * 100:.1f}% (< {floor_wk * 100:.0f}% floor).'
+		else:
+			r = None
 		return r
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_quota()`
 	def __check_weekly_pairs(self, pairs: list[tuple[float, float]], policy: dict[str, Any]) -> str | None:
@@ -142,6 +178,27 @@ class SubagentConcurrencyPreToolGate:
 	@staticmethod
 	def __format_cap_err(active: int, requested: int, cap: int) -> str:
 		return f'Subagent worker burst blocked: {active} active + {requested} requested exceeds max_concurrent_workers={cap}; execute sequentially in parent warm cache or keep concurrent workers <= {cap}.'
+	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_quota()`
+	@classmethod
+	def __has_harness_self_repair_context(cls, cid: str, turns_dir: Path | None, policy: Mapping[str, Any]) -> bool:
+		r = False
+		if cid and None is not turns_dir:
+			from Df.Harness.Perf.HookTimingLogRepository import HookTimingLogRepository
+			from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+			start_ts = cls.__active_turn_start_ts(turns_dir, cid)
+			if any((rec.get('decision') in ('timeout_deny', 'timeout_self_repair_allow') for rec in HookTimingLogRepository().query(conversation_id=cid, start_ts=start_ts))):
+				target = str(policy.get('self_repair_repo') or 'dmitry-ai/harness').strip().lower()
+				opened: set[int] = set()
+				for rec in ExecutionReceiptRepository.query(turns_dir=turns_dir, kind='issue_action', conversation_id=cid):
+					if target == str(rec.get('repo') or '').strip().lower() and int is type(num := rec.get('number')):
+						act, st = (str(rec.get('action') or '').strip().lower(), str(rec.get('state') or '').strip().lower())
+						if 'close' == act or 'closed' == st:
+							opened.discard(num)
+						elif act in ('create', 'fetch'):
+							opened.add(num)
+				r = bool(opened)
+		return r
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__iter_non_exempt_workers()`
 	@classmethod
 	def __is_exempt_reviewer(cls, item: Mapping[str, Any]) -> bool:
@@ -223,6 +280,7 @@ class SubagentConcurrencyPreToolGate:
 	@staticmethod
 	def __parse_frac(raw: Any) -> float | None:
 		return float(raw) if isinstance(raw, (int, float)) and (not isinstance(raw, bool)) else None
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__active_turn_start_ts()`
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__extract_buckets()`
 	@staticmethod
 	def __parse_iso_ts(raw: Any) -> float | None:
@@ -234,6 +292,7 @@ class SubagentConcurrencyPreToolGate:
 			except ValueError:
 				r = None
 		return r
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__active_turn_start_ts()`
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__load_policy()`
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__load_quota()`
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__update_ramp_file()`
@@ -296,8 +355,10 @@ class SubagentConcurrencyPreToolGate:
 			if workers:
 				p_map = payload if isinstance(payload, dict) else {}
 				cid, t_path, tdir = self.__resolve_session_context(p_map)
+				used_sr = False
 				if None is not self.__quota_fn or cid or None is not tdir:
-					r = self.__check_quota(tdir, pol)
+					r, used_sr = self.__check_quota(tdir, cid, pol)
 				if None is r:
-					r = self.__check_and_record_ramp(tdir, cid, len(workers), self.__count_running(p_map, cid, t_path), pol)
+					eff_pol = {**pol, 'max_concurrent_workers': int(pol['self_repair_max_concurrent_workers'])} if used_sr else pol
+					r = self.__check_and_record_ramp(tdir, cid, len(workers), self.__count_running(p_map, cid, t_path), eff_pol)
 		return r

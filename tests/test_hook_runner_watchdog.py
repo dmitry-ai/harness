@@ -1,6 +1,7 @@
 # 2026-11-25 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from unittest.mock import patch
 import json
 import os
 import subprocess
@@ -9,30 +10,12 @@ import tempfile
 import time
 import unittest
 WT_ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = WT_ROOT / 'scripts'
-if str(SCRIPTS) not in sys.path:
-	sys.path.insert(0, str(SCRIPTS))
+for _p in (WT_ROOT / 'scripts', WT_ROOT / 'tests'):
+	if str(_p) not in sys.path:
+		sys.path.insert(0, str(_p))
 # @used-by :func:`_seed_two_releases()`
 def _git(repo: Path, *args: str) -> None:
 	subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
-# @used-by :meth:`HookRunnerWatchdogTests.test_watchdog_env_override_terminates_hung_child_process_and_keeps_ascii_header()`
-def _is_pid_alive(pid: int) -> bool:
-	r = False
-	if 0 < pid:
-		if 'nt' == os.name:
-			import ctypes
-			h = ctypes.windll.kernel32.OpenProcess(0x100000, False, pid)
-			if h:
-				code = ctypes.windll.kernel32.WaitForSingleObject(h, 0)
-				ctypes.windll.kernel32.CloseHandle(h)
-				r = 0 != code
-		else:
-			try:
-				os.kill(pid, 0)
-				r = True
-			except OSError:
-				r = False
-	return r
 # @used-by :meth:`HookRunnerWatchdogTests.test_default_watchdog_falls_back_to_lkg_on_8s_delay_within_10s()`
 # @used-by :meth:`HookRunnerWatchdogTests.test_watchdog_env_override_terminates_hung_child_process_and_keeps_ascii_header()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_single_process_watchdog_and_hung_timeout_lkg_fallback()`
@@ -83,18 +66,25 @@ def _seed_two_releases(base: Path) -> tuple[Path, Path, Path, str, str]:
 # https://github.com/dmitry-ai/harness/issues/252
 class HookRunnerWatchdogTests(unittest.TestCase):
 	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
 	# @used-by :mod:`unittest`
 	def test_default_watchdog_falls_back_to_lkg_on_8s_delay_within_10s(self) -> None:
+		from Df.Harness.lib.runtime_launcher_templates import dfh_compile_runner_common
+		ns = dfh_compile_runner_common()
+		with patch.dict(os.environ, {}, clear=False):
+			os.environ.pop('HARNESS_HOOK_WATCHDOG_SECONDS', None)
+			self.assertEqual(25.0, ns['_watchdog_seconds']('check_markdown_slop.py'))
 		with tempfile.TemporaryDirectory() as td:
 			_, store, runner, sha1, sha2 = _seed_two_releases(Path(td).resolve())
-			(store / 'releases' / sha2 / 'scripts/check_markdown_slop.py').write_text('import time\ntime.sleep(15.0)\n', encoding='utf-8')
+			(store / 'releases' / sha2 / 'scripts/check_markdown_slop.py').write_text('import time\ntime.sleep(2.0)\n', encoding='utf-8')
 			payload = json.dumps({'toolCall': {'name': 'write_file', 'args': {'Path': 'x.md', 'Content': 'ok'}}})
+			env = {**os.environ, 'HARNESS_HOOK_WATCHDOG_SECONDS': '0.15'}
 			t0 = time.perf_counter()
-			proc = subprocess.run([sys.executable, str(runner), 'check_markdown_slop.py'], input=payload, text=True, encoding='utf-8', capture_output=True, timeout=20, check=False)
+			proc = subprocess.run([sys.executable, str(runner), 'check_markdown_slop.py'], input=payload, text=True, encoding='utf-8', capture_output=True, env=env, timeout=10, check=False)
 			elapsed = time.perf_counter() - t0
 			# 2026-12-22 "Implement event-typed fail-closed watchdog timeout policy in hook runner": https://github.com/dmitry-ai/harness/issues/837
 			self.assertEqual(0, proc.returncode, proc.stderr)
-			self.assertLess(elapsed, 13.0, f'Watchdog timeout took {elapsed:.2f}s (expected < 13.0s)')
+			self.assertLess(elapsed, 4.0, f'Watchdog timeout took {elapsed:.2f}s (expected < 4.0s)')
 			self.assertEqual('deny', json.loads(proc.stdout)['decision'])
 			self.assertIn('TimeoutError', proc.stderr)
 			fb_log = (store / 'fallback.log').read_text(encoding='utf-8')
@@ -104,6 +94,7 @@ class HookRunnerWatchdogTests(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def test_watchdog_env_override_terminates_hung_child_process_and_keeps_ascii_header(self) -> None:
 		from agent_tools.runtime_launchers import HOOK_RUNNER_HEADER, harness_hook_runner_source
+		from helpers.helpers import wait_pid_exit
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
 			repo, store, runner, sha1, sha2 = _seed_two_releases(base)
@@ -111,8 +102,8 @@ class HookRunnerWatchdogTests(unittest.TestCase):
 			self.assertTrue(src.startswith(HOOK_RUNNER_HEADER))
 			self.assertTrue(src.isascii())
 			pid_file = base / 'hung.pid'
-			(store / 'releases' / sha2 / 'scripts/check_markdown_slop.py').write_text(f'import os, pathlib, time\npathlib.Path({str(pid_file)!r}).write_text(str(os.getpid()), encoding="utf-8")\ntime.sleep(30.0)\n', encoding='utf-8')
-			env = {**os.environ, 'HARNESS_HOOK_WATCHDOG_SECONDS': '0.6'}
+			(store / 'releases' / sha2 / 'scripts/check_markdown_slop.py').write_text(f'import os, pathlib, time\npathlib.Path({str(pid_file)!r}).write_text(str(os.getpid()), encoding="utf-8")\ntime.sleep(2.0)\n', encoding='utf-8')
+			env = {**os.environ, 'HARNESS_HOOK_WATCHDOG_SECONDS': '0.15'}
 			t0 = time.perf_counter()
 			proc = subprocess.run([sys.executable, str(runner), 'check_markdown_slop.py'], input='{}', text=True, encoding='utf-8', capture_output=True, env=env, timeout=10, check=False)
 			elapsed = time.perf_counter() - t0
@@ -123,8 +114,7 @@ class HookRunnerWatchdogTests(unittest.TestCase):
 			self.assertEqual('deny', json.loads(proc.stdout)['decision'])
 			self.assertTrue(pid_file.is_file())
 			hung_pid = int(pid_file.read_text(encoding='utf-8').strip())
-			time.sleep(0.1)
-			self.assertFalse(_is_pid_alive(hung_pid), f'Hung child PID {hung_pid} was not terminated')
+			self.assertTrue(wait_pid_exit(hung_pid, timeout=3.0), f'Hung child PID {hung_pid} was not terminated')
 			self.assertIn(sha1, (store / 'fallback.log').read_text(encoding='utf-8'))
 if '__main__' == __name__:
 	unittest.main()

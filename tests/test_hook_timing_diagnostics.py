@@ -51,7 +51,8 @@ class HookTimingDiagnosticsTests(unittest.TestCase):
 		from Df.Harness.Perf.HookTimingLogRepository import HookTimingLogRepository
 		self.assertEqual(('cwd', 'detail'), HookTimingLogRepository.OPTIONAL_DIAGNOSTIC_FIELDS)
 		# 2026-12-22 "Implement event-typed fail-closed watchdog timeout policy in hook runner": https://github.com/dmitry-ai/harness/issues/837
-		self.assertEqual(('terminate', 'error', 'timeout_fallback', 'timeout_deny', 'timeout_recovery_allow'), HookTimingLogRepository.DIAGNOSTIC_DECISIONS)
+		# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+		self.assertEqual(('terminate', 'error', 'timeout_fallback', 'timeout_deny', 'timeout_recovery_allow', 'timeout_self_repair_allow'), HookTimingLogRepository.DIAGNOSTIC_DECISIONS)
 		self.assertEqual(400, HookTimingLogRepository.MAX_DIAGNOSTIC_CHARS)
 		with tempfile.TemporaryDirectory() as td:
 			store = Path(td).resolve()
