@@ -24,6 +24,8 @@ class Collector:
 	# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.__collect_http_and_fallback()`
 	# @used-by :meth:`Df.Harness.Text.SourceProber.SourceProber.probe()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
+	# @used-by :meth:`test_dom_url_fragment.DomUrlFragmentTests.test_01_dom_collection_preserves_fragment_and_isolates_cache_keys()`
+	# @used-by :meth:`test_dom_url_fragment.DomUrlFragmentTests.test_02_http_collection_still_defragments_url_and_shares_cache()`
 	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_02_observation_resolver_gates_error_probes_by_flag()`
 	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_05_apex_probe_error_preserves_live_www_sibling_and_ignores_primary_evidence()`
 	def __init__(self, root, url: str, *, headers=None, scope: str='public', max_age: float=86400, refresh_reason=None, timeout: float=15, fetcher=None, observation_kind: str='http', context=None, extra_meta=None) -> None:
@@ -50,12 +52,17 @@ class Collector:
 			if isinstance(self.__extra_meta.get('target_profile'), dict):
 				meta['target_profile'] = self.__extra_meta['target_profile']
 		return meta
+	# 2026-12-24 "Preserve SPA URL fragments in DOM collector navigation and cache keys": https://github.com/dmitry-ai/harness/issues/878
+	# @used-by :meth:`Collector.__execute_fetch()`
+	def __dom_fetch_url(self, clean_url: str) -> str:
+		frag = urldefrag(self.__url)[1] if 'dom' == self.__kind else ''
+		return f'{clean_url}#{frag}' if frag else clean_url
 	# @used-by :meth:`Collector.__persist_fresh()`
 	def __execute_fetch(self, url: str, headers: dict) -> tuple[Response, str | None, str | None, bool | None]:
 		fetch_fn = self.__fetcher or dfh_research_seam('fetch', self.fetch)
 		error, error_kind, dns_resolved = (None, None, None)
 		try:
-			response = fetch_fn(url, headers, self.__timeout)
+			response = fetch_fn(self.__dom_fetch_url(url), headers, self.__timeout)
 			if dfh_research_max_bytes() < len(response.body):
 				raise ValueError('Response exceeds 16 MiB')
 			dns_resolved = True if 'http' == self.__kind and 0 < (response.status or 0) else None
@@ -99,9 +106,16 @@ class Collector:
 		if self.__kind not in ('http', 'dom') or ('dom' == self.__kind and None is self.__fetcher):
 			raise ValueError('DOM observation needs an explicit read-only browser capture')
 		context = dfh_request_context(self.__context)
-		url, key = dfh_request_key(self.__url, headers, self.__scope + ':' + self.__kind, context)
+		# 2026-12-24 "Preserve SPA URL fragments in DOM collector navigation and cache keys": https://github.com/dmitry-ai/harness/issues/878
+		url, key = self.__request_key_and_url(headers, context)
 		legacy_key = dfh_request_key(url, legacy_headers, self.__scope + ':' + self.__kind, context)[1] if None is not legacy_headers else None
 		return (headers, context, url, key, legacy_key)
+	# 2026-12-24 "Preserve SPA URL fragments in DOM collector navigation and cache keys": https://github.com/dmitry-ai/harness/issues/878
+	# @used-by :meth:`Collector.__prepare_headers_and_keys()`
+	def __request_key_and_url(self, headers: dict, context: dict) -> tuple[str, str]:
+		frag = urldefrag(self.__url)[1] if 'dom' == self.__kind else ''
+		scope_key = f'{self.__scope}:{self.__kind}#{frag}' if frag else self.__scope + ':' + self.__kind
+		return dfh_request_key(self.__url, headers, scope_key, context)
 	# @used-by :meth:`Collector.collect()`
 	def __try_cached(self, root: Path, index: dict, key: str, legacy_key: str | None) -> dict | None:
 		r: dict | None = None
@@ -123,6 +137,8 @@ class Collector:
 	# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.__collect_http_and_fallback()`
 	# @used-by :meth:`Df.Harness.Text.SourceProber.SourceProber.probe()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
+	# @used-by :meth:`test_dom_url_fragment.DomUrlFragmentTests.test_01_dom_collection_preserves_fragment_and_isolates_cache_keys()`
+	# @used-by :meth:`test_dom_url_fragment.DomUrlFragmentTests.test_02_http_collection_still_defragments_url_and_shares_cache()`
 	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_02_observation_resolver_gates_error_probes_by_flag()`
 	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_05_apex_probe_error_preserves_live_www_sibling_and_ignores_primary_evidence()`
 	def collect(self) -> dict:

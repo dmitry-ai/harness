@@ -340,6 +340,7 @@ def dfh_request_context(value=None) -> dict:
 	return r
 # @used-by :func:`agent_tools.research.request_key()`
 # @used-by :meth:`Df.Harness.Research.Collector.Collector.__prepare_headers_and_keys()`
+# @used-by :meth:`Df.Harness.Research.Collector.Collector.__request_key_and_url()`
 def dfh_request_key(url, headers, scope, context=None) -> tuple[str, str]:
 	clean_url = urldefrag(url)[0]
 	parsed = urlsplit(clean_url)
