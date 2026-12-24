@@ -199,13 +199,14 @@ class RefusalBannerSpecification:
 			from Df.Harness.Aspect.Stage import Stage
 			from Df.Harness.Aspect.StageAdapter import StageAdapter
 			eng = GateEngine(AspectCatalog.sub_registry(AspectCatalog.REFUSAL_BANNER_ASPECT_IDS))
-			r = [v.message for v in eng.evaluate(Stage.ANSWER_PREPARE, *StageAdapter.for_answer_prepare(response or ''))['violations']]
+			r = [v.message for v in eng.evaluate(Stage.ANSWER_PREPARE, *StageAdapter.for_answer_prepare(response or '', extra={'refusal_context': True}))['violations']]
 		return r
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__check_item()`
 	# @used-by :meth:`RefusalBannerSpecification.validate_ask_question()`
 	@classmethod
 	def has_recommended_option(cls, options: Sequence[str]) -> bool:
 		return any((marker in str(opt or '').lower() for opt in (options or ()) for marker in cls.RECOMMENDED_MARKERS))
+	# @used-by :meth:`Df.Harness.Aspect.Checks.RefusalBannerCheck.RefusalBannerCheck.evaluate()`
 	# @used-by :meth:`RefusalBannerSpecification.evaluate_blocked_report()`
 	# @used-by :meth:`RefusalBannerSpecification.is_payload_refusal_context()`
 	# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_06_r2_fixes_doc4_roundtrip_opencode_ag_payload_and_turn_state_dataflow()`

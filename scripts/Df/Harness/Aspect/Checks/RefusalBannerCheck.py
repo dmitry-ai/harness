@@ -9,4 +9,6 @@ class RefusalBannerCheck:
 	RULE_REF = 'FILE-6'
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__refusal_banner_specs()`
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		return tuple((Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=m) for m in RefusalBannerSpecification.validate_text(ctx.raw_text())))
+		extra = ctx.extra
+		active = True is extra.get('refusal_context') or (True is extra.get('blocked_report') and RefusalBannerSpecification.is_harness_refusal_context(extra.get('root'), extra.get('turn'), extra.get('turn_state')))
+		return tuple((Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=m) for m in RefusalBannerSpecification.validate_text(ctx.raw_text()))) if active else ()

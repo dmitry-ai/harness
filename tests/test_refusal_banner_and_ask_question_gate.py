@@ -75,8 +75,9 @@ class RefusalBannerAndAskQuestionGateTests(unittest.TestCase):
 		self.assertFalse(spec.waivable)
 		pol = TurnAspectPolicy.from_dict({'effective': {'grants': {'file6.refusal_banner': ['any', 'chat_reply']}, 'restrictions': {}}})
 		eng = GateEngine(AspectCatalog.sub_registry(AspectCatalog.REFUSAL_BANNER_ASPECT_IDS))
-		self.assertEqual(1, len(eng.evaluate(Stage.ANSWER_PREPARE, *StageAdapter.for_answer_prepare('I finished most work, but got blocked.'), policy=pol)['violations']))
-		self.assertEqual(0, len(eng.evaluate(Stage.ANSWER_PREPARE, *StageAdapter.for_answer_prepare(_VALID_BANNER), policy=pol)['violations']))
+		self.assertEqual(0, len(eng.evaluate(Stage.ANSWER_PREPARE, *StageAdapter.for_answer_prepare('Normal chat reply.'), policy=pol)['violations']))
+		self.assertEqual(1, len(eng.evaluate(Stage.ANSWER_PREPARE, *StageAdapter.for_answer_prepare('I finished most work, but got blocked.', extra={'refusal_context': True}), policy=pol)['violations']))
+		self.assertEqual(0, len(eng.evaluate(Stage.ANSWER_PREPARE, *StageAdapter.for_answer_prepare(_VALID_BANNER, extra={'refusal_context': True}), policy=pol)['violations']))
 		with tempfile.TemporaryDirectory() as td:
 			proj = Path(td).resolve() / 'proj'
 			cont = proj / '\ua616/data/continuation.md'
