@@ -13,7 +13,9 @@ class ChromeSettingsPipeRunner:
 	PIPE_SCRIPT = (
 		"import {spawn} from 'node:child_process';"
 		"const cfg=JSON.parse(process.env.HARNESS_SETTINGS_SYNC_CFG||'{}');"
-		"const child=spawn(cfg.chrome,cfg.args,{stdio:['ignore','ignore','ignore','pipe','pipe'],windowsHide:true});"
+		# 2026-12-24 "Fix Chrome 139 crash when opening chrome://settings in hidden target": https://github.com/dmitry-ai/harness/issues/884
+		"const launchArgs=[...(cfg.args||[]),'--window-position=-32000,-32000','--window-size=800,600'];"
+		"const child=spawn(cfg.chrome,launchArgs,{stdio:['ignore','ignore','ignore','pipe','pipe'],windowsHide:true});"
 		'const w=child.stdio[3],r=child.stdio[4];'
 		'let buf=Buffer.alloc(0),seq=0,closing=false;const pending=new Map();'
 		'const rejectAll=err=>{for(const [,p] of pending){p.reject(err);}pending.clear();};'
@@ -27,7 +29,7 @@ class ChromeSettingsPipeRunner:
 		"const evalVal=async(sid,expr)=>{const ev=await send('Runtime.evaluate',{expression:expr,awaitPromise:true,returnByValue:true},sid);if(ev&&ev.exceptionDetails)throw new Error('WebUI eval failed: '+JSON.stringify(ev.exceptionDetails));return ev&&ev.result?ev.result.value:null;};"
 		'(async()=>{try{'
 		'const out={};'
-		"const {targetId:stId}=await send('Target.createTarget',{url:'chrome://settings/',hidden:true});"
+		"const {targetId:stId}=await send('Target.createTarget',{url:'chrome://settings/',newWindow:true});"
 		"const {sessionId:stSid}=await send('Target.attachToTarget',{targetId:stId,flatten:true});"
 		"await waitReady(stSid,'Boolean(chrome&&chrome.settingsPrivate&&chrome.settingsPrivate.getAllPrefs)');"
 		"if('inspect'===cfg.mode){"
@@ -59,6 +61,7 @@ class ChromeSettingsPipeRunner:
 		'}catch(e){clearTimeout(timer);fail(e&&e.message?e.message:e);}})();'
 	)
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.__init__()`
+	# @used-by :meth:`live.test_live_chrome_settings_syncer.LiveChromeSettingsSyncerTests.test_01_live_chrome_139_inspects_and_syncs_settings_without_crash()`
 	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_06_pipe_runner_kills_process_tree_on_timeout()`
 	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_07_pipe_runner_apply_profile_parses_stdout_json()`
 	def __init__(self, config: dict) -> None:
@@ -85,6 +88,7 @@ class ChromeSettingsPipeRunner:
 			raise RuntimeError(f'Chrome pipe settings sync failed for {profile_name}: {(stderr or stdout).strip()}')
 		return json.loads(stdout.strip())
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.sync()`
+	# @used-by :meth:`live.test_live_chrome_settings_syncer.LiveChromeSettingsSyncerTests.test_01_live_chrome_139_inspects_and_syncs_settings_without_crash()`
 	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_07_pipe_runner_apply_profile_parses_stdout_json()`
 	def apply_profile(self, *, chrome_exe: Path, launch_args: list[str], profile_name: str, updates: dict, uninstall_exts: list[str], timeout: float | None=None) -> dict:
 		return self.__execute({'args': launch_args, 'chrome': str(chrome_exe), 'mode': 'apply', 'uninstallExts': list(uninstall_exts), 'updates': dict(updates)}, profile_name, timeout)

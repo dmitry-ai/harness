@@ -121,6 +121,7 @@ def is_tracked_workspace(root: str | Path, *, registry: PathRegistry | None=None
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectDirResolver.ProjectDirResolver.__resolve_indexed()`
 # @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests.test_01_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`
+# @used-by :meth:`live.test_live_chrome_settings_syncer.LiveChromeSettingsSyncerTests.test_01_live_chrome_139_inspects_and_syncs_settings_without_crash()`
 # @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_01_paths_report_check_isolates_harness_from_broken_external_project_overlays()`
 # @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_02_discovery_globs_filter_non_overlay_dirs_and_repo_locator_skips_non_overlays()`
 # @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_03_repo_locator_isolates_conflicting_overlay_and_discovers_mid_process_overlay()`

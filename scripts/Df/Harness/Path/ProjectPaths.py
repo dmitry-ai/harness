@@ -606,6 +606,7 @@ class ProjectPaths:
 	# @used-by :mod:`git_shim`
 	# @used-by :mod:`harness`
 	# @used-by :mod:`live.test_live_chrome_extension_installer`
+	# @used-by :mod:`live.test_live_chrome_settings_syncer`
 	# @used-by :mod:`live.test_live_chrome_ua_extension`
 	# @used-by :mod:`live.test_live_headless_shell`
 	# @used-by :mod:`safe_commit`
