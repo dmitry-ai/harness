@@ -189,10 +189,12 @@ class StageAdapter:
 		return r
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_markdown_slop_issues()`
+	# @used-by :func:`test_df_analysis_aspect_checks._make_ctx()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.composite_targets()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.evaluate_blocked_report()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__eval_segment()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
+	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_01_stage_context_heading_tree_is_lazy_and_memoized()`
 	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
 	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_05_r1_fixes_transcript_path_session_id_link6_regex_and_doc4_ratchet_parity()`
 	# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_02_file6_refusal_banner_aspect_is_hard_invariant_and_wired_in_blocked_report()`
@@ -208,6 +210,7 @@ class StageAdapter:
 		tgt = TargetDescriptor(surface=surface, path=path, file_ext=ext, segment_id=segment_id)
 		return (tgt, StageContext(stage=Stage.ANSWER_PREPARE, target=tgt, raw_text=raw_text, baseline_text=None, extra=extra, allow_disk_baseline=False, policy=policy))
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
+	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_01_stage_context_heading_tree_is_lazy_and_memoized()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_06_r1_fixes_tool_selector_relative_rule_file_ratchet_multiplicity_and_project_root()`
 	@staticmethod
 	def for_git_staged(rel_path: str, staged_text: str, *, baseline_text: str | None=None, repo_root: str='', surface: str | None=None, extra: dict[str, Any] | None=None, policy: TurnAspectPolicy | None=None) -> tuple[TargetDescriptor, StageContext]:

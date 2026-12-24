@@ -189,6 +189,7 @@ class ReadOnlyTurnSpecification:
 						r = cls.is_zero_code_writes_turn(root, None, tdata, turn_key=tkey, conversation_id=cid or raw_cid, env=eff_env)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.validate_problem_mode()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.allow_design_draft()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__allow_design_draft()`
 	# @used-by :meth:`ReadOnlyTurnSpecification.is_zero_code_writes_for_workspace()`
 	# @used-by :meth:`ReadOnlyTurnSpecification.turn_lint_kwargs()`

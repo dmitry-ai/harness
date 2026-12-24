@@ -317,6 +317,7 @@ class TriageIssuePolicy:
 						break
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.turn_lint_kwargs()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.allow_triage_only()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__allow_triage_only()`
 	# @used-by :meth:`TriageIssuePolicy.is_fatigued_for_workspace()`
 	# @used-by :meth:`TriageIssuePolicy.validate_problem_mode()`

@@ -42,6 +42,7 @@ class DfAnalysisValidator:
 	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_06_r1_consumer_roundtrip_evaluator_blocked_report_resolver_replay_and_fenced_json_hygiene()`
 	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_02_df_analysis_and_problem_spec_reject_null_issue_with_github_source_project_path()`
 	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
+	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_05_parity_with_legacy_df_analysis_validator_across_modes()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_01_verified_clean_null_issue_track_and_nonzero_issue_rejection()`
 	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_02_verified_cause_with_inspection_proof_and_armchair_block()`
@@ -371,6 +372,7 @@ class DfAnalysisValidator:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_analysis_check()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.evaluate()`
 	# @used-by :meth:`DfAnalysisValidator.validate()`
+	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_05_parity_with_legacy_df_analysis_validator_across_modes()`
 	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_08_russian_labels_orthogonal_remediation_and_458_rejected_duplication()`
 	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_11_r2_null_issue_no_remediation_guard_general_aux_and_non_code_context()`
 	def validate_with_telemetry(self, *, include_scatter_banner: bool=True, include_heading_numbering: bool=True) -> tuple[list[str], dict[str, Any]]:

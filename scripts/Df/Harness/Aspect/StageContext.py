@@ -75,6 +75,7 @@ class StageContext:
 			return StageContext(stage=self.stage, target=self.target, raw_text='' if None is base else base, baseline_text=None, tool_args=self.tool_args, payload=self.payload, extra=self.extra, allow_disk_baseline=False, policy=self.policy)
 		return self.get_or_compute('baseline_context', _build)
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.for_context()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.for_context()`
 	# @used-by :meth:`StageContext.baseline_text()`
 	# @used-by :meth:`StageContext.commonmark_tokens()`
 	# @used-by :meth:`StageContext.doc4_sentence_issues()`
@@ -88,6 +89,17 @@ class StageContext:
 		if key not in self.__cache:
 			self.__cache[key] = factory()
 		return self.__cache[key]
+	# 2026-12-24 "Implement HeadingTreeProvider and five atomic DfAnalysis aspect checks": https://github.com/dmitry-ai/harness/issues/883
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc2HypothesesCheck.Doc2HypothesesCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc3MethodsCheck.Doc3MethodsCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc5SchemaCheck.Doc5SchemaCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc5VerbatimDescCheck.Doc5VerbatimDescCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Exec5ProblemIssueCheck.Exec5ProblemIssueCheck.evaluate()`
+	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_01_stage_context_heading_tree_is_lazy_and_memoized()`
+	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_05_parity_with_legacy_df_analysis_validator_across_modes()`
+	def heading_tree(self) -> Any:
+		from Df.Harness.Aspect.Providers.HeadingTreeProvider import HeadingTreeProvider
+		return HeadingTreeProvider.for_context(self)
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.evaluate()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	def parsed_commands(self) -> tuple[Any, ...]:
@@ -103,6 +115,7 @@ class StageContext:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.RefusalBannerCheck.RefusalBannerCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.build_from_context()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.build_from_context()`
 	# @used-by :meth:`StageContext.commonmark_tokens()`
 	# @used-by :meth:`StageContext.doc4_sentence_issues()`
 	# @used-by :meth:`StageContext.py_ast()`

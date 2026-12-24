@@ -242,6 +242,7 @@ class CommandHygieneAuditSpecification:
 		srcs = [s for s in (tc, tc.get('turn'), tc.get('turn_state')) if isinstance(s, dict)]
 		return bool(tc) and (any((isinstance(s.get(k), dict) and False is s[k].get('verified') for s in srcs for k in ('file3_check', 'journal_integrity_check'))) or any((bool(s.get(k)) for s in srcs for k in _KEYS['file3'])) or any((str(it.get('kind') or '').strip().lower() in ('file3_violation', 'journal_bypass', 'journal_integrity') for it in cls.__load_jsonl_incidents(tc))))
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._extract_doc5_issue_urls()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.block_entries()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_mixed_blocks()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_problem_blocks()`
 	@staticmethod

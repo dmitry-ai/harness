@@ -731,6 +731,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_deliverable_envelope_codec`
 	# @used-by :mod:`test_deliverable_reconciliation_parity`
 	# @used-by :mod:`test_design_proxy_worktree_sibling_isolation`
+	# @used-by :mod:`test_df_analysis_aspect_checks`
 	# @used-by :mod:`test_df_analysis_companion_tracks`
 	# @used-by :mod:`test_df_analysis_rules_contract`
 	# @used-by :mod:`test_df_analysis`
