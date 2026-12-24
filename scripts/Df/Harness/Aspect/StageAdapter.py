@@ -235,6 +235,7 @@ class StageAdapter:
 		tgt = TargetDescriptor(surface=StageAdapter.infer_surface(path, surface), path=path, tool_name=name or None, file_ext=ext, repo_root=cwd)
 		return (tgt, StageContext(stage=Stage.PRE_TOOL, target=tgt, raw_text=eff_raw, baseline_text=baseline_text, tool_args=args, payload=payload, extra=extra, allow_disk_baseline=allow_disk_baseline, policy=policy))
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
+	# @used-by :meth:`test_stage4c_contract_cleanup.Stage4cContractCleanupTests.test_05_journal_required_check_via_gate_engine_and_stop_gate_handoff_opt_out()`
 	@staticmethod
 	def for_turn_stop(state: dict[str, Any], *, raw_text: str | None=None, extra: dict[str, Any] | None=None, policy: TurnAspectPolicy | None=None) -> tuple[TargetDescriptor, StageContext]:
 		prep = state.get('prepared') if isinstance(state.get('prepared'), dict) else {}

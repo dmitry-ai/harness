@@ -115,10 +115,13 @@ class StopGateContractTests(unittest.TestCase):
 			proj_s, backend_s, log_s, _ = _setup_fixture(base / 'sub', CID, extra_rows=sub_rows, turn_state=state, include_draft_reply=False)
 			r_sub = check_stop_gate.evaluate_stop_payload(make_ag2_stop_payload(proj_s, CID, log_s), backend_override=backend_s)
 			self.assertEqual('allow', r_sub['decision'])
-			proj_ru, backend_ru, log_ru, _ = _setup_fixture(base / 'opt_ru', CID, user_text='\u041e\u0442\u0432\u0435\u0442\u044c \u043a\u0440\u0430\u0442\u043a\u043e, \u0431\u0435\u0437 \u0436\u0443\u0440\u043d\u0430\u043b\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f.', turn_state=state)
+			# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
+			opt_state_ru = {**state, 'aspect_policy': {'effective': {'grants': {'file3.journal_required': ['chat_reply']}, 'restrictions': {}}, 'policy_sha256': 'opt-ru', 'presets': []}}
+			proj_ru, backend_ru, log_ru, _ = _setup_fixture(base / 'opt_ru', CID, user_text='\u041e\u0442\u0432\u0435\u0442\u044c \u043a\u0440\u0430\u0442\u043a\u043e, \u0431\u0435\u0437 \u0436\u0443\u0440\u043d\u0430\u043b\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f.', turn_state=opt_state_ru)
 			r_ru = check_stop_gate.evaluate_stop_payload(make_ag2_stop_payload(proj_ru, CID, log_ru, last_user_input='\u041e\u0442\u0432\u0435\u0442\u044c \u043a\u0440\u0430\u0442\u043a\u043e, \u0431\u0435\u0437 \u0436\u0443\u0440\u043d\u0430\u043b\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f.'), backend_override=backend_ru)
 			self.assertEqual('allow', r_ru['decision'])
-			proj_en, backend_en, log_en, _ = _setup_fixture(base / 'opt_en', CID, user_text='Answer briefly and skip journaling for this turn.', turn_state=state)
+			opt_state_en = {**state, 'aspect_policy': {'effective': {'grants': {'file3.journal_required': ['any']}, 'restrictions': {}}, 'policy_sha256': 'opt-en', 'presets': []}}
+			proj_en, backend_en, log_en, _ = _setup_fixture(base / 'opt_en', CID, user_text='Answer briefly and skip journaling for this turn.', turn_state=opt_state_en)
 			r_en = check_stop_gate.evaluate_stop_payload(make_ag2_stop_payload(proj_en, CID, log_en, last_user_input='Answer briefly and skip journaling for this turn.'), backend_override=backend_en)
 			self.assertEqual('allow', r_en['decision'])
 	# @used-by :mod:`unittest`

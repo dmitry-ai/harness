@@ -93,6 +93,7 @@ def dfh_binding_violation_message(exc: ValueError, canon_root: Path, conversatio
 # @used-by :meth:`test_abandoned_active_turn_pointer_cleanup.AbandonedActiveTurnPointerCleanupTests.test_03_unmocked_opencode_fallback_does_not_resurrect_abandoned_pointer()`
 # @used-by :meth:`test_abandoned_active_turn_pointer_cleanup.AbandonedActiveTurnPointerCleanupTests.test_04_unmocked_antigravity_fallback_does_not_resurrect_abandoned_pointer()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
+# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_cli_lite_enable_status_disable_roundtrip()`
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_02_pre_invocation_gate_opencode_turn_begin_pointer_and_dedup()`
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_03_stop_gate_opencode_unprepared_prepared_silent_wait_and_opt_out()`
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_05_opencode_handoff_routing_and_pre_tool_use_no_typeerror()`

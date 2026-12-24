@@ -136,7 +136,9 @@ class DfHarnessS11Wave2dHookCovTests(unittest.TestCase):
 				d2 = StopGate({**payload, 'continuationActive': True, 'executionNum': 1}, backend_override=backend).run()
 			self.assertEqual(d2['decision'], 'allow')
 			self.assertEqual(hso.dfh_evaluate_prepared_match({'prepared': {'response_sha256': '0', 'body_sha256': '0', 'response_file': ''}}, 'other')['decision'], 'continue')
-			self.assertTrue(hso.dfh_is_journal_opt_out({'lastUserInput': 'skip journaling please'}, [], 0, None))
+			# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
+			self.assertFalse(hso.dfh_is_journal_opt_out({'lastUserInput': 'skip journaling please'}, [], 0, None))
+			self.assertTrue(hso.dfh_is_journal_opt_out({}, [], 0, {'aspect_policy': {'effective': {'grants': {'file3.journal_required': ['any']}}}}))
 			self.assertFalse(hso.dfh_handoff_matches_user_step({'handed_off_to': {'job_id': '~0211111111111111111'}}, [{'step_index': 0, 'type': 'USER_INPUT', 'content': '/upwork-init https://www.upwork.com/jobs/~0222222222222222222'}], 0))
 			self.assertEqual(len(hso._fallback_ag_hook_paths(tx, None, swallow_errors=True)), 5)
 			self.assertEqual(len(hso._fallback_default_ag_paths(True)), 5)

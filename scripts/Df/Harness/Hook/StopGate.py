@@ -20,6 +20,7 @@ class StopGate:
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_06_stop_gate_handoff_reconciler_consume_and_next_turn_strict()`
 	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_03_stop_gate_opencode_unprepared_prepared_silent_wait_and_opt_out()`
 	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_06_stop_gate_lingering_job_finish_parity_and_instance_fallback()`
+	# @used-by :meth:`test_stage4c_contract_cleanup.Stage4cContractCleanupTests.test_05_journal_required_check_via_gate_engine_and_stop_gate_handoff_opt_out()`
 	# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_stop_gate_blocks_post_subagent_prose_and_allows_silent_wait()`
 	def __init__(self, payload: dict, *, backend_override: Path | None=None, settings_fn=None) -> None:
 		self.__payload = payload
@@ -45,6 +46,9 @@ class StopGate:
 					ctx['canon_root'] = handoff_root
 					state_ctx['t_dir'] = handoff_t_dir
 					state_ctx['matched_state'] = target_state
+					# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
+					if dfh_is_journal_opt_out(self.__payload, state_ctx['rows'], state_ctx['last_user_step'], target_state):
+						r = {'decision': 'allow'}
 		return r
 	# @used-by :meth:`StopGate.run()`
 	def __evaluate_matched_state(self, ctx: dict, state_ctx: dict) -> dict:

@@ -104,8 +104,6 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__extract_gh_method()`
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__matcher_candidates()`
-	# @used-by :meth:`Df.Harness.Gate.LiteModeAuthorizationSpecification.LiteModeAuthorizationSpecification.__is_auth_question()`
-	# @used-by :meth:`Df.Harness.Gate.LiteModeAuthorizationSpecification.LiteModeAuthorizationSpecification.__is_diagnostic_question()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.annotate_detail()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__collect_defined_globals()`
 	# @used-by :meth:`Df.Harness.Gate.RecoveryExemptionPolicy.RecoveryExemptionPolicy.is_recovery_write()`

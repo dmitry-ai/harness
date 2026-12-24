@@ -142,7 +142,7 @@ class CrossGateReadOnlyAndLiteRegressionsTests(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def test_04_lite_isolation_consent_and_post_turn_auto_expiration(self) -> None:
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-		from Df.Harness.Gate.LiteModeAuthorizationSpecification import LiteModeAuthorizationSpecification
+		from Df.Harness.Gate.LiteOverrideCli import LiteOverrideCli
 		from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
 		from Df.Harness.Gate.StopChecksGate import StopChecksGate
 		from agent_tools import completion
@@ -157,8 +157,9 @@ class CrossGateReadOnlyAndLiteRegressionsTests(unittest.TestCase):
 			beg_a = completion.begin(proj, CID_A, platform='antigravity', backend=backend)
 			beg_b = completion.begin(proj, CID_B, platform='antigravity', backend=backend)
 			tk_a, tk_b, t_dir = (beg_a['turn_key'], beg_b['turn_key'], proj / '\ua616/data/turns')
-			self.assertIsNone(LiteModeAuthorizationSpecification.find_consent({'requests': [{'id': 'r1', 'text': 'Finish task.'}], 'clarifications': []}))
-			consented = LiteModeAuthorizationSpecification.find_consent({'requests': [{'id': 'r1', 'text': 'Finish task.'}], 'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': ['Approve one-shot lite override for this turn?'], 'answers': [{'id': 'A1', 'text': 'Yes, enable one-shot lite.'}]}]})
+			# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
+			self.assertIsNone(LiteOverrideCli._LiteOverrideCli__compiled_lite_consent({'conversation_id': CID_A, 'key': tk_a, 'status': 'open'}, CID_A, tk_a))
+			consented = LiteOverrideCli._LiteOverrideCli__compiled_lite_consent({'aspect_policy': {'effective': {'grants': {}, 'restrictions': {}}, 'policy_sha256': 'pol-874', 'presets': ['lite']}, 'conversation_id': CID_A, 'key': tk_a, 'status': 'open'}, CID_A, tk_a)
 			self.assertTrue(bool(consented and consented.get('authorized')))
 			LiteOverrideStore.enable(t_dir, CID_A, tk_a, consent=CONSENT, reason='User authorized one-shot lite for Turn 1.')
 			self.assertIsNone(GateEnforcementPolicy.load_active_lease(t_dir, CID_B, tk_b))

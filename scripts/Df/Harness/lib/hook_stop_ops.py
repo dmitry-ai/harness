@@ -21,7 +21,6 @@ import re
 import sqlite3
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 MAX_TOTAL_CONTINUATIONS = 3
-_OPT_OUT_RE = re.compile(r'(?i)(?:\b(?:skip\s+journaling|do\s+not\s+journal|don\'t\s+journal|no\s+journal(?:ing)?|without\s+journaling|opt[\s-]+out\s+of\s+journaling)\b|\b(?:\u0431\u0435\u0437\s+\u0436\u0443\u0440\u043d\u0430\u043b\u0438\u0440\u043e\u0432\u0430\u043d\u0438\w*|\u043d\u0435\s+\u0436\u0443\u0440\u043d\u0430\u043b\u0438\u0440\u0443\w*|\u043d\u0435\s+\u0437\u0430\u043f\u0438\u0441\u044b\u0432\u0430\w*\s+\u0432\s+\u0436\u0443\u0440\u043d\u0430\u043b|\u043e\u0442\u043c\u0435\u043d\u0438\w*\s+\u0436\u0443\u0440\u043d\u0430\u043b\u0438\u0440\u043e\u0432\u0430\u043d\u0438\w*)\b)')
 _TRANSCRIPT_UUID_RE = re.compile(r'(?:^|[/\\])brain[/\\]([a-f0-9-]{36})(?:[/\\]|$)', re.IGNORECASE)
 _UUID_RE = re.compile(r'[a-f0-9-]{36}')
 # @used-by :func:`_record_emergency_files()`
@@ -257,19 +256,24 @@ def dfh_is_continuation_reentry(payload: dict, prev: dict[str, Any], last_user_s
 	same_turn = bool(prev) and (prev.get('last_user_step') in (None, last_user_step))
 	step_advanced = same_turn and isinstance(last_step, int) and isinstance(prev.get('last_step'), int) and (last_step > prev['last_step'])
 	return bool(payload.get('continuationActive')) or step_advanced
+# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
+# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_handoff()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_opencode_state_context()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
+# @used-by :meth:`test_stage4c_contract_cleanup.Stage4cContractCleanupTests.test_03_journal_required_aspect_drives_stop_gate_opt_out_without_raw_text_regex()`
 # @used-by :mod:`agent_tools.stop_hook_guard`
 def dfh_is_journal_opt_out(payload: dict, rows: list[dict], last_user_step: int, matched_state: dict | None) -> bool:
-	if isinstance(matched_state, dict) and False is matched_state.get('journal_required'):
-		r = True
-	else:
-		texts = [str(payload.get('lastUserInput') or '')]
-		for row in rows:
-			if isinstance(row, dict) and 'USER_INPUT' == row.get('type') and last_user_step == row.get('step_index'):
-				texts.append(str(row.get('content') or ''))
-		r = any((bool(_OPT_OUT_RE.search(t)) for t in texts if t))
+	r = False
+	if isinstance(matched_state, dict):
+		if False is matched_state.get('journal_required'):
+			r = True
+		else:
+			ap = matched_state.get('aspect_policy')
+			eff = ap.get('effective') if isinstance(ap, Mapping) else None
+			grants = eff.get('grants') if isinstance(eff, Mapping) else None
+			surfs = grants.get('file3.journal_required') if isinstance(grants, Mapping) else None
+			r = isinstance(surfs, list) and any((isinstance(s, str) and s.strip() in ('any', 'chat_reply') for s in surfs))
 	return r
 # @used-by :meth:`Df.Harness.Hook.ContinuationGuard.ContinuationGuard.run()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`

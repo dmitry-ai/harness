@@ -41,7 +41,9 @@ Neither command registers or starts a background process, including calls using 
 No persistent verifier, detached worker, polling loop, or timer runs between working calls, whether applications are open or closed.  
 Prepared response bytes are saved before publication; native delivery can only be confirmed during a later foreground call after the completion event exists.  
 <!-- 2026-11-20 "Remove retired journal-watch subsystem and prune delivered checkpoint recovery directories": https://github.com/dmitry-ai/harness/issues/105 -->  
-When the user explicitly opts out of journaling under SCOPE-1, honor the opt-out and do not call `answer-prepare` for that response; previously saved history remains intact.  
+<!-- 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874 -->  
+On `turn-begin`, `PolicyCompilerService` compiles explicit `SCOPE-1` directives from `USER_INPUT` and completed `clarifications` into `aspect_policy` inside `<turn_key>.json` (protected by `file3.turn_state_perimeter` and projected as an `O(1)` digest in `ActiveTurnPointer` and `PreInvocation` `aspect_policy=...` telemetry), driving `GateEngine` over `AspectCatalog` (`file3.journal_required`, `doc4.*`, `link6.repo_blob`, `verify1.local_numbers`, `browser.profile_access`, `cdp.windows_lnk_max_path`, and the `lite` preset while keeping all `HARD_INVARIANT` aspects unwaivable).  
+When `file3.journal_required` is granted (or `journal_required: false` is persisted in turn state) under `SCOPE-1`, `StopGate` honors the compiled opt-out without calling `answer-prepare`, while previously saved history remains intact; `AnswerPreparer` seals verified completion into a signed `answer_prepare_receipt` bound to `turn_key`, `response_sha256`, `body_sha256`, and `policy_sha256` verified once per `StopChecksGate.run`, and `Builders.build_journal` projects active directives under the optional `Aspect Policy` journal header block.  
 
 ## Answer Preparation
 

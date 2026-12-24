@@ -158,6 +158,9 @@ class OpenCodeLifecycleHooksTests(TemporaryCase):
 		self.assertEqual(res_unprep['decision'], 'continue')
 		self.assertEqual(StopGate({**base, 'conversationId': 'ses_Wait1', 'sessionId': 'ses_Wait1'}).run()['decision'], 'allow')
 		self.assertEqual(StopGate({**base, 'conversationId': 'ses_BgSh1', 'sessionId': 'ses_BgSh1'}).run()['decision'], 'allow')
+		# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
+		tk_opt = dfh_expected_turn_key(db.parent, 'ses_Opt1', 1, platform='opencode')
+		(turns_dir / f'{tk_opt}.json').write_text(json.dumps({'aspect_policy': {'effective': {'grants': {'file3.journal_required': ['any']}, 'restrictions': {}}, 'policy_sha256': 'opt-1', 'presets': []}, 'conversation_id': 'ses_Opt1', 'key': tk_opt, 'native_backend': str(db.parent.resolve()), 'native_start_step': 1, 'native_turn_id': 'oc-ses_Opt1-1', 'platform': 'opencode', 'status': 'open'}), encoding='utf-8')
 		self.assertEqual(StopGate({**base, 'conversationId': 'ses_Opt1', 'sessionId': 'ses_Opt1'}).run()['decision'], 'allow')
 		tk = dfh_expected_turn_key(db.parent, 'ses_Stop1', 1, platform='opencode')
 		ans_file = proj / '\ua66e/\u227a/1\u201320/1.md'

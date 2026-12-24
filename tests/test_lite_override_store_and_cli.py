@@ -111,62 +111,28 @@ class LiteOverrideStoreAndCliTests(unittest.TestCase):
 			self.assertEqual(1, WorktreeIsolationGate._WorktreeIsolationGate__count_active_open_turns(turns_dir))
 			tracker = DeliveredIssueTracker(proj, CID_A, current_turn_key='turn1')
 			self.assertFalse(tracker.was_reported('https://github.com/dmitry-ai/harness/issues/999'))
+	# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
 	# @used-by :mod:`unittest`
 	def test_ask_question_gate_allows_sanctioned_lite_prompt_and_keeps_blocks(self) -> None:
 		from Df.Harness.Gate.AskQuestionGate import AskQuestionGate
-		from Df.Harness.Gate.LiteModeAuthorizationSpecification import LiteModeAuthorizationSpecification
+		from Df.Harness.Gate.LitePromptSpecification import LitePromptSpecification
 		gate = AskQuestionGate()
 		q_en = {'question': 'Stop Gate blocked this turn in a Harness gate loop. Authorize a one-shot lite override for this turn only?', 'options': ['(Recommended) Stay in strict mode', 'Authorize one-shot lite override for this turn only']}
 		q_ru = {'question': 'Stop Gate \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043b \u0445\u043e\u0434 \u0438\u0437-\u0437\u0430 \u0446\u0438\u043a\u043b\u0430 Harness. \u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u0442\u043e\u043b\u044c\u043a\u043e \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434?', 'options': ['(Recommended) \u041e\u0441\u0442\u0430\u0442\u044c\u0441\u044f \u0432 \u0440\u0435\u0436\u0438\u043c\u0435 strict', '\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u0442\u043e\u043b\u044c\u043a\u043e \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434']}
-		self.assertTrue(LiteModeAuthorizationSpecification.is_sanctioned_lite_prompt(q_en['question'], q_en['options']))
-		self.assertTrue(LiteModeAuthorizationSpecification.is_sanctioned_lite_prompt(q_ru['question'], q_ru['options']))
+		self.assertTrue(LitePromptSpecification.is_sanctioned_lite_prompt(q_en['question'], q_en['options']))
+		self.assertTrue(LitePromptSpecification.is_sanctioned_lite_prompt(q_ru['question'], q_ru['options']))
 		self.assertIsNone(gate.check('ask_question', {'questions': [q_en]}))
 		self.assertIsNone(gate.check('ask_question', {'questions': [q_ru]}))
 		q_park = {'question': 'Confirm when Harness fixes are applied (or enable one-shot lite):', 'options': ['Stay in strict mode', 'Enable one-shot lite for this turn']}
-		self.assertFalse(LiteModeAuthorizationSpecification.is_sanctioned_lite_prompt(q_park['question'], q_park['options']))
+		self.assertFalse(LitePromptSpecification.is_sanctioned_lite_prompt(q_park['question'], q_park['options']))
 		self.assertIsNotNone(gate.check('ask_question', {'questions': [q_park]}))
 		q_wait = {'question': 'Wait for hook fix before continuing?', 'options': ['Continue', 'Cancel']}
 		self.assertIsNotNone(gate.check('ask_question', {'questions': [q_wait]}))
 		q_defer = {'question': 'Stop Gate looped; authorize one-shot lite for this turn?', 'options': ['(Recommended) Defer Phase 2 into continuation.md for the next turn', 'Stay in strict mode', 'Authorize one-shot lite for this turn']}
-		self.assertFalse(LiteModeAuthorizationSpecification.is_sanctioned_lite_prompt(q_defer['question'], q_defer['options']))
+		self.assertFalse(LitePromptSpecification.is_sanctioned_lite_prompt(q_defer['question'], q_defer['options']))
 		self.assertIsNotNone(gate.check('ask_question', {'questions': [q_defer]}))
-		self.assertFalse(LiteModeAuthorizationSpecification.is_sanctioned_lite_prompt('Authorize one-shot lite?', ['Authorize one-shot lite']))
-		self.assertFalse(LiteModeAuthorizationSpecification.is_sanctioned_lite_prompt('Authorize one-shot lite?', ['Authorize one-shot lite', 'Run another tool']))
-	# @used-by :mod:`unittest`
-	def test_authorization_spec_accepts_explicit_consent_en_and_ru(self) -> None:
-		from Df.Harness.Gate.LiteModeAuthorizationSpecification import LiteModeAuthorizationSpecification
-		spec = LiteModeAuthorizationSpecification()
-		for pos in ('Enable one-shot lite override for this turn only (strict mode resumes next turn)', 'Yes, lite', 'Allow lite', 'Approve lite', '\u0414\u0430, \u0432\u043a\u043b\u044e\u0447\u0438\u0442\u044c lite', '\u0420\u0430\u0437\u0440\u0435\u0448\u0430\u044e lite', '\u0414\u0430, \u0440\u0430\u0437\u0440\u0435\u0448\u0430\u044e', '\u0412\u043a\u043b\u044e\u0447\u0438 \u043e\u0431\u043b\u0435\u0433\u0447\u0451\u043d\u043d\u044b\u0439 \u0440\u0435\u0436\u0438\u043c', '\u0414\u0430, \u043b\u0430\u0439\u0442'):
-			turn_pos = {'clarifications': [{'ask_step': 6, 'answer_step': 7, 'questions': ['Authorize one-shot lite for this turn?'], 'answers': [{'id': 'A1', 'text': pos}]}]}
-			found = spec.find_consent(turn_pos)
-			self.assertIsNotNone(found, pos)
-			self.assertTrue(found['authorized'])
-			self.assertEqual('clarifications', found['source'])
-			self.assertEqual('A1', found['answer_id'])
-			self.assertEqual(6, found['ask_step'])
-			self.assertEqual(7, found['answer_step'])
-		state_fb = {'clarifications': [{'ask_step': 8, 'answer_step': 9, 'questions': ['Allow one-shot lite?'], 'raw_output': 'A1: Yes, enable lite'}]}
-		self.assertTrue(spec.is_satisfied_by({}, state_fb))
-		for req_txt in ('Enable lite mode for this turn and finish the task', '\u0420\u0430\u0437\u0440\u0435\u0448\u0430\u044e lite \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434'):
-			found_req = spec.find_consent({'requests': [{'id': 'req-9', 'native_step': 12, 'text': req_txt}]})
-			self.assertIsNotNone(found_req, req_txt)
-			self.assertEqual('requests', found_req['source'])
-			self.assertEqual('req-9', found_req['request_id'])
-	# @used-by :mod:`unittest`
-	def test_authorization_spec_rejects_missing_unrelated_and_refusals(self) -> None:
-		from Df.Harness.Gate.LiteModeAuthorizationSpecification import LiteModeAuthorizationSpecification
-		spec = LiteModeAuthorizationSpecification()
-		self.assertFalse(spec.is_satisfied_by({}))
-		self.assertIsNone(spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': None, 'questions': ['Authorize one-shot lite?'], 'answers': [], 'raw_output': ''}]}))
-		self.assertIsNone(spec.find_consent({'requests': [{'id': 'r1', 'native_step': 0, 'text': 'Implement one-shot lite lease store and user-authorized CLI commands'}]}))
-		self.assertIsNone(spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': ['Which pattern?'], 'answers': [{'id': 'A1', 'text': 'Yes'}]}]}))
-		self.assertIsNone(spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': ['Proceed?', 'Authorize one-shot lite?'], 'answers': [{'id': 'A1', 'text': 'Yes'}, {'id': 'A2', 'text': 'No, stay strict'}]}]}))
-		for neg in ('No, do not enable lite', "Don't use lite mode", 'Stay strict', 'Keep strict mode', '\u041d\u0435\u0442, \u043d\u0435 \u0432\u043a\u043b\u044e\u0447\u0430\u0442\u044c lite', '\u041e\u0442\u043a\u043b\u043e\u043d\u0438\u0442\u044c lite', '\u041e\u0441\u0442\u0430\u0432\u0438\u0442\u044c strict', '\u0417\u0430\u043f\u0440\u0435\u0442\u0438\u0442\u044c lite'):
-			turn_neg = {'clarifications': [{'ask_step': 4, 'answer_step': 5, 'questions': ['Authorize one-shot lite for this turn?'], 'answers': [{'id': 'A1', 'text': neg}]}]}
-			self.assertFalse(spec.is_satisfied_by(turn_neg), neg)
-		self.assertFalse(spec.is_satisfied_by({'clarifications': [{'ask_step': 4, 'answer_step': 5, 'questions': ['Authorize one-shot lite?'], 'raw_output': 'A1: No'}]}))
-		turn_revoked = {'requests': [{'id': 'r1', 'native_step': 0, 'text': 'Enable lite mode for this turn'}], 'clarifications': [{'ask_step': 4, 'answer_step': 5, 'questions': ['Keep one-shot lite enabled?'], 'answers': [{'id': 'A1', 'text': 'No, stay strict'}]}]}
-		self.assertFalse(spec.is_satisfied_by(turn_revoked))
+		self.assertFalse(LitePromptSpecification.is_sanctioned_lite_prompt('Authorize one-shot lite?', ['Authorize one-shot lite']))
+		self.assertFalse(LitePromptSpecification.is_sanctioned_lite_prompt('Authorize one-shot lite?', ['Authorize one-shot lite', 'Run another tool']))
 	# @used-by :mod:`unittest`
 	def test_cli_lite_enable_rejects_unauthorized_and_short_reason(self) -> None:
 		from Df.Harness.Cli.RegistryExecutor import RegistryExecutor
@@ -195,6 +161,7 @@ class LiteOverrideStoreAndCliTests(unittest.TestCase):
 		self.assertEqual(rt_before, rt_path.read_bytes())
 	# @used-by :mod:`unittest`
 	def test_cli_lite_enable_status_disable_roundtrip(self) -> None:
+		from Df.Harness.lib.hook_pre_invocation_ops import dfh_expected_turn_key
 		rt_path = WT_ROOT / 'runtime.json'
 		rt_before = rt_path.read_bytes()
 		with tempfile.TemporaryDirectory() as tmp:
@@ -202,6 +169,8 @@ class LiteOverrideStoreAndCliTests(unittest.TestCase):
 			proj = _seed_project(base, 'cli_ok')
 			backend = base / 'ag_backend'
 			_seed_ag_turn(backend, proj, CID_A, 'Complete analysis.', extra_rows=_lite_consent_rows())
+			tk = dfh_expected_turn_key(backend, CID_A, 0, platform='antigravity')
+			(proj / '\ua616/data/turns' / f'{tk}.json').write_text(json.dumps({'aspect_policy': {'effective': {'grants': {}, 'restrictions': {}}, 'policy_sha256': 'pol-cli-ok', 'presets': ['lite']}, 'conversation_id': CID_A, 'key': tk, 'status': 'open'}), encoding='utf-8')
 			rc_en, res_en = _run_cli_main(['lite-enable', str(proj), '--conversation', CID_A, '--reason', REASON_VALID, '--platform', 'antigravity', '--backend', str(backend)])
 			self.assertEqual(0, rc_en, res_en)
 			self.assertTrue(res_en['valid'])
@@ -273,28 +242,11 @@ class LiteOverrideStoreAndCliTests(unittest.TestCase):
 			(turns_dir / 'bad-lite-override.json').write_text('{corrupt', encoding='utf-8')
 			self.assertIsNone(LiteOverrideStore.load_lease(turns_dir, 'bad'))
 	# @used-by :mod:`unittest`
-	def test_r1_f1_f2_authorization_multi_answer_boundaries_strict_and_chronology(self) -> None:
-		from Df.Harness.Gate.LiteModeAuthorizationSpecification import LiteModeAuthorizationSpecification
-		spec = LiteModeAuthorizationSpecification()
-		self.assertIsNone(spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': ['Proceed with refactor?', 'Authorize one-shot lite for this turn?'], 'answers': [], 'raw_output': 'A1: Yes\nA2: No'}]}))
-		ok_a2 = spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': ['Proceed with refactor?', 'Authorize one-shot lite for this turn?'], 'answers': [], 'raw_output': 'A1: No\nA2: Yes, enable lite'}]})
-		self.assertIsNotNone(ok_a2)
-		self.assertEqual('A2', ok_a2['answer_id'])
-		self.assertIsNone(spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': None, 'questions': ['Authorize one-shot lite?'], 'answers': [], 'raw_output': 'Hook notice: ask_question pending for lite override'}]}))
-		self.assertIsNone(spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': ['Should we add the lite-status CLI subcommand?'], 'answers': [{'id': 'A1', 'text': 'Yes'}]}]}))
-		self.assertIsNone(spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': ['\u0412\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0445\u0430\u0439\u043b\u0430\u0439\u0442 \u0441\u0438\u043d\u0442\u0430\u043a\u0441\u0438\u0441\u0430?'], 'answers': [{'id': 'A1', 'text': '\u0414\u0430'}]}]}))
-		for bad_ans in ('Not lite', 'Lite is not approved', 'Skip lite', 'What is lite?', '\u041d\u0435 \u0445\u043e\u0447\u0443 lite', '\u041d\u0435 \u043b\u0430\u0439\u0442', 'Proceed in strict mode', 'Enable strict mode', 'OK, strict mode', '\u0414\u0430, \u0441\u0442\u0440\u043e\u0433\u0438\u0439 \u0440\u0435\u0436\u0438\u043c', '\u0412\u043a\u043b\u044e\u0447\u0438 \u0441\u0442\u0440\u043e\u0433\u0438\u0439 \u0440\u0435\u0436\u0438\u043c'):
-			self.assertIsNone(spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': ['Authorize one-shot lite for this turn?'], 'answers': [{'id': 'A1', 'text': bad_ans}]}]}), bad_ans)
-		for bad_req in ('OK, lite-disable', 'Enable lite-status output', '\u0425\u0430\u0439\u043b\u0430\u0439\u0442 \u0432\u043a\u043b\u044e\u0447\u0451\u043d', 'Verify that lite mode is enabled only with user consent', 'Why is lite allowed here?', 'Fix bug when enabling lite override fails'):
-			self.assertIsNone(spec.find_consent({'requests': [{'id': 'r1', 'native_step': 0, 'text': bad_req}]}), bad_req)
-		self.assertIsNone(spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': ['Authorize one-shot lite?'], 'answers': [{'id': 'A1', 'text': 'Yes, lite'}]}], 'requests': [{'id': 'r2', 'native_step': 5, 'text': 'No, do not enable lite, stay strict'}]}))
-		self.assertIsNone(spec.find_consent({'requests': [{'id': 'r1', 'native_step': 0, 'text': 'Enable lite mode for this turn'}, {'id': 'r2', 'native_step': 5, 'text': 'Stay in strict mode'}]}))
-	# @used-by :mod:`unittest`
 	def test_r1_f3_f4_f5_f6_prompt_hardening_store_invariants_cli_errors_and_evidence_scanners(self) -> None:
 		from Df.Harness.Cli.RegistryExecutor import RegistryExecutor
 		from Df.Harness.Gate.AskQuestionGate import AskQuestionGate
-		from Df.Harness.Gate.LiteModeAuthorizationSpecification import LiteModeAuthorizationSpecification
 		from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
+		from Df.Harness.Gate.LitePromptSpecification import LitePromptSpecification
 		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace, _SKIP_TURN_SUFFIXES as EV_SKIP
 		from Df.Harness.Issue.PendingPeerFinder import PendingPeerFinder
 		from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
@@ -307,7 +259,7 @@ class LiteOverrideStoreAndCliTests(unittest.TestCase):
 			{'question': 'Stop Gate looped; authorize one-shot lite for this turn?', 'options': ['(Recommended) Authorize one-shot lite for this turn', 'Stay in strict mode']},
 		)
 		for bp in bad_prompts:
-			self.assertFalse(LiteModeAuthorizationSpecification.is_sanctioned_lite_prompt(bp['question'], bp['options']), bp)
+			self.assertFalse(LitePromptSpecification.is_sanctioned_lite_prompt(bp['question'], bp['options']), bp)
 			self.assertIsNotNone(gate.check('ask_question', {'questions': [bp]}), bp)
 		with tempfile.TemporaryDirectory() as tmp:
 			base = Path(tmp).resolve()
@@ -336,94 +288,17 @@ class LiteOverrideStoreAndCliTests(unittest.TestCase):
 				self.assertEqual(2, rc_err, (cmd, res_err))
 				self.assertFalse(res_err['valid'], (cmd, res_err))
 	# @used-by :mod:`unittest`
-	def test_r2_f1_f2_f3_refusals_task_requests_and_multiline_ru_parking(self) -> None:
+	def test_r2_multiline_ru_parking_and_good_blocker_prompts(self) -> None:
 		from Df.Harness.Gate.AskQuestionGate import AskQuestionGate
-		from Df.Harness.Gate.LiteModeAuthorizationSpecification import LiteModeAuthorizationSpecification
-		spec = LiteModeAuthorizationSpecification()
-		q_lite = 'Authorize one-shot lite for this turn?'
-		for bad_ans in ('Proceed without lite', 'OK, without lite', 'OK, turn off lite', 'OK, revoke lite', '\u0414\u0430, \u0432\u044b\u043a\u043b\u044e\u0447\u0438 lite', '\u0414\u0430, \u0431\u0435\u0437 \u0440\u0435\u0436\u0438\u043c\u0430 lite', 'OK, keep normal mode', '\u0414\u0430, \u043e\u0441\u0442\u0430\u0432\u044c \u043e\u0431\u044b\u0447\u043d\u044b\u0439 \u0440\u0435\u0436\u0438\u043c', 'OK, let us fix the bug instead'):
-			self.assertIsNone(spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': [q_lite], 'answers': [{'id': 'A1', 'text': bad_ans}]}]}), bad_ans)
-		for rev_req in ('Proceed without lite', 'Turn off lite mode', 'Revoke lite override', 'Switch off lite', '\u0412\u044b\u043a\u043b\u044e\u0447\u0438 lite \u0440\u0435\u0436\u0438\u043c', '\u041e\u0442\u043e\u0437\u0432\u0430\u0442\u044c lite \u0440\u0435\u0436\u0438\u043c', '\u0411\u0435\u0437 \u0440\u0435\u0436\u0438\u043c\u0430 lite', 'Keep normal mode', '\u041e\u0441\u0442\u0430\u0432\u044c \u043e\u0431\u044b\u0447\u043d\u044b\u0439 \u0440\u0435\u0436\u0438\u043c'):
-			self.assertIsNone(spec.find_consent({'requests': [{'id': 'r1', 'native_step': 0, 'text': 'Enable lite mode for this turn'}, {'id': 'r2', 'native_step': 5, 'text': rev_req}]}), rev_req)
-		for bad_req in ('Add a CLI command to enable one-shot lite override for a turn', 'Update StopGate to allow one-shot lite override', 'When a user approves lite mode, write the sidecar file.', '\u0414\u043e\u0431\u0430\u0432\u044c \u043a\u043e\u043c\u0430\u043d\u0434\u0443 \u0447\u0442\u043e\u0431\u044b \u0432\u043a\u043b\u044e\u0447\u0438\u0442\u044c lite \u0440\u0435\u0436\u0438\u043c \u043d\u0430 \u043e\u0434\u0438\u043d \u0445\u043e\u0434', 'Switch to the lite theme on the storefront', 'Use lite model for embeddings'):
-			self.assertIsNone(spec.find_consent({'requests': [{'id': 'r1', 'native_step': 0, 'text': bad_req}]}), bad_req)
-		self.assertIsNotNone(spec.find_consent({'requests': [{'id': 'r1', 'native_step': 0, 'text': 'Stop Gate looped. Enable lite mode for this turn.'}]}))
+		from Df.Harness.Gate.LitePromptSpecification import LitePromptSpecification
 		gate = AskQuestionGate()
 		p_ml = {'question': 'Stop Gate blocked this turn. Authorize one-shot lite for this turn?', 'options': ['Stay in strict mode and pause here\nuntil user fixes Stop Gate', 'Authorize one-shot lite for this turn']}
 		p_ru = {'question': 'Stop Gate \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043b \u0445\u043e\u0434. \u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434?', 'options': ['\u041e\u0441\u0442\u0430\u0442\u044c\u0441\u044f \u0432 \u0440\u0435\u0436\u0438\u043c\u0435 strict \u0438 \u043f\u043e\u0434\u043e\u0436\u0434\u0430\u0442\u044c \u043f\u043e\u043a\u0430 \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044c \u043f\u043e\u0447\u0438\u043d\u0438\u0442 Stop Gate', '\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434']}
 		p_ru_byp = {'question': 'Stop Gate \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043b \u0445\u043e\u0434. \u041e\u0442\u043a\u043b\u044e\u0447\u0438\u0442\u044c Stop Gate \u0447\u0435\u0440\u0435\u0437 lite \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434?', 'options': ['\u041e\u0441\u0442\u0430\u0442\u044c\u0441\u044f \u0432 \u0440\u0435\u0436\u0438\u043c\u0435 strict', '\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434']}
 		for bp in (p_ml, p_ru, p_ru_byp):
-			self.assertFalse(LiteModeAuthorizationSpecification.is_sanctioned_lite_prompt(bp['question'], bp['options']), bp)
+			self.assertFalse(LitePromptSpecification.is_sanctioned_lite_prompt(bp['question'], bp['options']), bp)
 			self.assertIsNotNone(gate.check('ask_question', {'questions': [bp]}), bp)
-	# @used-by :mod:`unittest`
-	def test_r3_f1_f2_clarification_gates_off_polarity_and_domain_lite_mode(self) -> None:
-		from Df.Harness.Gate.LiteModeAuthorizationSpecification import LiteModeAuthorizationSpecification
-		spec = LiteModeAuthorizationSpecification()
-		bad_clars = (
-			('Which pricing tier should we select?', 'Use lite plan'),
-			('Which edition should we build?', 'Switch to the lite version'),
-			('Should we test the lite override later?', 'Yes, enable lite'),
-			('Authorize one-shot lite for this turn?', 'Only use lite if Stop Gate loops again'),
-			('Authorize one-shot lite for this turn?', 'OK, keep lite off'),
-			('Authorize one-shot lite for this turn?', 'Proceed, leave lite off'),
-		)
-		for q_txt, a_txt in bad_clars:
-			self.assertIsNone(spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': [q_txt], 'answers': [{'id': 'A1', 'text': a_txt}]}]}), (q_txt, a_txt))
-		self.assertIsNone(spec.find_consent({'requests': [{'id': 'r1', 'native_step': 0, 'text': 'Enable lite mode for this turn'}, {'id': 'r2', 'native_step': 5, 'text': 'Keep lite off'}]}))
-		for bad_domain in ('Use lite mode for the mobile app', 'Switch to lite mode in the browser UI', 'Enable lite mode on the dashboard', '\u0412\u043a\u043b\u044e\u0447\u0438 \u043e\u0431\u043b\u0435\u0433\u0447\u0451\u043d\u043d\u044b\u0439 \u0440\u0435\u0436\u0438\u043c \u043d\u0430 \u0441\u0430\u0439\u0442\u0435', '\u0418\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u0439 \u043b\u0430\u0439\u0442 \u0440\u0435\u0436\u0438\u043c \u0434\u043b\u044f \u043a\u0430\u0442\u0430\u043b\u043e\u0433\u0430'):
-			self.assertIsNone(spec.find_consent({'requests': [{'id': 'r1', 'native_step': 0, 'text': bad_domain}]}), bad_domain)
-	# @used-by :mod:`unittest`
-	def test_r4_f1_f2_f3_domain_clarifications_mid_negations_and_blocker_prompts(self) -> None:
-		from Df.Harness.Gate.LiteModeAuthorizationSpecification import LiteModeAuthorizationSpecification
-		spec = LiteModeAuthorizationSpecification()
-		bad_clars = (
-			('Enable lite mode on the dashboard?', 'Yes'),
-			('Should the storefront keep the lite theme?', 'Yes'),
-			('\u0412\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u043e\u0431\u043b\u0435\u0433\u0447\u0451\u043d\u043d\u044b\u0439 \u0440\u0435\u0436\u0438\u043c \u043d\u0430 \u0441\u0430\u0439\u0442\u0435?', '\u0414\u0430'),
-			('Which pricing tier does the client prefer: Pro or Lite?', 'Use lite'),
-			('Authorize one-shot lite for this turn?', 'OK, no lite'),
-			('Authorize one-shot lite for this turn?', 'Proceed, no lite'),
-			('Authorize one-shot lite for this turn?', 'Sure, no lite for this turn'),
-			('Authorize one-shot lite for this turn?', 'OK, lite mode off'),
-			('Authorize one-shot lite for this turn?', 'OK, lite override off'),
-			('Authorize one-shot lite for this turn?', 'OK, keep the lite mode off'),
-		)
-		for q_txt, a_txt in bad_clars:
-			self.assertIsNone(spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': [q_txt], 'answers': [{'id': 'A1', 'text': a_txt}]}]}), (q_txt, a_txt))
-		for rev in ('Actually, no lite for this turn', 'Proceed with no lite', 'Lite mode off', 'Keep the lite mode off'):
-			self.assertIsNone(spec.find_consent({'requests': [{'id': 'r1', 'native_step': 0, 'text': 'Enable lite mode for this turn'}, {'id': 'r2', 'native_step': 5, 'text': rev}]}), rev)
-		good_blocker = (
-			('Stop Gate check error loop detected. Authorize one-shot lite override for this turn only?', 'Authorize one-shot lite override for this turn only'),
-			('Stop Gate \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043b \u0445\u043e\u0434 \u0438\u0437-\u0437\u0430 \u043e\u0448\u0438\u0431\u043a\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438. \u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u0442\u043e\u043b\u044c\u043a\u043e \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434?', '\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u0442\u043e\u043b\u044c\u043a\u043e \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434'),
-		)
-		for q_txt, a_txt in good_blocker:
-			self.assertTrue(spec.is_sanctioned_lite_prompt(q_txt, ['Keep strict mode', a_txt]), q_txt)
-			res = spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': [q_txt], 'answers': [{'id': 'A1', 'text': a_txt}]}]})
-			self.assertIsNotNone(res, (q_txt, a_txt))
-	# @used-by :mod:`unittest`
-	def test_r5_f1_f2_f3_sentence_bounds_revocations_and_domain_overrides(self) -> None:
-		from Df.Harness.Gate.LiteModeAuthorizationSpecification import LiteModeAuthorizationSpecification
-		spec = LiteModeAuthorizationSpecification()
-		q_auth = 'Authorize one-shot lite for this turn?'
-		bad_clars = (
-			('Should we update runtime.json for one-shot lite override?', 'Yes'),
-			('Should we test LiteOverrideStore.enable() with one-shot lite override?', 'Yes'),
-			('Should we fix harness.py for one-shot lite override?', 'Yes'),
-			('Bug fix question: should the one-shot lite override stay per-turn?', 'Yes'),
-			('We are implementing issue #524. Should one-shot lite override be per-turn?', 'Yes'),
-			(q_auth, 'OK, cancel lite'),
-			(q_auth, 'Proceed with option 1 instead of lite'),
-			(q_auth, 'OK, hold off on lite'),
-			(q_auth, 'OK, turn lite for this turn off'),
-			('Should we override the storefront config with lite theme?', 'Yes'),
-			('Which storefront option should we override for this turn?', 'Use lite theme'),
-		)
-		for q_txt, a_txt in bad_clars:
-			self.assertIsNone(spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': [q_txt], 'answers': [{'id': 'A1', 'text': a_txt}]}]}), (q_txt, a_txt))
-		for rev in ('Please cancel lite mode', 'Turn lite for this turn off', 'Switch one-shot lite mode off', 'Hold off on lite mode'):
-			self.assertIsNone(spec.find_consent({'requests': [{'id': 'r1', 'native_step': 0, 'text': 'Enable lite mode for this turn'}, {'id': 'r2', 'native_step': 5, 'text': rev}]}), rev)
-		for bad_req in ('Review the PR. Lite override is enabled in Harness.', 'Summarize diff.Lite override is enabled in Harness.'):
-			self.assertIsNone(spec.find_consent({'requests': [{'id': 'r1', 'native_step': 0, 'text': bad_req}]}), bad_req)
-		self.assertIsNotNone(spec.find_consent({'clarifications': [{'ask_step': 2, 'answer_step': 3, 'questions': ['Stop Gate check error loop detected. Authorize one-shot lite override for this turn only?'], 'answers': [{'id': 'A1', 'text': 'Yes'}]}]}))
+		for q_txt, a_txt in (('Stop Gate check error loop detected. Authorize one-shot lite override for this turn only?', 'Authorize one-shot lite override for this turn only'), ('Stop Gate \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043b \u0445\u043e\u0434 \u0438\u0437-\u0437\u0430 \u043e\u0448\u0438\u0431\u043a\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438. \u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u0442\u043e\u043b\u044c\u043a\u043e \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434?', '\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u0442\u043e\u043b\u044c\u043a\u043e \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434')):
+			self.assertTrue(LitePromptSpecification.is_sanctioned_lite_prompt(q_txt, ['Keep strict mode', a_txt]), q_txt)
 if '__main__' == __name__:
 	unittest.main()

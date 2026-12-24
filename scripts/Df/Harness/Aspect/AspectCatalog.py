@@ -38,11 +38,14 @@ class AspectCatalog:
 			AspectSpec(id='cdp.windows_lnk_max_path', rule_ref='EXEC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=40, tool_selector=frozenset({'run_command'}), module_path='Df.Harness.Aspect.Checks.CdpWindowsLnkCheck', class_name='CdpWindowsLnkCheck'),
 			AspectSpec(id='browser.profile_access', rule_ref='EXEC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=45, tool_selector=frozenset({'edit_file', 'read_file', 'write_file'}), module_path='Df.Harness.Aspect.Checks.BrowserProfileAccessCheck', class_name='BrowserProfileAccessCheck'),
 		)
+	# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
 	# @used-by :meth:`AspectCatalog.build_registry()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.JournalRequiredCheck.JournalRequiredCheck.evaluate()`
 	@classmethod
 	def __wave1_specs(cls) -> tuple[AspectSpec, ...]:
 		md_tools = cls.__MD_MUTATION_TOOLS
 		return (
+			AspectSpec(id='file3.journal_required', rule_ref='FILE-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.TURN_STOP}), allowed_surfaces=frozenset({'any', 'chat_reply'}), default_lifetime='turn', priority=5, module_path='Df.Harness.Aspect.Checks.JournalRequiredCheck', class_name='JournalRequiredCheck'),
 			AspectSpec(id='file3.turn_state_perimeter', rule_ref='FILE-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=10, module_path='Df.Harness.Aspect.Checks.TurnStatePerimeterCheck', class_name='TurnStatePerimeterCheck'),
 			AspectSpec(id='doc4.markdown_table.rule_file', rule_ref='DOC-4', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=95, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4MarkdownTableCheck', class_name='Doc4MarkdownTableCheck'),
 			AspectSpec(id='doc4.markdown_table', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file', 'plan_artifact'}), default_lifetime='conversation', ratchet_legacy=True, priority=100, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4MarkdownTableCheck', class_name='Doc4MarkdownTableCheck'),
@@ -68,6 +71,8 @@ class AspectCatalog:
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_02_real_prompts_grants_restrictions_and_non_directive_cases()`
+	# @used-by :meth:`test_stage4c_contract_cleanup.Stage4cContractCleanupTests.test_03_journal_required_aspect_drives_stop_gate_opt_out_without_raw_text_regex()`
+	# @used-by :meth:`test_stage4c_contract_cleanup.Stage4cContractCleanupTests.test_05_journal_required_check_via_gate_engine_and_stop_gate_handoff_opt_out()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_01_aspect_catalog_registers_wave1_specs_with_zero_check_imports()`
 	@classmethod
 	def default_registry(cls) -> AspectRegistry:

@@ -45,7 +45,8 @@ class GatePolicyInvariantSpecTests(unittest.TestCase):
 		for skip in ('scripts/Df/Harness/Gate/GatePolicyInvariantSpecification.py', 'tests/test_gate_policy_invariant_spec.py', 'rules/00-scope.md', 'scripts/Df/Harness/Journal/Publisher.py'):
 			self.assertFalse(GatePolicyInvariantSpecification.is_target(skip), skip)
 		lite_msg = "def msg() -> str:\n\treturn 'Ask user for one-shot lite permission or stay in strict mode.'\n"
-		for sanctioned in ('scripts/Df/Harness/Gate/AskQuestionGate.py', 'scripts/Df/Harness/Gate/LiteModeAuthorizationSpecification.py', 'scripts/Df/Harness/Gate/LiteOverrideCli.py', 'scripts/Df/Harness/Gate/LiteOverrideStore.py', 'scripts/Df/Harness/Gate/GateEnforcementPolicy.py', 'scripts/agent_tools/gates/ask_question_gate.py'):
+		# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
+		for sanctioned in ('scripts/Df/Harness/Gate/AskQuestionGate.py', 'scripts/Df/Harness/Gate/LitePromptSpecification.py', 'scripts/Df/Harness/Gate/LiteOverrideCli.py', 'scripts/Df/Harness/Gate/LiteOverrideStore.py', 'scripts/Df/Harness/Gate/GateEnforcementPolicy.py', 'scripts/agent_tools/gates/ask_question_gate.py'):
 			self.assertEqual([], GatePolicyInvariantSpecification.evaluate_source(lite_msg, rel_path=sanctioned), sanctioned)
 	# @used-by :mod:`unittest`
 	def test_02_rejects_client_volume_ceilings_and_unsolicited_lite_prompts(self) -> None:
