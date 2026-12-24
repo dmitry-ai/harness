@@ -174,5 +174,14 @@ class ChromeSettingsSyncerTests(unittest.TestCase):
 				ChromeSettingsPipeRunner({}).inspect_profile(chrome_exe=Path('chrome.exe'), launch_args=[], profile_name='Default', include_extensions=False, timeout=1.0)
 		pt_cls.assert_called_once_with(fake_proc)
 		pt_cls.return_value.kill.assert_called_once_with()
+	# @used-by :mod:`unittest`
+	def test_07_pipe_runner_apply_profile_parses_stdout_json(self) -> None:
+		from Df.Harness.Text.Browser.ChromeSettingsPipeRunner import ChromeSettingsPipeRunner
+		fake_proc = mock.MagicMock()
+		fake_proc.returncode = 0
+		fake_proc.communicate.return_value = ('{"failed":{},"failed_uninstalls":{},"uninstalled":["ext1"]}\n', '')
+		with mock.patch('Df.Harness.Text.Browser.ChromeSettingsPipeRunner.dfh_node_binary', return_value='node'), mock.patch('Df.Harness.Text.Browser.ChromeSettingsPipeRunner.subprocess.Popen', return_value=fake_proc):
+			res = ChromeSettingsPipeRunner({}).apply_profile(chrome_exe=Path('chrome.exe'), launch_args=[], profile_name='Profile 9', updates={'a': True}, uninstall_exts=['ext1'], timeout=5.0)
+		self.assertEqual(['ext1'], res['uninstalled'])
 if '__main__' == __name__:
 	unittest.main()

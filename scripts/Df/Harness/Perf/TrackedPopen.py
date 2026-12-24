@@ -70,6 +70,7 @@ class TrackedPopen(subprocess.Popen):
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsPipeRunner.ChromeSettingsPipeRunner.__execute()`
 	# @used-by :meth:`subprocess.Popen.communicate()`
 	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_06_pipe_runner_kills_process_tree_on_timeout()`
+	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_07_pipe_runner_apply_profile_parses_stdout_json()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_concurrent_subprocesses_trace_event_cache_share_lock_cleanly()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_single_process_watchdog_and_hung_timeout_lkg_fallback()`
 	# @used-by :meth:`test_watchdog_and_timeout_gate.WatchdogAndTimeoutGateTests.test_watchdog_cli_detaches_open_stdin_pipe_and_preserves_exit_code()`

@@ -60,6 +60,7 @@ class ChromeSettingsPipeRunner:
 	)
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.__init__()`
 	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_06_pipe_runner_kills_process_tree_on_timeout()`
+	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_07_pipe_runner_apply_profile_parses_stdout_json()`
 	def __init__(self, config: dict) -> None:
 		self.__config = config
 	# @used-by :meth:`ChromeSettingsPipeRunner.apply_profile()`
@@ -84,6 +85,7 @@ class ChromeSettingsPipeRunner:
 			raise RuntimeError(f'Chrome pipe settings sync failed for {profile_name}: {(stderr or stdout).strip()}')
 		return json.loads(stdout.strip())
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.sync()`
+	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_07_pipe_runner_apply_profile_parses_stdout_json()`
 	def apply_profile(self, *, chrome_exe: Path, launch_args: list[str], profile_name: str, updates: dict, uninstall_exts: list[str], timeout: float | None=None) -> dict:
 		return self.__execute({'args': launch_args, 'chrome': str(chrome_exe), 'mode': 'apply', 'uninstallExts': list(uninstall_exts), 'updates': dict(updates)}, profile_name, timeout)
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.sync()`
