@@ -38,6 +38,7 @@ class AspectRegistry:
 	# @used-by :meth:`test_cdp_browser_aspect_checks.CdpBrowserAspectChecksTests.test_01_aspect_catalog_registers_cdp_and_browser_specs_with_hard_invariants_excluded_from_policy_schema()`
 	# @used-by :meth:`test_df_analysis_gate_engine.DfAnalysisGateEngineTests.test_01_aspect_catalog_registers_all_eight_df_analysis_specs_lazily()`
 	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
+	# @used-by :meth:`test_nonpy_code_style_aspect_checks.NonPyCodeStyleAspectChecksTests.test_01_aspect_catalog_registers_nonpy_specs_lazily_and_js_lexer_provider_memoizes()`
 	# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_02_file6_refusal_banner_aspect_is_hard_invariant_and_wired_in_blocked_report()`
 	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_01_aspect_catalog_registers_response_auditor_specs_lazily()`
 	# @used-by :meth:`test_stage4c_contract_cleanup.Stage4cContractCleanupTests.test_03_journal_required_aspect_drives_stop_gate_opt_out_without_raw_text_regex()`

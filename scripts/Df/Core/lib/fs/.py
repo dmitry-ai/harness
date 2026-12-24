@@ -20,10 +20,11 @@ def df_path_posix(path: str | Path) -> str:
 	return path.as_posix() if isinstance(path, Path) else str(path).replace('\\', '/')
 # Return effective lowercase file suffix, treating dotfiles such as `.py` as their own suffix.
 # @used-by :func:`agent_tools.xref_gate._path_suffix()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck.Code2PhpUseAliasCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.check()`
 # @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.resolve_target()`
 # @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
-# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__init__()`
 # @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.is_supported_rel()`
 # @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.__iter_repo_source_files()`
 # @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.lang_for_rel()`

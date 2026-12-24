@@ -13,7 +13,7 @@ class Tags:
 	__NOTE_LOCAL_RE = re.compile(r'^\(([A-Za-z0-9_$.#]+)\)$')
 	__TAG_LINE_RE = re.compile(r'^\*?\s*@(used-by|uses|see|override)(?:\s+(.*?))?\s*$')
 	# @used-by :func:`agent_tools.xref.js_tags.parse_jsdoc_block()`
-	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__has_private_tag()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.__has_private_tag()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.__check_js_def()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.__sync_js_def_edit()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.check_file_local()`
@@ -23,7 +23,7 @@ class Tags:
 		self.__anchor_line = anchor_line
 		self.__rel_path = rel_path
 	# @used-by :func:`agent_tools.xref.js_tags.parse_jsdoc_block()`
-	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__has_private_tag()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.__has_private_tag()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.__check_js_def()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.__sync_js_def_edit()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.check_file_local()`

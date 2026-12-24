@@ -17,6 +17,8 @@ class AspectCatalog:
 	DF_ANALYSIS_ASPECT_IDS: frozenset[str] = frozenset({'doc2.hypotheses', 'doc3.methods', 'doc4.heading_numbering', 'doc5.cli_hygiene', 'doc5.schema', 'doc5.verbatim_desc', 'exec5.problem_issue', 'file6.scatter_banner'})
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	MARKDOWN_ASPECT_IDS: frozenset[str] = frozenset({'doc4.hard_break', 'doc4.markdown_table', 'doc4.markdown_table.rule_file', 'doc4.single_sentence', 'link6.repo_blob', 'verify1.local_numbers'})
+	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
+	NON_PY_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.magento_eof_newline', 'code2.js_private_jsdoc', 'code2.php_use_alias'})
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 	PYTHON_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.tab_indent', 'code1.yoda', 'code4.test_sleep_budget'})
 	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
@@ -68,6 +70,21 @@ class AspectCatalog:
 			AspectSpec(id='doc5.cli_hygiene', rule_ref='DOC-5', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=205, module_path='Df.Harness.Aspect.Checks.Doc5CliHygieneCheck', class_name='Doc5CliHygieneCheck'),
 			AspectSpec(id='file6.scatter_banner', rule_ref='FILE-6', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=210, module_path='Df.Harness.Aspect.Checks.File6ScatterBannerCheck', class_name='File6ScatterBannerCheck'),
 			AspectSpec(id='doc4.heading_numbering', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=215, module_path='Df.Harness.Aspect.Checks.Doc4HeadingNumberingCheck', class_name='Doc4HeadingNumberingCheck'),
+		)
+	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
+	# @used-by :meth:`AspectCatalog.build_registry()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck.Code2PhpUseAliasCheck.evaluate()`
+	@staticmethod
+	def __non_py_code_style_specs() -> tuple[AspectSpec, ...]:
+		stages = frozenset({Stage.PRE_TOOL, Stage.GIT_STAGED})
+		surfs = frozenset({'code_file'})
+		tools = frozenset({'edit_file', 'write_file'})
+		return (
+			AspectSpec(id='code1.magento_eof_newline', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=250, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck', class_name='Code1MagentoEofNewlineCheck'),
+			AspectSpec(id='code2.php_use_alias', rule_ref='CODE-2', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=255, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck', class_name='Code2PhpUseAliasCheck'),
+			AspectSpec(id='code2.js_private_jsdoc', rule_ref='CODE-2', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=260, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck', class_name='Code2JsPrivateJsdocCheck'),
 		)
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 	# @used-by :meth:`AspectCatalog.build_registry()`
@@ -136,6 +153,7 @@ class AspectCatalog:
 	# @used-by :meth:`AspectCatalog.default_registry()`
 	# @used-by :meth:`test_cdp_browser_aspect_checks.CdpBrowserAspectChecksTests.test_01_aspect_catalog_registers_cdp_and_browser_specs_with_hard_invariants_excluded_from_policy_schema()`
 	# @used-by :meth:`test_df_analysis_gate_engine.DfAnalysisGateEngineTests.test_01_aspect_catalog_registers_all_eight_df_analysis_specs_lazily()`
+	# @used-by :meth:`test_nonpy_code_style_aspect_checks.NonPyCodeStyleAspectChecksTests.test_01_aspect_catalog_registers_nonpy_specs_lazily_and_js_lexer_provider_memoizes()`
 	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_01_aspect_catalog_registers_response_auditor_specs_lazily()`
 	# @used-by :meth:`test_test_sleep_budget_aspect.TestSleepBudgetAspectTests.test_01_aspect_catalog_registers_python_style_and_hard_invariant_sleep_budget_lazily()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_01_aspect_catalog_registers_wave1_specs_with_zero_check_imports()`
@@ -149,7 +167,8 @@ class AspectCatalog:
 		# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
 		# 2026-12-24 "Switch DfAnalysisValidator facade onto GateEngine with remaining analysis checks": https://github.com/dmitry-ai/harness/issues/885
 		# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
-		for spec in (*cls.__wave1_specs(), *cls.__refusal_banner_specs(), *cls.__cdp_browser_specs(), *cls.__response_auditor_specs(), *cls.__df_analysis_specs(), *cls.__python_code_style_specs()):
+		# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
+		for spec in (*cls.__wave1_specs(), *cls.__refusal_banner_specs(), *cls.__cdp_browser_specs(), *cls.__response_auditor_specs(), *cls.__df_analysis_specs(), *cls.__python_code_style_specs(), *cls.__non_py_code_style_specs()):
 			reg.register(spec)
 		return reg
 	# @used-by :meth:`AspectCatalog.sub_registry()`
@@ -172,6 +191,7 @@ class AspectCatalog:
 	# @used-by :meth:`Df.Harness.Gate.BrowserMcpGate.BrowserMcpGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.check()`
+	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.violations()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.evaluate_answer_aspects()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.evaluate_blocked_report()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
@@ -179,6 +199,7 @@ class AspectCatalog:
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
 	# @used-by :meth:`test_df_analysis_gate_engine.DfAnalysisGateEngineTests.test_02_scatter_banner_cli_hygiene_and_heading_numbering_checks_share_heading_tree()`
 	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
+	# @used-by :meth:`test_nonpy_code_style_aspect_checks.NonPyCodeStyleAspectChecksTests.test_02_nonpy_atomic_checks_enforce_magento_scope_and_share_repo_and_lexer_cache()`
 	# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_02_file6_refusal_banner_aspect_is_hard_invariant_and_wired_in_blocked_report()`
 	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_02_evidence_index_provider_ingests_once_across_all_six_atomic_checks()`
 	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_03_turn_aspect_policy_waivers_skip_checks_and_skip_ingestion_when_all_waived()`

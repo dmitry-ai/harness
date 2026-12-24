@@ -547,6 +547,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__resolve_path()`
 	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.analyze_context()`
+	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.rel_for_context()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_file_uri()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_relative_cross_repo()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.enclosing_github_repo()`
@@ -901,6 +902,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_nested_workspace_canary_spec`
 	# @used-by :mod:`test_nested_workspace_tracking`
 	# @used-by :mod:`test_noncode_audit_false_positives`
+	# @used-by :mod:`test_nonpy_code_style_aspect_checks`
 	# @used-by :mod:`test_nonpy_code_style_gate`
 	# @used-by :mod:`test_observability_diagnostics`
 	# @used-by :mod:`test_open_child_deferral_gate`
