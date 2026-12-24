@@ -461,7 +461,8 @@ class TextBrowserTests(unittest.TestCase):
 		ext_dir = Path(_pr.load_registry(Path(__file__).resolve().parents[1] / 'paths.json').expand('${CHROME_EXT_HARNESS_DIR}'))
 		manifest = json.loads((ext_dir / 'manifest.json').read_text(encoding='utf-8'))
 		self.assertEqual(manifest['manifest_version'], 3)
-		self.assertEqual(manifest['permissions'], ['offscreen'])
+		# 2026-12-24 "Update test_text_browser manifest permissions assertion for Harness extension 1.1.0": https://github.com/dmitry-ai/harness/issues/895
+		self.assertEqual(manifest['permissions'], ['offscreen', 'storage'])
 		self.assertNotIn('host_permissions', manifest)
 		der = base64.b64decode(manifest['key'])
 		computed_id = ''.join((chr(97 + int(c, 16)) for c in _hl.sha256(der).hexdigest()[:32]))
