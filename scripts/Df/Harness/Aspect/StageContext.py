@@ -30,6 +30,7 @@ class StageContext:
 		self.policy: TurnAspectPolicy | None = policy
 		self.__cache: dict[str, Any] = {}
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
+	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.analyze_context()`
 	# @used-by :meth:`StageContext.for_baseline()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
@@ -67,6 +68,7 @@ class StageContext:
 		from Df.Harness.Aspect.Providers.EvidenceIndexProvider import EvidenceIndexProvider
 		return EvidenceIndexProvider.for_context(self)
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
+	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.analyze_context()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	def for_baseline(self) -> StageContext:
 		# @used-by :meth:`StageContext.for_baseline()`
@@ -76,6 +78,7 @@ class StageContext:
 		return self.get_or_compute('baseline_context', _build)
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.for_context()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.for_context()`
+	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.__analyze_ctx_cached()`
 	# @used-by :meth:`StageContext.baseline_text()`
 	# @used-by :meth:`StageContext.commonmark_tokens()`
 	# @used-by :meth:`StageContext.doc4_sentence_issues()`
@@ -110,6 +113,8 @@ class StageContext:
 		from Df.Harness.Aspect.Providers.CommandAstProvider import CommandAstProvider
 		cmd = str(self.tool_args.get('CommandLine') or self.tool_args.get('command') or '')
 		return self.get_or_compute('parsed_commands', lambda: CommandAstProvider.parse(cmd))
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSleepBudgetCheck.TestSleepBudgetCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.__analyze_ctx_cached()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	def py_ast(self) -> Any:
 		from Df.Harness.Aspect.Providers.PythonAstProvider import PythonAstProvider
@@ -120,6 +125,7 @@ class StageContext:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.build_from_context()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.build_from_context()`
+	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.__analyze_ctx_cached()`
 	# @used-by :meth:`StageContext.commonmark_tokens()`
 	# @used-by :meth:`StageContext.doc4_sentence_issues()`
 	# @used-by :meth:`StageContext.py_ast()`

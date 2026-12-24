@@ -41,6 +41,7 @@ class AspectRegistry:
 	# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_02_file6_refusal_banner_aspect_is_hard_invariant_and_wired_in_blocked_report()`
 	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_01_aspect_catalog_registers_response_auditor_specs_lazily()`
 	# @used-by :meth:`test_stage4c_contract_cleanup.Stage4cContractCleanupTests.test_03_journal_required_aspect_drives_stop_gate_opt_out_without_raw_text_regex()`
+	# @used-by :meth:`test_test_sleep_budget_aspect.TestSleepBudgetAspectTests.test_01_aspect_catalog_registers_python_style_and_hard_invariant_sleep_budget_lazily()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_01_aspect_catalog_registers_wave1_specs_with_zero_check_imports()`
 	def get(self, aspect_id: str) -> AspectSpec | None:
 		return self.__specs.get(aspect_id)
@@ -98,5 +99,6 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Policy.PolicyPromptBuilder.PolicyPromptBuilder.__catalog_entries()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyReportValidator.PolicyReportValidator.validate_report()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
+	# @used-by :meth:`test_test_sleep_budget_aspect.TestSleepBudgetAspectTests.test_01_aspect_catalog_registers_python_style_and_hard_invariant_sleep_budget_lazily()`
 	def waivable_specs(self) -> tuple[AspectSpec, ...]:
 		return tuple(sorted((s for s in self.all_specs() if s.waivable and Polarity.HARD_INVARIANT != s.polarity), key=lambda s: s.id))

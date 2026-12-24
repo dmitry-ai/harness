@@ -8,12 +8,14 @@ import tokenize
 class CodeStyleAnalyzer:
 	__SCALAR_YODA_TYPES = (type(None), bool, int, float, str)
 	__YODA_OPS = (ast.Eq, ast.NotEq, ast.Is, ast.IsNot)
+	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 	# @used-by :func:`agent_tools.code_style_gate.analyze_python_style()`
-	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.check()`
+	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.__analyze_ctx_cached()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_analyzers_and_checkers()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_browser_bulk_read_external_write_and_registry_gates()`
-	def __init__(self, source: str) -> None:
+	def __init__(self, source: str, *, tree: ast.Module | None=None) -> None:
 		self.__source = source or ''
+		self.__tree = tree
 	# @used-by :meth:`CodeStyleAnalyzer.__unique_return_map()`
 	@staticmethod
 	def __collect_fn_returns(fn_node: ast.AST) -> int:
@@ -74,14 +76,21 @@ class CodeStyleAnalyzer:
 			key = qname if 1 == idx else f'{qname}#{idx}'
 			out[key] = CodeStyleAnalyzer.__collect_fn_returns(node)
 		return out
+	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 	# @used-by :func:`agent_tools.code_style_gate.analyze_python_style()`
-	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.check()`
+	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.__analyze_ctx_cached()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_analyzers_and_checkers()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_browser_bulk_read_external_write_and_registry_gates()`
+	# @used-by :meth:`test_test_sleep_budget_aspect.TestSleepBudgetAspectTests.test_02_code1_atomic_checks_share_single_analysis_and_match_baseline_ratchet()`
 	def analyze(self) -> dict:
-		try:
-			tree = ast.parse(self.__source)
-		except SyntaxError:
+		if None is not self.__tree:
+			tree: ast.AST | None = self.__tree
+		else:
+			try:
+				tree = ast.parse(self.__source)
+			except SyntaxError:
+				tree = None
+		if None is tree:
 			r = {'syntax_error': True, 'blanks': [], 'space_indents': [], 'double_quotes': [], 'yoda': [], 'returns': {}}
 		else:
 			blanks, space_indents, dbl_quotes = CodeStyleAnalyzer.__scan_tokens(self.__source)

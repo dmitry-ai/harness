@@ -123,10 +123,17 @@ class GateEnforcementPolicy:
 		return str(mod_key or '').strip() in GateEnforcementPolicy.DEFERRABLE_PRE_TOOL_MODULES
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
+	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_defer_gate()`
+	# @used-by :meth:`test_test_sleep_budget_aspect.TestSleepBudgetAspectTests.test_05_r1_single_parse_pretool_policy_and_lite_non_deferral()`
 	@staticmethod
 	def can_defer_pre_tool_violation(mod_key: str | None, reason: str | None='', *, tool_name: str | None=None) -> bool:
-		return GateEnforcementPolicy.can_defer_pre_tool_module(mod_key)
+		key, msg = (str(mod_key or '').strip(), str(reason or ''))
+		if 'code_style' == key and (msg.startswith('CODE-4 (') or '; CODE-4 (' in msg):
+			r = False
+		else:
+			r = GateEnforcementPolicy.can_defer_pre_tool_module(key)
+		return r
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__flush_pending_deferrals()`
 	@staticmethod
 	def flush_deferred_pre_tools(pending: dict[str, Any] | None) -> None:
