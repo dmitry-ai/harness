@@ -216,13 +216,14 @@ class AnswerChecksGate:
 			if isinstance(ctx.get('value'), dict):
 				ctx['value']['scatter_banner_check'] = chk
 		return [] if (chk or {}).get('valid', True) else list((chk or {}).get('issues') or [])
+	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
 	# @used-by :meth:`AnswerChecksGate.run()`
 	@staticmethod
 	def __scope_deferral_messages(ctx: dict) -> list[str]:
 		chk = ctx.get('scope_deferral_chk')
 		if None is chk:
 			from agent_tools.scope_deferral import evaluate_scope_deferral
-			chk = evaluate_scope_deferral(ctx.get('turn'), ctx.get('value'), ctx.get('lifecycle_chk'), ctx.get('response'), blocked_report=bool(ctx.get('blocked_report')))
+			chk = evaluate_scope_deferral(ctx.get('turn'), ctx.get('value'), ctx.get('lifecycle_chk'), ctx.get('response'), blocked_report=bool(ctx.get('blocked_report')), project_root=ctx.get('root'))
 			ctx['scope_deferral_chk'] = chk
 		return [] if chk.get('verified', True) else list(chk.get('violations') or ())
 	# @used-by :meth:`AnswerChecksGate.run()`

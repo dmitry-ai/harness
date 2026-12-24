@@ -28,6 +28,9 @@ class JournalReconciler:
 	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_05_journal_reconciler_records_delivery_timing_without_mutating_journal_markdown()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_07_journal_reconciler_omits_none_delivery_timing_keys_when_timestamps_absent()`
+	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_02_journal_reconciler_short_circuits_non_retryable_terminal_conflict_idempotently()`
+	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_03_r2_unclosed_parent_dedup_peer_evidence_and_altered_conflict_bytes()`
+	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_04_r3_recorded_or_post_precheck_conflict_re_enters_try_record_turn()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_04_journal_reconciler_delivery_cleans_recovery_checkpoint_and_tmp_sidecars()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_10_daemon_quota_client_http_exception_and_sidecar_cleaner_delimiter_and_reconciler_ttl()`
 	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_04_two_phase_answer_preparer_and_journal_reconciler_preserve_journal_sha_and_capture_final_planner()`
@@ -105,6 +108,17 @@ class JournalReconciler:
 	def __delivery_timing_fields(delivery: dict | None) -> dict[str, Any]:
 		d = delivery if isinstance(delivery, dict) else {}
 		return {k: d[k] for k in ('delivered_completed_at', 'delivered_duration_s') if None is not d.get(k)}
+	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
+	# @used-by :meth:`JournalReconciler.__precheck_reconcile_state()`
+	def __existing_terminal_conflict(self, value: dict, turn: dict, sha: str) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		deliv = value.get('delivery') if isinstance(value.get('delivery'), dict) else None
+		ce_raw = str((deliv or {}).get('conflict_evidence') or '').strip()
+		if (not self.adopt_conflict) and ce_raw and self.__is_unrecorded_precheck_conflict(value, deliv, turn, sha):
+			ce_path = Path(ce_raw) if Path(ce_raw).is_absolute() else (self.root / ce_raw)
+			if ce_path.is_file() and (self.__ops.get('hash') or dfh_hash)(ce_path.read_bytes()) == sha:
+				r = {'turn_key': value['key'], 'status': 'conflict', 'detail': str(deliv.get('detail') or ''), 'evidence': ce_raw, 'retryable': False}
+		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 	# 2026-12-21 "Implement two-phase TelemetryDigestWriter under telemetry directory": https://github.com/dmitry-ai/harness/issues/812
@@ -126,26 +140,44 @@ class JournalReconciler:
 			if has_lease:
 				LiteOverrideStore.mark_consumed(folder, cid, tk)
 			ActiveTurnPointer.clear_if_turn_key(folder, cid, tk)
+	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
+	# @used-by :meth:`JournalReconciler.__existing_terminal_conflict()`
+	@staticmethod
+	def __is_unrecorded_precheck_conflict(value: dict, deliv: dict | None, turn: dict, sha: str) -> bool:
+		rc = value.get('readiness_check') if isinstance(value.get('readiness_check'), dict) else {}
+		pre_fail = (not dfh_recorded(value)) and bool(value.get('admission_failure') or False is rc.get('verified'))
+		rec_sha = str(deliv.get('native_response_sha256') or '').strip() if None is not deliv else ''
+		expected = (bool, False, turn.get('final_step'), list, list(turn.get('requests') or ()), 64, sha)
+		actual = (type(deliv.get('retryable')), deliv.get('retryable'), deliv.get('final_step'), type(deliv.get('native_requests')), deliv.get('native_requests'), len(rec_sha), rec_sha) if None is not deliv else ()
+		return 'conflict' == value.get('status') and pre_fail and expected == actual
+	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
+	# @used-by :meth:`JournalReconciler.__reconcile_turn()`
+	def __precheck_reconcile_state(self, path: Path, value: dict, turn: dict, response: str, sha: str) -> dict[str, Any] | None:
+		if 'handed_off' == value.get('status'):
+			r: dict[str, Any] | None = {'turn_key': value['key'], 'status': 'handed_off', 'handed_off_to': value.get('handed_off_to'), 'delivery_verified': False, 'journal_steps': [], 'recovered_after_delivery': False}
+		elif value.get('uncovered_requests') and (not self.adopt_conflict):
+			r = self.__record_conflict(path, value, turn, response, 'Prepared answer does not cover newly received native requests')
+		elif None is not (existing := self.__existing_terminal_conflict(value, turn, sha)):
+			r = existing
+		elif not dfh_recorded(value) and (value.get('admission_failure') or False is value.get('readiness_check', {}).get('verified')) and (not self.adopt_conflict):
+			r = self.__record_conflict(path, value, turn, response, 'A prior preparation/admission gate failed; recovery cannot grant publication approval')
+		else:
+			r = None
+		return r
 	# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 	# @used-by :meth:`JournalReconciler.__finalize_delivered_sidecars()`
 	def __prune_delivered_checkpoint_recovery(self, key: str) -> None:
 		TurnSidecarCleaner.cleanup_turn_sidecars((self.__ops.get('folder') or dfh_turns_folder)(self.root), key)
+	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
 	# @used-by :meth:`JournalReconciler.run()`
 	def __reconcile_turn(self, turn: dict) -> dict[str, Any]:
 		state_fn = self.__ops.get('state') or (lambda r, n, t, **kw: dfh_load_turn_state(r, n, t, ops=self.__ops, **kw))
 		path, value = state_fn(self.root, self.native, turn, recovered=True, allow_extended=True, journal_directory=self.journal_directory)
 		response = turn['response']
 		sha = (self.__ops.get('hash') or dfh_hash)(response.encode('utf-8'))
-		if 'handed_off' == value.get('status'):
-			r = {'turn_key': value['key'], 'status': 'handed_off', 'handed_off_to': value.get('handed_off_to'), 'delivery_verified': False, 'journal_steps': [], 'recovered_after_delivery': False}
-		elif value.get('uncovered_requests') and (not self.adopt_conflict):
-			r = self.__record_conflict(path, value, turn, response, 'Prepared answer does not cover newly received native requests')
-		elif not dfh_recorded(value) and (value.get('admission_failure') or False is value.get('readiness_check', {}).get('verified')) and (not self.adopt_conflict):
-			r = self.__record_conflict(path, value, turn, response, 'A prior preparation/admission gate failed; recovery cannot grant publication approval')
-		else:
-			r = self.__try_record_turn(path, value, turn, response, sha)
-		return r
-	# @used-by :meth:`JournalReconciler.__reconcile_turn()`
+		pre = self.__precheck_reconcile_state(path, value, turn, response, sha)
+		return pre if None is not pre else self.__try_record_turn(path, value, turn, response, sha)
+	# @used-by :meth:`JournalReconciler.__precheck_reconcile_state()`
 	# @used-by :meth:`JournalReconciler.__try_record_turn()`
 	def __record_conflict(self, path: Path, value: dict, turn: dict, response: str, detail: str, *, retryable: bool=False) -> dict[str, Any]:
 		conflict_fn = self.__ops.get('conflict') or (lambda r_p, p, v, n, t, resp, d, **kw: dfh_conflict(r_p, p, v, n, t, resp, d, ops=self.__ops, **kw))
@@ -258,6 +290,8 @@ class JournalReconciler:
 	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_03_journal_reconciler_transitions_prepared_composite_to_delivered_and_detects_tamper()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_05_journal_reconciler_records_delivery_timing_without_mutating_journal_markdown()`
 	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_07_journal_reconciler_omits_none_delivery_timing_keys_when_timestamps_absent()`
+	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_02_journal_reconciler_short_circuits_non_retryable_terminal_conflict_idempotently()`
+	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_03_r2_unclosed_parent_dedup_peer_evidence_and_altered_conflict_bytes()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_10_daemon_quota_client_http_exception_and_sidecar_cleaner_delimiter_and_reconciler_ttl()`
 	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_04_two_phase_answer_preparer_and_journal_reconciler_preserve_journal_sha_and_capture_final_planner()`
 	# @used-by :meth:`test_turn_completion_auditors.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
