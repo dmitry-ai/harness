@@ -2,7 +2,7 @@
 # 2026-12-24 "Implement EvidenceIndexProvider and atomic ResponseAuditor aspect checks": https://github.com/dmitry-ai/harness/issues/875
 from __future__ import annotations
 from pathlib import Path
-from Df.Harness.Aspect.Providers.EvidenceIndexProvider import EvidenceIndexProvider
+from typing import Any
 from Df.Harness.Aspect.StageContext import StageContext
 from Df.Harness.Aspect.Violation import Violation
 from Df.Harness.Grounding.LocalSourceAuditor import LocalSourceAuditor
@@ -15,7 +15,7 @@ class LinkLocalTargetCheck:
 	RULE_REF = 'LINK-1'
 	# @used-by :meth:`LinkLocalTargetCheck.__check_touched_markdown()`
 	@staticmethod
-	def __audit_touched_text(idx: EvidenceIndexProvider, tf_path: Path, tf_text: str, grounding_cache: dict) -> list[str]:
+	def __audit_touched_text(idx: Any, tf_path: Path, tf_text: str, grounding_cache: dict) -> list[str]:
 		baseline = MarkdownBaselineResolver(tf_path, turn=idx.turn, turn_state=idx.turn_state).resolve()
 		obs_texts = idx.grounding_observed_texts()
 		if None is baseline:
@@ -27,7 +27,7 @@ class LinkLocalTargetCheck:
 		return r
 	# @used-by :meth:`LinkLocalTargetCheck.evaluate()`
 	@classmethod
-	def __check_touched_markdown(cls, idx: EvidenceIndexProvider, tf_str: str, grounding_cache: dict, out: list[str]) -> None:
+	def __check_touched_markdown(cls, idx: Any, tf_str: str, grounding_cache: dict, out: list[str]) -> None:
 		tf_norm = '/' + tf_str.replace('\\', '/').lower().lstrip('/')
 		if tf_str and tf_norm.endswith('.md') and ('/req/' not in tf_norm) and ('/res/' not in tf_norm) and (not re.search('/\\ua66e/(?:[^/]+/)?[\\u227a\\u227b]/', tf_norm)) and ('/source/' not in tf_norm) and (not tf_norm.endswith('/source.md')) and (not dfh_is_normative_harness_doc(Path(tf_norm))):
 			try:
@@ -41,9 +41,10 @@ class LinkLocalTargetCheck:
 							out.append(msg)
 			except OSError:
 				pass
+	# 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__response_auditor_specs()`
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		idx = EvidenceIndexProvider.for_context(ctx)
+		idx = ctx.evidence_index()
 		out: list[str] = []
 		if None is not idx.root:
 			grounding_cache: dict = {}

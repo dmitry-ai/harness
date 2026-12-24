@@ -106,7 +106,6 @@ def dfh_extract_block_links(block, root: Path, doc_path: Path | None) -> tuple[l
 # @used-by :func:`agent_tools.source_grounding.extract_blockquote_quotes()`
 # @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__extract_blockquote_refs()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_blockquote()`
-# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__extract_blockquote_refs()`
 def dfh_extract_blockquote_quotes(content: str, *, min_guillemet_len: int=8, allow_backtick_quotes: bool=False, min_orig_len: int=12) -> list[str]:
 	r = list(re.findall(f'\\u00ab([^\\u00bb]{{{min_guillemet_len},}})\\u00bb', content or ''))
 	if allow_backtick_quotes:
@@ -140,7 +139,6 @@ def dfh_is_client_deliverable_doc(doc_path: Path | None) -> bool:
 # @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.__check_touched_markdown()`
 # @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__check_tier2_sole_evidence()`
 # @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.run()`
-# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_touched_markdown()`
 def dfh_is_normative_harness_doc(path: Path) -> bool:
 	norm = '/' + path.as_posix().lower().lstrip('/')
 	return '/.agents/rules/' not in norm and any((seg in norm for seg in ('/rules/', '/skills/', '/references/', '/platforms/')))
@@ -176,7 +174,6 @@ def dfh_load_fact_ledger(root: Path) -> list[dict]:
 # @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.extract_markdown_refs()`
 # @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.run()`
 # @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__extract_body_prose()`
-# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.extract_markdown_refs()`
 def dfh_markdown_parser():
 	from Df.Harness.lib.markdown import dfh_markdown_it_parser
 	return dfh_markdown_it_parser(preserve_links=True)
@@ -185,7 +182,6 @@ def dfh_markdown_parser():
 # @used-by :meth:`Df.Harness.Aspect.Checks.Verify1QuoteMatchCheck.Verify1QuoteMatchCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Grounding.ActiveCorpusBuilder.ActiveCorpusBuilder.resolve_text_helpers()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_technical_spans()`
-# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_external_refs()`
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__build_hydrated_info()`
 def dfh_norm_quote_text(value: str) -> str:
 	cleaned = re.sub('[`*_~]+', '', value or '')
@@ -198,7 +194,6 @@ def dfh_norm_quote_text(value: str) -> str:
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_backtick_and_guillemet_quotes()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_blockquote()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_guillemet_quote()`
-# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_external_refs()`
 def dfh_quote_segments_present(q_raw: str, obs_norm: str, min_seg_len: int=12) -> bool:
 	raw_parts = [dfh_norm_quote_text(s) for s in re.split('\\[\\.\\.\\.\\]|\\(\\.\\.\\.\\)|\\[\\u2026\\]|\\(\\u2026\\)|\\.{3,}|\\u2026', q_raw)]
 	segs = [s for s in raw_parts if min_seg_len <= len(s)]

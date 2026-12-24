@@ -35,6 +35,7 @@ def _seed_grounding_project(base: Path) -> tuple[Path, str]:
 	return (proj, response)
 # @used-by :mod:`unittest`
 class ResponseAuditorAspectChecksTests(unittest.TestCase):
+	# 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
 	# @used-by :mod:`unittest`
 	def test_01_aspect_catalog_registers_response_auditor_specs_lazily(self) -> None:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
@@ -43,17 +44,21 @@ class ResponseAuditorAspectChecksTests(unittest.TestCase):
 		expected = frozenset({'kb1.url_membership', 'link.local_target', 'link5.non_www_policy', 'verify1.evidence_presence', 'verify1.link_title', 'verify1.quote_match'})
 		self.assertEqual(expected, AspectCatalog.RESPONSE_AUDITOR_ASPECT_IDS)
 		mods = ('Df.Harness.Aspect.Providers.EvidenceIndexProvider', 'Df.Harness.Aspect.Checks.Kb1UrlMembershipCheck', 'Df.Harness.Aspect.Checks.LinkLocalTargetCheck', 'Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck', 'Df.Harness.Aspect.Checks.Verify1EvidencePresenceCheck', 'Df.Harness.Aspect.Checks.Verify1LinkTitleCheck', 'Df.Harness.Aspect.Checks.Verify1QuoteMatchCheck')
-		for m in mods:
-			sys.modules.pop(m, None)
-		reg = AspectCatalog.build_registry()
-		for aid in expected:
-			spec = reg.get(aid)
-			self.assertIsNotNone(spec, aid)
-			self.assertTrue(spec.waivable)
-			self.assertEqual(Polarity.DEFAULT_ENFORCED, spec.polarity)
-			self.assertIn(Stage.ANSWER_PREPARE, spec.stages)
-		for m in mods:
-			self.assertNotIn(m, sys.modules)
+		saved = {m: sys.modules.pop(m, None) for m in mods}
+		try:
+			reg = AspectCatalog.build_registry()
+			for aid in expected:
+				spec = reg.get(aid)
+				self.assertIsNotNone(spec, aid)
+				self.assertTrue(spec.waivable)
+				self.assertEqual(Polarity.DEFAULT_ENFORCED, spec.polarity)
+				self.assertIn(Stage.ANSWER_PREPARE, spec.stages)
+			for m in mods:
+				self.assertNotIn(m, sys.modules)
+		finally:
+			for m, mod in saved.items():
+				if None is not mod:
+					sys.modules[m] = mod
 	# @used-by :mod:`unittest`
 	def test_02_evidence_index_provider_ingests_once_across_all_six_atomic_checks(self) -> None:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog

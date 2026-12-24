@@ -52,7 +52,6 @@ class MarkdownRatchet:
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_check_doc_grounding_and_links()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.__audit_touched_text()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__audit_touched_text()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_markdown_ratchet_prioritizes_new_slop_and_preserves_grounding_multiplicity()`
 	@classmethod
 	def new_grounding_issues(cls, before_issues: list[str], after_issues: list[str]) -> list[str]:

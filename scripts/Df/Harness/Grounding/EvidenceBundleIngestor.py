@@ -13,7 +13,6 @@ import re
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class EvidenceBundleIngestor:
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.hydrate_external()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
 	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_04_bundle_loader_and_ingestor_isolate_error_probes_and_aliases()`
 	def __init__(self, auditor) -> None:
@@ -237,10 +236,6 @@ class EvidenceBundleIngestor:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1EvidencePresenceCheck.Verify1EvidencePresenceCheck.__check_link()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__record_kb_url()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_kb_membership()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_link_observations()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_link_titles()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__record_kb_url()`
 	# @used-by :meth:`EvidenceBundleIngestor.__record_valid_bundle()`
 	@staticmethod
 	def discourse_topic_key(url: str) -> tuple[str, str] | None:
@@ -248,7 +243,6 @@ class EvidenceBundleIngestor:
 		return (m.group(1).lower(), m.group(2)) if m else None
 	# 2026-11-28 "Enforce non-www user URL policy with KB alias grounding": https://github.com/dmitry-ai/harness/issues/416
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.hydrate_external()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
 	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_04_bundle_loader_and_ingestor_isolate_error_probes_and_aliases()`
 	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_02_evidence_index_provider_ingests_once_across_all_six_atomic_checks()`
@@ -269,14 +263,6 @@ class EvidenceBundleIngestor:
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__needs_evidence_scan()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__record_client_text_urls()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__record_kb_url()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_external_refs()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_kb_membership()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_link_observations()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_link_titles()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__expand_upwork_job_urls()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__needs_evidence_scan()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__record_client_text_urls()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__record_kb_url()`
 	# @used-by :meth:`EvidenceBundleIngestor.__record_direct_payload()`
 	# @used-by :meth:`EvidenceBundleIngestor.__record_invalid_bundle()`
 	# @used-by :meth:`EvidenceBundleIngestor.__record_topic_entry()`

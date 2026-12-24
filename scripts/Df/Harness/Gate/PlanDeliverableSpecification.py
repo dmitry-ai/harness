@@ -244,6 +244,7 @@ class PlanDeliverableSpecification:
 		return StageAdapter.resolve_policy(turns_dir=tdir, conversation_id=cid, turn_key=tk, policy_doc=pol_doc)
 	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
+	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
 	# @used-by :meth:`PlanDeliverableSpecification.composite_targets()`
 	# @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_01_composite_segments_split_chat_reply_and_plan_artifact_preserving_line_numbers()`
 	@classmethod

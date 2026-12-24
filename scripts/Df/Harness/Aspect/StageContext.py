@@ -55,6 +55,17 @@ class StageContext:
 	def doc4_sentence_issues(self) -> tuple[str, ...]:
 		from Df.Harness.lib import hook_runtime_ops
 		return self.get_or_compute('doc4_sentence_issues', lambda: tuple(hook_runtime_ops.dfh_scan_doc4_sentence_issues(self.raw_text(), mode='hook')))
+	# 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Kb1UrlMembershipCheck.Kb1UrlMembershipCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck.Link5NonWwwPolicyCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1EvidencePresenceCheck.Verify1EvidencePresenceCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1QuoteMatchCheck.Verify1QuoteMatchCheck.evaluate()`
+	# @used-by :meth:`test_response_auditor_gate_engine.ResponseAuditorGateEngineTests.test_01_stage_context_evidence_index_is_lazy_and_memoized()`
+	def evidence_index(self) -> Any:
+		from Df.Harness.Aspect.Providers.EvidenceIndexProvider import EvidenceIndexProvider
+		return EvidenceIndexProvider.for_context(self)
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	def for_baseline(self) -> StageContext:

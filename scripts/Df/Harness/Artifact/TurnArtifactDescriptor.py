@@ -24,6 +24,7 @@ class TurnArtifactDescriptor:
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_08_unmatched_multi_backtick_run_follows_commonmark_6_1()`
 	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_06_reprepare_updates_embedded_artifact_and_matches_headerless_composite()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_10_assemble_filters_private_dedups_active_inline_and_is_idempotent()`
+	# @used-by :meth:`test_response_auditor_gate_engine.ResponseAuditorGateEngineTests.test_04_composite_deliverable_honors_independent_chat_reply_and_plan_artifact_waivers()`
 	def __init__(self, artifact_id: str, content: str, *, title: str='', source_uri: str='', source_path: str='', platform: str='antigravity', sha256: str='', start_step: int | None=None, end_step: int | None=None, user_facing: bool=True, request_feedback: bool=False, already_inline: bool=False, backfilled: bool=False, summary: str='') -> None:
 		self.artifact_id = artifact_id
 		self.content = content
@@ -80,6 +81,7 @@ class TurnArtifactDescriptor:
 	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_03_unprepared_journal_reconciler_packages_turn_artifacts_policy_and_cli_registry()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
 	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_10_assemble_filters_private_dedups_active_inline_and_is_idempotent()`
+	# @used-by :meth:`test_response_auditor_gate_engine.ResponseAuditorGateEngineTests.test_04_composite_deliverable_honors_independent_chat_reply_and_plan_artifact_waivers()`
 	def to_dict(self) -> dict[str, Any]:
 		return {
 			'already_inline': self.already_inline,

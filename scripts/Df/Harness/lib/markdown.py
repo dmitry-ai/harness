@@ -89,7 +89,6 @@ def dfh_inline_links(tokens, *, include_images: bool=True):
 # @used-by :func:`dfh_inline_links()`
 # @used-by :func:`dfh_numeric_text()`
 # @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__extract_inline_block_refs()`
-# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__extract_inline_block_refs()`
 def dfh_iter_inline_segments(tokens, *, include_images: bool=True):
 	label_types = ('text', 'code_inline', 'image') if include_images else ('text', 'code_inline')
 	pos = 0

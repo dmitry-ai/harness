@@ -1,7 +1,6 @@
 # 2026-12-24 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-24 "Implement EvidenceIndexProvider and atomic ResponseAuditor aspect checks": https://github.com/dmitry-ai/harness/issues/875
 from __future__ import annotations
-from Df.Harness.Aspect.Providers.EvidenceIndexProvider import EvidenceIndexProvider
 from Df.Harness.Aspect.StageContext import StageContext
 from Df.Harness.Aspect.Violation import Violation
 from Df.Harness.Grounding.EvidenceBundleIngestor import EvidenceBundleIngestor
@@ -9,9 +8,10 @@ from Df.Harness.lib.grounding import dfh_norm_quote_text, dfh_quote_segments_pre
 class Verify1QuoteMatchCheck:
 	ASPECT_ID = 'verify1.quote_match'
 	RULE_REF = 'VERIFY-1'
+	# 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__response_auditor_specs()`
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		idx = EvidenceIndexProvider.for_context(ctx)
+		idx = ctx.evidence_index()
 		out: list[Violation] = []
 		for href, q_raw in idx.attributed_quotes:
 			nu = EvidenceBundleIngestor.norm_url(href)

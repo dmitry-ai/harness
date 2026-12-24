@@ -14,6 +14,8 @@ from agent_tools.upwork_data import extract_upwork_job_url_id
 import json
 import re
 class EvidenceIndexProvider:
+	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__eval_segment()`
+	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__init__()`
 	# @used-by :meth:`EvidenceIndexProvider.build_from_context()`
 	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_05_project_root_key_none_root_guard_and_lazy_prepopulated_index_hydration()`
 	def __init__(self, root: Path | None, response: str, *, requests: list | tuple=(), touched_files=None, turn=None, turn_state=None) -> None:
@@ -152,6 +154,7 @@ class EvidenceIndexProvider:
 			self.hydrate_external()
 			self.__client_hosts = UserUrlPolicy.collect_client_site_hosts(self.__pp.kb_dir / 'Analysis.json', self.__pp.project_json) if None is not self.__pp else frozenset()
 		return self.__client_hosts
+	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.extract_markdown_refs()`
 	# @used-by :meth:`EvidenceIndexProvider.hydrate_external()`
 	def extract_markdown_refs(self) -> None:
 		if not self.__refs_done:
@@ -169,12 +172,7 @@ class EvidenceIndexProvider:
 					self.__extract_blockquote_refs(block, last_para_ext_href)
 				elif block.children:
 					last_para_ext_href = self.__extract_inline_block_refs(block)
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Kb1UrlMembershipCheck.Kb1UrlMembershipCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck.Link5NonWwwPolicyCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1EvidencePresenceCheck.Verify1EvidencePresenceCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1QuoteMatchCheck.Verify1QuoteMatchCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.StageContext.StageContext.evidence_index()`
 	@classmethod
 	def for_context(cls, ctx: StageContext) -> EvidenceIndexProvider:
 		pre = ctx.extra.get('evidence_index')
@@ -204,7 +202,7 @@ class EvidenceIndexProvider:
 				EvidenceBundleIngestor(self).ingest()
 			self.__expand_client_url_aliases()
 			self.local_repo_urls = hydrate_local_repo_urls(self)
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.is_descriptive_title_label()`
 	# @used-by :meth:`EvidenceIndexProvider.__needs_evidence_scan()`
 	@staticmethod
 	def is_descriptive_title_label(label: str, href: str) -> bool:
@@ -240,7 +238,7 @@ class EvidenceIndexProvider:
 						self.__record_kb_url(u, failed, kb_urls, kb_topics)
 				self.__kb_index = (kb_urls, kb_topics)
 		return self.__kb_index
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.titles_compatible()`
 	@staticmethod
 	def titles_compatible(claimed: str, observed: str) -> bool:
 		c_tokens = [w for w in re.findall('[a-z\\u0430-\\u044f\\u04510-9]+', claimed.lower()) if 3 <= len(w)]

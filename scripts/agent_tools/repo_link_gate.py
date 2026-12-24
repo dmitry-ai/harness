@@ -15,7 +15,6 @@ def chat_repo_link_issues(content: str, *, root: Path | None=None) -> list[str]:
 def file_repo_link_issues(doc_path: Path, content: str, *, repo_root: Path | None=None) -> list[str]:
 	return RepoLinkGate.check_file(doc_path, content, repo_root=repo_root)
 # @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.hydrate_external()`
-# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
 # @used-by :mod:`agent_tools.repo_link_gate`
 def hydrate_local_repo_urls(auditor) -> set[str]:
 	return RepoLinkResolver.hydrate_local_urls(auditor)

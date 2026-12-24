@@ -75,8 +75,6 @@ def extract_pdf_markdown(raw_bytes: bytes, pdf_path=None) -> str:
 	return PdfMarkdownExtractor(raw_bytes, pdf_path=pdf_path, poppler_finder=_find_poppler_tool).extract()
 # @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__expand_upwork_job_urls()`
 # @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__record_client_text_urls()`
-# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__expand_upwork_job_urls()`
-# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__record_client_text_urls()`
 # @used-by :meth:`Df.Harness.Text.IntakeSourceEvaluator.IntakeSourceEvaluator.__load_verified_project_state()`
 # @used-by :mod:`agent_tools.upwork_data`
 def extract_upwork_job_url_id(url: str, *, allow_query_or_fragment: bool=False) -> str | None:

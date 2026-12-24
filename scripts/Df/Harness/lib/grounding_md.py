@@ -167,7 +167,6 @@ def _strip_aux_subsections(masked: list[tuple[int, str, bool]]) -> tuple[list[tu
 	return (kept, [(k, '\n'.join(v)) for k, v in aux])
 # @used-by :func:`agent_tools.statements.external_anchor_issues()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Verify1EvidencePresenceCheck.Verify1EvidencePresenceCheck.__check_link()`
-# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_link_observations()`
 # @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 def dfh_external_anchor_issues(label: str, href: str, norm_url: str, observed_anchors: dict[str, set[str]], response: str) -> list[str]:
 	errs: list[str] = []
