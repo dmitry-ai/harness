@@ -140,6 +140,7 @@ def dfh_exec_rules_audit(args: Any) -> dict:
 	return rep
 # 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
+# @used-by :meth:`test_run_tests_suite_timeout_forwarding.RunTestsSuiteTimeoutForwardingTests.test_01_run_tests_cli_and_suite_runner_forward_suite_timeout()`
 # @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_03a_cli_run_tests_worktree_guard_and_verifier_env()`
 def dfh_exec_run_tests(args: Any) -> dict:
 	from Df.Harness.Gate.FailfastGate import FailfastGate
@@ -150,7 +151,8 @@ def dfh_exec_run_tests(args: Any) -> dict:
 		r: dict = {'cancelled_modules': 0, 'elapsed': 0.0, 'error': msg, 'exit_code': 2, 'failed_modules': 0, 'failfast': not args.no_failfast, 'module_durations': {}, 'module_timeout': float(args.module_timeout), 'ok': False, 'passed_modules': 0, 'results': [], 'runner': str(args.runner or 'auto'), 'scheduled_order': [], 'skipped_tests': 0, 'tests_dir': eff_target.as_posix(), 'timed_out_modules': 0, 'total_modules': 0, 'total_tests': 0, 'valid': False, 'workers': int(args.workers or 1)}
 	else:
 		from agent_tools.suite_runner import run_test_suite
-		r = run_test_suite(args.target, workers=args.workers, module_timeout=args.module_timeout, failfast=not args.no_failfast, pattern=args.pattern, modules=args.module, runner=args.runner)
+		# 2026-12-24 "Forward --suite-timeout through run-tests CLI and SuiteRunner": https://github.com/dmitry-ai/harness/issues/907
+		r = run_test_suite(args.target, workers=args.workers, module_timeout=args.module_timeout, failfast=not args.no_failfast, pattern=args.pattern, modules=args.module, runner=args.runner, suite_timeout=getattr(args, 'suite_timeout', None))
 	return r
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`

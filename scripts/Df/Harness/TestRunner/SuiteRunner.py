@@ -31,11 +31,12 @@ class SuiteRunner:
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_failfast_timeout_and_format_text()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
+	# @used-by :meth:`test_run_tests_suite_timeout_forwarding.RunTestsSuiteTimeoutForwardingTests.test_01_run_tests_cli_and_suite_runner_forward_suite_timeout()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
 	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_05_parallel_and_suite_runners_guard_save_timings_map_for_partial_node_targets()`
 	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_02_pytest_runner_parses_durations_failed_module_and_persists_timings_file()`
-	def __init__(self, tests_dir: Path | str | None=None, *, workers: int | None=None, module_timeout: float=300.0, failfast: bool=True, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, runner: str='auto', slot_budget_fn=None, timings_file: Path | None=None, low_priority: bool=True) -> None:
+	def __init__(self, tests_dir: Path | str | None=None, *, workers: int | None=None, module_timeout: float=300.0, failfast: bool=True, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, runner: str='auto', slot_budget_fn=None, timings_file: Path | None=None, low_priority: bool=True, suite_timeout: float | None=None) -> None:
 		self.__tests_dir = tests_dir
 		self.__workers = workers
 		self.__module_timeout = module_timeout
@@ -46,10 +47,13 @@ class SuiteRunner:
 		self.__slot_budget_fn = slot_budget_fn
 		self.__timings_file = timings_file
 		self.__low_priority = bool(low_priority)
+		# 2026-12-24 "Forward --suite-timeout through run-tests CLI and SuiteRunner": https://github.com/dmitry-ai/harness/issues/907
+		self.__suite_timeout = suite_timeout
 	# @used-by :func:`agent_tools.suite_runner.run_test_suite()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_failfast_timeout_and_format_text()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
+	# @used-by :meth:`test_run_tests_suite_timeout_forwarding.RunTestsSuiteTimeoutForwardingTests.test_01_run_tests_cli_and_suite_runner_forward_suite_timeout()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
 	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_05_parallel_and_suite_runners_guard_save_timings_map_for_partial_node_targets()`
@@ -66,7 +70,8 @@ class SuiteRunner:
 			eff_workers = min(max(1, int(lease['granted'])), len(ordered))
 			if 'pytest' == PytestWorkstealRunner.resolve_runner_mode(self.__runner):
 				# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
-				r = PytestWorkstealRunner.run_for_suite(base, ordered, workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout, low_priority=self.__low_priority)
+				# 2026-12-24 "Forward --suite-timeout through run-tests CLI and SuiteRunner": https://github.com/dmitry-ai/harness/issues/907
+				r = PytestWorkstealRunner.run_for_suite(base, ordered, workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout, low_priority=self.__low_priority, suite_timeout=self.__suite_timeout)
 			else:
 				results = SuiteRunner.__run_unittest_suite(base, ordered, eff_workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout)
 				r = SuiteRunner.__summarize_suite(base, ordered, results, eff_workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout, elapsed=round(time.monotonic() - started, 3))
