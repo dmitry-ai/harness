@@ -132,7 +132,6 @@ class CdpBypassAudit:
 	# @used-by :func:`agent_tools.shell_audit.has_cdp_protocol_target()`
 	# @used-by :meth:`CdpBypassAudit.__matches_bypass()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.CdpLoopbackScriptCheck.CdpLoopbackScriptCheck.__check_subagent()`
-	# @used-by :meth:`Df.Harness.Gate.BrowserMcpGate.BrowserMcpGate.__prompt_uses_loopback_cdp()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 	@staticmethod
 	def has_cdp_protocol_target(text: str) -> bool:

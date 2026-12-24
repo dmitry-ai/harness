@@ -7,49 +7,58 @@ class CdpBypassGate:
 	NAME = 'CDP-BYPASS-GATE'
 	PRIORITY = 80
 	TOOLS = frozenset({'run_command', 'read_file', 'write_file', 'edit_file'})
-	__CDP_CONTENT_HINTS = ('127.0.0.1', 'localhost', '[::1]', '/json/', '/devtools/', 'devtools' + 'activeport', 'chrome-remote-interface', 'chrome-devtools-mcp')
-	__PROFILE_STORAGE_SUFFIXES = ('/local state', '/cookies', '/login data', '/web data')
-	__SENSITIVE_READ_SUFFIXES = ('/devtools' + 'activeport', *__PROFILE_STORAGE_SUFFIXES)
-	# @used-by :meth:`CdpBypassGate.check()`
+	__CMD_HINTS = ('127.0.0.1', 'localhost', '[::1]', '/json', '/devtools/', 'devtools' + 'activeport', 'chrome-remote-interface', 'chrome-devtools-mcp', 'local state', 'cookies', 'login data', 'web data', '.lnk', 'createshortcut', 'setarguments(')
+	__PATH_HINTS = ('devtools' + 'activeport', 'local state', 'cookies', 'login data', 'web data', 'profile')
+	__PATH_KEYS = ('AbsolutePath', 'Path', 'TargetFile', 'path')
+	__WRITE_HINTS = ('127.0.0.1', 'localhost', '[::1]', '/json/', '/devtools/', 'devtools' + 'activeport', 'chrome-remote-interface', 'chrome-devtools-mcp')
+	# 2026-12-23 "Route CdpBypassGate and BrowserMcpGate through AspectCatalog GateEngine": https://github.com/dmitry-ai/harness/issues/871
+	# @used-by :meth:`CdpBypassGate.__may_trigger()`
+	@classmethod
+	def __extract_path_blob(cls, args: dict, payload: dict | None) -> str:
+		raw = next((str(args[k]) for k in cls.__PATH_KEYS if args.get(k)), '')
+		cwd = str(payload.get('cwd') or '') if isinstance(payload, dict) else ''
+		return f'{cwd}/{raw}'.lower() if cwd else raw.lower()
+	# 2026-12-23 "Route CdpBypassGate and BrowserMcpGate through AspectCatalog GateEngine": https://github.com/dmitry-ai/harness/issues/871
+	# @used-by :meth:`CdpBypassGate.__may_trigger()`
 	@staticmethod
-	def __check_read_perimeter(raw_p: str) -> str | None:
-		r = None
-		norm_p = raw_p.replace('\\', '/').casefold() if raw_p else ''
-		if norm_p and norm_p.endswith(CdpBypassGate.__SENSITIVE_READ_SUFFIXES) and (not CdpBypassGate.is_inside_harness_code(raw_p)):
-			from agent_tools.shell_audit import protected_browser_perimeter
-			perim = protected_browser_perimeter()
-			ap_suffix = '/devtools' + 'activeport'
-			if norm_p.endswith(ap_suffix) or norm_p in perim['active_port_files']:
-				r = 'EXEC-1 / EXEC-3 / M-4: Direct read_file of DevTools' + 'ActivePort is prohibited; use harness.py or df_text.py GuardedCDP.'
-			elif any((pdir and (norm_p == pdir or norm_p.startswith(pdir + '/')) and norm_p.endswith(CdpBypassGate.__PROFILE_STORAGE_SUFFIXES) for pdir in perim['profile_dirs'])):
-				r = 'EXEC-3 / EXEC-6 / M-4: Direct read_file of protected Chrome profile storage/state is prohibited.'
+	def __has_hint(text: str, hints: tuple[str, ...]) -> bool:
+		return bool(text) and any((h in text for h in hints))
+	# 2026-12-23 "Route CdpBypassGate and BrowserMcpGate through AspectCatalog GateEngine": https://github.com/dmitry-ai/harness/issues/871
+	# @used-by :meth:`CdpBypassGate.check()`
+	@classmethod
+	def __may_trigger(cls, name: str, args: dict, payload: dict | None) -> bool:
+		r = False
+		if 'run_command' == name:
+			r = cls.__has_hint(str(args.get('CommandLine') or args.get('command') or '').lower(), cls.__CMD_HINTS)
+		elif name in ('edit_file', 'read_file', 'write_file'):
+			r = cls.__has_hint(cls.__extract_path_blob(args, payload), cls.__PATH_HINTS)
+			if (not r) and name in ('edit_file', 'write_file'):
+				raw_c = args.get('Content') if 'write_file' == name else args.get('Replacement')
+				r = cls.__has_hint(str(raw_c or '').lower(), cls.__WRITE_HINTS)
 		return r
-	# 2026-12-14 "Add BrowserShortcutAudit Specification to CdpBypassGate to block unsafe Windows shortcut mutations": https://github.com/dmitry-ai/harness/issues/737
-	# @used-by :meth:`CdpBypassGate.check()`
-	@staticmethod
-	def __check_run_command(cmd: str) -> str | None:
-		from Df.Harness.Git.ShellInspector import ShellInspector
-		from agent_tools.shell_audit import prohibited_cdp_bypass_commands
-		bad_cdp = prohibited_cdp_bypass_commands(cmd)
-		if bad_cdp:
-			r: str | None = 'EXEC-1 / EXEC-3 / M-4: Direct loopback CDP / browser profile access bypassing harness.py or df_text.py GuardedCDP is prohibited: ' + '; '.join(bad_cdp)
-		else:
-			bad_lnk = ShellInspector().prohibited_shortcut_mutation_commands(cmd)
-			r = 'EXEC-3 / MAX_PATH: Unsafe Windows Chrome .lnk shortcut mutation blocked: ' + '; '.join(bad_lnk) if bad_lnk else None
-		return r
-	# @used-by :meth:`CdpBypassGate.check()`
-	@staticmethod
-	def __check_write_content(raw_p: str, content: object) -> str | None:
-		r = None
-		if raw_p and isinstance(content, str) and content:
-			low = content.lower()
-			if any((h in low for h in CdpBypassGate.__CDP_CONTENT_HINTS)):
-				from agent_tools.shell_audit import has_cdp_protocol_target, is_code_file
-				if is_code_file(raw_p) and has_cdp_protocol_target(content) and (not CdpBypassGate.is_inside_sanctioned_code(raw_p)):
-					r = 'EXEC-1 / EXEC-3 / M-4: Writing external scripts that directly access loopback CDP endpoints outside sanctioned Harness code is prohibited; use harness.py or df_text.py.'
+	# 2026-12-23 "Route CdpBypassGate and BrowserMcpGate through AspectCatalog GateEngine": https://github.com/dmitry-ai/harness/issues/871
+	# @used-by :func:`agent_tools.gates.cdp_bypass.check()`
+	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_01_blocks_load_extension_and_disable_switch_in_shortcut_save()`
+	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_02_blocks_user_agent_flag_and_max_path_target_overflow()`
+	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_03_allows_readonly_shortcut_inspection_and_short_clean_repair()`
+	# @used-by :meth:`test_cdp_browser_gate_switch.CdpBrowserGateSwitchTests.test_01_cdp_bypass_gate_honors_secondary_profile_and_lnk_grants_while_blocking_hard_invariants()`
+	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		r: str | None = None
+		safe_args = args if isinstance(args, dict) else {}
+		if name in CdpBypassGate.TOOLS and CdpBypassGate.__may_trigger(name, safe_args, payload):
+			from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+			from Df.Harness.Aspect.GateEngine import GateEngine
+			from Df.Harness.Aspect.Stage import Stage
+			from Df.Harness.Aspect.StageAdapter import StageAdapter
+			eff_payload = {**(payload if isinstance(payload, dict) else {}), 'toolCall': {'args': safe_args, 'name': name}}
+			tgt, ctx = StageAdapter.for_pre_tool(eff_payload)
+			pol = StageAdapter.resolve_policy_for_pre_tool(payload, target_path=tgt.path)
+			viols = GateEngine(AspectCatalog.sub_registry(AspectCatalog.CDP_ASPECT_IDS)).evaluate(Stage.PRE_TOOL, tgt, ctx, pol)['violations']
+			r = viols[0].message if viols else None
 		return r
 	# @used-by :func:`agent_tools.gates.cdp_bypass._is_inside_harness_code()`
-	# @used-by :meth:`CdpBypassGate.__check_read_perimeter()`
 	# @used-by :meth:`CdpBypassGate.is_inside_sanctioned_code()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.BrowserProfileAccessCheck.BrowserProfileAccessCheck.__is_secondary_profile_file()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.CdpActivePortCheck.CdpActivePortCheck.__is_active_port_path()`
@@ -74,7 +83,6 @@ class CdpBypassGate:
 				r = False
 		return r
 	# @used-by :func:`agent_tools.gates.cdp_bypass._is_inside_sanctioned_code()`
-	# @used-by :meth:`CdpBypassGate.__check_write_content()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.CdpLoopbackScriptCheck.CdpLoopbackScriptCheck.__check_write()`
 	@staticmethod
 	def is_inside_sanctioned_code(raw_path: str) -> bool:
@@ -86,21 +94,4 @@ class CdpBypassGate:
 				r = any((resolved.is_relative_to(root) for root in sanctioned_addon_code_roots()))
 			except OSError:
 				r = False
-		return r
-	# @used-by :func:`agent_tools.gates.cdp_bypass.check()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_01_blocks_load_extension_and_disable_switch_in_shortcut_save()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_02_blocks_user_agent_flag_and_max_path_target_overflow()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_03_allows_readonly_shortcut_inspection_and_short_clean_repair()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		r = None
-		if 'run_command' == name:
-			r = CdpBypassGate.__check_run_command(args.get('CommandLine') or '')
-		elif 'read_file' == name:
-			r = CdpBypassGate.__check_read_perimeter((args.get('Path') or '').strip())
-		elif name in ('write_file', 'edit_file'):
-			raw_p = (args.get('Path') or '').strip()
-			content = args.get('Content') if 'write_file' == name else args.get('Replacement')
-			r = CdpBypassGate.__check_write_content(raw_p, content)
 		return r

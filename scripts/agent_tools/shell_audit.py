@@ -56,12 +56,10 @@ def extract_issue_urls(text: str) -> list[str]:
 	return dfa_unique_fast(_GITHUB_ISSUE_URL_RE.findall(text or ''))
 # 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :meth:`Df.Harness.Aspect.Checks.CdpLoopbackScriptCheck.CdpLoopbackScriptCheck.__check_write()`
-# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.__check_write_content()`
 # @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 def has_cdp_protocol_target(text: str) -> bool:
 	return CdpBypassAudit.has_cdp_protocol_target(text)
 # @used-by :meth:`Df.Harness.Aspect.Checks.CdpLoopbackScriptCheck.CdpLoopbackScriptCheck.__check_write()`
-# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.__check_write_content()`
 # @used-by :meth:`Df.Harness.Tdd.Exemption.Exemption.verify_staged_issue_urls()`
 # @used-by :meth:`test_df_dotpy_bootstrap.DfDotPyBootstrapTests.test_gates_and_classifiers_recognize_dotpy_files()`
 def is_code_file(rel_path: str | Path) -> bool:
@@ -112,7 +110,6 @@ def normalize_host_path(value: str | Path) -> Path:
 def parse_issue_url(url: str) -> tuple[str, int] | None:
 	return dfh_parse_issue_url(url)
 # @used-by :meth:`Df.Harness.Aspect.Checks.CdpLoopbackScriptCheck.CdpLoopbackScriptCheck.__check_cmd()`
-# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.__check_run_command()`
 # @used-by :meth:`test_text_browser.TextBrowserTests.test_m4_cdp_bypass_gate_and_m5_browser_mcp_gate()`
 def prohibited_cdp_bypass_commands(text: str, *, config=None) -> list[str]:
 	return _INSPECTOR.prohibited_cdp_bypass_commands(text, config=config)
@@ -123,7 +120,6 @@ def prohibited_git_write_commands(text: str) -> list[str]:
 # @used-by :meth:`Df.Harness.Aspect.Checks.BrowserProfileAccessCheck.BrowserProfileAccessCheck.__is_secondary_profile_file()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.CdpActivePortCheck.CdpActivePortCheck.__in_perimeter_active_ports()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.CdpCookieStorageCheck.CdpCookieStorageCheck.__is_protected_storage()`
-# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.__check_read_perimeter()`
 # @used-by :meth:`test_runtime_cache_and_evidence_fastpath_m9.RuntimeCacheAndEvidenceFastpathM9Tests.test_runtime_settings_cache_invalidates_on_file_or_env_change_and_isolates_mutations()`
 def protected_browser_perimeter(config=None) -> dict:
 	return dfh_protected_browser_perimeter(config)

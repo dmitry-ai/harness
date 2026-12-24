@@ -57,6 +57,7 @@ class TurnPolicyRepository:
 		st = TurnPolicyRepository.__load_state_readonly(st_path)
 		raw = st.get('aspect_policy')
 		return TurnAspectPolicy.from_dict(raw if isinstance(raw, dict) else None)
+	# @used-by :func:`test_cdp_browser_gate_switch._seed_policy_turn()`
 	# @used-by :func:`test_composite_answer_consumer_parity._setup_policy_turn()`
 	# @used-by :func:`test_markdown_slop_gate_engine._seed_turn_policy()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`

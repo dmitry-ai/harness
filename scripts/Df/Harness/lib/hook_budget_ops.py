@@ -312,6 +312,7 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 # @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_04_observers_and_adapters_preserve_hook_startup_budgets()`
 # @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_01_policy_verifier_manifests_role_and_pretool_filters_are_retired()`
 # @used-by :meth:`test_cdp_browser_aspect_checks.CdpBrowserAspectChecksTests.test_04_browser_mcp_hard_invariants_lazy_selector_and_hot_hook_budgets()`
+# @used-by :meth:`test_cdp_browser_gate_switch.CdpBrowserGateSwitchTests.test_03_cdp_and_browser_gates_preserve_hot_hook_budgets()`
 # @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_04_hot_hook_transitive_budgets_clean_for_stage3b2()`
 # @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_04_hot_hook_transitive_budgets_clean_for_stage3b_expand()`
 # @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_05_daemon_policy_adapters_preserve_hot_hook_startup_budgets()`

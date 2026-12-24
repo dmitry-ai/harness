@@ -541,6 +541,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`
 	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__rollback()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__resolve_path()`
+	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_file_uri()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_relative_cross_repo()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.enclosing_github_repo()`
@@ -680,6 +681,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_canary_structural_budget_regressions`
 	# @used-by :mod:`test_canary_structural_budget`
 	# @used-by :mod:`test_cdp_browser_aspect_checks`
+	# @used-by :mod:`test_cdp_browser_gate_switch`
 	# @used-by :mod:`test_chat_reply_link_issues_m5`
 	# @used-by :mod:`test_chrome_extension_installer`
 	# @used-by :mod:`test_chrome_ua_extension`
