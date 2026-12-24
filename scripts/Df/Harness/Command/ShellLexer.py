@@ -310,6 +310,8 @@ class ShellLexer:
 	# @used-by :meth:`ShellLexer.split_token_segments()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_powershell_parser_differential_quoting_and_operators()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_shell_lexer_value_objects_and_wrappers()`
+	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_01_worktree_scope_prefilter_lru_cache_scoped_split_and_landed_state()`
+	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_04_scaling_6000_steps_30_worktrees_meets_o1_structural_and_ratio_budgets()`
 	def tokenize(self) -> list[ShellToken]:
 		text, n = (self.__text, len(self.__text))
 		i, out, heredocs = (0, [], [])

@@ -239,7 +239,9 @@ def _load_base_disk_index(idx_path: Path | None) -> dict | None:
 			r = None
 	return r
 # 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
+# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__index_hashes()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__load_ag_rows()`
+# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__index_hashes()`
 # @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_06_journal_prevents_concurrent_overlap_and_heals_corrupt_tail()`
 # @used-by :mod:`agent_tools.trace_event_cache`
 def dfh_load_disk_index(idx_path: Path | None) -> dict | None:
@@ -289,6 +291,8 @@ def dfh_read_from_disk(t_path: Path, source: str, total_bytes: int, idx_path: Pa
 		r = ([], False, 0)
 	return r
 # @used-by :meth:`Df.Harness.Hook.TraceEventCache.TraceEventCache.run()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__resolve_cp_path()`
+# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__resolve_cp_path()`
 # @used-by :mod:`agent_tools.trace_event_cache`
 def dfh_resolve_effective_transcript(transcript_path: Path) -> Path:
 	t_path = Path(transcript_path)
@@ -298,6 +302,10 @@ def dfh_resolve_effective_transcript(transcript_path: Path) -> Path:
 			t_path = full_sib
 	return t_path
 # @used-by :meth:`Df.Harness.Hook.TraceEventCache.TraceEventCache.run()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__index_hashes()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__resolve_cp_path()`
+# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__index_hashes()`
+# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__resolve_cp_path()`
 # @used-by :mod:`agent_tools.trace_event_cache`
 def dfh_resolve_index_path(t_path: Path, cwd: Path | None) -> Path | None:
 	turns_dir = _find_turns_dir(cwd)

@@ -325,7 +325,10 @@ class CodeClassifier:
 	# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
 	# 2026-12-23 "Memoize CodeClassifier test count and scan test directories first": https://github.com/dmitry-ai/harness/issues/852
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_extract_tdd_events()`
-	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.evaluate()`
+	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.evaluate_with_state()`
+	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.extract()`
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__run_fast_tail()`
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.evaluate_pre_tool_with_stats()`
 	# @used-by :meth:`test_deleted_worktree_ancestor_scope.DeletedWorktreeAncestorScopeTests.test_deleted_worktree_file_resolves_to_unique_owning_repo_via_ancestor()`
 	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_04_code_classifier_scoped_scope_cache_deduplicates_deleted_worktree_resolution()`
 	# @used-by :meth:`test_tdd_count_repo_test_files_cache.TddCountRepoTestFilesCacheTests.test_02_scoped_scope_cache_memoizes_count_repo_test_files_and_resets_on_exit()`

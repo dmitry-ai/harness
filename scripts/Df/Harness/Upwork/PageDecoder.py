@@ -108,6 +108,7 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Hook.TraceStepJournal.TraceStepJournal.__apply_journal_lines()`
 	# @used-by :meth:`Df.Harness.Hook.TranscriptSpanReader.TranscriptSpanReader.__read_from_handle()`
 	# @used-by :meth:`Df.Harness.Issue.DirtyIssueFirstScanner.DirtyIssueFirstScanner.__parse_dirty_porcelain()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__parse_tail_lines()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.read_utf8_no_bom_file()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__dirty_entries()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__load_log()`
@@ -140,6 +141,7 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.__parse_batch_blobs()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__decode_git_blob()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__git_diff_entries()`
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__parse_tail_lines()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__merge_base_ref()`
 	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__read_new_log_chunk()`
 	# @used-by :meth:`Df.Harness.Text.Workspace.Workspace.read_check()`

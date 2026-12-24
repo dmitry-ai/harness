@@ -115,8 +115,9 @@ class CodeFanoutGatesTests(unittest.TestCase):
 			self.assertTrue(any(('wt-ps-b' in v for v in res_only_a['violations'])), res_only_a['violations'])
 			res_isolated = Evaluator([ev_ta, ev_ra, ev_pa, ev_ca, ev_tb, ev_rb, ev_pb_other, ev_land_a, ev_land_b], require_final_full_green=True, project_root=proj).evaluate()
 			self.assertTrue(res_isolated['verified'], res_isolated)
-			self.assertEqual('IDLE', res_isolated['scopes'][f'{code}::wt:wt-ps-a']['state'])
-			self.assertEqual('GREEN_IMPLEMENTING', res_isolated['scopes'][f'{code}::wt:wt-ps-b']['state'])
+			# 2026-12-24 "Memoize WorktreeScope extraction and scope caches in PreToolUse TDD path": https://github.com/dmitry-ai/harness/issues/877
+			self.assertEqual('LANDED', res_isolated['scopes'][f'{code}::wt:wt-ps-a']['state'])
+			self.assertEqual('LANDED', res_isolated['scopes'][f'{code}::wt:wt-ps-b']['state'])
 			res_gap_a2 = Evaluator([ev_ta, ev_ra, ev_pa, ev_ca, EventsExtractor.build_file_write_event(5, pb, cwd=proj), ev_land_a], require_final_full_green=True, project_root=proj).evaluate()
 			self.assertFalse(res_gap_a2['verified'], res_gap_a2)
 			self.assertTrue(any(('TDD-RED-GATE' in v for v in res_gap_a2['violations'])), res_gap_a2['violations'])

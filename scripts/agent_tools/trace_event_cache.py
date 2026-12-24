@@ -7,7 +7,7 @@ from typing import Any
 from Df.Harness.Hook.TraceEventCache import TraceEventCache
 from Df.Harness.lib.hook_trace_cache import MEM_CACHE as _MEM_CACHE, MEM_LOCK as _MEM_LOCK, dfh_clear_in_process_trace_cache as clear_in_process_trace_cache, dfh_load_disk_index as _load_disk_index, dfh_parse_jsonl_bytes as _parse_jsonl_bytes, dfh_read_from_disk as _read_from_disk, dfh_resolve_effective_transcript as resolve_effective_transcript, dfh_resolve_index_path as _resolve_index_path, dfh_store_mem_cache as _store_mem_cache
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
-# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.extract_incremental_with_stats()`
 # @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__load_transcript_rows()`
 # @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_hook_trace_cache_preserves_optional_timestamps_and_key_count()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_concurrent_save_disk_index_balks_when_sidecar_lock_busy()`

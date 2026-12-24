@@ -554,6 +554,8 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__expand_token()`
 	# @used-by :meth:`Df.Harness.Hook.ActiveSegmentCache.ActiveSegmentCache.__make_key()`
 	# @used-by :meth:`Df.Harness.Hook.TranscriptSpanReader.TranscriptSpanReader.get_session_handle()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__load_raw_checkpoint()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__save_checkpoint()`
 	# @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__append_v2_code_roots()`
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__check_similar_groups()`
 	# @used-by :meth:`Df.Harness.Path.Registry.Registry.__init_core_maps()`
@@ -568,6 +570,9 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Research.UserUrlPolicy.UserUrlPolicy.format_card_url()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.__find_uncovered()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverageHook.DiffCoverageHook.prepare_env_overlay()`
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__load_raw_checkpoint()`
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__receipts_require_replay()`
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__save_checkpoint()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactRecorder.TestImpactRecorder.__init__()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactRecorder.TestImpactRecorder.__rel_repo_path()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorExtensionJunction.AnchorExtensionJunction.__state()`
@@ -917,6 +922,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_policy_compiler_lifecycle`
 	# @used-by :mod:`test_policy_provenance_and_circuit_breaker`
 	# @used-by :mod:`test_polyglot_land`
+	# @used-by :mod:`test_pretool_incremental_projection`
 	# @used-by :mod:`test_pretool_trace_o1_journal`
 	# @used-by :mod:`test_primary_inspection_counter`
 	# @used-by :mod:`test_probe_error_claim_and_grounding`

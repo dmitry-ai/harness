@@ -96,8 +96,10 @@ class LazyTranscriptRowProxy(Mapping[str, Any]):
 	# @used-by :meth:`Df.Harness.Command.WrapperUnwrapper.WrapperUnwrapper.__peel_py_launcher()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__anchor_token_span()`
 	# @used-by :meth:`Df.Harness.Hook.ActiveSegmentCache.ActiveSegmentCache.__row_sig()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__segment_byte_offset()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__center_window()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.mask_quoted()`
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__segment_byte_offset()`
 	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__extract_failure_output()`
 	# @used-by :meth:`Df.Harness.Text.Article.LinkStyleAuditor.LinkStyleAuditor.__check_bare_urls()`
 	# @used-by :meth:`Df.Harness.Text.Article.StructureAuditor.StructureAuditor.__check_line_references()`

@@ -6,10 +6,7 @@ from typing import Any
 from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 from Df.Harness.Git.RepoGate import RepoGate
-from Df.Harness.Hook.ActiveSegmentCache import ActiveSegmentCache
-from Df.Harness.Hook.TranscriptSpanReader import TranscriptSpanReader
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
-from Df.Harness.Issue.IssueFirstBgScanner import IssueFirstBgScanner
 from Df.Harness.Issue.IssueFirstEvaluator import IssueFirstEvaluator
 from Df.Harness.Issue.IssueFirstInheritor import IssueFirstInheritor
 from Df.Harness.Issue.PendingRepoResolver import PendingRepoResolver
@@ -132,18 +129,6 @@ class IssueFirstPreToolEvaluator:
 					r = err
 					break
 		return r
-	# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
-	# @used-by :meth:`IssueFirstPreToolEvaluator.extract_antigravity_events()`
-	@staticmethod
-	def __extract_cid_from_transcript(transcript_path: Path, payload: Mapping[str, Any] | None) -> str | None:
-		raw = str((payload or {}).get('conversationId') or (payload or {}).get('conversation_id') or '').strip()
-		r: str | None = raw or None
-		if None is r:
-			for part in reversed(transcript_path.parts[:-1]):
-				if 36 == len(part) and 4 == part.count('-') and all((c in '0123456789abcdefABCDEF-' for c in part)):
-					r = part
-					break
-		return r
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__is_skippable_write_target()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__resolve_repo_rel()`
 	@staticmethod
@@ -189,26 +174,11 @@ class IssueFirstPreToolEvaluator:
 		else:
 			r = (Path(), Path(), '', None, False)
 		return r
-	# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
-	# @used-by :meth:`IssueFirstPreToolEvaluator.extract_antigravity_events()`
-	@staticmethod
-	def __segment_receipt_meta(segment: Sequence[Mapping[str, Any]]) -> tuple[dict[int, str], bool]:
-		step_ts: dict[int, str] = {}
-		has_cmd = False
-		for pos, row in enumerate(segment):
-			if not isinstance(row, Mapping):
-				continue
-			step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos
-			ts_val = row.get('created_at') or row.get('timestamp')
-			if isinstance(ts_val, str) and ts_val.strip():
-				step_ts[step_idx] = ts_val.strip()
-			if not has_cmd and any((isinstance(c, dict) and c.get('name') in ('run_command', 'invoke_subagent') for c in (row.get('tool_calls') or ()))):
-				has_cmd = True
-		return (step_ts, has_cmd)
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_issue_first_shell()`
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_write_event()`
 	# @used-by :func:`agent_tools.issue_first_gate.build_code_write_issue_first_event()`
-	# @used-by :meth:`IssueFirstPreToolEvaluator.extract_antigravity_events()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__run_fast_tail()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__run_segment()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_issue_build_write_event_parent_linked_urls_and_dense_range()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 	@classmethod
@@ -229,7 +199,8 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_issue_first_shell()`
 	# @used-by :func:`agent_tools.issue_first_gate.build_issue_action_events()`
 	# @used-by :meth:`Df.Harness.Issue.BgTaskRecorder.BgTaskRecorder.__record_seg_issues()`
-	# @used-by :meth:`IssueFirstPreToolEvaluator.extract_antigravity_events()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__run_fast_tail()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__run_segment()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 	@staticmethod
 	def build_issue_action_events(step: int, cmd: str, outputs: list[str] | tuple[str, ...] | str, *, sub_step: int | None=None, subagent_id: str | None=None) -> list[dict]:
@@ -297,27 +268,13 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :meth:`IssueFirstPreToolEvaluator.evaluate()`
 	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_fetcher_and_service_emit_receipts_and_satisfy_issue_first()`
 	# @used-by :meth:`test_issue_first_pre_tool_toctou.IssueFirstPreToolToctouTests.test_04_pretool_and_post_turn_evaluator_roundtrip_parity()`
+	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_03_issue_first_checkpoint_reuses_cursor_and_invalidates_on_close()`
 	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_02_cold_code_call_uses_shared_span_reader_append_journal_and_segment_cache()`
 	@classmethod
 	def extract_antigravity_events(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None, pending_repo_inits: Sequence[Mapping[str, Any]]=()) -> tuple[list[dict], list[dict]]:
-		from agent_tools.trace_event_cache import load_transcript_rows_cached
-		with TranscriptSpanReader.session():
-			rows = load_transcript_rows_cached(transcript_path, cwd=cwd)
-			if not rows:
-				r: tuple[list[dict], list[dict]] = ([], [])
-			else:
-				segment, requests, start_ts = ActiveSegmentCache.select_antigravity_segment(transcript_path, rows)
-				events = IssueFirstBgScanner(segment, cwd, cls.build_code_write_event, cls.build_issue_action_events, pending_repo_inits=pending_repo_inits).extract()
-				step_ts, has_cmd = cls.__segment_receipt_meta(segment)
-				cid = cls.__extract_cid_from_transcript(transcript_path, payload)
-				eff_tk = turn_key or (str((payload or {}).get('turn_key') or (payload or {}).get('turnKey') or '').strip() or None)
-				if has_cmd and (cid or eff_tk):
-					from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
-					receipts = ReceiptEventAdapter.load_issue_receipts(target_path=cwd, turns_dir=turns_dir, conversation_id=cid, turn_key=eff_tk, start_ts=start_ts)
-					if receipts:
-						events = ReceiptEventAdapter.merge_issue_first_events(events, receipts, step_timestamps=step_ts, has_run_command=has_cmd)
-				r = (events, requests)
-		return r
+		# 2026-12-24 "Memoize WorktreeScope extraction and scope caches in PreToolUse TDD path": https://github.com/dmitry-ai/harness/issues/877
+		from Df.Harness.Issue.IssueFirstCheckpointStore import IssueFirstCheckpointStore
+		return IssueFirstCheckpointStore.extract_incremental(transcript_path, cwd=cwd, payload=payload, turn_key=turn_key, turns_dir=turns_dir, pending_repo_inits=pending_repo_inits)
 	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 	# @used-by :func:`agent_tools.issue_first_gate.resolve_issue_first_target()`

@@ -25,6 +25,8 @@ class TranscriptSpanReader:
 			r = None
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache.dfh_read_from_disk()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__with_handle()`
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__with_handle()`
 	# @used-by :meth:`TranscriptSpanReader.read_field()`
 	@classmethod
 	def get_session_handle(cls, t_path: Path) -> Any:
@@ -61,8 +63,9 @@ class TranscriptSpanReader:
 			except OSError:
 				r = None
 		return r
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.extract_incremental_with_stats()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.extract()`
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.evaluate_pre_tool_with_stats()`
 	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_02_cold_code_call_uses_shared_span_reader_append_journal_and_segment_cache()`
 	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_04_transcript_span_reader_closes_descriptors_on_exit()`
 	@classmethod

@@ -23,8 +23,9 @@ class EventsExtractor:
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :func:`agent_tools.tdd.events.extract_antigravity_tdd_events()`
 	# @used-by :func:`test_tdd_same_step_and_retired_worktree._scan_both_paths()`
-	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_evaluator_and_events_extractor_with_bg_tasks()`
+	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_02_tdd_checkpoint_delta_bg_task_safety_and_truncation_invalidation()`
+	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_07_tdd_partial_commit_preserves_write_classification_and_tail_receipts()`
 	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_02_cold_code_call_uses_shared_span_reader_append_journal_and_segment_cache()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_09_hook_trace_cache_cold_vs_warm_consumer_parity_timeout_fail_open_and_target_dedup()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
@@ -43,8 +44,9 @@ class EventsExtractor:
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 	# @used-by :func:`agent_tools.tdd.events.extract_antigravity_tdd_events()`
 	# @used-by :func:`test_tdd_same_step_and_retired_worktree._scan_both_paths()`
-	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_evaluator_and_events_extractor_with_bg_tasks()`
+	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_02_tdd_checkpoint_delta_bg_task_safety_and_truncation_invalidation()`
+	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_07_tdd_partial_commit_preserves_write_classification_and_tail_receipts()`
 	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_02_cold_code_call_uses_shared_span_reader_append_journal_and_segment_cache()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_09_hook_trace_cache_cold_vs_warm_consumer_parity_timeout_fail_open_and_target_dedup()`
 	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
@@ -56,20 +58,14 @@ class EventsExtractor:
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_04_write_only_turn_merges_write_classification_receipts()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_06_causal_window_1s_ties_denied_write_barriers_and_heuristic_override()`
 	def extract(self) -> list[dict]:
-		with TranscriptSpanReader.session():
-			rows = EventsExtractor.__load_transcript_rows(self.__transcript_path, cwd=self.__cwd)
-			segment, _, start_ts = ActiveSegmentCache.select_antigravity_segment(self.__transcript_path, rows) if rows else ([], [], None)
+		# 2026-12-24 "Memoize WorktreeScope extraction and scope caches in PreToolUse TDD path": https://github.com/dmitry-ai/harness/issues/877
+		with TranscriptSpanReader.session(), CodeClassifier.scoped_scope_cache():
+			segment, start_ts = EventsExtractor.load_segment(self.__transcript_path, cwd=self.__cwd)
 			events, bg_task_index, step_ts = ([], {}, {})
 			sub_steps, denied_writes, has_cmd = (set(), [], False)
 			for pos, row in enumerate(segment):
 				if isinstance(row, Mapping):
-					step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos
-					ts_v = row.get('created_at') or row.get('timestamp')
-					# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
-					if isinstance(ts_v, str) and ts_v.strip() and row.get('type') not in ('EPHEMERAL_MESSAGE', 'GENERIC', 'SYSTEM_MESSAGE'):
-						step_ts[step_idx] = ts_v.strip()
-					EventsExtractor.__record_bg_task_completion(row, events, bg_task_index)
-					has_cmd = EventsExtractor.__process_segment_calls(segment, pos, step_idx, row, self.__cwd, events, bg_task_index, sub_steps, denied_writes) or has_cmd
+					has_cmd = EventsExtractor.extract_row_into(segment, pos, row, self.__cwd, events, bg_task_index, step_ts, sub_steps, denied_writes) or has_cmd
 			r = self.__merge_receipts(events, step_ts, has_cmd, start_ts, sub_steps, denied_writes)
 		return r
 	# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
@@ -130,7 +126,7 @@ class EventsExtractor:
 			elif 'run_command' == cname:
 				EventsExtractor.__append_command_tool_event(step_idx, c_pos, cargs, outputs, cwd, events, bg_task_index)
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
-	# @used-by :meth:`EventsExtractor.extract()`
+	# @used-by :meth:`EventsExtractor.load_segment()`
 	@staticmethod
 	def __load_transcript_rows(transcript_path: Path, *, cwd: Path | None=None) -> list[Mapping[str, Any]]:
 		from agent_tools.trace_event_cache import load_transcript_rows_cached
@@ -160,7 +156,7 @@ class EventsExtractor:
 			out['non_executable'] = bool(non_executable)
 		return out
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
-	# @used-by :meth:`EventsExtractor.extract()`
+	# @used-by :meth:`EventsExtractor.extract_row_into()`
 	@staticmethod
 	def __process_segment_calls(segment: Sequence[Mapping[str, Any]], pos: int, step_idx: int, row: Mapping[str, Any], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int], sub_steps: set[int] | None=None, denied_writes: list[tuple[int, str, str]] | None=None) -> bool:
 		calls = [c for c in (row.get('tool_calls') or ()) if isinstance(c, dict)]
@@ -173,7 +169,7 @@ class EventsExtractor:
 			EventsExtractor.__extract_row_call_events(step_idx, calls, outputs, cwd, events, bg_task_index, denied_writes)
 		return has_cmd
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
-	# @used-by :meth:`EventsExtractor.extract()`
+	# @used-by :meth:`EventsExtractor.extract_row_into()`
 	@staticmethod
 	def __record_bg_task_completion(row: Mapping[str, Any], events: list[dict], bg_task_index: dict[str, int]) -> None:
 		if bg_task_index and row.get('type') in ('SYSTEM_MESSAGE', 'EPHEMERAL_MESSAGE', 'GENERIC') and row.get('content'):
@@ -344,6 +340,17 @@ class EventsExtractor:
 		cls = CodeClassifier(full, content=content).classify()
 		scope = CodeClassifier.resolve_code_scope(full) if 'non_code' != cls else full.parent
 		return {'classification': cls, 'kind': 'file_write', 'path': str(full), 'scope': str(scope), 'step': int(step), **EventsExtractor.__optional_write_fields(sub_step, subagent_id, non_executable, non_executable_source, tool)}
+	# 2026-12-24 "Memoize WorktreeScope extraction and scope caches in PreToolUse TDD path": https://github.com/dmitry-ai/harness/issues/877
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__extract_delta()`
+	# @used-by :meth:`EventsExtractor.extract()`
+	@staticmethod
+	def extract_row_into(segment: Sequence[Mapping[str, Any]], pos: int, row: Mapping[str, Any], cwd: Path | None, events: list[dict], bg_task_index: dict[str, int], step_ts: dict[int, str], sub_steps: set[int], denied_writes: list[tuple[int, str, str]]) -> bool:
+		step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos
+		ts_v = row.get('created_at') or row.get('timestamp')
+		if isinstance(ts_v, str) and ts_v.strip() and row.get('type') not in ('EPHEMERAL_MESSAGE', 'GENERIC', 'SYSTEM_MESSAGE'):
+			step_ts[step_idx] = ts_v.strip()
+		EventsExtractor.__record_bg_task_completion(row, events, bg_task_index)
+		return EventsExtractor.__process_segment_calls(segment, pos, step_idx, row, cwd, events, bg_task_index, sub_steps, denied_writes)
 	# @used-by :func:`agent_tools.tdd.events.is_denied_write_output()`
 	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`
 	# @used-by :meth:`EventsExtractor.record_tool_write_event()`
@@ -402,6 +409,14 @@ class EventsExtractor:
 					act = 'abort' if '--abort' in tokens else ('continue' if '--continue' in tokens else ('skip' if '--skip' in tokens else 'start'))
 					r = (act, resolve_git_repo_from_argv(tokens, cwd=cwd))
 		return r
+	# 2026-12-24 "Memoize WorktreeScope extraction and scope caches in PreToolUse TDD path": https://github.com/dmitry-ai/harness/issues/877
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.evaluate_pre_tool_with_stats()`
+	# @used-by :meth:`EventsExtractor.extract()`
+	@staticmethod
+	def load_segment(transcript_path: Path, *, cwd: Path | None=None) -> tuple[Sequence[Mapping[str, Any]], str | None]:
+		rows = EventsExtractor.__load_transcript_rows(transcript_path, cwd=cwd)
+		segment, _, start_ts = ActiveSegmentCache.select_antigravity_segment(transcript_path, rows) if rows else ([], [], None)
+		return (segment, start_ts)
 	# @used-by :func:`agent_tools.tdd.events._normalize_args_dict()`
 	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`
 	# @used-by :meth:`EventsExtractor.__scan_segment_calls()`

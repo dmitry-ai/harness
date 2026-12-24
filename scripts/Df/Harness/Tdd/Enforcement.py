@@ -6,7 +6,6 @@ from Df.Core.lib.git import df_git_read_text
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 from Df.Harness.Tdd.CommandInspector import CommandInspector
 from Df.Harness.Tdd.Evaluator import Evaluator
-from Df.Harness.Tdd.EventsExtractor import EventsExtractor
 from Df.Harness.Tdd.Exemption import Exemption
 from Df.Harness.Tdd.MechanicalExemption import MechanicalExemption
 from Df.Harness.Tdd.RatchetGuard import RatchetGuard
@@ -90,19 +89,23 @@ class Enforcement:
 		return r
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
+	# 2026-12-24 "Memoize WorktreeScope extraction and scope caches in PreToolUse TDD path": https://github.com/dmitry-ai/harness/issues/877
 	# @used-by :meth:`Enforcement.__eval_pre_code_write()`
 	# @used-by :meth:`Enforcement.__eval_pre_run_command()`
 	def __load_pre_tool_tdd_state(self, payload: dict, cwd: Path | None) -> dict:
 		t_raw = str(payload.get('transcriptPath') or '').strip()
-		if not t_raw:
-			from Df.Harness.lib.hook_opencode_pretool_ops import dfh_oc_extract_tdd_events
-			events = dfh_oc_extract_tdd_events(payload, cwd)
-		elif None is self.__event_extractor:
-			events = EventsExtractor(Path(t_raw), cwd=cwd, payload=payload).extract()
+		if t_raw and None is self.__event_extractor:
+			from Df.Harness.Tdd.TddCheckpointProjection import TddCheckpointProjection
+			r = TddCheckpointProjection.evaluate_pre_tool(Path(t_raw), cwd=cwd, payload=payload)
 		else:
-			from agent_tools.tdd.events import extract_antigravity_tdd_events
-			events = self.__event_extractor(Path(t_raw), cwd=cwd, payload=payload) if self.__event_extractor is extract_antigravity_tdd_events else self.__event_extractor(Path(t_raw), cwd=cwd)
-		return Evaluator(events, require_final_full_green=False, project_root=cwd).evaluate()
+			if not t_raw:
+				from Df.Harness.lib.hook_opencode_pretool_ops import dfh_oc_extract_tdd_events
+				events = dfh_oc_extract_tdd_events(payload, cwd)
+			else:
+				from agent_tools.tdd.events import extract_antigravity_tdd_events
+				events = self.__event_extractor(Path(t_raw), cwd=cwd, payload=payload) if self.__event_extractor is extract_antigravity_tdd_events else self.__event_extractor(Path(t_raw), cwd=cwd)
+			r = Evaluator(events, require_final_full_green=False, project_root=cwd).evaluate()
+		return r
 	# @used-by :meth:`Enforcement.__verify_staged_test_file()`
 	# @used-by :meth:`Enforcement.compute_edited_content()`
 	@staticmethod
