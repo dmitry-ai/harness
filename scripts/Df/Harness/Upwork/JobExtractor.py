@@ -3,6 +3,8 @@ from __future__ import annotations
 from agent_tools.runtime import HARNESS_META, settings
 from agent_tools.text_browser import UPWORK_PAGE_STATE_EXPR, USER_AGENT_EXPR
 from datetime import datetime, timezone
+# 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
+from Df.Harness.Text.Browser.ExtensionAnchorResolver import ExtensionAnchorResolver
 from Df.Harness.Upwork.AttachmentDownloader import AttachmentDownloader
 from Df.Harness.Upwork.ClientMetadataExtractor import ClientMetadataExtractor
 from Df.Harness.Upwork.JobUrlParser import JobUrlParser
@@ -23,6 +25,7 @@ class JobExtractor:
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_extract_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_job_extractor_full_flow()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_04_upwork_job_extractor_explicit_profile_and_post_creation_guard()`
+	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_03_job_extractor_uses_secondary_profile_own_m2a_broker_when_focus_refuses()`
 	# @used-by :meth:`test_tab_chain_completion.TabChainCompletionTests.test_03_upwork_temp_tab_uses_the_opener_chain_and_is_closed()`
 	def __init__(self, url_or_id: str, cdp_port: int | None=9222, fetch_related: bool=True, attachments_dir=None, tab_id: str | None=None, *, session_id: str | None=None, chrome_profile: str | None=None, profile_directory: str | None=None, browser_context_id: str | None=None, config: dict | None=None, http_get=None, cdp_call=None) -> None:
 		sel = dfh_validate_profile_selector_args(chrome_profile=chrome_profile, profile_directory=profile_directory, browser_context_id=browser_context_id)
@@ -165,9 +168,11 @@ class JobExtractor:
 				mux.detach_target(page_sid)
 		finally:
 			if created_temp:
-				guard._broker_remove_tab(mux, anchor_tid, ext_tab_id if allow_m2a else None, target_id)
+				# 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
+				guard._broker_remove_tab(mux, anchor_tid, ext_tab_id if anchor_tid else None, target_id)
 		return ((target_id, target_url, created_temp), *captured)
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
 	# @used-by :meth:`JobExtractor.extract()`
 	def __run_mux(self, guard, report: dict, job_id: str, cfg: dict) -> dict:
 		from agent_tools.text_browser import CDPSession, discover_cdp_browser
@@ -176,10 +181,10 @@ class JobExtractor:
 			raise PermissionError(f'Requested CDP port {self.__cdp_port} differs from verified primary session endpoint {endpoint}')
 		_, raw_tabs, browser_ws = discover_cdp_browser(endpoint, guard.get)
 		tp = self.__resolve_target_profile(report)
-		eff_ctx, allow_m2a = (tp.get('browser_context_id'), False is tp.get('secondary_profile'))
-		anchor_tid = report['profile'].get('anchor_target_id') if allow_m2a else None
+		eff_ctx, in_default = (tp.get('browser_context_id'), False is tp.get('secondary_profile'))
+		anchor_tid = ExtensionAnchorResolver.target_anchor(report, tp)
 		with CDPSession(browser_ws, cfg, cdp_call=self.__cdp_call) as mux:
-			target, details, related, failures, assets, asset_failures = self.__run_captured_session(guard, mux, raw_tabs, eff_ctx, allow_m2a, anchor_tid, job_id, endpoint)
+			target, details, related, failures, assets, asset_failures = self.__run_captured_session(guard, mux, raw_tabs, eff_ctx, in_default, anchor_tid, job_id, endpoint)
 		return self.__build_result(job_id, target, details, related, failures, assets, asset_failures, report['profile'], tp)
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :meth:`JobExtractor.__run_captured_session()`
@@ -211,6 +216,7 @@ class JobExtractor:
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_extract_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_job_extractor_full_flow()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_04_upwork_job_extractor_explicit_profile_and_post_creation_guard()`
+	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_03_job_extractor_uses_secondary_profile_own_m2a_broker_when_focus_refuses()`
 	# @used-by :meth:`test_tab_chain_completion.TabChainCompletionTests.test_03_upwork_temp_tab_uses_the_opener_chain_and_is_closed()`
 	def extract(self) -> dict:
 		from agent_tools.text_browser import GuardedCDP, preflight

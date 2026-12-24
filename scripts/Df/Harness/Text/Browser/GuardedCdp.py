@@ -10,6 +10,8 @@ from urllib.parse import urldefrag, urlsplit
 from Df.Harness.Text.Browser.AnchorExtensionJunction import AnchorExtensionJunction
 from Df.Harness.Text.Browser.CdpSession import CdpSession
 from Df.Harness.Text.Browser.DomPoller import DomPoller
+# 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
+from Df.Harness.Text.Browser.ExtensionAnchorResolver import ExtensionAnchorResolver
 # 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
 from Df.Harness.Text.Browser.OpenerTabCreator import OpenerTabCreator
 from Df.Harness.Text.Browser.PreflightChecker import PreflightChecker
@@ -39,6 +41,7 @@ class GuardedCdp:
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_02_dom_capturer_profile_validation_and_provenance_invariance()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
+	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_02_guarded_cdp_uses_secondary_profile_own_m2a_broker_for_capture_and_create()`
 	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.__guard()`
 	# @used-by :meth:`test_secondary_profile_read.SecondaryProfileReadTests.__guard()`
 	# @used-by :meth:`test_tab_chain_completion.TabChainCompletionTests.__guard()`
@@ -74,8 +77,9 @@ class GuardedCdp:
 			r = self.__capture_record(report, url, (tab['id'], tab['mode']), data, False)
 		except (OSError, ValueError, RuntimeError):
 			if tab:
-				allow_m2a = False is (report.get('target_profile') or {}).get('secondary_profile')
-				self.__broker_remove_tab(mux, report['profile'].get('anchor_target_id') if allow_m2a else None, tab['ext'] if allow_m2a else None, tab['id'])
+				# 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
+				anchor_tid = ExtensionAnchorResolver.target_anchor(report)
+				self.__broker_remove_tab(mux, anchor_tid, tab['ext'] if anchor_tid else None, tab['id'])
 				tab.clear()
 			raise
 		return r
@@ -139,7 +143,8 @@ class GuardedCdp:
 	def __create_target_id(self, report: dict, url: str, background: bool, hidden: bool) -> tuple[str, object]:
 		tp = report.get('target_profile') or {}
 		browser_ws, eff_ctx = (report['browser']['websocket_url'], tp.get('browser_context_id'))
-		anchor_tid = report['profile'].get('anchor_target_id') if False is tp.get('secondary_profile') else None
+		# 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
+		anchor_tid = ExtensionAnchorResolver.target_anchor(report, tp)
 		ext_tab_id = None
 		try:
 			result = self.call_native(browser_ws, 'Target.createTarget', self.__create_params(url, background, hidden, eff_ctx))
@@ -156,11 +161,11 @@ class GuardedCdp:
 			raise RuntimeError('Browser did not return a distinct created target ID; no ownership is assigned')
 		return (identifier, ext_tab_id)
 	# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
+	# 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
 	# @used-by :meth:`GuardedCdp.__create_auth_target()`
 	def __fallback_create_tab(self, mux, report: dict, url: str, exc: RuntimeError) -> tuple[str, object, str]:
 		tp = report.get('target_profile') or {}
-		in_default = False is tp.get('secondary_profile')
-		return self.create_tab_chain(mux, tp.get('browser_context_id'), in_default, report['profile'].get('anchor_target_id') if in_default else None, url, report['endpoint'], exc)
+		return self.create_tab_chain(mux, tp.get('browser_context_id'), False is tp.get('secondary_profile'), ExtensionAnchorResolver.target_anchor(report, tp), url, report['endpoint'], exc)
 	# @used-by :meth:`GuardedCdp.__poll_target()`
 	def __fallback_ws(self, endpoint: str, target_id: str) -> str | None:
 		cur_list = self.get(endpoint + '/json/list')
@@ -302,13 +307,14 @@ class GuardedCdp:
 	def authenticated_batch(self, *, timeout=15):
 		with self.__lock():
 			report, tab = (self.__check(require_target=False), {})
-			allow_m2a = False is (report.get('target_profile') or {}).get('secondary_profile')
+			# 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
+			anchor_tid = ExtensionAnchorResolver.target_anchor(report)
 			with CdpSession(report['browser']['websocket_url'], self.config, cdp_call=self.__cdp_override) as mux:
 				try:
 					yield (lambda url: self.__batch_capture(mux, report, url, tab, timeout))
 				finally:
 					if tab:
-						self.__broker_remove_tab(mux, report['profile'].get('anchor_target_id') if allow_m2a else None, tab['ext'] if allow_m2a else None, tab['id'])
+						self.__broker_remove_tab(mux, anchor_tid, tab['ext'] if anchor_tid else None, tab['id'])
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
@@ -336,32 +342,36 @@ class GuardedCdp:
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_05_guarded_capture_restores_the_stable_path_when_m2a_is_absent()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
+	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_02_guarded_cdp_uses_secondary_profile_own_m2a_broker_for_capture_and_create()`
 	def capture_authenticated_dom(self, url, *, timeout=15):
 		self.__validate_auth_url(url)
 		with self.__lock():
 			report = self.__check(require_target=False)
 			tp = report.get('target_profile') or {}
-			allow_m2a, eff_ctx = (False is tp.get('secondary_profile'), tp.get('browser_context_id'))
-			browser_ws, endpoint, anchor_tid, single_pass = (report['browser']['websocket_url'], report['endpoint'], report['profile'].get('anchor_target_id') if allow_m2a else None, None is not self.__cdp_override)
+			# 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
+			eff_ctx, anchor_tid = (tp.get('browser_context_id'), ExtensionAnchorResolver.target_anchor(report, tp))
+			browser_ws, endpoint, single_pass = (report['browser']['websocket_url'], report['endpoint'], None is not self.__cdp_override)
 			with CdpSession(browser_ws, self.config, cdp_call=self.__cdp_override) as mux:
 				target_id, ext_tab_id, target_mode = self.__create_auth_target(mux, report, url)
 				try:
 					self.__verify_created_auth_context(mux, endpoint, target_id, eff_ctx)
 					data = self.__poll_target(mux, target_id, endpoint, timeout, single_pass)
 				finally:
-					closed = self.__broker_remove_tab(mux, anchor_tid, ext_tab_id if allow_m2a else None, target_id)
+					closed = self.__broker_remove_tab(mux, anchor_tid, ext_tab_id if anchor_tid else None, target_id)
 			# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
 			r = self.__capture_record(report, url, (target_id, target_mode), data, closed)
 		return r
 	# 2026-12-10 "Route every authenticated tab creation through the fallback chain": https://github.com/dmitry-ai/harness/issues/669
+	# 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__create_temp_tab()`
 	# @used-by :meth:`GuardedCdp.__create_target_id()`
 	# @used-by :meth:`GuardedCdp.__fallback_create_tab()`
 	def create_tab_chain(self, mux, verified_ctx, in_default: bool, anchor_tid, url: str, endpoint: str, exc: RuntimeError) -> tuple[str, object, str]:
-		if not in_default:
-			raise PermissionError('Target profile cannot create a tab while another Chrome profile window is focused without M-2A anchor extension in Default') from exc
-		self.__restore_anchor_path()
-		handlers = [('default_opener_tab', lambda: OpenerTabCreator(mux, self.get, verified_ctx, url, endpoint).create())]
+		if not in_default and not anchor_tid:
+			raise PermissionError('Target profile cannot create a tab while another Chrome profile window is focused without an M-2A anchor extension in the target profile') from exc
+		handlers = [('default_opener_tab', lambda: OpenerTabCreator(mux, self.get, verified_ctx, url, endpoint).create())] if in_default else []
+		if in_default:
+			self.__restore_anchor_path()
 		if anchor_tid:
 			handlers.insert(0, ('m2a_extension_background_tab', lambda: self.__broker_create_tab(mux, anchor_tid, verified_ctx, url, endpoint)))
 		return self.__run_tab_chain(handlers)
@@ -370,6 +380,7 @@ class GuardedCdp:
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
+	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_02_guarded_cdp_uses_secondary_profile_own_m2a_broker_for_capture_and_create()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_only_real_created_target_can_be_mutated_and_ownership_change_stops_close()`
 	def create_target(self, url, *, background=False, hidden=False):
 		if 'browser' != self.session['surface']:

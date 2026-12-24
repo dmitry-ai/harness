@@ -269,6 +269,7 @@ class ShellSegmenter:
 	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_turn_begin_message_answer_prepare_cmd_executes_first_try()`
 	# @used-by :meth:`test_df_proposal.ProposalTransformTests.test_reordering_moves_child_references_and_keeps_prose()`
 	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_03_headless_shell_and_mcp_args_propagate_user_agent_flag()`
+	# @used-by :meth:`test_multiprofile_harness_anchor._MultiAnchorCdp.__eval()`
 	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_13_runtime_import_does_not_prepend_shim_dir_to_path()`
 	# @used-by :meth:`test_onboarding.InitializationTests.test_concurrent_numbers_and_same_job_are_exclusive()`
 	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_layering_and_import_lightness()`

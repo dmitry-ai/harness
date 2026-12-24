@@ -8,6 +8,8 @@ from urllib.parse import urlsplit
 # 2026-12-10 "Restore the stable M-2A extension path from the anchor diagnostics": https://github.com/dmitry-ai/harness/issues/671
 from Df.Harness.Text.Browser.AnchorExtensionJunction import AnchorExtensionJunction
 from Df.Harness.Text.Browser.CdpSession import CdpSession
+# 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
+from Df.Harness.Text.Browser.ExtensionAnchorResolver import ExtensionAnchorResolver
 # 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 from Df.Harness.Text.Browser.ProfileTargetResolver import ProfileTargetResolver
 from Df.Harness.lib.browser import dfh_argument_values, dfh_checked_ws, dfh_discover_cdp_browser, dfh_endpoint, dfh_endpoint_with_meta, dfh_http_json, dfh_normal_path, dfh_probe_cdp_arguments, dfh_profile, dfh_query_target_infos, dfh_session, dfh_transport, dfh_validate_profile_selector_args
@@ -27,6 +29,8 @@ class PreflightChecker:
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_02_non_circular_anchor_bootstrap_and_explicit_profile_resolution()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_03_cmdline_only_session_retains_verified_status_with_selector()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
+	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_01_preflight_resolves_default_and_secondary_via_m2a_without_sentinel_probing()`
+	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_04_fail_closed_on_duplicate_unbound_and_non_default_single_anchor()`
 	def __init__(self, spec, *, config=None, http_get=None, cdp_call=None, require_target=True, cdp_session=None):
 		self.__spec = spec
 		self.__config = settings() if None is config else config
@@ -94,28 +98,17 @@ class PreflightChecker:
 				report['profile']['status'] = 'unknown'
 			with self.__mux(browser_ws) as mux:
 				r = dfh_query_target_infos(mux, targets)
-				if needs_iso:
-					self.__verify_context_anchor(prof_cfg, r, targets, endpoint, mux, report)
-					if 'verified' == report['profile']['status'] and None is not cmdline_exc and used_active_port:
-						report['profile']['devtools_active_port_verified'] = True
-				ProfileTargetResolver.resolve(self.__spec, selectors, prof_cfg, r, needs_iso, lambda o, c: self.__matching_sentinel_contexts(o, c, r, targets, endpoint, mux), report)
+				# 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
+				ext_anchors = self.__verify_context_anchor(prof_cfg, r, targets, endpoint, mux, report) if needs_iso else None
+				if needs_iso and 'verified' == report['profile']['status'] and None is not cmdline_exc and used_active_port:
+					report['profile']['devtools_active_port_verified'] = True
+				ProfileTargetResolver.resolve(self.__spec, selectors, prof_cfg, r, needs_iso, lambda o, c: self.__matching_sentinel_contexts(o, c, r, targets, endpoint, mux), report, ext_anchors=ext_anchors)
 		return r
+	# 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
 	# @used-by :meth:`PreflightChecker.__verify_context_anchor()`
-	def __check_extension_anchor(self, ext_id: str, target_infos: list, report: dict) -> bool:
-		prefix = f'chrome-extension://{ext_id.strip()}/'
-		ext_targets = [t for t in target_infos if str(t.get('url') or '').startswith(prefix)]
-		ext_contexts = {t.get('browserContextId') for t in ext_targets if isinstance(t.get('browserContextId'), str) and t.get('browserContextId')}
-		if 1 < len(ext_contexts):
-			report['profile']['status'] = 'mismatch'
-			report['issues'].append('Anchor extension is loaded in multiple browser contexts; load it exclusively in Default')
-			r = True
-		elif 1 == len(ext_contexts):
-			chosen = next((t for t in ext_targets if t.get('url') == prefix + 'offscreen.html'), ext_targets[0])
-			report['profile'].update(status='verified', evidence_method='M-2A:extension-offscreen-anchor', browser_context_id=next(iter(ext_contexts)), anchor_target_id=chosen.get('targetId') or chosen.get('id'), extension_id=ext_id.strip())
-			r = True
-		else:
-			r = False
-		return r
+	def __check_extension_anchor(self, ext_id: str, target_infos: list, cdp_sess, report: dict) -> tuple[bool, dict]:
+		resolved = ExtensionAnchorResolver.resolve(ext_id, target_infos, cdp_sess)
+		return (ExtensionAnchorResolver.apply_default_anchor(resolved, report), resolved)
 	# @used-by :meth:`PreflightChecker.__verify_context_anchor()`
 	def __check_sentinel_origin(self, sentinel_origin: str, sentinel_cookie: str, target_infos: list, targets: list, endpoint: str, cdp_sess, report: dict) -> bool:
 		origin = sentinel_origin.strip().rstrip('/')
@@ -303,16 +296,18 @@ class PreflightChecker:
 			self.__verify_target_ws(target, endpoint, actual_ctx, report)
 			report['target']['secondary_profile'] = (actual_ctx != default_ctx) if default_ctx else None
 			PreflightChecker.__check_target_profile_match(actual_ctx, selectors, report)
+	# 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
 	# @used-by :meth:`PreflightChecker.__check_context_isolation()`
-	def __verify_context_anchor(self, prof_cfg: dict, target_infos: list, targets: list, endpoint: str, cdp_sess, report: dict) -> None:
+	def __verify_context_anchor(self, prof_cfg: dict, target_infos: list, targets: list, endpoint: str, cdp_sess, report: dict) -> dict | None:
 		ext_id = prof_cfg.get('extension_id')
 		sentinel_origin = prof_cfg.get('sentinel_origin')
 		sentinel_cookie = prof_cfg.get('sentinel_cookie_name') or '__harness_primary_profile'
-		handled = isinstance(ext_id, str) and bool(ext_id.strip()) and self.__check_extension_anchor(ext_id, target_infos, report)
+		handled, ext_anchors = self.__check_extension_anchor(ext_id, target_infos, cdp_sess, report) if isinstance(ext_id, str) and ext_id.strip() else (False, None)
 		if not handled and isinstance(sentinel_origin, str) and sentinel_origin.strip():
 			handled = self.__check_sentinel_origin(sentinel_origin, sentinel_cookie, target_infos, targets, endpoint, cdp_sess, report)
 		if not handled and 'verified' != report['profile'].get('status'):
 			report['issues'].append('Primary Chrome profile Default could not be verified via M-2A offscreen extension anchor or M-2B sentinel origin')
+		return ext_anchors
 	# @used-by :meth:`PreflightChecker.__validate_target_fields()`
 	def __verify_target_ws(self, target: dict, endpoint: str, actual_ctx: str | None, report: dict) -> None:
 		target_ws = dfh_checked_ws(target.get('webSocketDebuggerUrl'), endpoint)
@@ -333,6 +328,8 @@ class PreflightChecker:
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_02_non_circular_anchor_bootstrap_and_explicit_profile_resolution()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_03_cmdline_only_session_retains_verified_status_with_selector()`
 	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
+	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_01_preflight_resolves_default_and_secondary_via_m2a_without_sentinel_probing()`
+	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_04_fail_closed_on_duplicate_unbound_and_non_default_single_anchor()`
 	def check(self) -> dict:
 		report = {'schema_version': 1, 'session_id': self.__spec.get('session_id'), 'valid': False, 'profile': {'status': 'unknown'}, 'target': {'status': 'unknown'}, 'account': {'status': 'unknown'}, 'issues': [], 'independent_http_allowed': True, 'limitation': 'Cooperative check of the configured live CDP endpoint; it does not prove server internals, model reading, or ownership of external calls'}
 		try:
