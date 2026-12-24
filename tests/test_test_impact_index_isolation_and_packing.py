@@ -63,6 +63,7 @@ def _init_meta_and_code(base: Path) -> tuple[Path, Path]:
 	(meta / '\ua616' / 'paths.json').write_text(json.dumps({'fs_version': 2, 'profile': 'v2_software', 'version': 1}), encoding='utf-8')
 	(meta / '.gitignore').write_text('/\u2c0f/\u227b/\u2655/\u26ef/\n', encoding='utf-8')
 	_git_proc(meta, 'init', '-b', 'main')
+	_git_proc(meta, 'config', 'core.excludesFile', (base / 'empty.ignore').as_posix())
 	_git_proc(code, 'init', '-b', 'main')
 	_git_proc(code, 'config', 'user.email', 't@example.com')
 	_git_proc(code, 'config', 'user.name', 'Test')
