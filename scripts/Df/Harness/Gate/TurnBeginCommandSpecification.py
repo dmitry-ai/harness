@@ -168,6 +168,7 @@ class TurnBeginCommandSpecification:
 			else:
 				r.extend(cls.__evaluate_answer_cmd(m_cmd.group(1).strip(), fields, expected_turn_key, expected_conversation_id))
 		return r
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
 	# @used-by :meth:`TurnBeginCommandSpecification.is_satisfied_by()`
 	# @used-by :meth:`TurnBeginCommandSpecification.verify_staged()`
 	@classmethod
@@ -193,11 +194,12 @@ class TurnBeginCommandSpecification:
 	@classmethod
 	def is_satisfied_by(cls, source: str) -> bool:
 		return 0 == len(cls.evaluate_source(source))
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__is_spec_target()`
 	# @used-by :meth:`TurnBeginCommandSpecification.verify_staged()`
 	@classmethod
 	def is_target(cls, rel_path: str) -> bool:
 		return cls.__norm_rel(rel_path) == cls.TARGET_PATH
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_04_turn_begin_command_spec_validates_source_and_runtime_message()`
 	@classmethod
 	def verify_staged(cls, repo_root: Path, staged_paths: Sequence[str], *, use_index: bool=True) -> list[str]:

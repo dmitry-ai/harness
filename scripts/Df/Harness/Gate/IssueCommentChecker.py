@@ -9,6 +9,7 @@ import re
 class IssueCommentChecker:
 	__IMPORT_LINE_RE = re.compile(r'^\s*(?:from\s+\S+\s+import\b|import\b|package\b|use\b|#include\b|#pragma\b|using\b|(?:const|let|var)\s+[\w{},\s]+\s*=\s*require\s*\()')
 	# @used-by :func:`agent_tools.issue_comment_gate.check_issue_comment_violations()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_thin_pretool_shims_and_checkers()`
@@ -119,6 +120,7 @@ class IssueCommentChecker:
 				del_anchors.add(min(max(1, j1 + 1), max(1, len(cur_lines))))
 		return {'added_issue': added_issue, 'changed_code': changed_code, 'del_anchors': del_anchors}
 	# @used-by :func:`agent_tools.issue_comment_gate.check_issue_comment_violations()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_thin_pretool_shims_and_checkers()`

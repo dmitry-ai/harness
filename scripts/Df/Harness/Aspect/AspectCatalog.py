@@ -15,6 +15,8 @@ class AspectCatalog:
 	CDP_ASPECT_IDS: frozenset[str] = frozenset({'browser.profile_access', 'cdp.active_port', 'cdp.cookie_storage', 'cdp.loopback_script', 'cdp.windows_lnk_max_path'})
 	# 2026-12-24 "Switch DfAnalysisValidator facade onto GateEngine with remaining analysis checks": https://github.com/dmitry-ai/harness/issues/885
 	DF_ANALYSIS_ASPECT_IDS: frozenset[str] = frozenset({'doc2.hypotheses', 'doc3.methods', 'doc4.heading_numbering', 'doc5.cli_hygiene', 'doc5.schema', 'doc5.verbatim_desc', 'exec5.problem_issue', 'file6.scatter_banner'})
+	# 2026-12-24 "Route StagedGates per-file checks through GateEngine GIT_STAGED pipeline": https://github.com/dmitry-ai/harness/issues/890
+	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code1.magento_eof_newline', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code4.test_sleep_budget', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	MARKDOWN_ASPECT_IDS: frozenset[str] = frozenset({'doc4.hard_break', 'doc4.markdown_table', 'doc4.markdown_table.rule_file', 'doc4.single_sentence', 'link6.repo_blob', 'verify1.local_numbers'})
 	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
@@ -25,6 +27,8 @@ class AspectCatalog:
 	REFUSAL_BANNER_ASPECT_IDS: frozenset[str] = frozenset({'file6.refusal_banner'})
 	# 2026-12-24 "Implement EvidenceIndexProvider and atomic ResponseAuditor aspect checks": https://github.com/dmitry-ai/harness/issues/875
 	RESPONSE_AUDITOR_ASPECT_IDS: frozenset[str] = frozenset({'kb1.url_membership', 'link.local_target', 'link5.non_www_policy', 'verify1.evidence_presence', 'verify1.link_title', 'verify1.quote_match'})
+	# 2026-12-24 "Route StagedGates per-file checks through GateEngine GIT_STAGED pipeline": https://github.com/dmitry-ai/harness/issues/890
+	STAGED_HARD_ASPECT_IDS: frozenset[str] = frozenset({'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
 	__DEFAULT_REGISTRY: AspectRegistry | None = None
 	__MD_MUTATION_TOOLS: frozenset[str] = frozenset({'Edit', 'MultiEdit', 'Write', 'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write_file', 'write_to_file'})
 	__SUB_REGISTRIES: dict[frozenset[str], AspectRegistry] = {}
@@ -134,6 +138,24 @@ class AspectCatalog:
 			AspectSpec(id='link5.non_www_policy', rule_ref='LINK-5', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=170, module_path='Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck', class_name='Link5NonWwwPolicyCheck'),
 			AspectSpec(id='link.local_target', rule_ref='LINK-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=175, module_path='Df.Harness.Aspect.Checks.LinkLocalTargetCheck', class_name='LinkLocalTargetCheck'),
 		)
+	# 2026-12-24 "Route StagedGates per-file checks through GateEngine GIT_STAGED pipeline": https://github.com/dmitry-ai/harness/issues/890
+	# @used-by :meth:`AspectCatalog.build_registry()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.StagedGatePolicyCheck.StagedGatePolicyCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck.StagedSubprocessHygieneCheck.evaluate()`
+	@staticmethod
+	def __staged_hard_specs() -> tuple[AspectSpec, ...]:
+		stages = frozenset({Stage.GIT_STAGED})
+		surfs = frozenset({'any'})
+		return (
+			AspectSpec(id='staged.subprocess_hygiene', rule_ref='EXEC-1', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=270, module_path='Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck', class_name='StagedSubprocessHygieneCheck'),
+			AspectSpec(id='staged.issue_comment', rule_ref='CODE-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=275, module_path='Df.Harness.Aspect.Checks.StagedIssueCommentCheck', class_name='StagedIssueCommentCheck'),
+			AspectSpec(id='staged.hook_specs', rule_ref='EXEC-1', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=280, module_path='Df.Harness.Aspect.Checks.StagedHookSpecsCheck', class_name='StagedHookSpecsCheck'),
+			AspectSpec(id='staged.ast_guards', rule_ref='EXEC-1', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=285, module_path='Df.Harness.Aspect.Checks.StagedAstGuardsCheck', class_name='StagedAstGuardsCheck'),
+			AspectSpec(id='staged.gate_policy_invariant', rule_ref='EXEC-5', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=290, module_path='Df.Harness.Aspect.Checks.StagedGatePolicyCheck', class_name='StagedGatePolicyCheck'),
+		)
 	# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
 	# @used-by :meth:`AspectCatalog.build_registry()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.JournalRequiredCheck.JournalRequiredCheck.evaluate()`
@@ -155,6 +177,7 @@ class AspectCatalog:
 	# @used-by :meth:`test_df_analysis_gate_engine.DfAnalysisGateEngineTests.test_01_aspect_catalog_registers_all_eight_df_analysis_specs_lazily()`
 	# @used-by :meth:`test_nonpy_code_style_aspect_checks.NonPyCodeStyleAspectChecksTests.test_01_aspect_catalog_registers_nonpy_specs_lazily_and_js_lexer_provider_memoizes()`
 	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_01_aspect_catalog_registers_response_auditor_specs_lazily()`
+	# @used-by :meth:`test_staged_gates_aspect_engine.StagedGatesAspectEngineTests.test_01_aspect_catalog_registers_git_staged_hard_invariants_lazily()`
 	# @used-by :meth:`test_test_sleep_budget_aspect.TestSleepBudgetAspectTests.test_01_aspect_catalog_registers_python_style_and_hard_invariant_sleep_budget_lazily()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_01_aspect_catalog_registers_wave1_specs_with_zero_check_imports()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_02_doc4_atomic_checks_evaluate_ratchet_and_respect_surface_waivers()`
@@ -168,7 +191,8 @@ class AspectCatalog:
 		# 2026-12-24 "Switch DfAnalysisValidator facade onto GateEngine with remaining analysis checks": https://github.com/dmitry-ai/harness/issues/885
 		# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 		# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
-		for spec in (*cls.__wave1_specs(), *cls.__refusal_banner_specs(), *cls.__cdp_browser_specs(), *cls.__response_auditor_specs(), *cls.__df_analysis_specs(), *cls.__python_code_style_specs(), *cls.__non_py_code_style_specs()):
+		# 2026-12-24 "Route StagedGates per-file checks through GateEngine GIT_STAGED pipeline": https://github.com/dmitry-ai/harness/issues/890
+		for spec in (*cls.__wave1_specs(), *cls.__refusal_banner_specs(), *cls.__cdp_browser_specs(), *cls.__response_auditor_specs(), *cls.__df_analysis_specs(), *cls.__python_code_style_specs(), *cls.__non_py_code_style_specs(), *cls.__staged_hard_specs()):
 			reg.register(spec)
 		return reg
 	# @used-by :meth:`AspectCatalog.sub_registry()`
@@ -194,6 +218,7 @@ class AspectCatalog:
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.violations()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.evaluate_answer_aspects()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.evaluate_blocked_report()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify_per_file()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
@@ -204,6 +229,7 @@ class AspectCatalog:
 	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_02_evidence_index_provider_ingests_once_across_all_six_atomic_checks()`
 	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_03_turn_aspect_policy_waivers_skip_checks_and_skip_ingestion_when_all_waived()`
 	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_05_project_root_key_none_root_guard_and_lazy_prepopulated_index_hydration()`
+	# @used-by :meth:`test_staged_gates_aspect_engine.StagedGatesAspectEngineTests.test_03_staged_checks_enforce_hook_specs_ast_guards_and_gate_policy_invariants()`
 	# @used-by :meth:`test_test_sleep_budget_aspect.TestSleepBudgetAspectTests.test_02_code1_atomic_checks_share_single_analysis_and_match_baseline_ratchet()`
 	# @used-by :meth:`test_test_sleep_budget_aspect.TestSleepBudgetAspectTests.test_03_test_sleep_budget_blocks_direct_sleep_unoverridden_canary_and_watchdog_and_exempts_live()`
 	# @used-by :meth:`test_test_sleep_budget_aspect.TestSleepBudgetAspectTests.test_06_r1_test_sleep_budget_ast_scoping_and_line_order()`

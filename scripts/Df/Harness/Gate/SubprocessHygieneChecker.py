@@ -11,6 +11,7 @@ class SubprocessHygieneChecker:
 	__CHECKED_FUNCS = __BLOCKING_FUNCS | frozenset({'Popen'})
 	__LAUNCHER_NAME_RE = re.compile(r'(?i)(?:launcher|runner|watchdog|git_shim|hook_runner)')
 	# @used-by :func:`agent_tools.subprocess_hygiene_gate.check_subprocess_hygiene_violations()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck.StagedSubprocessHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_write()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneStagedGate.SubprocessHygieneStagedGate.verify()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_thin_pretool_shims_and_checkers()`
@@ -98,6 +99,8 @@ class SubprocessHygieneChecker:
 			r = found
 		return r
 	# @used-by :func:`agent_tools.subprocess_hygiene_gate.is_subprocess_hygiene_target()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck.StagedSubprocessHygieneCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__needs_head_baseline()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_write()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneStagedGate.SubprocessHygieneStagedGate.verify()`
 	# @used-by :meth:`SubprocessHygieneChecker.check()`
@@ -107,6 +110,7 @@ class SubprocessHygieneChecker:
 		low = rel.casefold()
 		return low.endswith('.py') and (not low.startswith(('\ua616/', '\ua66e/', '.git/'))) and (CodeClassifier.is_test_file(rel) or bool(SubprocessHygieneChecker.__LAUNCHER_NAME_RE.search(Path(rel).name)))
 	# @used-by :func:`agent_tools.subprocess_hygiene_gate.check_subprocess_hygiene_violations()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck.StagedSubprocessHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_write()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneStagedGate.SubprocessHygieneStagedGate.verify()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_thin_pretool_shims_and_checkers()`

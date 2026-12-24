@@ -333,6 +333,7 @@ class Enforcement:
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_touched()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify_per_file()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_write()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneStagedGate.SubprocessHygieneStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.XrefPreToolGate.XrefPreToolGate.check()`
@@ -364,10 +365,13 @@ class Enforcement:
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__read_staged_overrides()`
 	# @used-by :meth:`Df.Harness.Gate.SingleCodecAstVisitor.SingleCodecAstVisitor.__read_target_text()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__read_staged_text()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneStagedGate.SubprocessHygieneStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__read_target_text()`
 	# @used-by :meth:`Df.Harness.Gate.XrefStagedGate.XrefStagedGate.__staged_overrides()`
 	# @used-by :meth:`Enforcement.__staged_entry_texts()`
+	# @used-by :meth:`test_staged_gates_aspect_engine.StagedGatesAspectEngineTests.test_02_staged_gates_reads_index_once_per_file_and_enforces_code4_sleep_and_all_staged_guards()`
+	# @used-by :meth:`test_staged_gates_aspect_engine.StagedGatesAspectEngineTests.test_04_r1_fixes_dotfile_surface_prefix_normalization_and_non_target_zero_git_show()`
 	@staticmethod
 	def git_index_text(repo_root: Path, rel_posix: str) -> str | None:
 		return Enforcement.__git_show_text(repo_root, f':{rel_posix}')

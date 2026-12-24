@@ -44,6 +44,7 @@ class NonPyCodeStyleSpecification:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck.Code2PhpUseAliasCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__is_code_style_target()`
 	# @used-by :meth:`NonPyCodeStyleSpecification.resolve_target()`
 	@staticmethod
 	def is_supported_rel(rel: str) -> bool:

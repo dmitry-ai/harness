@@ -31,6 +31,7 @@ class HookStartupBudgetSpecification:
 	@classmethod
 	def evaluate_importtime(cls, hook_name: str, imported_modules: Collection[str]) -> list[str]:
 		return dfh_evaluate_hook_importtime(hook_name, imported_modules)
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
 	# @used-by :meth:`HookStartupBudgetSpecification.is_satisfied_by()`
 	# @used-by :meth:`HookStartupBudgetSpecification.verify_staged()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_01_startup_budget_spec_static_ast_guards_hooks_init_and_cli_runner()`
@@ -48,6 +49,8 @@ class HookStartupBudgetSpecification:
 	@classmethod
 	def is_satisfied_by(cls, rel_path: str, source: str) -> bool:
 		return 0 == len(cls.evaluate_source(rel_path, source))
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__is_spec_target()`
 	# @used-by :meth:`HookStartupBudgetSpecification.verify_staged()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_01_startup_budget_spec_static_ast_guards_hooks_init_and_cli_runner()`
 	@classmethod
@@ -63,7 +66,6 @@ class HookStartupBudgetSpecification:
 	@staticmethod
 	def parse_importtime(stderr_text: str) -> tuple[str, ...]:
 		return dfh_parse_importtime(stderr_text)
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_01_startup_budget_spec_static_ast_guards_hooks_init_and_cli_runner()`
 	@classmethod
 	def verify_staged(cls, repo_root: Path, staged_paths: Sequence[str], *, use_index: bool=True) -> list[str]:

@@ -535,6 +535,11 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1TabIndentCheck.Code1TabIndentCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1YodaCheck.Code1YodaCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_issues()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedGatePolicyCheck.StagedGatePolicyCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck.StagedSubprocessHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSleepBudgetCheck.TestSleepBudgetCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.evaluate()`
@@ -995,6 +1000,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_source_diagnostics_scanner`
 	# @used-by :mod:`test_source_grounding`
 	# @used-by :mod:`test_stage4c_contract_cleanup`
+	# @used-by :mod:`test_staged_gates_aspect_engine`
 	# @used-by :mod:`test_stall_circuit_breaker`
 	# @used-by :mod:`test_stop_emergency_capture_and_foreign_sync`
 	# @used-by :mod:`test_stop_gate_contract`

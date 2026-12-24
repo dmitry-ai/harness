@@ -317,6 +317,7 @@ class GatePolicyInvariantSpecification:
 			r = []
 		return r
 	# 2026-12-09 "Implement GatePolicyInvariantSpecification and wire into StagedGates": https://github.com/dmitry-ai/harness/issues/644
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedGatePolicyCheck.StagedGatePolicyCheck.evaluate()`
 	# @used-by :meth:`GatePolicyInvariantSpecification.verify_staged()`
 	# @used-by :meth:`test_gate_policy_invariant_spec.GatePolicyInvariantSpecTests.test_01_target_filtering_and_sanctioned_lite_preservation()`
 	# @used-by :meth:`test_gate_policy_invariant_spec.GatePolicyInvariantSpecTests.test_02_rejects_client_volume_ceilings_and_unsolicited_lite_prompts()`
@@ -327,6 +328,8 @@ class GatePolicyInvariantSpecification:
 	def evaluate_source(cls, source: str, *, rel_path: str) -> list[str]:
 		rel = cls.__norm_rel(rel_path)
 		return [] if not cls.is_target(rel) else (cls.__check_review_json(source, rel) if cls.__REVIEW_JSON_PATH == rel else cls.__check_python(source, rel))
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedGatePolicyCheck.StagedGatePolicyCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__is_spec_target()`
 	# @used-by :meth:`GatePolicyInvariantSpecification.evaluate_source()`
 	# @used-by :meth:`GatePolicyInvariantSpecification.verify_staged()`
 	# @used-by :meth:`test_gate_policy_invariant_spec.GatePolicyInvariantSpecTests.test_01_target_filtering_and_sanctioned_lite_preservation()`
@@ -341,7 +344,6 @@ class GatePolicyInvariantSpecification:
 		rels = [p.relative_to(root).as_posix() for pfx in cls.__GATE_PREFIXES if (root / pfx).is_dir() for p in sorted((root / pfx).rglob('*.py'))]
 		rels.extend((e for e in sorted(cls.__EXACT_TARGETS) if (root / e).is_file()))
 		return cls.verify_staged(root, sorted(dict.fromkeys(rels)), use_index=False)
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
 	# @used-by :meth:`GatePolicyInvariantSpecification.scan_tree()`
 	# @used-by :meth:`test_gate_policy_invariant_spec.GatePolicyInvariantSpecTests.test_04_git_index_isolation_and_staged_gates_integration()`
 	@classmethod

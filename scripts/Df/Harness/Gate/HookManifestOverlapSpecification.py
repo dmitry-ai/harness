@@ -212,6 +212,7 @@ class HookManifestOverlapSpecification:
 		else:
 			r = None
 		return r
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
 	# @used-by :meth:`HookManifestOverlapSpecification.verify_staged()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_03_manifest_overlap_spec_detects_embedded_and_duplicate_dispatch()`
 	@classmethod
@@ -248,6 +249,7 @@ class HookManifestOverlapSpecification:
 			cands = cls.__matcher_candidates(entries)
 			r = entry_errs + cls.__check_duplicate_entries(entries, cands, source_label) + cls.__check_builtin_script_overlaps(entries, cands, source_label)
 		return r
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
 	# @used-by :meth:`HookManifestOverlapSpecification.verify_staged()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_03_manifest_overlap_spec_detects_embedded_and_duplicate_dispatch()`
 	# @used-by :meth:`test_markdown_slop_builtin_gate.MarkdownSlopBuiltinGateTests.test_03_hook_manifest_overlap_spec_retired_embedded_branch_and_keeps_duplicate_checks()`
@@ -264,13 +266,13 @@ class HookManifestOverlapSpecification:
 	@classmethod
 	def is_satisfied_by(cls, manifest: Mapping[str, Any], rules_server_gate_source: str | None=None) -> bool:
 		return 0 == len(cls.evaluate_manifest(manifest, rules_server_gate_source))
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__is_spec_target()`
 	# @used-by :meth:`HookManifestOverlapSpecification.verify_staged()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_03_manifest_overlap_spec_detects_embedded_and_duplicate_dispatch()`
 	@classmethod
 	def is_target(cls, rel_path: str) -> bool:
 		return cls.__norm_rel(rel_path) in cls.TARGET_PATHS
 	# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_03_manifest_overlap_spec_detects_embedded_and_duplicate_dispatch()`
 	@classmethod
 	def verify_staged(cls, repo_root: Path, staged_paths: Sequence[str], *, use_index: bool=True) -> list[str]:

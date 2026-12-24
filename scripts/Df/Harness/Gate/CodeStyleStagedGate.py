@@ -7,7 +7,6 @@ from Df.Harness.Tdd.Enforcement import Enforcement
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class CodeStyleStagedGate:
 	# @used-by :func:`agent_tools.code_style_gate.verify_staged_code_style_ratchet()`
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	# @used-by :meth:`test_nonpy_code_style_gate.NonPyCodeStyleGateTests.test_enforces_js_private_tag_underscore_prefix_and_separate_ordering_in_pretool_and_staged()`
 	# @used-by :meth:`test_test_sleep_budget_aspect.TestSleepBudgetAspectTests.test_04_code_style_checker_pretool_and_staged_gates_enforce_test_sleep_budget()`
@@ -22,7 +21,6 @@ class CodeStyleStagedGate:
 		return Enforcement.git_index_text(self.__repo, rel) if self.__use_index else (fpath.read_text(encoding='utf-8', errors='replace') if fpath.is_file() else None)
 	# 2026-12-17 "Enforce mage2pro non-Python coding conventions in rules and gates": https://github.com/dmitry-ai/harness/issues/772
 	# @used-by :func:`agent_tools.code_style_gate.verify_staged_code_style_ratchet()`
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	# @used-by :meth:`test_nonpy_code_style_gate.NonPyCodeStyleGateTests.test_enforces_js_private_tag_underscore_prefix_and_separate_ordering_in_pretool_and_staged()`
 	# @used-by :meth:`test_test_sleep_budget_aspect.TestSleepBudgetAspectTests.test_04_code_style_checker_pretool_and_staged_gates_enforce_test_sleep_budget()`

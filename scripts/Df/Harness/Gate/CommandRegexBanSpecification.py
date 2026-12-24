@@ -176,6 +176,7 @@ class CommandRegexBanSpecification:
 		return mapping
 	# @used-by :meth:`CommandRegexBanSpecification.scan_tree()`
 	# @used-by :meth:`CommandRegexBanSpecification.verify_staged()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.check()`
 	# @used-by :meth:`test_command_regex_ban.TestCommandRegexBanAndCliLazyImports.test_specification_catches_shlex_and_command_regex_regressions()`
 	@classmethod
@@ -194,7 +195,9 @@ class CommandRegexBanSpecification:
 	# @used-by :meth:`CommandRegexBanSpecification.evaluate_source()`
 	# @used-by :meth:`CommandRegexBanSpecification.scan_tree()`
 	# @used-by :meth:`CommandRegexBanSpecification.verify_staged()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__is_spec_target()`
 	@classmethod
 	def is_target(cls, rel_path: str) -> bool:
 		rel = cls.__norm_rel(rel_path)
@@ -211,7 +214,7 @@ class CommandRegexBanSpecification:
 				if cls.is_target(rel):
 					errs.extend(cls.evaluate_source(pyf.read_text(encoding='utf-8', errors='replace'), rel_path=rel))
 		return errs
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
+	# @used-by :meth:`test_staged_gates_aspect_engine.StagedGatesAspectEngineTests.test_03_staged_checks_enforce_hook_specs_ast_guards_and_gate_policy_invariants()`
 	@classmethod
 	def verify_staged(cls, repo_root: Path, staged_paths: Sequence[str], *, use_index: bool=True) -> list[str]:
 		repo = Path(repo_root).resolve()
