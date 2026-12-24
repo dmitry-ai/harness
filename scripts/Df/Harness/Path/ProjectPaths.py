@@ -886,6 +886,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_journal_metadata`
 	# @used-by :mod:`test_js_xref`
 	# @used-by :mod:`test_land_attempt_exclude_guard`
+	# @used-by :mod:`test_land_escalation_cross_branch`
 	# @used-by :mod:`test_landing_lease`
 	# @used-by :mod:`test_lazy_startup_and_native_reuse`
 	# @used-by :mod:`test_legacy_powershell_gate`
@@ -1264,6 +1265,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__turns_dir_for_root()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__match_turns_dir()`
+	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.__resolve_turns_dir()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__active_turn_paths()`
 	# @used-by :meth:`Df.Harness.Grounding.DeliveredIssueTracker.DeliveredIssueTracker.__append_registry_turns_dir()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.audit_saved_turns()`

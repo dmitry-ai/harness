@@ -1,10 +1,16 @@
 # 2026-12-23 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
 from __future__ import annotations
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
+from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Git.WorktreeExcludeManager import WorktreeExcludeManager
+from Df.Harness.Issue.SessionDetector import SessionDetector
+from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
+from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 from agent_tools.path_registry import project_paths
 from agent_tools.storage import locked, replace_bytes
 import json
@@ -14,9 +20,10 @@ class LandAttemptLedger:
 	MAX_ENTRIES = 128
 	TIMEOUT_SIGNATURE_RE = re.compile(r'\b(?:Timed\s+out|TimeoutExpired|TimeoutError)\b', re.IGNORECASE)
 	__TEST_STAGES = frozenset({'', 'diff_coverage', 'post_land_health', 'tests'})
+	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 	# @used-by :meth:`LandAttemptLedger.record()`
 	@classmethod
-	def __build_entry(cls, *, worktree: Path | str, candidate_tree_sha: str, main_head_sha: str, workers: int | None, res: dict[str, Any], turn_key: str | None) -> dict[str, Any]:
+	def __build_entry(cls, main_repo: Path | str, *, worktree: Path | str, extra_worktrees: Sequence[Path | str]=(), candidate_tree_sha: str, main_head_sha: str, workers: int | None, res: dict[str, Any], turn_key: str | None) -> dict[str, Any]:
 		tr = res.get('test_result') if isinstance(res.get('test_result'), dict) else {}
 		stage = str(res.get('stage') or '').strip()
 		is_test = stage in cls.__TEST_STAGES
@@ -24,8 +31,10 @@ class LandAttemptLedger:
 		fail_txt = f"{tr.get('failure_output') or ''}\n{res.get('error') or ''}" if is_test else ''
 		raw_w = workers if isinstance(workers, int) and (not isinstance(workers, bool)) else tr.get('workers')
 		eff_w = int(raw_w) if isinstance(raw_w, int) and (not isinstance(raw_w, bool)) else None
-		eff_tk = str(turn_key if None is not turn_key else os.environ.get('HARNESS_TURN_KEY') or '').strip()
-		return {'candidate_tree_sha': str(candidate_tree_sha or ''), 'failed_module': str(tr.get('failed_module') or '').strip() or None, 'landed': bool(res.get('landed')), 'main_head_sha': str(main_head_sha or ''), 'stage': stage or None, 'timed_out': timed_out, 'timeout_signature': timed_out or (is_test and cls.has_timeout_signature(fail_txt)), 'ts': datetime.now(timezone.utc).isoformat(), 'turn_key': eff_tk, 'valid': bool(res.get('valid')), 'workers': eff_w, 'worktree': Path(worktree).resolve().as_posix()}
+		sel_mode = str(tr.get('selection_mode') or res.get('selection_mode') or '').strip() or None
+		exec_files = [str(p) for p in (res.get('executable_files') or ()) if str(p).strip()]
+		wts = cls.__normalize_worktrees(worktree, extra_worktrees, res)
+		return {'candidate_tree_sha': str(candidate_tree_sha or ''), 'executable_files': exec_files, 'failed_module': str(tr.get('failed_module') or '').strip() or None, 'landed': bool(res.get('landed')), 'landed_head_sha': str(res.get('head') or '').strip() or None, 'main_head_sha': str(main_head_sha or ''), 'selection_mode': sel_mode, 'stage': stage or None, 'timed_out': timed_out, 'timeout_signature': timed_out or (is_test and cls.has_timeout_signature(fail_txt)), 'ts': datetime.now(timezone.utc).isoformat(), 'turn_key': cls.resolve_turn_key(main_repo, turn_key), 'valid': bool(res.get('valid')), 'workers': eff_w, 'worktree': Path(worktree).resolve().as_posix(), 'worktrees': wts}
 	# @used-by :meth:`LandAttemptLedger.read_recent()`
 	# @used-by :meth:`LandAttemptLedger.record()`
 	@staticmethod
@@ -59,6 +68,72 @@ class LandAttemptLedger:
 				r = LandAttemptLedger.__ts_in_window(row.get('ts'), start_ts, end_ts)
 		elif None is not start_ts:
 			r = LandAttemptLedger.__ts_in_window(row.get('ts'), start_ts, end_ts)
+		return r
+	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
+	# @used-by :meth:`LandAttemptLedger.__build_entry()`
+	@staticmethod
+	def __normalize_worktrees(worktree: Path | str, extra_worktrees: Sequence[Path | str], res: dict[str, Any]) -> list[str]:
+		raw = (worktree, *(extra_worktrees or ()), *(res.get('worktrees') or ()))
+		return list(dict.fromkeys((Path(str(w)).resolve().as_posix() for w in raw if isinstance(w, (str, Path)) and str(w).strip())))
+	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
+	# @used-by :meth:`LandAttemptLedger.__resolve_turns_dir_key()`
+	@classmethod
+	def __open_pointer_turn_key(cls, turns_dir: Path, ptr: dict[str, Any] | None) -> str:
+		r = ''
+		tk = str(ptr.get('turn_key') or '').strip() if isinstance(ptr, dict) and 'primary' == ptr.get('role') else ''
+		if tk:
+			st = cls.__read_json_dict(turns_dir / f'{tk}.json')
+			if None is st or 'open' == st.get('status'):
+				r = tk
+		return r
+	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
+	# @used-by :meth:`LandAttemptLedger.__open_pointer_turn_key()`
+	@staticmethod
+	def __read_json_dict(path: Path) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		if path.is_file():
+			try:
+				obj = json.loads(path.read_text(encoding='utf-8'))
+				if isinstance(obj, dict):
+					r = obj
+			except (OSError, ValueError):
+				r = None
+		return r
+	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
+	# @used-by :meth:`LandAttemptLedger.__resolve_turns_dir_key()`
+	@staticmethod
+	def __resolve_session_primary_cid() -> str:
+		plat, active_cid = SessionDetector().detect()
+		primary = TurnScopeResolver.resolve_primary_cid(plat, active_cid) if active_cid else ''
+		return primary or active_cid
+	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
+	# @used-by :meth:`LandAttemptLedger.__resolve_turns_dir_key()`
+	@staticmethod
+	def __resolve_turns_dir(main_repo: Path | str) -> Path | None:
+		resolved = Path(main_repo).resolve()
+		r = ExecutionReceiptRepository.resolve_turns_dir(resolved)
+		if None is r:
+			try:
+				cand = project_paths(resolved).turns_dir
+				r = cand if cand.is_dir() else None
+			except (OSError, ValueError):
+				r = None
+		return r
+	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
+	# @used-by :meth:`LandAttemptLedger.resolve_turn_key()`
+	@classmethod
+	def __resolve_turns_dir_key(cls, main_repo: Path | str) -> str:
+		r = ''
+		turns_dir = cls.__resolve_turns_dir(main_repo)
+		if None is not turns_dir:
+			cid = cls.__resolve_session_primary_cid()
+			ptr = ActiveTurnPointer.read(turns_dir, cid) if cid else None
+			if None is not ptr:
+				r = cls.__open_pointer_turn_key(turns_dir, ptr)
+			else:
+				suf = ActiveTurnPointer.SUFFIX
+				keys = {tk for fp in turns_dir.glob(f'*{suf}') if (tk := cls.__open_pointer_turn_key(turns_dir, ActiveTurnPointer.read(turns_dir, fp.name[:-len(suf)])))}
+				r = next(iter(keys)) if 1 == len(keys) else ''
 		return r
 	# @used-by :meth:`LandAttemptLedger.__matches_filter()`
 	@staticmethod
@@ -94,14 +169,17 @@ class LandAttemptLedger:
 		return rows[-max(1, int(limit)):]
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.run_guarded()`
 	# @used-by :meth:`test_land_attempt_exclude_guard.LandAttemptExcludeGuardTests.test_01_land_attempt_ledger_uses_isolated_subdir_and_preserves_telemetry_visibility()`
+	# @used-by :meth:`test_land_escalation_cross_branch.LandEscalationCrossBranchTests.test_01_ledger_resolves_omitted_turn_key_from_active_pointer_and_open_turn_state()`
+	# @used-by :meth:`test_land_escalation_cross_branch.LandEscalationCrossBranchTests.test_02_streak_survives_foreign_landings_and_escalates_repeated_unrelated_test_failures()`
+	# @used-by :meth:`test_land_escalation_cross_branch.LandEscalationCrossBranchTests.test_03_r2_batch_worktrees_full_window_and_cross_turn_deleted_repair_recovery()`
 	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_01_land_attempt_ledger_ring_buffer_and_timeout_signature_detection()`
 	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_02_escalation_blocks_repeat_unrelated_timeout_and_worker_downgrade_but_allows_related_and_repair()`
 	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_03_land_timeout_incident_detector_and_command_incident_classifier_integration()`
 	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_06_f1_to_f6_production_turn_state_default_workers_index_batch_repair_lease_and_kind()`
 	@classmethod
-	def record(cls, main_repo: Path | str, *, worktree: Path | str, candidate_tree_sha: str, main_head_sha: str, workers: int | None, res: dict[str, Any], ledger_path: Path | None=None, turn_key: str | None=None, max_entries: int=MAX_ENTRIES) -> dict[str, Any]:
+	def record(cls, main_repo: Path | str, *, worktree: Path | str, candidate_tree_sha: str, main_head_sha: str, workers: int | None, res: dict[str, Any], ledger_path: Path | None=None, turn_key: str | None=None, max_entries: int=MAX_ENTRIES, extra_worktrees: Sequence[Path | str]=()) -> dict[str, Any]:
 		path = Path(ledger_path) if None is not ledger_path else cls.default_path(main_repo)
-		entry = cls.__build_entry(worktree=worktree, candidate_tree_sha=candidate_tree_sha, main_head_sha=main_head_sha, workers=workers, res=res, turn_key=turn_key)
+		entry = cls.__build_entry(main_repo, worktree=worktree, extra_worktrees=extra_worktrees, candidate_tree_sha=candidate_tree_sha, main_head_sha=main_head_sha, workers=workers, res=res, turn_key=turn_key)
 		try:
 			WorktreeExcludeManager(path.parent).ensure()
 		except (OSError, RuntimeError):
@@ -113,3 +191,14 @@ class LandAttemptLedger:
 			body = ''.join((json.dumps(item, ensure_ascii=False, sort_keys=True) + '\n' for item in rows[-max(1, int(max_entries)):]))
 			replace_bytes(path, body.encode('utf-8'))
 		return entry
+	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
+	# @used-by :meth:`LandAttemptLedger.__build_entry()`
+	@classmethod
+	def resolve_turn_key(cls, main_repo: Path | str, turn_key: str | None) -> str:
+		explicit = str(turn_key or '').strip()
+		if explicit:
+			r = explicit
+		else:
+			env_tk = str(os.environ.get('HARNESS_TURN_KEY') or '').strip()
+			r = env_tk if env_tk else cls.__resolve_turns_dir_key(main_repo)
+		return r
