@@ -22,6 +22,7 @@ class WorktreeLander:
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_01_single_lander_phase2_retry_hits_cache_and_records_receipt()`
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_03_worktree_land_cli_defaults_record_impact_false_and_routes_suite_timeout()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_01_worktree_land_blocks_on_target_worktree_tdd_red_violation()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_02_sibling_violation_and_non_agent_cli_do_not_block_and_receipt_recorded()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_03_no_tests_override_on_executable_diff_does_not_forge_worktree_land_receipt()`
@@ -91,7 +92,8 @@ class WorktreeLander:
 			r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'dirty_main', 'Main checkout has uncommitted changes')
 		else:
 			# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
-			err, test_runs, test_res, plan = WorktreeRebaseVerifier(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=cfg['run_tests'], workers=cfg['workers'], no_tests_reason=cfg['no_tests_reason'], git_exec_fn=cfg.get('git_exec_fn'), polyglot_test_fn=cfg.get('polyglot_test_fn'), force_full_anchor=bool(cfg.get('force_full_anchor')), impact_index_path=cfg.get('impact_index_path'), record_impact=True).verify()
+			# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+			err, test_runs, test_res, plan = WorktreeRebaseVerifier(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=cfg['run_tests'], workers=cfg['workers'], no_tests_reason=cfg['no_tests_reason'], git_exec_fn=cfg.get('git_exec_fn'), polyglot_test_fn=cfg.get('polyglot_test_fn'), force_full_anchor=bool(cfg.get('force_full_anchor')), impact_index_path=cfg.get('impact_index_path'), record_impact=bool(cfg.get('record_impact', False)), suite_timeout=cfg.get('suite_timeout')).verify()
 			eff_health = bool(plan['should_run_post_health']) if None is not plan else cfg['run_tests']
 			r = err if None is not err else WorktreeMerger(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=eff_health, push=cfg['push'], remove=cfg['remove'], test_runs=test_runs, test_res=test_res, post_merge_fn=cfg['post_merge_fn'], promote_snapshot=cfg['promote_snapshot'], snapshot_store=cfg['snapshot_store'], tag=cfg['tag'], plan=plan, git_exec_fn=cfg.get('git_exec_fn'), cleanup_fn=cfg.get('cleanup_fn'), health_fn=cfg.get('health_fn')).merge()
 			LandSuiteRunner.finalize_landed_impact_index(self.__main_repo, r, impact_index_path=cfg.get('impact_index_path'))
@@ -137,7 +139,8 @@ class WorktreeLander:
 		for attempt in range(self.__retries):
 			tested_sha = self.__branch_sha()
 			# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
-			err, runs, test_res, plan = WorktreeRebaseVerifier(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=cfg['run_tests'], workers=cfg['workers'], no_tests_reason=cfg['no_tests_reason'], git_exec_fn=cfg.get('git_exec_fn'), polyglot_test_fn=cfg.get('polyglot_test_fn'), force_full_anchor=bool(cfg.get('force_full_anchor')), impact_index_path=cfg.get('impact_index_path'), record_impact=True).verify()
+			# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+			err, runs, test_res, plan = WorktreeRebaseVerifier(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=cfg['run_tests'], workers=cfg['workers'], no_tests_reason=cfg['no_tests_reason'], git_exec_fn=cfg.get('git_exec_fn'), polyglot_test_fn=cfg.get('polyglot_test_fn'), force_full_anchor=bool(cfg.get('force_full_anchor')), impact_index_path=cfg.get('impact_index_path'), record_impact=bool(cfg.get('record_impact', False)), suite_timeout=cfg.get('suite_timeout')).verify()
 			last_plan = plan
 			total_runs += runs
 			if None is not err:
@@ -152,6 +155,7 @@ class WorktreeLander:
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_01_single_lander_phase2_retry_hits_cache_and_records_receipt()`
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_03_worktree_land_cli_defaults_record_impact_false_and_routes_suite_timeout()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_01_worktree_land_blocks_on_target_worktree_tdd_red_violation()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_02_sibling_violation_and_non_agent_cli_do_not_block_and_receipt_recorded()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_03_no_tests_override_on_executable_diff_does_not_forge_worktree_land_receipt()`

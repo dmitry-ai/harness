@@ -604,6 +604,7 @@ class ProjectPaths:
 	# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
 	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_01_non_write_and_scratch_calls_open_transcript_zero_times()`
 	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_02_cold_code_call_uses_shared_span_reader_append_journal_and_segment_cache()`
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_02_test_impact_recorder_avoids_global_restart_events_across_tests()`
 	# @used-by :meth:`test_upwork_card_and_red_flags.UpworkCardAndRedFlagsTests.__make_project()`
 	# @used-by :meth:`test_upwork_card_and_red_flags.UpworkCardAndRedFlagsTests.test_sync_initial_hypothesis_writes_bare_url_and_no_markers()`
 	# @used-by :meth:`test_upwork_v2_root_card.UpworkV2RootCardTests.test_custom_registry_without_v2_upwork_falls_back_to_v2()`
@@ -1013,6 +1014,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_subagent_concurrency_pretool_gate`
 	# @used-by :mod:`test_subprocess_hygiene_and_tree_kill`
 	# @used-by :mod:`test_subprocess_hygiene_run_command_nul`
+	# @used-by :mod:`test_suite_timeout_and_impact_guard`
 	# @used-by :mod:`test_tab_chain_completion`
 	# @used-by :mod:`test_table_permission_o1_lazy_consumers`
 	# @used-by :mod:`test_tdd_build_ps1_runner`

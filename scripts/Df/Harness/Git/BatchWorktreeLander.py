@@ -30,6 +30,7 @@ class BatchWorktreeLander:
 	__UNUSED_USED_BY_RE = re.compile(r'^\s*(?:#|//|\*)\s*(?:-\s*)?@used-by\s+unused\s*$')
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_02_batch_lander_phase2_retry_hits_cache_across_new_commit_sha()`
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_04_batch_lander_and_land_suite_runner_forward_record_impact_and_suite_timeout()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_05_worktree_lander_and_batch_lander_dual_channel_proof_and_selective_counter()`
 	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_04_worktree_lander_and_batch_lander_record_attempts_and_block_on_escalation()`
 	def __init__(self, worktrees: Sequence[Path | str], cfg: dict, *, max_optimistic_retries: int=2) -> None:
@@ -313,7 +314,8 @@ class BatchWorktreeLander:
 				r: tuple[bool, dict | None, int] = (False, self.__fail(main_repo, staging, st_branch, 'batch_replay', rep_err, worktrees=[i['wt'] for i in items], test_runs=prior_runs), 0)
 			else:
 				# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
-				v_err, runs, test_res, plan = WorktreeRebaseVerifier(main_repo, staging, st_branch, cfg['target_branch'], run_tests=cfg['run_tests'], workers=cfg['workers'], no_tests_reason=cfg['no_tests_reason'], git_exec_fn=self.__git_exec, polyglot_test_fn=cfg.get('polyglot_test_fn'), force_full_anchor=True, impact_index_path=cfg.get('impact_index_path'), record_impact=True).verify()
+				# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+				v_err, runs, test_res, plan = WorktreeRebaseVerifier(main_repo, staging, st_branch, cfg['target_branch'], run_tests=cfg['run_tests'], workers=cfg['workers'], no_tests_reason=cfg['no_tests_reason'], git_exec_fn=self.__git_exec, polyglot_test_fn=cfg.get('polyglot_test_fn'), force_full_anchor=True, impact_index_path=cfg.get('impact_index_path'), record_impact=bool(cfg.get('record_impact', False)), suite_timeout=cfg.get('suite_timeout')).verify()
 				if None is not v_err:
 					r = (False, {**v_err, 'batch': True, 'worktrees': [i['wt'].as_posix() for i in items], 'tip_shas': [], 'tags': [], 'test_runs': prior_runs + runs}, runs)
 				else:

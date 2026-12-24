@@ -57,16 +57,17 @@ class PytestWorkstealRunner:
 		ok = (0 == rc) and (not timed_out) and (0 < total)
 		return {'elapsed': round(time.monotonic() - started, 3), 'failed_module': None if ok else PytestWorkstealRunner.__extract_failed_module(output, self.__modules, timed_out), 'failed_tests': failed, 'module_durations': PytestWorkstealRunner.__parse_module_durations(output), 'ok': ok, 'output': output, 'passed_tests': passed, 'returncode': rc, 'runner': 'pytest', 'skipped_tests': skipped, 'timed_out': timed_out, 'total_tests': total}
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
+	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 	# @used-by :meth:`PytestWorkstealRunner.__wait_proc()`
 	@staticmethod
 	def __advance_failfast(proc: subprocess.Popen, log_path: Path, now: float, state: list) -> bool:
 		killed_ff = False
 		if None is state[2]:
 			state[0], state[1], hit = PytestWorkstealRunner.__read_new_log_chunk(log_path, state[0], state[1])
-			state[2] = now + 0.5 if hit else None
+			state[2] = now + 2.0 if hit else None
 		elif None is state[3] and now >= state[2]:
 			ProcessTree(proc).kill_children()
-			state[3] = now + 3.0
+			state[3] = now + 2.0
 		elif None is not state[3] and now >= state[3]:
 			ProcessTree(proc).kill()
 			killed_ff = True
@@ -171,13 +172,6 @@ class PytestWorkstealRunner:
 			except OSError:
 				pass
 		return (offset, carry, matched)
-	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
-	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
-	@staticmethod
-	def __suite_timeout(module_timeout: float, module_count: int) -> float:
-		base = float(module_timeout)
-		return base if 1 >= module_count else max(base, min(900.0, base * 3.0))
 	# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :meth:`PytestWorkstealRunner.__build_pytest_cmd()`
@@ -215,6 +209,20 @@ class PytestWorkstealRunner:
 		if timed_out or killed_ff or None is not state[3]:
 			time.sleep(0.25)
 		return (1 if killed_ff else (proc.returncode if None is not proc.returncode else -1), timed_out)
+	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
+	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_01_compute_suite_timeout_and_graceful_failfast_drain()`
+	@staticmethod
+	def compute_suite_timeout(module_timeout: float, module_count: int, *, suite_timeout: float | None=None) -> float:
+		base = float(module_timeout)
+		if None is not suite_timeout and 0.0 < float(suite_timeout):
+			r = float(suite_timeout)
+		elif 1 >= module_count:
+			r = base
+		else:
+			r = max(base, min(1800.0, base * (6.0 if 100 <= module_count else 3.0)))
+		return r
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.resolve_runner_mode()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__execute_selected_runner()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
@@ -230,9 +238,10 @@ class PytestWorkstealRunner:
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__execute_selected_runner()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	@staticmethod
-	def run_for_parallel(tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=True) -> dict:
+	def run_for_parallel(tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=True, suite_timeout: float | None=None) -> dict:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-		eff_timeout = PytestWorkstealRunner.__suite_timeout(module_timeout, len(modules))
+		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+		eff_timeout = PytestWorkstealRunner.compute_suite_timeout(module_timeout, len(modules), suite_timeout=suite_timeout)
 		raw = PytestWorkstealRunner(tests_dir, modules, workers=workers, failfast=failfast, timeout=eff_timeout, env_extra=env_extra, low_priority=low_priority).run()
 		ok = bool(raw['ok'])
 		mod_durs = dict(raw.get('module_durations') or {})
@@ -243,10 +252,12 @@ class PytestWorkstealRunner:
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_for_suite()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_01_compute_suite_timeout_and_graceful_failfast_drain()`
 	@staticmethod
-	def run_for_suite(base: Path, ordered: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=True) -> dict:
+	def run_for_suite(base: Path, ordered: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=True, suite_timeout: float | None=None) -> dict:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-		eff_timeout = PytestWorkstealRunner.__suite_timeout(module_timeout, len(ordered))
+		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+		eff_timeout = PytestWorkstealRunner.compute_suite_timeout(module_timeout, len(ordered), suite_timeout=suite_timeout)
 		raw = PytestWorkstealRunner(base, ordered, workers=workers, failfast=failfast, timeout=eff_timeout, env_extra=env_extra, low_priority=low_priority).run()
 		ok = bool(raw['ok'])
 		mod_durs = dict(raw.get('module_durations') or {})

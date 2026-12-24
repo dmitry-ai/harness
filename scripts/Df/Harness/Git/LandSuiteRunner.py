@@ -20,10 +20,11 @@ import uuid
 class LandSuiteRunner:
 	__STAGED_TTL_SECONDS = 3600.0
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_04_batch_lander_and_land_suite_runner_forward_record_impact_and_suite_timeout()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_07_config_aspects_to_dict_and_overlay_composition_with_subset_diff_cov()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_08_f1_to_f4_live_cache_rebase_hit_staged_promotion_anchor_live_cov_and_fixture_fail_closed()`
-	def __init__(self, main_repo: Path, wt_path: Path, target_branch: str, *, workers: int | None, force_full_anchor: bool=False, impact_index_path: Path | None=None, record_impact: bool=False) -> None:
+	def __init__(self, main_repo: Path, wt_path: Path, target_branch: str, *, workers: int | None, force_full_anchor: bool=False, impact_index_path: Path | None=None, record_impact: bool=False, suite_timeout: float | None=None) -> None:
 		self.__main_repo = Path(main_repo).resolve()
 		self.__wt_path = Path(wt_path).resolve()
 		self.__target_branch = target_branch
@@ -31,10 +32,13 @@ class LandSuiteRunner:
 		self.__force_full_anchor = bool(force_full_anchor)
 		self.__impact_index_path = impact_index_path
 		self.__record_impact = bool(record_impact)
+		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+		self.__suite_timeout = suite_timeout
 	# @used-by :meth:`LandSuiteRunner.__run_tier1_anchor()`
 	def __default_anchor_run(self, tests_dir: Path, timings_path: Path | None, impact_env: dict[str, str] | None) -> tuple[bool, int, dict | None, dict]:
 		from agent_tools.parallel_runner import run_parallel_tests
-		res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, env_extra=impact_env, emit_receipt=False)
+		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+		res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, env_extra=impact_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
 		return (bool(res.get('ok')), 1, res, {'valid': True, 'checked_functions': 0, 'uncovered': []})
 	# @used-by :meth:`LandSuiteRunner.__stage_impact_index()`
 	# @used-by :meth:`LandSuiteRunner.select_plan()`
@@ -126,7 +130,8 @@ class LandSuiteRunner:
 		mods = list(selection.tier1_modules)
 		eff_w = max(1, min(len(mods), int(self.__workers or 4)))
 		eff_env = {'PYTHONDONTWRITEBYTECODE': '1', **(cov_overlay or {})}
-		res = ParallelRunner(tests_dir, workers=eff_w, modules=mods, failfast=True, env_extra=eff_env, emit_receipt=False).run()
+		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+		res = ParallelRunner(tests_dir, workers=eff_w, modules=mods, failfast=True, env_extra=eff_env, emit_receipt=False, suite_timeout=self.__suite_timeout).run()
 		return (bool(res.get('ok')), 1, res)
 	# @used-by :meth:`LandSuiteRunner.__run_anchor_live_cov()`
 	# @used-by :meth:`LandSuiteRunner.__run_anchor_with_live()`
@@ -206,6 +211,7 @@ class LandSuiteRunner:
 				r = 0 < TestImpactIndex.increment_selective_commits(idx_path)
 		return r
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_python_suite_with_cov()`
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_04_batch_lander_and_land_suite_runner_forward_record_impact_and_suite_timeout()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_07_config_aspects_to_dict_and_overlay_composition_with_subset_diff_cov()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_08_f1_to_f4_live_cache_rebase_hit_staged_promotion_anchor_live_cov_and_fixture_fail_closed()`

@@ -107,6 +107,7 @@ if _here not in _seen:
 	_ACTIVE_RECORDERS: list[TestImpactRecorder] = []
 	_AUDIT_INSTALLED = False
 	# @used-by :meth:`TestImpactRecorder.pytest_plugin()`
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_02_test_impact_recorder_avoids_global_restart_events_across_tests()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_03_test_impact_recorder_records_in_process_symbols_config_reads_and_free_tool_id()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_06_direct_callback_and_config_predicate_contracts()`
 	def __init__(self, *, repo_root: Path, shards_dir: Path) -> None:
@@ -119,6 +120,8 @@ if _here not in _seen:
 		self.__had_env_nodeid = False
 		self.__path_cache: dict[str, str] = {}
 		self.__aspects: dict[str, set[str]] = {}
+		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+		self.__test_codes: dict[int, Any] = {}
 	# @used-by :meth:`TestImpactRecorder.start()`
 	@classmethod
 	def __audit_dispatch(cls, event: str, args: tuple[Any, ...]) -> None:
@@ -140,17 +143,23 @@ if _here not in _seen:
 			rel = self.__rel_repo_path(raw_path)
 			if rel and AstSymbolHasher.is_tracked_config_rel(rel):
 				self.__aspects.setdefault(f'cfg:{rel}', set()).add(nodeid)
+	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 	# @used-by :meth:`TestImpactRecorder.start()`
 	def __on_py_start(self, code: Any, _offset: int) -> object:
-		mon = sys.monitoring
-		nodeid = self.__nodeid or os.environ.get('HARNESS_IMPACT_NODEID') or ''
-		if nodeid:
+		code_id = id(code)
+		r: object = None
+		if code_id not in self.__test_codes:
 			rel = self.__rel_repo_path(code.co_filename)
-			if rel and rel.startswith('scripts/'):
-				qname = TestImpactRecorder.__normalize_qualname(code)
-				if not (TestImpactRecorder.__SELF_REL == rel and qname in TestImpactRecorder.__SKIP_SELF_QUALS):
-					self.__aspects.setdefault(f'sym:{rel}::{qname}', set()).add(nodeid)
-		return mon.DISABLE
+			if not (rel and rel.startswith('scripts/')):
+				r = sys.monitoring.DISABLE
+			else:
+				nodeid = self.__nodeid or os.environ.get('HARNESS_IMPACT_NODEID') or ''
+				if nodeid:
+					self.__test_codes[code_id] = code
+					qname = TestImpactRecorder.__normalize_qualname(code)
+					if not (TestImpactRecorder.__SELF_REL == rel and qname in TestImpactRecorder.__SKIP_SELF_QUALS):
+						self.__aspects.setdefault(f'sym:{rel}::{qname}', set()).add(nodeid)
+		return r
 	# @used-by :meth:`TestImpactRecorder.__on_open()`
 	# @used-by :meth:`TestImpactRecorder.__on_py_start()`
 	def __rel_repo_path(self, raw_path: str) -> str:
@@ -178,22 +187,25 @@ if _here not in _seen:
 				mon.free_tool_id(tid)
 			except Exception:
 				pass
+	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 	# @used-by :meth:`TestImpactRecorder.pytest_plugin()`
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_02_test_impact_recorder_avoids_global_restart_events_across_tests()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_03_test_impact_recorder_records_in_process_symbols_config_reads_and_free_tool_id()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_06_direct_callback_and_config_predicate_contracts()`
 	def begin_test(self, nodeid: str) -> None:
+		self.__test_codes.clear()
 		self.__had_env_nodeid = 'HARNESS_IMPACT_NODEID' in os.environ
 		self.__prev_env_nodeid = os.environ.get('HARNESS_IMPACT_NODEID')
 		self.__nodeid = str(nodeid or '').strip()
 		if self.__nodeid:
 			os.environ['HARNESS_IMPACT_NODEID'] = self.__nodeid
-		mon = getattr(sys, 'monitoring', None)
-		if None is not mon and None is not self.__tool_id:
-			mon.restart_events()
+	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 	# @used-by :meth:`TestImpactRecorder.pytest_plugin()`
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_02_test_impact_recorder_avoids_global_restart_events_across_tests()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_03_test_impact_recorder_records_in_process_symbols_config_reads_and_free_tool_id()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_06_direct_callback_and_config_predicate_contracts()`
 	def end_test(self) -> None:
+		self.__test_codes.clear()
 		self.__nodeid = ''
 		if self.__had_env_nodeid and None is not self.__prev_env_nodeid:
 			os.environ['HARNESS_IMPACT_NODEID'] = self.__prev_env_nodeid
@@ -239,6 +251,7 @@ if _here not in _seen:
 			def pytest_sessionfinish(self, session: Any, exitstatus: int) -> None:
 				rec.stop_and_flush()
 		return _ImpactPlugin()
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_02_test_impact_recorder_avoids_global_restart_events_across_tests()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_03_test_impact_recorder_records_in_process_symbols_config_reads_and_free_tool_id()`
 	def start(self) -> None:
 		if not TestImpactRecorder._AUDIT_INSTALLED:
@@ -259,6 +272,7 @@ if _here not in _seen:
 					except ValueError:
 						continue
 	# @used-by :meth:`TestImpactRecorder.pytest_plugin()`
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_02_test_impact_recorder_avoids_global_restart_events_across_tests()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_03_test_impact_recorder_records_in_process_symbols_config_reads_and_free_tool_id()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_06_direct_callback_and_config_predicate_contracts()`
 	def stop_and_flush(self) -> Path | None:
