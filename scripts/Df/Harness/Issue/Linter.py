@@ -9,6 +9,8 @@ import re
 REPO_RE = re.compile('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
 _CODE_SPAN_RE = re.compile('```.*?```|`[^`\\r\\n]+`', re.S)
 _FENCED_RE = re.compile('```[\\s\\S]*?```')
+# 2026-12-24 "Reject backticked URLs and commit SHAs in GitHub issue linter": https://github.com/dmitry-ai/harness/issues/887
+_MD_LINK_SPAN_RE = re.compile('\\[[^\\]\\r\\n]+\\](?:\\([^\\)\\r\\n]+\\)|\\[[^\\]\\r\\n]*\\])')
 _M_SUBTASK_LINE_RE = re.compile('^(?:\\s*#{1,6}\\s+(?:\\d+(?:\\.\\d+)*\\.?\\s*)?|\\s*(?:[-*+]|\\d+[.)])\\s+)(?:\\*\\*|__|`|\\u00ab|"|\\\')*(?:(?i:implement|fix|add|enforce|update|resolve|subtask|method|\\u0440\\u0435\\u0430\\u043b\\u0438\\u0437\\u043e\\u0432\\u0430\\u0442\\u044c|\\u0438\\u0441\\u043f\\u0440\\u0430\\u0432\\u0438\\u0442\\u044c|\\u0434\\u043e\\u0431\\u0430\\u0432\\u0438\\u0442\\u044c|\\u043f\\u043e\\u0434\\u0437\\u0430\\u0434\\u0430\\u0447\\u0430|\\u043c\\u0435\\u0442\\u043e\\u0434)\\s+)?(?:\\*\\*|__|`|\\u00ab|"|\\\')*(?P<mid>M-(?:[A-Za-z]+-)*\\d+)[A-Za-z]?\\b', re.M)
 _PARENT_ARG_URL_RE = re.compile('^https://github\\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\\d+)/?$')
 _PARENT_DECL_RE = re.compile('(?im)^\\s*(?:[-*+]\\s+)?(?:\\*\\*|__)?(?:parent(?:\\s+issue)?|subtask\\s+of|child\\s+of|part\\s+of)(?:(?:\\*\\*|__)\\s*[:\\u2014-]|\\s*[:\\u2014-]\\s*(?:\\*\\*|__)?)\\s*(?:(?:\\[[^\\]]*\\]\\()?https://github\\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\\d+)\\)?|#(\\d+)\\b)')
@@ -26,6 +28,9 @@ _PATTERN_RULES = (
 	('no_log_fence', re.compile('\\(\\s*,\\s*\\)|\\(\\s*,\\s*[^)\\s]|(?<!,)\\bempty\\(\\s*\\)|\\?callable\\s+=\\s*null'), 'EATEN_VARIABLE_ARG', 'Contains empty function parameter/argument slot (caused by PowerShell expanding $var to empty string)'),
 	('full', re.compile('<(?:type|argument|preference|plugin|virtualType|job|group)\\b[^>]*\\b(?:name|xsi:type|id|instance|method)=[^"\\\'\\s>]+'), 'UNQUOTED_XML_ATTR', 'Contains unquoted XML attribute (caused by PowerShell 5.1 stripping double quotes when passing --body $var)'),
 	('strip', re.compile('(\\(\\s*\\\\?|\\b(?:version|from|to|in|at|with|by|for)\\s*`?)$'), 'TRUNCATED_END', 'Text ends abruptly with an unfinished token or open delimiter (caused by PowerShell `0 -> NUL byte truncation)'),
+	# 2026-12-24 "Reject backticked URLs and commit SHAs in GitHub issue linter": https://github.com/dmitry-ai/harness/issues/887
+	('no_fence_links', re.compile('(?i)`https?://[A-Za-z0-9][^`\\s<>]*`'), 'BACKTICKED_URL', 'Contains bare HTTP(S) URL wrapped in inline backticks (for example, `https://example.com`), which disables clickable links on GitHub; write a bare URL or a Markdown link instead'),
+	('no_fence_links', re.compile('(?i)(?:\\bcommits?\\b|\\b\\u043a\\u043e\\u043c\\u043c\\u0438\\u0442\\w*)(?:\\s+(?:sha|hash|\\u0445\\u0435\\u0448))?[*_:\\s]{0,6}`[0-9a-f]{7,40}`'), 'BACKTICKED_COMMIT_SHA', 'Contains a commit SHA wrapped in inline backticks, which disables GitHub commit auto-linking; write a bare SHA or a clickable commit URL instead'),
 )
 _PSEUDO_FENCE_RE = re.compile('^``[a-zA-Z]*$')
 _REF_ID_RE = re.compile('(?:#(\\d+)\\b|https://github\\.com/[^\\s)]+/issues/(\\d+)\\b)')
@@ -80,6 +85,12 @@ class Linter:
 				out.append({'code': 'BUNDLED_SUBTASKS_IN_SINGLE_ISSUE', 'message': f'Issue body bundles multiple autonomous remediation subtasks ({joined_m}); document the original problem in a parent issue and create a separate child issue (--parent <N>) with its own commit for each autonomous subtask'})
 			if None is parent_number:
 				Linter.check_arch_policy(text, out, workspace_root=workspace_root, allow_triage_only=allow_triage_only, allow_design_draft=allow_design_draft)
+	# 2026-12-24 "Reject backticked URLs and commit SHAs in GitHub issue linter": https://github.com/dmitry-ai/harness/issues/887
+	# @used-by :meth:`Linter.__check_encoding_and_patterns()`
+	@staticmethod
+	def __strip_fences_and_md_links(text: str) -> str:
+		from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
+		return _MD_LINK_SPAN_RE.sub('', '\n'.join((raw for _, raw, fenced in dfh_mask_fenced_lines(text) if not fenced)))
 	# @used-by :meth:`Linter.lint()`
 	@staticmethod
 	def __check_encoding_and_patterns(text: str, out: list[dict[str, Any]]) -> None:
@@ -92,7 +103,8 @@ class Linter:
 			if 32 > code and ch not in ('\r', '\n', '\t') or 127 == code:
 				out.append({'code': 'CONTROL_CHAR', 'offset': idx, 'char': f'U+{code:04X}', 'message': f'Contains ASCII control character U+{code:04X} at offset {idx} (caused by PowerShell backtick escapes such as `0, `a, `b, `f, `v inside "..." or @"..."@)'})
 				break
-		views = {'full': text, 'no_code': _CODE_SPAN_RE.sub('', text), 'no_log_fence': _FENCED_RE.sub(lambda m: '' if m.group(0).startswith(('```\n', '```\r\n')) else m.group(0), text), 'strip': text.strip()}
+		# 2026-12-24 "Reject backticked URLs and commit SHAs in GitHub issue linter": https://github.com/dmitry-ai/harness/issues/887
+		views = {'full': text, 'no_code': _CODE_SPAN_RE.sub('', text), 'no_fence_links': Linter.__strip_fences_and_md_links(text), 'no_log_fence': _FENCED_RE.sub(lambda m: '' if m.group(0).startswith(('```\n', '```\r\n')) else m.group(0), text), 'strip': text.strip()}
 		for view_key, pat, code_name, msg in _PATTERN_RULES:
 			if pat.search(views[view_key]):
 				out.append({'code': code_name, 'message': msg})
@@ -254,6 +266,9 @@ class Linter:
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :func:`agent_tools.github_issue.lint_issue_markdown()`
 	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_04_design_draft_linter_proxy_evidence_and_issue_locks()`
+	# @used-by :meth:`test_issue_linter_backticked_links.IssueLinterBacktickedLinksTests.test_01_allows_clickable_links_commands_placeholders_and_fenced_blocks()`
+	# @used-by :meth:`test_issue_linter_backticked_links.IssueLinterBacktickedLinksTests.test_02_rejects_backticked_urls_and_commit_shas_in_prose()`
+	# @used-by :meth:`test_issue_linter_backticked_links.IssueLinterBacktickedLinksTests.test_03_handles_nested_tilde_fences_markdown_links_and_case_variants()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`

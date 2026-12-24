@@ -862,6 +862,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_issue_first_pre_tool_toctou`
 	# @used-by :mod:`test_issue_first_pre_tool_use`
 	# @used-by :mod:`test_issue_first_rules_contract`
+	# @used-by :mod:`test_issue_linter_backticked_links`
 	# @used-by :mod:`test_issue_preflight_and_batch`
 	# @used-by :mod:`test_java_xref`
 	# @used-by :mod:`test_journal_clarifications_and_disclosure`
