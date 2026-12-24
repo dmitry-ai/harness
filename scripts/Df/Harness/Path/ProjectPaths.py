@@ -933,6 +933,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_platform_review_storage_root`
 	# @used-by :mod:`test_policy_compiler_lifecycle`
 	# @used-by :mod:`test_policy_provenance_and_circuit_breaker`
+	# @used-by :mod:`test_policy_timeout_and_pretool_retry`
 	# @used-by :mod:`test_polyglot_land`
 	# @used-by :mod:`test_pretool_incremental_projection`
 	# @used-by :mod:`test_pretool_trace_o1_journal`

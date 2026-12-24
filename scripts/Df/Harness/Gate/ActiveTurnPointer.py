@@ -405,6 +405,7 @@ class ActiveTurnPointer:
 				cls.__SCOPED_CONTEXT.reset(tok)
 	# @used-by :func:`test_cdp_browser_gate_switch._seed_policy_turn()`
 	# @used-by :func:`test_markdown_slop_gate_engine._seed_turn_policy()`
+	# @used-by :func:`test_policy_timeout_and_pretool_retry._seed_pending_turn()`
 	# @used-by :func:`test_turn_telemetry_recorder._seed_pointer_workspace()`
 	# @used-by :func:`test_upwork_workflow_roundtrip_and_cold_budget._seed_handoff_client_turn()`
 	# @used-by :meth:`ActiveTurnPointer.__cache_fallback_pointers()`

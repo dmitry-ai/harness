@@ -14,7 +14,8 @@ import urllib.request
 class DaemonPolicyAdapter:
 	DEFAULT_MODEL: dict[str, str] = {'id': 'gemini-2.5-flash-lite', 'providerID': 'google-ai-plan'}
 	ENDPOINT = '/api/experimental/generate/text'
-	MAX_TIMEOUT_S = 2.0
+	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
+	MAX_TIMEOUT_S = 12.0
 	__LOOPBACK_HOSTS = frozenset({'127.0.0.1', '::1', 'localhost'})
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__resolve_oc_extractor()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__resolve_extractor()`
@@ -103,8 +104,9 @@ class DaemonPolicyAdapter:
 		if parsed.scheme not in ('http', 'https') or (parsed.hostname or '').lower() not in self.__LOOPBACK_HOSTS:
 			raise ValueError(f'Non-loopback OpenCode service URL is prohibited: {base_url!r}')
 		return (base_url, str(svc.get('password') or ''), svc)
+	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_04_opencode_adapter_uses_loopback_basic_auth_and_rejects_non_loopback()`
-	def extract(self, prompt: str, *, timeout: float=2.0) -> dict[str, Any]:
+	def extract(self, prompt: str, *, timeout: float=12.0) -> dict[str, Any]:
 		t0 = time.monotonic()
 		deadline = t0 + min(max(0.01, float(timeout)), self.MAX_TIMEOUT_S)
 		base_url, password, svc = self.__resolve_service()

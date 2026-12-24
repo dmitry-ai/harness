@@ -14,9 +14,12 @@ from Df.Harness.Policy.PolicyReportValidator import PolicyReportValidator
 from Df.Harness.Policy.TurnPolicyRepository import TurnPolicyRepository
 import hashlib
 import json
+import time
 class PolicyCompilerService:
-	DEFAULT_TIMEOUT_S = 2.0
+	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
+	DEFAULT_TIMEOUT_S = 12.0
 	MAX_PRETOOL_RETRIES = 1
+	RETRY_LOCK_TIMEOUT_S = 3.0
 	# @used-by :meth:`PolicyCompilerService.__fold_deltas()`
 	@classmethod
 	def __apply_delta(cls, grants: dict[str, set[str]], restrictions: dict[str, set[str]], delta: Mapping[str, Any]) -> None:
@@ -121,6 +124,12 @@ class PolicyCompilerService:
 		if not isinstance(res, Mapping):
 			raise RuntimeError('PolicyExtractorPort.extract must return a mapping')
 		return dict(res)
+	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
+	# @used-by :meth:`PolicyCompilerService.__run_locked_retry()`
+	# @used-by :meth:`PolicyCompilerService.maybe_retry_pending()`
+	@classmethod
+	def __is_retry_eligible(cls, existing: Mapping[str, Any] | None) -> bool:
+		return isinstance(existing, Mapping) and bool(existing.get('pending_retry')) and cls.MAX_PRETOOL_RETRIES > int(existing.get('retry_attempts') or 0)
 	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
 	@classmethod
 	def __load_existing_context(cls, tdir: Path, turn_key: str, existing_policy: Mapping[str, Any] | None, cur_start_step: int | None) -> tuple[Mapping[str, Any] | None, int | None]:
@@ -163,6 +172,7 @@ class PolicyCompilerService:
 		return int(existing.get('retry_attempts') or 0) if same else 0
 	# @used-by :meth:`PolicyCompilerService.__load_existing_context()`
 	# @used-by :meth:`PolicyCompilerService.__prior_candidate()`
+	# @used-by :meth:`PolicyCompilerService.__run_locked_retry()`
 	# @used-by :meth:`PolicyCompilerService.maybe_retry_pending()`
 	@staticmethod
 	def __read_json_dict(path: Path) -> dict[str, Any] | None:
@@ -207,6 +217,21 @@ class PolicyCompilerService:
 				bucket[aid].difference_update(surfs)
 				if not bucket[aid]:
 					bucket.pop(aid, None)
+	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
+	# @used-by :meth:`PolicyCompilerService.maybe_retry_pending()`
+	@classmethod
+	def __run_locked_retry(cls, tdir: Path, turn_key: str, *, conversation_id: str | None, platform: str | None, requests: Sequence[Mapping[str, Any]] | None, clarifications: Sequence[Mapping[str, Any]] | None, registry: AspectRegistry | None, extractor: Any, deadline: float, backend: Any, instance: Any, ops: Mapping[str, Any] | None) -> dict[str, Any] | None:
+		st = cls.__read_json_dict(tdir / f'{turn_key}.json') or {}
+		ex = st.get('aspect_policy') if isinstance(st.get('aspect_policy'), Mapping) else None
+		rem = deadline - time.monotonic()
+		r: dict[str, Any] | None = dict(ex) if None is not ex else None
+		if cls.__is_retry_eligible(ex) and 0.0 < rem:
+			eff_cid = str(conversation_id or st.get('conversation_id') or '').strip()
+			eff_plat = str(platform or st.get('platform') or ex.get('platform') or '').strip()
+			eff_reqs = st.get('requests') or () if None is requests else requests
+			eff_clars = st.get('clarifications') or () if None is clarifications else clarifications
+			r = cls.compile_turn_policy(tdir, turn_key, conversation_id=eff_cid, platform=eff_plat, requests=eff_reqs, clarifications=eff_clars, registry=registry, extractor=extractor, timeout=rem, backend=st.get('native_backend') if None is backend else backend, instance=st.get('instance') if None is instance else instance, ops=ops, persist=True, existing_policy=ex, is_retry=True)
+		return r
 	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
 	@staticmethod
 	def __should_reuse_existing(existing: Mapping[str, Any] | None, cb: Mapping[str, Any], is_retry: bool) -> bool:
@@ -236,9 +261,10 @@ class PolicyCompilerService:
 		doc = cls.compile_turn_policy(tdir, str(value.get('key') or ''), conversation_id=str(native.get('conversation_id') or value.get('conversation_id') or ''), platform=str(native.get('platform') or value.get('platform') or ''), requests=turn.get('requests') or value.get('requests') or (), clarifications=turn.get('clarifications') or value.get('clarifications') or (), registry=reg, extractor=eff_ops.get('policy_extractor'), backend=native.get('native_backend'), instance=native.get('instance'), ops=eff_ops, persist=False, existing_policy=value.get('aspect_policy') if isinstance(value.get('aspect_policy'), Mapping) else None, cur_start_step=turn.get('start_step') if int is type(turn.get('start_step')) else None)
 		value['aspect_policy'] = doc
 		return ActivePolicyProjection.project_digest(doc)
+	# @used-by :func:`test_policy_timeout_and_pretool_retry._seed_pending_turn()`
 	# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__refresh_compiled_policy()`
+	# @used-by :meth:`PolicyCompilerService.__run_locked_retry()`
 	# @used-by :meth:`PolicyCompilerService.compile_in_begin()`
-	# @used-by :meth:`PolicyCompilerService.maybe_retry_pending()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_02_real_prompts_grants_restrictions_and_non_directive_cases()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_03_multi_turn_grant_inherit_and_revoke_lifecycle()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_04_live_loopback_http_opencode_daemon_compiles_policy_into_markdown_slop_gate()`
@@ -246,6 +272,7 @@ class PolicyCompilerService:
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_02_daemon_timeout_fail_closed_pending_retry_and_single_pretool_retry_cap()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_03_multi_turn_conversation_inheritance_chronological_grant_revoke_and_presets()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_06_r1_fixes_exhausted_circuit_key_pending_retry_roundtrip_locked_sig_and_turn_carry()`
+	# @used-by :meth:`test_policy_timeout_and_pretool_retry.PolicyTimeoutAndPretoolRetryTests.test_01_daemon_policy_adapters_compiler_and_ask_question_gate_allow_realistic_timeout()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_04_stage_adapter_rule_file_surface_allows_aspect_and_compiler_default_catalog()`
 	@classmethod
 	def compile_turn_policy(cls, turns_dir: Path | str, turn_key: str, *, conversation_id: str, platform: str, requests: Sequence[Mapping[str, Any]], clarifications: Sequence[Mapping[str, Any]]=(), registry: AspectRegistry | None=None, extractor: Any=None, prior_policy: Mapping[str, Any] | None=None, extra_attachments: Sequence[Mapping[str, Any]]=(), timeout: float=DEFAULT_TIMEOUT_S, backend: Any=None, instance: Any=None, ops: Mapping[str, Any] | None=None, persist: bool=True, existing_policy: Mapping[str, Any] | None=None, cur_start_step: int | None=None, is_retry: bool=False) -> dict[str, Any]:
@@ -261,7 +288,8 @@ class PolicyCompilerService:
 			cur_key = str(cb['circuit_key'])
 			r = cls.__compile_unlocked(registry=reg, platform=platform, requests=requests, clarifications=clarifications, prior_policy=prior, extra_attachments=extra_attachments, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops=eff_ops, circuit_key=cur_key, clar_count=clar_cnt, prior_retries=cls.__prior_retries_for_key(existing, cur_key), is_retry=is_retry)
 			if persist:
-				TurnPolicyRepository.write_policy(tdir, turn_key, r, conversation_id=conversation_id)
+				# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
+				r = TurnPolicyRepository.write_policy(tdir, turn_key, r, conversation_id=conversation_id, lock_timeout=cls.RETRY_LOCK_TIMEOUT_S if is_retry else 15.0, only_if_pending_circuit=cur_key if is_retry else None)
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_commands._persist_begin_state()`
 	@classmethod
@@ -273,18 +301,22 @@ class PolicyCompilerService:
 		if 'open' == value.get('status'):
 			TurnTelemetryRepository.sync_begin_telemetry(root, native, turn, value, launcher_handoff, folder_fn)
 		return cls.sync_begin_projection(root, native, value, state_path=path, ops=ops)
+	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__retry_pending_policy()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_02_daemon_timeout_fail_closed_pending_retry_and_single_pretool_retry_cap()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_06_r1_fixes_exhausted_circuit_key_pending_retry_roundtrip_locked_sig_and_turn_carry()`
 	@classmethod
-	def maybe_retry_pending(cls, turns_dir: Path | str, turn_key: str, *, conversation_id: str, platform: str, requests: Sequence[Mapping[str, Any]] | None=None, clarifications: Sequence[Mapping[str, Any]] | None=None, registry: AspectRegistry | None=None, extractor: Any=None, timeout: float=DEFAULT_TIMEOUT_S, backend: Any=None, instance: Any=None, ops: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
+	def maybe_retry_pending(cls, turns_dir: Path | str, turn_key: str, *, conversation_id: str | None=None, platform: str | None=None, requests: Sequence[Mapping[str, Any]] | None=None, clarifications: Sequence[Mapping[str, Any]] | None=None, registry: AspectRegistry | None=None, extractor: Any=None, timeout: float=DEFAULT_TIMEOUT_S, backend: Any=None, instance: Any=None, ops: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		tdir = Path(turns_dir).resolve()
-		st = cls.__read_json_dict(tdir / f'{turn_key}.json') or {}
-		existing = st.get('aspect_policy') if isinstance(st.get('aspect_policy'), Mapping) else None
+		pre_st = cls.__read_json_dict(tdir / f'{turn_key}.json') or {}
+		pre_ex = pre_st.get('aspect_policy') if isinstance(pre_st.get('aspect_policy'), Mapping) else None
 		r: dict[str, Any] | None = None
-		if isinstance(existing, Mapping) and bool(existing.get('pending_retry')) and cls.MAX_PRETOOL_RETRIES > int(existing.get('retry_attempts') or 0):
-			eff_reqs = requests if None is not requests else (st.get('requests') or ())
-			eff_clars = clarifications if None is not clarifications else (st.get('clarifications') or ())
-			r = cls.compile_turn_policy(tdir, turn_key, conversation_id=conversation_id, platform=platform, requests=eff_reqs, clarifications=eff_clars, registry=registry, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops=ops, persist=True, existing_policy=existing, cur_start_step=st.get('native_start_step') if int is type(st.get('native_start_step')) else None, is_retry=True)
+		if cls.__is_retry_eligible(pre_ex):
+			from Df.Harness.lib.storage import dfh_locked
+			budget_s = min(max(0.01, float(timeout)), cls.DEFAULT_TIMEOUT_S)
+			deadline = time.monotonic() + budget_s
+			with dfh_locked(tdir / f'turn-{turn_key}-policy-retry.lock', timeout=budget_s):
+				r = cls.__run_locked_retry(tdir, turn_key, conversation_id=conversation_id, platform=platform, requests=requests, clarifications=clarifications, registry=registry, extractor=extractor, deadline=deadline, backend=backend, instance=instance, ops=ops)
 		return r
 	# @used-by :meth:`PolicyCompilerService.finalize_begin_locked()`
 	@classmethod

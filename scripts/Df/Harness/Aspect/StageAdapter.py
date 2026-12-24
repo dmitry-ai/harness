@@ -140,6 +140,20 @@ class StageAdapter:
 			if None is eff_tdir:
 				eff_tdir = p_found[1] if None is not p_found else (cls.__turns_dir_for_root(raw_root) if None is not raw_root else None)
 		return (eff_tdir, eff_cid)
+	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
+	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
+	@staticmethod
+	def __retry_pending_policy(turns_dir: Path | str | None, turn_key: str | None, conversation_id: str | None, policy: TurnAspectPolicy) -> TurnAspectPolicy:
+		r = policy
+		tk = str(turn_key or '').strip()
+		if policy.pending_retry and None is not turns_dir and tk:
+			try:
+				from Df.Harness.Policy.PolicyCompilerService import PolicyCompilerService
+				retried = PolicyCompilerService.maybe_retry_pending(turns_dir, tk, conversation_id=str(conversation_id or '').strip() or None)
+				r = TurnAspectPolicy.from_dict(retried) if isinstance(retried, Mapping) else StageAdapter.resolve_policy(turns_dir=turns_dir, conversation_id=conversation_id, turn_key=tk)
+			except (OSError, RuntimeError, TimeoutError, ValueError):
+				r = policy
+		return r
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`StageAdapter.__resolve_inferred_turn()`
 	@classmethod
@@ -290,10 +304,13 @@ class StageAdapter:
 		return r
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.resolve_answer_policy()`
+	# @used-by :meth:`StageAdapter.__retry_pending_policy()`
 	# @used-by :meth:`StageAdapter.allows_aspect_for_turn()`
 	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_04_begin_live_pre_invocation_pointer_and_o1_gate_engine_short_circuit()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_06_r1_fixes_exhausted_circuit_key_pending_retry_roundtrip_locked_sig_and_turn_carry()`
+	# @used-by :meth:`test_policy_timeout_and_pretool_retry.PolicyTimeoutAndPretoolRetryTests.test_02_pretool_resolve_policy_retries_once_on_pending_retry_and_allows_markdown_table()`
+	# @used-by :meth:`test_policy_timeout_and_pretool_retry.PolicyTimeoutAndPretoolRetryTests.test_04_r1_fixes_shared_ask_question_deadline_fail_closed_retry_cas_and_port_default()`
 	@staticmethod
 	def resolve_policy(*, turns_dir: Path | str | None=None, conversation_id: str | None=None, turn_key: str | None=None, policy_doc: Mapping[str, Any] | None=None, digest: Mapping[str, Any] | None=None) -> TurnAspectPolicy:
 		if isinstance(digest, Mapping):
@@ -319,6 +336,7 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_python()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
+	# @used-by :meth:`test_policy_timeout_and_pretool_retry.PolicyTimeoutAndPretoolRetryTests.test_03_pretool_retry_caps_at_single_attempt_and_keeps_hot_hook_budget_clean()`
 	@classmethod
 	def resolve_policy_for_pre_tool(cls, payload: Mapping[str, Any] | None, *, target_path: str | None=None) -> TurnAspectPolicy:
 		has_cid = isinstance(payload, Mapping) and any((payload.get(k) for k in ('conversationId', 'conversation_id', 'sessionId', 'session_id', 'trajectory_id', 'transcriptPath')))
@@ -328,5 +346,6 @@ class StageAdapter:
 			r = TurnAspectPolicy.empty()
 		else:
 			tdir, cid, tk, pol_doc = cls.__resolve_policy_inputs(root=None, turns_dir=None, conversation_id=None, turn_key=None, turn_state=None, payload=payload, target_path=target_path)
-			r = cls.resolve_policy(turns_dir=tdir, conversation_id=cid, turn_key=tk, policy_doc=pol_doc)
+			# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
+			r = cls.__retry_pending_policy(tdir, tk, cid, cls.resolve_policy(turns_dir=tdir, conversation_id=cid, turn_key=tk, policy_doc=pol_doc))
 		return r

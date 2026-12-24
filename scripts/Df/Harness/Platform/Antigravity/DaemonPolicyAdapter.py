@@ -10,7 +10,8 @@ import time
 import urllib.error
 import urllib.request
 class DaemonPolicyAdapter:
-	MAX_TIMEOUT_S = 2.0
+	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
+	MAX_TIMEOUT_S = 12.0
 	METHOD_FALLBACK_MODELS = 'GetCascadeModelConfigs'
 	METHOD_MODELS = 'GetUserStatus'
 	METHOD_RESPONSE = 'GetModelResponse'
@@ -136,9 +137,10 @@ class DaemonPolicyAdapter:
 	@classmethod
 	def clear_model_cache(cls) -> None:
 		cls._MODEL_CACHE.clear()
+	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_03_antigravity_adapter_discovers_light_model_caches_by_pid_and_calls_get_model_response()`
 	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_06_r1_failover_strict_types_and_malformed_json_error()`
-	def extract(self, prompt: str, *, timeout: float=2.0) -> dict[str, Any]:
+	def extract(self, prompt: str, *, timeout: float=12.0) -> dict[str, Any]:
 		t0 = time.monotonic()
 		deadline = t0 + min(max(0.01, float(timeout)), self.MAX_TIMEOUT_S)
 		daemon = self.__discover_daemon()

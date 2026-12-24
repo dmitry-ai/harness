@@ -57,6 +57,7 @@ class TurnPolicyRepository:
 		st = TurnPolicyRepository.__load_state_readonly(st_path)
 		raw = st.get('aspect_policy')
 		return TurnAspectPolicy.from_dict(raw if isinstance(raw, dict) else None)
+	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 	# @used-by :func:`test_answer_prepare_receipt._prepare_turn()`
 	# @used-by :func:`test_cdp_browser_gate_switch._seed_policy_turn()`
 	# @used-by :func:`test_composite_answer_consumer_parity._setup_policy_turn()`
@@ -64,6 +65,7 @@ class TurnPolicyRepository:
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
 	# @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_03_resolve_answer_policy_and_o1_lazy_markdown_slop_without_substring_filter()`
 	# @used-by :meth:`test_df_analysis_gate_engine.DfAnalysisGateEngineTests.test_04_df_analysis_validator_resolves_policy_instances_and_persisted_repo()`
+	# @used-by :meth:`test_policy_timeout_and_pretool_retry.PolicyTimeoutAndPretoolRetryTests.test_04_r1_fixes_shared_ask_question_deadline_fail_closed_retry_cas_and_port_default()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_03_markdown_slop_gate_uses_compiled_aspect_policy_and_enforces_rule_file_hard_ban()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_06_r1_fixes_scratch_ownership_stale_pointer_historical_isolation_and_custom_overlay()`
 	# @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_02_rules_server_gate_tabled_md_reads_o1_policy_with_zero_transcript_opens()`
@@ -71,16 +73,21 @@ class TurnPolicyRepository:
 	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_04_concurrent_policy_commit_and_answer_prepare_preserve_both_fields()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_04_stage_adapter_rule_file_surface_allows_aspect_and_compiler_default_catalog()`
 	@staticmethod
-	def write_policy(turns_dir: Path | str, turn_key: str, policy_doc: Mapping[str, Any], *, conversation_id: str | None=None) -> dict[str, Any]:
+	def write_policy(turns_dir: Path | str, turn_key: str, policy_doc: Mapping[str, Any], *, conversation_id: str | None=None, lock_timeout: float=15.0, only_if_pending_circuit: str | None=None) -> dict[str, Any]:
 		tdir = Path(turns_dir).resolve()
 		tk, st_path = TurnPolicyRepository.__resolve_state_path(tdir, turn_key)
 		tdir.mkdir(parents=True, exist_ok=True)
 		stored = dict(policy_doc)
-		with dfh_locked(tdir / f'turn-{tk}.lock'):
+		with dfh_locked(tdir / f'turn-{tk}.lock', timeout=lock_timeout):
 			state = TurnPolicyRepository.__load_state_strict(st_path)
-			state['aspect_policy'] = stored
-			dfh_replace_bytes(st_path, (json.dumps(state, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
-			eff_cid = str(conversation_id or state.get('conversation_id') or '').strip()
-			if eff_cid:
-				ActivePolicyProjection.sync(tdir, eff_cid, tk, stored)
+			cur_ap = state.get('aspect_policy')
+			can_write = None is only_if_pending_circuit or (isinstance(cur_ap, dict) and bool(cur_ap.get('pending_retry')) and only_if_pending_circuit in (str(cur_ap.get('failed_circuit_key') or ''), str(cur_ap.get('circuit_key') or '')))
+			if not can_write:
+				stored = dict(cur_ap) if isinstance(cur_ap, dict) else stored
+			else:
+				state['aspect_policy'] = stored
+				dfh_replace_bytes(st_path, (json.dumps(state, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
+				eff_cid = str(conversation_id or state.get('conversation_id') or '').strip()
+				if eff_cid:
+					ActivePolicyProjection.sync(tdir, eff_cid, tk, stored)
 		return stored
