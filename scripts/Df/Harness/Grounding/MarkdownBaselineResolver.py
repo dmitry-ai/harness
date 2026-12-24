@@ -11,6 +11,7 @@ import json
 # @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__audit_touched_text()`
 # @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
 class MarkdownBaselineResolver:
+	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.__audit_touched_text()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__audit_touched_text()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_ratchets_against_pre_turn_commit_not_in_turn_commit()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
@@ -88,6 +89,7 @@ class MarkdownBaselineResolver:
 			cands = [item for arch in snaps.glob(f'*/{src_id}') if None is not (item := self.__read_snapshot(target_key, arch))]
 			r = self.__pick_snapshot(cands, tkey, cutoff)
 		return r
+	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.__audit_touched_text()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__audit_touched_text()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_ratchets_against_pre_turn_commit_not_in_turn_commit()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`

@@ -426,6 +426,9 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Analysis.Publisher.Publisher.__resolve_project_root()`
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.sync()`
 	# @used-by :meth:`Df.Harness.Analysis.Saver.Saver.__commit_locked()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__collect_client_urls()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__needs_evidence_scan()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.kb_membership_index()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 	# @used-by :meth:`Df.Harness.Experiment.ArtifactVerifier.ArtifactVerifier.verify()`
 	# @used-by :meth:`Df.Harness.Experiment.ResultValidator.ResultValidator.__check_run()`
@@ -468,6 +471,8 @@ class ProjectPaths:
 	@property
 	def kb_dir(self) -> Path:
 		return Path(self.paths_str['kb_dir'])
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__collect_client_urls()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.kb_membership_index()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__collect_client_urls()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__collect_kb_urls()`
 	# @used-by :meth:`Df.Harness.Project.AttachmentKbSyncer.AttachmentKbSyncer.sync()`
@@ -940,6 +945,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_repo_tags_docs`
 	# @used-by :mod:`test_repo_tags`
 	# @used-by :mod:`test_repo_wait_and_retry`
+	# @used-by :mod:`test_response_auditor_aspect_checks`
 	# @used-by :mod:`test_response_unit_digest_specification`
 	# @used-by :mod:`test_reused_reviewer_and_metadata_drift_m5`
 	# @used-by :mod:`test_review_contract_package_and_paths_m6`
@@ -1086,6 +1092,9 @@ class ProjectPaths:
 	# @used-by :func:`test_df_harness_s11_wave2a_workflow._seed_project()`
 	# @used-by :func:`test_probe_error_claim_and_grounding._seed_grounding_project()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.ManifestPrimaryVerifier.ManifestPrimaryVerifier.__load_state()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__collect_client_urls()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__needs_evidence_scan()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.kb_membership_index()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__match_upwork_root()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_kb_membership()`

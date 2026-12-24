@@ -15,6 +15,8 @@ class AspectCatalog:
 	CDP_ASPECT_IDS: frozenset[str] = frozenset({'browser.profile_access', 'cdp.active_port', 'cdp.cookie_storage', 'cdp.loopback_script', 'cdp.windows_lnk_max_path'})
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	MARKDOWN_ASPECT_IDS: frozenset[str] = frozenset({'doc4.hard_break', 'doc4.markdown_table', 'doc4.markdown_table.rule_file', 'doc4.single_sentence', 'link6.repo_blob', 'verify1.local_numbers'})
+	# 2026-12-24 "Implement EvidenceIndexProvider and atomic ResponseAuditor aspect checks": https://github.com/dmitry-ai/harness/issues/875
+	RESPONSE_AUDITOR_ASPECT_IDS: frozenset[str] = frozenset({'kb1.url_membership', 'link.local_target', 'link5.non_www_policy', 'verify1.evidence_presence', 'verify1.link_title', 'verify1.quote_match'})
 	__DEFAULT_REGISTRY: AspectRegistry | None = None
 	__MD_MUTATION_TOOLS: frozenset[str] = frozenset({'Edit', 'MultiEdit', 'Write', 'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write_file', 'write_to_file'})
 	__SUB_REGISTRIES: dict[frozenset[str], AspectRegistry] = {}
@@ -38,6 +40,25 @@ class AspectCatalog:
 			AspectSpec(id='cdp.windows_lnk_max_path', rule_ref='EXEC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=40, tool_selector=frozenset({'run_command'}), module_path='Df.Harness.Aspect.Checks.CdpWindowsLnkCheck', class_name='CdpWindowsLnkCheck'),
 			AspectSpec(id='browser.profile_access', rule_ref='EXEC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=45, tool_selector=frozenset({'edit_file', 'read_file', 'write_file'}), module_path='Df.Harness.Aspect.Checks.BrowserProfileAccessCheck', class_name='BrowserProfileAccessCheck'),
 		)
+	# 2026-12-24 "Implement EvidenceIndexProvider and atomic ResponseAuditor aspect checks": https://github.com/dmitry-ai/harness/issues/875
+	# @used-by :meth:`AspectCatalog.build_registry()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Kb1UrlMembershipCheck.Kb1UrlMembershipCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck.Link5NonWwwPolicyCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Verify1EvidencePresenceCheck.Verify1EvidencePresenceCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Verify1QuoteMatchCheck.Verify1QuoteMatchCheck.evaluate()`
+	@staticmethod
+	def __response_auditor_specs() -> tuple[AspectSpec, ...]:
+		surfs = frozenset({'chat_reply', 'markdown_file', 'plan_artifact'})
+		return (
+			AspectSpec(id='kb1.url_membership', rule_ref='KB-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=150, module_path='Df.Harness.Aspect.Checks.Kb1UrlMembershipCheck', class_name='Kb1UrlMembershipCheck'),
+			AspectSpec(id='verify1.link_title', rule_ref='VERIFY-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=155, module_path='Df.Harness.Aspect.Checks.Verify1LinkTitleCheck', class_name='Verify1LinkTitleCheck'),
+			AspectSpec(id='verify1.evidence_presence', rule_ref='VERIFY-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=160, module_path='Df.Harness.Aspect.Checks.Verify1EvidencePresenceCheck', class_name='Verify1EvidencePresenceCheck'),
+			AspectSpec(id='verify1.quote_match', rule_ref='VERIFY-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=165, module_path='Df.Harness.Aspect.Checks.Verify1QuoteMatchCheck', class_name='Verify1QuoteMatchCheck'),
+			AspectSpec(id='link5.non_www_policy', rule_ref='LINK-5', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=170, module_path='Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck', class_name='Link5NonWwwPolicyCheck'),
+			AspectSpec(id='link.local_target', rule_ref='LINK-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=175, module_path='Df.Harness.Aspect.Checks.LinkLocalTargetCheck', class_name='LinkLocalTargetCheck'),
+		)
 	# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
 	# @used-by :meth:`AspectCatalog.build_registry()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.JournalRequiredCheck.JournalRequiredCheck.evaluate()`
@@ -56,6 +77,7 @@ class AspectCatalog:
 		)
 	# @used-by :meth:`AspectCatalog.default_registry()`
 	# @used-by :meth:`test_cdp_browser_aspect_checks.CdpBrowserAspectChecksTests.test_01_aspect_catalog_registers_cdp_and_browser_specs_with_hard_invariants_excluded_from_policy_schema()`
+	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_01_aspect_catalog_registers_response_auditor_specs_lazily()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_01_aspect_catalog_registers_wave1_specs_with_zero_check_imports()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_02_doc4_atomic_checks_evaluate_ratchet_and_respect_surface_waivers()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_03_link6_and_verify1_atomic_checks_honor_surface_and_scratch_exclusions()`
@@ -63,7 +85,8 @@ class AspectCatalog:
 	@classmethod
 	def build_registry(cls) -> AspectRegistry:
 		reg = AspectRegistry()
-		for spec in (*cls.__wave1_specs(), *cls.__cdp_browser_specs()):
+		# 2026-12-24 "Implement EvidenceIndexProvider and atomic ResponseAuditor aspect checks": https://github.com/dmitry-ai/harness/issues/875
+		for spec in (*cls.__wave1_specs(), *cls.__cdp_browser_specs(), *cls.__response_auditor_specs()):
 			reg.register(spec)
 		return reg
 	# @used-by :meth:`AspectCatalog.sub_registry()`
@@ -87,6 +110,9 @@ class AspectCatalog:
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.evaluate_answer_aspects()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
 	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
+	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_02_evidence_index_provider_ingests_once_across_all_six_atomic_checks()`
+	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_03_turn_aspect_policy_waivers_skip_checks_and_skip_ingestion_when_all_waived()`
+	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_05_project_root_key_none_root_guard_and_lazy_prepopulated_index_hydration()`
 	@classmethod
 	def sub_registry(cls, aspect_ids: Collection[str]) -> AspectRegistry:
 		key = frozenset(aspect_ids)

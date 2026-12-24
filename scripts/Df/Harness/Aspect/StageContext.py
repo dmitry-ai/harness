@@ -63,6 +63,7 @@ class StageContext:
 			base = self.baseline_text()
 			return StageContext(stage=self.stage, target=self.target, raw_text='' if None is base else base, baseline_text=None, tool_args=self.tool_args, payload=self.payload, extra=self.extra, allow_disk_baseline=False, policy=self.policy)
 		return self.get_or_compute('baseline_context', _build)
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.for_context()`
 	# @used-by :meth:`StageContext.baseline_text()`
 	# @used-by :meth:`StageContext.commonmark_tokens()`
 	# @used-by :meth:`StageContext.doc4_sentence_issues()`
@@ -89,6 +90,7 @@ class StageContext:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4MarkdownTableCheck.Doc4MarkdownTableCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.build_from_context()`
 	# @used-by :meth:`StageContext.commonmark_tokens()`
 	# @used-by :meth:`StageContext.doc4_sentence_issues()`
 	# @used-by :meth:`StageContext.py_ast()`

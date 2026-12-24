@@ -104,6 +104,7 @@ def dfh_extract_block_links(block, root: Path, doc_path: Path | None) -> tuple[l
 					local_all.append(rp)
 	return (local_all, ext_urls)
 # @used-by :func:`agent_tools.source_grounding.extract_blockquote_quotes()`
+# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__extract_blockquote_refs()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_blockquote()`
 # @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__extract_blockquote_refs()`
 def dfh_extract_blockquote_quotes(content: str, *, min_guillemet_len: int=8, allow_backtick_quotes: bool=False, min_orig_len: int=12) -> list[str]:
@@ -136,6 +137,7 @@ def dfh_is_client_deliverable_doc(doc_path: Path | None) -> bool:
 # @used-by :func:`agent_tools.source_grounding._is_normative_harness_doc()`
 # @used-by :func:`agent_tools.source_grounding.is_normative_harness_doc()`
 # @used-by :func:`dfh_is_client_deliverable_doc()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.__check_touched_markdown()`
 # @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__check_tier2_sole_evidence()`
 # @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.run()`
 # @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_touched_markdown()`
@@ -171,6 +173,7 @@ def dfh_load_fact_ledger(root: Path) -> list[dict]:
 			pass
 	return r
 # @used-by :func:`agent_tools.source_grounding.markdown_parser()`
+# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.extract_markdown_refs()`
 # @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.run()`
 # @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__extract_body_prose()`
 # @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.extract_markdown_refs()`
@@ -179,6 +182,7 @@ def dfh_markdown_parser():
 	return dfh_markdown_it_parser(preserve_links=True)
 # @used-by :func:`agent_tools.source_grounding.norm_quote_text()`
 # @used-by :func:`dfh_quote_segments_present()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1QuoteMatchCheck.Verify1QuoteMatchCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Grounding.ActiveCorpusBuilder.ActiveCorpusBuilder.resolve_text_helpers()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_technical_spans()`
 # @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_external_refs()`
@@ -190,6 +194,7 @@ def dfh_norm_quote_text(value: str) -> str:
 	return ' '.join(cleaned.split()).lower()
 # @used-by :func:`agent_tools.source_grounding._quote_segments_present()`
 # @used-by :func:`agent_tools.source_grounding.quote_segments_present()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1QuoteMatchCheck.Verify1QuoteMatchCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_backtick_and_guillemet_quotes()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_blockquote()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_guillemet_quote()`

@@ -92,6 +92,9 @@ def _validate_ctx_conditions(session, egress) -> None:
 			raise ValueError('Verified conditions require recorded evidence; empty cookies prove no browser mode')
 # @used-by :func:`agent_tools.links._bare_urls()`
 # @used-by :func:`dfh_document_urls()`
+# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__record_client_text_urls()`
+# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__record_text_urls()`
+# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.kb_membership_index()`
 # @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__collect_kb_urls()`
 # @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__record_client_text_urls()`
 # @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__record_text_urls()`

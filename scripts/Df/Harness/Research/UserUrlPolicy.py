@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 import json
 # 2026-11-28 "Enforce non-www user URL policy with KB alias grounding": https://github.com/dmitry-ai/harness/issues/416
 class UserUrlPolicy:
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck.Link5NonWwwPolicyCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_external_refs()`
 	# @used-by :meth:`UserUrlPolicy.from_evidence_dir()`
 	def __init__(self, *, working_apex_hosts: Iterable[str]=(), failed_apex_hosts: Iterable[str]=(), client_site_hosts: Iterable[str]=()) -> None:
@@ -44,6 +45,8 @@ class UserUrlPolicy:
 			if 'www.' == url[host_start:host_start + 4].lower():
 				r = url[:host_start] + url[host_start + 4:]
 		return r
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__expand_client_url_aliases()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__record_kb_url()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__expand_error_probe_aliases()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__expand_non_www_aliases()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__expand_topic_aliases()`
@@ -61,6 +64,7 @@ class UserUrlPolicy:
 		raw = (url_or_host or '').strip()
 		host = (urlsplit(raw).hostname or '').lower() if '://' in raw else raw.lower().split('/', 1)[0].split(':', 1)[0]
 		return host[4:] if host.startswith('www.') and '.' in host[4:] else host
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck.Link5NonWwwPolicyCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__check_external_refs()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_policy_helpers_classification_and_immutability()`
 	def check_urls(self, urls: Iterable[str]) -> list[str]:
@@ -98,6 +102,7 @@ class UserUrlPolicy:
 	@property
 	def client_site_hosts(self) -> frozenset[str]:
 		return self.__client_site_hosts
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.client_site_hosts()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__collect_client_site_hosts()`
 	@staticmethod
 	def collect_client_site_hosts(analysis_json: Path, project_json: Path) -> frozenset[str]:
@@ -150,6 +155,7 @@ class UserUrlPolicy:
 				elif 'failed' == kind and apex:
 					failed.add(apex)
 		return cls(working_apex_hosts=working, failed_apex_hosts=failed, client_site_hosts=client_site_hosts)
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__needs_evidence_scan()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__needs_evidence_scan()`
 	# @used-by :meth:`UserUrlPolicy.check_urls()`
 	# @used-by :meth:`UserUrlPolicy.classify_observation()`
@@ -162,6 +168,8 @@ class UserUrlPolicy:
 		raw = (url or '').strip()
 		host = (urlsplit(raw).hostname or '').lower() if '://' in raw else ''
 		return bool(host and host.startswith('www.') and '.' in host[4:])
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__expand_client_url_aliases()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__record_kb_url()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__expand_error_probe_aliases()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__expand_non_www_aliases()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_verified_probe_errors()`
@@ -171,6 +179,7 @@ class UserUrlPolicy:
 	@staticmethod
 	def non_www_alias(norm_url: str) -> str | None:
 		return UserUrlPolicy.strip_www(norm_url) if UserUrlPolicy.is_www_host(norm_url) else None
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__record_text_urls()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__record_text_urls()`
 	@staticmethod
 	def strip_inline_quotes(text: str, in_g: bool, in_d: bool) -> tuple[str, bool, bool]:
