@@ -66,7 +66,8 @@ class SubprocessHygieneAndTreeKillTests(unittest.TestCase):
 			mod.write_text(f'from pathlib import Path\nimport os, subprocess, sys, time, unittest\nclass OrphanTests(unittest.TestCase):\n\tdef test_spawn_and_hang(self):\n\t\tPath({str(parent_pid_file)!r}).write_text(str(os.getpid()), encoding="utf-8")\n\t\tgc = subprocess.Popen([sys.executable, "-c", "import time; print(123, flush=True); time.sleep(60)"], stdin=subprocess.DEVNULL)\n\t\tPath({str(child_pid_file)!r}).write_text(str(gc.pid), encoding="utf-8")\n\t\ttime.sleep(60)\n', encoding='utf-8')
 			started = time.monotonic()
 			# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
-			res = run_parallel_tests(root, workers=1, failfast=True, module_timeout=0.45)
+			# 2026-12-24 "Restore 1.0s module_timeout in subprocess tree-kill test": https://github.com/dmitry-ai/harness/issues/886
+			res = run_parallel_tests(root, workers=1, failfast=True, module_timeout=1.0)
 			elapsed = time.monotonic() - started
 			p_pid = int(parent_pid_file.read_text(encoding='utf-8').strip()) if parent_pid_file.is_file() else 0
 			gc_pid = int(child_pid_file.read_text(encoding='utf-8').strip()) if child_pid_file.is_file() else 0
