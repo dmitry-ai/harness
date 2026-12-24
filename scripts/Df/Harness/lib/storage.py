@@ -9,9 +9,12 @@ import hashlib
 import json
 import time
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
+# 2026-12-24 "Use exponential backoff in _acquire_stream_lock to eliminate contention sleep": https://github.com/dmitry-ai/harness/issues/891
 # @used-by :func:`dfh_locked()`
+# @used-by :meth:`test_storage_lock_backoff.StorageLockBackoffTests.test_01_acquire_stream_lock_uses_bounded_exponential_backoff()`
 def _acquire_stream_lock(stream, path: Path, timeout: float) -> None:
 	deadline = time.monotonic() + timeout
+	delay = 0.002
 	while True:
 		try:
 			stream.seek(0)
@@ -25,7 +28,8 @@ def _acquire_stream_lock(stream, path: Path, timeout: float) -> None:
 		except OSError:
 			if time.monotonic() >= deadline:
 				raise TimeoutError(f'Lock busy: {path}')
-			time.sleep(0.05)
+			time.sleep(delay)
+			delay = min(0.05, delay * 2.0)
 # @used-by :func:`dfh_iter_embedded_json_objects()`
 def _iter_str_json_objects(value: str, *, parse_root: bool, recursive: bool):
 	parsed, loaded = (None, False)
