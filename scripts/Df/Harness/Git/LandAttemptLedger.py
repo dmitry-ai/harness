@@ -71,12 +71,14 @@ class LandAttemptLedger:
 			except ValueError:
 				r = False
 		return r
+	# 2026-12-24 "Prevent LandAttemptLedger from writing /ꘖ/data/ into .git/info/exclude": https://github.com/dmitry-ai/harness/issues/896
 	# @used-by :meth:`LandAttemptLedger.read_recent()`
 	# @used-by :meth:`LandAttemptLedger.record()`
+	# @used-by :meth:`test_land_attempt_exclude_guard.LandAttemptExcludeGuardTests.test_01_land_attempt_ledger_uses_isolated_subdir_and_preserves_telemetry_visibility()`
 	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_06_f1_to_f6_production_turn_state_default_workers_index_batch_repair_lease_and_kind()`
 	@staticmethod
 	def default_path(main_repo: Path | str) -> Path:
-		return project_paths(Path(main_repo).resolve()).data_dir / 'land-attempts.jsonl'
+		return project_paths(Path(main_repo).resolve()).data_dir / 'land-attempts' / 'land-attempts.jsonl'
 	# @used-by :meth:`LandAttemptLedger.__build_entry()`
 	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_01_land_attempt_ledger_ring_buffer_and_timeout_signature_detection()`
 	@staticmethod
@@ -91,6 +93,7 @@ class LandAttemptLedger:
 		rows = [row for row in cls.__load_lines(path) if cls.__matches_filter(row, turn_key, start_ts, end_ts)]
 		return rows[-max(1, int(limit)):]
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.run_guarded()`
+	# @used-by :meth:`test_land_attempt_exclude_guard.LandAttemptExcludeGuardTests.test_01_land_attempt_ledger_uses_isolated_subdir_and_preserves_telemetry_visibility()`
 	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_01_land_attempt_ledger_ring_buffer_and_timeout_signature_detection()`
 	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_02_escalation_blocks_repeat_unrelated_timeout_and_worker_downgrade_but_allows_related_and_repair()`
 	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_03_land_timeout_incident_detector_and_command_incident_classifier_integration()`

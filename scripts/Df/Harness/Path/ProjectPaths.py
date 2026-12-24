@@ -884,6 +884,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_journal_metadata_issues_block`
 	# @used-by :mod:`test_journal_metadata`
 	# @used-by :mod:`test_js_xref`
+	# @used-by :mod:`test_land_attempt_exclude_guard`
 	# @used-by :mod:`test_landing_lease`
 	# @used-by :mod:`test_lazy_startup_and_native_reuse`
 	# @used-by :mod:`test_legacy_powershell_gate`
