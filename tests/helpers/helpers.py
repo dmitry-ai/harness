@@ -25,6 +25,7 @@ def is_pid_alive(pid: int) -> bool:
 	return r
 # @used-by :meth:`test_hook_runner_watchdog.HookRunnerWatchdogTests.test_watchdog_env_override_terminates_hung_child_process_and_keeps_ascii_header()`
 # @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_single_process_watchdog_and_hung_timeout_lkg_fallback()`
+# @used-by :meth:`test_parallel_runner.ParallelRunnerTests.test_parallel_runner_failfast_kills_slow_siblings()`
 # @used-by :meth:`test_parallel_test_runner.ParallelTestRunnerTests.test_fail_fast_cancels_slow_sibling_processes_quickly()`
 # @used-by :meth:`test_parallel_test_runner.ParallelTestRunnerTests.test_module_timeout_terminates_hung_worker_and_fails_fast()`
 # @used-by :meth:`test_subprocess_hygiene_and_tree_kill.SubprocessHygieneAndTreeKillTests.test_parallel_runner_kills_grandchild_holding_stdout_on_timeout()`

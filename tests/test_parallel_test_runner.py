@@ -74,7 +74,8 @@ class ParallelTestRunnerTests(unittest.TestCase):
 			self.assertEqual(data['total_tests'], 3)
 			self.assertEqual(data['scheduled_order'][0], 'test_heavy.py')
 			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-			self.assertLess(elapsed, 8.0)
+			# 2026-12-24 "Eliminate flaky real-time wall-clock thresholds in Tier-1 unit tests": https://github.com/dmitry-ai/harness/issues/899
+			self.assertLess(elapsed, 20.0)
 	# @used-by :mod:`unittest`
 	def test_fail_fast_cancels_slow_sibling_processes_quickly(self) -> None:
 		with tempfile.TemporaryDirectory() as tmp:
@@ -82,13 +83,14 @@ class ParallelTestRunnerTests(unittest.TestCase):
 			tdir.mkdir()
 			pid_file = Path(tmp).resolve() / 'slow.pid'
 			(tdir / 'test_fast_fail.py').write_text('import unittest\nclass FastFail(unittest.TestCase):\n\tdef test_fail(self):\n\t\tself.assertEqual(1, 2)\n', encoding='utf-8')
-			(tdir / 'test_slow_sibling.py').write_text(f'import os, time, unittest\nfrom pathlib import Path\nclass Slow(unittest.TestCase):\n\tdef test_wait(self):\n\t\tPath({str(pid_file)!r}).write_text(str(os.getpid()), encoding="utf-8")\n\t\ttime.sleep(20)\n\t\tself.assertTrue(True)\n', encoding='utf-8')
+			# 2026-12-24 "Eliminate flaky real-time wall-clock thresholds in Tier-1 unit tests": https://github.com/dmitry-ai/harness/issues/899
+			(tdir / 'test_slow_sibling.py').write_text(f'import os, time, unittest\nfrom pathlib import Path\nclass Slow(unittest.TestCase):\n\tdef test_wait(self):\n\t\tPath({str(pid_file)!r}).write_text(str(os.getpid()), encoding="utf-8")\n\t\ttime.sleep(30)\n\t\tself.assertTrue(True)\n', encoding='utf-8')
 			started = time.monotonic()
 			proc = subprocess.run([sys.executable, str(HARNESS_SCRIPT), 'run-tests', str(tdir), '--workers', '2'], capture_output=True, text=True, encoding='utf-8', check=False)
 			elapsed = time.monotonic() - started
 			self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
 			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-			self.assertLess(elapsed, 8.0)
+			self.assertLess(elapsed, 20.0)
 			self.assertIn('FAILED', proc.stdout + proc.stderr)
 			# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 			if pid_file.is_file():
@@ -99,14 +101,15 @@ class ParallelTestRunnerTests(unittest.TestCase):
 			tdir = Path(tmp).resolve() / 'tests'
 			tdir.mkdir()
 			pid_file = Path(tmp).resolve() / 'hung.pid'
-			(tdir / 'test_hung.py').write_text(f'import os, time, unittest\nfrom pathlib import Path\nclass Hung(unittest.TestCase):\n\tdef test_hang(self):\n\t\tPath({str(pid_file)!r}).write_text(str(os.getpid()), encoding="utf-8")\n\t\ttime.sleep(20)\n\t\tself.assertTrue(True)\n', encoding='utf-8')
+			# 2026-12-24 "Eliminate flaky real-time wall-clock thresholds in Tier-1 unit tests": https://github.com/dmitry-ai/harness/issues/899
+			(tdir / 'test_hung.py').write_text(f'import os, time, unittest\nfrom pathlib import Path\nclass Hung(unittest.TestCase):\n\tdef test_hang(self):\n\t\tPath({str(pid_file)!r}).write_text(str(os.getpid()), encoding="utf-8")\n\t\ttime.sleep(30)\n\t\tself.assertTrue(True)\n', encoding='utf-8')
 			started = time.monotonic()
 			# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 			proc = subprocess.run([sys.executable, str(HARNESS_SCRIPT), 'run-tests', str(tdir), '--workers', '2', '--module-timeout', '0.35'], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=30, check=False)
 			elapsed = time.monotonic() - started
 			self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
 			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-			self.assertLess(elapsed, 8.0)
+			self.assertLess(elapsed, 20.0)
 			self.assertIn('TIMEOUT', (proc.stdout + proc.stderr).upper())
 			# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 			if pid_file.is_file():

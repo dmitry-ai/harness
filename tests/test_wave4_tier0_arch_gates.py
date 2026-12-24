@@ -4,11 +4,11 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+import ast
 import json
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 WT_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = WT_ROOT / 'scripts'
@@ -107,14 +107,15 @@ class Wave4Tier0ArchGatesTests(unittest.TestCase):
 			(repo / 'scripts/Df/Harness/Hook/StopGate.py').write_text('from Df.Harness.lib.hook_helper import dfh_helper\nclass StopGate:\n\tdef run(self) -> int:\n\t\treturn dfh_helper()\n', encoding='utf-8')
 			(repo / 'scripts/Df/Harness/lib/hook_helper.py').write_text('from Df.Harness.Arch.ReviewStore import ReviewStore\ndef dfh_helper() -> int:\n\treturn 1 if ReviewStore else 0\n', encoding='utf-8')
 			(repo / 'scripts/Df/Harness/lib/cold_cli_helper.py').write_text('from Df.Harness.Arch.ReviewStore import ReviewStore\ndef dfh_cold() -> int:\n\treturn 1 if ReviewStore else 0\n', encoding='utf-8')
-			with patch('subprocess.run', side_effect=AssertionError('Tier-0 must not spawn subprocesses')), patch('subprocess.Popen', side_effect=AssertionError('Tier-0 must not spawn subprocesses')):
-				t0 = time.perf_counter()
+			# 2026-12-24 "Eliminate flaky real-time wall-clock thresholds in Tier-1 unit tests": https://github.com/dmitry-ai/harness/issues/899
+			with patch('subprocess.run', side_effect=AssertionError('Tier-0 must not spawn subprocesses')), patch('subprocess.Popen', side_effect=AssertionError('Tier-0 must not spawn subprocesses')), patch('ast.parse', wraps=ast.parse) as parse_spy:
 				bad = PrePrepareStaticGate.check('code_diff', spec_text=None, repo=repo, target_rels=['scripts/Df/Harness/lib/hook_helper.py'], root=proj)
-				elapsed_ms = (time.perf_counter() - t0) * 1000.0
+				bad_parses = parse_spy.call_count
 				cold_ok = PrePrepareStaticGate.check('code_diff', spec_text=None, repo=repo, target_rels=['scripts/Df/Harness/lib/cold_cli_helper.py'], root=proj)
 			self.assertFalse(bad['valid'], bad)
 			self.assertTrue(any(('HookStartupBudgetSpecification' in v and 'Df.Harness.Arch' in v for v in bad['violations'])), bad['violations'])
-			self.assertLess(elapsed_ms, 50.0)
+			self.assertGreater(bad_parses, 0)
+			self.assertLessEqual(bad_parses, 16)
 			self.assertTrue(cold_ok['valid'], cold_ok)
 			(repo / 'scripts/Df/Harness/lib/hook_helper.py').write_text("import importlib\n_m = importlib.import_module('Df.Harness.Arch.ReviewStore')\ndef dfh_helper() -> int:\n\treturn 1 if _m else 0\n", encoding='utf-8')
 			bad_dyn = PrePrepareStaticGate.check('code_diff', spec_text=None, repo=repo, target_rels=['scripts/Df/Harness/lib/hook_helper.py'], root=proj)
@@ -123,10 +124,11 @@ class Wave4Tier0ArchGatesTests(unittest.TestCase):
 			bad_rel = PrePrepareStaticGate.check('code_diff', spec_text=None, repo=repo, target_rels=['scripts/Df/Harness/lib/hook_helper.py'], root=proj)
 			self.assertFalse(bad_rel['valid'], bad_rel)
 			from Df.Harness.lib.hook_budget_ops import dfh_evaluate_hot_hook_transitive_budgets
-			self.assertEqual([], dfh_evaluate_hot_hook_transitive_budgets(WT_ROOT, ['scripts/Df/Harness/Hook/StopGate.py']))
-			t1 = time.perf_counter()
-			self.assertEqual([], PrePrepareStaticGate._PrePrepareStaticGate__filter_code_budgets('code_diff', WT_ROOT, ['scripts/Df/Harness/Hook/StopGate.py'], False))
-			self.assertLess((time.perf_counter() - t1) * 1000.0, 50.0)
+			with patch('subprocess.run', side_effect=AssertionError('Tier-0 must not spawn subprocesses')), patch('subprocess.Popen', side_effect=AssertionError('Tier-0 must not spawn subprocesses')), patch('ast.parse', wraps=ast.parse) as wt_parse_spy:
+				self.assertEqual([], dfh_evaluate_hot_hook_transitive_budgets(WT_ROOT, ['scripts/Df/Harness/Hook/StopGate.py']))
+				self.assertEqual([], PrePrepareStaticGate._PrePrepareStaticGate__filter_code_budgets('code_diff', WT_ROOT, ['scripts/Df/Harness/Hook/StopGate.py'], False))
+			self.assertGreater(wt_parse_spy.call_count, 0)
+			self.assertLessEqual(wt_parse_spy.call_count, 520)
 	# @used-by :mod:`unittest`
 	def test_04_preprepare_invokes_single_codec_ast_visitor_and_blocks_duplicate_fence_helpers(self) -> None:
 		from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate

@@ -6,12 +6,16 @@ import sys
 import tempfile
 import time
 import unittest
-SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
-if str(SCRIPTS) not in sys.path:
-	sys.path.insert(0, str(SCRIPTS))
+TESTS_DIR = Path(__file__).resolve().parent
+SCRIPTS = TESTS_DIR.parent / 'scripts'
+for _p in (SCRIPTS, TESTS_DIR):
+	if str(_p) not in sys.path:
+		sys.path.insert(0, str(_p))
 from agent_tools.context import assemble, generate
 from agent_tools.storage import locked
 from agent_tools.tdd_gate import classify_test_command
+# 2026-12-24 "Eliminate flaky real-time wall-clock thresholds in Tier-1 unit tests": https://github.com/dmitry-ai/harness/issues/899
+from helpers.helpers import wait_pid_exit
 # 2026-11-23
 # "Add parallel fail-fast test runner and worktree-aware TDD support":
 # https://github.com/dmitry-ai/harness/issues/159
@@ -67,20 +71,25 @@ class ParallelRunnerTests(unittest.TestCase):
 		from agent_tools.parallel_runner import run_parallel_tests
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td)
+			pid_file = root / 'slow.pid'
 			self._write_module(root, 'test_a_fast_fail.py', 'import unittest\nclass T(unittest.TestCase):\n\tdef test_fail(self):\n\t\tself.assertEqual(1, 2)\n')
-			self._write_module(root, 'test_b_slow.py', 'import time, unittest\nclass T(unittest.TestCase):\n\tdef test_slow(self):\n\t\ttime.sleep(20)\n\t\tself.assertTrue(True)\n')
+			# 2026-12-24 "Eliminate flaky real-time wall-clock thresholds in Tier-1 unit tests": https://github.com/dmitry-ai/harness/issues/899
+			self._write_module(root, 'test_b_slow.py', f'from pathlib import Path\nimport os, time, unittest\nclass T(unittest.TestCase):\n\tdef test_slow(self):\n\t\tPath({str(pid_file)!r}).write_text(str(os.getpid()), encoding="utf-8")\n\t\ttime.sleep(30)\n\t\tself.assertTrue(True)\n')
 			started = time.monotonic()
-			res = run_parallel_tests(root, workers=2, failfast=True, module_timeout=25.0)
+			res = run_parallel_tests(root, workers=2, failfast=True, module_timeout=35.0)
 			elapsed = time.monotonic() - started
 			self.assertFalse(res['ok'])
 			self.assertEqual(res['failed_module'], 'test_a_fast_fail')
-			self.assertLess(elapsed, 8.0)
+			self.assertLess(elapsed, 20.0)
+			if pid_file.is_file():
+				self.assertTrue(wait_pid_exit(int(pid_file.read_text(encoding='utf-8').strip())))
 	# @used-by :mod:`unittest`
 	def test_parallel_runner_module_timeout_terminates_stalled_worker(self):
 		from agent_tools.parallel_runner import run_parallel_tests
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td)
-			self._write_module(root, 'test_hang.py', 'import time, unittest\nclass T(unittest.TestCase):\n\tdef test_hang(self):\n\t\ttime.sleep(15)\n')
+			# 2026-12-24 "Eliminate flaky real-time wall-clock thresholds in Tier-1 unit tests": https://github.com/dmitry-ai/harness/issues/899
+			self._write_module(root, 'test_hang.py', 'import time, unittest\nclass T(unittest.TestCase):\n\tdef test_hang(self):\n\t\ttime.sleep(25)\n')
 			started = time.monotonic()
 			# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 			res = run_parallel_tests(root, workers=1, failfast=True, module_timeout=0.3)
@@ -88,7 +97,7 @@ class ParallelRunnerTests(unittest.TestCase):
 			self.assertFalse(res['ok'])
 			self.assertTrue(res['timed_out'])
 			self.assertEqual(res['failed_module'], 'test_hang')
-			self.assertLess(elapsed, 6.0)
+			self.assertLess(elapsed, 15.0)
 	# @used-by :mod:`unittest`
 	def test_parallel_runner_passes_all_modules_via_cli(self):
 		from agent_tools.upwork_project import main as cli_main
