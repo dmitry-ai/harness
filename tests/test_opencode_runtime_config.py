@@ -66,7 +66,11 @@ class OpenCodeRuntimeConfigTests(TemporaryCase):
 		live = runtime.settings(wt_root / 'runtime.json')
 		self.assertIn('opencode', live['platforms'])
 		oc_insts = runtime.platform_instances('opencode', config=live, include_disabled=False)
-		self.assertEqual(['A0.O', 'A6.O'], list(oc_insts))
+		# 2026-12-24 "Read live OpenCode addons_profiles_json dynamically in test_opencode_runtime_config": https://github.com/dmitry-ai/harness/issues/902
+		oc_profiles = json.loads(Path(live['platforms']['opencode']['addons_profiles_json']).read_text(encoding='utf-8'))['profiles']
+		self.assertEqual([p['shortcutName'] for p in oc_profiles], list(oc_insts))
+		self.assertIn('A0.O', oc_insts)
+		self.assertIn('A6.O', oc_insts)
 		self.assertEqual('OpenCode A0.O (Default)', oc_insts['A0.O']['label'])
 		self.assertEqual('OpenCode A6.O', oc_insts['A6.O']['label'])
 		a0_sp, a6_sp = (runtime.instance_paths('A0.O', config=live), runtime.instance_paths('A6.O', config=live))
