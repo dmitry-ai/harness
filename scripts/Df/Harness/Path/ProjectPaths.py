@@ -616,6 +616,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_agent_tools`
 	# @used-by :mod:`test_anchor_extension_junction`
 	# @used-by :mod:`test_anchor_junction_diagnostics`
+	# @used-by :mod:`test_answer_prepare_receipt`
 	# @used-by :mod:`test_antigravity_child_parent_binding_549`
 	# @used-by :mod:`test_arch_audit_gates`
 	# @used-by :mod:`test_arch_auditor_tools`

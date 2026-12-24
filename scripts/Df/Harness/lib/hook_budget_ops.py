@@ -306,6 +306,7 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 	return r
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 # @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
+# @used-by :meth:`test_answer_prepare_receipt.AnswerPrepareReceiptTests.test_04_legacy_receiptless_state_fallback_and_stop_gate_budgets()`
 # @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_04_review_prompt_pre_tool_gate_enforces_strategist_envelope_across_surfaces_and_hook_budget()`
 # @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_05_aspect_core_is_stdlib_only_and_preserves_hook_startup_budgets()`
 # @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_05_stage_context_and_providers_preserve_hook_startup_budgets()`

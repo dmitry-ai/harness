@@ -74,22 +74,24 @@ class StopChecksGate:
 			r = {'decision': 'continue', 'reason': f'EXEC-5 Stop Gate: {detail}. Resolve pending code/issue or similar_projects parity checks and re-run harness.py answer-prepare.'}
 		return r
 	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# @used-by :meth:`StopChecksGate.run()`
 	@staticmethod
-	def __check_ephemeral_artifact_links(state: dict) -> dict | None:
-		issues = StopChecksGate.__audit_prepared_ephemeral_links(state)
+	def __check_ephemeral_artifact_links(state: dict, *, receipt_ver: dict | None=None) -> dict | None:
+		issues = [] if StopChecksGate.__receipt_covers(state, 'ephemeral_artifact_link', receipt_ver=receipt_ver) else StopChecksGate.__audit_prepared_ephemeral_links(state)
 		pdc = state.get('plan_deliverable_check') if isinstance(state.get('plan_deliverable_check'), dict) else {}
 		if False is pdc.get('verified') and (not StopChecksGate.__is_blocked_report(state)):
 			issues.extend([str(v) for v in (pdc.get('violations') or ())] or ['PLAN-DELIVERABLE check failed'])
 		return None if not issues else {'decision': 'continue', 'reason': f"LINK-EPHEMERAL / PLAN-DELIVERABLE Stop Gate: {'; '.join(issues)}. Re-run harness.py answer-prepare to ingest user-facing artifacts into the composite journal envelope."}
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
+	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# @used-by :meth:`StopChecksGate.run()`
 	@staticmethod
-	def __check_heading_numbering(state: dict) -> dict | None:
+	def __check_heading_numbering(state: dict, *, receipt_ver: dict | None=None) -> dict | None:
 		hnc = state.get('heading_numbering_check') if isinstance(state.get('heading_numbering_check'), dict) else None
 		issues: list[str] = []
 		if None is hnc:
-			issues = StopChecksGate.__audit_prepared_heading_numbering(state)
+			issues = [] if StopChecksGate.__receipt_covers(state, 'heading_numbering', receipt_ver=receipt_ver) else StopChecksGate.__audit_prepared_heading_numbering(state)
 		elif False is hnc.get('verified'):
 			issues = [str(v) for v in hnc.get('violations', ())] or ['DOC-4 heading numbering verification failed']
 		return None if not issues else {'decision': 'continue', 'reason': f"DOC-4 / HEADING-NUMBERING Stop Gate: {'; '.join(issues)}. Fix section heading numbering and re-run harness.py answer-prepare."}
@@ -124,14 +126,25 @@ class StopChecksGate:
 			detail = '; '.join((str(v) for v in (prc.get('violations') or ()))) or 'DOC-5 problem report hierarchy or GitHub issue validity check failed'
 			r = {'decision': 'continue', 'reason': f'PROBLEM-REPORT Stop Gate: {detail}. Resolve DOC-5 structure or open parent GitHub issue errors and re-run harness.py answer-prepare.'}
 		return r
-	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# @used-by :meth:`StopChecksGate.run()`
 	@staticmethod
-	def __check_scatter_banner(state: dict) -> dict | None:
+	def __check_receipt(state: dict, *, receipt_ver: dict | None=None) -> dict | None:
+		ver = receipt_ver if None is not receipt_ver else StopChecksGate.__verify_receipt(state)
+		if (not ver['present']) or ver['valid']:
+			r = None
+		else:
+			r = {'decision': 'continue', 'reason': f"FILE-3 / ANSWER-PREPARE-RECEIPT Stop Gate: {ver['reason']}. Re-run harness.py answer-prepare to generate a fresh signed receipt."}
+		return r
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
+	# @used-by :meth:`StopChecksGate.run()`
+	@staticmethod
+	def __check_scatter_banner(state: dict, *, receipt_ver: dict | None=None) -> dict | None:
 		sbc = state.get('scatter_banner_check') if isinstance(state.get('scatter_banner_check'), dict) else None
 		issues: list[str] = []
 		if None is sbc:
-			issues = StopChecksGate.__audit_prepared_scatter_banner(state)
+			issues = [] if StopChecksGate.__receipt_covers(state, 'scatter_banner', receipt_ver=receipt_ver) else StopChecksGate.__audit_prepared_scatter_banner(state)
 		elif False is sbc.get('valid') or False is sbc.get('verified'):
 			issues = [str(v) for v in (sbc.get('issues') or sbc.get('violations') or ())] or ['FILE-6 warning banner missing']
 		return None if not issues else {'decision': 'continue', 'reason': f"FILE-6 Stop Gate (scatter_banner): {'; '.join(issues)}. Add the mandatory uppercase FILE-6 warning banner and re-run harness.py answer-prepare."}
@@ -156,6 +169,14 @@ class StopChecksGate:
 		rc = state.get('readiness_check')
 		kind = state.get('completion_kind') or (prep.get('completion_kind') if isinstance(prep, dict) else None)
 		return state.get('status') in ('prepared', 'delivered') and isinstance(prep, dict) and isinstance(rc, dict) and (True is rc.get('verified')) and ('blocked_report' == kind)
+	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
+	# @used-by :meth:`StopChecksGate.__check_ephemeral_artifact_links()`
+	# @used-by :meth:`StopChecksGate.__check_heading_numbering()`
+	# @used-by :meth:`StopChecksGate.__check_scatter_banner()`
+	@staticmethod
+	def __receipt_covers(state: dict, gate_id: str, *, receipt_ver: dict | None=None) -> bool:
+		ver = receipt_ver if None is not receipt_ver else StopChecksGate.__verify_receipt(state)
+		return ver['valid'] and gate_id in ver['completed_gates']
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`StopChecksGate.run()`
 	@staticmethod
@@ -168,8 +189,19 @@ class StopChecksGate:
 		prep = state.get('prepared') if isinstance(state.get('prepared'), dict) else {}
 		body_sha = str(prep.get('body_sha256') or '').strip()
 		return GateEnforcementPolicy.load_active_lease(eff_dir, cid, tk, allow_prepared=bool(body_sha), response_sha256=body_sha or None) if None is not eff_dir and cid and tk else None
+	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
+	# @used-by :meth:`StopChecksGate.__check_receipt()`
+	# @used-by :meth:`StopChecksGate.__receipt_covers()`
+	# @used-by :meth:`StopChecksGate.run()`
+	@staticmethod
+	def __verify_receipt(state: dict) -> dict:
+		from Df.Harness.Aspect.AnswerPrepareReceipt import AnswerPrepareReceipt
+		return AnswerPrepareReceipt.verify(state)
+	__RECEIPT_AWARE_GATES = frozenset({'answer_prepare_receipt', 'ephemeral_artifact_link', 'heading_numbering', 'scatter_banner'})
 	STOP_GATES = (
 		(10, 'prepared', __check_prepared),
+		# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
+		(12, 'answer_prepare_receipt', __check_receipt),
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 		(15, 'scatter_banner', __check_scatter_banner),
 		(20, 'issue_first', __check_issue_first),
@@ -184,6 +216,9 @@ class StopChecksGate:
 	)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.stop_checks.run_stop_gates()`
+	# @used-by :meth:`test_answer_prepare_receipt.AnswerPrepareReceiptTests.test_03_stop_checks_gate_fails_closed_on_tampered_disk_file_forged_digest_or_policy_drift()`
+	# @used-by :meth:`test_answer_prepare_receipt.AnswerPrepareReceiptTests.test_04_legacy_receiptless_state_fallback_and_stop_gate_budgets()`
+	# @used-by :meth:`test_answer_prepare_receipt.AnswerPrepareReceiptTests.test_05_fail_closed_omitted_keys_bool_version_empty_fields_blocked_report_and_single_verify()`
 	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_code_diff_owner_write_remediation_and_disjoint_worktree_commits()`
 	# @used-by :meth:`test_arch_finding_supersession.FindingSupersessionTests.test_code_diff_full_lifecycle_through_pretool_commit_and_stop_gate()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_blocked_report_prepared_turn_allows_stop_checks_and_stop_gate_e2e()`
@@ -208,16 +243,19 @@ class StopChecksGate:
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_issue_first()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_prepared()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_problem_report()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_receipt()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_scatter_banner()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_tdd()`
 	def run(self, state: dict, *, turns_dir: Path | None=None) -> dict | None:
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 		lite_lease = StopChecksGate.__resolve_lite_lease(state, turns_dir)
+		# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
+		receipt_ver = StopChecksGate.__verify_receipt(state)
 		r = None
 		for _, gate_id, fn in sorted(StopChecksGate.STOP_GATES, key=lambda item: item[0]):
 			if None is not lite_lease and GateEnforcementPolicy.can_defer_answer_gate(gate_id):
 				continue
-			hit = fn(state)
+			hit = fn(state, receipt_ver=receipt_ver) if gate_id in StopChecksGate.__RECEIPT_AWARE_GATES else fn(state)
 			if None is not hit:
 				r = hit
 				break

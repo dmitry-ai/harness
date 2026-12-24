@@ -155,6 +155,7 @@ def dfh_conflict(root: str | Path, path: Path, value: dict, native: dict, turn: 
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_record_emergency_locked()`
 # @used-by :func:`agent_tools.completion._state()`
 # @used-by :func:`dfh_persist_turn_recovery()`
+# @used-by :func:`test_answer_prepare_receipt._prepare_turn()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__init__()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_turn()`
 # @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_03_journal_reconciler_transitions_prepared_composite_to_delivered_and_detects_tamper()`

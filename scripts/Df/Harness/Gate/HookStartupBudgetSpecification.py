@@ -21,6 +21,7 @@ class HookStartupBudgetSpecification:
 		return r
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops._evaluate_hook_spec_report()`
 	# @used-by :meth:`HookStartupBudgetSpecification.is_importtime_satisfied()`
+	# @used-by :meth:`test_answer_prepare_receipt.AnswerPrepareReceiptTests.test_04_legacy_receiptless_state_fallback_and_stop_gate_budgets()`
 	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_04_stop_gate_import_budget_remains_within_limits()`
 	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_05_stop_gate_real_body_sha_tamper_and_runtime_eval_import_budget()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_02_startup_budget_spec_importtime_parser_and_hook_budgets()`
@@ -52,6 +53,7 @@ class HookStartupBudgetSpecification:
 	@classmethod
 	def is_target(cls, rel_path: str) -> bool:
 		return dfh_is_hook_budget_target(rel_path)
+	# @used-by :meth:`test_answer_prepare_receipt.AnswerPrepareReceiptTests.test_04_legacy_receiptless_state_fallback_and_stop_gate_budgets()`
 	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_04_stop_gate_import_budget_remains_within_limits()`
 	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_05_stop_gate_real_body_sha_tamper_and_runtime_eval_import_budget()`
 	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_02_startup_budget_spec_importtime_parser_and_hook_budgets()`

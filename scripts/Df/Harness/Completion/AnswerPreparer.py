@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 # 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+from Df.Harness.Aspect.AnswerPrepareReceipt import AnswerPrepareReceipt
 from Df.Harness.Gate.EphemeralArtifactLinkSpecification import EphemeralArtifactLinkSpecification
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
@@ -20,6 +21,7 @@ import sqlite3
 class AnswerPreparer:
 	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+	# @used-by :func:`test_answer_prepare_receipt._prepare_turn()`
 	# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
 	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_01_answer_check_prepare_and_grounding_parity_on_doc4_surface_grants()`
 	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_02_link6_waiver_honored_uniformly_across_links_and_source_grounding()`
@@ -39,11 +41,9 @@ class AnswerPreparer:
 		state_fn = self.__ops.get('state') or (lambda r, n, t: dfh_load_turn_state(r, n, t, ops=self.__ops))
 		self.path, self.value = state_fn(self.root, native, turn)
 		self.allow_reprepare, self.workflow_path = (False, self.pp.workflow_json)
-		self.wf_state: dict | None = None
-		self.wf_identifiers: set = set()
-		self.wf_covered: set = set()
+		self.wf_state, self.admission_check = (None, None)
+		self.wf_identifiers, self.wf_covered = (set(), set())
 		self.is_finalized, self.has_substantive_hm = (False, False)
-		self.admission_check: dict | None = None
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 		self.__lite_deferred: dict[str, list[str]] = {}
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
@@ -189,6 +189,8 @@ class AnswerPreparer:
 			self.value['readiness_check'] = {'verified': True, 'checked_at': now_fn()}
 		if self.value.get('compaction_check', {}).get('occurred') and (not self.turn.get('completed')):
 			self.value['compaction_check']['index_file'] = dfh_write_compaction_index_file(self.root, self.value['key'], self.turn, self.value['compaction_check'], folder_fn=self.__ops.get('folder') or dfh_turns_folder, now_fn=now_fn, json_fn=self.__ops.get('json') or dfh_json, hash_fn=self.__ops.get('hash') or dfh_hash)
+		# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
+		AnswerPrepareReceipt.stamp_prepared(self.value, deferred_gates=self.__lite_deferred.keys())
 		persist_fn(self.path, self.value)
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 		self.__mark_lite_prepared()
@@ -328,6 +330,7 @@ class AnswerPreparer:
 			self._fail_gate('journal_admission', str(exc), admission_failed=True, cause=exc)
 		self.value.pop('admission_failure', None)
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+	# @used-by :func:`test_answer_prepare_receipt._prepare_turn()`
 	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_01_answer_check_prepare_and_grounding_parity_on_doc4_surface_grants()`
 	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_02_link6_waiver_honored_uniformly_across_links_and_source_grounding()`
 	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_03_blocked_report_doc4_parity_and_lazy_answer_checks_gate()`
