@@ -318,7 +318,6 @@ class TriageIssuePolicy:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.turn_lint_kwargs()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.allow_triage_only()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__allow_triage_only()`
 	# @used-by :meth:`TriageIssuePolicy.is_fatigued_for_workspace()`
 	# @used-by :meth:`TriageIssuePolicy.validate_problem_mode()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_01_triage_policy_canonical_markers_upgrade_and_live_sidecar_fatigue()`

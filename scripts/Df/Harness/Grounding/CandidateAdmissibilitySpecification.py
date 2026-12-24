@@ -144,9 +144,6 @@ class CandidateAdmissibilitySpecification:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc2HypothesesCheck.Doc2HypothesesCheck.__evaluate_general()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc3MethodsCheck.Doc3MethodsCheck.__eval_methods()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.eval_causes()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_causes()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_methods()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__validate_general()`
 	@classmethod
 	def evaluate_aux_sections(cls, section_body: str, *, context: str) -> list[str]:
 		errs: list[str] = []
@@ -158,13 +155,11 @@ class CandidateAdmissibilitySpecification:
 		return errs
 	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
 	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.eval_causes()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_causes()`
 	@classmethod
 	def evaluate_hypotheses(cls, items: list[dict[str, Any]], *, context: str) -> list[str]:
 		dispatch: dict[str, tuple[Callable[[dict[str, Any]], list[str]], ...]] = {'hypothesis': (cls.__check_hyp_id, lambda it: cls.__check_base_fields(it, require_link=True), cls.__check_hyp_status_and_score)}
 		return cls.__run_predicates(items, dispatch['hypothesis'])
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc3MethodsCheck.Doc3MethodsCheck.__eval_methods()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_methods()`
 	@classmethod
 	def evaluate_methods(cls, items: list[dict[str, Any]], *, context: str, active_hyp_ids: tuple[str, ...]=(), requests: Sequence[Any]=(), allow_preventive: bool=False, is_code_context: bool=True) -> list[str]:
 		forbidden = cls.__extract_prohibitions(requests)

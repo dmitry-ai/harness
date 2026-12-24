@@ -258,7 +258,6 @@ def dfh_markdown_table_issues(text: str) -> list[str]:
 # @used-by :meth:`Df.Harness.Grounding.CandidateItemParser.CandidateItemParser.__plain_text()`
 # @used-by :meth:`Df.Harness.Grounding.CandidateItemParser.CandidateItemParser.parse_section_directives()`
 # @used-by :meth:`Df.Harness.Grounding.ContinuationBlockerSpecification.ContinuationBlockerSpecification.active_blocker_text()`
-# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__requests_invoke_df_analysis()`
 # @used-by :meth:`Df.Harness.Grounding.EpistemicRegimeSpecification.EpistemicRegimeSpecification.__requests_ask_options()`
 # @used-by :meth:`Df.Harness.Grounding.HeadingTreeParser.HeadingTreeParser.parse()`
 # @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__strip_fenced()`
@@ -288,8 +287,6 @@ def dfh_mask_fenced_lines(text: str) -> list[tuple[int, str, bool]]:
 # @used-by :func:`agent_tools.statements._parse_explicit_items()`
 # @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.__init__()`
 # @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.general_items()`
-# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__validate_general()`
-# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 # @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__collect_candidates()`
 # @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 # @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_07_explicit_items_strip_commonmark_closing_hashes()`
@@ -315,7 +312,6 @@ def dfh_parse_explicit_items(text: str) -> tuple[list[tuple[str, str]], list[tup
 # @used-by :func:`agent_tools.statements._parse_section_items()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Doc3MethodsCheck.Doc3MethodsCheck.__evaluate_problem_blocks()`
 # @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.block_entries()`
-# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_problem_sections()`
 # @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__collect_candidates()`
 # @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_df_analysis_validator_general_and_section_lists()`
 def dfh_parse_section_items(body: str) -> list[tuple[str, str]]:

@@ -733,6 +733,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_design_proxy_worktree_sibling_isolation`
 	# @used-by :mod:`test_df_analysis_aspect_checks`
 	# @used-by :mod:`test_df_analysis_companion_tracks`
+	# @used-by :mod:`test_df_analysis_gate_engine`
 	# @used-by :mod:`test_df_analysis_rules_contract`
 	# @used-by :mod:`test_df_analysis`
 	# @used-by :mod:`test_df_core_array`

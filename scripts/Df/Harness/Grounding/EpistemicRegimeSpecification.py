@@ -180,7 +180,6 @@ class EpistemicRegimeSpecification:
 		return Path(raw_root).resolve() if None is not raw_root and str(raw_root).strip() else None
 	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.block_hyp_regime()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.eval_causes()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_causes()`
 	@classmethod
 	def evaluate_hypotheses(cls, items: list[dict[str, Any]], *, directives: dict[str, str], issue: Any, allow_clean: bool, turn: dict[str, Any] | None, context: str) -> tuple[list[str], str]:
 		is_clean = 'verified_clean' == directives.get('status')
@@ -200,7 +199,6 @@ class EpistemicRegimeSpecification:
 			key = 'verified_cause' if 1 == len(items) or all(('verified' == it['status'] for it in items)) else 'open_uncertainty'
 		return handlers[key]()
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc3MethodsCheck.Doc3MethodsCheck.__eval_methods()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_methods()`
 	@classmethod
 	def evaluate_methods(cls, items: list[dict[str, Any]], *, directives: dict[str, str], issue: Any, allow_clean: bool, hyp_clean: bool, has_active_hyps: bool, section_body: str, requests: Sequence[Any], turn_context: dict[str, Any] | None, context: str) -> tuple[list[str], list[str]]:
 		is_clean = 'no_remediation_required' == directives.get('mode')

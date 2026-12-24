@@ -21,10 +21,10 @@ _PROPOSAL_STOP_RE = re.compile(r'(?im)^\s*(?:(?:#{2,6}\s+)|(?:[-*+]\s+)?(?:\*\*|
 _REC_HEAD_RE = re.compile(r'(?i)^(?:\u0440\u0435\u043a\u043e\u043c\u0435\u043d\u0434\u0430\u0446\u0438\w*|\u043f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u0438\w*|recommendation\w*|proposal\w*|option\s*\d+|\u0432\u0430\u0440\u0438\u0430\u043d\u0442\s*\d+)\b')
 class ScatterBannerAuditor:
 	# @used-by :func:`agent_tools.scatter_banner.validate_scatter_banners()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.File6ScatterBannerCheck.File6ScatterBannerCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_scatter_banner()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scatter_banner_messages()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_scatter_banner()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_07_excluded_options_ignored_by_parser_and_scatter_banner_and_telemetry()`
@@ -104,10 +104,10 @@ class ScatterBannerAuditor:
 			r = [*StandaloneProblemSchema(roots).extract()['method_bodies'], *MixedTurnProblemSchema(roots).extract()['method_bodies']]
 		return r
 	# @used-by :func:`agent_tools.scatter_banner.validate_scatter_banners()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.File6ScatterBannerCheck.File6ScatterBannerCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_scatter_banner()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scatter_banner_messages()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_scatter_banner()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_07_excluded_options_ignored_by_parser_and_scatter_banner_and_telemetry()`

@@ -190,7 +190,6 @@ class ReadOnlyTurnSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.validate_problem_mode()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.allow_design_draft()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__allow_design_draft()`
 	# @used-by :meth:`ReadOnlyTurnSpecification.is_zero_code_writes_for_workspace()`
 	# @used-by :meth:`ReadOnlyTurnSpecification.turn_lint_kwargs()`
 	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_01_readonly_spec_provenance_production_and_tracked_writes()`

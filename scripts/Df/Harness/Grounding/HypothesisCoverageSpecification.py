@@ -162,7 +162,6 @@ class HypothesisCoverageSpecification:
 	def __word_present(token: str, corpus: str) -> bool:
 		return bool(re.search(rf'(?<![A-Za-z0-9_\u0400-\u04ff]){re.escape(token.casefold())}(?![A-Za-z0-9_\u0400-\u04ff])', corpus))
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc2HypothesesCheck.Doc2HypothesesCheck.__evaluate_problem_blocks()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_hypothesis_coverage()`
 	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
 	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_08_code_r1_f1_to_f4_bold_cyrillic_url_norm_unverified_pair_and_acyclic_lib()`
 	@classmethod

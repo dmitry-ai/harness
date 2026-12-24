@@ -9,7 +9,6 @@ import sys
 class Doc5ContextDetector:
 	# @used-by :func:`agent_tools.doc5_context.detect_df_analysis_mode()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.__init__()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
 	def __init__(self, text: str, blocks: list[dict], requests: list | tuple, mode: str, *, turn_context: dict | None, prob_head_re, req_cmd_fn, explicit_fn, roots: list[HeadingNode] | None=None) -> None:
 		self.__text = text
@@ -55,7 +54,6 @@ class Doc5ContextDetector:
 		return r
 	# @used-by :func:`agent_tools.doc5_context.detect_df_analysis_mode()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.__init__()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
 	def detect(self) -> str:
 		has_mixed = None is not self.__roots and MixedTurnProblemSchema.has_mixed_sections(self.__roots)

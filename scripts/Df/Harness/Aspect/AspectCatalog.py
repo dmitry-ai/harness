@@ -13,6 +13,8 @@ class AspectCatalog:
 	# 2026-12-23 "Decompose CDP and browser MCP guards into atomic AspectCatalog checks": https://github.com/dmitry-ai/harness/issues/870
 	BROWSER_MCP_ASPECT_IDS: frozenset[str] = frozenset({'browser.mcp_config_autoconnect', 'browser.user_tab_guard', 'cdp.loopback_script'})
 	CDP_ASPECT_IDS: frozenset[str] = frozenset({'browser.profile_access', 'cdp.active_port', 'cdp.cookie_storage', 'cdp.loopback_script', 'cdp.windows_lnk_max_path'})
+	# 2026-12-24 "Switch DfAnalysisValidator facade onto GateEngine with remaining analysis checks": https://github.com/dmitry-ai/harness/issues/885
+	DF_ANALYSIS_ASPECT_IDS: frozenset[str] = frozenset({'doc2.hypotheses', 'doc3.methods', 'doc4.heading_numbering', 'doc5.cli_hygiene', 'doc5.schema', 'doc5.verbatim_desc', 'exec5.problem_issue', 'file6.scatter_banner'})
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	MARKDOWN_ASPECT_IDS: frozenset[str] = frozenset({'doc4.hard_break', 'doc4.markdown_table', 'doc4.markdown_table.rule_file', 'doc4.single_sentence', 'link6.repo_blob', 'verify1.local_numbers'})
 	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
@@ -41,6 +43,29 @@ class AspectCatalog:
 			AspectSpec(id='browser.user_tab_guard', rule_ref='EXEC-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=35, tool_selector=frozenset({'mcp_*'}), module_path='Df.Harness.Aspect.Checks.BrowserUserTabCheck', class_name='BrowserUserTabCheck'),
 			AspectSpec(id='cdp.windows_lnk_max_path', rule_ref='EXEC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=40, tool_selector=frozenset({'run_command'}), module_path='Df.Harness.Aspect.Checks.CdpWindowsLnkCheck', class_name='CdpWindowsLnkCheck'),
 			AspectSpec(id='browser.profile_access', rule_ref='EXEC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=45, tool_selector=frozenset({'edit_file', 'read_file', 'write_file'}), module_path='Df.Harness.Aspect.Checks.BrowserProfileAccessCheck', class_name='BrowserProfileAccessCheck'),
+		)
+	# 2026-12-24 "Switch DfAnalysisValidator facade onto GateEngine with remaining analysis checks": https://github.com/dmitry-ai/harness/issues/885
+	# @used-by :meth:`AspectCatalog.build_registry()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Doc2HypothesesCheck.Doc2HypothesesCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Doc3MethodsCheck.Doc3MethodsCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Doc4HeadingNumberingCheck.Doc4HeadingNumberingCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Doc5CliHygieneCheck.Doc5CliHygieneCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Doc5SchemaCheck.Doc5SchemaCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Doc5VerbatimDescCheck.Doc5VerbatimDescCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Exec5ProblemIssueCheck.Exec5ProblemIssueCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.File6ScatterBannerCheck.File6ScatterBannerCheck.evaluate()`
+	@staticmethod
+	def __df_analysis_specs() -> tuple[AspectSpec, ...]:
+		surfs = frozenset({'chat_reply', 'markdown_file', 'plan_artifact'})
+		return (
+			AspectSpec(id='doc5.schema', rule_ref='DOC-5', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=180, module_path='Df.Harness.Aspect.Checks.Doc5SchemaCheck', class_name='Doc5SchemaCheck'),
+			AspectSpec(id='doc5.verbatim_desc', rule_ref='DOC-5', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=185, module_path='Df.Harness.Aspect.Checks.Doc5VerbatimDescCheck', class_name='Doc5VerbatimDescCheck'),
+			AspectSpec(id='doc2.hypotheses', rule_ref='DOC-2', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=190, module_path='Df.Harness.Aspect.Checks.Doc2HypothesesCheck', class_name='Doc2HypothesesCheck'),
+			AspectSpec(id='doc3.methods', rule_ref='DOC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=195, module_path='Df.Harness.Aspect.Checks.Doc3MethodsCheck', class_name='Doc3MethodsCheck'),
+			AspectSpec(id='exec5.problem_issue', rule_ref='EXEC-5', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=200, module_path='Df.Harness.Aspect.Checks.Exec5ProblemIssueCheck', class_name='Exec5ProblemIssueCheck'),
+			AspectSpec(id='doc5.cli_hygiene', rule_ref='DOC-5', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=205, module_path='Df.Harness.Aspect.Checks.Doc5CliHygieneCheck', class_name='Doc5CliHygieneCheck'),
+			AspectSpec(id='file6.scatter_banner', rule_ref='FILE-6', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=210, module_path='Df.Harness.Aspect.Checks.File6ScatterBannerCheck', class_name='File6ScatterBannerCheck'),
+			AspectSpec(id='doc4.heading_numbering', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=215, module_path='Df.Harness.Aspect.Checks.Doc4HeadingNumberingCheck', class_name='Doc4HeadingNumberingCheck'),
 		)
 	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
 	# @used-by :meth:`AspectCatalog.build_registry()`
@@ -87,6 +112,7 @@ class AspectCatalog:
 		)
 	# @used-by :meth:`AspectCatalog.default_registry()`
 	# @used-by :meth:`test_cdp_browser_aspect_checks.CdpBrowserAspectChecksTests.test_01_aspect_catalog_registers_cdp_and_browser_specs_with_hard_invariants_excluded_from_policy_schema()`
+	# @used-by :meth:`test_df_analysis_gate_engine.DfAnalysisGateEngineTests.test_01_aspect_catalog_registers_all_eight_df_analysis_specs_lazily()`
 	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_01_aspect_catalog_registers_response_auditor_specs_lazily()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_01_aspect_catalog_registers_wave1_specs_with_zero_check_imports()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_02_doc4_atomic_checks_evaluate_ratchet_and_respect_surface_waivers()`
@@ -97,7 +123,8 @@ class AspectCatalog:
 		reg = AspectRegistry()
 		# 2026-12-24 "Implement EvidenceIndexProvider and atomic ResponseAuditor aspect checks": https://github.com/dmitry-ai/harness/issues/875
 		# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
-		for spec in (*cls.__wave1_specs(), *cls.__refusal_banner_specs(), *cls.__cdp_browser_specs(), *cls.__response_auditor_specs()):
+		# 2026-12-24 "Switch DfAnalysisValidator facade onto GateEngine with remaining analysis checks": https://github.com/dmitry-ai/harness/issues/885
+		for spec in (*cls.__wave1_specs(), *cls.__refusal_banner_specs(), *cls.__cdp_browser_specs(), *cls.__response_auditor_specs(), *cls.__df_analysis_specs()):
 			reg.register(spec)
 		return reg
 	# @used-by :meth:`AspectCatalog.sub_registry()`
@@ -121,8 +148,10 @@ class AspectCatalog:
 	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.evaluate_answer_aspects()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.evaluate_blocked_report()`
+	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
+	# @used-by :meth:`test_df_analysis_gate_engine.DfAnalysisGateEngineTests.test_02_scatter_banner_cli_hygiene_and_heading_numbering_checks_share_heading_tree()`
 	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
 	# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_02_file6_refusal_banner_aspect_is_hard_invariant_and_wired_in_blocked_report()`
 	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_02_evidence_index_provider_ingests_once_across_all_six_atomic_checks()`

@@ -179,9 +179,7 @@ class CommandHygieneAuditSpecification:
 		raw_p = str(args.get('Path') or args.get('TargetFile') or args.get('path') or args.get('file_path') or '').strip()
 		kind = classify_code_path(raw_p) if raw_p else ''
 		return 'test' if 'test' == kind else ('prod' if 'production' == kind else last_edit)
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_mixed_blocks()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_problem_blocks()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__dispatch_mode()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc5CliHygieneCheck.Doc5CliHygieneCheck.evaluate()`
 	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_01_snapshot_promote_and_phase2_failures_classified_actionable_without_receipts()`
 	@classmethod
 	def audit_blocks(cls, blocks: list[dict[str, Any]], turn_context: dict[str, Any] | None, *, mode: str='problem') -> list[str]:
@@ -243,8 +241,6 @@ class CommandHygieneAuditSpecification:
 		return bool(tc) and (any((isinstance(s.get(k), dict) and False is s[k].get('verified') for s in srcs for k in ('file3_check', 'journal_integrity_check'))) or any((bool(s.get(k)) for s in srcs for k in _KEYS['file3'])) or any((str(it.get('kind') or '').strip().lower() in ('file3_violation', 'journal_bypass', 'journal_integrity') for it in cls.__load_jsonl_incidents(tc))))
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._extract_doc5_issue_urls()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.block_entries()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_mixed_blocks()`
-	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__check_problem_blocks()`
 	@staticmethod
 	def is_companion_shorthand(block: dict[str, Any]) -> bool:
 		return bool(block.get('is_oneline_clean') or block.get('is_command_hygiene_report'))

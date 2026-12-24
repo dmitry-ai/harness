@@ -33,6 +33,7 @@ class Doc2HypothesesCheck:
 			ht.record_telemetry(f"cov:block:{entry['idx']}", adm_count=len(cov_errs))
 			msgs.extend((f'{prefix}{err}' for err in cov_errs))
 		return msgs
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__df_analysis_specs()`
 	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_03_doc2_hypotheses_and_doc3_methods_checks_share_telemetry_and_regimes()`
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		ht = ctx.heading_tree()
