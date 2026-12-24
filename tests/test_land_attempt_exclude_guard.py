@@ -25,6 +25,8 @@ def _init_v2_meta_and_code(base: Path) -> tuple[Path, Path]:
 	(meta / '\ua616' / 'paths.json').write_text(json.dumps({'fs_version': 2, 'profile': 'v2_software', 'version': 1}), encoding='utf-8')
 	(meta / '.gitignore').write_text('/\u2c0f/\u227b/\u2655/\u26ef/\n', encoding='utf-8')
 	_git_proc(meta, 'init', '-b', 'main')
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	_git_proc(meta, 'config', 'core.excludesFile', (base / 'empty.ignore').as_posix())
 	_git_proc(code, 'init', '-b', 'main')
 	return (meta, code)
 # @used-by :mod:`unittest`
@@ -51,6 +53,8 @@ class LandAttemptExcludeGuardTests(unittest.TestCase):
 			meta = Path(td).resolve() / 'meta'
 			meta.mkdir(parents=True, exist_ok=True)
 			_git_proc(meta, 'init', '-b', 'main')
+			# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+			_git_proc(meta, 'config', 'core.excludesFile', (Path(td).resolve() / 'empty.ignore').as_posix())
 			for rel in ('\ua616', '\ua616/data', '\ua66e', '\U0001f56e'):
 				with self.assertRaises(ValueError):
 					WorktreeExcludeManager(meta / rel).ensure()
