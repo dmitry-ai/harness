@@ -70,8 +70,8 @@ class SystemGitResolver:
 	@staticmethod
 	def is_shim_dir(entry_dir: Path, extra_excluded: Collection[Path]=()) -> bool:
 		return entry_dir in extra_excluded or ('shim' == entry_dir.name.lower() and (entry_dir.parent / 'git_shim.py').is_file())
-	# @used-by :func:`Df.Core.lib.git.df_git_read_text()`
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_run_large_transcript_latency_canary()`
+	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.__exec_git()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_system_git()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.run_read()`
 	# @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.__run_pre_tool_probe()`

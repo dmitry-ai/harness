@@ -220,10 +220,14 @@ def dfh_format_conversation_journal_title(steps: Any) -> str:
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__init_composite()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__verify_delivered_fast_path()`
+# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__existing_terminal_conflict()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_turn()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_effective_response()`
 # @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_lite_lease()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__update_turn_state()`
+# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_02_journal_reconciler_short_circuits_non_retryable_terminal_conflict_idempotently()`
+# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_03_r2_unclosed_parent_dedup_peer_evidence_and_altered_conflict_bytes()`
+# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_04_r3_recorded_or_post_precheck_conflict_re_enters_try_record_turn()`
 # @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_instruction_snapshot_inventories_sources_without_claiming_model_delivery()`
 # @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_malformed_local_rule_registration_is_retained_as_an_inventory_error()`
 # @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_tracked_prepare_preserves_finalizer_receipt_without_duplicate_pair()`
@@ -436,7 +440,8 @@ def dfh_read_meta(path: Path) -> dict[str, Any]:
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__verify_delivered_fast_path()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._record_journal_entry()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
-# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_turn()`
+# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__is_unrecorded_precheck_conflict()`
+# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__precheck_reconcile_state()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__try_record_turn()`
 def dfh_recorded(value: dict[str, Any]) -> dict[str, Any] | None:
 	return next((rec for rec in (value.get('prepared'), value.get('journal_record'), value.get('delivery')) if isinstance(rec, dict) and 'journal_steps' in rec), None)

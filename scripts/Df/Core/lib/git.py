@@ -2,11 +2,11 @@
 from __future__ import annotations
 from pathlib import Path
 # 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
-from Df.Core.Git.SystemGitResolver import SystemGitResolver
-import os
-import subprocess
-_NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+# 2026-12-24 "Memoize immutable commit-addressed Git reads in ImmutableGitReadCache": https://github.com/dmitry-ai/harness/issues/908
+from Df.Core.Git.ImmutableGitReadCache import ImmutableGitReadCache
+_NO_WINDOW = ImmutableGitReadCache._NO_WINDOW
 # 2026-11-26 "Extract general duplicated helpers into Df/Core and Df/Qa": https://github.com/dmitry-ai/harness/issues/378
+# 2026-12-24 "Memoize immutable commit-addressed Git reads in ImmutableGitReadCache": https://github.com/dmitry-ai/harness/issues/908
 # Execute a read-only Git command with `--no-optional-locks` and return stdout on success, or None.
 # @used-by :func:`agent_tools.python_integrity._git_read_text()`
 # @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_worktree()`
@@ -16,11 +16,12 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # @used-by :meth:`Df.Harness.Tdd.CommentDiff.CommentDiff.git_read_text()`
 # @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__git_show_text()`
 # @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_fs_and_git_helpers()`
+# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_01_df_git_read_text_memoizes_commit_reads_and_invalidates_on_head_advance()`
+# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_02_mutable_index_working_tree_branch_and_override_reads_never_cache()`
+# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_04_shallow_boundary_digest_and_verified_ancestor_negative_caching()`
+# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_05_custom_log_format_and_tree_header_isolation()`
 def df_git_read_text(repo: str | Path, *args: str, timeout: int=30) -> str | None:
-	env = {**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}
-	git_bin = SystemGitResolver.resolve() or 'git'
-	proc = subprocess.run([git_bin, '--no-optional-locks', '-C', str(Path(repo)), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=timeout, check=False, creationflags=_NO_WINDOW)
-	return proc.stdout if 0 == proc.returncode else None
+	return ImmutableGitReadCache.read_text(repo, args, timeout=timeout)
 # Locate the nearest enclosing Git repository root containing `.git`, or None.
 # @used-by :func:`agent_tools.code_size_gate._find_git_root()`
 # @used-by :meth:`Df.Harness.Gate.CodeSizeAnalyzer.CodeSizeAnalyzer.resolve_python_target()`

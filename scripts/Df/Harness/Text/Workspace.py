@@ -272,6 +272,7 @@ class Workspace:
 	# @used-by :func:`agent_tools.git_ignore.merge_managed_git_ignore()`
 	# @used-by :func:`agent_tools.text_workflow._index()`
 	# @used-by :func:`test_github_release_service._make_fake_gh()`
+	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.__log_bounds()`
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__extract_legacy()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__parse_segment()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__is_journal_path()`

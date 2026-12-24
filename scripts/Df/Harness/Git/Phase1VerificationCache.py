@@ -22,6 +22,7 @@ class Phase1VerificationCache:
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_03_invalidation_on_tree_or_plan_change_and_dirty_worktree()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_04_lru_32_entry_rotation_ttl_expiry_and_fail_closed_corruption()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_01_dedicated_test_impact_dir_survives_phase1_cache_pruning_and_self_excludes()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_03_phase1_cache_tier2_live_subgraph_key_survives_non_browser_main_commits()`
 	def __init__(self, main_repo: Path | str, *, cache_dir: Path | str | None=None, max_entries: int=MAX_ENTRIES, ttl_seconds: float=DEFAULT_TTL_SECONDS) -> None:
 		self.__main_repo = Path(main_repo).resolve()
@@ -145,6 +146,7 @@ class Phase1VerificationCache:
 	# @used-by :meth:`Phase1VerificationCache.verify_or_run()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_03_invalidation_on_tree_or_plan_change_and_dirty_worktree()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_04_lru_32_entry_rotation_ttl_expiry_and_fail_closed_corruption()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_01_dedicated_test_impact_dir_survives_phase1_cache_pruning_and_self_excludes()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_03_phase1_cache_tier2_live_subgraph_key_survives_non_browser_main_commits()`
 	def store(self, key: str | None, test_runs: int, test_res: dict[str, Any] | None) -> bool:
 		r = False

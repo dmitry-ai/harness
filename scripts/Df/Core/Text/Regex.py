@@ -168,6 +168,10 @@ class Regex(O):
 	# @used-by :func:`Df.Harness.lib.text_sections.dfh_part_at()`
 	# @used-by :func:`Df.Harness.lib.text_sections.dfh_scope_blocks()`
 	# @used-by :func:`Df.Qa.lib.validation.check.df_is_email()`
+	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.__ancestors_from_rs_records()`
+	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.__extract_verified_ancestors()`
+	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.__is_hex_commit_rev()`
+	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.resolve_head_context()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.QuantityMatcher.QuantityMatcher.__collect_unit_cands()`
 	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.__parse_raw_answers()`
 	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.__question_for_answer()`

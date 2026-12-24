@@ -1,6 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-24 "Memoize immutable commit-addressed Git reads in ImmutableGitReadCache": https://github.com/dmitry-ai/harness/issues/908
+from Df.Core.Git.ImmutableGitReadCache import ImmutableGitReadCache
 from Df.Core.lib.array.other.unique_fast import dfa_unique_fast
 from Df.Core.lib.fs import df_path_suffix
 import os
@@ -13,6 +15,8 @@ class ReadCache:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__init__()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
+	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_03_read_cache_shares_immutable_head_log_across_instances_and_keeps_dirty_extrinsic()`
+	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_04_shallow_boundary_digest_and_verified_ancestor_negative_caching()`
 	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_close_rejects_unpushed_and_no_upstream_parent_commit_when_children_exist()`
 	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
 	# @used-by :meth:`test_readcache_verify_commit_pushed.ReadCacheVerifyCommitPushedTests.test_pushed_commit_passes_when_newer_local_commit_is_ahead_of_upstream()`
@@ -49,7 +53,6 @@ class ReadCache:
 			r = set()
 		return r
 	# @used-by :meth:`ReadCache.__dirty_entries()`
-	# @used-by :meth:`ReadCache.__load_log()`
 	# @used-by :meth:`ReadCache.__tracked_diff_urls()`
 	# @used-by :meth:`ReadCache.find_commit_for_issue()`
 	# @used-by :meth:`ReadCache.is_commit_on_upstream()`
@@ -78,14 +81,14 @@ class ReadCache:
 	def __key(self, repo: Path) -> tuple[Path, str]:
 		resolved = Path(repo).resolve()
 		return (resolved, self.__read_head_oid(resolved))
+	# 2026-12-24 "Memoize immutable commit-addressed Git reads in ImmutableGitReadCache": https://github.com/dmitry-ai/harness/issues/908
 	# @used-by :meth:`ReadCache.find_commit_for_issue()`
 	# @used-by :meth:`ReadCache.latest_commit_urls_for_files()`
 	def __load_log(self, repo: Path, extract_urls_fn) -> tuple[dict[str, str], dict[str, list[str]], bool]:
 		key = self.__key(repo)
 		cached = self.__log_cache.get(key)
 		if None is cached:
-			proc = self.__git_read(key[0], ['-c', 'core.quotepath=false', 'log', f'-n{_LOG_MAX_COUNT}', '--format=%x1e%H%x1f%B%x1f', '--name-only'])
-			raw = proc.stdout.decode('utf-8', errors='replace') if 0 == proc.returncode else ''
+			raw = ImmutableGitReadCache.read_text(key[0], ('-c', 'core.quotepath=false', 'log', f'-n{_LOG_MAX_COUNT}', '--format=%x1e%H%x1f%B%x1f', '--name-only'), timeout=60) or ''
 			issue_to_sha, file_to_urls, count = self.__parse_log_index(raw, extract_urls_fn)
 			cached = (issue_to_sha, file_to_urls, _LOG_MAX_COUNT > count)
 			self.__log_cache[key] = cached
@@ -124,69 +127,23 @@ class ReadCache:
 					if rel:
 						file_to_urls.setdefault(rel, urls)
 		return (issue_to_sha, file_to_urls, rec_count)
+	# 2026-12-24 "Memoize immutable commit-addressed Git reads in ImmutableGitReadCache": https://github.com/dmitry-ai/harness/issues/908
 	# @used-by :meth:`ReadCache.__key()`
-	def __read_head_oid(self, repo: Path) -> str:
-		gdir = self.__resolve_git_dir(repo)
-		r = ''
-		if None is not gdir and (gdir / 'HEAD').is_file():
-			try:
-				head_txt = (gdir / 'HEAD').read_text(encoding='utf-8', errors='replace').strip()
-			except OSError:
-				head_txt = ''
-			if head_txt.startswith('ref:'):
-				ref_name = head_txt.split(':', 1)[1].strip()
-				r = self.__read_ref_oid(gdir, ref_name) or head_txt
-			else:
-				r = head_txt
-		return r
-	# @used-by :meth:`ReadCache.__read_ref_oid()`
+	@staticmethod
+	def __read_head_oid(repo: Path) -> str:
+		return ImmutableGitReadCache.read_head_oid(repo)
+	# @used-by unused
 	@staticmethod
 	def __read_packed_ref(gdir: Path, ref_name: str) -> str:
-		r = ''
-		packed = gdir / 'packed-refs'
-		if packed.is_file():
-			try:
-				for line in packed.read_text(encoding='utf-8', errors='replace').splitlines():
-					if line and (not line.startswith(('#', '^'))) and line.endswith(' ' + ref_name):
-						r = line.split(' ', 1)[0].strip()
-						break
-			except OSError:
-				r = ''
-		return r
-	# @used-by :meth:`ReadCache.__read_head_oid()`
-	def __read_ref_oid(self, gdir: Path, ref_name: str) -> str:
-		ref_file = gdir / ref_name
-		r = ''
-		if ref_file.is_file():
-			try:
-				r = ref_file.read_text(encoding='utf-8', errors='replace').strip()
-			except OSError:
-				r = ''
-		elif (gdir / 'commondir').is_file():
-			try:
-				common = (gdir / (gdir / 'commondir').read_text(encoding='utf-8', errors='replace').strip()).resolve()
-				r = self.__read_ref_oid(common, ref_name)
-			except OSError:
-				r = ''
-		if not r:
-			r = self.__read_packed_ref(gdir, ref_name)
-		return r
-	# @used-by :meth:`ReadCache.__read_head_oid()`
+		return ImmutableGitReadCache.read_packed_ref(gdir, ref_name)
+	# @used-by unused
+	@staticmethod
+	def __read_ref_oid(gdir: Path, ref_name: str) -> str:
+		return ImmutableGitReadCache.read_ref_oid(gdir, ImmutableGitReadCache.resolve_common_dir(gdir), ref_name)
+	# @used-by unused
 	@staticmethod
 	def __resolve_git_dir(repo: Path) -> Path | None:
-		dot = repo / '.git'
-		r = None
-		if dot.is_dir():
-			r = dot
-		elif dot.is_file():
-			try:
-				txt = dot.read_text(encoding='utf-8', errors='replace').strip()
-				if txt.lower().startswith('gitdir:'):
-					cand = Path(txt.split(':', 1)[1].strip())
-					r = cand.resolve() if cand.is_absolute() else (repo / cand).resolve()
-			except OSError:
-				r = None
-		return r
+		return ImmutableGitReadCache.resolve_git_dir(repo)
 	# @used-by :meth:`ReadCache.dirty_referencing_issue()`
 	def __tracked_diff_urls(self, resolved: Path, tracked_rels: list[str], extract_urls_fn) -> dict[str, set[str]]:
 		if not tracked_rels:
@@ -206,6 +163,7 @@ class ReadCache:
 		return r
 	# @used-by :meth:`ReadCache.has_dirty_for_paths()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
+	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_03_read_cache_shares_immutable_head_log_across_instances_and_keeps_dirty_extrinsic()`
 	def dirty_paths(self, repo: Path) -> list[str]:
 		return [rel_path for _, rel_path in self.__dirty_entries(repo)]
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__ensure_clean()`
@@ -226,6 +184,8 @@ class ReadCache:
 					hits.append(u_rel)
 		return hits
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.verify()`
+	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_03_read_cache_shares_immutable_head_log_across_instances_and_keeps_dirty_extrinsic()`
+	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_04_shallow_boundary_digest_and_verified_ancestor_negative_caching()`
 	def find_commit_for_issue(self, repo: Path, issue_url: str, extract_urls_fn) -> str:
 		issue_to_sha, _, complete = self.__load_log(repo, extract_urls_fn)
 		r = issue_to_sha.get(issue_url, '')
@@ -264,6 +224,7 @@ class ReadCache:
 		return cached
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__inspect_latest_commits()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
+	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_03_read_cache_shares_immutable_head_log_across_instances_and_keeps_dirty_extrinsic()`
 	def latest_commit_urls_for_files(self, repo: Path, rel_paths: list[str], extract_urls_fn) -> list[str]:
 		_, file_to_urls, complete = self.__load_log(repo, extract_urls_fn)
 		found: list[str] = []

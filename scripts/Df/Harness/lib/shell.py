@@ -49,6 +49,7 @@ def dfh_normalize_commit_message(message: str | None) -> str:
 # @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__match_local_request_issue()`
 # @used-by :meth:`Df.Harness.Git.CommitMessagePolicySpecification.CommitMessagePolicySpecification.is_satisfied_by()`
 # @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_single_url()`
+# @used-by :meth:`Df.Harness.Grounding.ScopeDeferralEvaluator.ScopeDeferralEvaluator.__is_closed_in_evidence()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__extract_request_refs()`
 # @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__committed_issue_numbers()`
 # @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__match_slot_entry()`

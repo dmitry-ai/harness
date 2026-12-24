@@ -49,6 +49,11 @@ class ShellSegmenter:
 	# @used-by :func:`test_github_release_service._make_fake_gh()`
 	# @used-by :func:`test_hook_lazy_imports._parse_importtime()`
 	# @used-by :func:`test_issue_preflight_and_batch._make_fake_gh()`
+	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.__ancestors_from_rs_records()`
+	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.__parse_custom_format()`
+	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.read_head_oid()`
+	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.read_packed_ref()`
+	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.resolve_git_dir()`
 	# @used-by :meth:`Df.Core.Git.SystemGitResolver.SystemGitResolver.__scan_path()`
 	# @used-by :meth:`Df.DotPyFinder.__resolve_target()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.InlineCalcVerifier.InlineCalcVerifier.__decimal_matches()`
@@ -155,9 +160,6 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.__gh_creates()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__extract_diff_header_path()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__parse_log_index()`
-	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__read_head_oid()`
-	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__read_packed_ref()`
-	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__resolve_git_dir()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.find_commit_for_issue()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.parse_porcelain_z_entries()`
 	# @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.__parse_gh_create_args()`
@@ -200,6 +202,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__iter_top_level_json_dicts()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.extract_bg_task_ids()`
 	# @used-by :meth:`Df.Harness.Tdd.ServiceExempt.ServiceExempt.__is_service_write_path()`
+	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__decode_indices()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactRecorder.TestImpactRecorder.__normalize_qualname()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactRecorder.TestImpactRecorder.prepare_env_overlay()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__iter_git_flag_paths()`

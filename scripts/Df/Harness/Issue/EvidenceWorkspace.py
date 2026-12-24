@@ -169,6 +169,7 @@ class EvidenceWorkspace:
 	# @used-by :func:`Df.Harness.lib.issue_turn._is_closed_standalone_issue()`
 	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_resolve_issue_state()`
 	# @used-by :func:`agent_tools.issue_lifecycle.evidence_issue_state()`
+	# @used-by :meth:`Df.Harness.Grounding.ScopeDeferralEvaluator.ScopeDeferralEvaluator.__is_closed_in_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.__flag_unclosed_parent()`
 	# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.find_open_deferred_children()`
 	# @used-by :meth:`Df.Harness.Issue.TurnIssueDisclosureSpecification.TurnIssueDisclosureSpecification.validate()`

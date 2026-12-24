@@ -14,6 +14,7 @@ class WorktreeExcludeManager:
 	# @used-by :func:`agent_tools.git_ignore.ensure_worktree_dir_ignored()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`
 	# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.store()`
+	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__ensure_parent_excluded()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	# @used-by :meth:`test_land_attempt_exclude_guard.LandAttemptExcludeGuardTests.test_02_worktree_exclude_manager_rejects_protected_container_roots()`
 	def __init__(self, base_dir: Path | str) -> None:
@@ -77,8 +78,10 @@ class WorktreeExcludeManager:
 	# @used-by :func:`agent_tools.git_ignore.ensure_worktree_dir_ignored()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`
 	# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.store()`
+	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__ensure_parent_excluded()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	# @used-by :meth:`test_land_attempt_exclude_guard.LandAttemptExcludeGuardTests.test_02_worktree_exclude_manager_rejects_protected_container_roots()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_01_dedicated_test_impact_dir_survives_phase1_cache_pruning_and_self_excludes()`
 	def ensure(self) -> dict:
 		self.__target.mkdir(parents=True, exist_ok=True)
 		enclosing = self.__detect_enclosing()

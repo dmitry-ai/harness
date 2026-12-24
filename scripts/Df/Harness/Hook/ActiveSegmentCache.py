@@ -48,45 +48,7 @@ class ActiveSegmentCache:
 		else:
 			r = ('other', type(row).__name__)
 		return r
-	# @used-by :func:`Df.Core.lib.array.other.unshift_assoc.dfa_unshift_assoc()`
-	# @used-by :func:`Df.Harness.lib.cli_registry_defs.dfh_ensure_builtin_plugins()`
-	# @used-by :func:`Df.Harness.lib.completion_commands._resolve_prepare_native()`
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache.dfh_clear_in_process_trace_cache()`
-	# @used-by :func:`Df.Harness.lib.hook_trace_cache.dfh_store_mem_cache()`
-	# @used-by :func:`Df.Harness.lib.journal_reservations._prune_other_request_overlaps()`
-	# @used-by :func:`Df.Harness.lib.path_resolve.dfh_load_registry()`
-	# @used-by :func:`Df.Harness.lib.path_state.dfh_clear_path_cache()`
-	# @used-by :func:`Df.Harness.lib.path_state.dfh_clear_registry_cache()`
-	# @used-by :func:`Df.Harness.lib.runtime_cache._put_derived()`
-	# @used-by :func:`Df.Harness.lib.runtime_cache.dfh_clear_runtime_cache()`
-	# @used-by :func:`Df.Harness.lib.runtime_cache.dfh_load_cached_settings_readonly()`
-	# @used-by :func:`Df.Harness.lib.trace_effects._compute_unpersisted_streaks()`
-	# @used-by :func:`agent_tools.evidence_loader.clear_observation_cache()`
-	# @used-by :func:`git_fixture_cache._cleanup_templates()`
-	# @used-by :func:`git_fixture_cache.run_harness_inprocess()`
-	# @used-by :meth:`ActiveSegmentCache.select_antigravity_segment()`
-	# @used-by :meth:`Df.Harness.Command.ShellLexer.ShellLexer.__consume_heredocs()`
-	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.clear_semantic_cache()`
-	# @used-by :meth:`Df.Harness.Gate.BulkSourceReadGate.BulkSourceReadGate.__update_streak()`
-	# @used-by :meth:`Df.Harness.Hook.TranscriptSpanReader.TranscriptSpanReader.session()`
-	# @used-by :meth:`Df.Harness.Meta.ProjectIdentity.ProjectIdentity.load_projects_dir_items()`
-	# @used-by :meth:`Df.Harness.Platform.Antigravity.DaemonPolicyAdapter.DaemonPolicyAdapter.clear_model_cache()`
-	# @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__index_profile_subagents()`
-	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.git_head_text()`
-	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__batch_capture()`
-	# @used-by :meth:`Df.Harness.Upwork.DocxExtractor.DocxExtractor.__handle_fld_char()`
-	# @used-by :meth:`helpers.ShimSubprocessHarness.ShimSubprocessHarness.__cleanup_templates()`
-	# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests._assert_persisted()`
-	# @used-by :meth:`live.test_live_chrome_ua_extension.LiveChromeUaExtensionTests.test_02_dynamic_feed_update_propagates_to_http_and_js()`
-	# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_create_prepends_tab_indented_json_metadata_header_and_supports_opt_out()`
-	# @used-by :meth:`test_historical_admission_revisions.HistoricalAdmissionRevisionsTests.test_selected_review_entry_mutation_or_deletion_remains_conflict()`
-	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_begin_live_window_mutation_invalidates_cached_native_and_blocks_superseded_prepare()`
-	# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_prepare_once_reuses_begin_native_scan_and_invalidates_on_mutation()`
-	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_07_daemon_quota_client_reuses_daemon_queries_both_rpcs_and_fails_open()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_collect_browser_never_hijacks_open_user_tab_without_tab_id_and_uses_hidden_target()`
-	# @used-by :meth:`test_turn_completion.CodexTurnScannerTests.test_service_steps_parity_subagent_cache_and_bfs_depth_cap()`
-	# @used-by :meth:`test_turn_completion_auditors.ResponseEvidenceAuditorTests.test_stage_isolation_extracts_refs_and_validates_observation_bundle()`
-	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_05_headless_shell_uses_normal_priority_skips_mocked_slot_and_releases_on_error()`
 	@classmethod
 	def clear(cls) -> None:
 		store = cls.__STORE.get()

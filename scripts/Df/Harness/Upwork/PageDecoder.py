@@ -49,6 +49,7 @@ class PageDecoder:
 	# @used-by :func:`test_arch_audit_gates._record_verdict()`
 	# @used-by :func:`test_failfast_and_schedule_gate._run_hook()`
 	# @used-by :func:`turn_completion_bases.assert_journal_response_body()`
+	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.__exec_git()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.ManifestPrimaryVerifier.ManifestPrimaryVerifier.__load_state()`
 	# @used-by :meth:`Df.Harness.Analysis.ContentObservationStrategy.ContentObservationStrategy.load()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__load_base()`
@@ -87,6 +88,7 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__read_text_arg()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__stage_impact_index()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__changed_paths()`
+	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__diff_commit_range()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__git_rev()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__are_unchecked_out_branches()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.extract_added_diff_urls()`
@@ -111,7 +113,6 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__parse_tail_lines()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.read_utf8_no_bom_file()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__dirty_entries()`
-	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__load_log()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__tracked_diff_urls()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.find_commit_for_issue()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.latest_commit_urls_for_files()`
@@ -180,6 +181,7 @@ class PageDecoder:
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_source_check_cli_preserves_success_and_failed_receipts_with_exit_codes()`
 	# @used-by :meth:`test_tdd_pre_tool_use.TddPreToolUseGateTests.test_cli_subprocess_smoke()`
 	# @used-by :meth:`test_tdd_rules_contract.TddRulesAndDocumentationContractTests.test_rules_and_docs_codify_tdd_contract_and_pass_lint_checks()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_02_module_interned_range_packed_v2_compression_and_v1_backward_compatibility()`
 	# @used-by :meth:`test_upwork_card_and_red_flags.UpworkCardAndRedFlagsTests.test_markerless_red_flags_dual_surface_and_legacy_migration()`
 	def decode(self) -> dict:
 		if not isinstance(self.__page, dict):
