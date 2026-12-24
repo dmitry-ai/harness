@@ -121,11 +121,15 @@ class LiteOverrideStore:
 			cls.__persist_lease(turns_dir, tk, lease)
 		return lease
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__finalize_delivered_sidecars()`
-	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__load_if_present()`
+	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__has_lite_candidate()`
 	# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__activate_if_consented()`
 	# @used-by :meth:`LiteOverrideStore.__load_existing_for_enable()`
 	# @used-by :meth:`LiteOverrideStore.__persist_lease()`
 	# @used-by :meth:`LiteOverrideStore.load_lease()`
+	# @used-by :meth:`LiteOverrideStore.mark_consumed()`
+	# @used-by :meth:`LiteOverrideStore.mark_prepared()`
+	# @used-by :meth:`LiteOverrideStore.record_deferred_gates()`
+	# @used-by :meth:`LiteOverrideStore.revoke()`
 	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_lite_override_store_active_prepared_reprepare_and_consumed()`
 	@staticmethod
 	def lease_path(turns_dir: Path, turn_key: str) -> Path:
@@ -179,7 +183,8 @@ class LiteOverrideStore:
 	def mark_consumed(cls, turns_dir: Path, conversation_id: str, turn_key: str) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
 		tk = str(turn_key or '').strip()
-		if tk:
+		# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
+		if tk and cls.lease_path(turns_dir, tk).is_file():
 			with dfh_locked(cls.__lock_path(turns_dir, tk)):
 				lease = cls.load_lease(turns_dir, tk)
 				if cls.__matches_owner(lease, conversation_id, tk) and lease.get('status') in cls.__MUTABLE_STATUSES:
@@ -191,6 +196,7 @@ class LiteOverrideStore:
 					r = lease
 		return r
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__mark_lite_prepared()`
+	# @used-by :meth:`test_aspect_policy_lite_and_meta.AspectPolicyLiteAndMetaTests.test_05_corrupt_sidecar_owner_isolation_traversal_and_no_orphan_lock_sidecar()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_01_policy_classification_invariants_and_fail_closed_defaults()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_02_standalone_scatter_banner_split_blocks_under_active_and_prepared_lite()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_04_answer_checks_gate_defers_deferrable_honors_prepared_sha_and_blocks_non_waivable()`
@@ -206,7 +212,8 @@ class LiteOverrideStore:
 			raise ValueError('mark_prepared requires a non-empty response_sha256')
 		r: dict[str, Any] | None = None
 		tk = str(turn_key or '').strip()
-		if tk:
+		# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
+		if tk and cls.lease_path(turns_dir, tk).is_file():
 			with dfh_locked(cls.__lock_path(turns_dir, tk)):
 				lease = cls.load_lease(turns_dir, tk)
 				if cls.__matches_owner(lease, conversation_id, tk) and lease.get('status') in cls.__MUTABLE_STATUSES:
@@ -232,7 +239,8 @@ class LiteOverrideStore:
 	def record_deferred_gates(cls, turns_dir: Path, conversation_id: str, turn_key: str, gate_ids: Sequence[str]) -> None:
 		tk = str(turn_key or '').strip()
 		clean = [str(g).strip() for g in gate_ids if str(g).strip()]
-		if tk and clean:
+		# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
+		if tk and clean and cls.lease_path(turns_dir, tk).is_file():
 			with dfh_locked(cls.__lock_path(turns_dir, tk)):
 				lease = cls.load_lease(turns_dir, tk)
 				if cls.__matches_owner(lease, conversation_id, tk) and lease.get('status') in cls.__MUTABLE_STATUSES:
@@ -249,7 +257,8 @@ class LiteOverrideStore:
 	def revoke(cls, turns_dir: Path, conversation_id: str, turn_key: str, *, reason: str='') -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
 		tk = str(turn_key or '').strip()
-		if tk:
+		# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
+		if tk and cls.lease_path(turns_dir, tk).is_file():
 			with dfh_locked(cls.__lock_path(turns_dir, tk)):
 				lease = cls.load_lease(turns_dir, tk)
 				if cls.__matches_owner(lease, conversation_id, tk) and lease.get('status') in cls.__MUTABLE_STATUSES:

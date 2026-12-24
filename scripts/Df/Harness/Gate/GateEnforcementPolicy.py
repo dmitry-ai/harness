@@ -37,17 +37,27 @@ class GateEnforcementPolicy:
 	NON_WAIVABLE_PRE_TOOL_MODULES = frozenset({
 		'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'command_regex_ban', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'legacy_powershell', 'main_checkout_git_mutation', 'review_prompt', 'reviewer_isolation', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subagent_concurrency', 'subprocess_hygiene', 'worktree_isolation',
 	})
+	# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
+	# @used-by :meth:`GateEnforcementPolicy.__load_if_present()`
+	@staticmethod
+	def __has_lite_candidate(turns_dir: Path, cid: str, turn_key: str) -> bool:
+		r, valid = (False, True)
+		try:
+			r = LiteOverrideStore.lease_path(turns_dir, turn_key).is_file()
+		except ValueError:
+			valid = False
+		if valid and (not r):
+			from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
+			dig = ActivePolicyProjection.read_digest(turns_dir, cid, turn_key)
+			if isinstance(dig, dict):
+				r = any((isinstance(p, str) and 'lite' == p.strip().lower() for p in (dig.get('presets') or ())))
+			else:
+				r = (Path(turns_dir) / f'{turn_key}.json').is_file()
+		return r
 	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
 	@classmethod
 	def __load_if_present(cls, turns_dir: Path, cid: str, turn_key: str, *, allow_prepared: bool) -> dict[str, Any] | None:
-		r: dict[str, Any] | None = None
-		try:
-			exists = LiteOverrideStore.lease_path(turns_dir, turn_key).is_file()
-		except ValueError:
-			exists = False
-		if exists:
-			r = cls.load_active_lease(turns_dir, cid, turn_key, allow_prepared=allow_prepared)
-		return r
+		return cls.load_active_lease(turns_dir, cid, turn_key, allow_prepared=allow_prepared) if cls.__has_lite_candidate(turns_dir, cid, turn_key) else None
 	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_turn_binding()`
 	@staticmethod
 	def __resolve_log_file(brain_dir: Path, session_id: str, t_path: Path | None) -> Path | None:
@@ -129,6 +139,8 @@ class GateEnforcementPolicy:
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_lite_lease()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__resolve_lite_lease()`
 	# @used-by :meth:`GateEnforcementPolicy.__load_if_present()`
+	# @used-by :meth:`test_aspect_policy_lite_and_meta.AspectPolicyLiteAndMetaTests.test_01_lite_preset_in_turn_aspect_policy_activates_deferral_and_preserves_non_waivables()`
+	# @used-by :meth:`test_aspect_policy_lite_and_meta.AspectPolicyLiteAndMetaTests.test_05_corrupt_sidecar_owner_isolation_traversal_and_no_orphan_lock_sidecar()`
 	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_04_lite_isolation_consent_and_post_turn_auto_expiration()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_01_policy_classification_invariants_and_fail_closed_defaults()`
 	@staticmethod
@@ -140,6 +152,7 @@ class GateEnforcementPolicy:
 	def record_deferred_pre_tool(turns_dir: Path, conversation_id: str, turn_key: str, gate_id: str) -> None:
 		LiteOverrideStore.record_deferred_gate(turns_dir, conversation_id, turn_key, gate_id)
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__finalize_deferrals()`
+	# @used-by :meth:`test_aspect_policy_lite_and_meta.AspectPolicyLiteAndMetaTests.test_05_corrupt_sidecar_owner_isolation_traversal_and_no_orphan_lock_sidecar()`
 	@staticmethod
 	def record_deferred_pre_tools(turns_dir: Path, conversation_id: str, turn_key: str, gate_ids: list[str] | tuple[str, ...]) -> None:
 		LiteOverrideStore.record_deferred_gates(turns_dir, conversation_id, turn_key, gate_ids)

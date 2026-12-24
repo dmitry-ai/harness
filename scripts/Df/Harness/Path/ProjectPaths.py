@@ -663,6 +663,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_aspect_gate_engine`
 	# @used-by :mod:`test_aspect_observers_and_mutators`
 	# @used-by :mod:`test_aspect_policy_end_to_end`
+	# @used-by :mod:`test_aspect_policy_lite_and_meta`
 	# @used-by :mod:`test_atomic_prepare_and_narrowed_reconcile_m7`
 	# @used-by :mod:`test_authenticated_batch_capture`
 	# @used-by :mod:`test_background_wait_and_tdd_inheritance`

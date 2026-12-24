@@ -49,6 +49,14 @@ def _format_answer_prepare_cmd(canon_root: Path, scratch_ans: str, turn_key: str
 	target_flag = f'--conversation {cid}' if cid else f'--turn-key {turn_key}'
 	eff_plat = 'opencode' if 'opencode' == platform else 'antigravity'
 	return f'python "{cli_path}" answer-prepare "{canon_root.as_posix()}" --response-file "{scratch_ans}" --consume-input {target_flag} --platform {eff_plat}'
+# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
+# @used-by :func:`dfh_format_turn_begin_message()`
+def _format_aspect_policy_part(res: dict) -> str:
+	r = ''
+	if isinstance(res.get('aspect_policy_digest'), dict):
+		from Df.Harness.Aspect.AspectPolicyPresenter import AspectPolicyPresenter
+		r = AspectPolicyPresenter.turn_begin_segment(res)
+	return r
 # @used-by :func:`dfh_pre_flush_begin_context()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
 def _has_planner_steps(conversations_dir: Path, conversation_id: str) -> bool:
@@ -104,6 +112,7 @@ def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int, 
 # @used-by :func:`check_pre_invocation._format_turn_begin_message()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
 # @used-by :meth:`test_active_worktrees_diagnostics.ActiveWorktreesDiagnosticsTests.test_03_turn_begin_message_and_worktree_isolation_gate_surface_active_worktrees()`
+# @used-by :meth:`test_aspect_policy_lite_and_meta.AspectPolicyLiteAndMetaTests.test_03_turn_begin_message_surfaces_active_aspect_policy_and_omits_empty()`
 # @used-by :meth:`test_command_regex_ban.TestCommandRegexBanAndCliLazyImports.test_turn_begin_command_specification_rejects_x_flags_and_accepts_plain_python()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_turn_begin_message_answer_prepare_cmd_executes_first_try()`
 # @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
@@ -124,7 +133,8 @@ def dfh_format_turn_begin_message(canon_root: Path, res: dict, *, conversation_i
 	def_loc = dfh_default_user_locale()
 	loc_part = f', user_default_locale={def_loc}' if def_loc else ''
 	# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
-	wt_part = _format_active_worktrees_part(canon_root)
+	# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
+	wt_part = _format_active_worktrees_part(canon_root) + _format_aspect_policy_part(res)
 	comp_part = dfh_format_pre_invocation_companion_warning()
 	prep_cmd = _format_answer_prepare_cmd(canon_root, scratch_ans, turn_key, cid, platform=platform)
 	return {'injectSteps': [{'systemMessage': {'systemMessage': f'Harness PreInvocation: turn-begin initialized (turn_key={turn_key}{cid_part}{title_part}{peer_part}{loc_part}{wt_part}{comp_part}, scratch_answer={scratch_ans}, answer_prepare_cmd={prep_cmd}).'}}]}

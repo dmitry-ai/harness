@@ -294,6 +294,7 @@ class Builders:
 		return r
 	# 2026-12-20 "Implement composite deliverable envelope codec and journal artifact header metadata": https://github.com/dmitry-ai/harness/issues/788
 	# @used-by :func:`agent_tools.meta.builders.build_journal_metadata()`
+	# @used-by :meth:`test_aspect_policy_lite_and_meta.AspectPolicyLiteAndMetaTests.test_02_journal_header_projects_aspect_policy_block_and_preserves_clean_body_sha()`
 	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_04_builders_build_journal_emits_artifacts_block_only_when_present()`
 	# @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_builders_build_journal_emits_optional_issues_block_and_preserves_body_sha256()`
 	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_09_journal_header_blocks_builders_renderer_telemetry_and_clean_body_sha()`
@@ -303,8 +304,7 @@ class Builders:
 		from agent_tools.path_registry import canonicalize_root_dir, project_paths
 		canon_root = canonicalize_root_dir(root)
 		pp, jdir = (project_paths(canon_root, exact_root=True), Path(journal_dir).resolve())
-		platform = str(native.get('platform') or '').strip().lower()
-		cid = str(native.get('conversation_id') or '').strip()
+		platform, cid = (str(native.get('platform') or '').strip().lower(), str(native.get('conversation_id') or '').strip())
 		ag_paths, instance_id, summary_row = Builders.__resolve_journal_platform(platform, native, cid)
 		project_info = Builders.__fn('resolve_project_identity')(canon_root, ag_paths=ag_paths, project_id=summary_row.get('project_id') if isinstance(summary_row, dict) else None)
 		state = Builders.__collect_journal_turn_state(platform, cid, ag_paths, summary_row, native, turn, request_at, response_at)
@@ -319,7 +319,8 @@ class Builders:
 		# 2026-12-02 "Project turn-mutated GitHub issues into journal response metadata headers": https://github.com/dmitry-ai/harness/issues/516
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 		# 2026-12-20 "Implement composite deliverable envelope codec and journal artifact header metadata": https://github.com/dmitry-ai/harness/issues/788
-		extras = (('Journal', Blocks.build_journal(steps, conv_label)), ('Agent', Blocks.build_agent(platform, instance_id, state['model'], state['effort'])), ('Clarifications', Blocks.build_clarifications(turn, state_p, tz)), ('Issues', Blocks.build_issues(turn, state_p, root=canon_root)), ('Lite Override', Blocks.build_lite_override(canon_root, state_p, cid=cid, turn_key=turn_key)), ('Artifacts', Blocks.build_artifacts(turn, artifacts=artifacts)), ('Trace', trace_block))
+		# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
+		extras = (('Journal', Blocks.build_journal(steps, conv_label)), ('Agent', Blocks.build_agent(platform, instance_id, state['model'], state['effort'])), ('Clarifications', Blocks.build_clarifications(turn, state_p, tz)), ('Issues', Blocks.build_issues(turn, state_p, root=canon_root)), ('Lite Override', Blocks.build_lite_override(canon_root, state_p, cid=cid, turn_key=turn_key)), ('Aspect Policy', Blocks.build_aspect_policy(state_p)), ('Artifacts', Blocks.build_artifacts(turn, artifacts=artifacts)), ('Trace', trace_block))
 		return Builders.__assemble_optional_blocks({'Time': time_block, 'Project': project_info}, extras)
 	# 2026-11-28 "Reject invalid or foreign GitHub issues in problem-metadata builder and CLI": https://github.com/dmitry-ai/harness/issues/429
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579

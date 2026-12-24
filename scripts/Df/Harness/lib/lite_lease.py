@@ -15,11 +15,14 @@ _V2_CODE_TAILS = (('\u2c0f', '\u227b', '\u2655', '\u26ef'), ('Artifacts', '\u227
 # @used-by :func:`dfh_resolve_turn_lite_lease()`
 def _is_safe_turn_key(tk: str) -> bool:
 	return bool(tk) and '..' not in tk and '/' not in tk and '\\' not in tk and None is not _SAFE_KEY_RE.fullmatch(tk)
-# @used-by :func:`_matches_turn_disk_status()`
+# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
+# @used-by :func:`_resolve_disk_turn_state()`
 def _load_disk_turn_state(turns_dir: Path, tk: str) -> tuple[bool, dict[str, Any] | None]:
 	t_path = Path(turns_dir) / f'{tk}.json'
-	if not t_path.is_file():
-		r: tuple[bool, dict[str, Any] | None] = (False, None)
+	if t_path.is_symlink():
+		r: tuple[bool, dict[str, Any] | None] = (True, None)
+	elif not t_path.is_file():
+		r = (False, None)
 	else:
 		try:
 			data = json.loads(t_path.read_text(encoding='utf-8'))
@@ -27,17 +30,35 @@ def _load_disk_turn_state(turns_dir: Path, tk: str) -> tuple[bool, dict[str, Any
 		except (OSError, ValueError):
 			r = (True, None)
 	return r
+# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
 # @used-by :func:`dfh_resolve_turn_lite_lease()`
-def _matches_turn_disk_status(turns_dir: Path, cid_low: str, tk: str, *, allow_prepared: bool, require_on_disk_turn: bool) -> bool:
+def _policy_preset_lite_lease(st: dict[str, Any] | None, cid_low: str, tk: str, *, allow_prepared: bool, response_sha256: str | None) -> dict[str, Any] | None:
+	r: dict[str, Any] | None = None
+	ap = st.get('aspect_policy') if isinstance(st, dict) and isinstance(st.get('aspect_policy'), dict) else None
+	owner_ok = isinstance(st, dict) and str(st.get('conversation_id') or '').strip().lower() == cid_low and (not st.get('key') or str(st.get('key')).strip() == tk)
+	raw_presets = ap.get('presets') if None is not ap else None
+	has_lite = owner_ok and isinstance(raw_presets, list) and any((isinstance(p, str) and 'lite' == p.strip().lower() for p in raw_presets))
+	if has_lite and isinstance(st, dict) and None is not ap:
+		status = str(st.get('status') or '').strip()
+		prep = st.get('prepared') if isinstance(st.get('prepared'), dict) else {}
+		body_sha = str(prep.get('body_sha256') or '').strip()
+		prep_ok = 'prepared' != status or (allow_prepared and (None is response_sha256 or (bool(body_sha) and body_sha == response_sha256)))
+		if prep_ok:
+			r = {'conversation_id': cid_low, 'mode': 'lite', 'policy_sha256': str(ap.get('policy_sha256') or '').strip(), 'schema_version': _LEASE_SCHEMA, 'source': 'aspect_policy_preset', 'status': 'prepared_for_delivery' if 'prepared' == status else 'active', 'turn_key': tk}
+	return r
+# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
+# @used-by :func:`dfh_resolve_turn_lite_lease()`
+def _resolve_disk_turn_state(turns_dir: Path, cid_low: str, tk: str, *, allow_prepared: bool, require_on_disk_turn: bool) -> tuple[bool, dict[str, Any] | None]:
 	exists, st = _load_disk_turn_state(turns_dir, tk)
 	if not exists:
-		r = not require_on_disk_turn
+		r: tuple[bool, dict[str, Any] | None] = (not require_on_disk_turn, None)
 	elif None is st:
-		r = False
+		r = (False, None)
 	else:
 		st_cid = str(st.get('conversation_id') or '').strip().lower()
 		allowed = ('open', 'prepared') if allow_prepared else ('open',)
-		r = ((not st_cid) or cid_low == st_cid) and str(st.get('status') or '').strip() in allowed
+		ok = ((not st_cid) or cid_low == st_cid) and str(st.get('status') or '').strip() in allowed
+		r = (ok, st if ok else None)
 	return r
 # @used-by :func:`dfh_latest_conversation_turn()`
 def _turn_rank(st: dict[str, Any], *, by_step: bool) -> tuple:
@@ -110,20 +131,25 @@ def dfh_resolve_effective_turns_dir(project_root: Path | str, conversation_id: s
 	canon = dfh_canonical_workspace_root(project_root)
 	start_dir = dfh_journal.dfh_turns_dir(canon)
 	return dfh_follow_handoff_turns_dir(start_dir, conversation_id)
+# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.load_effective_lease()`
 # @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_03_lite_lease_single_newest_turn_and_handoff()`
 def dfh_resolve_turn_lite_lease(turns_dir: Path, conversation_id: str | None, turn_key: str | None, *, allow_prepared: bool=False, response_sha256: str | None=None, require_on_disk_turn: bool=False) -> dict[str, Any] | None:
 	cid_low = str(conversation_id or '').strip().lower()
 	tk = str(turn_key or '').strip()
 	r: dict[str, Any] | None = None
-	if cid_low and _is_safe_turn_key(tk) and _matches_turn_disk_status(Path(turns_dir), cid_low, tk, allow_prepared=allow_prepared, require_on_disk_turn=require_on_disk_turn):
-		lease = dfh_load_lite_lease(Path(turns_dir), tk)
-		if isinstance(lease, dict) and str(lease.get('conversation_id') or '').strip().lower() == cid_low and str(lease.get('turn_key') or '').strip() == tk:
-			st = lease.get('status')
-			if 'active' == st:
-				r = lease
-			elif allow_prepared and 'prepared_for_delivery' == st and (None is response_sha256 or lease.get('prepared_response_sha256') == response_sha256):
-				r = lease
+	if cid_low and _is_safe_turn_key(tk):
+		ok, st = _resolve_disk_turn_state(Path(turns_dir), cid_low, tk, allow_prepared=allow_prepared, require_on_disk_turn=require_on_disk_turn)
+		if ok:
+			sidecar_p = Path(turns_dir) / f'{tk}-lite-override.json'
+			if sidecar_p.exists() or sidecar_p.is_symlink():
+				lease = dfh_load_lite_lease(Path(turns_dir), tk)
+				if isinstance(lease, dict) and str(lease.get('conversation_id') or '').strip().lower() == cid_low and str(lease.get('turn_key') or '').strip() == tk:
+					l_st = lease.get('status')
+					if 'active' == l_st or (allow_prepared and 'prepared_for_delivery' == l_st and (None is response_sha256 or lease.get('prepared_response_sha256') == response_sha256)):
+						r = lease
+			else:
+				r = _policy_preset_lite_lease(st, cid_low, tk, allow_prepared=allow_prepared, response_sha256=response_sha256)
 	return r
 # @used-by :meth:`test_arch_cross_issue_design_isolation.CrossIssueDesignIsolationTests.test_03_lite_lease_single_newest_turn_and_handoff()`
 def dfh_same_turns_root(turns_dir: Path | str, project_root: Path | str, *, conversation_id: str | None=None) -> bool:

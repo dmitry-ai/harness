@@ -18,8 +18,7 @@ class Blocks:
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	def __init__(self, journal_dir: Path, steps: list[int]) -> None:
-		self.__journal_dir = journal_dir
-		self.__steps = steps
+		self.__journal_dir, self.__steps = (journal_dir, steps)
 	# @used-by :func:`agent_tools.meta.blocks._journal_step_paths()`
 	# @used-by :meth:`Blocks.build_journal_trace()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
@@ -31,8 +30,7 @@ class Blocks:
 		if not clean:
 			r: tuple[str | list[str] | None, str | list[str] | None] = (None, None)
 		else:
-			req_paths = [TimestampFormatter.posix_path(journal.step_file(req_dir, st, directory=self.__journal_dir)) for st in clean]
-			res_paths = [TimestampFormatter.posix_path(journal.step_file(res_dir, st, directory=self.__journal_dir)) for st in clean]
+			req_paths, res_paths = ([TimestampFormatter.posix_path(journal.step_file(req_dir, st, directory=self.__journal_dir)) for st in clean], [TimestampFormatter.posix_path(journal.step_file(res_dir, st, directory=self.__journal_dir)) for st in clean])
 			r = (req_paths[0], res_paths[0]) if 1 == len(clean) else (req_paths, res_paths)
 		return r
 	# 2026-12-02 "Project turn-mutated GitHub issues into journal response metadata headers": https://github.com/dmitry-ai/harness/issues/516
@@ -194,6 +192,13 @@ class Blocks:
 		from Df.Harness.lib.artifact_envelope_ops import dfh_format_artifact_header_entry
 		raw = artifacts if None is not artifacts else (turn.get('embedded_artifacts') if isinstance(turn, dict) else None)
 		return [e for item in (raw or ()) if isinstance(item, dict) and (e := dfh_format_artifact_header_entry(item))] or None
+	# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
+	# @used-by :meth:`test_aspect_policy_lite_and_meta.AspectPolicyLiteAndMetaTests.test_02_journal_header_projects_aspect_policy_block_and_preserves_clean_body_sha()`
+	@staticmethod
+	def build_aspect_policy(turn_state: dict[str, Any] | Path | None) -> dict[str, Any] | None:
+		from Df.Harness.Aspect.AspectPolicyPresenter import AspectPolicyPresenter
+		return AspectPolicyPresenter.journal_block(turn_state)
 	# @used-by :func:`agent_tools.meta.blocks._build_clarifications_block()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_blocks_clarifications_builders_problem_codex_and_turn_state()`
