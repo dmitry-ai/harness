@@ -17,10 +17,12 @@ _DOM_CAPTURE_EXPR = DOM_CAPTURE_EXPR
 def _poll_dom_on_session(cdp_sess, session_id, timeout, *, single_pass=False):
 	return DomPoller(cdp_sess, session_id, timeout, single_pass=single_pass).poll()
 # 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+# 2026-12-24 "Install Harness extension with persisted profileDirectory across all Chrome profiles": https://github.com/dmitry-ai/harness/issues/901
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_browser_anchor()`
 # @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_06_browser_anchor_cli_accepts_chrome_profile_flag()`
-def browser_anchor_status(*, session_id=None, chrome_profile=None, init_sentinel_tab=None, config=None, http_get=None, cdp_call=None):
-	return AnchorStatusChecker(session_id=session_id, chrome_profile=chrome_profile, init_sentinel_tab=init_sentinel_tab, config=config, http_get=http_get, cdp_call=cdp_call).check()
+# @used-by :meth:`test_multiprofile_harness_installer.MultiProfileHarnessInstallerTests.test_04_browser_anchor_cli_parses_and_forwards_bind_anchor_tab()`
+def browser_anchor_status(*, session_id=None, chrome_profile=None, init_sentinel_tab=None, bind_anchor_tab=None, config=None, http_get=None, cdp_call=None):
+	return AnchorStatusChecker(session_id=session_id, chrome_profile=chrome_profile, init_sentinel_tab=init_sentinel_tab, bind_anchor_tab=bind_anchor_tab, config=config, http_get=http_get, cdp_call=cdp_call).check()
 # 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 # @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 # @used-by :mod:`agent_tools.text_browser`

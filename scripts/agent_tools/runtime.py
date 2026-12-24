@@ -324,6 +324,7 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.initialize()`
 # @used-by :meth:`Df.Harness.Workflow.RegistrationStatusChecker.RegistrationStatusChecker.status()`
 # @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.setUp()`
+# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests._assert_harness_ping()`
 # @used-by :meth:`live.test_live_chrome_settings_syncer.LiveChromeSettingsSyncerTests.test_01_live_chrome_139_inspects_and_syncs_settings_without_crash()`
 # @used-by :meth:`live.test_live_headless_shell.LiveHeadlessShellTests.test_01_live_headless_shell_emits_modern_ua_sec_ch_ua_and_js_identity()`
 # @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_copied_materialized_config_stays_isolated_from_live_profiles()`

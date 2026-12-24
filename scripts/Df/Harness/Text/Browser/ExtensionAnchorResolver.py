@@ -68,6 +68,7 @@ class ExtensionAnchorResolver:
 		else:
 			r = False
 		return r
+	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__bind_anchor()`
 	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_05_bind_profile_persists_canonical_name_and_rejects_invalid_names()`
 	@classmethod
 	def bind_profile(cls, cdp_sess, target_id: str, profile_name: str) -> dict[str, Any]:

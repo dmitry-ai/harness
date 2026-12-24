@@ -95,6 +95,7 @@ def dfh_checked_ws(value, endpoint):
 	if actual.scheme not in ('ws', 'wss') or actual.hostname != expected.hostname or actual.port != expected.port or actual.username or actual.password or actual.query or actual.fragment:
 		raise ValueError('Discovered CDP websocket does not belong to the configured endpoint')
 	return value
+# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__bind_anchor()`
 # @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__init_sentinel()`
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__discover()`
@@ -109,6 +110,7 @@ def dfh_discover_cdp_browser(endpoint, get):
 	if not urlsplit(browser_ws).path.startswith('/devtools/browser/'):
 		raise ValueError('Discovery did not expose a browser endpoint')
 	return (version, targets, browser_ws)
+# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__bind_anchor()`
 # @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__init_sentinel()`
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__lock()`
@@ -174,6 +176,7 @@ def dfh_headless_shell_candidates(cfg):
 	if which_hs:
 		r.append(Path(which_hs))
 	return r
+# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__bind_anchor()`
 # @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__init_sentinel()`
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__init__()`
@@ -188,6 +191,7 @@ def dfh_http_json(url):
 # @used-by :meth:`Df.Harness.Text.Browser.CdpSession.CdpSession.__enter__()`
 # @used-by :meth:`Df.Harness.Text.Browser.ChromePipeRunner.ChromePipeRunner.run()`
 # @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsPipeRunner.ChromeSettingsPipeRunner.__execute()`
+# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests._assert_harness_ping()`
 # @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_03_ua_config_js_builds_dynamic_rule_from_stable_feed_via_node()`
 # @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_04_bad_feed_preserves_cached_version_via_node()`
 # @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
@@ -234,6 +238,7 @@ def dfh_profile(session, config):
 	if not isinstance(path, str) or not path.strip() or (not isinstance(argument, str)) or (not argument.startswith('--')):
 		raise ValueError('Session needs a profile path/reference and its observable command-line argument')
 	return (path, argument)
+# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__bind_anchor()`
 # @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__require_secondary_context()`
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__verify_created_auth_context()`
 # @used-by :meth:`Df.Harness.Text.Browser.OpenerTabCreator.OpenerTabCreator.__discard()`

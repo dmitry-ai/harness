@@ -47,10 +47,11 @@ class ChromeExtensionInstallerTests(unittest.TestCase):
 			profiles = installer.discover_profiles()
 			self.assertEqual(['Default', 'Profile 2', 'Profile 5', 'Profile 10'], profiles)
 			plan = installer.build_plan()
+			# 2026-12-24 "Install Harness extension with persisted profileDirectory across all Chrome profiles": https://github.com/dmitry-ai/harness/issues/901
 			self.assertEqual([str(df_dir), str(h_dir)], plan['Default'])
-			self.assertEqual([str(df_dir)], plan['Profile 2'])
-			self.assertEqual([str(df_dir)], plan['Profile 5'])
-			self.assertEqual([str(df_dir)], plan['Profile 10'])
+			self.assertEqual([str(df_dir), str(h_dir)], plan['Profile 2'])
+			self.assertEqual([str(df_dir), str(h_dir)], plan['Profile 5'])
+			self.assertEqual([str(df_dir), str(h_dir)], plan['Profile 10'])
 	# @used-by :mod:`unittest`
 	def test_03_running_chrome_guard_refuses_without_mutating_user_data_dir(self) -> None:
 		from Df.Harness.Text.Browser.ChromeExtensionInstaller import ChromeExtensionInstaller

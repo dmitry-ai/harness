@@ -20,6 +20,7 @@ class ChromeExtensionInstaller:
 	# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests.test_01_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`
 	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_02_discovers_user_profiles_and_builds_default_plan_harness_default_only_df_all()`
 	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_03_running_chrome_guard_refuses_without_mutating_user_data_dir()`
+	# @used-by :meth:`test_multiprofile_harness_installer.MultiProfileHarnessInstallerTests.test_01_pipe_runner_receives_profile_name_and_harness_ext_id_with_set_profile_script()`
 	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_04_chrome_pipe_runner_acquires_slot_uses_normal_priority_and_polls_preferences()`
 	def __init__(self, *, user_data_dir: Path | str | None=None, chrome_exe: Path | str | None=None, df_extension_dir: Path | str | None=None, harness_extension_dir: Path | str | None=None, profiles: list[str] | tuple[str, ...] | None=None, extensions: list[Path | str] | tuple[Path | str, ...] | None=None, config: dict | None=None, timeout: float=ChromePipeRunner.DEFAULT_TIMEOUT) -> None:
 		self.__config = settings() if None is config else config
@@ -27,6 +28,8 @@ class ChromeExtensionInstaller:
 		browser = (self.__config.get('text') or {}).get('browser') or {}
 		prof_cfg = ((browser.get('sessions') or {}).get(browser.get('primary_session_id') or 'chrome-default') or {}).get('profile') or {}
 		self.__primary_profile = str(prof_cfg.get('profile_directory') or 'Default')
+		# 2026-12-24 "Install Harness extension with persisted profileDirectory across all Chrome profiles": https://github.com/dmitry-ai/harness/issues/901
+		self.__harness_ext_id = str(prof_cfg.get('extension_id') or 'ijadacmfoiadhndncikfnnpcmhkfdbhf')
 		self.__user_data_dir = Path(user_data_dir) if None is not user_data_dir else Path(prof_cfg.get('path') or reg.expand('${CHROME_PROFILE_DIR}'))
 		self.__chrome_exe = Path(chrome_exe) if None is not chrome_exe else Path(reg.expand('${CHROME_EXE}'))
 		ua_path = (browser.get('user_agent_extension') or {}).get('extension_path') or reg.expand('${CHROME_EXT_DF_DIR}')
@@ -53,10 +56,11 @@ class ChromeExtensionInstaller:
 					r = False
 		return r
 	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
+	# 2026-12-24 "Install Harness extension with persisted profileDirectory across all Chrome profiles": https://github.com/dmitry-ai/harness/issues/901
 	# @used-by :meth:`ChromeExtensionInstaller.install()`
 	# @uses :meth:`Df.Harness.Text.Browser.ChromePipeRunner.ChromePipeRunner.run()`
 	def __install_for_profile(self, profile_name: str, ext_paths: list[str]) -> list[dict[str, str]]:
-		return ChromePipeRunner(self.__config).run(chrome_exe=self.__chrome_exe, launch_args=self.__build_launch_args(profile_name), profile_name=profile_name, profile_dir=self.__user_data_dir / profile_name, ext_paths=ext_paths, timeout=self.__timeout)
+		return ChromePipeRunner(self.__config).run(chrome_exe=self.__chrome_exe, launch_args=self.__build_launch_args(profile_name), profile_name=profile_name, profile_dir=self.__user_data_dir / profile_name, ext_paths=ext_paths, harness_extension_id=self.__harness_ext_id, timeout=self.__timeout)
 	# @used-by :meth:`ChromeExtensionInstaller.is_chrome_running()`
 	def __lockfile_held(self) -> bool:
 		lock = self.__user_data_dir / 'lockfile'
@@ -74,20 +78,13 @@ class ChromeExtensionInstaller:
 			else:
 				k32.CloseHandle(handle)
 		return r
+	# 2026-12-24 "Install Harness extension with persisted profileDirectory across all Chrome profiles": https://github.com/dmitry-ai/harness/issues/901
 	# @used-by :meth:`ChromeExtensionInstaller.install()`
 	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_02_discovers_user_profiles_and_builds_default_plan_harness_default_only_df_all()`
 	def build_plan(self) -> dict[str, list[str]]:
 		targets = self.__profiles if self.__profiles else self.discover_profiles()
-		plan: dict[str, list[str]] = {}
-		for prof in targets:
-			if self.__extensions:
-				plan[prof] = [str(p) for p in self.__extensions]
-			else:
-				items = [str(self.__df_dir)]
-				if self.__primary_profile == prof:
-					items.append(str(self.__harness_dir))
-				plan[prof] = items
-		return plan
+		items = [str(p) for p in self.__extensions] if self.__extensions else [str(self.__df_dir), str(self.__harness_dir)]
+		return {prof: list(items) for prof in targets}
 	# @used-by :meth:`ChromeExtensionInstaller.build_plan()`
 	# @used-by :meth:`ChromeExtensionInstaller.install()`
 	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_02_discovers_user_profiles_and_builds_default_plan_harness_default_only_df_all()`
@@ -106,6 +103,7 @@ class ChromeExtensionInstaller:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_chrome_install_ext()`
 	# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests.test_01_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`
 	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_03_running_chrome_guard_refuses_without_mutating_user_data_dir()`
+	# @used-by :meth:`test_multiprofile_harness_installer.MultiProfileHarnessInstallerTests.test_01_pipe_runner_receives_profile_name_and_harness_ext_id_with_set_profile_script()`
 	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_04_chrome_pipe_runner_acquires_slot_uses_normal_priority_and_polls_preferences()`
 	def install(self, *, check: bool=False) -> dict:
 		profiles = self.__profiles if self.__profiles else self.discover_profiles()
