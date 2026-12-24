@@ -159,11 +159,12 @@ def _parse_iso_ts(raw: str | None) -> datetime | None:
 			r = None
 	return r
 # 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
+# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 # @used-by :func:`dfh_run_large_transcript_latency_canary()`
 # @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.__run_pre_tool_probe()`
 # @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_03_canary_probe_separates_wall_clock_and_uses_worker_barrier()`
-def dfh_canary_barrier_ctx():
-	if not dfh_is_parallel_worker_env():
+def dfh_canary_barrier_ctx(*, serialize: bool=False):
+	if not serialize or not dfh_is_parallel_worker_env():
 		r = nullcontext()
 	else:
 		from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
@@ -239,20 +240,21 @@ def dfh_run_hook_spec_canary(staging: Path, *, timeout_seconds: float=60.0) -> t
 		r = (False, f'Hook specification canary failed: {exc}')
 	return r
 # 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
+# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 # @used-by :func:`agent_tools.snapshot_canary._large_canary_via_facade()`
 # @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.run()`
 # @used-by :meth:`test_canary_structural_budget_live.CanaryStructuralBudgetLiveTests.test_06_live_worktree_passes_structural_canary_with_zero_scratch_opens_and_rescans()`
 # @used-by :meth:`test_canary_structural_budget_regressions.CanaryStructuralBudgetRegressionsTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
 # @used-by :meth:`test_snapshot_latency_canary_live.SnapshotLatencyCanaryLiveTests.test_live_worktree_passes_large_transcript_latency_canary()`
 # @used-by :mod:`agent_tools.snapshot_latency_canary`
-def dfh_run_large_transcript_latency_canary(staging: Path, *, max_median_seconds: float=LARGE_CANARY_MAX_MEDIAN_SECONDS, runs: int=LARGE_CANARY_RUNS, target_bytes: int=LARGE_TRANSCRIPT_BYTES, hang_timeout_seconds: float=CanaryStructuralBudget.IN_PROBE_HANG_WATCHDOG_SECONDS) -> tuple[bool, str]:
+def dfh_run_large_transcript_latency_canary(staging: Path, *, max_median_seconds: float=LARGE_CANARY_MAX_MEDIAN_SECONDS, runs: int=LARGE_CANARY_RUNS, target_bytes: int=LARGE_TRANSCRIPT_BYTES, hang_timeout_seconds: float=CanaryStructuralBudget.IN_PROBE_HANG_WATCHDOG_SECONDS, serialize: bool=False) -> tuple[bool, str]:
 	_ = max_median_seconds
 	timeout_s = max(CanaryStructuralBudget.SUBPROCESS_TIMEOUT_SECONDS, float(hang_timeout_seconds) * 3.0)
 	budget_json = json.dumps(CanaryStructuralBudget.build_budget_dict(hang_timeout_seconds=hang_timeout_seconds), sort_keys=True)
 	real_git = SystemGitResolver.resolve() or 'git'
 	try:
 		# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
-		with dfh_canary_barrier_ctx():
+		with dfh_canary_barrier_ctx(serialize=serialize):
 			proc = subprocess.run([sys.executable, '-I', '-c', LARGE_CANARY_PROBE, str(Path(staging).resolve()), budget_json, str(runs), str(target_bytes), real_git], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout_s, check=False, creationflags=NO_WINDOW)
 		r = CanaryStructuralBudget.evaluate_probe_output(proc.returncode, proc.stdout, proc.stderr, include_subprocesses=False)
 	except subprocess.TimeoutExpired:

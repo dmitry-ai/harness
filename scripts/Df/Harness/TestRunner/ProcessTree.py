@@ -33,12 +33,8 @@ class ProcessTree:
 	# @used-by :func:`Df.Harness.lib.process.dfh_pid_is_alive()`
 	# @used-by :func:`agent_tools.process_tree.kill_process_tree()`
 	# @used-by :func:`helpers.helpers.is_pid_alive()`
-	# @used-by :func:`test_hook_trace_cache_and_watchdog._is_pid_alive()`
-	# @used-by :func:`test_parallel_test_runner._is_pid_alive()`
 	# @used-by :func:`test_stdin_detachment._kill_tree()`
-	# @used-by :func:`test_subprocess_hygiene_and_tree_kill._is_pid_alive()`
 	# @used-by :func:`test_subprocess_hygiene_and_tree_kill._kill_pid()`
-	# @used-by :func:`test_watchdog_and_timeout_gate._is_pid_alive()`
 	# @used-by :func:`test_watchdog_and_timeout_gate._kill_pid()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__poll_proc()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__read_proc_output()`

@@ -10,28 +10,17 @@ import unittest
 HARNESS_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = HARNESS_ROOT / 'scripts'
 HARNESS_SCRIPT = SCRIPTS_DIR / 'harness.py'
+TESTS_DIR = Path(__file__).resolve().parent
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-if str(SCRIPTS_DIR) not in sys.path:
-	sys.path.insert(0, str(SCRIPTS_DIR))
+for _p in (SCRIPTS_DIR, TESTS_DIR):
+	if str(_p) not in sys.path:
+		sys.path.insert(0, str(_p))
 from agent_tools import failfast_gate, tdd_gate
-# @used-by :func:`_kill_pid()`
-# @used-by :meth:`WatchdogAndTimeoutGateTests.test_watchdog_cli_kills_sleeping_test_and_grandchild_process_tree_on_timeout()`
-def _is_pid_alive(pid: int) -> bool:
-	r = False
-	if 0 < pid:
-		if 'nt' == os.name:
-			proc = subprocess.run(['tasklist', '/FI', f'PID eq {pid}', '/NH'], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, timeout=15, creationflags=_NO_WINDOW)
-			r = str(pid) in (proc.stdout or '')
-		else:
-			try:
-				os.kill(pid, 0)
-				r = True
-			except OSError:
-				r = False
-	return r
+# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
+from helpers.helpers import is_pid_alive, wait_pid_exit
 # @used-by :meth:`WatchdogAndTimeoutGateTests.test_watchdog_cli_kills_sleeping_test_and_grandchild_process_tree_on_timeout()`
 def _kill_pid(pid: int) -> None:
-	if 0 < pid and _is_pid_alive(pid):
+	if 0 < pid and is_pid_alive(pid):
 		if 'nt' == os.name:
 			subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)], stdin=subprocess.DEVNULL, capture_output=True, check=False, timeout=15, creationflags=_NO_WINDOW)
 		else:
@@ -126,7 +115,8 @@ class WatchdogAndTimeoutGateTests(unittest.TestCase):
 			hang = root / 'test_sleep_tree.py'
 			hang.write_text(f'from pathlib import Path\nimport subprocess, sys, time, unittest\nclass H(unittest.TestCase):\n\tdef test_hang(self):\n\t\tc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(999)"], stdin=subprocess.DEVNULL)\n\t\tPath({str(child_pid_file)!r}).write_text(str(c.pid), encoding="utf-8")\n\t\ttime.sleep(999)\n', encoding='utf-8')
 			started = time.monotonic()
-			proc = subprocess.run([sys.executable, str(HARNESS_SCRIPT), 'test-watchdog', '--module-timeout', '1.0', sys.executable, '-m', 'unittest', '-f', str(hang)], cwd=str(root), stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', check=False, timeout=10, creationflags=_NO_WINDOW)
+			# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
+			proc = subprocess.run([sys.executable, str(HARNESS_SCRIPT), 'test-watchdog', '--module-timeout', '0.45', sys.executable, '-m', 'unittest', '-f', str(hang)], cwd=str(root), stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', check=False, timeout=10, creationflags=_NO_WINDOW)
 			elapsed = time.monotonic() - started
 			gc_pid = int(child_pid_file.read_text(encoding='utf-8').strip()) if child_pid_file.is_file() else 0
 			try:
@@ -134,8 +124,7 @@ class WatchdogAndTimeoutGateTests(unittest.TestCase):
 				self.assertIn('TIMEOUT', (proc.stdout + proc.stderr).upper())
 				self.assertLess(elapsed, 6.0)
 				if 0 < gc_pid:
-					time.sleep(0.2)
-					self.assertFalse(_is_pid_alive(gc_pid), f'Grandchild PID {gc_pid} leaked after watchdog timeout')
+					self.assertTrue(wait_pid_exit(gc_pid), f'Grandchild PID {gc_pid} leaked after watchdog timeout')
 			finally:
 				_kill_pid(gc_pid)
 if '__main__' == __name__:

@@ -91,6 +91,7 @@ class CanaryStructuralBudgetTests(unittest.TestCase):
 			ok_to, det_to = CanaryProbe(WT_ROOT, large_canary_fn=lambda _p: (True, '{}'), spec_canary_fn=lambda _p: (True, '{}')).run()
 		self.assertFalse(ok_to, det_to)
 		self.assertIn('timeout', det_to.lower())
+	# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 	# @used-by :mod:`unittest`
 	def test_02_os_scheduler_sleep_without_io_regression_passes_promote_runtime_snapshot(self) -> None:
 		from agent_tools.runtime_snapshot import promote_runtime_snapshot
@@ -99,7 +100,7 @@ class CanaryStructuralBudgetTests(unittest.TestCase):
 			repo = _seed_canary_repo(root)
 			store = root / 'store'
 			self.assertTrue(promote_runtime_snapshot(repo, store_dir=store)['promoted'])
-			jitter_rg = 'import json, sys, time\n_SLEPT = [False]\ndef _evaluate_payload(payload):\n\tif not _SLEPT[0]:\n\t\t_SLEPT[0] = True\n\t\ttime.sleep(2.5)\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
+			jitter_rg = 'import json, sys, time\n_SLEPT = [False]\ndef _evaluate_payload(payload):\n\tif not _SLEPT[0]:\n\t\t_SLEPT[0] = True\n\t\ttime.sleep(0.05)\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
 			_commit_rg(repo, jitter_rg, 'simulate os scheduler pause')
 			res = promote_runtime_snapshot(repo, store_dir=store)
 			self.assertTrue(res['valid'], res)

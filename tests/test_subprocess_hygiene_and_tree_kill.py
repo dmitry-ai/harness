@@ -10,30 +10,19 @@ import time
 import unittest
 HARNESS_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = HARNESS_ROOT / 'scripts'
+TESTS_DIR = Path(__file__).resolve().parent
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-if str(SCRIPTS_DIR) not in sys.path:
-	sys.path.insert(0, str(SCRIPTS_DIR))
+for _p in (SCRIPTS_DIR, TESTS_DIR):
+	if str(_p) not in sys.path:
+		sys.path.insert(0, str(_p))
+# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
+from helpers.helpers import is_pid_alive, wait_pid_exit
 # @used-by :meth:`SubprocessHygieneAndTreeKillTests.test_pre_commit_and_pre_tool_use_enforce_subprocess_hygiene_ratchet()`
 def _git(repo: Path, *args: str) -> None:
 	subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=15, creationflags=_NO_WINDOW)
-# @used-by :func:`_kill_pid()`
-# @used-by :meth:`SubprocessHygieneAndTreeKillTests.test_parallel_runner_kills_grandchild_holding_stdout_on_timeout()`
-def _is_pid_alive(pid: int) -> bool:
-	r = False
-	if 0 < pid:
-		if 'nt' == os.name:
-			proc = subprocess.run(['tasklist', '/FI', f'PID eq {pid}', '/NH'], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, timeout=15, creationflags=_NO_WINDOW)
-			r = str(pid) in (proc.stdout or '')
-		else:
-			try:
-				os.kill(pid, 0)
-				r = True
-			except OSError:
-				r = False
-	return r
 # @used-by :meth:`SubprocessHygieneAndTreeKillTests.test_parallel_runner_kills_grandchild_holding_stdout_on_timeout()`
 def _kill_pid(pid: int) -> None:
-	if 0 < pid and _is_pid_alive(pid):
+	if 0 < pid and is_pid_alive(pid):
 		if 'nt' == os.name:
 			subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)], stdin=subprocess.DEVNULL, capture_output=True, check=False, timeout=15, creationflags=_NO_WINDOW)
 		else:
@@ -76,7 +65,8 @@ class SubprocessHygieneAndTreeKillTests(unittest.TestCase):
 			mod = root / 'test_orphan_tree.py'
 			mod.write_text(f'from pathlib import Path\nimport os, subprocess, sys, time, unittest\nclass OrphanTests(unittest.TestCase):\n\tdef test_spawn_and_hang(self):\n\t\tPath({str(parent_pid_file)!r}).write_text(str(os.getpid()), encoding="utf-8")\n\t\tgc = subprocess.Popen([sys.executable, "-c", "import time; print(123, flush=True); time.sleep(60)"], stdin=subprocess.DEVNULL)\n\t\tPath({str(child_pid_file)!r}).write_text(str(gc.pid), encoding="utf-8")\n\t\ttime.sleep(60)\n', encoding='utf-8')
 			started = time.monotonic()
-			res = run_parallel_tests(root, workers=1, failfast=True, module_timeout=1.0)
+			# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
+			res = run_parallel_tests(root, workers=1, failfast=True, module_timeout=0.45)
 			elapsed = time.monotonic() - started
 			p_pid = int(parent_pid_file.read_text(encoding='utf-8').strip()) if parent_pid_file.is_file() else 0
 			gc_pid = int(child_pid_file.read_text(encoding='utf-8').strip()) if child_pid_file.is_file() else 0
@@ -84,11 +74,10 @@ class SubprocessHygieneAndTreeKillTests(unittest.TestCase):
 				self.assertFalse(res['ok'], res)
 				self.assertTrue(res['timed_out'], res)
 				self.assertLess(elapsed, 3.0, res)
-				time.sleep(0.2)
 				if 0 < p_pid:
-					self.assertFalse(_is_pid_alive(p_pid), f'Worker PID {p_pid} survived module_timeout')
+					self.assertTrue(wait_pid_exit(p_pid), f'Worker PID {p_pid} survived module_timeout')
 				self.assertGreater(gc_pid, 0, 'Expected test worker to spawn grandchild before timeout')
-				self.assertFalse(_is_pid_alive(gc_pid), f'Grandchild PID {gc_pid} leaked after parallel_runner timeout')
+				self.assertTrue(wait_pid_exit(gc_pid), f'Grandchild PID {gc_pid} leaked after parallel_runner timeout')
 			finally:
 				_kill_pid(gc_pid)
 				_kill_pid(p_pid)

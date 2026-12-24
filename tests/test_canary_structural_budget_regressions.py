@@ -39,6 +39,7 @@ class CanaryStructuralBudgetRegressionsTests(unittest.TestCase):
 			self.assertFalse(bad['promoted'], bad)
 			self.assertIn('index', bad.get('error', '').lower())
 			self.assertEqual(sha1, json.loads((store / 'current.json').read_text(encoding='utf-8'))['current'])
+	# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 	# @used-by :mod:`unittest`
 	def test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion(self) -> None:
 		from Df.Harness.Runtime.CanaryProbe import CanaryProbe
@@ -49,15 +50,15 @@ class CanaryStructuralBudgetRegressionsTests(unittest.TestCase):
 			repo = _seed_canary_repo(root)
 			store = root / 'store'
 			sha1 = promote_runtime_snapshot(repo, store_dir=store)['commit_sha']
-			hang_rg = 'import json, sys, time\ndef _evaluate_payload(payload):\n\ttime.sleep(20)\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
+			hang_rg = 'import json, sys, time\ndef _evaluate_payload(payload):\n\ttime.sleep(2.0)\n\treturn {"decision": "allow"}\nif "__main__" == __name__:\n\tsys.stdout.write(json.dumps(_evaluate_payload({})))\n'
 			_commit_rg(repo, hang_rg, 'literal hang regression')
-			ok_fast, det_fast = CanaryProbe(repo, hang_timeout_seconds=0.8, large_canary_fn=lambda _p: (True, '{}'), spec_canary_fn=lambda _p: (True, '{}')).run()
+			ok_fast, det_fast = CanaryProbe(repo, hang_timeout_seconds=0.15, large_canary_fn=lambda _p: (True, '{}'), spec_canary_fn=lambda _p: (True, '{}')).run()
 			self.assertFalse(ok_fast, det_fast)
 			self.assertIn('hang', det_fast.lower())
-			ok_large, det_large = dfh_run_large_transcript_latency_canary(repo, runs=1, target_bytes=4096, hang_timeout_seconds=0.8)
+			ok_large, det_large = dfh_run_large_transcript_latency_canary(repo, runs=1, target_bytes=4096, hang_timeout_seconds=0.15)
 			self.assertFalse(ok_large, det_large)
 			self.assertIn('hang', det_large.lower())
-			bad = promote_runtime_snapshot(repo, store_dir=store)
+			bad = promote_runtime_snapshot(repo, store_dir=store, hang_timeout_seconds=0.15)
 			self.assertFalse(bad['valid'], bad)
 			self.assertFalse(bad['promoted'], bad)
 			self.assertIn('hang', bad.get('error', '').lower())

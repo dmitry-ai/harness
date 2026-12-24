@@ -16,10 +16,14 @@ import unittest
 import uuid
 WT_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = WT_ROOT / 'scripts'
-if str(SCRIPTS) not in sys.path:
-	sys.path.insert(0, str(SCRIPTS))
+TESTS = WT_ROOT / 'tests'
+for _p in (SCRIPTS, TESTS):
+	if str(_p) not in sys.path:
+		sys.path.insert(0, str(_p))
 from agent_tools import hook_runtime, issue_first_gate, tdd_gate
 from agent_tools.gates import run_pre_tool_gates
+# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
+from helpers.helpers import wait_pid_exit
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :meth:`HookTraceCacheAndWatchdogTests.test_large_multi_megabyte_transcript_bounded_index_and_fast_append()`
 def _build_large_transcript(tpath: Path, repo: Path, target_bytes: int) -> int:
@@ -75,24 +79,6 @@ def _init_github_repo(repo: Path) -> None:
 	repo.mkdir(parents=True, exist_ok=True)
 	subprocess.run(['git', '--no-optional-locks', 'init', str(repo)], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
 	subprocess.run(['git', '--no-optional-locks', '-C', str(repo), 'remote', 'add', 'origin', 'https://github.com/acme/demo.git'], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
-# @used-by :meth:`HookTraceCacheAndWatchdogTests.test_single_process_watchdog_and_hung_timeout_lkg_fallback()`
-def _is_pid_alive(pid: int) -> bool:
-	r = False
-	if 0 < pid:
-		if 'nt' == os.name:
-			import ctypes
-			h = ctypes.windll.kernel32.OpenProcess(0x100000, False, pid)
-			if h:
-				code = ctypes.windll.kernel32.WaitForSingleObject(h, 0)
-				ctypes.windll.kernel32.CloseHandle(h)
-				r = 0 != code
-		else:
-			try:
-				os.kill(pid, 0)
-				r = True
-			except OSError:
-				r = False
-	return r
 # @used-by :meth:`HookTraceCacheAndWatchdogTests.test_concurrent_save_disk_index_balks_when_sidecar_lock_busy()`
 # @used-by :meth:`HookTraceCacheAndWatchdogTests.test_concurrent_subprocesses_trace_event_cache_share_lock_cleanly()`
 # @used-by :meth:`HookTraceCacheAndWatchdogTests.test_in_process_cache_shares_single_disk_read_across_pre_tool_gates()`
@@ -419,15 +405,15 @@ class HookTraceCacheAndWatchdogTests(unittest.TestCase):
 			self.assertEqual(os.getpid(), info['ppid'])
 			hung_file = base / 'hung.pid'
 			(store / 'releases' / sha2 / 'scripts/check_markdown_slop.py').write_text(f'import os, pathlib, time\npathlib.Path({str(hung_file)!r}).write_text(str(os.getpid()), encoding="utf-8")\ntime.sleep(30.0)\n', encoding='utf-8')
-			env = {**os.environ, 'HARNESS_HOOK_WATCHDOG_SECONDS': '0.5'}
+			# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
+			env = {**os.environ, 'HARNESS_HOOK_WATCHDOG_SECONDS': '0.15'}
 			hproc = subprocess.run([sys.executable, str(runner), 'check_markdown_slop.py'], input='{}', text=True, encoding='utf-8', capture_output=True, env=env, timeout=10, check=False)
 			# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 			# 2026-12-22 "Implement event-typed fail-closed watchdog timeout policy in hook runner": https://github.com/dmitry-ai/harness/issues/837
 			self.assertEqual(0, hproc.returncode, hproc.stderr)
 			self.assertEqual('deny', json.loads(hproc.stdout)['decision'])
 			hung_pid = int(hung_file.read_text(encoding='utf-8').strip())
-			time.sleep(0.1)
-			self.assertFalse(_is_pid_alive(hung_pid))
+			self.assertTrue(wait_pid_exit(hung_pid))
 			fb_text = (store / 'fallback.log').read_text(encoding='utf-8')
 			self.assertIn('TimeoutError', fb_text)
 			self.assertIn(sha1, fb_text)

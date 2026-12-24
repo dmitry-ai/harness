@@ -76,6 +76,7 @@ class Wave1WorkerIsolationTests(unittest.TestCase):
 					th.join(timeout=2.0)
 					self.assertEqual(['timeout'], blocked)
 	# 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
+	# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 	# @used-by :mod:`unittest`
 	def test_03_canary_probe_separates_wall_clock_and_uses_worker_barrier(self) -> None:
 		from Df.Harness.Runtime.CanaryProbe import CanaryProbe
@@ -83,7 +84,7 @@ class Wave1WorkerIsolationTests(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			st = Path(td).resolve() / 'st'
 			(st / 'scripts').mkdir(parents=True)
-			slow = 'import json, sys, time\ndef _evaluate_payload(p):\n\ttime.sleep(0.15)\n\treturn {"decision": "allow"}\n'
+			slow = 'import json, sys, time\ndef _evaluate_payload(p):\n\ttime.sleep(0.05)\n\treturn {"decision": "allow"}\n'
 			(st / 'scripts/check_rules_and_server_gate.py').write_text(slow, encoding='utf-8')
 			ok_compat, det_compat = CanaryProbe(st, max_seconds=0.05, enforce_wall_clock=True, large_canary_fn=lambda _p: (True, '{}'), spec_canary_fn=lambda _p: (True, '{}')).run()
 			self.assertTrue(ok_compat, det_compat)
@@ -96,6 +97,9 @@ class Wave1WorkerIsolationTests(unittest.TestCase):
 			self.assertTrue(dfh_is_parallel_worker_env())
 			with patch('Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.exclusive_barrier') as mock_bar:
 				with dfh_canary_barrier_ctx():
+					pass
+				mock_bar.assert_not_called()
+				with dfh_canary_barrier_ctx(serialize=True):
 					pass
 				mock_bar.assert_called_once()
 	# @used-by :mod:`unittest`

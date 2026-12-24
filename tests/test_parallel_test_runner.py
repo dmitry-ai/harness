@@ -1,8 +1,7 @@
 # 2026-11-23 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-import json
-import os
 from pathlib import Path
+import json
 import subprocess
 import sys
 import tempfile
@@ -10,24 +9,13 @@ import time
 import unittest
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / 'scripts'
 HARNESS_SCRIPT = SCRIPT_DIR / 'harness.py'
-if str(SCRIPT_DIR) not in sys.path:
-	sys.path.insert(0, str(SCRIPT_DIR))
+TESTS_DIR = Path(__file__).resolve().parent
+for _p in (SCRIPT_DIR, TESTS_DIR):
+	if str(_p) not in sys.path:
+		sys.path.insert(0, str(_p))
 from agent_tools import tdd_gate
-# @used-by :meth:`ParallelTestRunnerTests.test_fail_fast_cancels_slow_sibling_processes_quickly()`
-# @used-by :meth:`ParallelTestRunnerTests.test_module_timeout_terminates_hung_worker_and_fails_fast()`
-def _is_pid_alive(pid: int) -> bool:
-	r = False
-	if 0 < pid:
-		if 'nt' == os.name:
-			proc = subprocess.run(['tasklist', '/FI', f'PID eq {pid}', '/NH'], capture_output=True, text=True, check=False, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-			r = str(pid) in (proc.stdout or '')
-		else:
-			try:
-				os.kill(pid, 0)
-				r = True
-			except OSError:
-				r = False
-	return r
+# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
+from helpers.helpers import wait_pid_exit
 # 2026-11-23
 # "Add parallel fail-fast run-tests runner with module timeouts and TDD gate registration":
 # https://github.com/dmitry-ai/harness/issues/160
@@ -71,9 +59,10 @@ class ParallelTestRunnerTests(unittest.TestCase):
 			tdir = Path(tmp).resolve() / 'tests'
 			tdir.mkdir()
 			pad = '# ' + ('x' * 500) + '\n'
-			(tdir / 'test_heavy.py').write_text(pad * 8 + 'import time, unittest\nclass Heavy(unittest.TestCase):\n\tdef test_h(self):\n\t\ttime.sleep(0.5)\n\t\tself.assertEqual(1, 1)\n', encoding='utf-8')
-			(tdir / 'test_small_a.py').write_text('import time, unittest\nclass SmallA(unittest.TestCase):\n\tdef test_a(self):\n\t\ttime.sleep(0.5)\n\t\tself.assertEqual(2, 2)\n', encoding='utf-8')
-			(tdir / 'test_small_b.py').write_text('import time, unittest\nclass SmallB(unittest.TestCase):\n\tdef test_b(self):\n\t\ttime.sleep(0.5)\n\t\tself.assertEqual(3, 3)\n', encoding='utf-8')
+			# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
+			(tdir / 'test_heavy.py').write_text(pad * 8 + 'import time, unittest\nclass Heavy(unittest.TestCase):\n\tdef test_h(self):\n\t\ttime.sleep(0.08)\n\t\tself.assertEqual(1, 1)\n', encoding='utf-8')
+			(tdir / 'test_small_a.py').write_text('import time, unittest\nclass SmallA(unittest.TestCase):\n\tdef test_a(self):\n\t\ttime.sleep(0.08)\n\t\tself.assertEqual(2, 2)\n', encoding='utf-8')
+			(tdir / 'test_small_b.py').write_text('import time, unittest\nclass SmallB(unittest.TestCase):\n\tdef test_b(self):\n\t\ttime.sleep(0.08)\n\t\tself.assertEqual(3, 3)\n', encoding='utf-8')
 			started = time.monotonic()
 			proc = subprocess.run([sys.executable, str(HARNESS_SCRIPT), 'run-tests', str(tdir), '--workers', '3', '--format', 'json'], capture_output=True, text=True, encoding='utf-8', check=False)
 			elapsed = time.monotonic() - started
@@ -101,9 +90,9 @@ class ParallelTestRunnerTests(unittest.TestCase):
 			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 			self.assertLess(elapsed, 8.0)
 			self.assertIn('FAILED', proc.stdout + proc.stderr)
+			# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 			if pid_file.is_file():
-				time.sleep(0.2)
-				self.assertFalse(_is_pid_alive(int(pid_file.read_text(encoding='utf-8').strip())))
+				self.assertTrue(wait_pid_exit(int(pid_file.read_text(encoding='utf-8').strip())))
 	# @used-by :mod:`unittest`
 	def test_module_timeout_terminates_hung_worker_and_fails_fast(self) -> None:
 		with tempfile.TemporaryDirectory() as tmp:
@@ -112,15 +101,16 @@ class ParallelTestRunnerTests(unittest.TestCase):
 			pid_file = Path(tmp).resolve() / 'hung.pid'
 			(tdir / 'test_hung.py').write_text(f'import os, time, unittest\nfrom pathlib import Path\nclass Hung(unittest.TestCase):\n\tdef test_hang(self):\n\t\tPath({str(pid_file)!r}).write_text(str(os.getpid()), encoding="utf-8")\n\t\ttime.sleep(20)\n\t\tself.assertTrue(True)\n', encoding='utf-8')
 			started = time.monotonic()
-			proc = subprocess.run([sys.executable, str(HARNESS_SCRIPT), 'run-tests', str(tdir), '--workers', '2', '--module-timeout', '0.6'], capture_output=True, text=True, encoding='utf-8', check=False)
+			# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
+			proc = subprocess.run([sys.executable, str(HARNESS_SCRIPT), 'run-tests', str(tdir), '--workers', '2', '--module-timeout', '0.35'], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=30, check=False)
 			elapsed = time.monotonic() - started
 			self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
 			# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 			self.assertLess(elapsed, 8.0)
 			self.assertIn('TIMEOUT', (proc.stdout + proc.stderr).upper())
+			# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 			if pid_file.is_file():
-				time.sleep(0.2)
-				self.assertFalse(_is_pid_alive(int(pid_file.read_text(encoding='utf-8').strip())))
+				self.assertTrue(wait_pid_exit(int(pid_file.read_text(encoding='utf-8').strip())))
 	# @used-by :mod:`unittest`
 	def test_no_failfast_collects_all_module_failures(self) -> None:
 		with tempfile.TemporaryDirectory() as tmp:

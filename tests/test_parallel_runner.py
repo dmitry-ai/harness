@@ -82,7 +82,8 @@ class ParallelRunnerTests(unittest.TestCase):
 			root = Path(td)
 			self._write_module(root, 'test_hang.py', 'import time, unittest\nclass T(unittest.TestCase):\n\tdef test_hang(self):\n\t\ttime.sleep(15)\n')
 			started = time.monotonic()
-			res = run_parallel_tests(root, workers=1, failfast=True, module_timeout=1.0)
+			# 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
+			res = run_parallel_tests(root, workers=1, failfast=True, module_timeout=0.3)
 			elapsed = time.monotonic() - started
 			self.assertFalse(res['ok'])
 			self.assertTrue(res['timed_out'])
