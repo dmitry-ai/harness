@@ -63,9 +63,8 @@ class SuiteTimeoutAndImpactGuardTests(unittest.TestCase):
 		self.assertIsNotNone(mon)
 		with tempfile.TemporaryDirectory() as td:
 			repo = Path(td).resolve()
-			(repo / 'scripts/pkg').mkdir(parents=True)
-			(repo / 'tests').mkdir(parents=True)
-			(repo / 'shards').mkdir(parents=True)
+			for sub in ('scripts/pkg', 'tests', 'shards'):
+				(repo / sub).mkdir(parents=True)
 			(repo / 'scripts/pkg/ sample_ops.py'.replace(' ', '')).write_text('def alpha(v: int) -> int:\n\treturn v + 1\ndef beta(v: int) -> int:\n\treturn v * 2\n', encoding='utf-8')
 			sys.path.insert(0, str(repo / 'scripts'))
 			try:
@@ -84,17 +83,20 @@ class SuiteTimeoutAndImpactGuardTests(unittest.TestCase):
 						self.assertEqual(11, mod.alpha(10))
 						self.assertEqual(12, mod.beta(6))
 						rec.end_test()
+						rec.begin_test('tests/test_ops_b.py::test_third')
+						self.assertEqual(7, mod.alpha(6))
+						rec.end_test()
 					finally:
 						shard = rec.stop_and_flush()
 					self.assertEqual(0, restart_spy.call_count)
 			finally:
 				sys.path.remove(str(repo / 'scripts'))
-				sys.modules.pop('pkg.sample_ops', None)
-				sys.modules.pop('pkg', None)
+				_, _ = (sys.modules.pop('pkg.sample_ops', None), sys.modules.pop('pkg', None))
 			self.assertIsNotNone(shard)
 			data = json.loads(shard.read_text(encoding='utf-8'))
-			self.assertEqual(['tests/test_ops.py::test_first', 'tests/test_ops.py::test_second'], data.get('sym:scripts/pkg/sample_ops.py::alpha'))
-			self.assertEqual(['tests/test_ops.py::test_second'], data.get('sym:scripts/pkg/sample_ops.py::beta'))
+			# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+			self.assertEqual(['tests/test_ops.py', 'tests/test_ops_b.py'], data.get('sym:scripts/pkg/sample_ops.py::alpha'))
+			self.assertEqual(['tests/test_ops.py'], data.get('sym:scripts/pkg/sample_ops.py::beta'))
 	# @used-by :mod:`unittest`
 	def test_03_worktree_land_cli_defaults_record_impact_false_and_routes_suite_timeout(self) -> None:
 		from Df.Harness.Git.WorktreeLander import WorktreeLander

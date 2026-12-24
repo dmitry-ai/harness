@@ -7,13 +7,15 @@ import os
 import subprocess
 GIT_IGNORE_END = '# <<< harness:ephemeral-ignore:end <<<'
 GIT_IGNORE_START = '# >>> harness:ephemeral-ignore:start >>>'
-HARNESS_GLOBAL_IGNORE_PATTERNS = ('\ua616/data/worktrees/', '\ua616/data/scratch/', '\ua616/data/browser-locks/', '\ua616/data/repo-leases/', '**/*.lock')
+# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+HARNESS_GLOBAL_IGNORE_PATTERNS = ('**/*.lock', '\ua616/data/.test-impact-staged-*.json', '\ua616/data/arch-reviews/backups/', '\ua616/data/arch-reviews/blobs/', '\ua616/data/arch-reviews/packages/', '\ua616/data/arch-reviews/worktree-edits/', '\ua616/data/browser-locks/', '\ua616/data/land-attempts/', '\ua616/data/land-cache/', '\ua616/data/repo-leases/', '\ua616/data/runtime-snapshots/', '\ua616/data/scratch/', '\ua616/data/test-impact/', '\ua616/data/test-impact-index.json', '\ua616/data/test-worker-slots/', '\ua616/data/turns/*-recovery/', '\ua616/data/turns/*-trace-index.journal.jsonl', '\ua616/data/turns/*-trace-index.json', '\ua616/data/turns/*.tmp', '\ua616/data/turns/.*', '\ua616/data/worktrees/')
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class GlobalIgnoreSyncer:
 	# @used-by :func:`agent_tools.git_ignore.sync_global_git_ignore()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_03_global_ignore_syncer_ignores_ephemeral_caches_without_masking_durable_data()`
 	def __init__(self, *, check: bool=False, ignore_path: Path | str | None=None, env: dict[str, str] | None=None, patterns: tuple[str, ...]=HARNESS_GLOBAL_IGNORE_PATTERNS) -> None:
 		self.__check = check
 		self.__ignore_path = ignore_path
@@ -75,6 +77,7 @@ class GlobalIgnoreSyncer:
 	# @used-by :func:`agent_tools.git_ignore.sync_global_git_ignore()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_03_global_ignore_syncer_ignores_ephemeral_caches_without_masking_durable_data()`
 	def sync(self) -> dict:
 		target = self.__resolve_path()
 		existing, desired, plan_err = self.__plan(target)

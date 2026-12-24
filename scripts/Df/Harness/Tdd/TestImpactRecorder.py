@@ -34,7 +34,9 @@ if _here not in _seen:
 		_repo = os.path.realpath(os.environ['HARNESS_IMPACT_REPO'])
 		_prefix = os.path.normcase(_repo).rstrip('/\\\\') + os.sep
 		_shards = os.path.realpath(os.environ['HARNESS_IMPACT_DIR'])
-		_nodeid = os.environ['HARNESS_IMPACT_NODEID'].strip()
+		# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+		_nodeid = os.environ['HARNESS_IMPACT_NODEID'].strip().split('::', 1)[0].replace('\\\\', '/').lstrip('./')
+		_skip_ext = ('.dll', '.pyc', '.pyd', '.so')
 		_cfg_files = __CFG_FILES__
 		_cfg_prefixes = __CFG_PREFIXES__
 		_pcache, _aspects, _tid = ({}, {}, [None])
@@ -54,15 +56,15 @@ if _here not in _seen:
 				_pcache[key] = hit
 			return hit
 		def _on_open(event, args):
-			if 'open' == event and args and isinstance(args[0], (str, os.PathLike)):
+			if 'open' == event and _nodeid and args and isinstance(args[0], (str, os.PathLike)):
 				raw = os.fspath(args[0])
-				if isinstance(raw, str):
+				if isinstance(raw, str) and (not raw.lower().endswith(_skip_ext)):
 					rel = _rel(raw)
 					if rel and (rel in _cfg_files or rel.startswith(_cfg_prefixes)):
 						_aspects.setdefault('cfg:' + rel, set()).add(_nodeid)
 		def _on_py_start(code, _offset):
 			rel = _rel(code.co_filename)
-			if rel and rel.startswith('scripts/'):
+			if rel and _nodeid and rel.startswith('scripts/'):
 				raw_q = '<module>' if '<module>' == code.co_name else str(getattr(code, 'co_qualname', code.co_name))
 				head = raw_q.split('.<locals>.', 1)[0]
 				qname = '<module>' if '<' in head else head
@@ -103,7 +105,9 @@ if _here not in _seen:
 		atexit.register(_flush)
 """
 	__SELF_REL = 'scripts/Df/Harness/Tdd/TestImpactRecorder.py'
-	__SKIP_SELF_QUALS = frozenset({'TestImpactRecorder.__audit_dispatch', 'TestImpactRecorder.__normalize_qualname', 'TestImpactRecorder.__on_open', 'TestImpactRecorder.__on_py_start', 'TestImpactRecorder.__rel_repo_path', 'TestImpactRecorder.__release_monitoring', 'TestImpactRecorder.begin_test', 'TestImpactRecorder.end_test', 'TestImpactRecorder.pytest_plugin', 'TestImpactRecorder.stop_and_flush'})
+	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+	__SKIP_OPEN_EXTS = ('.dll', '.pyc', '.pyd', '.so')
+	__SKIP_SELF_QUALS = frozenset({'TestImpactRecorder.__audit_dispatch', 'TestImpactRecorder.__normalize_module_id', 'TestImpactRecorder.__normalize_qualname', 'TestImpactRecorder.__on_open', 'TestImpactRecorder.__on_py_start', 'TestImpactRecorder.__rel_repo_path', 'TestImpactRecorder.__release_monitoring', 'TestImpactRecorder.begin_test', 'TestImpactRecorder.end_test', 'TestImpactRecorder.pytest_plugin', 'TestImpactRecorder.stop_and_flush'})
 	_ACTIVE_RECORDERS: list[TestImpactRecorder] = []
 	_AUDIT_INSTALLED = False
 	# @used-by :meth:`TestImpactRecorder.pytest_plugin()`
@@ -121,6 +125,8 @@ if _here not in _seen:
 		self.__path_cache: dict[str, str] = {}
 		self.__aspects: dict[str, set[str]] = {}
 		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+		# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+		self.__last_module_id = ''
 		self.__test_codes: dict[int, Any] = {}
 	# @used-by :meth:`TestImpactRecorder.start()`
 	@classmethod
@@ -130,20 +136,30 @@ if _here not in _seen:
 			if isinstance(raw, str):
 				for rec in tuple(cls._ACTIVE_RECORDERS):
 					rec.__on_open(raw)
+	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+	# @used-by :meth:`TestImpactRecorder.__on_open()`
+	# @used-by :meth:`TestImpactRecorder.__on_py_start()`
+	# @used-by :meth:`TestImpactRecorder.begin_test()`
+	@staticmethod
+	def __normalize_module_id(raw_nodeid: str | None) -> str:
+		return str(raw_nodeid or '').strip().split('::', 1)[0].replace('\\', '/').lstrip('./')
 	# @used-by :meth:`TestImpactRecorder.__on_py_start()`
 	@staticmethod
 	def __normalize_qualname(code: Any) -> str:
 		raw = '<module>' if '<module>' == code.co_name else str(getattr(code, 'co_qualname', code.co_name))
 		head = raw.split('.<locals>.', 1)[0]
 		return '<module>' if '<' in head else head
+	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`TestImpactRecorder.__audit_dispatch()`
 	def __on_open(self, raw_path: str) -> None:
-		nodeid = self.__nodeid or os.environ.get('HARNESS_IMPACT_NODEID') or ''
-		if nodeid:
-			rel = self.__rel_repo_path(raw_path)
-			if rel and AstSymbolHasher.is_tracked_config_rel(rel):
-				self.__aspects.setdefault(f'cfg:{rel}', set()).add(nodeid)
+		if not raw_path.lower().endswith(TestImpactRecorder.__SKIP_OPEN_EXTS):
+			mod_id = self.__nodeid or TestImpactRecorder.__normalize_module_id(os.environ.get('HARNESS_IMPACT_NODEID'))
+			if mod_id:
+				rel = self.__rel_repo_path(raw_path)
+				if rel and AstSymbolHasher.is_tracked_config_rel(rel):
+					self.__aspects.setdefault(f'cfg:{rel}', set()).add(mod_id)
 	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`TestImpactRecorder.start()`
 	def __on_py_start(self, code: Any, _offset: int) -> object:
 		code_id = id(code)
@@ -153,12 +169,12 @@ if _here not in _seen:
 			if not (rel and rel.startswith('scripts/')):
 				r = sys.monitoring.DISABLE
 			else:
-				nodeid = self.__nodeid or os.environ.get('HARNESS_IMPACT_NODEID') or ''
-				if nodeid:
+				mod_id = self.__nodeid or TestImpactRecorder.__normalize_module_id(os.environ.get('HARNESS_IMPACT_NODEID'))
+				if mod_id:
 					self.__test_codes[code_id] = code
 					qname = TestImpactRecorder.__normalize_qualname(code)
 					if not (TestImpactRecorder.__SELF_REL == rel and qname in TestImpactRecorder.__SKIP_SELF_QUALS):
-						self.__aspects.setdefault(f'sym:{rel}::{qname}', set()).add(nodeid)
+						self.__aspects.setdefault(f'sym:{rel}::{qname}', set()).add(mod_id)
 		return r
 	# @used-by :meth:`TestImpactRecorder.__on_open()`
 	# @used-by :meth:`TestImpactRecorder.__on_py_start()`
@@ -188,24 +204,28 @@ if _here not in _seen:
 			except Exception:
 				pass
 	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`TestImpactRecorder.pytest_plugin()`
 	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_02_test_impact_recorder_avoids_global_restart_events_across_tests()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_03_test_impact_recorder_records_in_process_symbols_config_reads_and_free_tool_id()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_06_direct_callback_and_config_predicate_contracts()`
 	def begin_test(self, nodeid: str) -> None:
-		self.__test_codes.clear()
+		mod_id = TestImpactRecorder.__normalize_module_id(nodeid)
+		if mod_id != self.__last_module_id:
+			self.__test_codes.clear()
+			self.__last_module_id = mod_id
 		self.__had_env_nodeid = 'HARNESS_IMPACT_NODEID' in os.environ
 		self.__prev_env_nodeid = os.environ.get('HARNESS_IMPACT_NODEID')
-		self.__nodeid = str(nodeid or '').strip()
+		self.__nodeid = mod_id
 		if self.__nodeid:
 			os.environ['HARNESS_IMPACT_NODEID'] = self.__nodeid
 	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`TestImpactRecorder.pytest_plugin()`
 	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_02_test_impact_recorder_avoids_global_restart_events_across_tests()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_03_test_impact_recorder_records_in_process_symbols_config_reads_and_free_tool_id()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_06_direct_callback_and_config_predicate_contracts()`
 	def end_test(self) -> None:
-		self.__test_codes.clear()
 		self.__nodeid = ''
 		if self.__had_env_nodeid and None is not self.__prev_env_nodeid:
 			os.environ['HARNESS_IMPACT_NODEID'] = self.__prev_env_nodeid
@@ -279,6 +299,9 @@ if _here not in _seen:
 		if self in TestImpactRecorder._ACTIVE_RECORDERS:
 			TestImpactRecorder._ACTIVE_RECORDERS.remove(self)
 		self.__release_monitoring()
+		# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+		self.__test_codes.clear()
+		self.__last_module_id = ''
 		r: Path | None = None
 		if self.__aspects:
 			self.__shards_dir.mkdir(parents=True, exist_ok=True)

@@ -52,15 +52,16 @@ class W2ImpactRecorderAndIndexTests(unittest.TestCase):
 			shards.mkdir()
 			(shards / 'w1.json').write_text(json.dumps({'sym:scripts/Df/Demo/Mod.py::f': ['tests/test_a.py::test_1']}), encoding='utf-8')
 			(shards / 'w2.json').write_text(json.dumps({'cfg:runtime.json': ['tests/test_b.py::test_2'], 'sym:scripts/Df/Demo/Mod.py::f': ['tests/test_c.py::test_3']}), encoding='utf-8')
+			# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 			merged = TestImpactIndex.merge_shards(shards, repo_root=repo, anchor_commit_sha='a' * 40)
-			self.assertEqual((1, 'a' * 40, 0), (merged['schema_version'], merged['anchor_commit_sha'], merged['selective_commits_since_anchor']))
+			self.assertEqual((2, 'a' * 40, 0), (merged['schema_version'], merged['anchor_commit_sha'], merged['selective_commits_since_anchor']))
 			self.assertIn('scripts/Df/Demo/Mod.py::f', merged['symbol_hashes'])
 			self.assertIn('runtime.json', merged['config_hashes'])
 			idx_path = TestImpactIndex.default_path(root)
 			TestImpactIndex.save(idx_path, merged)
 			loaded = TestImpactIndex.load(idx_path)
 			self.assertIsNotNone(loaded)
-			self.assertEqual({'tests/test_a.py::test_1', 'tests/test_c.py::test_3'}, TestImpactIndex.tests_for_aspects(loaded, {'sym:scripts/Df/Demo/Mod.py::f'}))
+			self.assertEqual({'tests/test_a.py', 'tests/test_c.py'}, TestImpactIndex.tests_for_aspects(loaded, {'sym:scripts/Df/Demo/Mod.py::f'}))
 			self.assertEqual(1, TestImpactIndex.increment_selective_commits(idx_path))
 			self.assertEqual(2, TestImpactIndex.increment_selective_commits(idx_path))
 			idx_path.write_text('{bad json', encoding='utf-8')
@@ -109,7 +110,7 @@ class W2ImpactRecorderAndIndexTests(unittest.TestCase):
 					self.assertEqual(5, calc.add(2, 3))
 					self._touch_rel_configs_across_chdir(repo, rule_file)
 					rec.end_test()
-					rec.begin_test('tests/test_calc.py::test_both')
+					rec.begin_test('tests/test_calc_b.py::test_both')
 					self.assertEqual((5, 6, 10), (calc.add(2, 3), calc.mul(2, 3), calc.Gate.FN(9)))
 					rec.end_test()
 				finally:
@@ -121,13 +122,14 @@ class W2ImpactRecorderAndIndexTests(unittest.TestCase):
 				if None is not busy_tid:
 					mon.free_tool_id(busy_tid)
 			data = json.loads(shard.read_text(encoding='utf-8'))
-			self.assertEqual(['tests/test_calc.py::test_add', 'tests/test_calc.py::test_both'], data.get('sym:scripts/demo_pkg/calc.py::add'))
+			# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+			self.assertEqual(['tests/test_calc.py', 'tests/test_calc_b.py'], data.get('sym:scripts/demo_pkg/calc.py::add'))
 			self.assertFalse(any(('.<locals>.' in k for k in data)), data)
-			self.assertEqual(['tests/test_calc.py::test_both'], data.get('sym:scripts/demo_pkg/calc.py::mul'))
-			self.assertEqual(['tests/test_calc.py::test_both'], data.get('sym:scripts/demo_pkg/calc.py::<module>'))
+			self.assertEqual(['tests/test_calc_b.py'], data.get('sym:scripts/demo_pkg/calc.py::mul'))
+			self.assertEqual(['tests/test_calc_b.py'], data.get('sym:scripts/demo_pkg/calc.py::<module>'))
 			self.assertFalse(any(('<lambda>' in k for k in data)), data)
-			self.assertEqual(['tests/test_calc.py::test_add'], data.get('cfg:rules/00-scope.md'))
-			self.assertEqual(['tests/test_calc.py::test_add'], data.get('cfg:runtime.json'))
+			self.assertEqual(['tests/test_calc.py'], data.get('cfg:rules/00-scope.md'))
+			self.assertEqual(['tests/test_calc.py'], data.get('cfg:runtime.json'))
 	# @used-by :mod:`unittest`
 	def test_04_test_impact_recorder_subprocess_sitecustomize_and_conftest_xdist_worker(self) -> None:
 		from Df.Harness.Tdd.TestImpactRecorder import TestImpactRecorder
@@ -145,7 +147,8 @@ class W2ImpactRecorderAndIndexTests(unittest.TestCase):
 			self.assertTrue(sentinel.is_file())
 			shard_files = list(shards_dir.glob('*.json'))
 			self.assertEqual(1, len(shard_files))
-			self.assertIn('tests/test_cli.py::test_subproc', json.loads(shard_files[0].read_text(encoding='utf-8')).get('sym:scripts/sub_pkg/worker.py::ping', []))
+			# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+			self.assertIn('tests/test_cli.py', json.loads(shard_files[0].read_text(encoding='utf-8')).get('sym:scripts/sub_pkg/worker.py::ping', []))
 			registered: list[tuple[object, str]] = []
 			pm = SimpleNamespace(hasplugin=lambda n: False, register=lambda obj, name: registered.append((obj, name)))
 			cfg = SimpleNamespace(pluginmanager=pm, workerinput={'workerid': 'gw0'})
@@ -210,8 +213,9 @@ class W2ImpactRecorderAndIndexTests(unittest.TestCase):
 				shard = rec.stop_and_flush()
 			self.assertIsNotNone(shard)
 			data = json.loads(shard.read_text(encoding='utf-8'))
-			self.assertEqual(['tests/test_direct.py::test_cb'], data.get('cfg:runtime.json'))
-			self.assertEqual(['tests/test_direct.py::test_cb'], data.get('sym:scripts/a.py::<module>'))
+			# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+			self.assertEqual(['tests/test_direct.py'], data.get('cfg:runtime.json'))
+			self.assertEqual(['tests/test_direct.py'], data.get('sym:scripts/a.py::<module>'))
 	# 2026-12-23 "Prevent recursive sitecustomize chaining in TestImpactRecorder": https://github.com/dmitry-ai/harness/issues/867
 	# @used-by :mod:`unittest`
 	def test_07_stacked_sitecustomize_overlays_do_not_recurse_infinitely(self) -> None:
@@ -265,8 +269,9 @@ class W2ImpactRecorderAndIndexTests(unittest.TestCase):
 			shards = list(shards_dir.glob('*.json'))
 			self.assertEqual(1, len(shards))
 			data = json.loads(shards[0].read_text(encoding='utf-8'))
-			self.assertEqual(['tests/test_iso.py::T::test_clean'], data.get('sym:scripts/calc.py::add'))
-			self.assertEqual(['tests/test_iso.py::T::test_clean'], data.get('cfg:runtime.json'))
+			# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+			self.assertEqual(['tests/test_iso.py'], data.get('sym:scripts/calc.py::add'))
+			self.assertEqual(['tests/test_iso.py'], data.get('cfg:runtime.json'))
 	# 2026-12-23 "Prevent recursive sitecustomize chaining in TestImpactRecorder": https://github.com/dmitry-ai/harness/issues/867
 	# @used-by :mod:`unittest`
 	def test_10_prepare_env_overlay_clears_inherited_harness_impact_nodeid(self) -> None:

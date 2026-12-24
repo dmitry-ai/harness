@@ -18,9 +18,12 @@ import tempfile
 import time
 import uuid
 class LandSuiteRunner:
+	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+	__AUTO_RECORD_REASONS = frozenset({'anchor_drift_limit', 'missing_or_invalid_index'})
 	__STAGED_TTL_SECONDS = 3600.0
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_04_batch_lander_and_land_suite_runner_forward_record_impact_and_suite_timeout()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_04_cold_start_default_path_staging_and_automatic_drift_anchor_refresh()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_07_config_aspects_to_dict_and_overlay_composition_with_subset_diff_cov()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_08_f1_to_f4_live_cache_rebase_hit_staged_promotion_anchor_live_cov_and_fixture_fail_closed()`
@@ -34,12 +37,20 @@ class LandSuiteRunner:
 		self.__record_impact = bool(record_impact)
 		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 		self.__suite_timeout = suite_timeout
+	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+	# @used-by :meth:`LandSuiteRunner.__should_record_impact()`
+	# @used-by :meth:`LandSuiteRunner.__stage_impact_index()`
+	def __can_persist_index(self) -> bool:
+		idx_path = self.__effective_index_path()
+		return None is not self.__impact_index_path or idx_path.parent.is_dir() or idx_path.parent.parent.is_dir()
 	# @used-by :meth:`LandSuiteRunner.__run_tier1_anchor()`
 	def __default_anchor_run(self, tests_dir: Path, timings_path: Path | None, impact_env: dict[str, str] | None) -> tuple[bool, int, dict | None, dict]:
 		from agent_tools.parallel_runner import run_parallel_tests
 		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 		res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, env_extra=impact_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
 		return (bool(res.get('ok')), 1, res, {'valid': True, 'checked_functions': 0, 'uncovered': []})
+	# @used-by :meth:`LandSuiteRunner.__can_persist_index()`
+	# @used-by :meth:`LandSuiteRunner.__should_record_impact()`
 	# @used-by :meth:`LandSuiteRunner.__stage_impact_index()`
 	# @used-by :meth:`LandSuiteRunner.select_plan()`
 	def __effective_index_path(self) -> Path:
@@ -87,7 +98,8 @@ class LandSuiteRunner:
 		return (ok_l, runs_l, res_l, merged_cov)
 	# @used-by :meth:`LandSuiteRunner.run_suite()`
 	def __run_anchor_with_live(self, tests_dir: Path, selection: AstDiffImpactSelector.Plan, added: dict, timings_path: Path | None, anchor_fn: Callable[[dict[str, str] | None], tuple[bool, int, dict | None, dict]] | None, plan: dict | None) -> tuple[bool, int, dict | None, dict]:
-		ok, runs, res, cov = self.__run_tier1_anchor(tests_dir, timings_path, anchor_fn)
+		# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+		ok, runs, res, cov = self.__run_tier1_anchor(tests_dir, timings_path, anchor_fn, selection)
 		if ok and selection.run_live_tier:
 			if added and (not cov.get('valid')):
 				ok_l, runs_l, res_l, cov = self.__run_anchor_live_cov(tests_dir, selection, added, plan, cov)
@@ -109,10 +121,11 @@ class LandSuiteRunner:
 				if need_cov:
 					cov = self.__eval_subset_cov(added, cov_dir, ok, res, [*selection.tier1_modules, *selection.live_modules])
 		return (ok, runs, res, cov)
+	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`LandSuiteRunner.__run_anchor_with_live()`
-	def __run_tier1_anchor(self, tests_dir: Path, timings_path: Path | None, anchor_fn: Callable[[dict[str, str] | None], tuple[bool, int, dict | None, dict]] | None) -> tuple[bool, int, dict | None, dict]:
+	def __run_tier1_anchor(self, tests_dir: Path, timings_path: Path | None, anchor_fn: Callable[[dict[str, str] | None], tuple[bool, int, dict | None, dict]] | None, selection: AstDiffImpactSelector.Plan) -> tuple[bool, int, dict | None, dict]:
 		exec_fn = anchor_fn if None is not anchor_fn else (lambda env: self.__default_anchor_run(tests_dir, timings_path, env))
-		if not self.__record_impact:
+		if not self.__should_record_impact(selection):
 			r = exec_fn(None)
 		else:
 			base_pp = PytestWorkstealRunner.strip_host_env(os.environ).get('PYTHONPATH', '')
@@ -154,14 +167,30 @@ class LandSuiteRunner:
 				err, runs, res = _exec()
 			r = (None is err, runs, res)
 		return r
+	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+	# @used-by :meth:`LandSuiteRunner.__run_tier1_anchor()`
+	def __should_record_impact(self, selection: AstDiffImpactSelector.Plan) -> bool:
+		fb = getattr(selection, 'fallback_reason', None)
+		if self.__record_impact:
+			r = True
+		elif not self.__can_persist_index():
+			r = False
+		elif fb in LandSuiteRunner.__AUTO_RECORD_REASONS:
+			r = True
+		elif 'force_full_anchor' == fb:
+			idx = TestImpactIndex.load(self.__effective_index_path())
+			r = None is idx or AstDiffImpactSelector.DEFAULT_MAX_SELECTIVE_COMMITS <= int(idx.get('selective_commits_since_anchor') or 0)
+		else:
+			r = False
+		return r
+	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`LandSuiteRunner.__run_tier1_anchor()`
 	def __stage_impact_index(self, shards_dir: Path) -> Path | None:
 		idx_path = self.__effective_index_path()
-		can_write = None is not self.__impact_index_path or idx_path.parent.is_dir()
 		r: Path | None = None
-		if can_write and shards_dir.is_dir() and any(shards_dir.glob('*.json')):
-			idx_path.parent.mkdir(parents=True, exist_ok=True)
-			LandSuiteRunner.__prune_stale_staged(idx_path.parent)
+		if self.__can_persist_index() and shards_dir.is_dir() and any(shards_dir.glob('*.json')):
+			if idx_path.parent.is_dir():
+				LandSuiteRunner.__prune_stale_staged(idx_path.parent)
 			proc = RepoGate(self.__wt_path).run_read(['rev-parse', 'HEAD'], check=False)
 			anchor_sha = proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else ''
 			merged = TestImpactIndex.merge_shards(shards_dir, repo_root=self.__wt_path, anchor_commit_sha=anchor_sha)
@@ -192,6 +221,7 @@ class LandSuiteRunner:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__finalize_success()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_04_cold_start_default_path_staging_and_automatic_drift_anchor_refresh()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
 	@staticmethod
 	def finalize_landed_impact_index(main_repo: Path, res: dict | None, *, impact_index_path: Path | None=None) -> bool:
@@ -212,6 +242,7 @@ class LandSuiteRunner:
 		return r
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_python_suite_with_cov()`
 	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_04_batch_lander_and_land_suite_runner_forward_record_impact_and_suite_timeout()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_04_cold_start_default_path_staging_and_automatic_drift_anchor_refresh()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_07_config_aspects_to_dict_and_overlay_composition_with_subset_diff_cov()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_08_f1_to_f4_live_cache_rebase_hit_staged_promotion_anchor_live_cov_and_fixture_fail_closed()`
@@ -222,6 +253,7 @@ class LandSuiteRunner:
 			ok, runs, res, cov = self.__run_subset_with_cov_and_live(tests_dir, selection, added, plan)
 		return (ok, runs, self.__stamp(res, selection), cov)
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_04_cold_start_default_path_staging_and_automatic_drift_anchor_refresh()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_07_config_aspects_to_dict_and_overlay_composition_with_subset_diff_cov()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_08_f1_to_f4_live_cache_rebase_hit_staged_promotion_anchor_live_cov_and_fixture_fail_closed()`
