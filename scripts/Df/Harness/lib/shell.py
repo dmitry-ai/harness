@@ -24,6 +24,7 @@ def dfh_extract_comment_issue_urls(text: str) -> set[str]:
 # @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__replay_single_commit()`
 # @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__ensure_clean()`
 # @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.verify()`
+# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__added_tests_and_issues()`
 # @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__check_parent_requirement()`
 # @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__committed_issue_numbers()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__has_workspace_parent_issue()`

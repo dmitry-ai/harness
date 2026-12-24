@@ -37,4 +37,4 @@ Navigable cross-reference annotations (`@used-by`, `@uses`, `@see`, `@override`)
 ## CODE-4
 Decompose new and compact production Python code into small single-purpose functions and modules: keep functions at most `20` executable SLOC and McCabe complexity at most `8`, keep files at most `300` executable SLOC, and never join statements with `;` (test limits: `40` SLOC, McCabe `12`, `300` file SLOC).  
 Pre-existing oversized legacy Python files and functions operate under a one-way size ratchet: never increase their executable SLOC or McCabe complexity, and extract new logic into separate compact helpers.  
-Place tests for each new feature or gate in a dedicated `tests/test_<feature>.py` module rather than appending unrelated scenarios to monolithic test suites.  
+Extend the canonical `tests/test_<component>.py` module (while `< 300` SLOC) with parameterized/`subTest` cases sharing imports and fixtures when modifying an existing component, creating a new `tests/test_<feature>.py` (`Tier-1` in-process, `<= 1.50s`) or `tests/integration/test_<feature>.py` (`Tier-2`, `<= 8.00s`) module only for genuinely new subsystems.  

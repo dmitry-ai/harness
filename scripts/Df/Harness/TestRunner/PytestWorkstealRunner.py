@@ -225,7 +225,7 @@ class PytestWorkstealRunner:
 		return r
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.resolve_runner_mode()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__execute_selected_runner()`
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
+	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_suite_targets()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
 	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_01_resolve_runner_mode_auto_defaults_to_pytest_and_preserves_unittest()`
 	@staticmethod
@@ -250,7 +250,7 @@ class PytestWorkstealRunner:
 		return {'duration_seconds': raw['elapsed'], 'exit_code': 0 if ok else 1, 'failed_module': raw.get('failed_module'), 'failure_output': '' if ok else PytestWorkstealRunner.__extract_failure_output(raw['output']), 'module_durations': mod_durs, 'ok': ok, 'passed_modules': len(modules) if ok else 0, 'runner': 'pytest', 'slowest_modules': slowest, 'summary': status_line, 'timed_out': raw['timed_out'], 'total_modules': len(modules), 'total_tests': raw['total_tests'], 'valid': ok, 'workers': workers}
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_for_suite()`
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
+	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_suite_targets()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_01_compute_suite_timeout_and_graceful_failfast_drain()`
 	@staticmethod

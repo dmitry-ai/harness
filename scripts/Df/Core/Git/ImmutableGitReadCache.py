@@ -674,6 +674,9 @@ class ImmutableGitReadCache:
 	# @used-by :meth:`Df.Harness.Tdd.Exemption.Exemption.verify_staged_issue_urls()`
 	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__load_recipe_entries()`
 	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__read_disk_text()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__load_disk_ast_cache()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.load()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.record_passed()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__infer_from_log_files()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__read_worktree_land_logs()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.__load_receipt_file()`

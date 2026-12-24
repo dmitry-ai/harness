@@ -19,9 +19,10 @@ def format_text_report(report: dict) -> str:
 # https://github.com/dmitry-ai/harness/issues/160
 # 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 # 2026-12-24 "Forward --suite-timeout through run-tests CLI and SuiteRunner": https://github.com/dmitry-ai/harness/issues/907
+# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_run_tests()`
 # @used-by :meth:`test_run_tests_suite_timeout_forwarding.RunTestsSuiteTimeoutForwardingTests.test_01_run_tests_cli_and_suite_runner_forward_suite_timeout()`
 # @used-by :meth:`test_worker_semaphore_and_xdist.WorkerSemaphoreAndXdistTests.test_nested_worker_slot_budget_skips_self_throttling_against_parent_lease()`
 # @used-by :meth:`test_worker_semaphore_and_xdist.WorkerSemaphoreAndXdistTests.test_pytest_worksteal_runner_and_cli_runner_option()`
-def run_test_suite(tests_dir: Path | str | None=None, *, workers: int | None=None, module_timeout: float=300.0, failfast: bool=True, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, runner: str='auto', timings_file: Path | None=None, suite_timeout: float | None=None) -> dict:
-	return SuiteRunner(tests_dir, workers=workers, module_timeout=module_timeout, failfast=failfast, pattern=pattern, modules=modules, runner=runner, slot_budget_fn=worker_slot_budget, timings_file=timings_file, suite_timeout=suite_timeout).run()
+def run_test_suite(tests_dir: Path | str | None=None, *, workers: int | None=None, module_timeout: float=300.0, failfast: bool=True, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, runner: str='auto', timings_file: Path | None=None, suite_timeout: float | None=None, no_module_cache: bool=False) -> dict:
+	return SuiteRunner(tests_dir, workers=workers, module_timeout=module_timeout, failfast=failfast, pattern=pattern, modules=modules, runner=runner, slot_budget_fn=worker_slot_budget, timings_file=timings_file, suite_timeout=suite_timeout, no_module_cache=no_module_cache).run()

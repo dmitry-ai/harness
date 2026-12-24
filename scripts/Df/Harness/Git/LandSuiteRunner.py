@@ -8,11 +8,17 @@ from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Tdd.AstDiffImpactSelector import AstDiffImpactSelector
 from Df.Harness.Tdd.DiffCoverage import DiffCoverage
 from Df.Harness.Tdd.DiffCoverageHook import DiffCoverageHook
+# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+from Df.Harness.Tdd.ModuleSubgraphCache import ModuleSubgraphCache
+from Df.Harness.Tdd.TestDurationRatchet import TestDurationRatchet
 from Df.Harness.Tdd.TestImpactIndex import TestImpactIndex
 from Df.Harness.Tdd.TestImpactRecorder import TestImpactRecorder
 from Df.Harness.TestRunner.ParallelRunner import ParallelRunner
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
+from Df.Harness.lib.shell import dfh_extract_issue_urls
+from agent_tools.path_registry import project_paths
 import hashlib
+import inspect
 import os
 import tempfile
 import time
@@ -21,13 +27,17 @@ class LandSuiteRunner:
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	__AUTO_RECORD_REASONS = frozenset({'anchor_drift_limit', 'missing_or_invalid_index'})
 	__STAGED_TTL_SECONDS = 3600.0
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	__UNCACHEABLE_FALLBACKS = frozenset({'unindexed_non_py_change', 'unmapped_aspect'})
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_cache_guards()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_04_batch_lander_and_land_suite_runner_forward_record_impact_and_suite_timeout()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_04_cold_start_default_path_staging_and_automatic_drift_anchor_refresh()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_05_module_subgraph_cache_skips_unchanged_in_full_anchor_and_invalidates_precisely()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_07_config_aspects_to_dict_and_overlay_composition_with_subset_diff_cov()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_08_f1_to_f4_live_cache_rebase_hit_staged_promotion_anchor_live_cov_and_fixture_fail_closed()`
-	def __init__(self, main_repo: Path, wt_path: Path, target_branch: str, *, workers: int | None, force_full_anchor: bool=False, impact_index_path: Path | None=None, record_impact: bool=False, suite_timeout: float | None=None) -> None:
+	def __init__(self, main_repo: Path, wt_path: Path, target_branch: str, *, workers: int | None, force_full_anchor: bool=False, impact_index_path: Path | None=None, record_impact: bool=False, suite_timeout: float | None=None, no_module_cache: bool=False) -> None:
 		self.__main_repo = Path(main_repo).resolve()
 		self.__wt_path = Path(wt_path).resolve()
 		self.__target_branch = target_branch
@@ -37,24 +47,69 @@ class LandSuiteRunner:
 		self.__record_impact = bool(record_impact)
 		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 		self.__suite_timeout = suite_timeout
+		# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+		self.__no_module_cache = bool(no_module_cache) or ('1' == os.environ.get('HARNESS_NO_MODULE_CACHE'))
+		self.__pending_cache_write: tuple[Path, tuple[str, ...], dict[str, str]] | None = None
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`LandSuiteRunner.__evaluate_ratchet_breach()`
+	def __added_tests_and_issues(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
+		gate = RepoGate(self.__wt_path)
+		p_diff = gate.run_read(['diff', '--name-only', '--diff-filter=A', f'{self.__target_branch}..HEAD', '--', 'tests/'], check=False)
+		added = tuple((ln.strip().replace('\\', '/') for ln in (p_diff.stdout.decode('utf-8', errors='replace').splitlines() if 0 == p_diff.returncode else ()) if ln.strip().endswith('.py') and Path(ln.strip()).name.startswith('test_')))
+		p_log = gate.run_read(['log', '--format=%B', f'{self.__target_branch}..HEAD'], check=False)
+		issues = tuple(sorted(dfh_extract_issue_urls(p_log.stdout.decode('utf-8', errors='replace') if 0 == p_log.returncode else '')))
+		return (added, issues)
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`LandSuiteRunner.run_suite()`
+	def __apply_duration_ratchet(self, tests_dir: Path, timings_path: Path | None, base_map: dict[str, float], ok: bool, res: dict | None) -> tuple[bool, dict | None]:
+		if not isinstance(res, dict):
+			r: tuple[bool, dict | None] = (ok, res)
+		else:
+			obs_map = dict(res.get('module_durations') or {})
+			out = {**res, **TestDurationRatchet.compute_telemetry(base_map, obs_map)}
+			if ok and obs_map:
+				ok, out = self.__evaluate_ratchet_breach(tests_dir, timings_path, base_map, obs_map, out)
+			r = (ok, out)
+		return r
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+	# @used-by :meth:`LandSuiteRunner.__can_queue_tier1_cache()`
+	# @used-by :meth:`LandSuiteRunner.__evaluate_ratchet_breach()`
 	# @used-by :meth:`LandSuiteRunner.__should_record_impact()`
 	# @used-by :meth:`LandSuiteRunner.__stage_impact_index()`
 	def __can_persist_index(self) -> bool:
 		idx_path = self.__effective_index_path()
 		return None is not self.__impact_index_path or idx_path.parent.is_dir() or idx_path.parent.parent.is_dir()
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`LandSuiteRunner.__run_cached_or_full_anchor()`
 	# @used-by :meth:`LandSuiteRunner.__run_tier1_anchor()`
-	def __default_anchor_run(self, tests_dir: Path, timings_path: Path | None, impact_env: dict[str, str] | None) -> tuple[bool, int, dict | None, dict]:
+	# @used-by :meth:`LandSuiteRunner.__run_uncached_anchor()`
+	def __can_queue_tier1_cache(self, ok: bool, runs: int, res: dict | None, cov: dict) -> bool:
+		return ok and 0 < runs and isinstance(res, dict) and bool(cov.get('valid', True)) and self.__can_persist_index()
+	# @used-by :meth:`LandSuiteRunner.__run_tier1_anchor()`
+	def __default_anchor_run(self, tests_dir: Path, timings_path: Path | None, impact_env: dict[str, str] | None, modules: list[str] | None=None) -> tuple[bool, int, dict | None, dict]:
 		from agent_tools.parallel_runner import run_parallel_tests
 		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
-		res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, env_extra=impact_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
+		# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+		with tempfile.TemporaryDirectory() as td:
+			order_tp: Path | None = None
+			if None is not timings_path and timings_path.is_file():
+				order_tp = Path(td) / 'order-timings.json'
+				order_tp.write_bytes(timings_path.read_bytes())
+			res = run_parallel_tests(tests_dir, workers=self.__workers, modules=modules, failfast=True, timings_file=order_tp, env_extra=impact_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
 		return (bool(res.get('ok')), 1, res, {'valid': True, 'checked_functions': 0, 'uncovered': []})
 	# @used-by :meth:`LandSuiteRunner.__can_persist_index()`
+	# @used-by :meth:`LandSuiteRunner.__effective_module_cache_path()`
+	# @used-by :meth:`LandSuiteRunner.__run_cached_or_full_anchor()`
 	# @used-by :meth:`LandSuiteRunner.__should_record_impact()`
 	# @used-by :meth:`LandSuiteRunner.__stage_impact_index()`
 	# @used-by :meth:`LandSuiteRunner.select_plan()`
 	def __effective_index_path(self) -> Path:
 		return Path(self.__impact_index_path) if None is not self.__impact_index_path else TestImpactIndex.default_path(self.__main_repo)
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`LandSuiteRunner.__run_cached_or_full_anchor()`
+	# @used-by :meth:`LandSuiteRunner.__run_tier1_anchor()`
+	def __effective_module_cache_path(self) -> Path:
+		return self.__effective_index_path().parent / 'module-verify-cache.json'
 	# @used-by :meth:`LandSuiteRunner.__run_anchor_live_cov()`
 	# @used-by :meth:`LandSuiteRunner.__run_subset_with_cov_and_live()`
 	def __eval_subset_cov(self, added: dict, cov_dir: Path | None, ok: bool, res: dict | None, modules: list[str]) -> dict:
@@ -63,6 +118,28 @@ class LandSuiteRunner:
 		else:
 			r = DiffCoverage.evaluate_collected(self.__wt_path, added, cov_dir, exit_code=0 if ok else 1, timed_out=bool((res or {}).get('timed_out')), targeted_modules=modules)
 		return r
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`LandSuiteRunner.__apply_duration_ratchet()`
+	def __evaluate_ratchet_breach(self, tests_dir: Path, timings_path: Path | None, base_map: dict[str, float], obs_map: dict[str, float], out: dict) -> tuple[bool, dict]:
+		ok = True
+		if None is not timings_path or (self.__wt_path / '.git').exists():
+			added_rels, issue_urls = self.__added_tests_and_issues()
+			if None is not timings_path or added_rels:
+				proj = project_paths(self.__main_repo).root if self.__can_persist_index() else self.__main_repo
+				ok, viol, tel2, _ = TestDurationRatchet.evaluate(self.__wt_path, tests_dir, obs_map, baseline=base_map, added_test_rels=added_rels, project_root=proj, issue_urls=issue_urls, ratify_timings_path=timings_path)
+				out = {**out, **tel2}
+				if not ok:
+					out.update({'error': '; '.join(viol), 'exit_code': 1, 'failure_output': '\n'.join(viol), 'failure_stage': 'duration_ratchet', 'ok': False, 'ratchet_violations': viol, 'valid': False})
+		return (ok, out)
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`LandSuiteRunner.__run_cached_or_full_anchor()`
+	# @used-by :meth:`LandSuiteRunner.__run_tier1_anchor()`
+	# @used-by :meth:`LandSuiteRunner.__run_uncached_anchor()`
+	@staticmethod
+	def __invoke_anchor(exec_fn: Callable, impact_env: dict[str, str] | None, modules: list[str] | None) -> tuple[bool, int, dict | None, dict]:
+		params = list(inspect.signature(exec_fn).parameters.values())
+		takes_mods = 2 <= len(params) or any((inspect.Parameter.VAR_POSITIONAL == p.kind for p in params))
+		return exec_fn(impact_env, modules) if takes_mods else exec_fn(impact_env)
 	# @used-by :meth:`LandSuiteRunner.__run_anchor_with_live()`
 	# @used-by :meth:`LandSuiteRunner.__run_subset_with_cov_and_live()`
 	@staticmethod
@@ -70,6 +147,8 @@ class LandSuiteRunner:
 		if None is not t1_res and None is not live_res:
 			r = dict(t1_res)
 			r['total_tests'] = int(t1_res.get('total_tests') or 0) + int(live_res.get('total_tests') or 0)
+			# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+			r['module_durations'] = {**(t1_res.get('module_durations') or {}), **(live_res.get('module_durations') or {})}
 			r['live_tier_result'] = live_res
 			r['live_tier_cached'] = bool(live_res.get('phase1_cached'))
 		else:
@@ -97,9 +176,10 @@ class LandSuiteRunner:
 		merged_cov = {**cov, 'uncovered': still_unc, 'valid': ok_l and (not still_unc)}
 		return (ok_l, runs_l, res_l, merged_cov)
 	# @used-by :meth:`LandSuiteRunner.run_suite()`
-	def __run_anchor_with_live(self, tests_dir: Path, selection: AstDiffImpactSelector.Plan, added: dict, timings_path: Path | None, anchor_fn: Callable[[dict[str, str] | None], tuple[bool, int, dict | None, dict]] | None, plan: dict | None) -> tuple[bool, int, dict | None, dict]:
+	def __run_anchor_with_live(self, tests_dir: Path, selection: AstDiffImpactSelector.Plan, added: dict, timings_path: Path | None, anchor_fn: Callable | None, plan: dict | None) -> tuple[bool, int, dict | None, dict]:
 		# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
-		ok, runs, res, cov = self.__run_tier1_anchor(tests_dir, timings_path, anchor_fn, selection)
+		# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+		ok, runs, res, cov = self.__run_tier1_anchor(tests_dir, timings_path, anchor_fn, selection, added=added)
 		if ok and selection.run_live_tier:
 			if added and (not cov.get('valid')):
 				ok_l, runs_l, res_l, cov = self.__run_anchor_live_cov(tests_dir, selection, added, plan, cov)
@@ -121,21 +201,46 @@ class LandSuiteRunner:
 				if need_cov:
 					cov = self.__eval_subset_cov(added, cov_dir, ok, res, [*selection.tier1_modules, *selection.live_modules])
 		return (ok, runs, res, cov)
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`LandSuiteRunner.__run_tier1_anchor()`
+	def __run_cached_or_full_anchor(self, tests_dir: Path, all_t1: list[Path], exec_fn: Callable, added: dict, fallback_reason: str | None) -> tuple[bool, int, dict | None, dict]:
+		cache_p, idx_p = (self.__effective_module_cache_path(), self.__effective_index_path())
+		if self.__no_module_cache or (not all_t1) or (fallback_reason in LandSuiteRunner.__UNCACHEABLE_FALLBACKS):
+			r = self.__run_uncached_anchor(tests_dir, all_t1, exec_fn, idx_p, cache_p)
+		else:
+			uncached, keys, hits = ModuleSubgraphCache.partition_modules(self.__wt_path, tests_dir, all_t1, index_path=idx_p, cache_path=cache_p)
+			if 0 < hits and 0 == len(uncached) and (not added):
+				t_cnt = ModuleSubgraphCache.count_test_defs(all_t1, cache_path=cache_p)
+				r = (True, 1, {'duration_seconds': 0.0, 'exit_code': 0, 'module_cache_hits': hits, 'module_durations': {}, 'ok': True, 'passed_modules': hits, 'total_modules': hits, 'total_tests': t_cnt, 'valid': True}, {'checked_functions': 0, 'uncovered': [], 'valid': True})
+			else:
+				mods = [p.name for p in uncached] if 0 < hits and uncached else None
+				ok, runs, res, cov = LandSuiteRunner.__invoke_anchor(exec_fn, None, mods)
+				ran_all = isinstance(res, dict) and None is not mods and int(res.get('total_modules') or 0) >= len(all_t1)
+				res = {**res, 'module_cache_hits': 0 if ran_all else hits} if isinstance(res, dict) else res
+				if self.__can_queue_tier1_cache(ok, runs, res, cov):
+					self.__pending_cache_write = (cache_p, tuple((p.stem for p in (uncached if None is not mods and (not ran_all) else all_t1))), keys)
+				r = (ok, runs, res, cov)
+		return r
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
 	# @used-by :meth:`LandSuiteRunner.__run_anchor_with_live()`
-	def __run_tier1_anchor(self, tests_dir: Path, timings_path: Path | None, anchor_fn: Callable[[dict[str, str] | None], tuple[bool, int, dict | None, dict]] | None, selection: AstDiffImpactSelector.Plan) -> tuple[bool, int, dict | None, dict]:
-		exec_fn = anchor_fn if None is not anchor_fn else (lambda env: self.__default_anchor_run(tests_dir, timings_path, env))
+	def __run_tier1_anchor(self, tests_dir: Path, timings_path: Path | None, anchor_fn: Callable | None, selection: AstDiffImpactSelector.Plan, *, added: dict | None=None) -> tuple[bool, int, dict | None, dict]:
+		exec_fn = anchor_fn if None is not anchor_fn else (lambda env, mods=None: self.__default_anchor_run(tests_dir, timings_path, env, modules=mods))
+		all_t1 = sorted((p for p in tests_dir.glob('test_*.py') if p.is_file())) if tests_dir.is_dir() else []
 		if not self.__should_record_impact(selection):
-			r = exec_fn(None)
+			r = self.__run_cached_or_full_anchor(tests_dir, all_t1, exec_fn, added or {}, getattr(selection, 'fallback_reason', None))
 		else:
 			base_pp = PytestWorkstealRunner.strip_host_env(os.environ).get('PYTHONPATH', '')
 			with tempfile.TemporaryDirectory() as td:
 				overlay, shards_dir = TestImpactRecorder.prepare_env_overlay(self.__wt_path, Path(td), base_pythonpath=base_pp)
-				ok, runs, res, cov = exec_fn(overlay)
+				ok, runs, res, cov = LandSuiteRunner.__invoke_anchor(exec_fn, overlay, None)
 				if ok and isinstance(res, dict):
 					staged = self.__stage_impact_index(shards_dir)
-					if None is not staged:
-						res = {**res, 'staged_impact_index': str(staged)}
+					res = {**res, 'module_cache_hits': 0, **({'staged_impact_index': str(staged)} if None is not staged else {})}
+					if None is not staged and all_t1 and self.__can_queue_tier1_cache(ok, runs, res, cov):
+						cache_p = self.__effective_module_cache_path()
+						_, keys, _ = ModuleSubgraphCache.partition_modules(self.__wt_path, tests_dir, all_t1, index_data=TestImpactIndex.load(staged), cache_path=cache_p)
+						self.__pending_cache_write = (cache_p, tuple((p.stem for p in all_t1)), keys)
 			r = (ok, runs, res, cov)
 		return r
 	# @used-by :meth:`LandSuiteRunner.__run_subset_with_cov_and_live()`
@@ -167,6 +272,15 @@ class LandSuiteRunner:
 				err, runs, res = _exec()
 			r = (None is err, runs, res)
 		return r
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`LandSuiteRunner.__run_cached_or_full_anchor()`
+	def __run_uncached_anchor(self, tests_dir: Path, all_t1: list[Path], exec_fn: Callable, idx_p: Path, cache_p: Path) -> tuple[bool, int, dict | None, dict]:
+		ok, runs, res, cov = LandSuiteRunner.__invoke_anchor(exec_fn, None, None)
+		res = {**res, 'module_cache_hits': 0} if isinstance(res, dict) else res
+		if all_t1 and self.__can_queue_tier1_cache(ok, runs, res, cov):
+			_, keys, _ = ModuleSubgraphCache.partition_modules(self.__wt_path, tests_dir, all_t1, index_path=idx_p, cache_path=cache_p)
+			self.__pending_cache_write = (cache_p, tuple((p.stem for p in all_t1)), keys)
+		return (ok, runs, res, cov)
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`LandSuiteRunner.__run_tier1_anchor()`
 	def __should_record_impact(self, selection: AstDiffImpactSelector.Plan) -> bool:
@@ -240,20 +354,30 @@ class LandSuiteRunner:
 			elif 'impact_subset' == tr.get('selection_mode'):
 				r = 0 < TestImpactIndex.increment_selective_commits(idx_path)
 		return r
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_cache_guards()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_python_suite_with_cov()`
 	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_04_batch_lander_and_land_suite_runner_forward_record_impact_and_suite_timeout()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_04_cold_start_default_path_staging_and_automatic_drift_anchor_refresh()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_05_module_subgraph_cache_skips_unchanged_in_full_anchor_and_invalidates_precisely()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_07_config_aspects_to_dict_and_overlay_composition_with_subset_diff_cov()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_08_f1_to_f4_live_cache_rebase_hit_staged_promotion_anchor_live_cov_and_fixture_fail_closed()`
-	def run_suite(self, tests_dir: Path, *, selection: AstDiffImpactSelector.Plan, added: dict, timings_path: Path | None, anchor_fn: Callable[[dict[str, str] | None], tuple[bool, int, dict | None, dict]] | None=None, plan: dict | None=None) -> tuple[bool, int, dict | None, dict]:
+	def run_suite(self, tests_dir: Path, *, selection: AstDiffImpactSelector.Plan, added: dict, timings_path: Path | None, anchor_fn: Callable | None=None, plan: dict | None=None) -> tuple[bool, int, dict | None, dict]:
+		# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+		self.__pending_cache_write = None
+		base_map = ParallelRunner.load_timings(timings_path)
 		if 'impact_subset' != selection.mode:
 			ok, runs, res, cov = self.__run_anchor_with_live(tests_dir, selection, added, timings_path, anchor_fn, plan)
 		else:
 			ok, runs, res, cov = self.__run_subset_with_cov_and_live(tests_dir, selection, added, plan)
+		ok, res = self.__apply_duration_ratchet(tests_dir, timings_path, base_map, ok, res)
+		if ok and bool(cov.get('valid', True)) and None is not self.__pending_cache_write:
+			ModuleSubgraphCache.record_passed(*self.__pending_cache_write)
 		return (ok, runs, self.__stamp(res, selection), cov)
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_cache_guards()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_04_cold_start_default_path_staging_and_automatic_drift_anchor_refresh()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_05_module_subgraph_cache_skips_unchanged_in_full_anchor_and_invalidates_precisely()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_07_config_aspects_to_dict_and_overlay_composition_with_subset_diff_cov()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_08_f1_to_f4_live_cache_rebase_hit_staged_promotion_anchor_live_cov_and_fixture_fail_closed()`

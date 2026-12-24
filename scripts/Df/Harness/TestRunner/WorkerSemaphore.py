@@ -303,7 +303,7 @@ class WorkerSemaphore:
 	# @used-by :func:`agent_tools.worker_semaphore.worker_slot_budget()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.run_trace()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.run()`
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
+	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_suite_targets()`
 	# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_02_worker_semaphore_fair_share_heartbeat_and_barrier()`
 	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_05_preflight_uses_parallel_runner_semaphore_and_unittest_fallback()`
 	@staticmethod

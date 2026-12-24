@@ -91,6 +91,7 @@ class Later(datetime):
 	# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__activate_release()`
 	# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__stage_and_check()`
 	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.record_exemption()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.record_passed()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.increment_selective_commits()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.merge_shards()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.run()`

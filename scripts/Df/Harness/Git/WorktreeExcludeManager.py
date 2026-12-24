@@ -14,6 +14,7 @@ class WorktreeExcludeManager:
 	# @used-by :func:`agent_tools.git_ignore.ensure_worktree_dir_ignored()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`
 	# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.store()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__ensure_parent_excluded()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__ensure_parent_excluded()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	# @used-by :meth:`test_land_attempt_exclude_guard.LandAttemptExcludeGuardTests.test_02_worktree_exclude_manager_rejects_protected_container_roots()`
@@ -78,6 +79,7 @@ class WorktreeExcludeManager:
 	# @used-by :func:`agent_tools.git_ignore.ensure_worktree_dir_ignored()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`
 	# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.store()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__ensure_parent_excluded()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__ensure_parent_excluded()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	# @used-by :meth:`test_land_attempt_exclude_guard.LandAttemptExcludeGuardTests.test_02_worktree_exclude_manager_rejects_protected_container_roots()`

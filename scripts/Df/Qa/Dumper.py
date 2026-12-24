@@ -67,6 +67,7 @@ class Dumper:
 	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Dumper.php#L10-L12
 	# @used-by :func:`Df.Qa.lib.dump.df_dump()`
 	# @used-by :meth:`Df.Harness.Tdd.AstSymbolHasher.AstSymbolHasher.__collect_defs()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__collect_defs()`
 	# @used-by :meth:`Dumper.__dumpArrayElements()`
 	# @used-by :meth:`test_df_qa.TestDfQa.test_dump_and_dumper()`
 	def dump(self, v: Any) -> str:

@@ -10,8 +10,8 @@ Collect HTTP(S)/DOM via `harness.py collect|collect-http|collect-browser` (`--br
 After three fruitless searches, report the gap or justify a method change; a local Harness defect is never an external blocker (repair via worktree + `install-global`).  
 ## EXEC-2
 Satisfy `Issue-First` ([EXEC-5](#exec-5)) before tests/code in GitHub repos; Red-First TDD: write a behavioral test and observe `Red` before `Green`.  
-Test Ratchet: never delete, skip, or weaken tests without audited `RATCHET-OK` (`>= 30` chars via `harness.py ratchet-ok` or linked issue).  
-Run fail-fast tests (`-x`/`-f`, `WaitMsBeforeAsync: 10000`) during Red/Green in worktrees; delegate the full test suite to `worktree-land` (`run-tests` on `main`; `tdd-check`).  
+Consolidate tests into the canonical `tests/test_<component>.py` (`< 300` SLOC) via parameterized/`subTest` cases instead of one new test file per issue; obey `TestDurationRatchet` (`<= 1.50s` new `Tier-1`, `<= 8.00s` new `tests/integration/` `Tier-2`, `<= baseline + max(0.50s, 20%)` existing) and never delete, skip, or weaken tests without audited `RATCHET-OK` (`>= 30` chars via `harness.py ratchet-ok` or linked issue).  
+Run fail-fast tests (`-x`/`-f`, `WaitMsBeforeAsync: 10000`) during Red/Green in worktrees; delegate the full test suite to `worktree-land` (`run-tests` on `main`, `--no-module-cache` for cold uncached runs; `tdd-check`).  
 All 6 gates use `diff_executability` (`--no-tests-reason` on executable diffs per [worktrees-and-testing.md](../scripts/docs/worktrees-and-testing.md)); verify CLI/workflow fixes and mutating commands via `shadow-replay`/live run.  
 ## EXEC-3
 Never touch or close user browser tabs, kill the shared browser, or delete its locks; open agent tabs in the verified profile.  

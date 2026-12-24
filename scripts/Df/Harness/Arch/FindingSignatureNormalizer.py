@@ -115,6 +115,7 @@ class FindingSignatureNormalizer:
 	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.__is_in_scope_finding()`
 	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.compact_finding()`
 	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.has_new_in_changed()`
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__invoke_anchor()`
 	# @used-by :meth:`Df.Qa.Trace.Frame.Frame.__resolveSig()`
 	# @used-by :meth:`FindingSignatureNormalizer.annotate_finding()`
 	# @used-by :meth:`FindingSignatureNormalizer.normalize_findings()`

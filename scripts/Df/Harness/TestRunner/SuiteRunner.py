@@ -3,14 +3,19 @@ from __future__ import annotations
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+from Df.Harness.Tdd.ModuleSubgraphCache import ModuleSubgraphCache
 # 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 from Df.Harness.Tdd.NarrowPytestFlagSpecification import NarrowPytestFlagSpecification
+from Df.Harness.Tdd.TestDurationRatchet import TestDurationRatchet
+from Df.Harness.Tdd.TestImpactIndex import TestImpactIndex
 # 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 from Df.Harness.TestRunner.ParallelRunner import ParallelRunner
 from Df.Harness.TestRunner.ProcessTree import ProcessTree
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
 from Df.Harness.lib.cli import dfh_default_workers
+from agent_tools.path_registry import project_paths
 import os
 import re
 import subprocess
@@ -28,15 +33,17 @@ class SuiteRunner:
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :func:`agent_tools.suite_runner.run_test_suite()`
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_cache_guards()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_failfast_timeout_and_format_text()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
 	# @used-by :meth:`test_run_tests_suite_timeout_forwarding.RunTestsSuiteTimeoutForwardingTests.test_01_run_tests_cli_and_suite_runner_forward_suite_timeout()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_05_module_subgraph_cache_skips_unchanged_in_full_anchor_and_invalidates_precisely()`
 	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_05_parallel_and_suite_runners_guard_save_timings_map_for_partial_node_targets()`
 	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_02_pytest_runner_parses_durations_failed_module_and_persists_timings_file()`
-	def __init__(self, tests_dir: Path | str | None=None, *, workers: int | None=None, module_timeout: float=300.0, failfast: bool=True, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, runner: str='auto', slot_budget_fn=None, timings_file: Path | None=None, low_priority: bool=True, suite_timeout: float | None=None) -> None:
+	def __init__(self, tests_dir: Path | str | None=None, *, workers: int | None=None, module_timeout: float=300.0, failfast: bool=True, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, runner: str='auto', slot_budget_fn=None, timings_file: Path | None=None, low_priority: bool=True, suite_timeout: float | None=None, no_module_cache: bool=False) -> None:
 		self.__tests_dir = tests_dir
 		self.__workers = workers
 		self.__module_timeout = module_timeout
@@ -49,38 +56,48 @@ class SuiteRunner:
 		self.__low_priority = bool(low_priority)
 		# 2026-12-24 "Forward --suite-timeout through run-tests CLI and SuiteRunner": https://github.com/dmitry-ai/harness/issues/907
 		self.__suite_timeout = suite_timeout
+		# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+		self.__no_module_cache = bool(no_module_cache) or ('1' == os.environ.get('HARNESS_NO_MODULE_CACHE'))
 	# @used-by :func:`agent_tools.suite_runner.run_test_suite()`
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_cache_guards()`
 	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_failfast_timeout_and_format_text()`
 	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
 	# @used-by :meth:`test_run_tests_suite_timeout_forwarding.RunTestsSuiteTimeoutForwardingTests.test_01_run_tests_cli_and_suite_runner_forward_suite_timeout()`
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
+	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_05_module_subgraph_cache_skips_unchanged_in_full_anchor_and_invalidates_precisely()`
 	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_05_parallel_and_suite_runners_guard_save_timings_map_for_partial_node_targets()`
 	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_02_pytest_runner_parses_durations_failed_module_and_persists_timings_file()`
 	def run(self) -> dict:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-		base, ordered = SuiteRunner.discover_modules(self.__tests_dir, pattern=self.__pattern, modules=self.__modules, timings=ParallelRunner.load_timings(self.__timings_file))
+		# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+		base_probe = SuiteRunner.__resolve_tests_dir(self.__tests_dir)
+		eff_timings, idx_p, cache_p = self.__resolve_storage_paths(base_probe)
+		base_map = ParallelRunner.load_timings(eff_timings)
+		base, ordered = SuiteRunner.discover_modules(base_probe, pattern=self.__pattern, modules=self.__modules, timings=base_map)
 		if not ordered:
 			raise ValueError(f'No test modules matched pattern {self.__pattern!r} in {base}')
-		req_workers = min(max(1, int(self.__workers)) if None is not self.__workers else SuiteRunner.default_workers(), len(ordered))
 		started = time.monotonic()
-		budget_fn = self.__slot_budget_fn if None is not self.__slot_budget_fn else WorkerSemaphore.slot_budget
-		with budget_fn(req_workers) as lease:
-			eff_workers = min(max(1, int(lease['granted'])), len(ordered))
-			if 'pytest' == PytestWorkstealRunner.resolve_runner_mode(self.__runner):
-				# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
-				# 2026-12-24 "Forward --suite-timeout through run-tests CLI and SuiteRunner": https://github.com/dmitry-ai/harness/issues/907
-				r = PytestWorkstealRunner.run_for_suite(base, ordered, workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout, low_priority=self.__low_priority, suite_timeout=self.__suite_timeout)
-			else:
-				results = SuiteRunner.__run_unittest_suite(base, ordered, eff_workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout)
-				r = SuiteRunner.__summarize_suite(base, ordered, results, eff_workers=eff_workers, failfast=self.__failfast, module_timeout=self.__module_timeout, elapsed=round(time.monotonic() - started, 3))
-			# 2026-12-23 "Implement PEP 669 dynamic test impact recording and atomic index persistence": https://github.com/dmitry-ai/harness/issues/864
-			if r['ok'] and (not ParallelRunner.has_partial_node_targets(self.__modules)):
-				ParallelRunner.save_timings_map(self.__timings_file, r.get('module_durations') or {})
+		run_targets, comp_keys, cache_hits = self.__partition_for_suite(base, ordered, idx_p, cache_p)
+		if 0 < cache_hits and 0 == len(run_targets):
+			r = SuiteRunner.__all_cached_report(base, ordered, cache_hits, cache_p, base_map, round(time.monotonic() - started, 3), self.__failfast, self.__module_timeout)
+		else:
+			r = self.__execute_suite_targets(base, ordered, run_targets, eff_timings, base_map, idx_p, cache_p, comp_keys, cache_hits, started)
 		# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 		SuiteRunner.__emit_receipt(base, r, modules=self.__modules, pattern=self.__pattern)
 		return r
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`SuiteRunner.run()`
+	@staticmethod
+	def __all_cached_report(base: Path, ordered: list[Path], hits: int, cache_p: Path | None, base_map: dict[str, float], elapsed: float, failfast: bool, module_timeout: float) -> dict:
+		tel = TestDurationRatchet.compute_telemetry(base_map, {})
+		t_cnt = ModuleSubgraphCache.count_test_defs(ordered, cache_path=cache_p)
+		return {'cancelled_modules': 0, 'elapsed': elapsed, 'exit_code': 0, 'failed_modules': 0, 'failfast': bool(failfast), 'module_cache_hits': hits, 'module_durations': {}, 'module_timeout': float(module_timeout), 'ok': True, 'passed_modules': len(ordered), 'results': [], 'runner': 'cached', 'scheduled_order': [m.relative_to(base).as_posix() for m in ordered], 'skipped_tests': 0, 'tests_dir': base.as_posix(), 'timed_out_modules': 0, 'total_modules': len(ordered), 'total_tests': t_cnt, 'workers': 1, **tel}
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`SuiteRunner.__execute_suite_targets()`
+	def __can_save_timings(self, base: Path) -> bool:
+		return (not ParallelRunner.has_partial_node_targets(self.__modules)) and (None is not self.__timings_file or (not (base.parent / '.git').is_file()))
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :meth:`SuiteRunner.run()`
@@ -113,6 +130,25 @@ class SuiteRunner:
 		tests, skipped = SuiteRunner.__parse_unittest_counts(output)
 		status = 'timeout' if timed_out else 'cancelled' if cancelled else 'passed' if 0 == rc else 'failed'
 		return {'module': rel, 'status': status, 'returncode': rc, 'elapsed': round(time.monotonic() - started, 3), 'tests': tests, 'skipped': skipped, 'output': output}
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`SuiteRunner.run()`
+	def __execute_suite_targets(self, base: Path, ordered: list[Path], run_targets: list[Path], eff_timings: Path | None, base_map: dict[str, float], idx_p: Path | None, cache_p: Path | None, comp_keys: dict[str, str], cache_hits: int, started: float) -> dict:
+		req_w = min(max(1, int(self.__workers)) if None is not self.__workers else SuiteRunner.default_workers(), len(run_targets))
+		budget_fn = self.__slot_budget_fn if None is not self.__slot_budget_fn else WorkerSemaphore.slot_budget
+		with budget_fn(req_w) as lease:
+			eff_w = min(max(1, int(lease['granted'])), len(run_targets))
+			if 'pytest' == PytestWorkstealRunner.resolve_runner_mode(self.__runner):
+				r = PytestWorkstealRunner.run_for_suite(base, run_targets, workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, low_priority=self.__low_priority, suite_timeout=self.__suite_timeout)
+			else:
+				results = SuiteRunner.__run_unittest_suite(base, run_targets, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout)
+				r = SuiteRunner.__summarize_suite(base, run_targets, results, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, elapsed=round(time.monotonic() - started, 3))
+			if r['ok'] and self.__can_save_timings(base):
+				ParallelRunner.save_timings_map(eff_timings, r.get('module_durations') or {})
+		r.update({'module_cache_hits': cache_hits, 'total_modules': len(ordered), **TestDurationRatchet.compute_telemetry(base_map, r.get('module_durations') or {})})
+		if r['ok']:
+			r['passed_modules'] = len(ordered)
+			self.__persist_suite_cache(base, ordered, run_targets, idx_p, cache_p, comp_keys)
+		return r
 	# @used-by :meth:`SuiteRunner.format_text()`
 	@staticmethod
 	def __format_item_lines(item: dict, module_timeout: float) -> list[str]:
@@ -137,6 +173,11 @@ class SuiteRunner:
 				parts.append(f"timeouts={report['timed_out_modules']}")
 			r = f"FAILED ({', '.join(parts) or 'error'})"
 		return r
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`SuiteRunner.__partition_for_suite()`
+	# @used-by :meth:`SuiteRunner.__persist_suite_cache()`
+	def __is_full_root_suite(self, base: Path) -> bool:
+		return (not self.__modules) and ('test_*.py' == self.__pattern) and ('tests' == base.name) and (base.parent / 'scripts').is_dir()
 	# @used-by :meth:`SuiteRunner.discover_modules()`
 	@staticmethod
 	def __module_matches_filters(mod: Path, base_dir: Path, filters: list[str]) -> bool:
@@ -148,6 +189,22 @@ class SuiteRunner:
 		ran = sum((int(m.group(1)) for m in SuiteRunner.__RAN_RE.finditer(text or '')))
 		skipped = sum((int(m.group(1)) for m in SuiteRunner.__SKIPPED_RE.finditer(text or '')))
 		return (ran, skipped)
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`SuiteRunner.run()`
+	def __partition_for_suite(self, base: Path, ordered: list[Path], idx_p: Path | None, cache_p: Path | None) -> tuple[list[Path], dict[str, str], int]:
+		if (not self.__is_full_root_suite(base)) or self.__no_module_cache or None is cache_p:
+			r: tuple[list[Path], dict[str, str], int] = (ordered, {}, 0)
+		else:
+			r = ModuleSubgraphCache.partition_modules(base.parent, base, ordered, index_path=idx_p, cache_path=cache_p)
+		return r
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`SuiteRunner.__execute_suite_targets()`
+	def __persist_suite_cache(self, base: Path, ordered: list[Path], run_targets: list[Path], idx_p: Path | None, cache_p: Path | None, comp_keys: dict[str, str]) -> None:
+		can_write = self.__is_full_root_suite(base) and (not (base.parent / '.git').is_file()) and None is not cache_p
+		if can_write and ModuleSubgraphCache.can_persist(cache_p):
+			keys = comp_keys if comp_keys else ModuleSubgraphCache.partition_modules(base.parent, base, ordered, index_path=idx_p, cache_path=cache_p)[1]
+			if keys:
+				ModuleSubgraphCache.record_passed(cache_p, (p.stem for p in (ordered if self.__no_module_cache else run_targets)), keys)
 	# @used-by :meth:`SuiteRunner.__execute_module_proc()`
 	@staticmethod
 	def __poll_module_proc(proc: subprocess.Popen, started: float, module_timeout: float, stop_event: threading.Event) -> tuple[bool, bool, int]:
@@ -163,7 +220,24 @@ class SuiteRunner:
 				break
 			time.sleep(0.05)
 		return (timed_out, cancelled, proc.wait(timeout=5))
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`SuiteRunner.run()`
+	def __resolve_storage_paths(self, base: Path) -> tuple[Path | None, Path | None, Path | None]:
+		eff_t = self.__timings_file
+		idx_p: Path | None = None
+		cache_p: Path | None = None
+		if 'tests' == base.name and (base.parent / 'scripts').is_dir():
+			try:
+				data_dir = project_paths(base.parent).data_dir
+			except (OSError, ValueError):
+				data_dir = None
+			if None is not data_dir and data_dir.is_dir():
+				eff_t = eff_t if None is not eff_t else (data_dir / 'test-timings.json')
+				idx_p = TestImpactIndex.default_path(base.parent)
+				cache_p = ModuleSubgraphCache.default_path(base.parent)
+		return (eff_t, idx_p, cache_p)
 	# @used-by :meth:`SuiteRunner.discover_modules()`
+	# @used-by :meth:`SuiteRunner.run()`
 	@staticmethod
 	def __resolve_tests_dir(raw_dir: Path | str | None) -> Path:
 		base = Path(raw_dir).resolve() if None is not raw_dir else (Path(__file__).resolve().parents[4] / 'tests').resolve()
@@ -182,7 +256,7 @@ class SuiteRunner:
 		else:
 			r = SuiteRunner.__execute_module_proc(mod_path, top_dir, rel, failfast=failfast, module_timeout=module_timeout, stop_event=stop_event, active_lock=active_lock, active_procs=active_procs)
 		return r
-	# @used-by :meth:`SuiteRunner.run()`
+	# @used-by :meth:`SuiteRunner.__execute_suite_targets()`
 	@staticmethod
 	def __run_unittest_suite(base: Path, ordered: list[Path], *, eff_workers: int, failfast: bool, module_timeout: float) -> list[dict]:
 		stop_event, active_lock, active_procs, results, aborted = (threading.Event(), threading.Lock(), set(), [], False)
@@ -203,7 +277,7 @@ class SuiteRunner:
 				SuiteRunner.__terminate_active(active_lock, active_procs)
 			executor.shutdown(wait=True, cancel_futures=aborted)
 		return results
-	# @used-by :meth:`SuiteRunner.run()`
+	# @used-by :meth:`SuiteRunner.__execute_suite_targets()`
 	@staticmethod
 	def __summarize_suite(base: Path, ordered: list[Path], results: list[dict], *, eff_workers: int, failfast: bool, module_timeout: float, elapsed: float) -> dict:
 		passed = sum((1 for x in results if 'passed' == x['status']))
@@ -223,7 +297,7 @@ class SuiteRunner:
 		for proc in procs:
 			ProcessTree(proc).kill()
 	# @used-by :func:`agent_tools.suite_runner._default_workers()`
-	# @used-by :meth:`SuiteRunner.run()`
+	# @used-by :meth:`SuiteRunner.__execute_suite_targets()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	@staticmethod
 	def default_workers() -> int:

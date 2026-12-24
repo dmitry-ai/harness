@@ -35,7 +35,7 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_06_transitive_two_hop_xref_and_non_xref_repo_fallback()`
 	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_07_mod_role_external_runner_tags_and_preflight_fanout_cap()`
 	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_08_multi_seed_self_mod_decorated_local_and_symbol_precise_prod_edges()`
-	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool, workers: int | None, no_tests_reason: str | None=None, git_exec_fn=None, polyglot_test_fn=None, force_full_anchor: bool=False, impact_index_path: Path | None=None, record_impact: bool=False, suite_timeout: float | None=None) -> None:
+	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool, workers: int | None, no_tests_reason: str | None=None, git_exec_fn=None, polyglot_test_fn=None, force_full_anchor: bool=False, impact_index_path: Path | None=None, record_impact: bool=False, suite_timeout: float | None=None, no_module_cache: bool=False) -> None:
 		self.__main_repo, self.__wt_path = (main_repo, wt_path)
 		self.__branch, self.__target_branch = (branch, target_branch)
 		self.__run_tests, self.__workers, self.__no_tests_reason = (run_tests, workers, no_tests_reason)
@@ -44,6 +44,8 @@ class WorktreeRebaseVerifier:
 		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 		self.__force_full_anchor, self.__record_impact = (bool(force_full_anchor), bool(record_impact))
 		self.__impact_index_path, self.__suite_timeout = (impact_index_path, suite_timeout)
+		# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+		self.__no_module_cache = bool(no_module_cache) or ('1' == os.environ.get('HARNESS_NO_MODULE_CACHE'))
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_uncached_land_checks()`
 	def __check_diff_coverage(self, test_runs: int, test_res: dict | None, plan: dict | None, *, cov: dict | None=None) -> dict | None:
 		from agent_tools.doc5_replay_audit import verify_worktree_answer_gate_corpus
@@ -192,8 +194,9 @@ class WorktreeRebaseVerifier:
 		return r
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_full_anchor()`
-	def __run_added_cov_suite(self, tests_dir: Path, added: dict, timings_path: Path | None, *, impact_env: dict[str, str] | None=None) -> tuple[bool, int, dict | None, dict]:
+	def __run_added_cov_suite(self, tests_dir: Path, added: dict, timings_path: Path | None, *, impact_env: dict[str, str] | None=None, modules: list[str] | None=None) -> tuple[bool, int, dict | None, dict]:
 		from agent_tools.parallel_runner import run_parallel_tests
 		all_tests = sorted(tests_dir.glob('test_*.py'))
 		targeted, closed = self.__select_preflight_tests(tests_dir, added, len(all_tests))
@@ -205,7 +208,7 @@ class WorktreeRebaseVerifier:
 				r = (False, 1, pre_res, cov)
 			elif cov.get('valid'):
 				# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
-				res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, env_extra=impact_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
+				res = run_parallel_tests(tests_dir, workers=self.__workers, modules=modules, failfast=True, timings_file=timings_path, env_extra=impact_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
 				r = (bool(res.get('ok')), 2, res, cov)
 			else:
 				r = (True, 1, pre_res, cov) if closed else self.__run_single_pass_cov(tests_dir, added, timings_path, impact_env=impact_env)
@@ -213,15 +216,16 @@ class WorktreeRebaseVerifier:
 			r = self.__run_single_pass_cov(tests_dir, added, timings_path, impact_env=impact_env)
 		return r
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_python_suite_with_cov()`
-	def __run_full_anchor(self, tests_dir: Path, added: dict, timings_path: Path | None, impact_env: dict[str, str] | None) -> tuple[bool, int, dict | None, dict]:
+	def __run_full_anchor(self, tests_dir: Path, added: dict, timings_path: Path | None, impact_env: dict[str, str] | None, *, modules: list[str] | None=None) -> tuple[bool, int, dict | None, dict]:
 		from agent_tools.parallel_runner import run_parallel_tests
 		if not added:
 			# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
-			res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, env_extra=impact_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
+			res = run_parallel_tests(tests_dir, workers=self.__workers, modules=modules, failfast=True, timings_file=timings_path, env_extra=impact_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
 			r: tuple[bool, int, dict | None, dict] = (bool(res.get('ok')), 1, res, {'valid': True, 'checked_functions': 0, 'uncovered': []})
 		else:
-			r = self.__run_added_cov_suite(tests_dir, added, timings_path, impact_env=impact_env)
+			r = self.__run_added_cov_suite(tests_dir, added, timings_path, impact_env=impact_env, modules=modules)
 		return r
 	# 2026-12-23 "Implement tree-addressed Phase1VerificationCache preserving TDD-FULL-GATE receipts (WT-5)": https://github.com/dmitry-ai/harness/issues/841
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
@@ -236,12 +240,14 @@ class WorktreeRebaseVerifier:
 		else:
 			eff_run, tests_dir = (bool(plan['should_run_tests']), self.__wt_path / 'tests')
 			# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
-			suite_runner = LandSuiteRunner(self.__main_repo, self.__wt_path, self.__target_branch, workers=self.__workers, force_full_anchor=self.__force_full_anchor, impact_index_path=self.__impact_index_path, record_impact=self.__record_impact, suite_timeout=self.__suite_timeout)
+			# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+			suite_runner = LandSuiteRunner(self.__main_repo, self.__wt_path, self.__target_branch, workers=self.__workers, force_full_anchor=self.__force_full_anchor, impact_index_path=self.__impact_index_path, record_impact=self.__record_impact, suite_timeout=self.__suite_timeout, no_module_cache=self.__no_module_cache)
 			added = DiffCoverage.find_added_production_functions(self.__wt_path, base_ref=self.__target_branch, include_working_tree=False) if eff_run and tests_dir.is_dir() else {}
 			xref_mods = [p.relative_to(tests_dir).as_posix() for p in self.__walk_xref_callers(tests_dir, added, max_tests=32)[0]] if added else []
 			sel = suite_runner.select_plan(xref_test_modules=xref_mods) if eff_run and tests_dir.is_dir() else None
 			s_tier = 'tier1_subset' if None is not sel and 'impact_subset' == sel.mode else 'tier1_full'
-			err, test_runs, test_res = Phase1VerificationCache(self.__main_repo).verify_or_run(self.__wt_path, self.__target_branch, plan, eff_run=eff_run, suite_tier=s_tier, selection_sha256=sel.impact_proof_sha256 if None is not sel else '', run_fn=lambda: self.__run_uncached_land_checks(eff_run, plan, suite_runner=suite_runner, selection=sel, added=added))
+			run_cb = lambda: self.__run_uncached_land_checks(eff_run, plan, suite_runner=suite_runner, selection=sel, added=added)
+			err, test_runs, test_res = run_cb() if self.__no_module_cache else Phase1VerificationCache(self.__main_repo).verify_or_run(self.__wt_path, self.__target_branch, plan, eff_run=eff_run, suite_tier=s_tier, selection_sha256=sel.impact_proof_sha256 if None is not sel else '', run_fn=run_cb)
 			r = (err, test_runs, test_res, plan)
 		return r
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
@@ -263,11 +269,19 @@ class WorktreeRebaseVerifier:
 	def __run_python_suite_with_cov(self, tests_dir: Path, *, suite_runner, selection, added: dict, plan: dict) -> tuple[bool, int, dict | None, dict]:
 		data_dir = project_paths(self.__main_repo).data_dir
 		timings_path = data_dir / 'test-timings.json' if data_dir.is_dir() else None
-		return suite_runner.run_suite(tests_dir, selection=selection, added=added, timings_path=timings_path, plan=plan, anchor_fn=lambda imp_env: self.__run_full_anchor(tests_dir, added, timings_path, imp_env))
+		# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+		with tempfile.TemporaryDirectory() as td:
+			order_tp: Path | None = None
+			if None is not timings_path and timings_path.is_file():
+				order_tp = Path(td) / 'order-timings.json'
+				order_tp.write_bytes(timings_path.read_bytes())
+			r = suite_runner.run_suite(tests_dir, selection=selection, added=added, timings_path=timings_path, plan=plan, anchor_fn=lambda imp_env, mods=None: self.__run_full_anchor(tests_dir, added, order_tp, imp_env, modules=mods))
+		return r
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
+	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
-	def __run_single_pass_cov(self, tests_dir: Path, added: dict, timings_path: Path | None, *, impact_env: dict[str, str] | None=None) -> tuple[bool, int, dict, dict]:
+	def __run_single_pass_cov(self, tests_dir: Path, added: dict, timings_path: Path | None, *, impact_env: dict[str, str] | None=None, modules: list[str] | None=None) -> tuple[bool, int, dict, dict]:
 		from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 		from agent_tools.parallel_runner import run_parallel_tests
 		base_pp = PytestWorkstealRunner.strip_host_env(os.environ).get('PYTHONPATH', '')
@@ -275,7 +289,7 @@ class WorktreeRebaseVerifier:
 			overlay, cov_dir = DiffCoverageHook(self.__wt_path, added, Path(td)).prepare_env_overlay(base_pythonpath=base_pp)
 			eff_env = LandSuiteRunner.compose_env_overlays(overlay, impact_env)
 			# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
-			res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, timings_file=timings_path, env_extra=eff_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
+			res = run_parallel_tests(tests_dir, workers=self.__workers, modules=modules, failfast=True, timings_file=timings_path, env_extra=eff_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
 			ok = bool(res.get('ok'))
 			cov = DiffCoverage.evaluate_collected(self.__wt_path, added, cov_dir, exit_code=0 if ok else 1, timed_out=bool(res.get('timed_out')))
 		return (ok, 1, res, cov)
@@ -308,7 +322,9 @@ class WorktreeRebaseVerifier:
 		ok_tests, test_runs, test_res, cov_res = self.__run_tests_suite(eff_run, suite_runner=suite_runner, selection=selection, added=added, plan=plan)
 		if not ok_tests:
 			stage = str((test_res or {}).get('failure_stage') or 'tests')
-			msg = 'Host state mutated during sandboxed tests' if 'host_mutation' == stage else ('Sandboxed land tests timed out' if (test_res or {}).get('timed_out') else 'Full test suite failed on rebased worktree')
+			# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+			ratchet_err = str((test_res or {}).get('error') or 'Test duration ratchet budget exceeded')
+			msg = ratchet_err if 'duration_ratchet' == stage else ('Host state mutated during sandboxed tests' if 'host_mutation' == stage else ('Sandboxed land tests timed out' if (test_res or {}).get('timed_out') else 'Full test suite failed on rebased worktree'))
 			err: dict | None = self.__fail_land(stage, msg, test_runs=test_runs, test_result=test_res, plan=plan)
 		else:
 			err = self.__check_diff_coverage(test_runs, test_res, plan, cov=cov_res) if eff_run else None
@@ -318,12 +334,15 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
 	def __select_preflight_tests(self, tests_dir: Path, added: dict, total_tests: int) -> tuple[list[Path], bool]:
 		t_root = tests_dir.resolve()
-		found = {p.resolve(): p for p in DiffCoverage.select_targeted_test_modules(self.__wt_path, list(added), base_ref=self.__target_branch, include_working_tree=False) if p.resolve().parent == t_root}
+		raw_sel = DiffCoverage.select_targeted_test_modules(self.__wt_path, list(added), base_ref=self.__target_branch, include_working_tree=False)
 		max_tests = max(1, min(32, total_tests // 4))
 		xref_tests, closed = self.__walk_xref_callers(tests_dir, added, max_tests=max_tests)
-		for cand in xref_tests:
+		found: dict[Path, Path] = {}
+		for cand in (*raw_sel, *xref_tests):
 			if cand.resolve().parent == t_root:
 				found.setdefault(cand.resolve(), cand)
+			else:
+				closed = False
 		return (sorted(found.values()), closed)
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`

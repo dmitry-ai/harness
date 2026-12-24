@@ -29,6 +29,10 @@ class AstSymbolHasher:
 	@staticmethod
 	def diff_symbol_maps(before: dict[str, str], after: dict[str, str]) -> set[str]:
 		return {k for k in (set(before) | set(after)) if before.get(k) != after.get(k)}
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__collect_non_py_hashes()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__global_runner_sha()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__resolve_aspect_digest()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__scan_workspace()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__collect_config_hashes()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_01_ast_symbol_hasher_ignores_comments_and_xref_tags_while_detecting_body_and_module_changes()`
 	@staticmethod
@@ -68,6 +72,7 @@ class AstSymbolHasher:
 	def is_tracked_config_rel(rel_posix: str) -> bool:
 		norm = str(rel_posix or '').replace('\\', '/').lstrip('./')
 		return norm in AstSymbolHasher.__CONFIG_FILES or norm.startswith(AstSymbolHasher.__CONFIG_PREFIXES)
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__scan_workspace()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__collect_config_hashes()`
 	@staticmethod
 	def iter_tracked_config_files(repo_root: Path) -> list[tuple[str, Path]]:
