@@ -326,6 +326,7 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 # @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_05_hot_hook_startup_and_transitive_budgets_clean()`
 # @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests.test_03_policy_circuit_breaker_blocks_unchanged_retries_and_opens_on_change()`
 # @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_05_hot_hook_budgets_preserved_with_wave1_checkpoints()`
+# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_05_hot_hook_startup_budget_preserved_for_refusal_banner_and_ask_gate()`
 # @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_04_hot_hook_budgets_preserved_with_stage5a1_specs()`
 # @used-by :meth:`test_response_auditor_gate_engine.ResponseAuditorGateEngineTests.test_03_response_auditor_delegation_surface_and_hot_hook_budgets_preserved()`
 # @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_use_aspect_policy()`

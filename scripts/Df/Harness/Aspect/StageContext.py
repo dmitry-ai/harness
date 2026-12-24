@@ -100,6 +100,7 @@ class StageContext:
 		return self.get_or_compute('py_ast', lambda: PythonAstProvider.parse(self.raw_text()))
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4MarkdownTableCheck.Doc4MarkdownTableCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.RefusalBannerCheck.RefusalBannerCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.build_from_context()`
 	# @used-by :meth:`StageContext.commonmark_tokens()`

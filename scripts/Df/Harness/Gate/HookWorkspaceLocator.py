@@ -97,6 +97,7 @@ class HookWorkspaceLocator:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__bootstrap_open_binding()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__primary_binding()`
+	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__resolve_ag_extractor()`
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__count_running()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__find_parent_open_binding()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__resolve_child_parent_cid()`
@@ -107,6 +108,7 @@ class HookWorkspaceLocator:
 	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__bootstrap_opencode_binding()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__primary_binding()`
+	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__resolve_oc_extractor()`
 	@staticmethod
 	def active_opencode_backend(payload: Mapping[str, Any] | None, backend_override: Path | None) -> tuple[Path | None, Path | None]:
 		raw_db = str((payload or {}).get('dbPath') or '').strip()
@@ -160,6 +162,7 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__turns_dir_for_root()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__follow_fast_handoff()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fast()`
+	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__resolve_turns_dir()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__scan_parent_open_turn()`
 	# @used-by :meth:`HookWorkspaceLocator.resolve_payload_workspace()`
 	@classmethod
@@ -213,6 +216,7 @@ class HookWorkspaceLocator:
 						r = ('primary', real_id, int(u_row[0]) if u_row and None is not u_row[0] else None)
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__resolve_turns_and_cid()`
+	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.is_payload_refusal_context()`
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__resolve_session_context()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_write_telemetry()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_payload_identity()`

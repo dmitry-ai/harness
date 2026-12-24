@@ -322,6 +322,8 @@ class ActiveTurnPointer:
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__scratch_target_allowed()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__read_existing_pointer()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.sync_handoff_pointer()`
+	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__follow_handoff()`
+	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__load_pointer_turn_state()`
 	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.__sync_single()`
 	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.read_digest()`
 	# @used-by :meth:`test_abandoned_active_turn_pointer_cleanup.AbandonedActiveTurnPointerCleanupTests.test_01_prune_abandoned_clears_matching_pointers_and_preserves_newer_turn()`
@@ -425,6 +427,8 @@ class ActiveTurnPointer:
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests._seed_turn()`
 	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_07_active_policy_projection_ignores_foreign_turns_dir_in_shadow_clone()`
 	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_04_stall_circuit_gate_uses_active_turn_pointer_with_zero_heavy_or_budget_imports()`
+	# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_03_ask_question_gate_enforces_refusal_banner_on_active_owned_repo_and_stall_state()`
+	# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_06_r2_fixes_doc4_roundtrip_opencode_ag_payload_and_turn_state_dataflow()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_03_markdown_slop_gate_uses_compiled_aspect_policy_and_enforces_rule_file_hard_ban()`
 	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_06_r1_fixes_scratch_ownership_stale_pointer_historical_isolation_and_custom_overlay()`
 	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_03_liveness_probe_abandoned_transition_cleans_sidecars_and_keeps_pointer_invariant()`

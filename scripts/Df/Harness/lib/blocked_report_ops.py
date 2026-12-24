@@ -289,12 +289,15 @@ def dfh_audit_runner_workflow_scope(runner: Any, *, factual_kb_fn, is_deliv_fn) 
 # @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_06_f1_to_f5_leading_trailing_h1_standalone_cont_schema_doc5_and_same_conv_orphans()`
 # @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_07_complete_stage_and_reply_prepared_invalidate_stale_continuation()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
+# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_02_file6_refusal_banner_aspect_is_hard_invariant_and_wired_in_blocked_report()`
 # @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_04_blocked_report_topic_matches_owner_and_roundtrips()`
 # @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_04_adversarial_silent_blocked_report_client_prose_and_tier0_arch()`
 def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, is_finalized: bool, response_path: Path | str | None=None, turn: Any=None, turn_state: Any=None) -> list[str]:
 	from Df.Harness.Completion.BlockedReportInputSpecification import BlockedReportInputSpecification
 	# 2026-12-14 "Block escaped blocked-report exits and enforce scoped blocked hygiene": https://github.com/dmitry-ai/harness/issues/734
 	from Df.Harness.Completion.BlockedReportScopeSpecification import BlockedReportScopeSpecification
+	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
+	from Df.Harness.Gate.RefusalBannerSpecification import RefusalBannerSpecification
 	# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 	# 2026-12-10 "Implement BlockedReportPolicySpecification for pre-finalize DOC-5 and REVIEW-3 integrity": https://github.com/dmitry-ai/harness/issues/656
 	is_doc5 = _is_doc5_blocker_analysis(response or '')
@@ -309,7 +312,8 @@ def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, 
 	input_err = BlockedReportInputSpecification(pp).issue(response_path)
 	unblocked_err = BlockedReportScopeSpecification.unblocked_turn_issue_error(pp.root, response or '', turn, turn_state)
 	issues = [err for err in (scope_err, cont_err, forbid_err, local_err, input_err, unblocked_err) if None is not err]
-	issues.extend(policy.review3_issues(response or '', is_doc5=is_doc5, has_stage_heading=dfh_has_forbidden_stage_heading(response or '')))
+	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
+	issues.extend(RefusalBannerSpecification.evaluate_blocked_report(pp.root, response or '', turn, turn_state) + policy.review3_issues(response or '', is_doc5=is_doc5, has_stage_heading=dfh_has_forbidden_stage_heading(response or '')))
 	return issues
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 # @used-by :func:`dfh_blocked_report_issues()`

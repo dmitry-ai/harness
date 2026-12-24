@@ -15,7 +15,8 @@ class GatePolicyInvariantSpecification:
 	__EXACT_TARGETS = frozenset({'scripts/Df/Harness/Analysis/SchemaHelp.py', 'scripts/Df/Harness/Completion/BudgetEvaluator.py', 'scripts/Df/Harness/Review/ReviewerPromptBuilder.py', 'scripts/Df/Harness/lib/hook_markdown_ops.py', 'scripts/Df/Harness/lib/trace_review.py', 'skills/upwork-init/references/review.example.json'})
 	__GATE_PREFIXES = ('scripts/Df/Harness/Gate/', 'scripts/agent_tools/gates/')
 	# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
-	__LITE_SANCTIONED = frozenset({'scripts/Df/Harness/Gate/AskQuestionGate.py', 'scripts/Df/Harness/Gate/GateEnforcementPolicy.py', 'scripts/Df/Harness/Gate/LiteOverrideCli.py', 'scripts/Df/Harness/Gate/LiteOverrideStore.py', 'scripts/Df/Harness/Gate/LitePromptSpecification.py', 'scripts/agent_tools/gates/ask_question_gate.py'})
+	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
+	__LITE_SANCTIONED = frozenset({'scripts/Df/Harness/Gate/AskQuestionGate.py', 'scripts/Df/Harness/Gate/GateEnforcementPolicy.py', 'scripts/Df/Harness/Gate/LiteOverrideCli.py', 'scripts/Df/Harness/Gate/LiteOverrideStore.py', 'scripts/agent_tools/gates/ask_question_gate.py'})
 	__RETIRED_IMPORT_NAMES = frozenset({'TurnBudgetPreToolGate', 'dfh_check_turn_budget_gate', 'turn_budget'})
 	__RETIRED_SYMBOLS = frozenset({'TurnBudgetPreToolGate', 'dfh_check_turn_budget_gate'})
 	__REVIEW_JSON_PATH = 'skills/upwork-init/references/review.example.json'

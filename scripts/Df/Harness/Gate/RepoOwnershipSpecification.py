@@ -165,6 +165,8 @@ class RepoOwnershipSpecification:
 				r = True
 				break
 		return r
+	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__extract_issue_slug()`
+	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_receipt()`
 	# @used-by :meth:`RepoOwnershipSpecification.__entry_matches_repo()`
 	# @used-by :meth:`RepoOwnershipSpecification.__item_repo_slug()`
 	# @used-by :meth:`RepoOwnershipSpecification.__origin_slug_from_dir()`
@@ -201,6 +203,9 @@ class RepoOwnershipSpecification:
 				r = hit
 				break
 		return r
+	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_actions()`
+	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_dict()`
+	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_receipt()`
 	# @used-by :meth:`RepoOwnershipSpecification.__evaluate_slug()`
 	@staticmethod
 	def is_owned_repo(slug: str | None, *, owned_owners: frozenset[str] | None=None) -> bool:

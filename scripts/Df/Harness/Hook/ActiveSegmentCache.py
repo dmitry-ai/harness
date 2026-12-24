@@ -66,6 +66,7 @@ class ActiveSegmentCache:
 	# @used-by :func:`git_fixture_cache.run_harness_inprocess()`
 	# @used-by :meth:`ActiveSegmentCache.select_antigravity_segment()`
 	# @used-by :meth:`Df.Harness.Command.ShellLexer.ShellLexer.__consume_heredocs()`
+	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.clear_semantic_cache()`
 	# @used-by :meth:`Df.Harness.Gate.BulkSourceReadGate.BulkSourceReadGate.__update_streak()`
 	# @used-by :meth:`Df.Harness.Hook.TranscriptSpanReader.TranscriptSpanReader.session()`
 	# @used-by :meth:`Df.Harness.Meta.ProjectIdentity.ProjectIdentity.load_projects_dir_items()`

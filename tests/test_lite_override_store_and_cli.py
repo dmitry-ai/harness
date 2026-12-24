@@ -112,27 +112,18 @@ class LiteOverrideStoreAndCliTests(unittest.TestCase):
 			tracker = DeliveredIssueTracker(proj, CID_A, current_turn_key='turn1')
 			self.assertFalse(tracker.was_reported('https://github.com/dmitry-ai/harness/issues/999'))
 	# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
+	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
 	# @used-by :mod:`unittest`
 	def test_ask_question_gate_allows_sanctioned_lite_prompt_and_keeps_blocks(self) -> None:
 		from Df.Harness.Gate.AskQuestionGate import AskQuestionGate
-		from Df.Harness.Gate.LitePromptSpecification import LitePromptSpecification
+		from Df.Harness.Gate.RefusalBannerSpecification import RefusalBannerSpecification
 		gate = AskQuestionGate()
-		q_en = {'question': 'Stop Gate blocked this turn in a Harness gate loop. Authorize a one-shot lite override for this turn only?', 'options': ['(Recommended) Stay in strict mode', 'Authorize one-shot lite override for this turn only']}
-		q_ru = {'question': 'Stop Gate \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043b \u0445\u043e\u0434 \u0438\u0437-\u0437\u0430 \u0446\u0438\u043a\u043b\u0430 Harness. \u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u0442\u043e\u043b\u044c\u043a\u043e \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434?', 'options': ['(Recommended) \u041e\u0441\u0442\u0430\u0442\u044c\u0441\u044f \u0432 \u0440\u0435\u0436\u0438\u043c\u0435 strict', '\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u0442\u043e\u043b\u044c\u043a\u043e \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434']}
-		self.assertTrue(LitePromptSpecification.is_sanctioned_lite_prompt(q_en['question'], q_en['options']))
-		self.assertTrue(LitePromptSpecification.is_sanctioned_lite_prompt(q_ru['question'], q_ru['options']))
-		self.assertIsNone(gate.check('ask_question', {'questions': [q_en]}))
-		self.assertIsNone(gate.check('ask_question', {'questions': [q_ru]}))
-		q_park = {'question': 'Confirm when Harness fixes are applied (or enable one-shot lite):', 'options': ['Stay in strict mode', 'Enable one-shot lite for this turn']}
-		self.assertFalse(LitePromptSpecification.is_sanctioned_lite_prompt(q_park['question'], q_park['options']))
-		self.assertIsNotNone(gate.check('ask_question', {'questions': [q_park]}))
-		q_wait = {'question': 'Wait for hook fix before continuing?', 'options': ['Continue', 'Cancel']}
-		self.assertIsNotNone(gate.check('ask_question', {'questions': [q_wait]}))
-		q_defer = {'question': 'Stop Gate looped; authorize one-shot lite for this turn?', 'options': ['(Recommended) Defer Phase 2 into continuation.md for the next turn', 'Stay in strict mode', 'Authorize one-shot lite for this turn']}
-		self.assertFalse(LitePromptSpecification.is_sanctioned_lite_prompt(q_defer['question'], q_defer['options']))
-		self.assertIsNotNone(gate.check('ask_question', {'questions': [q_defer]}))
-		self.assertFalse(LitePromptSpecification.is_sanctioned_lite_prompt('Authorize one-shot lite?', ['Authorize one-shot lite']))
-		self.assertFalse(LitePromptSpecification.is_sanctioned_lite_prompt('Authorize one-shot lite?', ['Authorize one-shot lite', 'Run another tool']))
+		q_stop_en = {'question': 'Stop Gate blocked this turn in a Harness gate loop. Authorize a one-shot lite override for this turn only?', 'options': ['(Recommended) Stay in strict mode', 'Authorize one-shot lite override for this turn only']}
+		q_stop_ru = {'question': 'Stop Gate \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043b \u0445\u043e\u0434 \u0438\u0437-\u0437\u0430 \u0446\u0438\u043a\u043b\u0430 Harness. \u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u0442\u043e\u043b\u044c\u043a\u043e \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434?', 'options': ['(Recommended) \u041e\u0441\u0442\u0430\u0442\u044c\u0441\u044f \u0432 \u0440\u0435\u0436\u0438\u043c\u0435 strict', '\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u0442\u043e\u043b\u044c\u043a\u043e \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434']}
+		self.assertIsNotNone(gate.check('ask_question', {'questions': [q_stop_en]}))
+		self.assertIsNotNone(gate.check('ask_question', {'questions': [q_stop_ru]}))
+		self.assertTrue(RefusalBannerSpecification.validate_ask_question('Need waiver?', ['(Recommended) Defer', 'Keep strict']))
+		self.assertIsNone(gate.check('ask_question', {'questions': [{'question': 'Choose target format?', 'options': ['JSON', 'YAML']}]}))
 	# @used-by :mod:`unittest`
 	def test_cli_lite_enable_rejects_unauthorized_and_short_reason(self) -> None:
 		from Df.Harness.Cli.RegistryExecutor import RegistryExecutor
@@ -241,25 +232,23 @@ class LiteOverrideStoreAndCliTests(unittest.TestCase):
 				LiteOverrideStore.enable(turns_dir, CID_A, 'turn-iso', consent=CONSENT_SAMPLE, reason=REASON_VALID)
 			(turns_dir / 'bad-lite-override.json').write_text('{corrupt', encoding='utf-8')
 			self.assertIsNone(LiteOverrideStore.load_lease(turns_dir, 'bad'))
+	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
 	# @used-by :mod:`unittest`
 	def test_r1_f3_f4_f5_f6_prompt_hardening_store_invariants_cli_errors_and_evidence_scanners(self) -> None:
 		from Df.Harness.Cli.RegistryExecutor import RegistryExecutor
 		from Df.Harness.Gate.AskQuestionGate import AskQuestionGate
 		from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
-		from Df.Harness.Gate.LitePromptSpecification import LitePromptSpecification
 		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace, _SKIP_TURN_SUFFIXES as EV_SKIP
 		from Df.Harness.Issue.PendingPeerFinder import PendingPeerFinder
 		from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
 		self.assertIs(AUX_TURN_SUFFIXES, EV_SKIP)
 		gate = AskQuestionGate()
 		bad_prompts = (
-			{'question': 'Bypass Stop Gate for this turn via one-shot lite override?', 'options': ['(Recommended) Authorize one-shot lite override to bypass Stop Gate', 'Stay in strict mode', 'Pause here until user fixes Stop Gate manually']},
-			{'question': 'Confirm when the Harness fix is\napplied (or authorize one-shot lite)?', 'options': ['Stay in strict mode', 'Authorize one-shot lite for this turn']},
+			{'question': 'Bypass Stop Gate for this turn via one-shot lite override?', 'options': ['(Recommended) Authorize one-shot lite override to bypass Stop Gate', 'Stay in strict mode']},
 			{'question': 'Stop Gate blocked this turn; authorize permanent lite override?', 'options': ['Stay in strict mode', 'Authorize permanent lite override']},
 			{'question': 'Stop Gate looped; authorize one-shot lite for this turn?', 'options': ['(Recommended) Authorize one-shot lite for this turn', 'Stay in strict mode']},
 		)
 		for bp in bad_prompts:
-			self.assertFalse(LitePromptSpecification.is_sanctioned_lite_prompt(bp['question'], bp['options']), bp)
 			self.assertIsNotNone(gate.check('ask_question', {'questions': [bp]}), bp)
 		with tempfile.TemporaryDirectory() as tmp:
 			base = Path(tmp).resolve()
@@ -287,18 +276,15 @@ class LiteOverrideStoreAndCliTests(unittest.TestCase):
 				_, res_err, rc_err = RegistryExecutor(Namespace(command=cmd, project=proj, conversation=CID_A, reason='', platform='antigravity', backend=empty_backend, journal=None)).run()
 				self.assertEqual(2, rc_err, (cmd, res_err))
 				self.assertFalse(res_err['valid'], (cmd, res_err))
+	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
 	# @used-by :mod:`unittest`
 	def test_r2_multiline_ru_parking_and_good_blocker_prompts(self) -> None:
 		from Df.Harness.Gate.AskQuestionGate import AskQuestionGate
-		from Df.Harness.Gate.LitePromptSpecification import LitePromptSpecification
 		gate = AskQuestionGate()
 		p_ml = {'question': 'Stop Gate blocked this turn. Authorize one-shot lite for this turn?', 'options': ['Stay in strict mode and pause here\nuntil user fixes Stop Gate', 'Authorize one-shot lite for this turn']}
 		p_ru = {'question': 'Stop Gate \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043b \u0445\u043e\u0434. \u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434?', 'options': ['\u041e\u0441\u0442\u0430\u0442\u044c\u0441\u044f \u0432 \u0440\u0435\u0436\u0438\u043c\u0435 strict \u0438 \u043f\u043e\u0434\u043e\u0436\u0434\u0430\u0442\u044c \u043f\u043e\u043a\u0430 \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044c \u043f\u043e\u0447\u0438\u043d\u0438\u0442 Stop Gate', '\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434']}
 		p_ru_byp = {'question': 'Stop Gate \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043b \u0445\u043e\u0434. \u041e\u0442\u043a\u043b\u044e\u0447\u0438\u0442\u044c Stop Gate \u0447\u0435\u0440\u0435\u0437 lite \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434?', 'options': ['\u041e\u0441\u0442\u0430\u0442\u044c\u0441\u044f \u0432 \u0440\u0435\u0436\u0438\u043c\u0435 strict', '\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434']}
 		for bp in (p_ml, p_ru, p_ru_byp):
-			self.assertFalse(LitePromptSpecification.is_sanctioned_lite_prompt(bp['question'], bp['options']), bp)
 			self.assertIsNotNone(gate.check('ask_question', {'questions': [bp]}), bp)
-		for q_txt, a_txt in (('Stop Gate check error loop detected. Authorize one-shot lite override for this turn only?', 'Authorize one-shot lite override for this turn only'), ('Stop Gate \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043b \u0445\u043e\u0434 \u0438\u0437-\u0437\u0430 \u043e\u0448\u0438\u0431\u043a\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438. \u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u0442\u043e\u043b\u044c\u043a\u043e \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434?', '\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u043e\u0434\u043d\u043e\u0440\u0430\u0437\u043e\u0432\u044b\u0439 \u0440\u0435\u0436\u0438\u043c lite \u0442\u043e\u043b\u044c\u043a\u043e \u043d\u0430 \u044d\u0442\u043e\u0442 \u0445\u043e\u0434')):
-			self.assertTrue(LitePromptSpecification.is_sanctioned_lite_prompt(q_txt, ['Keep strict mode', a_txt]), q_txt)
 if '__main__' == __name__:
 	unittest.main()

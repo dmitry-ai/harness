@@ -148,6 +148,7 @@ class TimesheetCommon:
 		return '\n'.join(lines) + '\n'
 	# @used-by :func:`agent_tools.perf.timesheet_common.parse_iso_ts()`
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_delivery_timing()`
+	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__parse_start_ts()`
 	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__ag_timestamps()`
 	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__extract_step_end_ts()`
 	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__step_created_ts()`

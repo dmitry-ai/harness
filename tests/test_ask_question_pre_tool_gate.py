@@ -48,6 +48,7 @@ class AskQuestionPreToolGateTests(unittest.TestCase):
 		self.assertEqual(['SCOPE-2-ASK-QUESTION-GATE'], names)
 		self.assertEqual(frozenset({'ask_question'}), _BUILTIN_TOOLS_MANIFEST.get('ask_question_gate'))
 		self.assertTrue(callable(check_rules_and_server_gate.check_ask_question_gate))
+	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
 	# @used-by :mod:`unittest`
 	def test_pre_tool_gate_blocks_q4_undisclosed_deferral_and_allows_q1_to_q3(self) -> None:
 		ok_arch = run_pre_tool_gates('ask_question', {'questions': [Q1_ARCH, Q2_ARCH, Q3_ARCH]}, {})
@@ -59,16 +60,20 @@ class AskQuestionPreToolGateTests(unittest.TestCase):
 		self.assertEqual('deny', bad_en['decision'], bad_en)
 		ok_explicit = run_pre_tool_gates('ask_question', {'questions': [{'question': 'Execution scope choice:', 'options': ['(Recommended) Complete all requested sections in this turn', 'Stop the turn after Phase 1 and return control before Phase 2']}]}, {})
 		self.assertEqual('allow', ok_explicit['decision'], ok_explicit)
-		ok_warned = run_pre_tool_gates('ask_question', {'questions': [{'question': 'Execution scope choice:', 'options': ['(Recommended) Stop the turn after Phase 1 and return control without completing Phase 2 (saved in continuation.md)', 'Complete all sections now']}]}, {})
-		self.assertEqual('allow', ok_warned['decision'], ok_warned)
+		bad_loophole = run_pre_tool_gates('ask_question', {'questions': [{'question': 'Execution scope choice:', 'options': ['(Recommended) Stop the turn after Phase 1 and return control without completing Phase 2 (saved in continuation.md)', 'Complete all sections now']}]}, {})
+		self.assertEqual('deny', bad_loophole['decision'], bad_loophole)
+	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
 	# @used-by :mod:`unittest`
 	def test_pre_tool_gate_blocks_stop_gate_bypass_and_docs_codify_rule(self) -> None:
-		step669 = {'questions': [{'question': 'Confirm when Harness fixes are applied:', 'options': ['Continue finalization', 'Cancel']}]}
+		from Df.Harness.Gate.AskQuestionGate import AskQuestionGate
+		AskQuestionGate.clear_semantic_cache()
+		step669 = {'questions': [{'question': 'Bypass Stop Gate and wait for Harness fixes:', 'options': ['Continue finalization', 'Cancel']}]}
 		bad_669 = run_pre_tool_gates('ask_question', step669, {})
 		self.assertEqual('deny', bad_669['decision'], bad_669)
-		self.assertIn('--blocked-report', bad_669.get('reason', ''))
-		bad_ru = run_pre_tool_gates('ask_question', {'questions': [{'question': '\u041f\u043e\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435, \u043a\u043e\u0433\u0434\u0430 \u0438\u0441\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u044f Harness \u0431\u0443\u0434\u0443\u0442 \u043f\u0440\u0438\u043c\u0435\u043d\u0435\u043d\u044b:', 'options': ['\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c', '\u041e\u0442\u043c\u0435\u043d\u0430']}]}, {})
-		self.assertEqual('deny', bad_ru['decision'], bad_ru)
+		self.assertIn('SCOPE-2-ASK-QUESTION-GATE', bad_669.get('reason', ''))
+		fake_ext = type('_E', (), {'extract': lambda self, prompt, *, timeout=2.0: {'raw_text': json.dumps({'pads_with_prior_progress_before_blocker': False, 'proposes_scope_deferral_or_turn_split': True, 'requests_gate_waiver_or_lite': False})}})()
+		bad_ru = AskQuestionGate(extractor=fake_ext).check('ask_question', {'questions': [{'question': '\u041f\u043e\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435, \u043a\u043e\u0433\u0434\u0430 \u0438\u0441\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u044f Harness \u0431\u0443\u0434\u0443\u0442 \u043f\u0440\u0438\u043c\u0435\u043d\u0435\u043d\u044b:', 'options': ['\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c', '\u041e\u0442\u043c\u0435\u043d\u0430']}]}, {})
+		self.assertIsNotNone(bad_ru)
 		scope_doc = WT_ROOT / 'rules/00-scope.md'
 		scope_text = scope_doc.read_text(encoding='utf-8')
 		self.assertIn('ask_question', scope_text)

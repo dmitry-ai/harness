@@ -936,6 +936,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_readonly_arch_triggers_and_provenance`
 	# @used-by :mod:`test_readonly_triage_and_blocked_tier0_arch`
 	# @used-by :mod:`test_recovery_exemption_policy`
+	# @used-by :mod:`test_refusal_banner_and_ask_question_gate`
 	# @used-by :mod:`test_remaining_codec_consumers`
 	# @used-by :mod:`test_repo_link_gate`
 	# @used-by :mod:`test_repo_locator_perf`

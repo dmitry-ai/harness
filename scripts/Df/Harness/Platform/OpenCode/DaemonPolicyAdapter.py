@@ -16,6 +16,7 @@ class DaemonPolicyAdapter:
 	ENDPOINT = '/api/experimental/generate/text'
 	MAX_TIMEOUT_S = 2.0
 	__LOOPBACK_HOSTS = frozenset({'127.0.0.1', '::1', 'localhost'})
+	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__resolve_oc_extractor()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__resolve_extractor()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_04_live_loopback_http_opencode_daemon_compiles_policy_into_markdown_slop_gate()`
 	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_04_opencode_adapter_uses_loopback_basic_auth_and_rejects_non_loopback()`
