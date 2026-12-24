@@ -117,6 +117,7 @@ def is_tracked_workspace(root: str | Path, *, registry: PathRegistry | None=None
 # @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.resolve()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.search_registry_and_roots()`
 # @used-by :meth:`Df.Harness.Text.Browser.ChromeExtensionInstaller.ChromeExtensionInstaller.__init__()`
+# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.__init__()`
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectDirResolver.ProjectDirResolver.__resolve_indexed()`
 # @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests.test_01_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`

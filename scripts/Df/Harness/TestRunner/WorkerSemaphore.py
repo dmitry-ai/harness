@@ -198,6 +198,8 @@ class WorkerSemaphore:
 		return r
 	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromePipeRunner.ChromePipeRunner.run()`
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsPipeRunner.ChromeSettingsPipeRunner.__execute()`
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.sync()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessShell.HeadlessShell.__enter__()`
 	# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests._assert_persisted()`
 	# @used-by :meth:`live.test_live_chrome_ua_extension.LiveChromeUaExtensionTests.test_01_live_chrome_loads_extension_from_unicode_path_and_syncs_http_js_and_app_version()`

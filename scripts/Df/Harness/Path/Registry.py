@@ -139,6 +139,7 @@ class Registry:
 	# @used-by :func:`live.test_live_chrome_ua_extension._chrome_paths()`
 	# @used-by :func:`test_chrome_ua_extension._df_ext_dir()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeExtensionInstaller.ChromeExtensionInstaller.__init__()`
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.__init__()`
 	# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests.test_01_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_path_subsystem_classes()`
 	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`

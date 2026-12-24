@@ -19,11 +19,13 @@ def _exec_cli_docs(_args) -> dict:
 	return {'valid': True, 'commands': list(dfh_registered_commands()), 'markdown': dfh_render_cli_index()}
 # 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
 # @used-by :func:`_register_analysis_builtins()`
+# @used-by :func:`_register_browser_builtins()`
 # @used-by :func:`_register_runtime_builtins()`
 def _exit_if_valid(res: dict) -> int:
 	return 0 if res.get('valid') else 2
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`_register_analysis_builtins()`
+# @used-by :func:`_register_browser_builtins()`
 # @used-by :func:`_register_magento_builtins()`
 # @used-by :func:`_register_runtime_builtins()`
 def _handler(name: str) -> Callable:
@@ -35,8 +37,6 @@ def _handler(name: str) -> Callable:
 # @used-by :func:`_register_builtins()`
 def _register_analysis_builtins() -> None:
 	dfh_register_command('analysis-check', 'Validate multi-hypothesis /df-analysis structure and Markdown table ban', (('project', {'type': Path}), ('--response-file', {'type': Path, 'required': True, 'help': 'UTF-8 candidate Markdown file, or - for stdin'}), ('--mode', {'choices': ('auto', 'general', 'problem'), 'default': 'auto', 'help': 'Validation mode (default: auto)'})), _handler('dfh_exec_analysis_check'), exit_code_fn=lambda res: 0 if res.get('valid') else 2)
-	# 2026-12-14 "Add sanctioned Chrome unpacked extension installer command": https://github.com/dmitry-ai/harness/issues/746
-	dfh_register_command('chrome-install-ext', 'Install unpacked Chrome MV3 extensions across user profiles via CDP Extensions.loadUnpacked', (('--check', {'action': 'store_true', 'help': 'Preview discovered profiles, lock state, and installation plan without launching Chrome'}), ('--user-data-dir', {'type': Path, 'help': 'Override Chrome --user-data-dir (default: runtime.json primary profile path)'}), ('--chrome', {'type': Path, 'help': 'Override chrome.exe path (default: paths.json CHROME_EXE)'}), ('--profile', {'action': 'append', 'default': [], 'help': 'Target Chrome profile directory (repeatable; default: all discovered profiles)'}), ('--extension', {'action': 'append', 'default': [], 'help': 'Unpacked extension directory to install (repeatable; default: Df in all profiles, Harness in Default)'})), _handler('dfh_exec_chrome_install_ext'), exit_code_fn=lambda res: 0 if res.get('valid') else 2)
 	dfh_register_command('cli-docs', 'Render Markdown command index directly from registered CLI commands', (), _exec_cli_docs)
 	# 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
 	dfh_register_command('code-outline', 'Print AST public signatures, dict keys, and CODE-4 budgets for a Python module or class', (('target', {'help': 'Python file path or dotted module (optional :ClassName suffix)'}), ('--repo', {'type': Path, 'help': 'Optional repository root for dotted module resolution'}), ('--format', {'choices': ('json', 'text'), 'default': 'json', 'help': 'Output format (default: json)'})), _handler('dfh_exec_code_outline'), exit_code_fn=_exit_if_valid, text_fn=_handler('dfh_format_code_outline'))
@@ -63,6 +63,12 @@ def _register_analysis_builtins() -> None:
 	dfh_register_command('run-tests', 'Run unittest modules in parallel with fail-fast and per-module watchdog timeout', (('target', {'nargs': '?', 'type': Path, 'help': 'Optional tests directory or repo root'}), ('--workers', {'type': int, 'help': 'Worker process count (default: half logical CPUs, 2..8)'}), ('--module-timeout', {'type': float, 'default': 300.0, 'help': 'Per-module timeout in seconds (default: 300)'}), ('--no-failfast', {'action': 'store_true', 'help': 'Run all modules instead of stopping on first failure'}), (('-p', '--pattern'), {'default': 'test_*.py', 'help': 'Test filename glob pattern (default: test_*.py)'}), ('--module', {'action': 'append', 'default': [], 'help': 'Optional specific test module filter; repeatable'}), ('--runner', {'choices': ('auto', 'unittest', 'pytest'), 'default': 'auto', 'help': 'Test runner backend (default: auto)'}), ('--force-full-suite', {'action': 'store_true', 'help': 'Explicitly allow manual full test suite execution inside a linked worktree'}), ('--format', {'choices': ('text', 'json'), 'default': 'text', 'help': 'Output format (default: text)'})), _handler('dfh_exec_run_tests'), exit_code_fn=lambda res: int(res['exit_code']), text_fn=_handler('dfh_format_run_tests'))
 	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 	dfh_register_command('runtime-promote', 'Export, validate, and atomically activate an immutable HEAD runtime snapshot with LKG fallback', (('--primary', {'type': Path, 'help': 'Optional Harness code repository path (default: PRIMARY)'}), ('--store-dir', {'type': Path, 'help': 'Optional runtime snapshot store directory'}), ('--keep', {'type': int, 'default': 2, 'help': 'Number of recent releases to retain (default: 2)'})), _handler('dfh_exec_runtime_promote'))
+# 2026-12-24 "Add sanctioned Chrome profile settings sync command": https://github.com/dmitry-ai/harness/issues/882
+# @used-by :func:`_register_builtins()`
+def _register_browser_builtins() -> None:
+	# 2026-12-14 "Add sanctioned Chrome unpacked extension installer command": https://github.com/dmitry-ai/harness/issues/746
+	dfh_register_command('chrome-install-ext', 'Install unpacked Chrome MV3 extensions across user profiles via CDP Extensions.loadUnpacked', (('--check', {'action': 'store_true', 'help': 'Preview discovered profiles, lock state, and installation plan without launching Chrome'}), ('--user-data-dir', {'type': Path, 'help': 'Override Chrome --user-data-dir (default: runtime.json primary profile path)'}), ('--chrome', {'type': Path, 'help': 'Override chrome.exe path (default: paths.json CHROME_EXE)'}), ('--profile', {'action': 'append', 'default': [], 'help': 'Target Chrome profile directory (repeatable; default: all discovered profiles)'}), ('--extension', {'action': 'append', 'default': [], 'help': 'Unpacked extension directory to install (repeatable; default: Df in all profiles, Harness in Default)'})), _handler('dfh_exec_chrome_install_ext'), exit_code_fn=_exit_if_valid)
+	dfh_register_command('chrome-sync-settings', 'Inspect, diff, and sync transferable chrome://settings preferences between Chrome profiles via chrome.settingsPrivate', (('--source', {'default': 'Default', 'help': 'Source reference Chrome profile directory (default: Default)'}), ('--target', {'required': True, 'help': 'Target Chrome profile directory (e.g. Profile 9)'}), ('--check', {'action': 'store_true', 'help': 'Inspect and diff transferable preferences without mutating target profile'}), ('--user-data-dir', {'type': Path, 'help': 'Override Chrome --user-data-dir (default: runtime.json primary profile path)'}), ('--chrome', {'type': Path, 'help': 'Override chrome.exe path (default: paths.json CHROME_EXE)'}), ('--exclude-prefix', {'action': 'append', 'default': [], 'help': 'Additional preference key prefix to exclude (repeatable)'}), ('--uninstall-ext', {'action': 'append', 'default': [], 'help': 'Extension ID to uninstall from target profile during apply (repeatable)'}), ('--no-extensions', {'dest': 'include_extensions', 'action': 'store_false', 'default': True, 'help': 'Skip inspecting installed extensions in both profiles'})), _handler('dfh_exec_chrome_sync_settings'), exit_code_fn=_exit_if_valid)
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`dfh_ensure_builtin_plugins()`
 # @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_02_snapshot_excludes_shim_keeps_pyc_and_defaults_keep_two()`
@@ -74,6 +80,7 @@ def _register_builtins(group: str | None=None) -> None:
 		_LOADED_GROUPS.add(g)
 		if 'core' == g:
 			_register_analysis_builtins()
+			_register_browser_builtins()
 			_register_magento_builtins()
 			_register_runtime_builtins()
 		elif 'arch' == g:
@@ -145,6 +152,7 @@ def dfh_ensure_builtin_plugins(target_cmd: str | None=None) -> None:
 		grp = 'arch' if target_cmd in ARCH_COMMANDS else ('lite' if target_cmd in LITE_COMMANDS else 'core')
 		_register_builtins(grp)
 # @used-by :func:`_register_analysis_builtins()`
+# @used-by :func:`_register_browser_builtins()`
 # @used-by :func:`_register_builtins()`
 # @used-by :func:`_register_magento_builtins()`
 # @used-by :func:`_register_runtime_builtins()`

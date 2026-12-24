@@ -689,6 +689,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_cdp_browser_gate_switch`
 	# @used-by :mod:`test_chat_reply_link_issues_m5`
 	# @used-by :mod:`test_chrome_extension_installer`
+	# @used-by :mod:`test_chrome_settings_syncer`
 	# @used-by :mod:`test_chrome_ua_extension`
 	# @used-by :mod:`test_claim_graph_rehash_derived`
 	# @used-by :mod:`test_clarification_stop_consent`

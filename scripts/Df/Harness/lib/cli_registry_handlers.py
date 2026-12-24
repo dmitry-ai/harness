@@ -43,6 +43,11 @@ def dfh_exec_backfill_telemetry(args: Any) -> dict:
 def dfh_exec_chrome_install_ext(args: Any) -> dict:
 	from Df.Harness.Text.Browser.ChromeExtensionInstaller import ChromeExtensionInstaller
 	return ChromeExtensionInstaller(user_data_dir=getattr(args, 'user_data_dir', None), chrome_exe=getattr(args, 'chrome', None), profiles=getattr(args, 'profile', None), extensions=getattr(args, 'extension', None)).install(check=bool(getattr(args, 'check', False)))
+# 2026-12-24 "Add sanctioned Chrome profile settings sync command": https://github.com/dmitry-ai/harness/issues/882
+# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_01_cli_registers_chrome_sync_settings_and_refuses_running_chrome()`
+def dfh_exec_chrome_sync_settings(args: Any) -> dict:
+	from Df.Harness.Text.Browser.ChromeSettingsSyncer import ChromeSettingsSyncer
+	return ChromeSettingsSyncer(user_data_dir=getattr(args, 'user_data_dir', None), chrome_exe=getattr(args, 'chrome', None)).sync(source=str(getattr(args, 'source', 'Default') or 'Default'), target=str(getattr(args, 'target', '') or ''), check=bool(getattr(args, 'check', False)), exclude_prefixes=tuple(getattr(args, 'exclude_prefix', None) or ()), uninstall_exts=tuple(getattr(args, 'uninstall_ext', None) or ()), include_extensions=bool(getattr(args, 'include_extensions', True)))
 # 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
 # @used-by :meth:`test_code_outline_and_evidence_excerpt.CodeOutlineAndEvidenceExcerptTests.test_04_cli_registry_registration_live_subprocess_and_independent_of_schema_help()`
 def dfh_exec_code_outline(args: Any) -> dict:
