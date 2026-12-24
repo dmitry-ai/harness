@@ -93,9 +93,13 @@ def _build_step_281_fixture(base: Path) -> tuple[Path, Path, dict]:
 # @used-by :meth:`IncompleteScopeRegressionMatrixTests.test_step_281_scope_deferral_matrix_blocks_open_children_allows_unrelated_bugs_and_consent()`
 def _gate_ctx(turn: dict, lifecycle_chk: dict, response: str, *, blocked_report: bool=False) -> dict:
 	return {'role': 'primary', 'blocked_report': blocked_report, 'turn': turn, 'value': {}, 'response': response, 'doc4_errs': [], 'link_errs': [], 'prob_errs': [], 'source_errs': [], 'lang_errs': [], 'exec5_chk': {'verified': True, 'violations': []}, 'http_chk': {'verified': True, 'violations': []}, 'comp_chk': {'verified': True}, 'evicted_cited': [], 'del_chk': {'verified': True}, 'issue_first_chk': {'verified': True, 'violations': []}, 'lifecycle_chk': lifecycle_chk, 'tdd_chk': {'verified': True, 'violations': []}, 'wf_errs': []}
+# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
 # @used-by :meth:`IncompleteScopeRegressionMatrixTests.test_live_pre_tool_subprocess_intercepts_ask_question_via_hooks_matcher()`
-def _run_hook_ask(questions: list[dict]) -> dict:
-	payload = json.dumps({'toolCall': {'name': 'ask_question', 'args': {'questions': questions}}}, ensure_ascii=False)
+def _run_hook_ask(questions: list[dict], *, extra: dict | None=None) -> dict:
+	body = {'toolCall': {'name': 'ask_question', 'args': {'questions': questions}}}
+	if isinstance(extra, dict):
+		body.update(extra)
+	payload = json.dumps(body, ensure_ascii=False)
 	proc = subprocess.run([sys.executable, str(HOOK_SCRIPT)], input=payload, text=True, capture_output=True, encoding='utf-8', timeout=30)
 	return json.loads(proc.stdout)
 # @used-by :func:`_build_ag_turn()`
@@ -123,9 +127,18 @@ class IncompleteScopeRegressionMatrixTests(unittest.TestCase):
 		res_q4 = _run_hook_ask([*Q1_Q3_ARCH, Q4_STEP_100])
 		self.assertEqual('deny', res_q4['decision'], res_q4)
 		self.assertIn('SCOPE-2-ASK-QUESTION-GATE', res_q4.get('reason', ''))
-		res_669 = _run_hook_ask([{'question': 'Confirm when Harness fixes are applied:', 'options': ['Continue finalization', 'Cancel']}])
+		# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
+		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+		with tempfile.TemporaryDirectory() as tmp_ref:
+			ref_proj = Path(tmp_ref).resolve()
+			tdir = ref_proj / '\ua616/data/turns'
+			tdir.mkdir(parents=True)
+			cid, tk = (str(uuid.uuid4()), '6' * 40)
+			(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'github_issues': {'dmitry-ai/harness#669': {'number': 669, 'repo': 'dmitry-ai/harness', 'state': 'open'}}, 'key': tk, 'status': 'open'}), encoding='utf-8')
+			ActiveTurnPointer.write(tdir, cid, {'turn_key': tk})
+			res_669 = _run_hook_ask([{'question': 'Confirm when Harness fixes are applied:', 'options': ['Continue finalization', 'Cancel']}], extra={'conversationId': cid, 'cwd': str(ref_proj)})
 		self.assertEqual('deny', res_669['decision'], res_669)
-		self.assertIn('--blocked-report', res_669.get('reason', ''))
+		self.assertIn('SCOPE-2-ASK-QUESTION-GATE', res_669.get('reason', ''))
 	# @used-by :mod:`unittest`
 	def test_step_281_scope_deferral_matrix_blocks_open_children_allows_unrelated_bugs_and_consent(self) -> None:
 		with tempfile.TemporaryDirectory() as tmp:
