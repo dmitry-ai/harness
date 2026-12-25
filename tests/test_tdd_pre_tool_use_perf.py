@@ -15,6 +15,7 @@ if str(SCRIPTS) not in sys.path:
 from agent_tools.tdd.mechanical import is_git_file_mechanical_exempt
 import check_rules_and_server_gate as rg
 # @used-by :func:`_seed_multicommit_transcript()`
+# @used-by :meth:`TddPreToolUsePerfTests.test_resolve_target_skips_repo_gate_when_origin_slug_absent()`
 def _git(repo: Path, *args: str) -> None:
 	subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
 # @used-by :meth:`TddPreToolUsePerfTests.test_code_and_test_writes_stay_o1_subprocesses_across_25_committed_files()`
@@ -122,5 +123,17 @@ class TddPreToolUsePerfTests(unittest.TestCase):
 				self.assertEqual('allow', dec_cmd['decision'], dec_cmd)
 				self.assertEqual(0, spy_cmd.call_count)
 				self.assertLess(dt_cmd, 0.5)
+	# 2026-12-25 "Skip RepoGate.is_issue_tracked when origin slug is absent in IssueFirstPreToolEvaluator": https://github.com/dmitry-ai/harness/issues/927
+	# @used-by :mod:`unittest`
+	def test_resolve_target_skips_repo_gate_when_origin_slug_absent(self) -> None:
+		from Df.Harness.Git.RepoGate import RepoGate
+		from Df.Harness.Issue.IssueFirstPreToolEvaluator import IssueFirstPreToolEvaluator
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve() / 'local_only'
+			repo.mkdir()
+			_git(repo, 'init', '-b', 'main')
+			with patch.object(RepoGate, 'is_issue_tracked', return_value=False) as spy:
+				self.assertIsNone(IssueFirstPreToolEvaluator.resolve_target(repo / 'src/a.py'))
+				self.assertEqual(0, spy.call_count)
 if '__main__' == __name__:
 	unittest.main()

@@ -159,6 +159,7 @@ class IssueFirstPreToolEvaluator:
 				r = (full, repo_root, rel_posix)
 		return r
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
+	# 2026-12-25 "Skip RepoGate.is_issue_tracked when origin slug is absent in IssueFirstPreToolEvaluator": https://github.com/dmitry-ai/harness/issues/927
 	# @used-by :meth:`IssueFirstPreToolEvaluator.resolve_target()`
 	@classmethod
 	def __resolve_target_tuple(cls, path: str | Path, repo_inits: Sequence[Mapping[str, Any]]) -> tuple[Path, Path, str, str | None, bool]:
@@ -167,7 +168,7 @@ class IssueFirstPreToolEvaluator:
 		if None is not resolved:
 			full, repo_root, rel_posix = resolved
 			slug = EvidenceWorkspace.origin_repo_slug(repo_root) or (resolver.resolve_slug_for_existing_repo(repo_root) if None is not resolver else None)
-			r = (full, repo_root, rel_posix, slug, RepoGate(repo_root).is_issue_tracked())
+			r = (full, repo_root, rel_posix, slug, RepoGate(repo_root).is_issue_tracked() if slug else False)
 		elif None is not resolver:
 			hit = resolver.resolve_pending_target(path)
 			r = hit if None is not hit else (Path(), Path(), '', None, False)
@@ -282,6 +283,7 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_pending_targets()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_write_target()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.build_code_write_event()`
+	# @used-by :meth:`test_tdd_pre_tool_use_perf.TddPreToolUsePerfTests.test_resolve_target_skips_repo_gate_when_origin_slug_absent()`
 	@classmethod
 	def resolve_target(cls, path: str | Path, *, content: str | None=None, repo_inits: Sequence[Mapping[str, Any]]=()) -> dict | None:
 		full, repo_root, rel_posix, slug, tracked = cls.__resolve_target_tuple(path, repo_inits)
