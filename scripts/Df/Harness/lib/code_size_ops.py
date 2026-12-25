@@ -12,8 +12,9 @@ PROD_FUNC_SLOC_LIMIT = 20
 PROD_MCCABE_LIMIT = 8
 # 2026-12-24 "Enforce 300-SLOC test module budget and decompose top slow test monoliths": https://github.com/dmitry-ai/harness/issues/868
 TEST_FILE_SLOC_LIMIT = 300
-TEST_FUNC_SLOC_LIMIT = 40
-TEST_MCCABE_LIMIT = 12
+# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+TEST_FUNC_SLOC_LIMIT = 20
+TEST_MCCABE_LIMIT = 8
 _BRANCH_NODES = (ast.If, ast.IfExp, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler)
 _TRIVIAL_TOKENS = frozenset({tokenize.NL, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.COMMENT, tokenize.ENDMARKER, tokenize.ENCODING})
 # @used-by :func:`_collect_excluded_lines()`

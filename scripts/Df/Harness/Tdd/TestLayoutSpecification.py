@@ -60,7 +60,7 @@ class TestLayoutSpecification:
 		start = ((val - 1) // TestLayoutSpecification.BUCKET_SIZE) * TestLayoutSpecification.BUCKET_SIZE + 1
 		return f'{start}\u2013{start + TestLayoutSpecification.BUCKET_SIZE - 1}'
 	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__target_args()`
-	# @used-by tests/1–20/1.py::T1::t2
+	# @used-by tests/1–20/1.py::T1::t9
 	@staticmethod
 	def can_collapse_pytest_dir(tests_dir: Path, modules: Sequence[Path]) -> bool:
 		root = Path(tests_dir).resolve()
@@ -74,7 +74,7 @@ class TestLayoutSpecification:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.select_plan()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_test_file()`
-	# @used-by tests/1–20/1.py::T1::t2
+	# @used-by tests/1–20/1.py::T1::t9
 	@staticmethod
 	def classify_land_test_rel(rel_path: str | Path) -> tuple[str, str] | None:
 		parts = tuple((p for p in str(rel_path or '').replace('\\', '/').lstrip('./').split('/') if p))
@@ -91,7 +91,7 @@ class TestLayoutSpecification:
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.discover_modules()`
 	# @used-by :meth:`TestLayoutSpecification.can_collapse_pytest_dir()`
 	# @used-by :meth:`TestLayoutSpecification.has_discoverable_tests()`
-	# @used-by tests/1–20/1.py::T1::t2
+	# @used-by tests/1–20/1.py::T1::t9
 	@staticmethod
 	def discover_test_files(tests_dir: Path | str, *, pattern: str=DEFAULT_PATTERN, include_live: bool=False) -> list[Path]:
 		root = Path(tests_dir).resolve()
@@ -125,7 +125,7 @@ class TestLayoutSpecification:
 			r = (1 == (lo % TestLayoutSpecification.BUCKET_SIZE)) and ((lo + TestLayoutSpecification.BUCKET_SIZE - 1) == hi)
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
-	# @used-by tests/1–20/1.py::T1::t2
+	# @used-by tests/1–20/1.py::T1::t9
 	@staticmethod
 	def is_discoverable_test_rel(rel_path: str | Path, *, include_live: bool=False) -> bool:
 		_ = include_live
@@ -245,7 +245,7 @@ class TestLayoutSpecification:
 			r = cur
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
-	# @used-by tests/1–20/1.py::T1::t2
+	# @used-by tests/1–20/1.py::T1::t9
 	@staticmethod
 	def resolve_xref_test_target(tests_dir: Path, parts: Sequence[str]) -> Path | None:
 		r: Path | None = None
@@ -283,7 +283,7 @@ class TestLayoutSpecification:
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__spawn_and_wait_module()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_module_proc()`
-	# @used-by tests/1–20/1.py::T1::t2
+	# @used-by tests/1–20/1.py::T1::t9
 	@staticmethod
 	def unittest_pythonpath(tests_dir: Path, base_pp: str='') -> str:
 		cur = Path(tests_dir).resolve()

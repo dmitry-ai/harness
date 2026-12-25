@@ -17,6 +17,7 @@ class CodeSizeChecker:
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeStagedGate.CodeSizeStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_touched()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_worktree()`
+	# @used-by tests/1–20/3.py::T3::t4
 	def __init__(self, path: str | Path, source: str, *, baseline_source: str | None=None) -> None:
 		self.__path = path
 		self.__source = source
@@ -30,5 +31,6 @@ class CodeSizeChecker:
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeStagedGate.CodeSizeStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_touched()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_worktree()`
+	# @used-by tests/1–20/3.py::T3::t4
 	def check(self) -> list[str]:
 		return dfh_check_python_budget(self.__path, self.__source, baseline_source=self.__baseline_source, is_test=CodeClassifier.is_test_file(self.__path))

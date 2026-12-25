@@ -20,6 +20,7 @@ class T2(unittest.TestCase):
 	# @used-by :meth:`T2.t2()`
 	# @used-by :meth:`T2.t3()`
 	# @used-by :meth:`T2.t6()`
+	# @used-by :meth:`T2.t7()`
 	@staticmethod
 	def _ctx(rel: str, src: str):
 		return StageAdapter.for_git_staged(rel, src, surface='code_file')[1]
@@ -108,43 +109,37 @@ class T2(unittest.TestCase):
 			(sdir / 'worktree_flow.py').write_text('def _rebase_and_test():\n\trun_parallel_tests()\n', encoding='utf-8')
 			c_errs = dfh_audit_worktree_land_gate_contracts(root / 'scripts', root / 'tests', registry={'run_parallel_tests': {'timeout_tests': (('1\u201320/1.py', 'T1.t1'),)}})
 			self.assertEqual([], c_errs)
-		for entry in WORKTREE_LAND_GATE_CONTRACTS.values():
-			for refs in entry.values():
-				for fn, _ in refs:
-					self.assertFalse(fn.startswith('test_'))
-					self.assertIn('\u2013', fn)
+		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
 		self.assertEqual({}, WORKTREE_LAND_GATE_CONTRACTS)
 		self.assertEqual(2, ModuleSubgraphCache.SCHEMA_VERSION)
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
-		from Df.Harness.Aspect.Checks.TestStructureHeaderCheck import TestStructureHeaderCheck
-		from Df.Harness.Aspect.Checks.TestSubprocessGuardCheck import TestSubprocessGuardCheck
+		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
 		self.assertFalse(GateEnforcementPolicy.can_defer_pre_tool_violation('code_style', 'CODE-3 (tests/1\u201320/9.py:1): bad'))
 		self.assertFalse(GateEnforcementPolicy.can_defer_pre_tool_violation('code_style', 'CODE-1: x; CODE-3 (tests/1\u201320/9.py:1): bad'))
 		slp = TestSleepBudgetCheck()
 		fake_src = 'from git_fixture_cache import FakeClock\nclock = FakeClock()\nclock.sleep(5.0)\n'
 		self.assertEqual((), slp.evaluate(T2._ctx('tests/1\u201320/9.py', fake_src)))
-		self.assertTrue(bool(slp.evaluate(T2._ctx('tests/1\u201320/9.py', 'from time import sleep as s\ns(10)\n'))))
-		self.assertTrue(bool(slp.evaluate(T2._ctx('tests/1\u201320/9.py', 'from asyncio import sleep as a\nasync def f():\n\tawait a(10)\n'))))
-		sub = TestSubprocessGuardCheck()
-		for src in ('from asyncio.subprocess import create_subprocess_exec\n', 'import asyncio.subprocess\nasyncio.subprocess.create_subprocess_exec("x")\n', 'from asyncio import subprocess as sp\nsp.create_subprocess_exec("x")\n', 'from importlib import import_module\nimport_module("subprocess")\n', 'import importlib\nimportlib.import_module(name="subprocess")\n', 'import builtins\nbuiltins.__import__("subprocess")\n', 'from concurrent.futures import ProcessPoolExecutor\n', 'import os\nos.posix_spawn("x", [], {})\n'):
-			self.assertTrue(bool(sub.evaluate(T2._ctx('tests/1\u201320/9.py', src))))
-		self.assertTrue(bool(sub.evaluate(T2._ctx('tests/foo/tests/conftest.py', 'import subprocess\n'))))
-		self.assertEqual((), sub.evaluate(T2._ctx('scripts/foo/tests/bar.py', 'import subprocess\n')))
-		hdr = TestStructureHeaderCheck()
-		self.assertIsNone(TestLayoutSpecification.test_tail('scripts/foo/tests/bar.py'))
-		good = '# 2026-12-25 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nimport unittest\nclass T1(unittest.TestCase):\n# 2026-12-25 "T": https://github.com/dmitry-ai/harness/issues/943\n\tdef t1(self):\n\t\tself.assertTrue(True)\n'
-		self.assertTrue(bool(hdr.evaluate(T2._ctx('tests/foo/tests/1\u201320/1.py', good))))
-		self.assertTrue(bool(hdr.evaluate(T2._ctx('tests/foo/tests/conftest.py', good))))
-		self.assertTrue(bool(hdr.evaluate(T2._ctx('tests/1\u201320/1.py', 'import importlib\nimportlib.import_module("tests.1\u201320.2")\n' + good))))
-		self.assertTrue(bool(hdr.evaluate(T2._ctx('tests/1\u201320/1.py', 'import importlib\nimportlib.import_module("1\u201320.2")\n' + good))))
+		self.assertEqual((), slp.evaluate(T2._ctx('tests/1\u201320/9.py', 'import asyncio\nasync def f():\n\tawait asyncio.sleep(delay=0.01)\n')))
+		for s_bad in ('from time import sleep as s\ns(10)\n', 'from asyncio import sleep as a\nasync def f():\n\tawait a(10)\n', 'from asyncio.tasks import sleep\nasync def f():\n\tawait sleep(5.0)\n', 'import asyncio.tasks\nasync def f():\n\tawait asyncio.tasks.sleep(5.0)\n', 'from time import *\nsleep(5.0)\n', 'import importlib\nimportlib.import_module("time").sleep(5.0)\n'):
+			self.assertTrue(bool(slp.evaluate(T2._ctx('/repo/tests/1\u201320/9.py', s_bad))))
 		self.assertEqual('1\u201320/1.py', TestLayoutSpecification.test_tail('/repo/tests/1\u201320/1.py', repo_root='/repo'))
 		self.assertEqual('1\u201320/1.py', TestLayoutSpecification.test_tail('/repo/tests/1\u201320/1.py'))
 		self.assertIsNone(TestLayoutSpecification.test_tail('.tests/1\u201320/1.py'))
 		self.assertIsNone(TestLayoutSpecification.test_tail('C:/work/repo/scripts/foo/tests/bar.py'))
-		self.assertEqual((), slp.evaluate(T2._ctx('tests/1\u201320/9.py', 'import asyncio\nasync def f():\n\tawait asyncio.sleep(delay=0.01)\n')))
-		for s_bad in ('from asyncio.tasks import sleep\nasync def f():\n\tawait sleep(5.0)\n', 'import asyncio.tasks\nasync def f():\n\tawait asyncio.tasks.sleep(5.0)\n', 'from time import *\nsleep(5.0)\n', 'import importlib\nimportlib.import_module("time").sleep(5.0)\n'):
-			self.assertTrue(bool(slp.evaluate(T2._ctx('/repo/tests/1\u201320/9.py', s_bad))))
-		for p_bad in ('from concurrent.futures.process import ProcessPoolExecutor as P\nP()\n', 'import concurrent.futures.process as p\np.ProcessPoolExecutor()\n', 'from concurrent.futures import process\nprocess.ProcessPoolExecutor()\n', 'import concurrent as c\nc.futures.ProcessPoolExecutor()\n', 'import importlib\nimportlib.import_module("concurrent.futures.process")\n', 'from os import *\nsystem("x")\n', 'from asyncio import *\nasync def f():\n\tawait create_subprocess_exec("x")\n', 'import importlib\nimportlib.import_module("os").system("x")\n', '__import__("os").popen("x")\n'):
-			self.assertTrue(bool(sub.evaluate(T2._ctx('/repo/tests/1\u201320/9.py', p_bad))))
+		self.assertIsNone(TestLayoutSpecification.test_tail('scripts/foo/tests/bar.py'))
+	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		from Df.Harness.Aspect.Checks.TestStructureHeaderCheck import TestStructureHeaderCheck
+		from Df.Harness.Aspect.Checks.TestSubprocessGuardCheck import TestSubprocessGuardCheck
+		sub = TestSubprocessGuardCheck()
+		for src in ('from asyncio.subprocess import create_subprocess_exec\n', 'import asyncio.subprocess\nasyncio.subprocess.create_subprocess_exec("x")\n', 'from asyncio import subprocess as sp\nsp.create_subprocess_exec("x")\n', 'from importlib import import_module\nimport_module("subprocess")\n', 'import importlib\nimportlib.import_module(name="subprocess")\n', 'import builtins\nbuiltins.__import__("subprocess")\n', 'from concurrent.futures import ProcessPoolExecutor\n', 'import os\nos.posix_spawn("x", [], {})\n', 'from concurrent.futures.process import ProcessPoolExecutor as P\nP()\n', 'import concurrent.futures.process as p\np.ProcessPoolExecutor()\n', 'from concurrent.futures import process\nprocess.ProcessPoolExecutor()\n', 'import concurrent as c\nc.futures.ProcessPoolExecutor()\n', 'import importlib\nimportlib.import_module("concurrent.futures.process")\n', 'from os import *\nsystem("x")\n', 'from asyncio import *\nasync def f():\n\tawait create_subprocess_exec("x")\n', 'import importlib\nimportlib.import_module("os").system("x")\n', '__import__("os").popen("x")\n'):
+			self.assertTrue(bool(sub.evaluate(T2._ctx('/repo/tests/1\u201320/9.py', src))))
+		self.assertTrue(bool(sub.evaluate(T2._ctx('tests/foo/tests/conftest.py', 'import subprocess\n'))))
+		self.assertEqual((), sub.evaluate(T2._ctx('scripts/foo/tests/bar.py', 'import subprocess\n')))
+		hdr = TestStructureHeaderCheck()
+		good = '# 2026-12-25 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nimport unittest\nclass T1(unittest.TestCase):\n# 2026-12-25 "T": https://github.com/dmitry-ai/harness/issues/943\n\tdef t1(self):\n\t\tself.assertTrue(True)\n'
+		for bad_rel, bad_src in (('tests/foo/tests/1\u201320/1.py', good), ('tests/foo/tests/conftest.py', good), ('tests/1\u201320/1.py', 'import importlib\nimportlib.import_module("tests.1\u201320.2")\n' + good), ('tests/1\u201320/1.py', 'import importlib\nimportlib.import_module("1\u201320.2")\n' + good)):
+			self.assertTrue(bool(hdr.evaluate(T2._ctx(bad_rel, bad_src))))

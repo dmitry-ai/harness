@@ -93,7 +93,6 @@ class AspectCatalog:
 			AspectSpec(id='code2.js_private_jsdoc', rule_ref='CODE-2', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=260, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck', class_name='Code2JsPrivateJsdocCheck'),
 		)
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
-	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# @used-by :meth:`AspectCatalog.build_registry()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1NoBlankLinesCheck.Code1NoBlankLinesCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1SingleQuotesCheck.Code1SingleQuotesCheck.evaluate()`
@@ -109,6 +108,7 @@ class AspectCatalog:
 		surfs = frozenset({'code_file'})
 		tools = frozenset({'edit_file', 'write_file'})
 		return (
+			# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 			AspectSpec(id='code4.test_subprocess_guard', rule_ref='CODE-4', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=216, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestSubprocessGuardCheck', class_name='TestSubprocessGuardCheck'),
 			AspectSpec(id='code4.test_sleep_budget', rule_ref='CODE-4', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=217, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestSleepBudgetCheck', class_name='TestSleepBudgetCheck'),
 			AspectSpec(id='code3.test_structure_header', rule_ref='CODE-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=218, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestStructureHeaderCheck', class_name='TestStructureHeaderCheck'),
@@ -216,6 +216,7 @@ class AspectCatalog:
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
 	# @used-by tests/1–20/2.py::T2::t4
+	# @used-by tests/1–20/3.py::T3::t5
 	@classmethod
 	def sub_registry(cls, aspect_ids: Collection[str]) -> AspectRegistry:
 		key = frozenset(aspect_ids)

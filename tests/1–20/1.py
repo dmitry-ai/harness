@@ -29,9 +29,20 @@ import unittest
 # 2026-12-25 "Remove legacy subprocess tests while preserving conftest and git_fixture_cache": https://github.com/dmitry-ai/harness/issues/941
 # 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 class T1(unittest.TestCase):
+	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+	# @used-by :meth:`T1.t4()`
+	@staticmethod
+	def _fake_git_read(diff_out: bytes):
+		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+		# @used-by :meth:`T1._fake_git_read()`
+		def _read(_gate: object, args: list[str], **_kw: object) -> SimpleNamespace:
+			cmd = args[0] if args else ''
+			out = diff_out if 'diff' == cmd else (b'a' * 40 if 'rev-parse' == cmd else b'')
+			return SimpleNamespace(returncode=0, stdout=out)
+		return _read
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
-	# @used-by :meth:`T1.t2()`
 	# @used-by :meth:`T1.t3()`
+	# @used-by :meth:`T1.t9()`
 	@staticmethod
 	def _seed_layout(root: Path) -> Path:
 		(root / 'scripts').mkdir(parents=True, exist_ok=True)
@@ -43,6 +54,17 @@ class T1(unittest.TestCase):
 		live_f.parent.mkdir(parents=True, exist_ok=True)
 		live_f.write_text('import unittest\n', encoding='utf-8')
 		return num_f
+	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+	# @used-by :meth:`T1.t7()`
+	# @used-by :meth:`T1.t8()`
+	@staticmethod
+	def _seed_xref(root: Path, m_src: str, t_src: str) -> tuple[Path, Path]:
+		mf, tf = (root / 'scripts/pkg/m.py', root / 'tests/1\u201320/1.py')
+		mf.parent.mkdir(parents=True, exist_ok=True)
+		tf.parent.mkdir(parents=True, exist_ok=True)
+		mf.write_text(m_src, encoding='utf-8')
+		tf.write_text(t_src, encoding='utf-8')
+		return (mf, tf)
 	# 2026-12-25 "Remove legacy subprocess tests while preserving conftest and git_fixture_cache": https://github.com/dmitry-ai/harness/issues/941
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :mod:`unittest`
@@ -54,8 +76,8 @@ class T1(unittest.TestCase):
 		self.assertEqual([0.01], clock.sleeps)
 		self.assertEqual(105.01, clock.monotonic())
 		loader = unittest.TestLoader()
-		# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
-		self.assertEqual(['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8'], loader.getTestCaseNames(T1))
+		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+		self.assertEqual(['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 't10'], loader.getTestCaseNames(T1))
 		loader.testNamePatterns = ['*t2*']
 		self.assertEqual(['t2'], loader.getTestCaseNames(T1))
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
@@ -78,26 +100,6 @@ class T1(unittest.TestCase):
 		self.assertTrue(TestLayoutSpecification.is_numbered_test_method('T1', 't1', 'tests/1\u201320/1.py'))
 		self.assertFalse(TestLayoutSpecification.is_numbered_test_method('T2', 't1', 'tests/1\u201320/1.py'))
 		self.assertFalse(TestLayoutSpecification.is_numbered_test_method('T1', '_seed_layout', 'tests/1\u201320/1.py'))
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			num_f = T1._seed_layout(root)
-			tdir = root / 'tests'
-			self.assertEqual([num_f.resolve()], TestLayoutSpecification.discover_test_files(tdir))
-			self.assertEqual([num_f.resolve()], TestLayoutSpecification.discover_test_files(tdir, include_live=True))
-			self.assertEqual([num_f.resolve()], TestLayoutSpecification.discover_test_files(tdir, pattern='[1-9]*.py'))
-			(tdir / 'test_legacy.py').unlink()
-			self.assertFalse(TestLayoutSpecification.can_collapse_pytest_dir(tdir, [num_f]))
-			(tdir / 'live/test_live_x.py').unlink()
-			self.assertTrue(TestLayoutSpecification.can_collapse_pytest_dir(tdir, [num_f]))
-			self.assertTrue(TestLayoutSpecification.is_discoverable_test_rel('tests/1\u201320/1.py'))
-			self.assertFalse(TestLayoutSpecification.is_discoverable_test_rel('tests/test_legacy.py'))
-			self.assertFalse(TestLayoutSpecification.is_discoverable_test_rel('tests/live/test_live_x.py', include_live=True))
-			self.assertEqual(('tier1', '1\u201320/1.py'), TestLayoutSpecification.classify_land_test_rel('tests/1\u201320/1.py'))
-			self.assertIsNone(TestLayoutSpecification.classify_land_test_rel('tests/test_legacy.py'))
-			self.assertEqual(num_f.resolve(), TestLayoutSpecification.resolve_xref_test_target(tdir, ['1\u201320', '1', 'T1', 't1']))
-			self.assertIsNone(TestLayoutSpecification.resolve_xref_test_target(tdir, ['test_legacy']))
-			pp_entries = TestLayoutSpecification.unittest_pythonpath(tdir).split(os.pathsep)
-			self.assertLess(pp_entries.index(str(root / 'scripts')), pp_entries.index(str(tdir)))
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
@@ -124,23 +126,11 @@ class T1(unittest.TestCase):
 				tf.write_text(f'import unittest\nclass T{idx}(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertEqual({idx}, {idx})\n', encoding='utf-8')
 			idx_p = base / 'idx.json'
 			TestImpactIndex.save(idx_p, {'anchor_commit_sha': 'a' * 40, 'aspect_to_tests': {'sym:scripts/m.py::f': ['tests/1\u201320/1.py']}, 'selective_commits_since_anchor': 0})
-			# @used-by :meth:`T1.t4()`
-			def _fake_read(_gate: object, args: list[str], **_kw: object) -> SimpleNamespace:
-				cmd = args[0] if args else ''
-				out = b'M\x00tests/1\xe2\x80\x9320/1.py\x00' if 'diff' == cmd else (b'a' * 40 if 'rev-parse' == cmd else b'')
-				return SimpleNamespace(returncode=0, stdout=out)
-			with patch.object(RepoGate, 'run_read', _fake_read):
+			# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+			with patch.object(RepoGate, 'run_read', T1._fake_git_read(b'M\x00tests/1\xe2\x80\x9320/1.py\x00')):
 				plan = AstDiffImpactSelector.select(base, 'main', index_path=idx_p)
-			self.assertEqual('impact_subset', plan.mode)
-			self.assertIsNone(plan.fallback_reason)
-			self.assertEqual(('1\u201320/1.py',), plan.tier1_modules)
-			self.assertEqual((), plan.live_modules)
-			# @used-by :meth:`T1.t4()`
-			def _fake_bad(_gate: object, args: list[str], **_kw: object) -> SimpleNamespace:
-				cmd = args[0] if args else ''
-				out = b'M\x00tests/foo/tests/1\xe2\x80\x9320/1.py\x00' if 'diff' == cmd else (b'a' * 40 if 'rev-parse' == cmd else b'')
-				return SimpleNamespace(returncode=0, stdout=out)
-			with patch.object(RepoGate, 'run_read', _fake_bad):
+			self.assertEqual(('impact_subset', None, ('1\u201320/1.py',), ()), (plan.mode, plan.fallback_reason, plan.tier1_modules, plan.live_modules))
+			with patch.object(RepoGate, 'run_read', T1._fake_git_read(b'M\x00tests/foo/tests/1\xe2\x80\x9320/1.py\x00')):
 				bad_plan = AstDiffImpactSelector.select(base, 'main', index_path=idx_p)
 			self.assertEqual('global_infra_changed', bad_plan.fallback_reason)
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
@@ -158,18 +148,6 @@ class T1(unittest.TestCase):
 		self.assertFalse(RatchetGuard.match_target('1\u201320/2', 'tests/1\u201320/1.py'))
 		parsed = RatchetGuard.parse_ratchet_ok_lines('RATCHET-OK: tests/1\u201320/1.py \u2014 User authorized numbered test contract migration\nRATCHET-OK: 1\u201320/1 \u2013 User authorized numbered test contract migration\nRATCHET-OK: 1\u201320/1: User authorized numbered test contract migration')
 		self.assertEqual(['tests/1\u201320/1.py', '1\u201320/1', '1\u201320/1'], [t for t, _ in parsed])
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			tf = root / 'tests/1\u201320/1.py'
-			tf.parent.mkdir(parents=True, exist_ok=True)
-			tf.write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef _helper(self):\n\t\treturn 1\n\tdef t1(self):\n\t\tself.assertEqual(1, self._helper())\n', encoding='utf-8')
-			edges = Graph(Model(root).build_repo_index()).build()
-			self.assertIn(('unittest', 'mod'), edges.get('1\u201320.1.T1.t1', set()))
-			self.assertIn(('1\u201320.1.T1.t1', 'meth'), edges.get('1\u201320.1.T1._helper', set()))
-		self.assertIn(r'tests/1\u201320/1.py', CanaryProbeScripts.CANARY_PROBE)
-		self.assertNotIn('test_canary.py', CanaryProbeScripts.CANARY_PROBE)
-		self.assertIn(r'tests/1\u201320/1.py', CanaryProbeScripts.LARGE_CANARY_PROBE)
-		self.assertNotIn('test_canary.py', CanaryProbeScripts.LARGE_CANARY_PROBE)
 	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
@@ -187,11 +165,8 @@ class T1(unittest.TestCase):
 	def t7(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			mf, tf = (root / 'scripts/pkg/m.py', root / 'tests/1\u201320/1.py')
-			mf.parent.mkdir(parents=True, exist_ok=True)
-			tf.parent.mkdir(parents=True, exist_ok=True)
-			mf.write_text('def calc() -> int:\n\treturn 1\n', encoding='utf-8')
-			tf.write_text('from pkg.m import calc\nimport unittest\nclass T1(unittest.TestCase):\n\tdef _helper(self) -> int:\n\t\treturn calc()\n\tdef t1(self) -> None:\n\t\tself.assertEqual(1, self._helper())\n', encoding='utf-8')
+			# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+			mf, tf = T1._seed_xref(root, 'def calc() -> int:\n\treturn 1\n', 'from pkg.m import calc\nimport unittest\nclass T1(unittest.TestCase):\n\tdef _helper(self) -> int:\n\t\treturn calc()\n\tdef t1(self) -> None:\n\t\tself.assertEqual(1, self._helper())\n')
 			Syncer(root).sync(apply=True)
 			files = Model(root).build_repo_index()['files']
 			m_src, t_src = (files['scripts/pkg/m.py']['source'], files['tests/1\u201320/1.py']['source'])
@@ -216,14 +191,47 @@ class T1(unittest.TestCase):
 			root = Path(td).resolve()
 			for bad in ('tests/1\u201320/999.py', 'tests/1\u201320/1.py::123bad', 'tests/1\u201320/1.py::T1.t4', 'tests/1\u201320/1.py::T1::t4 extra'):
 				self.assertFalse(Tags.is_valid_external_target(bad, root))
-			mf, tf = (root / 'scripts/pkg/m.py', root / 'tests/1\u201320/1.py')
-			mf.parent.mkdir(parents=True, exist_ok=True)
-			tf.parent.mkdir(parents=True, exist_ok=True)
-			tf.write_text('import unittest\nclass T1(unittest.TestCase):\n\t# @used-by :mod:`unittest`\n\tdef t1(self) -> None:\n\t\tself.assertTrue(True)\n', encoding='utf-8')
-			mf.write_text('# @used-by unused\ndef calc() -> int:\n\t# @uses :meth:`1\u201320.1.T1.t1()`\n\treturn 1\n', encoding='utf-8')
+			# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+			mf, _ = T1._seed_xref(root, '# @used-by unused\ndef calc() -> int:\n\t# @uses :meth:`1\u201320.1.T1.t1()`\n\treturn 1\n', 'import unittest\nclass T1(unittest.TestCase):\n\t# @used-by :mod:`unittest`\n\tdef t1(self) -> None:\n\t\tself.assertTrue(True)\n')
 			self.assertFalse(Syncer.check_repo(root)['valid'])
 			v = WorktreeRebaseVerifier(root, root, 'task/x', 'main', run_tests=True, workers=1)
 			self.assertEqual(('unresolved', None), v._WorktreeRebaseVerifier__resolve_xref_target(root / 'tests', 'tests/1\u201320/1.py::123bad', mf))
 			self.assertEqual(('unresolved', None), v._WorktreeRebaseVerifier__resolve_xref_target(root / 'tests', ':meth:`foo.1bad.bar()`', mf))
 			with patch.object(CommentDiff, 'git_read_text', side_effect=['def f():\n\treturn 1\n', '# @used-by tests/1\u201320/1.py::T1::t1\ndef f():\n\treturn 1\n']):
 				self.assertTrue(BatchWorktreeLander._BatchWorktreeLander__is_xref_comment_only(root, 'a', 'b', 'scripts/pkg/m.py'))
+	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			num_f, tdir = (T1._seed_layout(root), root / 'tests')
+			for kw in ({}, {'include_live': True}, {'pattern': '[1-9]*.py'}):
+				self.assertEqual([num_f.resolve()], TestLayoutSpecification.discover_test_files(tdir, **kw))
+			(tdir / 'test_legacy.py').unlink()
+			self.assertFalse(TestLayoutSpecification.can_collapse_pytest_dir(tdir, [num_f]))
+			(tdir / 'live/test_live_x.py').unlink()
+			self.assertTrue(TestLayoutSpecification.can_collapse_pytest_dir(tdir, [num_f]))
+			self.assertTrue(TestLayoutSpecification.is_discoverable_test_rel('tests/1\u201320/1.py'))
+			self.assertFalse(TestLayoutSpecification.is_discoverable_test_rel('tests/test_legacy.py'))
+			self.assertFalse(TestLayoutSpecification.is_discoverable_test_rel('tests/live/test_live_x.py', include_live=True))
+			self.assertEqual(('tier1', '1\u201320/1.py'), TestLayoutSpecification.classify_land_test_rel('tests/1\u201320/1.py'))
+			self.assertIsNone(TestLayoutSpecification.classify_land_test_rel('tests/test_legacy.py'))
+			self.assertEqual(num_f.resolve(), TestLayoutSpecification.resolve_xref_test_target(tdir, ['1\u201320', '1', 'T1', 't1']))
+			self.assertIsNone(TestLayoutSpecification.resolve_xref_test_target(tdir, ['test_legacy']))
+			pp = TestLayoutSpecification.unittest_pythonpath(tdir).split(os.pathsep)
+			self.assertLess(pp.index(str(root / 'scripts')), pp.index(str(tdir)))
+	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tf = root / 'tests/1\u201320/1.py'
+			tf.parent.mkdir(parents=True, exist_ok=True)
+			tf.write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef _helper(self):\n\t\treturn 1\n\tdef t1(self):\n\t\tself.assertEqual(1, self._helper())\n', encoding='utf-8')
+			edges = Graph(Model(root).build_repo_index()).build()
+			self.assertIn(('unittest', 'mod'), edges.get('1\u201320.1.T1.t1', set()))
+			self.assertIn(('1\u201320.1.T1.t1', 'meth'), edges.get('1\u201320.1.T1._helper', set()))
+		self.assertIn(r'tests/1\u201320/1.py', CanaryProbeScripts.CANARY_PROBE)
+		self.assertNotIn('test_canary.py', CanaryProbeScripts.CANARY_PROBE)
+		self.assertIn(r'tests/1\u201320/1.py', CanaryProbeScripts.LARGE_CANARY_PROBE)
+		self.assertNotIn('test_canary.py', CanaryProbeScripts.LARGE_CANARY_PROBE)

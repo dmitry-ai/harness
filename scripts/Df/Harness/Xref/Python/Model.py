@@ -11,14 +11,14 @@ class Model:
 	# @used-by :func:`agent_tools.xref.python_model.build_python_repo_index()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
-	# @used-by tests/1–20/1.py::T1::t5
+	# @used-by tests/1–20/1.py::T1::t10
 	# @used-by tests/1–20/1.py::T1::t7
 	def __init__(self, repo_root: Path, *, overrides_map: dict[str, str] | None=None) -> None:
 		self.__repo_root, self.__overrides_map = (Path(repo_root).resolve(), overrides_map)
 	# @used-by :func:`agent_tools.xref.python_model.build_python_repo_index()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
-	# @used-by tests/1–20/1.py::T1::t5
+	# @used-by tests/1–20/1.py::T1::t10
 	# @used-by tests/1–20/1.py::T1::t7
 	def build_repo_index(self) -> dict:
 		idx = {'by_module': {}, 'classes': {}, 'files': {}, 'methods_by_name': {}, 'property_accessors': {}, 'repo_root': self.__repo_root, 'symbols': {}}

@@ -9,6 +9,8 @@ import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class IssueCommentScanner:
 	HASH_SUFFIXES = frozenset({'.awk', '.bash', '.pl', '.ps1', '.psd1', '.psm1', '.py', '.pyi', '.rb', '.sh', '.zsh'})
+	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+	ISO_DATE_RE = re.compile(r'\b20\d{2}-\d{2}-\d{2}\b')
 	SUPPORTED_SUFFIXES = frozenset({
 		'.awk', '.bash', '.bat', '.c', '.cc', '.cjs', '.cmd', '.cpp', '.cs', '.css', '.cxx', '.h', '.hpp', '.html', '.hxx',
 		'.java', '.js', '.jsx', '.kt', '.kts', '.less', '.mjs', '.php', '.phtml', '.pl', '.ps1', '.psd1', '.psm1', '.py',
@@ -34,6 +36,32 @@ class IssueCommentScanner:
 		else:
 			end_line, seen = IssueCommentScanner.__scan_brace_end(lines, start_line)
 			r = (start_line, end_line, 'block' if seen else 'stmt')
+		return r
+	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+	# @used-by :meth:`IssueCommentScanner.build_py_ast_info()`
+	@staticmethod
+	def __collect_py_symbols(stmts: list[ast.stmt], prefix: str, symbols: dict[str, list[tuple[int, int, str]]]) -> None:
+		for node in stmts:
+			if isinstance(node, IssueCommentScanner.__PY_DEF_TYPES):
+				st = IssueCommentScanner.__node_start_line(node)
+				qname = f'{prefix}.{node.name}' if prefix else node.name
+				kind = 'class' if isinstance(node, ast.ClassDef) else ('method' if prefix else 'function')
+				symbols.setdefault(qname, []).append((st, int(node.lineno), kind))
+				if isinstance(node, ast.ClassDef):
+					IssueCommentScanner.__collect_py_symbols(node.body, qname, symbols)
+	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+	# @used-by :meth:`IssueCommentScanner.__record_py_node()`
+	@staticmethod
+	def __func_header_end(node: ast.FunctionDef | ast.AsyncFunctionDef, src_lines: list[str]) -> int:
+		b0 = node.body[0] if node.body else None
+		r = int(node.lineno)
+		if None is not b0:
+			b_start = IssueCommentScanner.__node_start_line(b0)
+			for ln in range(min(b_start - 1, len(src_lines)), r, -1):
+				s = src_lines[ln - 1].strip()
+				if s and (not s.startswith('#')):
+					r = ln
+					break
 		return r
 	# @used-by :meth:`IssueCommentScanner.__is_pure_comment_line()`
 	@staticmethod
@@ -64,17 +92,28 @@ class IssueCommentScanner:
 		else:
 			r = (IssueCommentScanner.__is_line_comment_prefix(s, suffix), False)
 		return r
-	# @used-by :meth:`IssueCommentScanner.build_py_spans()`
+	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+	# @used-by :meth:`IssueCommentScanner.__collect_py_symbols()`
+	# @used-by :meth:`IssueCommentScanner.__func_header_end()`
+	# @used-by :meth:`IssueCommentScanner.__record_py_node()`
 	@staticmethod
-	def __record_py_node(node: ast.AST, spans: dict[int, tuple[int, int, str]], class_methods: dict[int, list[tuple[int, int]]]) -> None:
+	def __node_start_line(node: ast.AST) -> int:
+		decs = getattr(node, 'decorator_list', ())
+		return min((int(d.lineno) for d in decs), default=int(node.lineno))
+	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+	# @used-by :meth:`IssueCommentScanner.build_py_ast_info()`
+	@staticmethod
+	def __record_py_node(node: ast.AST, spans: dict[int, tuple[int, int, str]], class_methods: dict[int, list[tuple[int, int]]], func_header_end: dict[int, int], src_lines: list[str]) -> None:
 		if isinstance(node, IssueCommentScanner.__PY_DEF_TYPES):
-			decs = [int(d.lineno) for d in getattr(node, 'decorator_list', ())]
-			st = min(decs) if decs else int(node.lineno)
+			st = IssueCommentScanner.__node_start_line(node)
 			en = int(getattr(node, 'end_lineno', node.lineno) or node.lineno)
 			kind = 'class' if isinstance(node, ast.ClassDef) else 'func'
 			spans[st] = spans[int(node.lineno)] = (st, en, kind)
 			if isinstance(node, ast.ClassDef):
-				class_methods[st] = [(int(m.lineno), int(getattr(m, 'end_lineno', m.lineno) or m.lineno)) for m in node.body if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))]
+				class_methods[st] = [(IssueCommentScanner.__node_start_line(m), int(getattr(m, 'end_lineno', m.lineno) or m.lineno)) for m in node.body if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))]
+			else:
+				hdr_end = IssueCommentScanner.__func_header_end(node, src_lines)
+				func_header_end[st] = func_header_end[int(node.lineno)] = hdr_end
 		elif isinstance(node, IssueCommentScanner.__PY_BLOCK_TYPES):
 			st = int(node.lineno)
 			spans.setdefault(st, (st, int(getattr(node, 'end_lineno', st) or st), 'block'))
@@ -103,11 +142,19 @@ class IssueCommentScanner:
 			t_urls = IssueCommentScanner.__trailing_comment_urls(raw, suffix)
 			if t_urls:
 				st['issue_lines'][idx] = t_urls
+				# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+				if IssueCommentScanner.ISO_DATE_RE.search(raw):
+					st['date_lines'].add(idx)
 	# @used-by :meth:`IssueCommentScanner.scan()`
 	@staticmethod
 	def __scan_record_comment(st: dict, idx: int, raw: str) -> None:
+		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+		st['comment_lines'].add(idx)
 		if IssueCommentScanner.__AUTHOR_RE.search(raw):
 			st['author_lines'].append(idx)
+		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+		if IssueCommentScanner.ISO_DATE_RE.search(raw):
+			st['date_lines'].add(idx)
 		urls = _GITHUB_ISSUE_URL_RE.findall(raw)
 		if urls:
 			st['issue_lines'][idx] = urls
@@ -140,19 +187,24 @@ class IssueCommentScanner:
 						end_line = idx + 1
 						break
 		return (start_line, end_line, kind)
-	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.__check_diff_issue_lines()`
+	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.check()`
 	@staticmethod
-	def build_py_spans(source: str) -> tuple[dict[int, tuple[int, int, str]], dict[int, list[tuple[int, int]]]]:
+	def build_py_ast_info(source: str) -> dict:
 		spans: dict[int, tuple[int, int, str]] = {}
 		class_methods: dict[int, list[tuple[int, int]]] = {}
+		func_header_end: dict[int, int] = {}
+		symbols: dict[str, list[tuple[int, int, str]]] = {}
+		src_lines = (source or '').splitlines()
 		try:
 			tree = ast.parse(source or '')
 		except SyntaxError:
 			tree = None
 		if None is not tree:
+			IssueCommentScanner.__collect_py_symbols(tree.body, '', symbols)
 			for node in ast.walk(tree):
-				IssueCommentScanner.__record_py_node(node, spans, class_methods)
-		return (spans, class_methods)
+				IssueCommentScanner.__record_py_node(node, spans, class_methods, func_header_end, src_lines)
+		return {'class_methods': class_methods, 'func_header_end': func_header_end, 'spans': spans, 'symbols': symbols}
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.__check_body_placement()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.__check_header_placement()`
 	@staticmethod
@@ -192,7 +244,8 @@ class IssueCommentScanner:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.check()`
 	def scan(self) -> dict:
-		st = {'author_lines': [], 'code_lines': set(), 'header_end': 0, 'issue_lines': {}, 'seen_code': False}
+		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+		st = {'author_lines': [], 'code_lines': set(), 'comment_lines': set(), 'date_lines': set(), 'header_end': 0, 'issue_lines': {}, 'seen_code': False}
 		in_block = False
 		for idx, raw in enumerate(self.__lines, 1):
 			s = raw.lstrip('\ufeff').strip()

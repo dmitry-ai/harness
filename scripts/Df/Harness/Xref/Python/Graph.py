@@ -22,13 +22,13 @@ class Graph:
 	# @used-by :func:`agent_tools.xref.python_graph.build_python_call_graph()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
-	# @used-by tests/1–20/1.py::T1::t5
+	# @used-by tests/1–20/1.py::T1::t10
 	def __init__(self, repo_index: dict) -> None:
 		self.__repo_index, self.__res = (repo_index, TypeResolver(repo_index))
 	# @used-by :func:`agent_tools.xref.python_graph.build_python_call_graph()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
-	# @used-by tests/1–20/1.py::T1::t5
+	# @used-by tests/1–20/1.py::T1::t10
 	def build(self) -> dict[str, set[tuple[str, str]]]:
 		used_by: dict[str, set[tuple[str, str]]] = {}
 		was_gc = gc.isenabled()
