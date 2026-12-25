@@ -2,8 +2,11 @@
 # 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
+from unittest.mock import patch
 import ast
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -18,11 +21,30 @@ from Df.Harness.Gate.ArchPrepareCommandParser import ArchPrepareCommandParser
 from Df.Harness.Gate.EpistemicConvergenceGate import EpistemicConvergenceGate
 _CID = '11111111-1111-1111-1111-111111111111'
 class Tier0SymbolContractVerifierTests(unittest.TestCase):
+	# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
+	# @used-by :meth:`Tier0SymbolContractVerifierTests.__seed_self_hosted_repo()`
+	# @used-by :meth:`Tier0SymbolContractVerifierTests.test_06_self_hosted_xref_gates_route_engine_edits_and_clean_rollout_commits()`
+	@staticmethod
+	def __git(repo: Path, *args: str) -> None:
+		subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True, timeout=20)
+	# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
+	# @used-by :meth:`Tier0SymbolContractVerifierTests.test_06_self_hosted_xref_gates_route_engine_edits_and_clean_rollout_commits()`
+	def __seed_self_hosted_repo(self, repo: Path) -> tuple[str, str]:
+		eng_v1 = 'from pathlib import Path\nclass Engine:\n\t# @used-by unused\n\tdef __init__(self, repo_root) -> None:\n\t\tself.__root = Path(repo_root)\n\t# @used-by unused\n\tdef check(self, *, lang="all", files=None, overrides_map=None) -> dict:\n\t\treturn {"file_count": 1, "issue_count": 0, "issues": [], "lang": lang, "repo": self.__root.as_posix(), "valid": True}\n'
+		eng_v2 = 'from pathlib import Path\nclass Engine:\n\t# @used-by unused\n\tdef __init__(self, repo_root) -> None:\n\t\tself.__root = Path(repo_root)\n\t# @used-by unused\n\tdef check(self, *, lang="all", files=None, overrides_map=None) -> dict:\n\t\tdef_files = ["scripts/app.py"] if "python" == lang else (["web/ui.js"] if "js" == lang else [])\n\t\ttargets = list(files) if None is not files else def_files\n\t\tissues = []\n\t\tfor rel in targets:\n\t\t\tif (self.__root / rel).is_file() or rel in (overrides_map or {}):\n\t\t\t\ttxt = (overrides_map or {}).get(rel) or (self.__root / rel).read_text(encoding="utf-8")\n\t\t\t\tif "Df/Harness/Xref/" not in rel and "SELF_HOST_V2_OK" not in txt:\n\t\t\t\t\tissues.append(f"XREF: {rel}:1 missing SELF_HOST_V2_OK")\n\t\treturn {"file_count": len(targets), "issue_count": len(issues), "issues": issues, "lang": lang, "repo": self.__root.as_posix(), "valid": not issues}\n'
+		self.__write_py(repo, 'scripts/Df/Harness/Xref/Engine.py', eng_v1)
+		self.__write_py(repo, 'scripts/app.py', '# @used-by unused\ndef f() -> int:\n\treturn 1\n')
+		self.__write_py(repo, 'web/ui.js', '/** @used-by unused */\nexport function render() { return 1; }\n')
+		for args in (('init', '-b', 'main'), ('config', 'user.email', 't@e.com'), ('config', 'user.name', 'T'), ('add', '.'), ('commit', '--no-verify', '-m', 'init')):
+			self.__git(repo, *args)
+		return (eng_v1, eng_v2)
+	# @used-by :meth:`Tier0SymbolContractVerifierTests.__seed_self_hosted_repo()`
 	# @used-by :meth:`Tier0SymbolContractVerifierTests.test_01_spec_validator_and_preprepare_extract_link6_blob_paths()`
 	# @used-by :meth:`Tier0SymbolContractVerifierTests.test_02_symbol_contract_verifier_catches_missing_readonly_member_and_planned_multiclass()`
-	# @used-by :meth:`Tier0SymbolContractVerifierTests.test_03_symbol_contract_verifier_catches_xref_builtin_method_collision()`
+	# @used-by :meth:`Tier0SymbolContractVerifierTests.test_03_symbol_contract_verifier_allows_canonical_oop_method_names()`
 	# @used-by :meth:`Tier0SymbolContractVerifierTests.test_04_impact_manifest_builder_derives_deterministic_allowed_cross_imports()`
 	# @used-by :meth:`Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
+	# @used-by :meth:`Tier0SymbolContractVerifierTests.test_06_self_hosted_xref_gates_route_engine_edits_and_clean_rollout_commits()`
 	@staticmethod
 	def __write_py(repo: Path, rel: str, content: str) -> None:
 		p = repo / rel
@@ -65,19 +87,17 @@ class Tier0SymbolContractVerifierTests(unittest.TestCase):
 			good_spec = '## Architecture (Software Design Patterns)\n- **Pattern:** Specification\n- **Category:** Behavioral\n- **Intent:** Validate worktrees cleanly.\n- **Participants:** `scripts/Df/Harness/Arch/TargetGate.py` (`TargetGate`), `scripts/Df/Harness/Arch/NewRule.py` (`NewRule`, new single-class module), `scripts/Df/Harness/Git/WorktreeScope.py` (`WorktreeScope`, read-only dependency)\n- **Collaboration:** `TargetGate.new_check` calls `NewRule.evaluate` and `WorktreeScope.list_worktrees`.\n- **Consequences:** Clean design passes Tier-0.\n'
 			chk_ok = PrePrepareStaticGate.check('design', spec_text=good_spec, repo=repo)
 			self.assertTrue(chk_ok['valid'], chk_ok)
+	# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
 	# @used-by :mod:`unittest`
-	def test_03_symbol_contract_verifier_catches_xref_builtin_method_collision(self) -> None:
+	def test_03_symbol_contract_verifier_allows_canonical_oop_method_names(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			repo = Path(td) / 'repo'
 			for idx in range(6):
-				self.__write_py(repo, f'scripts/Df/Harness/Mod/Caller{idx}.py', f'class Caller{idx}:\n\tdef run(self, items: list[int]) -> list[int]:\n\t\titems.append({idx})\n\t\treturn items\n')
-			bad_spec = '## Architecture (Software Design Patterns)\n- **Pattern:** Memento\n- **Category:** Behavioral\n- **Intent:** Persist hook timing entries.\n- **Participants:** `scripts/Df/Harness/Hook/HookTimingLogRepository.py` (`HookTimingLogRepository`, new single-class module)\n- **Collaboration:** Callers invoke `HookTimingLogRepository.append` to store timing rows.\n- **Consequences:** Collides with list.append across repo.\n'
-			chk_bad = PrePrepareStaticGate.check('design', spec_text=bad_spec, repo=repo)
-			self.assertFalse(chk_bad['valid'])
-			self.assertTrue(any(('XREF_METHOD_COLLISION' in v and 'append' in v for v in chk_bad['violations'])), chk_bad)
-			good_spec = bad_spec.replace('HookTimingLogRepository.append', 'HookTimingLogRepository.record_timing')
-			chk_good = PrePrepareStaticGate.check('design', spec_text=good_spec, repo=repo)
-			self.assertTrue(chk_good['valid'], chk_good)
+				self.__write_py(repo, f'scripts/Df/Harness/Mod/Caller{idx}.py', f'class Caller{idx}:\n\tdef run(self, items: list[int], store: dict[str, int]) -> list[int]:\n\t\tstore.clear()\n\t\titems.append({idx})\n\t\treturn items\n')
+			oop_spec = '## Architecture (Software Design Patterns)\n- **Pattern:** Memento\n- **Category:** Behavioral\n- **Intent:** Persist hook timing entries with canonical OOP names.\n- **Participants:** `scripts/Df/Harness/Hook/HookTimingLogRepository.py` (`HookTimingLogRepository`, new single-class module)\n- **Collaboration:** Callers invoke `HookTimingLogRepository.append`, `HookTimingLogRepository.clear`, and `HookTimingLogRepository.span`.\n- **Consequences:** Canonical OOP method names are never censored by XREF_METHOD_COLLISION.\n'
+			chk = PrePrepareStaticGate.check('design', spec_text=oop_spec, repo=repo)
+			self.assertTrue(chk['valid'], chk)
+			self.assertFalse(any(('XREF_METHOD_COLLISION' in v for v in chk['violations'])), chk)
 	# @used-by :mod:`unittest`
 	def test_04_impact_manifest_builder_derives_deterministic_allowed_cross_imports(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -132,5 +152,43 @@ class Tier0SymbolContractVerifierTests(unittest.TestCase):
 				for node in ast.walk(tree):
 					if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith('Df.Harness.Gate'):
 						self.fail(f'Arch->Gate layer inversion in {pyf.name}: imports {node.module}')
+	# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
+	# @used-by :mod:`unittest`
+	def test_06_self_hosted_xref_gates_route_engine_edits_and_clean_rollout_commits(self) -> None:
+		from Df.Harness.Gate.XrefChecker import XrefChecker
+		from Df.Harness.Gate.XrefStagedGate import XrefStagedGate
+		from Df.Harness.Gate.XrefWorktreeGate import XrefWorktreeGate
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve() / 'repo'
+			eng_v1, eng_v2 = self.__seed_self_hosted_repo(repo)
+			with patch('Df.Harness.Gate.XrefChecker.df_git_read_text', side_effect=AssertionError('HEAD == main must not spawn git diff')):
+				self.assertFalse(XrefChecker.has_worktree_xref_diff(repo, 'main'))
+			self.__git(repo, 'checkout', '-b', 'task/unrelated')
+			self.__write_py(repo, 'scripts/other.py', '# @used-by unused\ndef g() -> int:\n\treturn 2\n')
+			for args in (('add', 'scripts/other.py'), ('commit', '--no-verify', '-m', 'other'), ('checkout', 'main')):
+				self.__git(repo, *args)
+			self.__write_py(repo, 'scripts/Df/Harness/Xref/Engine.py', eng_v2)
+			for args in (('add', 'scripts/Df/Harness/Xref/Engine.py'), ('commit', '--no-verify', '-m', 'main xref'), ('checkout', 'task/unrelated')):
+				self.__git(repo, *args)
+			self.assertFalse(XrefChecker.has_worktree_xref_diff(repo, 'main'))
+			for args in (('checkout', 'main'), ('reset', '--hard', 'HEAD~1'), ('checkout', '-b', 'task/xref-up')):
+				self.__git(repo, *args)
+			self.__write_py(repo, 'scripts/Df/Harness/Xref/Engine.py', eng_v2)
+			self.__git(repo, 'add', 'scripts/Df/Harness/Xref/Engine.py')
+			self.__write_py(repo, 'scripts/Df/Harness/Xref/Engine.py', eng_v1)
+			self.assertEqual([], XrefStagedGate(repo, ['scripts/Df/Harness/Xref/Engine.py'], use_index=True, strict=True).verify())
+			js_stg = XrefStagedGate(repo, ['scripts/Df/Harness/Xref/Engine.py', 'web/ui.js'], use_index=True, strict=True).verify()
+			self.assertTrue(any(('web/ui.js:1 missing SELF_HOST_V2_OK' in e for e in js_stg)), js_stg)
+			self.__write_py(repo, 'scripts/Df/Harness/Xref/Engine.py', eng_v2)
+			self.__git(repo, 'commit', '--no-verify', '-m', 'upgrade engine')
+			wt_errs = XrefWorktreeGate(repo, 'main', strict=True).verify()
+			self.assertTrue(any(('scripts/app.py:1 missing SELF_HOST_V2_OK' in e for e in wt_errs)), wt_errs)
+			self.assertTrue(any(('web/ui.js:1 missing SELF_HOST_V2_OK' in e for e in wt_errs)), wt_errs)
+			self.__write_py(repo, 'scripts/app.py', '# @used-by SELF_HOST_V2_OK\ndef f() -> int:\n\treturn 1\n')
+			self.__write_py(repo, 'web/ui.js', '/** @used-by SELF_HOST_V2_OK */\nexport function render() { return 1; }\n')
+			self.__git(repo, 'add', 'scripts/app.py', 'web/ui.js')
+			self.assertEqual([], XrefStagedGate(repo, ['scripts/app.py', 'web/ui.js'], use_index=True, strict=True).verify())
+			self.__git(repo, 'commit', '--no-verify', '-m', 'sync comments')
+			self.assertEqual([], XrefWorktreeGate(repo, 'main', strict=True).verify())
 if '__main__' == __name__:
 	unittest.main()

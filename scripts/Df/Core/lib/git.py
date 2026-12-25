@@ -10,6 +10,7 @@ _NO_WINDOW = ImmutableGitReadCache._NO_WINDOW
 # Execute a read-only Git command with `--no-optional-locks` and return stdout on success, or None.
 # @used-by :func:`agent_tools.python_integrity._git_read_text()`
 # @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_worktree()`
+# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.has_worktree_xref_diff()`
 # @used-by :meth:`Df.Harness.Gate.XrefWorktreeGate.XrefWorktreeGate.__git_changed_paths()`
 # @used-by :meth:`Df.Harness.Gate.XrefWorktreeGate.XrefWorktreeGate.verify()`
 # @used-by :meth:`Df.Harness.Grounding.MarkdownBaselineResolver.MarkdownBaselineResolver.__git_baseline()`

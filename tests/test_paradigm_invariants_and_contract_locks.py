@@ -184,9 +184,10 @@ class ParadigmInvariantsAndContractLocksTests(unittest.TestCase):
 				p.parent.mkdir(parents=True, exist_ok=True)
 				p.write_text(f'class C{idx}:\n\tdef run(self, xs: list[int]) -> list[int]:\n\t\txs.append({idx})\n\t\treturn xs\n', encoding='utf-8')
 			probe_spec = '- **Pattern:** Memento\n- **Category:** Behavioral\n- **Intent:** Log.\n- **Participants:** `scripts/Df/Harness/Mod/NewLog.py` (`NewLog`)\n- **Collaboration:** Calls `NewLog.append`.\n- **Consequences:** Fast.\n'
+			# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
 			with patch.object(Model, 'build_repo_index', side_effect=AssertionError('SymbolContractVerifier must not call full build_repo_index')):
 				errs_probe = SymbolContractVerifier.verify(repo, probe_spec, kind='design')
-			self.assertTrue(any(('XREF_METHOD_COLLISION' in e for e in errs_probe)), errs_probe)
+			self.assertEqual([], errs_probe)
 			mod = repo / 'scripts/Df/Harness/Arch/SampleA.py'
 			mod.parent.mkdir(parents=True, exist_ok=True)
 			mod.write_text('from Df.Harness.Arch.SampleB import SampleB\nclass SampleA:\n\tpass\n', encoding='utf-8')
