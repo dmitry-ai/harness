@@ -523,6 +523,7 @@ class ImmutableGitReadCache:
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__load_json_dict()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.__load_lines()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.__read_json_dict()`
+	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.is_active()`
 	# @used-by :meth:`Df.Harness.Git.MagentoComposerLocator.MagentoComposerLocator.read_manifest()`
 	# @used-by :meth:`Df.Harness.Git.MagentoModuleReleaseSpecification.MagentoModuleReleaseSpecification.__read_origin_config()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__linked_worktree_from_gitdir()`

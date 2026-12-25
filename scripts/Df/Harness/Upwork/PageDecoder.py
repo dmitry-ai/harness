@@ -86,6 +86,7 @@ class PageDecoder:
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.__read_tag_refs()`
 	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.__branch_touched()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__read_text_arg()`
+	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.__diff_test_entries()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__added_tests_and_issues()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__scoped_ratchet_stems()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__stage_impact_index()`

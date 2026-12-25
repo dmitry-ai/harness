@@ -15,6 +15,8 @@ from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 # 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
 from Df.Harness.Tdd.Enforcement import Enforcement
+# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
+from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 from Df.Harness.lib.worktree import dfh_attach_land_telemetry, dfh_fail_land
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorktreeLander:
@@ -23,6 +25,7 @@ class WorktreeLander:
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
 	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_01_single_lander_phase2_retry_hits_cache_and_records_receipt()`
 	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_03_worktree_land_cli_defaults_record_impact_false_and_routes_suite_timeout()`
+	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_fail_closed_and_proof_roundtrip()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_01_worktree_land_blocks_on_target_worktree_tdd_red_violation()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_02_sibling_violation_and_non_agent_cli_do_not_block_and_receipt_recorded()`
 	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_03_no_tests_override_on_executable_diff_does_not_forge_worktree_land_receipt()`
@@ -122,16 +125,12 @@ class WorktreeLander:
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`WorktreeLander.land()`
 	def __record_land_receipt(self, res: dict, *, started_ts: str | None=None) -> None:
-		ok_land = isinstance(res, dict) and (bool(res.get('ok')) or (bool(res.get('valid')) and bool(res.get('landed'))))
-		test_runs = int(res.get('test_runs') or 0) if isinstance(res, dict) else 0
-		tr = res.get('test_result') if isinstance(res, dict) else None
-		total = tr.get('total_tests') if isinstance(tr, dict) else None
-		tr_ok = isinstance(tr, dict) and True is tr.get('ok') and (None is total or (int is type(total) and 0 < total))
-		if ok_land and 0 < test_runs and tr_ok:
+		# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
+		if OutcomeParser.is_verified_land_result(res):
 			target_p = self.__wt_path if None is not ExecutionReceiptRepository.resolve_turns_dir(self.__wt_path) else self.__main_repo
 			# 2026-12-23 "Implement tree-addressed Phase1VerificationCache preserving TDD-FULL-GATE receipts (WT-5)": https://github.com/dmitry-ai/harness/issues/841
 			# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
-			ExecutionReceiptRepository.record('worktree_land', self.__build_land_receipt_payload(tr, test_runs, started_ts), target_path=target_p, from_runner=True)
+			ExecutionReceiptRepository.record('worktree_land', self.__build_land_receipt_payload(res['test_result'], int(res.get('test_runs') or 0), started_ts), target_path=target_p, from_runner=True)
 	# @used-by :meth:`WorktreeLander.land()`
 	def __run_optimistic_loop(self) -> dict:
 		total_runs, r, last_plan = (0, None, None)

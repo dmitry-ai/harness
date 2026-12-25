@@ -20,6 +20,8 @@ from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 from Df.Harness.Tdd.CommentDiff import CommentDiff
 from Df.Harness.Tdd.Enforcement import Enforcement
+# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
+from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 from Df.Harness.Xref.Engine import Engine
 from Df.Harness.lib.path_template import dfh_is_linked
 from Df.Harness.lib.shell import dfh_extract_issue_urls
@@ -233,11 +235,9 @@ class BatchWorktreeLander:
 	# @used-by :meth:`BatchWorktreeLander.land()`
 	@staticmethod
 	def __record_batch_receipts(main_repo: Path, items: list[dict], res: dict, *, started_ts: str) -> None:
-		ok_land = isinstance(res, dict) and (bool(res.get('ok')) or (bool(res.get('valid')) and bool(res.get('landed'))))
-		test_runs = int(res.get('test_runs') or 0) if isinstance(res, dict) else 0
-		tr = res.get('test_result') if isinstance(res, dict) else None
-		total = tr.get('total_tests') if isinstance(tr, dict) else None
-		if ok_land and 0 < test_runs and isinstance(tr, dict) and True is tr.get('ok') and (None is total or (int is type(total) and 0 < total)):
+		# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
+		if OutcomeParser.is_verified_land_result(res):
+			test_runs, tr = (int(res.get('test_runs') or 0), res['test_result'])
 			for it in items:
 				target_p = it['wt'] if None is not ExecutionReceiptRepository.resolve_turns_dir(it['wt']) else main_repo
 				# 2026-12-23 "Implement tree-addressed Phase1VerificationCache preserving TDD-FULL-GATE receipts (WT-5)": https://github.com/dmitry-ai/harness/issues/841

@@ -15,6 +15,7 @@ for p in (SCRIPTS, TESTS):
 # @used-by :meth:`TddWorktreeLandGreenTests.test_antigravity_scanners_forward_untruncated_output_to_tdd_while_capping_tool_records()`
 # @used-by :meth:`TddWorktreeLandGreenTests.test_evaluator_worktree_land_green_and_compound_soundness()`
 # @used-by :meth:`TddWorktreeLandGreenTests.test_outcome_parser_worktree_land_json_truncation_and_log_fallback()`
+# @used-by :meth:`TddWorktreeLandGreenTests.test_targeted_bootstrap_zero_test_receipt_and_merger_health_skip()`
 def _land_json_output(main_repo: str, *, valid: bool=True, landed: bool=True, test_runs: object=1, test_result: object=None, pad_chars: int=0, exit_code: int=0) -> str:
 	payload: dict[str, object] = {'valid': valid, 'landed': landed, 'main_repo': main_repo, 'test_runs': test_runs, 'test_result': test_result}
 	if 0 < pad_chars:
@@ -117,5 +118,112 @@ class TddWorktreeLandGreenTests(unittest.TestCase):
 			via_log = OutcomeParser(trunc_msg).parse()
 			self.assertTrue(via_log['worktree_land_full_green'], via_log)
 			self.assertEqual('C:/repo', via_log['worktree_land_main_repo'])
+	# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
+	# @used-by :mod:`unittest`
+	def test_targeted_bootstrap_fail_closed_and_proof_roundtrip(self) -> None:
+		from Df.Harness.Git.BatchWorktreeLander import BatchWorktreeLander
+		from Df.Harness.Git.LandBootstrapPolicy import LandBootstrapPolicy
+		from Df.Harness.Git.RepoGate import RepoGate
+		from Df.Harness.Git.WorktreeLander import WorktreeLander
+		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+		from subprocess import CompletedProcess
+		from unittest.mock import patch
+		with tempfile.TemporaryDirectory() as td:
+			wt = Path(td).resolve() / 'wt'
+			(wt / 'tests/live').mkdir(parents=True)
+			(wt / 'tests/test_fast.py').write_text('x = 1\n', encoding='utf-8')
+			(wt / 'tests/live/test_live_x.py').write_text('x = 1\n', encoding='utf-8')
+			with patch.object(RepoGate, 'run_read', return_value=CompletedProcess([], 128, b'', b'fatal: bad revision')):
+				with self.assertRaises(RuntimeError):
+					LandBootstrapPolicy.select_plan(wt, 'main')
+			plan_both = LandBootstrapPolicy.select_plan(wt, 'main', diff_entries=[('M', 'tests/test_fast.py', None), ('M', 'tests/live/test_live_x.py', None)])
+			ok_t1 = {'duration_seconds': 0.01, 'exit_code': 0, 'module_durations': {'test_fast': 0.01}, 'ok': True, 'passed_modules': 1, 'total_modules': 1, 'total_tests': 2, 'valid': True}
+			bad_l = {'duration_seconds': 0.2, 'exit_code': 1, 'failed_module': 'test_live_x', 'failure_output': 'TIMEOUT', 'module_durations': {}, 'ok': False, 'passed_modules': 0, 'timed_out': True, 'total_modules': 1, 'total_tests': 0, 'valid': False}
+			ok_l, _, res_l, _ = LandBootstrapPolicy.run_suite(wt, wt / 'tests', plan_both, added={}, workers=1, runner_fn=lambda d, _m, _c: bad_l if 'live' == d.name else ok_t1)
+			self.assertFalse(ok_l or res_l['ok'] or res_l['valid'])
+			self.assertTrue(res_l['timed_out'] and 1 == res_l['exit_code'] and 'test_live_x' == res_l['failed_module'])
+			tr_bad = {'impact_proof_sha256': 'bad', 'ok': True, 'selection_mode': 'targeted_bootstrap', 'total_tests': 0}
+			recorded: list[tuple[str, dict]] = []
+			lander = WorktreeLander(wt, wt, 'task/b', {'target_branch': 'main'})
+			with patch.object(ExecutionReceiptRepository, 'record', side_effect=lambda k, p, **_kw: recorded.append((k, p))):
+				BatchWorktreeLander._BatchWorktreeLander__record_batch_receipts(wt, [{'branch': 'task/b', 'wt': wt}], {'landed': True, 'test_result': tr_bad, 'test_runs': 1, 'valid': True}, started_ts='2026-12-25T00:00:00+00:00')
+				lander._WorktreeLander__record_land_receipt({'landed': True, 'test_result': tr_bad, 'test_runs': 1, 'valid': True}, started_ts='2026-12-25T00:00:00+00:00')
+			self.assertEqual(0, len(recorded))
+	# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
+	# @used-by :mod:`unittest`
+	def test_targeted_bootstrap_policy_and_suite_runner_in_memory(self) -> None:
+		from Df.Harness.Git.LandBootstrapPolicy import LandBootstrapPolicy
+		from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			repo, wt = (root / 'repo', root / 'wt')
+			(wt / 'tests/live').mkdir(parents=True)
+			(wt / 'tests/test_fast.py').write_text('x = 1\n', encoding='utf-8')
+			(wt / 'tests/test_untouched.py').write_text('x = 1\n', encoding='utf-8')
+			mode_fp = root / 'land-suite-mode.json'
+			self.assertFalse(LandBootstrapPolicy.is_active(repo, mode_file=mode_fp))
+			mode_fp.write_text(json.dumps({'epic_issue': 'https://github.com/dmitry-ai/harness/issues/931', 'mode': 'targeted_bootstrap'}), encoding='utf-8')
+			self.assertTrue(LandBootstrapPolicy.is_active(repo, mode_file=mode_fp))
+			plan_mod = LandBootstrapPolicy.select_plan(wt, 'main', diff_entries=[('M', 'tests/test_fast.py', None), ('D', 'tests/test_dead.py', None)])
+			self.assertEqual('targeted_bootstrap', plan_mod.mode)
+			self.assertEqual(('test_fast.py',), plan_mod.tier1_modules)
+			self.assertEqual(64, len(plan_mod.impact_proof_sha256))
+			calls: list[tuple[str, list[str]]] = []
+			fake_run = lambda tdir, mods, _cov: (calls.append((tdir.name, list(mods))) or {'duration_seconds': 0.01, 'exit_code': 0, 'module_durations': {'test_fast': 0.01}, 'ok': True, 'passed_modules': len(mods), 'total_modules': len(mods), 'total_tests': 2, 'valid': True})
+			lsr = LandSuiteRunner(repo, wt, 'main', workers=2)
+			ok, runs, res, cov = LandBootstrapPolicy.run_suite(wt, wt / 'tests', plan_mod, added={}, workers=2, runner_fn=fake_run)
+			self.assertTrue(ok and 1 == runs and cov['valid'])
+			self.assertEqual([('tests', ['test_fast.py'])], calls)
+			self.assertEqual('targeted_bootstrap', res['selection_mode'])
+			plan_del = LandBootstrapPolicy.select_plan(wt, 'main', diff_entries=[('D', 'tests/test_dead.py', None)])
+			ok_d, runs_d, res_d, _ = lsr.run_suite(wt / 'tests', selection=plan_del, added={}, timings_path=None)
+			self.assertTrue(ok_d and 1 == runs_d and 0 == res_d['total_tests'] and 'targeted_bootstrap' == res_d['selection_mode'])
+			from Df.Harness.Git.RepoGate import RepoGate
+			from Df.Harness.Tdd.DiffCoverage import DiffCoverage
+			from subprocess import CompletedProcess
+			from unittest.mock import patch
+			with patch.object(RepoGate, 'run_read', return_value=CompletedProcess([], 0, b'A\x00tests/test_fast.py\x00', b'')), patch.object(LandBootstrapPolicy, 'is_active', return_value=True):
+				self.assertEqual(('test_fast.py',), lsr.select_plan().tier1_modules)
+			with patch.object(DiffCoverage, 'select_targeted_test_modules', return_value=[wt / 'tests/test_untouched.py']):
+				_, _, _, cov_fb = LandBootstrapPolicy.run_suite(wt, wt / 'tests', plan_mod, added={'scripts/mod.py': [{'end_line': 2, 'lineno': 1, 'name': 'fn', 'start_line': 1}]}, workers=1, runner_fn=fake_run)
+			self.assertFalse(cov_fb['valid'])
+			self.assertEqual(['test_untouched.py'], calls[-1][1])
+	# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
+	# @used-by :mod:`unittest`
+	def test_targeted_bootstrap_zero_test_receipt_and_merger_health_skip(self) -> None:
+		from Df.Harness.Git.BatchWorktreeLander import BatchWorktreeLander
+		from Df.Harness.Git.LandBootstrapPolicy import LandBootstrapPolicy
+		from Df.Harness.Git.WorktreeMerger import WorktreeMerger
+		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+		from Df.Harness.Tdd.Evaluator import Evaluator
+		from Df.Harness.Tdd.EventsExtractor import EventsExtractor
+		from Df.Harness.Tdd.OutcomeParser import OutcomeParser
+		from unittest.mock import patch
+		proof = 'a' * 64
+		self.assertFalse(OutcomeParser.is_valid_land_selection('targeted_bootstrap', 'bad'))
+		self.assertTrue(OutcomeParser.is_valid_land_selection('targeted_bootstrap', proof))
+		tr_zero = {'impact_proof_sha256': proof, 'ok': True, 'selection_mode': 'targeted_bootstrap', 'summary': 'Targeted bootstrap: 0 changed test modules\nOK', 'total_tests': 0}
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			repo, dead_wt = (root / 'ext_repo', root / '\ua616/data/worktrees/boot-wt')
+			(repo / '.git').mkdir(parents=True)
+			out_txt = _land_json_output(str(repo), test_result=tr_zero)
+			self.assertTrue(OutcomeParser(out_txt).parse()['worktree_land_full_green'])
+			test_x = dead_wt / 'tests/test_x.py'
+			ev_t = {**EventsExtractor.build_file_write_event(1, test_x, cwd=root), 'scope': str(repo)}
+			ev_red = EventsExtractor.build_command_event(2, f'python -m pytest -x "{test_x}"', 'Command exited with code 1.\nFAILED tests/test_x.py\n', cwd=root)
+			ev_p = {**EventsExtractor.build_file_write_event(3, dead_wt / 'scripts/mod.py', cwd=root), 'scope': str(repo)}
+			ev_land = EventsExtractor.build_command_event(4, f'python harness.py worktree-land "{dead_wt}"', out_txt, cwd=root)
+			self.assertTrue(Evaluator([ev_t, ev_red, ev_p, ev_land], require_final_full_green=True).evaluate()['verified'])
+			recorded: list[tuple[str, dict]] = []
+			with patch.object(ExecutionReceiptRepository, 'record', side_effect=lambda k, p, **_kw: recorded.append((k, p))):
+				BatchWorktreeLander._BatchWorktreeLander__record_batch_receipts(repo, [{'branch': 'task/b', 'wt': dead_wt}], {'landed': True, 'test_result': tr_zero, 'test_runs': 1, 'valid': True}, started_ts='2026-12-25T00:00:00+00:00')
+			self.assertEqual(1, len(recorded))
+			health_calls: list[Path] = []
+			merger = WorktreeMerger(repo, dead_wt, 'task/b', 'main', run_tests=True, push=False, remove=False, test_runs=1, test_res=tr_zero, post_merge_fn=None, promote_snapshot=False, health_fn=lambda p: (health_calls.append(p) or {'ok': True}))
+			with patch.object(LandBootstrapPolicy, 'is_active', return_value=True):
+				_, err_st, _ = merger._WorktreeMerger__post_merge_checks(None, None)
+			self.assertIsNone(err_st)
+			self.assertEqual([], health_calls)
 if '__main__' == __name__:
 	unittest.main()

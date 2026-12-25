@@ -3,6 +3,8 @@
 from __future__ import annotations
 from collections.abc import Callable, Sequence
 from pathlib import Path
+# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
+from Df.Harness.Git.LandBootstrapPolicy import LandBootstrapPolicy
 from Df.Harness.Git.Phase1VerificationCache import Phase1VerificationCache
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Tdd.AstDiffImpactSelector import AstDiffImpactSelector
@@ -31,6 +33,7 @@ class LandSuiteRunner:
 	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_unmapped_guards()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_04_batch_lander_and_land_suite_runner_forward_record_impact_and_suite_timeout()`
+	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_policy_and_suite_runner_in_memory()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_04_cold_start_default_path_staging_and_automatic_drift_anchor_refresh()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_05_module_subgraph_cache_skips_unchanged_in_full_anchor_and_invalidates_precisely()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
@@ -382,11 +385,9 @@ class LandSuiteRunner:
 			elif 'impact_subset' == tr.get('selection_mode'):
 				r = 0 < TestImpactIndex.increment_selective_commits(idx_path)
 		return r
-	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_drift_incremental_refresh()`
-	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_cache_guards()`
 	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_unmapped_guards()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_python_suite_with_cov()`
 	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_04_batch_lander_and_land_suite_runner_forward_record_impact_and_suite_timeout()`
+	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_policy_and_suite_runner_in_memory()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_04_cold_start_default_path_staging_and_automatic_drift_anchor_refresh()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_05_module_subgraph_cache_skips_unchanged_in_full_anchor_and_invalidates_precisely()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
@@ -394,23 +395,25 @@ class LandSuiteRunner:
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_08_f1_to_f4_live_cache_rebase_hit_staged_promotion_anchor_live_cov_and_fixture_fail_closed()`
 	def run_suite(self, tests_dir: Path, *, selection: AstDiffImpactSelector.Plan, added: dict, timings_path: Path | None, anchor_fn: Callable | None=None, plan: dict | None=None) -> tuple[bool, int, dict | None, dict]:
 		# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+		# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
 		self.__pending_cache_write = None
-		base_map = ParallelRunner.load_timings(timings_path)
-		if 'impact_subset' != selection.mode:
-			ok, runs, res, cov = self.__run_anchor_with_live(tests_dir, selection, added, timings_path, anchor_fn, plan)
+		if LandBootstrapPolicy.MODE == selection.mode:
+			r: tuple[bool, int, dict | None, dict] = LandBootstrapPolicy.run_suite(self.__wt_path, tests_dir, selection, target_branch=self.__target_branch, added=added, workers=self.__workers, suite_timeout=self.__suite_timeout)
 		else:
-			ok, runs, res, cov = self.__run_subset_with_cov_and_live(tests_dir, selection, added, plan)
-		ok, res = self.__apply_duration_ratchet(tests_dir, selection, timings_path, base_map, ok, res)
-		if ok and bool(cov.get('valid', True)) and None is not self.__pending_cache_write:
-			ModuleSubgraphCache.record_passed(*self.__pending_cache_write)
-		return (ok, runs, self.__stamp(res, selection), cov)
-	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_drift_incremental_refresh()`
-	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_cache_guards()`
+			base_map = ParallelRunner.load_timings(timings_path)
+			ok, runs, res, cov = self.__run_anchor_with_live(tests_dir, selection, added, timings_path, anchor_fn, plan) if 'impact_subset' != selection.mode else self.__run_subset_with_cov_and_live(tests_dir, selection, added, plan)
+			ok, res = self.__apply_duration_ratchet(tests_dir, selection, timings_path, base_map, ok, res)
+			if ok and bool(cov.get('valid', True)) and None is not self.__pending_cache_write:
+				ModuleSubgraphCache.record_passed(*self.__pending_cache_write)
+			r = (ok, runs, self.__stamp(res, selection), cov)
+		return r
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
+	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_policy_and_suite_runner_in_memory()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_04_cold_start_default_path_staging_and_automatic_drift_anchor_refresh()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_05_module_subgraph_cache_skips_unchanged_in_full_anchor_and_invalidates_precisely()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_07_config_aspects_to_dict_and_overlay_composition_with_subset_diff_cov()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_08_f1_to_f4_live_cache_rebase_hit_staged_promotion_anchor_live_cov_and_fixture_fail_closed()`
 	def select_plan(self, *, xref_test_modules: Sequence[str]=()) -> AstDiffImpactSelector.Plan:
-		return AstDiffImpactSelector.select(self.__wt_path, self.__target_branch, index_path=self.__effective_index_path(), force_full_anchor=self.__force_full_anchor, xref_test_modules=xref_test_modules)
+		# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
+		return LandBootstrapPolicy.select_plan(self.__wt_path, self.__target_branch) if LandBootstrapPolicy.is_active(self.__main_repo) else AstDiffImpactSelector.select(self.__wt_path, self.__target_branch, index_path=self.__effective_index_path(), force_full_anchor=self.__force_full_anchor, xref_test_modules=xref_test_modules)
