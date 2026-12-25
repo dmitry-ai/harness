@@ -94,6 +94,15 @@ def _assert_f8_f9_unmapped_guards(tc: unittest.TestCase, code: Path, cp: Path) -
 	(code / 'scripts/b.py').write_text('def fb() -> int:\n\treturn 2\ndef fb_extra() -> int:\n\treturn 9\n', encoding='utf-8')
 	tc.assertEqual(([code / 'tests/test_b.py'], 1), ModuleSubgraphCache.partition_modules(code, code / 'tests', two_mods, cache_path=cp)[::2])
 	(code / 'scripts/b.py').write_text('def fb() -> int:\n\treturn 2\n', encoding='utf-8')
+	# 2026-12-25 "Resolve unmapped module symbols via sibling aspects in AstDiffImpactSelector": https://github.com/dmitry-ai/harness/issues/924
+	p_idx = {'anchor_commit_sha': 'a' * 40, 'aspect_to_tests': {'sym:scripts/a.py::fa': ['tests/test_a.py'], 'sym:scripts/b.py::<module>': ['tests/test_a.py'], 'sym:scripts/b.py::fb': ['tests/test_b.py']}, 'config_hashes': {}, 'schema_version': 2, 'selective_commits_since_anchor': 0, 'symbol_hashes': {}, 'updated_at': '2026-12-25T00:00:00+00:00'}
+	(code / 'scripts/b.py').write_text('MOD_C = 1\ndef fb() -> int:\n\treturn MOD_C\n', encoding='utf-8')
+	cp_part = cp.parent / 'partial-mod-cache.json'
+	ModuleSubgraphCache.record_passed(cp_part, ('test_a', 'test_b'), ModuleSubgraphCache.partition_modules(code, code / 'tests', two_mods, index_data=p_idx, cache_path=cp_part)[1])
+	(code / 'scripts/b.py').write_text('MOD_C = 2\ndef fb() -> int:\n\treturn MOD_C\n', encoding='utf-8')
+	tc.assertEqual(({'test_a', 'test_b'}, (two_mods, 0)), (_ImpactIdx.aspect_module_stems(p_idx)['sym:scripts/b.py::<module>'], ModuleSubgraphCache.partition_modules(code, code / 'tests', two_mods, index_data=p_idx, cache_path=cp_part)[::2]))
+	cp_part.unlink(missing_ok=True)
+	(code / 'scripts/b.py').write_text('def fb() -> int:\n\treturn 2\n', encoding='utf-8')
 	plan_um = AstDiffImpactSelector.Plan(browser_subgraph_sha256='', changed_aspects=('sym:scripts/b.py::fb_extra',), fallback_reason='unmapped_aspect', impact_proof_sha256='f' * 64, live_modules=(), mode='full_anchor', run_live_tier=False, tier1_modules=())
 	ok_um, _, res_um, _ = LandSuiteRunner(code, code, 'main', workers=1).run_suite(code / 'tests', selection=plan_um, added={}, timings_path=None)
 	tc.assertEqual((True, 2), (ok_um, res_um['module_cache_hits']))

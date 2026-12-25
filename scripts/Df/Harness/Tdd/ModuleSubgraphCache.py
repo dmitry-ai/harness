@@ -42,20 +42,19 @@ class ModuleSubgraphCache:
 			r = (ast_sha, sym_map, ModuleSubgraphCache.__extract_import_candidates(tree, rel_posix), t_defs)
 		return r
 	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
+	# 2026-12-25 "Resolve unmapped module symbols via sibling aspects in AstDiffImpactSelector": https://github.com/dmitry-ai/harness/issues/924
 	# @used-by :meth:`ModuleSubgraphCache.partition_modules()`
 	@staticmethod
 	def __aspect_digests_by_module(index: dict[str, Any] | None, sym_hashes: dict[str, str], cfg_hashes: dict[str, str], repo_root: Path) -> dict[str, str]:
-		table = index.get('aspect_to_tests') if isinstance(index, dict) else None
-		if not isinstance(table, dict):
+		aspect_stems = TestImpactIndex.aspect_module_stems(index)
+		if not aspect_stems:
 			r: dict[str, str] = {}
 		else:
-			unindexed = ModuleSubgraphCache.__unindexed_file_digests(sym_hashes, table)
-			raw_pool = index.get('modules') if isinstance(index.get('modules'), list) else ()
-			pool_stems = [Path(str(m).split('::', 1)[0]).stem for m in raw_pool]
+			unindexed = ModuleSubgraphCache.__unindexed_file_digests(sym_hashes, aspect_stems)
 			per_mod: dict[str, list[str]] = {}
-			for aspect in sorted(table):
-				entry = ModuleSubgraphCache.__aspect_entry(str(aspect), sym_hashes, cfg_hashes, unindexed, repo_root)
-				for stem in ModuleSubgraphCache.__decode_entry_stems(table.get(aspect), pool_stems):
+			for aspect in sorted(aspect_stems):
+				entry = ModuleSubgraphCache.__aspect_entry(aspect, sym_hashes, cfg_hashes, unindexed, repo_root)
+				for stem in aspect_stems[aspect]:
 					per_mod.setdefault(stem, []).append(entry)
 			r = {stem: ModuleSubgraphCache.__sha('\n'.join(parts)) for stem, parts in per_mod.items() if parts}
 		return r
@@ -116,16 +115,6 @@ class ModuleSubgraphCache:
 	@staticmethod
 	def __compute_module_key(rel: str, asp_dig: str | None, glob_sha: str, file_shas: dict[str, str], edges: dict[str, tuple[str, ...]], memo: dict[str, str]) -> str | None:
 		return ModuleSubgraphCache.__sha(f'{glob_sha}\n{ModuleSubgraphCache.__closure_digest(rel, file_shas, edges, memo)}\n{asp_dig}') if None is not asp_dig and rel in file_shas else None
-	# @used-by :meth:`ModuleSubgraphCache.__aspect_digests_by_module()`
-	@staticmethod
-	def __decode_entry_stems(val: Any, pool_stems: list[str]) -> set[str]:
-		if isinstance(val, str):
-			r = {pool_stems[idx] for tok in val.split(',') for idx in ModuleSubgraphCache.__span_range(tok.strip(), len(pool_stems))}
-		elif isinstance(val, list):
-			r = {s for it in val if (s := (pool_stems[it] if int is type(it) and 0 <= it < len(pool_stems) else Path(str(it or '').split('::', 1)[0]).stem))}
-		else:
-			r = set()
-		return r
 	# @used-by :meth:`ModuleSubgraphCache.__save_disk_ast_cache()`
 	# @used-by :meth:`ModuleSubgraphCache.record_passed()`
 	@staticmethod
@@ -277,20 +266,14 @@ class ModuleSubgraphCache:
 	@staticmethod
 	def __sha(text: str) -> str:
 		return hashlib.sha256(text.encode('utf-8')).hexdigest()
-	# @used-by :meth:`ModuleSubgraphCache.__decode_entry_stems()`
-	@staticmethod
-	def __span_range(tok: str, count: int) -> range:
-		lo_s, sep, hi_s = tok.partition('-')
-		ok = bool(tok) and lo_s.isdigit() and ((not sep) or hi_s.isdigit())
-		lo, hi = ((int(lo_s), int(hi_s) if sep else int(lo_s)) if ok else (-1, -1))
-		return range(lo, hi + 1) if ok and 0 <= lo <= hi < count else range(0)
 	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
+	# 2026-12-25 "Resolve unmapped module symbols via sibling aspects in AstDiffImpactSelector": https://github.com/dmitry-ai/harness/issues/924
 	# @used-by :meth:`ModuleSubgraphCache.__aspect_digests_by_module()`
 	@staticmethod
-	def __unindexed_file_digests(sym_hashes: dict[str, str], table: dict[str, Any]) -> dict[str, str]:
+	def __unindexed_file_digests(sym_hashes: dict[str, str], known_aspects: dict[str, set[str]]) -> dict[str, str]:
 		by_file: dict[str, list[str]] = {}
 		for sym_k, sha in sorted(sym_hashes.items()):
-			if f'sym:{sym_k}' not in table:
+			if f'sym:{sym_k}' not in known_aspects:
 				by_file.setdefault(sym_k.split('::', 1)[0], []).append(f'{sym_k}={sha}')
 		return {rel: ModuleSubgraphCache.__sha('\n'.join(parts)) for rel, parts in by_file.items()}
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__persist_suite_cache()`
@@ -348,6 +331,7 @@ class ModuleSubgraphCache:
 					hits += 1
 		return (uncached, computed, hits)
 	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_drift_incremental_refresh()`
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_unmapped_guards()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.run_suite()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__persist_suite_cache()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_05_module_subgraph_cache_skips_unchanged_in_full_anchor_and_invalidates_precisely()`

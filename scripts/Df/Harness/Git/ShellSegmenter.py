@@ -200,7 +200,6 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.git_main_repo_root()`
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__analyze_source()`
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__aspect_entry()`
-	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__decode_entry_stems()`
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__import_from_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__resolve_edges()`
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__unindexed_file_digests()`
@@ -210,6 +209,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.extract_bg_task_ids()`
 	# @used-by :meth:`Df.Harness.Tdd.ServiceExempt.ServiceExempt.__is_service_write_path()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__decode_indices()`
+	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.aspect_module_stems()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactRecorder.TestImpactRecorder.__normalize_qualname()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactRecorder.TestImpactRecorder.prepare_env_overlay()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__iter_git_flag_paths()`

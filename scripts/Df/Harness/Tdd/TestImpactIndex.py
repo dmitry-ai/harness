@@ -50,6 +50,7 @@ class TestImpactIndex:
 		return {**base, 'aspect_to_tests': packed, 'modules': modules, 'schema_version': TestImpactIndex.SCHEMA_VERSION}
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`TestImpactIndex.__resolve_entry_modules()`
+	# @used-by :meth:`TestImpactIndex.__resolve_entry_stems()`
 	@staticmethod
 	def __decode_indices(packed: str, count: int) -> list[int]:
 		out: list[int] = []
@@ -92,6 +93,18 @@ class TestImpactIndex:
 				WorktreeExcludeManager(parent).ensure()
 			except (OSError, RuntimeError, ValueError):
 				pass
+	# 2026-12-25 "Resolve unmapped module symbols via sibling aspects in AstDiffImpactSelector": https://github.com/dmitry-ai/harness/issues/924
+	# @used-by :meth:`TestImpactIndex.tests_for_aspects()`
+	@staticmethod
+	def __expand_module_keys(table: dict[str, Any], aspect_keys: set[str]) -> set[str]:
+		out: set[str] = set()
+		for key in aspect_keys:
+			if key.startswith('sym:') and key.endswith('::<module>'):
+				pfx = key[:-8]
+				out.update((k for k in table if k.startswith(pfx)))
+			else:
+				out.add(key)
+		return out
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`TestImpactIndex.load()`
 	@staticmethod
@@ -109,6 +122,8 @@ class TestImpactIndex:
 		return r
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`TestImpactIndex.__resolve_entry_modules()`
+	# @used-by :meth:`TestImpactIndex.__resolve_entry_stems()`
+	# @used-by :meth:`TestImpactIndex.aspect_module_stems()`
 	@staticmethod
 	def __normalize_module_path(raw_target: Any) -> str:
 		return str(raw_target or '').strip().split('::', 1)[0].replace('\\', '/').lstrip('./')
@@ -174,6 +189,43 @@ class TestImpactIndex:
 					norm = TestImpactIndex.__normalize_module_path(item)
 					if norm:
 						out.add(norm)
+		return out
+	# 2026-12-25 "Resolve unmapped module symbols via sibling aspects in AstDiffImpactSelector": https://github.com/dmitry-ai/harness/issues/924
+	# @used-by :meth:`TestImpactIndex.aspect_module_stems()`
+	@staticmethod
+	def __resolve_entry_stems(val: Any, pool_stems: list[str]) -> set[str]:
+		out: set[str] = set()
+		if isinstance(val, str):
+			out.update((pool_stems[idx] for idx in TestImpactIndex.__decode_indices(val, len(pool_stems))))
+		elif isinstance(val, list):
+			for item in val:
+				if int is type(item) and 0 <= item < len(pool_stems):
+					out.add(pool_stems[item])
+				else:
+					norm = TestImpactIndex.__normalize_module_path(item)
+					if norm:
+						out.add(Path(norm).stem)
+		return out
+	# 2026-12-25 "Resolve unmapped module symbols via sibling aspects in AstDiffImpactSelector": https://github.com/dmitry-ai/harness/issues/924
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_unmapped_guards()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__aspect_digests_by_module()`
+	@staticmethod
+	def aspect_module_stems(index: dict[str, Any] | None) -> dict[str, set[str]]:
+		table = index.get('aspect_to_tests') if isinstance(index, dict) else None
+		out: dict[str, set[str]] = {}
+		if isinstance(table, dict):
+			raw_pool = index.get('modules') if isinstance(index.get('modules'), list) else ()
+			pool_stems = [Path(TestImpactIndex.__normalize_module_path(m)).stem for m in raw_pool]
+			mod_union: dict[str, set[str]] = {}
+			for raw_k, val in table.items():
+				key = str(raw_k)
+				stems = TestImpactIndex.__resolve_entry_stems(val, pool_stems)
+				out[key] = stems
+				if key.startswith('sym:'):
+					mod_rel = key[4:].split('::', 1)[0]
+					mod_union.setdefault(f'sym:{mod_rel}::<module>', set()).update(stems)
+			for mod_k, stems in mod_union.items():
+				out[mod_k] = stems
 		return out
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__effective_index_path()`
@@ -259,6 +311,7 @@ class TestImpactIndex:
 		replace_bytes(path, (json.dumps(compact, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 		return path
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+	# 2026-12-25 "Resolve unmapped module symbols via sibling aspects in AstDiffImpactSelector": https://github.com/dmitry-ai/harness/issues/924
 	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_drift_incremental_refresh()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__scoped_ratchet_stems()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__related_test_stems()`
@@ -272,6 +325,6 @@ class TestImpactIndex:
 		pool = [str(m) for m in (index.get('modules') or ())] if isinstance(index, dict) and isinstance(index.get('modules'), list) else []
 		out: set[str] = set()
 		if isinstance(table, dict):
-			for key in aspect_keys:
+			for key in TestImpactIndex.__expand_module_keys(table, aspect_keys):
 				out.update(TestImpactIndex.__resolve_entry_modules(table.get(key), pool))
 		return out
