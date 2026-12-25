@@ -156,6 +156,7 @@ class NativeGitShimAndPwshLockFinderTests(unittest.TestCase):
 		proc = subprocess.run([sys.executable, '-c', probe], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=20, check=False)
 		self.assertEqual(0, proc.returncode, proc.stderr or proc.stdout)
 		self.assertEqual('False', proc.stdout.strip())
+	# 2026-12-25 "Isolate git shim test subprocess cwd from host Harness turns directory": https://github.com/dmitry-ai/harness/issues/918
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def test_11_git_exe_commit_gate_and_nested_repo_gate_work_with_shim_on_path(self) -> None:
@@ -163,18 +164,18 @@ class NativeGitShimAndPwshLockFinderTests(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			repo = Path(td).resolve()
 			env = {**os.environ, 'PATH': str(SHIM_DIR) + os.pathsep + os.environ.get('PATH', ''), 'HARNESS_PYTHON': sys.executable}
-			env.pop('UPWORK_REAL_GIT', None)
-			env.pop('HARNESS_GIT_SHIM_DEPTH', None)
+			for key in ('ANTIGRAVITY_AGENT', 'CODEX_THREAD_ID', 'HARNESS_GIT_SHIM_DEPTH', 'OPENCODE_SESSION_ID', 'UPWORK_REAL_GIT'):
+				env.pop(key, None)
 			for args in (['init', '-b', 'main'], ['config', 'user.email', 'test@example.com'], ['config', 'user.name', 'Test']):
-				p = subprocess.run([str(GIT_EXE), '-C', str(repo), *args], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=20, check=False)
+				p = subprocess.run([str(GIT_EXE), '-C', str(repo), *args], cwd=repo, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=20, check=False)
 				self.assertEqual(0, p.returncode, p.stderr or p.stdout)
 			(repo / 'bad.py').write_text('# 2026-12-08 Dmitrii Fediuk https://github.com/dmitrii-fediuk\ndef broken(:\n', encoding='utf-8')
-			add_p = subprocess.run([str(GIT_EXE), '-C', str(repo), 'add', 'bad.py'], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=20, check=False)
+			add_p = subprocess.run([str(GIT_EXE), '-C', str(repo), 'add', 'bad.py'], cwd=repo, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=20, check=False)
 			self.assertEqual(0, add_p.returncode, add_p.stderr or add_p.stdout)
 			with patch.dict(os.environ, {**env, 'HARNESS_GIT_SHIM_DEPTH': '1'}, clear=True):
 				self.assertEqual(['bad.py'], RepoGate(repo).staged_paths())
 			commit_env = {**env, 'ANTIGRAVITY_AGENT': '1'}
-			blocked = subprocess.run([str(GIT_EXE), '-C', str(repo), 'commit', '-m', 'https://github.com/dmitry-ai/harness/issues/620'], env=commit_env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=20, check=False)
+			blocked = subprocess.run([str(GIT_EXE), '-C', str(repo), 'commit', '-m', 'https://github.com/dmitry-ai/harness/issues/620'], cwd=repo, env=commit_env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=20, check=False)
 			self.assertNotEqual(0, blocked.returncode, 'Broken staged Python file must be blocked by commit gate through git.exe')
 			self.assertNotIn('Recursive git shim invocation', blocked.stderr)
 			self.assertIn('bad.py', blocked.stderr)
