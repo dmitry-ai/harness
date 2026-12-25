@@ -1,28 +1,14 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 import ast
 import os
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 HOST_PROFILE_ENV_VARS = ('ANTIGRAVITY_ACCOUNT', 'ANTIGRAVITY_APP_DATA_DIR', 'CODEX_HOME')
-WORKTREE_LAND_GATE_CONTRACTS: dict[str, dict[str, tuple[tuple[str, str], ...]]] = {
-	'run_parallel_tests': {'timeout_tests': (('test_parallel_runner.py', 'ParallelRunnerTests.test_parallel_runner_module_timeout_terminates_stalled_worker'),)},
-	'run_polyglot_land_tests': {'timeout_tests': (('test_polyglot_land.py', 'PolyglotLandTests.test_polyglot_land_and_health_handle_subprocess_timeout_cleanly'),)},
-	'run_repo_health_check': {'timeout_tests': (('test_polyglot_land.py', 'PolyglotLandTests.test_polyglot_land_and_health_handle_subprocess_timeout_cleanly'),)},
-	'verify_worktree_diff_coverage': {
-		'scaling_tests': (
-			('test_diff_coverage_gate.py', 'DiffCoverageGateTests.test_select_targeted_narrows_large_cross_cutting_test_diffs_to_prod_stems_and_packages'),
-			('test_diff_coverage_gate.py', 'DiffCoverageGateTests.test_select_targeted_falls_back_to_direct_when_large_diff_has_no_token_match'),
-			('test_diff_coverage_gate.py', 'DiffCoverageGateTests.test_worktree_land_handles_cross_cutting_commit_and_diff_coverage_timeout'),
-		),
-		'timeout_tests': (
-			('test_diff_coverage_gate.py', 'DiffCoverageGateTests.test_run_trace_diff_coverage_handles_timeout_gracefully'),
-			('test_diff_coverage_gate.py', 'DiffCoverageGateTests.test_worktree_land_handles_cross_cutting_commit_and_diff_coverage_timeout'),
-		),
-	},
-	'verify_worktree_python_changes': {'scaling_tests': (('test_python_integrity_gate.py', 'PythonIntegrityGateTests.test_worktree_land_python_integrity_handles_cross_cutting_multi_file_commit'),)},
-	'verify_worktree_xref_changes': {'scaling_tests': (('test_xref_gate.py', 'XrefGateTests.test_worktree_land_xref_handles_cross_cutting_multi_file_commit'),)},
-}
+# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+WORKTREE_LAND_GATE_CONTRACTS: dict[str, dict[str, tuple[tuple[str, str], ...]]] = {}
 _METADATA_CLI_COMMANDS = frozenset({'answer-prepare', 'cleanup-report', 'problem-metadata'})
 _METADATA_SYMBOLS = frozenset({'build_answer_metadata', 'build_github_issue_metadata', 'build_problem_metadata', 'cleanup_report', 'format_answer_metadata_header', 'format_github_issue_metadata_header', 'format_problem_metadata_block', 'prepend_github_issue_metadata', 'record_cleanup_answer'})
 _SUBPROCESS_RUNNERS = frozenset({'Popen', 'check_call', 'check_output', 'run'})
@@ -34,7 +20,8 @@ def _audit_test_function(rel: str, fn: ast.FunctionDef, *, class_isolated: bool=
 	else:
 		assigns = _collect_dict_assigns(fn)
 		isolated, errs = _patch_dict_env_status(rel, fn, assigns)
-		if fn.name.startswith('test_'):
+		# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+		if TestLayoutSpecification.is_test_method_name(fn.name):
 			for node in ast.walk(fn):
 				if isinstance(node, ast.Call):
 					err = _check_one_metadata_call(rel, fn, node, isolated, assigns)
@@ -202,20 +189,24 @@ def _verify_gate_entry(tests_dir: Path, gate: str, entry: dict[str, tuple[tuple[
 		if None is not err:
 			errs.append(err)
 	return errs
+# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+# @used-by :meth:`1–20.2.T2.t5()`
 # @used-by :meth:`Df.Harness.Completion.EnvIsolationAuditor.EnvIsolationAuditor.run()`
 def dfh_audit_metadata_test_env_isolation(tests_dir: Path) -> list[str]:
-	errs: list[str] = []
-	for path in sorted(Path(tests_dir).glob('test_*.py')):
+	errs, tdir = ([], Path(tests_dir))
+	for path in TestLayoutSpecification.discover_test_files(tdir):
+		rel = TestLayoutSpecification.module_selector(path, tdir)
 		tree = ast.parse(path.read_text(encoding='utf-8'))
 		for node in tree.body:
 			if isinstance(node, ast.FunctionDef):
-				errs.extend(_audit_test_function(path.name, node))
+				errs.extend(_audit_test_function(rel, node))
 			elif isinstance(node, ast.ClassDef):
 				cls_iso = _class_setup_isolates_env(node)
 				for item in node.body:
 					if isinstance(item, ast.FunctionDef):
-						errs.extend(_audit_test_function(path.name, item, class_isolated=cls_iso))
+						errs.extend(_audit_test_function(rel, item, class_isolated=cls_iso))
 	return errs
+# @used-by :meth:`1–20.2.T2.t5()`
 # @used-by :meth:`Df.Harness.Completion.EnvIsolationAuditor.EnvIsolationAuditor.run()`
 def dfh_audit_worktree_land_gate_contracts(scripts_dir: Path, tests_dir: Path, *, registry: dict[str, dict[str, tuple[tuple[str, str], ...]]] | None=None) -> list[str]:
 	reg = WORKTREE_LAND_GATE_CONTRACTS if None is registry else registry

@@ -111,6 +111,8 @@ class StageContext:
 		cmd = str(self.tool_args.get('CommandLine') or self.tool_args.get('command') or '')
 		return self.get_or_compute('parsed_commands', lambda: CommandAstProvider.parse(cmd))
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSleepBudgetCheck.TestSleepBudgetCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSubprocessGuardCheck.TestSubprocessGuardCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.__analyze_ctx_cached()`
 	def py_ast(self) -> Any:
 		from Df.Harness.Aspect.Providers.PythonAstProvider import PythonAstProvider
@@ -126,6 +128,7 @@ class StageContext:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck.StagedSubprocessHygieneCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.build_from_context()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.build_from_context()`

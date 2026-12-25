@@ -10,6 +10,8 @@ class TestLayoutSpecification:
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	DEFAULT_PATTERN = '[1-9]*.py'
 	HELPER_METHOD_RE = re.compile(r'^_{1,2}[a-z][a-z0-9_]*(?<!__)$')
+	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+	INFRA_TEST_TAILS = frozenset({'conftest.py', 'git_fixture_cache.py'})
 	PYTEST_CLASSES_GLOB = 'T[1-9]*'
 	PYTEST_FILES_GLOB = '[1-9]*.py'
 	PYTEST_FUNCTIONS_GLOB = 't[1-9]*'
@@ -70,6 +72,7 @@ class TestLayoutSpecification:
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :meth:`1–20.1.T1.t2()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.select_plan()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_test_file()`
 	@staticmethod
@@ -80,6 +83,7 @@ class TestLayoutSpecification:
 			r = ('tier1', f'{parts[1]}/{parts[2]}')
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :func:`Df.Harness.lib.env_isolation_ops.dfh_audit_metadata_test_env_isolation()`
 	# @used-by :meth:`1–20.1.T1.t2()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_added_cov_suite()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__collect_test_modules()`
@@ -97,6 +101,7 @@ class TestLayoutSpecification:
 			skip = TestLayoutSpecification.SKIP_DIRS - ({'live'} if include_live else set())
 			r = sorted((p.resolve() for p in root.rglob(pattern) if p.is_file() and (not TestLayoutSpecification.__is_in_skipped_dir(p, root, skip))), key=lambda p: p.relative_to(root).as_posix())
 		return r
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
 	# @used-by :meth:`TestLayoutSpecification.is_numbered_test_method()`
 	@staticmethod
 	def expected_class_name(num: int) -> str:
@@ -106,6 +111,7 @@ class TestLayoutSpecification:
 	def has_discoverable_tests(tests_dir: Path | str) -> bool:
 		p = Path(tests_dir)
 		return p.is_dir() and bool(TestLayoutSpecification.discover_test_files(p))
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.__is_forbidden_dynamic_target()`
 	# @used-by :meth:`TestLayoutSpecification.__discover_default()`
 	# @used-by :meth:`TestLayoutSpecification.is_tests_root_dir()`
 	# @used-by :meth:`TestLayoutSpecification.is_valid_bucket_pair()`
@@ -131,6 +137,12 @@ class TestLayoutSpecification:
 	@staticmethod
 	def is_helper_method_name(name: str) -> bool:
 		return None is not TestLayoutSpecification.HELPER_METHOD_RE.match(str(name or ''))
+	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSubprocessGuardCheck.TestSubprocessGuardCheck.evaluate()`
+	@staticmethod
+	def is_infra_test_tail(tail: str | None) -> bool:
+		return str(tail or '') in TestLayoutSpecification.INFRA_TEST_TAILS
 	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.__fallback_cov_run()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__select_preflight_tests()`
 	@staticmethod
@@ -151,8 +163,11 @@ class TestLayoutSpecification:
 	def is_test_class_name(name: str) -> bool:
 		return None is not TestLayoutSpecification.TEST_CLASS_RE.match(str(name or ''))
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :func:`Df.Harness.lib.env_isolation_ops._audit_test_function()`
 	# @used-by :func:`conftest.install_numbered_test_loader()`
 	# @used-by :meth:`1–20.1.T1.t2()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.__check_methods()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__analyze_source()`
 	# @used-by :meth:`TestLayoutSpecification.is_numbered_test_method()`
 	# @used-by :meth:`TestLayoutSpecification.is_valid_method_name()`
 	@staticmethod
@@ -177,6 +192,7 @@ class TestLayoutSpecification:
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :meth:`1–20.1.T1.t2()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.__check_methods()`
 	@staticmethod
 	def is_valid_method_name(name: str) -> bool:
 		return TestLayoutSpecification.is_test_method_name(name) or TestLayoutSpecification.is_helper_method_name(name)
@@ -192,6 +208,7 @@ class TestLayoutSpecification:
 			name, stem = (mod_path.name.lower(), mod_path.stem.lower())
 			r = any((flt in (rel, name, stem) or rel.endswith('/' + flt) or flt.endswith('/' + rel) for flt in norm))
 		return r
+	# @used-by :func:`Df.Harness.lib.env_isolation_ops.dfh_audit_metadata_test_env_isolation()`
 	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.__fallback_cov_run()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_added_cov_suite()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
@@ -200,6 +217,7 @@ class TestLayoutSpecification:
 	def module_selector(mod_path: Path, tests_root: Path) -> str:
 		res_m, res_t = (mod_path.resolve(), tests_root.resolve())
 		return res_m.relative_to(res_t).as_posix() if res_m.is_relative_to(res_t) else mod_path.name
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__add_nodeid()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.is_wildcard_target()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.match_target()`
@@ -211,6 +229,7 @@ class TestLayoutSpecification:
 		if 2 == len(tail) and tail[1].endswith('.py') and TestLayoutSpecification.is_valid_bucket_pair(tail[0], tail[1][:-3]):
 			r = (tail[0], int(tail[1][:-3]))
 		return r
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.count_test_defs()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__emit_test_receipt()`
 	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.run()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__emit_receipt()`
@@ -234,6 +253,33 @@ class TestLayoutSpecification:
 		if 2 <= len(parts) and TestLayoutSpecification.is_valid_bucket_pair(parts[0], parts[1]):
 			cand = tests_dir / parts[0] / f'{parts[1]}.py'
 			r = cand if cand.is_file() else None
+		return r
+	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+	# @used-by :meth:`1–20.2.T2.t6()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSleepBudgetCheck.TestSleepBudgetCheck.__is_test_py()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSubprocessGuardCheck.TestSubprocessGuardCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.count_test_defs()`
+	@staticmethod
+	def test_tail(raw_path: str | Path, *, repo_root: str | Path | None=None) -> str | None:
+		norm = str(raw_path or '').replace('\\', '/')
+		while norm.startswith('./'):
+			norm = norm[2:]
+		if None is not repo_root and str(repo_root).strip():
+			rp = str(repo_root).replace('\\', '/').rstrip('/') + '/'
+			while rp.startswith('./'):
+				rp = rp[2:]
+			if norm.lower().startswith(rp.lower()):
+				norm = norm[len(rp):]
+		is_abs = norm.startswith('/') or (2 <= len(norm) and ':' == norm[1])
+		if norm.startswith('tests/'):
+			r: str | None = norm[6:]
+		elif is_abs and '/tests/' in norm:
+			idx = norm.find('/tests/')
+			pre = norm[:idx]
+			r = None if ('/scripts/' in pre or pre.endswith('/scripts')) else norm[idx + 7:]
+		else:
+			r = None
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :meth:`1–20.1.T1.t2()`

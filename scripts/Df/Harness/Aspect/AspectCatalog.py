@@ -16,13 +16,15 @@ class AspectCatalog:
 	# 2026-12-24 "Switch DfAnalysisValidator facade onto GateEngine with remaining analysis checks": https://github.com/dmitry-ai/harness/issues/885
 	DF_ANALYSIS_ASPECT_IDS: frozenset[str] = frozenset({'doc2.hypotheses', 'doc3.methods', 'doc4.heading_numbering', 'doc5.cli_hygiene', 'doc5.schema', 'doc5.verbatim_desc', 'exec5.problem_issue', 'file6.scatter_banner'})
 	# 2026-12-24 "Route StagedGates per-file checks through GateEngine GIT_STAGED pipeline": https://github.com/dmitry-ai/harness/issues/890
-	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code1.magento_eof_newline', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code4.test_sleep_budget', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
+	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code1.magento_eof_newline', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code3.test_structure_header', 'code4.test_sleep_budget', 'code4.test_subprocess_guard', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	MARKDOWN_ASPECT_IDS: frozenset[str] = frozenset({'doc4.hard_break', 'doc4.markdown_table', 'doc4.markdown_table.rule_file', 'doc4.single_sentence', 'link6.repo_blob', 'verify1.local_numbers'})
 	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
 	NON_PY_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.magento_eof_newline', 'code2.js_private_jsdoc', 'code2.php_use_alias'})
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
-	PYTHON_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.tab_indent', 'code1.yoda', 'code4.test_sleep_budget'})
+	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+	PYTHON_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.tab_indent', 'code1.yoda', 'code3.test_structure_header', 'code4.test_sleep_budget', 'code4.test_subprocess_guard'})
 	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
 	REFUSAL_BANNER_ASPECT_IDS: frozenset[str] = frozenset({'file6.refusal_banner'})
 	# 2026-12-24 "Implement EvidenceIndexProvider and atomic ResponseAuditor aspect checks": https://github.com/dmitry-ai/harness/issues/875
@@ -91,6 +93,7 @@ class AspectCatalog:
 			AspectSpec(id='code2.js_private_jsdoc', rule_ref='CODE-2', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=260, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck', class_name='Code2JsPrivateJsdocCheck'),
 		)
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
+	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# @used-by :meth:`AspectCatalog.build_registry()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1NoBlankLinesCheck.Code1NoBlankLinesCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1SingleQuotesCheck.Code1SingleQuotesCheck.evaluate()`
@@ -98,13 +101,17 @@ class AspectCatalog:
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1TabIndentCheck.Code1TabIndentCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1YodaCheck.Code1YodaCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.TestSleepBudgetCheck.TestSleepBudgetCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.TestSubprocessGuardCheck.TestSubprocessGuardCheck.evaluate()`
 	@staticmethod
 	def __python_code_style_specs() -> tuple[AspectSpec, ...]:
 		stages = frozenset({Stage.PRE_TOOL, Stage.GIT_STAGED})
 		surfs = frozenset({'code_file'})
 		tools = frozenset({'edit_file', 'write_file'})
 		return (
-			AspectSpec(id='code4.test_sleep_budget', rule_ref='CODE-4', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=True, priority=218, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestSleepBudgetCheck', class_name='TestSleepBudgetCheck'),
+			AspectSpec(id='code4.test_subprocess_guard', rule_ref='CODE-4', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=216, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestSubprocessGuardCheck', class_name='TestSubprocessGuardCheck'),
+			AspectSpec(id='code4.test_sleep_budget', rule_ref='CODE-4', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=217, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestSleepBudgetCheck', class_name='TestSleepBudgetCheck'),
+			AspectSpec(id='code3.test_structure_header', rule_ref='CODE-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=218, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestStructureHeaderCheck', class_name='TestStructureHeaderCheck'),
 			AspectSpec(id='code1.no_blank_lines', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=220, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1NoBlankLinesCheck', class_name='Code1NoBlankLinesCheck'),
 			AspectSpec(id='code1.yoda', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=225, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1YodaCheck', class_name='Code1YodaCheck'),
 			AspectSpec(id='code1.single_quotes', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=230, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1SingleQuotesCheck', class_name='Code1SingleQuotesCheck'),
@@ -185,6 +192,7 @@ class AspectCatalog:
 		for spec in (*cls.__wave1_specs(), *cls.__refusal_banner_specs(), *cls.__cdp_browser_specs(), *cls.__response_auditor_specs(), *cls.__df_analysis_specs(), *cls.__python_code_style_specs(), *cls.__non_py_code_style_specs(), *cls.__staged_hard_specs()):
 			reg.register(spec)
 		return reg
+	# @used-by :meth:`1–20.2.T2.t4()`
 	# @used-by :meth:`AspectCatalog.sub_registry()`
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.merged_registry_for_root()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
@@ -197,6 +205,7 @@ class AspectCatalog:
 		return cls.__DEFAULT_REGISTRY
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_markdown_slop_issues()`
+	# @used-by :meth:`1–20.2.T2.t4()`
 	# @used-by :meth:`Df.Harness.Gate.BrowserMcpGate.BrowserMcpGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.check()`

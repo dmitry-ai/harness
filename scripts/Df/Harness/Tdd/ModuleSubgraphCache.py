@@ -8,6 +8,8 @@ from typing import Any
 from Df.Harness.Git.WorktreeExcludeManager import WorktreeExcludeManager
 from Df.Harness.Tdd.AstSymbolHasher import AstSymbolHasher
 from Df.Harness.Tdd.TestImpactIndex import TestImpactIndex
+# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from agent_tools.path_registry import project_paths
 from agent_tools.runtime import PRIMARY
 from agent_tools.storage import replace_bytes
@@ -17,7 +19,8 @@ import json
 import sys
 class ModuleSubgraphCache:
 	AST_CACHE_FILENAME = 'ast-graph-cache.json'
-	SCHEMA_VERSION = 1
+	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+	SCHEMA_VERSION = 2
 	__PARSE_CACHE: dict[str, tuple[str, dict[str, str], tuple[str, ...], int]] = {}
 	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
 	__ROOT_CONFIGS = ('paths.json', 'pyproject.toml', 'pytest.ini', 'runtime.json')
@@ -38,8 +41,8 @@ class ModuleSubgraphCache:
 			if mod_parts:
 				sym_map[f'{rel_posix}::<module>'] = ModuleSubgraphCache.__sha('\n'.join(mod_parts))
 			ast_sha = ModuleSubgraphCache.__sha('\n'.join((f'{k}={v}' for k, v in sorted(sym_map.items())))) if sym_map else raw_sha
-			t_defs = sum((1 for k in sym_parts if k.split('::', 1)[-1].rsplit('.', 1)[-1].startswith('test_')))
-			r = (ast_sha, sym_map, ModuleSubgraphCache.__extract_import_candidates(tree, rel_posix), t_defs)
+			# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+			r = (ast_sha, sym_map, ModuleSubgraphCache.__extract_import_candidates(tree, rel_posix), sum((1 for k in sym_parts if TestLayoutSpecification.is_test_method_name(k.split('::', 1)[-1].rsplit('.', 1)[-1]))))
 		return r
 	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
 	# 2026-12-25 "Resolve unmapped module symbols via sibling aspects in AstDiffImpactSelector": https://github.com/dmitry-ai/harness/issues/924
@@ -165,7 +168,7 @@ class ModuleSubgraphCache:
 	@staticmethod
 	def __load_disk_ast_cache(ast_cache_path: Path | None) -> dict[str, dict[str, Any]]:
 		raw = ModuleSubgraphCache.__read_json_dict(ast_cache_path)
-		return {str(k): v for k, v in raw['files'].items() if isinstance(v, dict)} if 1 == raw.get('schema_version') and isinstance(raw.get('files'), dict) else {}
+		return {str(k): v for k, v in raw['files'].items() if isinstance(v, dict)} if ModuleSubgraphCache.SCHEMA_VERSION == raw.get('schema_version') and isinstance(raw.get('files'), dict) else {}
 	# @used-by :meth:`ModuleSubgraphCache.__build_mod_map()`
 	@staticmethod
 	def __mod_keys(rel: str) -> tuple[str, ...]:
@@ -237,7 +240,7 @@ class ModuleSubgraphCache:
 			try:
 				ModuleSubgraphCache.__ensure_parent_excluded(ast_cache_path.parent)
 				ast_cache_path.parent.mkdir(parents=True, exist_ok=True)
-				replace_bytes(ast_cache_path, json.dumps({'files': next_disk, 'schema_version': 1}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8'))
+				replace_bytes(ast_cache_path, json.dumps({'files': next_disk, 'schema_version': ModuleSubgraphCache.SCHEMA_VERSION}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8'))
 			except OSError:
 				pass
 	# @used-by :meth:`ModuleSubgraphCache.partition_modules()`
@@ -281,13 +284,14 @@ class ModuleSubgraphCache:
 	@staticmethod
 	def can_persist(cache_path: Path) -> bool:
 		return cache_path.parent.is_dir() or cache_path.parent.parent.is_dir()
+	# @used-by :meth:`1–20.2.T2.t5()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_cached_or_full_anchor()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_recorded_anchor()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__all_cached_report()`
 	@staticmethod
 	def count_test_defs(modules: Sequence[Path], *, cache_path: Path | None=None) -> int:
 		disk_in = ModuleSubgraphCache.__load_disk_ast_cache((cache_path.parent / ModuleSubgraphCache.AST_CACHE_FILENAME) if None is not cache_path else None)
-		return max(len(modules), sum((max(1, ModuleSubgraphCache.__parse_file_cached(m, f'tests/{m.name}', disk_in)[0][3]) for m in modules)))
+		return max(len(modules), sum((max(1, ModuleSubgraphCache.__parse_file_cached(m, f'tests/{tail}' if None is not (tail := TestLayoutSpecification.test_tail(m, repo_root=TestLayoutSpecification.resolve_repo_root(m.parent))) else f'tests/{m.name}', disk_in)[0][3]) for m in modules)))
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__resolve_storage_paths()`
 	# @used-by :meth:`ModuleSubgraphCache.partition_modules()`
 	@staticmethod
