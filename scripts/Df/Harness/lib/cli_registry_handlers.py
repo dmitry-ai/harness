@@ -43,6 +43,11 @@ def dfh_exec_backfill_telemetry(args: Any) -> dict:
 def dfh_exec_chrome_install_ext(args: Any) -> dict:
 	from Df.Harness.Text.Browser.ChromeExtensionInstaller import ChromeExtensionInstaller
 	return ChromeExtensionInstaller(user_data_dir=getattr(args, 'user_data_dir', None), chrome_exe=getattr(args, 'chrome', None), profiles=getattr(args, 'profile', None), extensions=getattr(args, 'extension', None)).install(check=bool(getattr(args, 'check', False)))
+# 2026-12-25 "Add workspace-preserving chrome-restart CLI command to Harness": https://github.com/dmitry-ai/harness/issues/917
+# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_01_cli_registers_chrome_restart_and_check_mode_is_read_only()`
+def dfh_exec_chrome_restart(args: Any) -> dict:
+	from Df.Harness.Text.Browser.ChromeWorkspaceRestarter import ChromeWorkspaceRestarter
+	return ChromeWorkspaceRestarter(user_data_dir=getattr(args, 'user_data_dir', None), chrome_exe=getattr(args, 'chrome', None), profiles=getattr(args, 'profile', None), shortcut_dir=getattr(args, 'shortcut_dir', None)).restart(check=bool(getattr(args, 'check', False)), install_ext=bool(getattr(args, 'install_ext', False)), verify_anchor=bool(getattr(args, 'verify_anchor', True)), timeout=float(getattr(args, 'timeout', ChromeWorkspaceRestarter.DEFAULT_TIMEOUT)))
 # 2026-12-24 "Add sanctioned Chrome profile settings sync command": https://github.com/dmitry-ai/harness/issues/882
 # @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_01_cli_registers_chrome_sync_settings_and_refuses_running_chrome()`
 def dfh_exec_chrome_sync_settings(args: Any) -> dict:

@@ -697,6 +697,8 @@ class ImmutableGitReadCache:
 	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.renew()`
 	# @used-by :meth:`Df.Harness.Text.ApprovalIntegrityChecker.ApprovalIntegrityChecker.__check_native_proof()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeExtensionInstaller.ChromeExtensionInstaller.__devtools_port_reachable()`
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__cdp_endpoint()`
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__read_active_profiles()`
 	# @used-by :meth:`Df.Harness.Text.ClaimMapValidator.ClaimMapValidator.__load_registry()`
 	# @used-by :meth:`Df.Harness.Text.DiagnosticsScanner.DiagnosticsScanner.__discover_references()`
 	# @used-by :meth:`Df.Harness.Text.DiagnosticsScanner.DiagnosticsScanner.__inspect_native_toml()`

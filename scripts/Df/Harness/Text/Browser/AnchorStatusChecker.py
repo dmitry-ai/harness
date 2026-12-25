@@ -16,6 +16,7 @@ class AnchorStatusChecker:
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# 2026-12-24 "Install Harness extension with persisted profileDirectory across all Chrome profiles": https://github.com/dmitry-ai/harness/issues/901
 	# @used-by :func:`agent_tools.text_browser.browser_anchor_status()`
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__check_anchor()`
 	# @used-by :meth:`test_anchor_junction_diagnostics.AnchorJunctionDiagnosticsTests.test_02_anchor_status_reports_the_restored_junction()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
@@ -108,6 +109,7 @@ class AnchorStatusChecker:
 		return default_ctx
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :func:`agent_tools.text_browser.browser_anchor_status()`
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__check_anchor()`
 	# @used-by :meth:`test_anchor_junction_diagnostics.AnchorJunctionDiagnosticsTests.test_02_anchor_status_reports_the_restored_junction()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`

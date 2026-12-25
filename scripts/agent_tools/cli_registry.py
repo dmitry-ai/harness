@@ -10,6 +10,7 @@ def dispatch_registered(args, dump_fn: Callable, exit_fn: Callable) -> tuple[boo
 	return RegistryExecutor(args, mode='dispatch', dump_fn=dump_fn, exit_fn=exit_fn).run()
 # @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_01_paths_declares_chrome_exe_and_cli_registers_chrome_install_ext()`
 # @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_01_cli_registers_chrome_sync_settings_and_refuses_running_chrome()`
+# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_01_cli_registers_chrome_restart_and_check_mode_is_read_only()`
 # @used-by :meth:`test_cli_registry.CliRegistryTests.test_dynamic_command_registration_roundtrip()`
 # @used-by :meth:`test_schema_help_and_analysis_merge_m10.SchemaHelpAndAnalysisMergeM10Tests.test_schema_help_command_returns_contract_for_all_topics()`
 # @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_02_all_eight_topics_contract_and_text_formatting()`

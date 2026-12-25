@@ -34,6 +34,8 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.mask_quoted()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__extract_cmd_worktree_ids()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__iter_git_flag_paths()`
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.filter_pids_for_user_data_dir()`
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.select_shortcut_tokens()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_powershell_parser_differential_quoting_and_operators()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_segments_wrappers_and_python_edge_modes()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_shell_lexer_value_objects_and_wrappers()`
@@ -307,6 +309,8 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.mask_quoted()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__extract_cmd_worktree_ids()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__iter_git_flag_paths()`
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.filter_pids_for_user_data_dir()`
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.select_shortcut_tokens()`
 	# @used-by :meth:`ShellLexer.split_token_segments()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_powershell_parser_differential_quoting_and_operators()`
 	# @used-by :meth:`test_command_ir.TestCommandIr.test_shell_lexer_value_objects_and_wrappers()`
