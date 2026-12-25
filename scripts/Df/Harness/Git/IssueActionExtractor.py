@@ -20,9 +20,6 @@ class IssueActionExtractor:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_issue_action_events()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__handle_bg_shell_synthetic()`
 	# @used-by :meth:`IssueActionExtractor.extract_for_calls()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
-	# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_turn_scanner_filters_non_shell_and_unittest_issue_actions()`
 	def __init__(self, outputs: list[str] | tuple[str, ...]) -> None:
 		self.__outputs = outputs or ()
 	# @used-by :meth:`IssueActionExtractor.extract()`
@@ -77,9 +74,6 @@ class IssueActionExtractor:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_issue_action_events()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__handle_bg_shell_synthetic()`
 	# @used-by :meth:`IssueActionExtractor.extract_for_calls()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
-	# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_turn_scanner_filters_non_shell_and_unittest_issue_actions()`
 	def extract(self) -> list[dict]:
 		decoder = json.JSONDecoder()
 		r: list[dict] = []
@@ -95,7 +89,6 @@ class IssueActionExtractor:
 	# @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__visit_subagent_rows()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__record_tool_part()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__visit_one_subagent_part()`
-	# @used-by :meth:`test_turn_scanner_and_stop_gate_prose.TurnScannerAndStopGateProseTests.test_turn_scanner_filters_non_shell_and_unittest_issue_actions()`
 	@classmethod
 	def extract_for_calls(cls, calls: Sequence[Mapping], outputs: Sequence[str], *, bg_index: Mapping | None=None) -> list[dict]:
 		out: list[dict] = []

@@ -45,17 +45,10 @@ START = '<!-- harness:native-loader:start -->'
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__attach_profile_views()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.ManagedLink.ManagedLink.__init__()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Plan.Plan.file()`
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_install_global_recovers_dangling_relocated_codex_links_when_receipt_already_points_to_primary()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_install_global_rewrites_manifests_and_codex_links_even_when_compatibility_junction_exists()`
 def dfh_absolute(path: str | Path) -> Path:
 	return Path(os.path.abspath(path))
 # @used-by :func:`agent_tools.native_profiles._facade_ops()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__apply()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.former_role_config()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_concurrent_preimage_change_is_preserved_before_application()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_obsolete_skill_changed_during_backup_is_preserved()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_skill_parent_link_injected_during_backup_is_preserved_without_escape()`
 def dfh_backup(primary: str | Path, state: dict, path: str | Path, payload: bytes) -> str:
 	backup, digest = dfh_store_content_backup(dfh_data_dir_for(primary) / 'native-profiles/backups', path, payload)
 	state.setdefault('backups', {})[str(path) + ':' + digest] = str(backup)
@@ -89,10 +82,6 @@ def dfh_directory_link(target: str | Path, path: str | Path, primary: str | Path
 # @used-by :func:`Df.Harness.lib.native_codex_roles._handle_existing_codex_link()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_obsolete_skill_entry()`
 # @used-by :func:`dfh_verify_retired_directory_link()`
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.check_skill_rename_rollback()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_obsolete_skill_under_linked_parent_is_preserved()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_skill_rename_retires_owned_dangling_link_with_identity_backup()`
 def dfh_directory_link_identity(path: str | Path) -> dict[str, str]:
 	path_p = Path(path)
 	return {'kind': 'directory-junction' if bool(getattr(path_p, 'is_junction', lambda: False)()) else 'directory-symlink', 'target': os.readlink(path_p)}
@@ -105,21 +94,11 @@ def dfh_direct_link_matches_target(path: str | Path, target: str | Path) -> bool
 # @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_plan_codex_link()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.ManagedLink.ManagedLink.restore_retired()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.ManagedLink.ManagedLink.verify_before_create()`
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.check_skill_rename_rollback()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_removed_skill_retires_alias_without_deleting_canonical_directory()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_skill_rename_does_not_touch_unselected_profile_or_forget_ownership()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_skill_rename_retires_owned_dangling_link_with_identity_backup()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_unified_managed_link_and_manifest_helpers()`
 def dfh_exists(path: str | Path) -> bool:
 	return os.path.lexists(path)
 # @used-by :func:`agent_tools.native_profiles._facade_ops()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.ManagedLink.ManagedLink.create()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.ManagedLink.ManagedLink.restore_retired()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_changed_created_link_does_not_stop_other_guarded_rollback()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_role_link_failure_restores_retired_roles_and_config()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_role_parent_link_injected_immediately_before_creation_cannot_escape()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_role_rename_failure_restores_retired_link_definition_and_receipt()`
 def dfh_file_link(target: str | Path, path: str | Path, primary: str | Path) -> None:
 	path_p = Path(path)
 	dfh_prepare_link_parent(path_p, 'role')
@@ -142,13 +121,10 @@ def dfh_file_link(target: str | Path, path: str | Path, primary: str | Path) -> 
 # @used-by :func:`Df.Harness.lib.native_opencode_plan._plan_owned_file()`
 # @used-by :func:`Df.Harness.lib.native_opencode_plan._retire_owned_oc_file()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
-# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_codex_roles_and_proof_metadata_tail()`
 def dfh_hash(data: bytes) -> str:
 	return hashlib.sha256(data).hexdigest()
 # @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_roles()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_skills()`
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
 def dfh_is_relocated_owned_link(path: str | Path, prior_target: Any, current_target: str | Path, relocated_targets: Any) -> bool:
 	r = False
 	if isinstance(prior_target, str):
@@ -171,14 +147,12 @@ def dfh_is_relocated_owned_link(path: str | Path, prior_target: Any, current_tar
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__commit_receipt()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.ManagedLink.ManagedLink.backup_payload()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_skill_rename_retires_owned_dangling_link_with_identity_backup()`
 def dfh_json_bytes(data: Any) -> bytes:
 	return (json.dumps(data, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_obsolete_skill_entry()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_one_profile_role()`
 # @used-by :func:`dfh_remove_link()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.ManagedLink.ManagedLink.verify_retired()`
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
 def dfh_link_matches_target(path: str | Path, target: str | Path) -> bool:
 	r = False
 	try:
@@ -192,9 +166,6 @@ def dfh_link_matches_target(path: str | Path, target: str | Path) -> bool:
 # @used-by :func:`dfh_direct_link_matches_target()`
 # @used-by :func:`dfh_is_relocated_owned_link()`
 # @used-by :func:`dfh_link_matches_target()`
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_install_global_recovers_dangling_relocated_codex_links_when_receipt_already_points_to_primary()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_install_global_rewrites_manifests_and_codex_links_even_when_compatibility_junction_exists()`
 def dfh_link_target_path(path: str | Path) -> Path:
 	raw = os.readlink(path)
 	if raw.startswith(('\\\\?\\', '\\??\\')):
@@ -204,17 +175,6 @@ def dfh_link_target_path(path: str | Path) -> Path:
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_build_shared_native()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_install_native_profiles()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_retire_owned_project_projections()`
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_native_profiles_install_rename_retire_and_rollback()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.former_role_config()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_edited_obsolete_role_link_blocks_rename_without_orphaning_ownership()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_former_config_role_block_without_receipt_is_preserved()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_project_retirement_requires_exact_ownership_and_keeps_unrelated_files()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_role_rename_keeps_unselected_profile_and_shared_target_owned()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_role_rename_retires_only_owned_links_and_shared_definition()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_skill_rename_does_not_touch_unselected_profile_or_forget_ownership()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_skill_rename_retires_owned_dangling_link_with_identity_backup()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_unknown_prior_link_record_is_preserved_during_skill_rename()`
-# @used-by :meth:`test_portability.ProjectionTests.test_shared_generation_uses_one_owner_across_projects_and_profile_install()`
 def dfh_load_state(primary: str | Path) -> dict:
 	path = dfh_state_path(primary)
 	data = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {'backups': {}, 'profiles': {}, 'schema_version': 1, 'shared': {}}
@@ -243,17 +203,11 @@ def dfh_prepare_link_parent(path: Path, label: str, action: str='creation') -> N
 # @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_retire_shared_roles()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_role_identity()`
 # @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_retire_shared_opencode_roles()`
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
 def dfh_relocated_primaries(primary: str | Path) -> tuple[Path, ...]:
 	return tuple((dfh_absolute(p) for p in dfh_relocated_harness_code_dirs(primary=primary)))
 # @used-by :func:`agent_tools.native_profiles._facade_ops()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.ManagedLink.ManagedLink.remove_created()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.ManagedLink.ManagedLink.retire()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.check_skill_rename_rollback()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_dangling_directory_symlink_skill_is_retired()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_manually_replaced_obsolete_skill_directory_is_preserved()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_obsolete_skill_changed_during_backup_is_preserved()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_wrong_target_obsolete_skill_link_is_preserved()`
 def dfh_remove_link(path: str | Path, target: str | Path) -> None:
 	path_p = Path(path)
 	if dfh_has_linked_ancestor(path_p, include_self=False) or not dfh_is_linked_path(path_p) or (not dfh_link_matches_target(path_p, target)):
@@ -283,17 +237,6 @@ def dfh_same_path(first: str | Path, second: str | Path) -> bool:
 	return Path(first).resolve() == Path(second).resolve()
 # @used-by :func:`dfh_load_state()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__apply()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.check_skill_rename_rollback()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.former_role_config()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_concurrent_personal_edit_does_not_stop_other_guarded_rollback()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_concurrent_replacement_during_skill_rollback_is_preserved()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_former_config_role_block_without_receipt_is_preserved()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_install_global_recovers_dangling_relocated_codex_links_when_receipt_already_points_to_primary()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_new_link_failure_rolls_back_existing_profile_files()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_obsolete_skill_changed_during_backup_is_preserved()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_role_link_failure_restores_retired_roles_and_config()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_role_rename_failure_restores_retired_link_definition_and_receipt()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_unknown_prior_link_record_is_preserved_during_skill_rename()`
 def dfh_state_path(primary: str | Path) -> Path:
 	return dfh_data_dir_for(primary) / 'native-profiles' / 'ownership.json'
 # @used-by :func:`dfh_retire_directory_link()`

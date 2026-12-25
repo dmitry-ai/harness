@@ -17,7 +17,6 @@ class EvidenceIndexProvider:
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__eval_segment()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__init__()`
 	# @used-by :meth:`EvidenceIndexProvider.build_from_context()`
-	# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_05_project_root_key_none_root_guard_and_lazy_prepopulated_index_hydration()`
 	def __init__(self, root: Path | None, response: str, *, requests: list | tuple=(), touched_files=None, turn=None, turn_state=None) -> None:
 		self.root: Path | None = Path(root).resolve() if None is not root and str(root).strip() else None
 		self.response, self.requests, self.touched_files, self.turn, self.turn_state = (response or '', list(requests or ()), touched_files, turn, turn_state)

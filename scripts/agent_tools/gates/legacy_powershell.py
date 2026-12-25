@@ -7,7 +7,6 @@ NAME = LegacyPowerShellGate.NAME
 PRIORITY = LegacyPowerShellGate.PRIORITY
 TOOLS = LegacyPowerShellGate.TOOLS
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__load_builtin_entry()`
-# @used-by :meth:`test_legacy_powershell_gate.LegacyPowerShellGateTests.test_03_registered_in_pre_tool_registry_and_shim_callable()`
 # @used-by :mod:`agent_tools.gates.legacy_powershell`
 def check(name: str, args: dict, payload: dict | None=None) -> str | None:
 	return LegacyPowerShellGate().check(name, args, payload)

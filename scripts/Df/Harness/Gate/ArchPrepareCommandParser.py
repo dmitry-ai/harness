@@ -89,9 +89,6 @@ class ArchPrepareCommandParser:
 				found.append(norm)
 		return found
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_run_command()`
-	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_05_cli_remediation_flags_parser_and_protocol()`
-	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_04_epistemic_gate_blocks_pivot_required_and_verifies_writable_builder_receipt()`
-	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_05_resolve_default_repo_acyclic_kind_scoping_and_convergence_key_roundtrip()`
 	@staticmethod
 	def parse_prepare_commands(command: str, *, cwd: Path | None=None) -> list[dict[str, Any]]:
 		out: list[dict[str, Any]] = []

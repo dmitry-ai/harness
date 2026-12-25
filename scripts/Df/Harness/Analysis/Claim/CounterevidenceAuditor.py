@@ -5,9 +5,6 @@ from Df.Harness.Project.Diagnostics import Diagnostics
 class CounterevidenceAuditor:
 	# @used-by :meth:`Df.Harness.Analysis.Claim.StructureAuditor.StructureAuditor.__check_causal_and_impact()`
 	# @used-by :meth:`Df.Harness.Analysis.ClaimGraph.ClaimGraph.__check_deps_and_caps()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_remaining_edge_paths()`
 	def __init__(self, issues: list[dict], seen: dict) -> None:
 		self.__issues = issues
 		self.__seen = seen
@@ -35,9 +32,6 @@ class CounterevidenceAuditor:
 		return r
 	# @used-by :meth:`Df.Harness.Analysis.Claim.StructureAuditor.StructureAuditor.__check_causal_and_impact()`
 	# @used-by :meth:`Df.Harness.Analysis.ClaimGraph.ClaimGraph.__check_deps_and_caps()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_remaining_edge_paths()`
 	def check(self, field: str, section: str, claim: dict) -> None:
 		against = claim.get('against')
 		prob = claim.get('probability_percent')

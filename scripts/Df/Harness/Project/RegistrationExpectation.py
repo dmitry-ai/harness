@@ -8,8 +8,6 @@ class RegistrationExpectation:
 	# @used-by :func:`agent_tools.registration._expected()`
 	# @used-by :meth:`Df.Harness.Project.RegistrationValidator.RegistrationValidator.validate()`
 	# @used-by :meth:`Df.Harness.Project.Registry.Registry.register()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_registration_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
 	def __init__(self, project, label=None, day=None) -> None:
 		self.__project = project
 		self.__label = label
@@ -17,8 +15,6 @@ class RegistrationExpectation:
 	# @used-by :func:`agent_tools.registration._expected()`
 	# @used-by :meth:`Df.Harness.Project.RegistrationValidator.RegistrationValidator.validate()`
 	# @used-by :meth:`Df.Harness.Project.Registry.Registry.register()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_registration_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
 	def build(self) -> tuple[Path, str, str, dict]:
 		from agent_tools.path_registry import project_paths
 		root = Path(self.__project).resolve()

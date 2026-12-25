@@ -200,7 +200,6 @@ class TriageIssuePolicy:
 		return r
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.verify_and_persist_parent_issue()`
-	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_04_design_draft_linter_proxy_evidence_and_issue_locks()`
 	@classmethod
 	def assert_design_ready(cls, issue_record: Mapping[str, Any] | None, *, repo: str='', number: int | None=None, require_design_ready: bool=False) -> None:
 		mode = cls.deferred_design_mode(issue_record) if require_design_ready else None
@@ -220,7 +219,6 @@ class TriageIssuePolicy:
 	# @used-by :meth:`TriageIssuePolicy.is_deferred_design_record()`
 	# @used-by :meth:`TriageIssuePolicy.resolve_turn_issue_mode()`
 	# @used-by :meth:`TriageIssuePolicy.validate_problem_mode()`
-	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_04_design_draft_linter_proxy_evidence_and_issue_locks()`
 	@classmethod
 	def deferred_design_mode(cls, record: Mapping[str, Any] | None) -> str | None:
 		if cls.is_triage_only_record(record):
@@ -257,7 +255,6 @@ class TriageIssuePolicy:
 	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
 	# @used-by :meth:`TriageIssuePolicy.__is_mode_record()`
 	# @used-by :meth:`TriageIssuePolicy.__is_mode_text()`
-	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_08_trailing_blank_lines_and_commonmark_tilde_four_backtick_fences()`
 	@classmethod
 	def has_architecture_section(cls, text: str | None) -> bool:
 		return bool(cls.__ARCH_SPEC_HEAD_RE.search(cls.__strip_fenced(text)))
@@ -290,12 +287,10 @@ class TriageIssuePolicy:
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__skip_m_subtask_bundle()`
 	# @used-by :meth:`TriageIssuePolicy.deferred_design_lint_error()`
-	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_04_design_draft_linter_proxy_evidence_and_issue_locks()`
 	@classmethod
 	def is_design_draft_text(cls, text: str | None) -> bool:
 		return cls.__is_mode_text(text, 'design_draft', cls.__STATUS_DESIGN_DRAFT_RE)
 	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.workspace_issue_allowances()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_01_triage_policy_canonical_markers_upgrade_and_live_sidecar_fatigue()`
 	@classmethod
 	def is_fatigued_for_workspace(cls, root: Path | str | None, *, conversation_id: str | None=None, env: Mapping[str, str] | None=None) -> bool:
 		tdir = cls.__turns_dir_for_root(root)
@@ -319,7 +314,6 @@ class TriageIssuePolicy:
 	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.allow_triage_only()`
 	# @used-by :meth:`TriageIssuePolicy.is_fatigued_for_workspace()`
 	# @used-by :meth:`TriageIssuePolicy.validate_problem_mode()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_01_triage_policy_canonical_markers_upgrade_and_live_sidecar_fatigue()`
 	@classmethod
 	def is_fatigued_turn(cls, root: Path | str | None, turn_state: Mapping[str, Any] | None=None, *, turn_key: str | None=None, turn: Mapping[str, Any] | None=None) -> bool:
 		eff_key = str(turn_key or (turn_state.get('key') if isinstance(turn_state, Mapping) else '') or '').strip()
@@ -340,16 +334,12 @@ class TriageIssuePolicy:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.RegressionGenealogySpecification.RegressionGenealogySpecification.__parse_open_defect_file()`
 	# @used-by :meth:`TriageIssuePolicy.deferred_design_mode()`
-	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_01_triage_policy_canonical_markers_upgrade_and_live_sidecar_fatigue()`
 	@classmethod
 	def is_triage_only_record(cls, record: Mapping[str, Any] | None) -> bool:
 		return cls.__is_mode_record(record, 'triage_only', cls.__STATUS_TRIAGE_RE)
 	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.__is_triage_declared()`
 	# @used-by :meth:`TriageIssuePolicy.__is_pure_triage_h2_block()`
 	# @used-by :meth:`TriageIssuePolicy.deferred_design_lint_error()`
-	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_08_trailing_blank_lines_and_commonmark_tilde_four_backtick_fences()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_01_triage_policy_canonical_markers_upgrade_and_live_sidecar_fatigue()`
 	@classmethod
 	def is_triage_only_text(cls, text: str | None) -> bool:
 		return cls.__is_mode_text(text, 'triage_only', cls.__STATUS_TRIAGE_RE)
@@ -365,11 +355,6 @@ class TriageIssuePolicy:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__active_proposal_text()`
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.classify_markdown()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
-	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_05_localized_m_and_h4_solution_headings_preserve_triage_boundary()`
-	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_06_triage_h3_domain_titles_and_h4_hypotheses_avoid_false_positive_conflicts()`
-	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_07_compound_h3_list_m_proposals_and_tilde_fence_roundtrip_parity()`
-	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_08_trailing_blank_lines_and_commonmark_tilde_four_backtick_fences()`
 	@classmethod
 	def strip_triage_only_problem_blocks(cls, text: str | None) -> str:
 		raw = text or ''

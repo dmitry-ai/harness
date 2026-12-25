@@ -9,7 +9,6 @@ import sys
 class ActiveCorpusBuilder:
 	# @used-by :func:`agent_tools.grounding_helpers.build_active_corpus_cached()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.audit()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_active_corpus_builder_and_block_line_auditor()`
 	def __init__(self, auditor, active_locals: list[Path], active_exts: list[str], active_primary: list[Path], norm_fn=None, num_fn=None) -> None:
 		self.__auditor = auditor
 		self.__active_locals = active_locals
@@ -69,7 +68,6 @@ class ActiveCorpusBuilder:
 		return (infos, '\n'.join(raw_parts), ' '.join(norm_parts), ev_nums)
 	# @used-by :func:`agent_tools.grounding_helpers.build_active_corpus_cached()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.audit()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_active_corpus_builder_and_block_line_auditor()`
 	def build(self) -> tuple[list[dict], str, str, set[str], str]:
 		norm_exts = self.__norm_ext_urls(self.__active_exts)
 		bucket = self.__obs_bucket(self.__auditor.cache, self.__auditor.observed_texts)

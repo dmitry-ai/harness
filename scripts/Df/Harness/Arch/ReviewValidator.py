@@ -147,13 +147,6 @@ class ReviewValidator:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__reject_if_valid_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
-	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_02_canonical_rule_ids_and_report_contract_exposure()`
-	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_01_finding_signature_normalizer_and_validator_symbol_rule_id()`
-	# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_validator_rejects_pattern_washing_and_rubber_stamp_approvals()`
-	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_validator_and_facade_alias()`
-	# @used-by :meth:`test_leaf_review_contracts.LeafReviewContractsTests.test_04_arch_review_validator_behavioral_contract_parity()`
-	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_02_review_validator_delta_pinned_audit_and_dispatch_aborter_suboptimal_paradigm()`
-	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_03_strawman_contract_adr_precedent_declared_alternatives_and_acyclic_arch()`
 	def validate(self, verdict: Any, package: dict[str, Any] | None=None, *, package_rel: str='', package_sha256: str='') -> list[str]:
 		if not isinstance(verdict, dict):
 			r = ['verdict must be a JSON object']

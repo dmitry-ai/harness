@@ -8,13 +8,11 @@ from Df.Harness.Tdd.Enforcement import Enforcement
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class IssueCommentStagedGate:
 	# @used-by :func:`agent_tools.issue_comment_gate.verify_staged_issue_comment_placement()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True) -> None:
 		self.__repo = Path(repo_root).resolve()
 		self.__staged_paths = list(staged_paths or ())
 		self.__use_index = use_index
 	# @used-by :func:`agent_tools.issue_comment_gate.verify_staged_issue_comment_placement()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	def verify(self) -> list[str]:
 		violations: list[str] = []
 		for rel in self.__staged_paths:

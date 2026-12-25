@@ -224,7 +224,6 @@ class WriteClassificationReceipt:
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__apply_explicit_step_wc()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__apply_wc_group()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__group_write_events()`
-	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_07_opencode_write_only_cleanup_anchor_mixed_case_subagent_and_skip_lookup()`
 	@classmethod
 	def canonical_tool_family(cls, tool_name: Any) -> str:
 		low = str(tool_name or '').strip().lower()
@@ -240,8 +239,6 @@ class WriteClassificationReceipt:
 			r = ''
 		return r
 	# @used-by :meth:`WriteClassificationReceipt.record_allowed_write()`
-	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_01_all_five_write_tools_full_file_classification_and_multiline_string_guard()`
-	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_08_chunk_allow_multiple_fail_closed_window_and_cmakelists_guard()`
 	@classmethod
 	def classify_write(cls, name: str, args: Mapping[str, Any], target_path: Path, *, cwd: Path | None=None) -> dict[str, Any] | None:
 		from Df.Harness.Tdd.CodeClassifier import CodeClassifier
@@ -259,8 +256,6 @@ class WriteClassificationReceipt:
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.Observers.PreToolReceiptObserver.PreToolReceiptObserver.__record_write_classification()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_write_classification()`
-	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_07_opencode_write_only_cleanup_anchor_mixed_case_subagent_and_skip_lookup()`
-	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_09_r2_f1_f2_f3_denied_steal_cleanup_future_and_handoff_turns_dir()`
 	@classmethod
 	def record_allowed_write(cls, name: str, args: Mapping[str, Any], payload: Mapping[str, Any], decision: Mapping[str, Any]) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None

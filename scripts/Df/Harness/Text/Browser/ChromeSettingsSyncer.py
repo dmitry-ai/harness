@@ -15,11 +15,6 @@ class ChromeSettingsSyncer:
 	NON_TRANSFERABLE_KEYS = frozenset({'browser.window_placement', 'profile.avatar_index', 'profile.default_avatar_fill_color', 'profile.default_avatar_stroke_color', 'profile.gaia_info_picture_url', 'profile.name', 'profile.shortcut_name', 'profile.using_default_avatar', 'profile.using_default_name'})
 	NON_TRANSFERABLE_PREFIXES = ('account_', 'extensions.', 'gaia.', 'google.services.', 'profile.info_cache', 'profile.managed_', 'session.', 'signin.', 'sync.')
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_chrome_sync_settings()`
-	# @used-by :meth:`live.test_live_chrome_settings_syncer.LiveChromeSettingsSyncerTests.test_01_live_chrome_139_inspects_and_syncs_settings_without_crash()`
-	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_02_filters_non_transferable_and_enforced_prefs_and_diffs_dry_run()`
-	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_03_apply_writes_transferable_diffs_verifies_roundtrip_and_uninstalls_ext()`
-	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_04_missing_profile_or_executable_fails_closed()`
-	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_05_rejects_traversal_identical_profiles_and_failed_uninstalls()`
 	def __init__(self, *, user_data_dir: Path | str | None=None, chrome_exe: Path | str | None=None, config: dict | None=None, runner: Any=None, timeout: float=ChromeSettingsPipeRunner.DEFAULT_TIMEOUT) -> None:
 		self.__config = settings() if None is config else config
 		reg = load_registry()
@@ -132,11 +127,6 @@ class ChromeSettingsSyncer:
 			r = {**base, 'diffs': diffs, 'failed_uninstalls': apply_res['failed_uninstalls'], 'failed_updates': apply_res['failed'], 'planned_updates': planned, 'skipped_keys': skipped, 'source_extensions': src_snap.get('extensions') or [], 'source_pref_count': len(src_snap.get('prefs') or []), 'target_extensions': apply_res['target_extensions'], 'target_pref_count': len(dst_snap.get('prefs') or []), 'uninstalled_extensions': apply_res['uninstalled'], 'valid': ok, 'verified_updates': apply_res['verified']}
 		return r
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_chrome_sync_settings()`
-	# @used-by :meth:`live.test_live_chrome_settings_syncer.LiveChromeSettingsSyncerTests.test_01_live_chrome_139_inspects_and_syncs_settings_without_crash()`
-	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_02_filters_non_transferable_and_enforced_prefs_and_diffs_dry_run()`
-	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_03_apply_writes_transferable_diffs_verifies_roundtrip_and_uninstalls_ext()`
-	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_04_missing_profile_or_executable_fails_closed()`
-	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_05_rejects_traversal_identical_profiles_and_failed_uninstalls()`
 	# @uses :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.browser_slot()`
 	# @uses :meth:`Df.Harness.Text.Browser.ChromeSettingsPipeRunner.ChromeSettingsPipeRunner.apply_profile()`
 	# @uses :meth:`Df.Harness.Text.Browser.ChromeSettingsPipeRunner.ChromeSettingsPipeRunner.inspect_profile()`

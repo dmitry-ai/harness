@@ -12,7 +12,6 @@ class WorktreeTransaction:
 	# @used-by :func:`agent_tools.git_gate.create_isolated_worktree()`
 	# @used-by :func:`agent_tools.git_gate.remove_isolated_worktree()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.commit()`
-	# @used-by :meth:`test_worktree_ignore.WorktreeIgnoreInvariantTests.test_worktree_commit_transaction_create_protects_enclosing_repo()`
 	def __init__(self, gate, *, label: str='commit') -> None:
 		self.gate = gate
 		self.label = label
@@ -63,7 +62,6 @@ class WorktreeTransaction:
 		return r
 	# @used-by :func:`agent_tools.git_gate.create_isolated_worktree()`
 	# @used-by :meth:`WorktreeTransaction.commit()`
-	# @used-by :meth:`test_worktree_ignore.WorktreeIgnoreInvariantTests.test_worktree_commit_transaction_create_protects_enclosing_repo()`
 	def create(self) -> Path:
 		base, _ = dfh_prepare_worktrees_base_dir(self.gate.root)
 		r = base / f'{self.label}-{uuid.uuid4().hex[:10]}'
@@ -71,7 +69,6 @@ class WorktreeTransaction:
 		return r
 	# @used-by :func:`agent_tools.git_gate.remove_isolated_worktree()`
 	# @used-by :meth:`WorktreeTransaction.commit()`
-	# @used-by :meth:`test_worktree_ignore.WorktreeIgnoreInvariantTests.test_worktree_commit_transaction_create_protects_enclosing_repo()`
 	def remove(self, wt_dir: Path) -> None:
 		resolved_wt = Path(wt_dir).resolve()
 		try:

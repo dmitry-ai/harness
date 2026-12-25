@@ -5,8 +5,6 @@ from Df.Harness.Analysis.Claim.ComparisonContract import ComparisonContract
 class ComparisonValidator:
 	# @used-by :func:`agent_tools.claims._check_comparison()`
 	# @used-by :meth:`Df.Harness.Analysis.ClaimGraph.ClaimGraph.__verify_claim_evidence()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	def __init__(self, claim: dict, index: dict, refs: dict) -> None:
 		self.__claim = claim
 		self.__index = index
@@ -23,8 +21,6 @@ class ComparisonValidator:
 		return (entry_a[1], entry_b[1])
 	# @used-by :func:`agent_tools.claims._check_comparison()`
 	# @used-by :meth:`Df.Harness.Analysis.ClaimGraph.ClaimGraph.__verify_claim_evidence()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	def check(self) -> None:
 		comp = self.__claim.get('comparison')
 		if ComparisonContract(comp, '/', self.__claim, self.__claim.get('evidence')).issues():

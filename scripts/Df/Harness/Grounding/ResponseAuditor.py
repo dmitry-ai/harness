@@ -34,28 +34,6 @@ class ResponseAuditor:
 	# 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
 	# @used-by :func:`agent_tools.response_grounding.response_source_and_kb_issues()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
-	# @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_completion_and_grounding_match_chat_reply_link_policy()`
-	# @used-by :meth:`test_df_analysis.DfAnalysisGatesTests.test_documentation_link_requires_anchor_when_observation_has_anchors()`
-	# @used-by :meth:`test_df_analysis.DfAnalysisGatesTests.test_markdown_table_blocked_across_doc4_hook_linter_and_grounding()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_evidence_bundle_ingestor_and_response_auditor()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_grounding_ingestor_kb_membership_and_locale_fallback()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
-	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_03_response_auditor_auto_credits_verified_http_only_with_non_www_aliases()`
-	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_ratchets_against_pre_turn_commit_not_in_turn_commit()`
-	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_04_bundle_loader_and_ingestor_isolate_error_probes_and_aliases()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_05_response_auditor_credits_verified_probe_error_and_blocks_spoofs()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_10_failed_apex_valid_isolation_error_probe_metadata_only_and_nondict_locator_fail_closed()`
-	# @used-by :meth:`test_repo_link_gate.RepoLinkGateTests.test_grounding_accepts_verified_local_repo_tagged_url_and_blocks_fabrications()`
-	# @used-by :meth:`test_response_auditor_gate_engine.ResponseAuditorGateEngineTests.test_02_response_auditor_routes_through_gate_engine_and_honors_aspect_waivers()`
-	# @used-by :meth:`test_response_auditor_gate_engine.ResponseAuditorGateEngineTests.test_04_composite_deliverable_honors_independent_chat_reply_and_plan_artifact_waivers()`
-	# @used-by :meth:`test_scatter_banner_gate.ScatterBannerGateTests.test_analysis_check_and_answer_check_enforce_file6_banner()`
-	# @used-by :meth:`test_turn_completion_auditors.ResponseEvidenceAuditorTests.test_m2_m3_m5_response_grounding_markdown_stale_extraction_and_canonical_upwork_job_urls()`
-	# @used-by :meth:`test_turn_completion_auditors.ResponseEvidenceAuditorTests.test_multi_segment_quote_and_thousand_grouped_numeric_tokens()`
-	# @used-by :meth:`test_turn_completion_auditors.ResponseEvidenceAuditorTests.test_stage_isolation_extracts_refs_and_validates_observation_bundle()`
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_broken_apex_keeps_www_and_blocks_false_alias()`
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_response_auditor_aliases_www_subpages_and_blocks_authored_www()`
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_uncaptured_client_intake_www_url_has_no_deadlock()`
 	def __init__(self, root: Path, response: str, requests: list[dict], *, touched_files=None, turn=None, native=None, turn_state=None, skip_df_analysis: bool=False) -> None:
 		from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
 		self.root, self.response, self.requests, self.touched_files, self.turn, self.native, self.turn_state, self.skip_df_analysis = (Path(root).resolve(), response, requests, touched_files, turn, native, turn_state, bool(skip_df_analysis))
@@ -77,10 +55,7 @@ class ResponseAuditor:
 		res = engine.evaluate(Stage.ANSWER_PREPARE, tgt, ctx, policy=self.__policy)
 		pfx = f"[artifact {seg['segment_id']}] " if 'plan_artifact' == seg['surface'] and seg['segment_id'] else ''
 		return [f'{pfx}{v.message}' if pfx and (not v.message.startswith('[artifact ')) else v.message for v in res['violations']]
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_04_bundle_loader_and_ingestor_isolate_error_probes_and_aliases()`
-	# @used-by :meth:`test_response_auditor_gate_engine.ResponseAuditorGateEngineTests.test_02_response_auditor_routes_through_gate_engine_and_honors_aspect_waivers()`
-	# @used-by :meth:`test_turn_completion_auditors.ResponseEvidenceAuditorTests.test_stage_isolation_extracts_refs_and_validates_observation_bundle()`
+	# @used-by unused
 	def __getattr__(self, name: str):
 		if '_extract_markdown_refs' == name:
 			return self.extract_markdown_refs
@@ -100,26 +75,6 @@ class ResponseAuditor:
 	# 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
 	# @used-by :func:`agent_tools.response_grounding.response_source_and_kb_issues()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
-	# @used-by :meth:`test_df_analysis.DfAnalysisGatesTests.test_documentation_link_requires_anchor_when_observation_has_anchors()`
-	# @used-by :meth:`test_df_analysis.DfAnalysisGatesTests.test_markdown_table_blocked_across_doc4_hook_linter_and_grounding()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_evidence_bundle_ingestor_and_response_auditor()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_grounding_ingestor_kb_membership_and_locale_fallback()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
-	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_03_response_auditor_auto_credits_verified_http_only_with_non_www_aliases()`
-	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_ratchets_against_pre_turn_commit_not_in_turn_commit()`
-	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_05_response_auditor_credits_verified_probe_error_and_blocks_spoofs()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_10_failed_apex_valid_isolation_error_probe_metadata_only_and_nondict_locator_fail_closed()`
-	# @used-by :meth:`test_repo_link_gate.RepoLinkGateTests.test_grounding_accepts_verified_local_repo_tagged_url_and_blocks_fabrications()`
-	# @used-by :meth:`test_response_auditor_gate_engine.ResponseAuditorGateEngineTests.test_02_response_auditor_routes_through_gate_engine_and_honors_aspect_waivers()`
-	# @used-by :meth:`test_response_auditor_gate_engine.ResponseAuditorGateEngineTests.test_04_composite_deliverable_honors_independent_chat_reply_and_plan_artifact_waivers()`
-	# @used-by :meth:`test_scatter_banner_gate.ScatterBannerGateTests.test_analysis_check_and_answer_check_enforce_file6_banner()`
-	# @used-by :meth:`test_turn_completion_auditors.ResponseEvidenceAuditorTests.test_m2_m3_m5_response_grounding_markdown_stale_extraction_and_canonical_upwork_job_urls()`
-	# @used-by :meth:`test_turn_completion_auditors.ResponseEvidenceAuditorTests.test_multi_segment_quote_and_thousand_grouped_numeric_tokens()`
-	# @used-by :meth:`test_turn_completion_auditors.ResponseEvidenceAuditorTests.test_stage_isolation_extracts_refs_and_validates_observation_bundle()`
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_broken_apex_keeps_www_and_blocks_false_alias()`
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_response_auditor_aliases_www_subpages_and_blocks_authored_www()`
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_uncaptured_client_intake_www_url_has_no_deadlock()`
 	def validate(self) -> list[str]:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 		from Df.Harness.Aspect.GateEngine import GateEngine

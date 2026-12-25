@@ -151,8 +151,6 @@ class PreToolSnapshotCache:
 						mcache[ckey] = r
 		return r
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.run()`
-	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_01_scoped_snapshot_opens_sqlite_once_across_issue_first_and_tdd()`
-	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_05_f1_root_parent_uses_metadata_only_and_reuses_cached_snapshot()`
 	@classmethod
 	@contextmanager
 	def scoped_cache(cls) -> Iterator[None]:

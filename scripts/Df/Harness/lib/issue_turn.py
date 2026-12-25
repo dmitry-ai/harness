@@ -151,7 +151,6 @@ def dfh_active_turn_state_issues(turn: dict[str, Any] | None, turn_state: dict[s
 	return r
 # @used-by :func:`agent_tools.issues.parity.extract_implemented_m_roots()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.check_multi_subtask_decomposition()`
-# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
 # @used-by :mod:`agent_tools.issue_lifecycle`
 def dfh_extract_implemented_m_roots(response: str) -> list[str]:
 	r: list[str] = []
@@ -168,7 +167,6 @@ def dfh_extract_implemented_m_roots(response: str) -> list[str]:
 # @used-by :func:`agent_tools.issues.parity.filter_turn_state_items()`
 # @used-by :func:`dfh_active_turn_state_issues()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.collect_turn_issues()`
-# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
 def dfh_filter_turn_state_items(gh_items: list, ts_cid: str, ts_plat: str, native_urls: set[str], *, has_competing_open_turns: bool=False) -> list[dict]:
 	ts_cid_low = str(ts_cid or '').strip().lower()
 	ts_plat_low = str(ts_plat or '').strip().lower()
@@ -221,7 +219,6 @@ def dfh_issue_created_at(iss_obj: dict[str, Any] | None, state_item: dict[str, A
 # @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__match_local_request_issue()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__is_eligible_post_failure_parent()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.find_evidence_files()`
-# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_readonly_scratch_paths_foreign_cid_and_precedence_isolation()`
 def dfh_issue_evidence_files(root: Path | str | None, repo_slug: str, issue_num: int | None, *, include_global: bool=True) -> list[Path]:
 	ev_files: list[Path] = []
 	if None is not root and str(root).strip() and None is not issue_num:
@@ -305,7 +302,6 @@ def dfh_load_issue_record(paths: list[Path]) -> dict[str, Any] | None:
 	return r
 # @used-by :func:`agent_tools.issues.parity.merge_turn_issue_item()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.collect_turn_issues()`
-# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
 def dfh_merge_turn_issue_item(turn_issues: dict[str, dict], item: dict) -> None:
 	url = (item.get('url') or '').strip()
 	parsed = dfh_parse_issue_url(url)
@@ -354,8 +350,6 @@ def dfh_verify_multi_subtask_counts(impl_m_roots: list[str], per_repo: list[tupl
 # @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__candidate_turn_issues()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.is_required()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.workspace_repo_slugs()`
-# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_01_workspace_repo_slugs_resolves_nested_monorepo_subdirectory()`
-# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
 def dfh_workspace_repo_slugs(root: Path | str | None) -> set[str]:
 	slugs: set[str] = set()
 	root_p = _existing_root_dir(root)

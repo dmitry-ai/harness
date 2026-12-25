@@ -77,13 +77,11 @@ class FindingSignatureNormalizer:
 			r = r[len('scripts/'):]
 		return r
 	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.classify_late_discoveries()`
-	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_01_finding_signature_normalizer_and_validator_symbol_rule_id()`
 	@staticmethod
 	def annotate_finding(finding: Mapping[str, Any]) -> dict[str, Any]:
 		return {**dict(finding), 'canonical_signature': FindingSignatureNormalizer.signature(finding)}
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceMetricsEvaluator.ConvergenceMetricsEvaluator.update_cycle_baseline()`
 	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.build_delta_verify_context()`
-	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_01_finding_signature_normalizer_and_validator_symbol_rule_id()`
 	@staticmethod
 	def normalize_findings(findings: Sequence[Mapping[str, Any]], *, only_open: bool=True) -> set[str]:
 		return {FindingSignatureNormalizer.signature(f) for f in findings or () if isinstance(f, Mapping) and ((not only_open) or 'open' == f.get('status'))}
@@ -103,7 +101,6 @@ class FindingSignatureNormalizer:
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.is_covered_by_precedent()`
 	# @used-by :meth:`Df.Harness.Arch.RemediationPolicy.RemediationPolicy.__build_adr_card()`
-	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04a_precedent_keys_and_user_consent_verification()`
 	@staticmethod
 	def precedent_key(finding: Mapping[str, Any]) -> str:
 		norm_path, sym = FindingSignatureNormalizer.normalize_target_symbol(finding.get('target'), finding.get('symbol'))
@@ -116,7 +113,6 @@ class FindingSignatureNormalizer:
 	# @used-by :meth:`Df.Harness.Arch.DeltaPinnedAudit.DeltaPinnedAudit.has_new_in_changed()`
 	# @used-by :meth:`FindingSignatureNormalizer.annotate_finding()`
 	# @used-by :meth:`FindingSignatureNormalizer.normalize_findings()`
-	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_01_finding_signature_normalizer_and_validator_symbol_rule_id()`
 	@staticmethod
 	def signature(finding: Mapping[str, Any]) -> str:
 		norm_path, extracted_sym = FindingSignatureNormalizer.__parse_target(finding.get('target'))

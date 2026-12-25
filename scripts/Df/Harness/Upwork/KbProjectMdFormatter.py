@@ -13,7 +13,6 @@ class KbProjectMdFormatter:
 	# @used-by :meth:`Df.Harness.Project.AttachmentKbSyncer.AttachmentKbSyncer.sync()`
 	# @used-by :meth:`Df.Harness.Project.KbPopulator.KbPopulator.__write_kb_pages()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	def __init__(self, data: dict) -> None:
 		self.__data = data
 	# @used-by :meth:`KbProjectMdFormatter.render()`
@@ -46,7 +45,6 @@ class KbProjectMdFormatter:
 	# @used-by :meth:`Df.Harness.Project.AttachmentKbSyncer.AttachmentKbSyncer.sync()`
 	# @used-by :meth:`Df.Harness.Project.KbPopulator.KbPopulator.__write_kb_pages()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	def render(self) -> str:
 		loc = (self.__data.get('buyer') or {}).get('location') or {}
 		name_str = 'unresolved; names from reviews require verification' if self.__data.get('client_names') else 'unknown'

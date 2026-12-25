@@ -14,7 +14,6 @@ _REF_RULES = frozenset({'REF-DANGLING', 'REF-LABEL', 'REF-RANGE', 'REF-BARE', 'K
 class Renderer:
 	# @used-by :func:`agent_tools.article.render()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__transform_keyed()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_article_subsystem_roundtrip_and_audit()`
 	def __init__(self, source: str, previous: str | None=None) -> None:
 		self.__source = source
 		self.__previous = previous
@@ -61,7 +60,6 @@ class Renderer:
 		return '\n'.join(out) + ('\n' if self.__source.endswith('\n') else '')
 	# @used-by :func:`agent_tools.article.render()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__transform_keyed()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_article_subsystem_roundtrip_and_audit()`
 	def render(self) -> tuple[str, dict, list[Finding]]:
 		lines = dfh_scan(self.__source)
 		findings, external_changes = ([], [])

@@ -24,18 +24,6 @@ class ProblemBlockTargetResolver:
 	__ABS_PATH_PREFIX_RE = re.compile(r'^(?:[A-Za-z]:[/\\]|/)')
 	__EXACT_SLUG_RE = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_diagnostic_audit_filing()`
-	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_06_r1_consumer_roundtrip_evaluator_blocked_report_resolver_replay_and_fenced_json_hygiene()`
-	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
-	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_08_code_r1_f1_to_f4_bold_cyrillic_url_norm_unverified_pair_and_acyclic_lib()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_isolates_shared_leaf_names_and_non_meta_json()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_matches_subdir_worktree_and_v2_root_source_paths()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_reuses_canonical_doc5_ast_and_fences()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_01_case_a_single_repo_external_and_host_os_doc5_blocks()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_02_case_b_multirepo_bare_py_subtraction_and_hidden_part1_catch()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_04_unresolved_legacy_retention_exact_owner_repo_and_single_ast_parse()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_05_standalone_nested_and_flat_doc5_ast_subtraction()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_06_r1_f1_multirepo_code_container_anti_hijack_and_path_to_name_fallthrough()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_07_r1_f2_f3_f4_worktree_touched_normalization_legacy_description_and_acyclic_spec()`
 	def __init__(self, response: str, workspace_repos: Mapping[Path, str], *, ws_root: Path | None=None) -> None:
 		self.__resp = response or ''
 		self.__ws_repos = {Path(k).resolve(): str(v or '').strip() for k, v in workspace_repos.items()}
@@ -244,10 +232,6 @@ class ProblemBlockTargetResolver:
 			acc['legacy'].append('\n'.join((ln for st, en in spans for ln in lines[st:en])))
 	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_diagnostic_audit_filing()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_01_case_a_single_repo_external_and_host_os_doc5_blocks()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_02_case_b_multirepo_bare_py_subtraction_and_hidden_part1_catch()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_06_r1_f1_multirepo_code_container_anti_hijack_and_path_to_name_fallthrough()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_07_r1_f2_f3_f4_worktree_touched_normalization_legacy_description_and_acyclic_spec()`
 	def audit_target_repos(self, *, touched_repos: Collection[Path]=()) -> list[Path]:
 		res = self.resolve()
 		implicated = set(res['explicit_workspace_repos'])
@@ -263,21 +247,12 @@ class ProblemBlockTargetResolver:
 			implicated.update(self.__match_unstructured_repos(pairs))
 		return sorted(implicated, key=str)
 	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_isolates_shared_leaf_names_and_non_meta_json()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_matches_subdir_worktree_and_v2_root_source_paths()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_reuses_canonical_doc5_ast_and_fences()`
+	# @used-by unused
 	def matches_structured_metadata(self, ws_repo: Path) -> bool:
 		return Path(ws_repo).resolve() in self.resolve()['explicit_workspace_repos']
 	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
 	# @used-by :meth:`ProblemBlockTargetResolver.audit_target_repos()`
 	# @used-by :meth:`ProblemBlockTargetResolver.matches_structured_metadata()`
-	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_06_r1_consumer_roundtrip_evaluator_blocked_report_resolver_replay_and_fenced_json_hygiene()`
-	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
-	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_08_code_r1_f1_to_f4_bold_cyrillic_url_norm_unverified_pair_and_acyclic_lib()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_01_case_a_single_repo_external_and_host_os_doc5_blocks()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_04_unresolved_legacy_retention_exact_owner_repo_and_single_ast_parse()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_05_standalone_nested_and_flat_doc5_ast_subtraction()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_06_r1_f1_multirepo_code_container_anti_hijack_and_path_to_name_fallthrough()`
 	def resolve(self) -> dict[str, Any]:
 		roots = HeadingTreeParser(self.__resp).parse()
 		lines = self.__resp.splitlines()

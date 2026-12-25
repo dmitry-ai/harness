@@ -67,16 +67,6 @@ def _update_fence(stripped: str, in_fence: bool, marker: str) -> tuple[bool, str
 # @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__matching_open_turns()`
 # @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__active_turn_paths()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__iter_candidate_issue_nums()`
-# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_01_aux_turn_suffixes_and_non_turn_state_suffixes_exclude_active_context()`
-# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_05_r2_post_allow_digest_isolation_subdir_scanner_exclusion_multi_cp_and_v1_root()`
-# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_concurrent_save_disk_index_balks_when_sidecar_lock_busy()`
-# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_incremental_disk_cache_appends_and_invalidation()`
-# @used-by :meth:`test_hook_unification.HookUnificationTests.test_iter_turn_state_files_skips_aux_files()`
-# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
-# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_aux_turn_suffixes_excludes_stall_sidecar_from_turn_scanners()`
-# @used-by :meth:`test_stop_gate_contract.StopGateContractTests.test_continuation_active_guards_against_unchanged_readiness_loops_but_allows_progress()`
-# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_04_quota_cache_ttl_and_fail_open_when_daemon_unavailable()`
-# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_aux_turn_suffixes_excludes_budget_sidecar_from_turn_state_iteration()`
 # @used-by :mod:`agent_tools.hook_runtime`
 def dfh_iter_turn_state_files(turns_dir: Path, *, exclude_hyphen: bool=False) -> list[tuple[Path, dict]]:
 	items: list[tuple[Path, dict]] = []
@@ -109,8 +99,6 @@ def dfh_read_jsonl_dicts(path: Path) -> list[dict]:
 # @used-by :meth:`Df.Harness.Gate.BulkSourceReadGate.BulkSourceReadGate.recent_segment_rows()`
 # @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_subagent_checker_and_schedule_block()`
-# @used-by :meth:`test_hook_unification.HookUnificationTests.test_read_last_user_segment_positional_and_by_step()`
 # @used-by :mod:`agent_tools.hook_runtime`
 def dfh_read_last_user_segment(t_path: Path, *, prefer_full: bool=False, by_step_index: bool=False) -> tuple[list[dict], int | None, list[dict]]:
 	full_cand = t_path.parent / 'transcript_full.jsonl'
@@ -118,16 +106,9 @@ def dfh_read_last_user_segment(t_path: Path, *, prefer_full: bool=False, by_step
 	rows = dfh_read_jsonl_dicts(eff_path)
 	last_ref, seg = dfh_slice_after_last_user(rows, by_step_index)
 	return (rows, last_ref, seg)
-# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._assert_all_kb_dual_mode_doc4()`
 # @used-by :meth:`Df.Harness.Aspect.StageContext.StageContext.doc4_sentence_issues()`
 # @used-by :meth:`Df.Harness.Workflow.KbAuditor.KbAuditor.doc4_sentence_issues()`
 # @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__is_doc4_clean()`
-# @used-by :meth:`test_hook_unification.HookUnificationTests.test_doc4_scanner_supports_hook_and_workflow_modes()`
-# @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_01_intake_indexer_emits_dual_mode_doc4_compliant_markdown()`
-# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
-# @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_02_rules_server_gate_tabled_md_reads_o1_policy_with_zero_transcript_opens()`
-# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_02_intake_indexer_dual_mode_doc4_and_cli_recovery_roundtrip()`
-# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_05_progress_publisher_and_renderer_pass_doc4_hook_mode_across_all_blocks()`
 # @used-by :mod:`agent_tools.hook_runtime`
 def dfh_scan_doc4_sentence_issues(text: str, *, mode: str='hook') -> list[str]:
 	from agent_tools.statements import markdown_table_issues

@@ -10,8 +10,6 @@ class WorktreeCommandGuard:
 	__WT_MARKERS = ('.git/worktrees', '\ua616/data/worktrees')
 	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_remove_commands()`
 	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_shell_deletions()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_git_experiment_doc5_timesheet_and_shadow_consumers()`
 	def __init__(self, command_line: str) -> None:
 		self.__cmd = str(command_line or '')
 	# @used-by :meth:`WorktreeCommandGuard.check()`
@@ -50,8 +48,6 @@ class WorktreeCommandGuard:
 		return is_shell_del or is_py_del or ('rmtree' in inv.raw_segment.lower())
 	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_remove_commands()`
 	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_shell_deletions()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_git_experiment_doc5_timesheet_and_shadow_consumers()`
 	def check(self, *, mode: str='remove') -> list[str]:
 		r: list[str] = []
 		if 'delete' == mode:

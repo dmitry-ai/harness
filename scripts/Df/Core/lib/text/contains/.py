@@ -10,7 +10,6 @@ from Df.Core.lib.array.unpack import df_arg
 # @used-by :func:`Df.Core.lib.text.n.has.df_is_multiline()`
 # @used-by :func:`Df.Qa.lib.bt.filter.df_bt_filter_head()`
 # @used-by :func:`ci.df_contains_ci()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part1()`
 def df_contains(haystack: str, *n: Any) -> bool:
 	n0 = df_arg(list(n))
 	if not isinstance(n0, list):

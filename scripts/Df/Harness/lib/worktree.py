@@ -43,7 +43,6 @@ def dfh_collect_snapshot_warnings(snap: dict | None) -> list[str]:
 # @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__push_and_finish()`
 # @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.merge()`
 # @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__fail_land()`
-# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
 def dfh_fail_land(main_repo: Path, wt_path: Path, branch: str, stage: str, error: str, *, test_runs: int=0, test_result: dict | None=None, plan: dict | None=None) -> dict:
 	return dfh_attach_land_telemetry({'valid': False, 'landed': False, 'stage': stage, 'error': error, 'main_repo': main_repo.as_posix(), 'worktree': wt_path.as_posix(), 'branch': branch, 'test_runs': test_runs, 'test_result': test_result}, plan)
 # @used-by :func:`agent_tools.worktree_flow.git_config_file()`
@@ -54,7 +53,6 @@ def dfh_fail_land(main_repo: Path, wt_path: Path, branch: str, stage: str, error
 # @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.__has_configured_remote()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__config_may_have_origin()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.extract_config_slugs()`
-# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
 def dfh_git_config_file(code_repo: Path) -> Path:
 	from Df.Harness.Git.RepoGate import RepoGate
 	resolved = Path(code_repo).resolve()
@@ -66,13 +64,11 @@ def dfh_git_config_file(code_repo: Path) -> Path:
 # @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__init__()`
-# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
 def dfh_git_exec(repo: Path, *args: str, timeout: int=300) -> subprocess.CompletedProcess:
 	return subprocess.run(['git', '-C', str(Path(repo).resolve()), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=timeout, creationflags=_NO_WINDOW)
 # @used-by :func:`agent_tools.repo_tags.has_origin_remote()`
 # @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.ensure()`
 # @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.run()`
-# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
 def dfh_has_origin_remote(repo: Path, *, remote: str='origin') -> bool:
 	cfg = dfh_git_config_file(repo)
 	if cfg.is_file():

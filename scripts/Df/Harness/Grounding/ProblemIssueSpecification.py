@@ -22,10 +22,6 @@ class ProblemIssueSpecification:
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Exec5ProblemIssueCheck.Exec5ProblemIssueCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_default_problem_issues()`
-	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
-	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_02_df_analysis_and_problem_spec_reject_null_issue_with_github_source_project_path()`
-	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_05_problem_issue_spec_validates_additional_issues_and_omission_disclosure()`
-	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
 	def __init__(self, entries: list[dict[str, Any]], *, root: Path | str | None=None, turn: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, requests: list | tuple=(), schema_mode: str='problem', strict_evidence: bool=False, conversation_id: str | None=None, native: dict[str, Any] | None=None, check_completeness: bool=False, blocked_report: bool=False, allow_triage_only: bool=False, allow_design_draft: bool=False) -> None:
 		self.__entries = entries
 		self.__root = Path(root).resolve() if None is not root and str(root).strip() else None
@@ -304,7 +300,6 @@ class ProblemIssueSpecification:
 	# @used-by :meth:`ProblemIssueSpecification.__check_evidence()`
 	# @used-by :meth:`ProblemIssueSpecification.__omitted_defect_url()`
 	# @used-by :meth:`ProblemIssueSpecification.is_valid_open_parent_issue()`
-	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_mixed_schema_edge_cases_and_tempdir_isolation()`
 	@classmethod
 	def find_evidence_files(cls, root: Path | str | None, repo_slug: str, issue_num: int, *, include_global: bool=True) -> list[Path]:
 		return dfh_issue_evidence_files(root, repo_slug, issue_num, include_global=include_global)
@@ -313,7 +308,6 @@ class ProblemIssueSpecification:
 	# @used-by :meth:`ProblemIssueSpecification.__entry_has_github_repo()`
 	# @used-by :meth:`ProblemIssueSpecification.assert_null_issue_allowed()`
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
-	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_01_workspace_repo_slugs_resolves_nested_monorepo_subdirectory()`
 	@classmethod
 	def has_github_repo(cls, root: Path | str | None) -> bool:
 		return bool(cls.workspace_repo_slugs(root))
@@ -326,7 +320,6 @@ class ProblemIssueSpecification:
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._has_local_open_parent_issue()`
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_has_recorded_hook_issue()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__has_workspace_parent_issue()`
-	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_problem_issue_specification_rejects_duplicate_closed_child_unverified_null_and_foreign_issues()`
 	@classmethod
 	def is_valid_open_parent_issue(cls, root: Path | str | None, repo_slug: str, issue_num: int, *, include_global: bool=True) -> bool:
 		rec = dfh_load_issue_record(cls.find_evidence_files(root, repo_slug, int(issue_num), include_global=include_global))
@@ -342,10 +335,6 @@ class ProblemIssueSpecification:
 		return dfh_parse_github_issue_url(url)
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Exec5ProblemIssueCheck.Exec5ProblemIssueCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_default_problem_issues()`
-	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
-	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_02_df_analysis_and_problem_spec_reject_null_issue_with_github_source_project_path()`
-	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_05_problem_issue_spec_validates_additional_issues_and_omission_disclosure()`
-	# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
 	def validate(self) -> list[str]:
 		errs: list[str] = []
 		self.__check_null_policy(self.__entries, self.__root, self.__schema_mode, errs)

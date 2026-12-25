@@ -5,13 +5,11 @@ import re
 # Return the leading whitespace indentation prefix of a source line.
 # @used-by :meth:`Df.Harness.Xref.Java.Model.Model.line_indent()`
 # @used-by :meth:`Df.Harness.Xref.Js.Model.Model.line_indent()`
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_text_source_and_strict_validation_helpers()`
 def df_line_indent(line: str) -> str:
 	return line[:len(line) - len(line.lstrip(' \t'))]
 # Find the matching closing delimiter token index starting from `start` in a `(kind, text, line)` token stream.
 # @used-by :meth:`Df.Harness.Xref.Java.Lexer.Lexer.match_delim()`
 # @used-by :meth:`Df.Harness.Xref.Js.Lexer.Lexer.match_delim()`
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_text_source_and_strict_validation_helpers()`
 def df_match_delim(toks: list[tuple[str, str, int]], start: int, open_ch: str, close_ch: str) -> int:
 	depth, i, n, r = (0, start, len(toks), len(toks) - 1)
 	while i < n:
@@ -29,7 +27,6 @@ def df_match_delim(toks: list[tuple[str, str, int]], start: int, open_ch: str, c
 # @used-by :func:`agent_tools.project_rename_state._rewrite_text()`
 # @used-by :func:`agent_tools.shadow_replay_clone._rewrite_path_text()`
 # @used-by :meth:`Df.Harness.Project.Rename.StateRewriter.StateRewriter.rewrite()`
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_text_source_and_strict_validation_helpers()`
 def df_text_rewrite_pairs(text: str, pairs: list[tuple[str, str]] | tuple[tuple[str, str], ...]) -> str:
 	out = text
 	for old_s, new_s in pairs:

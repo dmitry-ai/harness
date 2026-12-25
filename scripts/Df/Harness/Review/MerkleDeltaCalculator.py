@@ -7,7 +7,6 @@ import json
 class MerkleDeltaCalculator:
 	# @used-by :func:`agent_tools.review.compute_claim_merkle_delta()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__build_data()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_merkle_and_predicates()`
 	def __init__(self, root, manifest: list[dict], value: dict, evidence_inputs: dict | None) -> None:
 		self.__root = root
 		self.__manifest = manifest
@@ -15,7 +14,6 @@ class MerkleDeltaCalculator:
 		self.__ev_inputs = evidence_inputs or {}
 	# @used-by :func:`agent_tools.review.compute_claim_merkle_delta()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__build_data()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_merkle_and_predicates()`
 	def compute(self) -> dict:
 		index = ClaimEvidenceCollector.claim_index(self.__value)
 		cache = self.load_cache(self.__root).get('claims', {})

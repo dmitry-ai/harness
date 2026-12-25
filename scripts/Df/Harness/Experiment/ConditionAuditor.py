@@ -11,9 +11,6 @@ MODE_PATTERNS: dict[str, tuple[tuple[str, ...], bool]] = {'incognito': (('incogn
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ConditionAuditor:
 	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_validators_and_evaluators()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
-	# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.__audit_session()`
 	def __init__(self, run: dict, artifacts: dict, native_texts_fn) -> None:
 		self.__run = run
 		self.__artifacts = artifacts
@@ -58,9 +55,6 @@ class ConditionAuditor:
 	def evidence_issues(ids, artifacts: dict, label: str) -> list[str]:
 		return [label + ': recorded primary artifact IDs required'] if not isinstance(ids, list) or not ids or any((not isinstance(x, str) or x not in artifacts for x in ids)) else []
 	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_validators_and_evaluators()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
-	# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.__audit_session()`
 	def issues(self) -> list[str]:
 		conditions = self.__run.get('conditions', {})
 		if not isinstance(conditions, dict):

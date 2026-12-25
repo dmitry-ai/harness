@@ -14,10 +14,6 @@ import json
 import os
 class DeployGuard:
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__init__()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_04_guard_enforces_readonly_turn_local_verify_local_lease_and_git_vendor_safety()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_10_remediation_f2_f3_f4_f5_holds_heartbeat_ambiguous_turns_and_toctou()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_12_r2_f1_guard_fail_closed_duplicate_cid_unmatched_cid_and_codex_unavailable()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_14_r3_f1_codex_live_rollout_scan_allows_writes_and_blocks_readonly()`
 	def __init__(self, config: DeployConfig, store: DeployStateStore) -> None:
 		self.__cfg = config
 		self.__store = store
@@ -113,7 +109,6 @@ class DeployGuard:
 			r = self.__codex_rollout_has_edit(tdata, cid, env) if is_codex else False
 		return r
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.deploy()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_04_guard_enforces_readonly_turn_local_verify_local_lease_and_git_vendor_safety()`
 	def check_local(self, *, composer_mode: str, modules: Sequence[tuple[str, str]], allow_replace_git_vendor: bool=False, hold_lease: bool=False, conversation_id: str | None=None, owner: str | None=None, env: Mapping[str, str] | None=None) -> dict[str, Any]:
 		errors: list[str] = []
 		if not self.__cfg.magento_root.is_dir():
@@ -127,10 +122,6 @@ class DeployGuard:
 		return {'valid': not errors, 'errors': errors}
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__run_remote_locked()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.deploy()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_04_guard_enforces_readonly_turn_local_verify_local_lease_and_git_vendor_safety()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_10_remediation_f2_f3_f4_f5_holds_heartbeat_ambiguous_turns_and_toctou()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_12_r2_f1_guard_fail_closed_duplicate_cid_unmatched_cid_and_codex_unavailable()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_14_r3_f1_codex_live_rollout_scan_allows_writes_and_blocks_readonly()`
 	def check_remote(self, *, conversation_id: str | None=None, env: Mapping[str, str] | None=None, module_filters: Sequence[str]=()) -> dict[str, Any]:
 		eff_env = dict(os.environ) if None is env else dict(env)
 		errors: list[str] = []

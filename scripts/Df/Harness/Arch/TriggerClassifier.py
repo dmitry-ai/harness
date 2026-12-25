@@ -258,8 +258,6 @@ class TriggerClassifier:
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.evaluate_pre_tool_use()`
 	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.__module_trigger()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
-	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_structure_visitor_and_trigger_classifier_detect_df_cross_imports()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
 	def classify_code_change(self, rel_path: str, old_text: str | None, new_text: str | None, *, changed_prod_files: list[str] | tuple[str, ...]=(), repo_root: Path | None=None, workspace_root: Path | None=None) -> dict:
 		norm = Path(rel_path).as_posix()
 		is_reg = TriggerClassifier.__is_registry_path(norm, old_text, new_text)
@@ -286,26 +284,6 @@ class TriggerClassifier:
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__matches_unit_pred()`
 	# @used-by :meth:`Df.Harness.Grounding.EpistemicRegimeSpecification.EpistemicRegimeSpecification.__validate_single_canonical()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.check_arch_policy()`
-	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_02_readonly_arch_trigger_and_response_unit_digest_caching()`
-	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_structure_visitor_and_trigger_classifier_detect_df_cross_imports()`
-	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_01_completion_reports_russian_past_and_readonly_m_do_not_self_lock()`
-	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_02_per_section_genealogy_maintains_producer_consumer_parity_with_digest()`
-	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_05_interrogative_readonly_checks_and_single_issue_cache_load()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_host_os_audit_does_not_trigger_arch_or_turn_auditor_while_real_repo_defects_still_do()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_trigger_classifier_code_file_prefix_and_uri_matrix()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_trigger_classifier_preserves_signals_for_headingless_slices_and_non_m_subsections()`
-	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_genuine_arch_proposals_stay_significant_and_cached_across_prose_edits()`
-	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_non_architectural_readonly_m_responses_do_not_trigger_significant()`
-	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`
-	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r2_f1_f2_f3_f4_op_nouns_bridges_bold_m_uri_and_list_m11()`
-	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r3_f1_f2_f3_f4_newline_overlap_emphasis_and_update_verbs()`
-	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_02_mixed_turn_triage_only_with_slots_5_or_6_emits_conflict_and_still_triggers()`
-	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_03_trigger_classifier_detects_localized_m_heading_prefixes()`
-	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_05_localized_m_and_h4_solution_headings_preserve_triage_boundary()`
-	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_07_compound_h3_list_m_proposals_and_tilde_fence_roundtrip_parity()`
-	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_08_trailing_blank_lines_and_commonmark_tilde_four_backtick_fences()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02a_mixed_turn_and_builders_enforce_fatigue_and_skip_arch_receipts()`
 	@staticmethod
 	def classify_markdown(text: str, *, is_issue: bool=False, is_parent_issue: bool=False, workspace_root: Path | None=None) -> dict:
 		raw = text or ''
@@ -326,7 +304,6 @@ class TriggerClassifier:
 	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.derive_allowed_cross_imports()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
 	# @used-by :meth:`TriggerClassifier.classify_code_change()`
-	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_structure_visitor_and_trigger_classifier_detect_df_cross_imports()`
 	@staticmethod
 	def extract_symbols(source: str, *, rel_path: str='') -> dict:
 		low = rel_path.replace('\\', '/').lower()

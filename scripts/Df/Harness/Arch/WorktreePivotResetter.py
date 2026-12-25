@@ -86,7 +86,6 @@ class WorktreePivotResetter:
 			r = mb if mb else (WorktreePivotResetter.__git_run(repo_p, 'rev-parse', 'HEAD', check=False).strip() or None)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__maybe_reset_worktree()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_03_worktree_pivot_resetter_rolls_back_intermediate_commits_and_clears_tracker()`
 	@staticmethod
 	def reset_worktree(storage_root: Path, repo: Path, *, base_commit_sha: str, pivot_id: str) -> dict[str, Any]:
 		raw_repo = Path(repo)

@@ -34,9 +34,6 @@ def dfh_gate_paths(paths, *, response=None) -> list:
 # @used-by :func:`Df.Harness.lib.blocked_report_ops._check_text_workflow_gate()`
 # @used-by :func:`Df.Harness.lib.completion_record._commit_or_verify_journal_group()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_record_step()`
-# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_aged_real_source_and_nested_semantic_approval_preserve_both_platforms()`
-# @used-by :meth:`test_historical_admission_revisions.HistoricalAdmissionRevisionsTests.test_later_conflicting_probe_rejects_new_publication_but_preserves_history()`
-# @used-by :meth:`test_text_workflow.TextTransactionTests.test_workspace_and_integrity_verifier_single_pass_invariants()`
 def dfh_gate_requests(paths, requests, response, *, capture: bool=False) -> list:
 	from Df.Harness.Text.Workspace import Workspace
 	r = []
@@ -75,8 +72,6 @@ def dfh_immutable_text(path: Path, payload: bytes) -> Path:
 def dfh_read_json_sig(path) -> dict:
 	return json.loads(Path(path).read_text(encoding='utf-8-sig'))
 # @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__workspace_handlers()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_text.DfHarnessS11Wave2CCovTextTests.test_cli_runner_source_render_and_text_helpers()`
-# @used-by :meth:`test_text_integration.TextReviewTests.test_independent_routine_verdict_apply_and_exact_journal()`
 def dfh_record_text_answer(root, journal, requests, response, turn) -> dict:
 	from agent_tools.journal import record_answer as save
 	steps = save(Path(journal), requests, response, turn, admission_roots=[root, journal])
@@ -118,9 +113,6 @@ def dfh_text_roots(paths) -> list[Path]:
 				roots.add(root)
 	return sorted(roots)
 # @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__write_rendered()`
-# @used-by :meth:`test_text_workflow.TextTransactionTests.test_formatter_cannot_overwrite_a_document_protected_by_the_operation()`
-# @used-by :meth:`test_text_workflow.TextTransactionTests.test_registered_target_cannot_be_overwritten_via_formatter()`
-# @used-by :meth:`test_text_workflow.TextTransactionTests.test_unregistered_candidate_output_requires_cas_and_keeps_history()`
 def dfh_write_candidate_output(path, payload: bytes, *, expected_sha256=None) -> dict:
 	resolved = Path(path).resolve()
 	if None is not dfh_find_registered_text(resolved):

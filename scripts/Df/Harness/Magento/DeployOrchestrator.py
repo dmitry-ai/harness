@@ -24,14 +24,6 @@ class DeployOrchestrator:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy_lease()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_verify_local()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_06_orchestrator_local_cleanup_preserves_htaccess_verify_and_remote_execution()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_08_timeout_hold_lease_composer_modes_and_handler_coverage()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_10_remediation_f2_f3_f4_f5_holds_heartbeat_ambiguous_turns_and_toctou()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_11_force_release_with_active_conversation_and_no_hold()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_12_r2_f1_guard_fail_closed_duplicate_cid_unmatched_cid_and_codex_unavailable()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_13_r2_f2_f3_f4_remote_self_hold_verify_release_errors_and_keyed_stale_holds()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_14_r3_f1_codex_live_rollout_scan_allows_writes_and_blocks_readonly()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_15_default_runner_executes_real_local_and_remote_stdin_subprocesses()`
 	def __init__(self, project: Path | str, *, runner_fn: Callable[..., Any] | None=None, probe_fn: Callable[[str, float], dict[str, Any]] | None=None, ssh_target: str | None=None, remote_dir: str | None=None, remote_script: str | None=None, local_url: str | None=None, locales: Sequence[str]=(), themes: Sequence[Any]=(), composer_args: Sequence[str]=(), lock_wait_seconds: int | None=None) -> None:
 		self.__cfg = DeployConfig.load(project, ssh_target=ssh_target, remote_dir=remote_dir, remote_script=remote_script, local_url=local_url, locales=locales, themes=themes, composer_args=composer_args, lock_wait_seconds=lock_wait_seconds)
 		self.__store = DeployStateStore(self.__cfg)
@@ -232,11 +224,6 @@ class DeployOrchestrator:
 				self.__store.release_lease('remote', owner=owner)
 		return r
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_06_orchestrator_local_cleanup_preserves_htaccess_verify_and_remote_execution()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_08_timeout_hold_lease_composer_modes_and_handler_coverage()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_10_remediation_f2_f3_f4_f5_holds_heartbeat_ambiguous_turns_and_toctou()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_13_r2_f2_f3_f4_remote_self_hold_verify_release_errors_and_keyed_stale_holds()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_15_default_runner_executes_real_local_and_remote_stdin_subprocesses()`
 	def deploy(self, *, env_name: str, mode: str='auto', modules: Sequence[str]=(), composer_mode: str='auto', areas: Sequence[str]=(), setup_upgrade: bool=False, keep_generated: bool=False, di_compile: bool=False, skip_static: bool=False, cache_flush: bool=False, verify: bool=False, hold_lease: bool=False, urls: Sequence[str]=(), asset_urls: Sequence[str]=(), allow_replace_git_vendor: bool=False, owner: str | None=None, wait: bool=True, timeout: float=1800.0, ttl: float=1800.0, poll_interval: float=2.0, conversation_id: str | None=None, env: Mapping[str, str] | None=None, dry_run: bool=False, local_url: str | None=None) -> dict[str, Any]:
 		parsed_mods = tuple((DeployConfig.parse_module_spec(m) for m in modules))
 		builder = DeployPlanBuilder(self.__cfg)
@@ -263,9 +250,6 @@ class DeployOrchestrator:
 			lines.append(f'ERROR: {err}')
 		return '\n'.join(lines) + '\n'
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy_lease()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_10_remediation_f2_f3_f4_f5_holds_heartbeat_ambiguous_turns_and_toctou()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_11_force_release_with_active_conversation_and_no_hold()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_13_r2_f2_f3_f4_remote_self_hold_verify_release_errors_and_keyed_stale_holds()`
 	def lease_action(self, action: str, *, env_name: str='all', owner: str | None=None, wait: bool=False, timeout: float=600.0, ttl: float=600.0, poll_interval: float=2.0, pid: int | None=None, force: bool=False, conversation_id: str | None=None, env: Mapping[str, str] | None=None) -> dict[str, Any]:
 		if 'status' == action:
 			r = self.status()
@@ -279,7 +263,6 @@ class DeployOrchestrator:
 			raise ValueError(f'Unknown lease action: {action!r}')
 		return r
 	# @used-by :meth:`DeployOrchestrator.lease_action()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_08_timeout_hold_lease_composer_modes_and_handler_coverage()`
 	# @uses :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.to_dict()`
 	def status(self) -> dict[str, Any]:
 		git_state = self.__store.inspect_git_state()
@@ -287,11 +270,6 @@ class DeployOrchestrator:
 		return {'config': self.__cfg.to_dict(), 'git_state': git_state, 'leases': {'local': self.__store.lease_status('local'), 'remote': self.__store.lease_status('remote')}, 'local_verify': {'matched': matched, 'reason': reason, 'receipt': self.__store.load_local_verify_receipt()}, 'valid': True}
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_verify_local()`
 	# @used-by :meth:`DeployOrchestrator.__run_local_locked()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_06_orchestrator_local_cleanup_preserves_htaccess_verify_and_remote_execution()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_10_remediation_f2_f3_f4_f5_holds_heartbeat_ambiguous_turns_and_toctou()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_12_r2_f1_guard_fail_closed_duplicate_cid_unmatched_cid_and_codex_unavailable()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_13_r2_f2_f3_f4_remote_self_hold_verify_release_errors_and_keyed_stale_holds()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_14_r3_f1_codex_live_rollout_scan_allows_writes_and_blocks_readonly()`
 	def verify_local(self, *, urls: Sequence[str]=(), asset_urls: Sequence[str]=(), evidence_paths: Sequence[Path | str]=(), http_timeout: float=30.0, owner: str | None=None, release_lease: bool=False, conversation_id: str | None=None, env: Mapping[str, str] | None=None) -> dict[str, Any]:
 		targets = self.__collect_verify_targets(urls, asset_urls)
 		git_state = self.__store.inspect_git_state()

@@ -10,7 +10,6 @@ import time
 class RepoTransferRunner:
 	# @used-by :func:`agent_tools.issues.repo_commands.run_transfer_repo()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_transfer_repo()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_batch_runner_repo_auditor_and_transfer_runner()`
 	def __init__(self, api_fn, linter: Linter, workspace: EvidenceWorkspace, args: argparse.Namespace) -> None:
 		self.__api = api_fn
 		self.__linter = linter
@@ -32,7 +31,6 @@ class RepoTransferRunner:
 		return r
 	# @used-by :func:`agent_tools.issues.repo_commands.run_transfer_repo()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_transfer_repo()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_batch_runner_repo_auditor_and_transfer_runner()`
 	# @uses :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.persist_repo_transfer_evidence()`
 	# @uses :meth:`Df.Harness.Issue.Linter.Linter.validate_slug_part()`
 	def transfer(self) -> int:

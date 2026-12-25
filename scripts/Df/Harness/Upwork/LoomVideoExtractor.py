@@ -8,7 +8,6 @@ from urllib.request import Request, urlopen
 class LoomVideoExtractor:
 	# @used-by :func:`agent_tools.upwork_data.extract_loom_video()`
 	# @used-by :meth:`Df.Harness.Project.ExtraSourceBuilder.ExtraSourceBuilder.__init__()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_docx_pdf_xlsx_odt_and_loom_extractors()`
 	def __init__(self, url: str, *, timeout: float=15.0, opener=None) -> None:
 		self.__url = url
 		self.__timeout = timeout
@@ -64,7 +63,6 @@ class LoomVideoExtractor:
 		return '\n'.join(['# Video:', header, '', '# Key Spoken Commentary Points (Additions to Document Text):', *key_points, '', '# Full Audio Transcript:', *transcript])
 	# @used-by :func:`agent_tools.upwork_data.extract_loom_video()`
 	# @used-by :meth:`Df.Harness.Project.ExtraSourceBuilder.ExtraSourceBuilder.__init__()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_docx_pdf_xlsx_odt_and_loom_extractors()`
 	def extract(self) -> dict:
 		canon = VideoDetector.canonical_video_url(self.__url)
 		loom_m = re.search('loom\\.com/(?:share|embed)/([A-Za-z0-9]+)', canon, re.I)
@@ -85,7 +83,6 @@ class LoomVideoExtractor:
 		return {'kind': 'loom', 'video_id': vid_id, 'url': canon, 'title': title, 'speaker': speaker, 'duration_seconds': duration_sec, 'duration_human': dur_str, 'screen_type': screen_type, 'phrases': phrases, 'markdown': md}
 	# @used-by :func:`agent_tools.upwork_data.format_duration_ru()`
 	# @used-by :meth:`LoomVideoExtractor.extract()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@staticmethod
 	def format_duration_ru(seconds: int | float | None) -> str:
 		if not seconds or 0 >= seconds:
@@ -101,7 +98,6 @@ class LoomVideoExtractor:
 		return r
 	# @used-by :func:`agent_tools.upwork_data.parse_webvtt_phrases()`
 	# @used-by :meth:`LoomVideoExtractor.__fetch_phrases()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@classmethod
 	def parse_webvtt_phrases(cls, vtt_text: str) -> list[dict]:
 		r: list[dict] = []

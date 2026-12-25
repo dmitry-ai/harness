@@ -9,7 +9,6 @@ import uuid
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class WorkflowResumer:
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.resume()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
 	def __init__(self, root, reason: str, request=None, *, engine=None, update_fn=None) -> None:
 		self.__root = root
 		self.__reason = reason
@@ -31,7 +30,6 @@ class WorkflowResumer:
 			raise ValueError('Immutable capture hash differs')
 		state['stages']['capture'] = {'status': 'complete', 'time': HashCollector.utc_now(), 'inputs': {}, 'outputs': HashCollector(pp.root, [pj['snapshot']]).collect(), 'method': 'verified saved capture'}
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.resume()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
 	def resume(self) -> dict:
 		from agent_tools.journal import ensure_project_journal_upgraded
 		from agent_tools.path_registry import project_paths

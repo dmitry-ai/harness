@@ -21,13 +21,6 @@ class FileUriCodec:
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__infer_brain_dir()`
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.__resolve_local_path_text()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.uri_to_local_path()`
-	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.test_consumer_delegation_and_behavior()`
-	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.test_file_uri_codec()`
-	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_link_auditor_delegates_to_file_uri_codec()`
-	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_local_uri_to_path_and_uri_lib_delegation()`
-	# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_completion_links_and_markdown_decode_file_uri()`
-	# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_file_uri_codec_decode_percent_and_research_helpers()`
-	# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_outcome_parser_and_trace_common_file_uri_delegation()`
 	@staticmethod
 	def decode_file_uri(uri: str, *, decode_percent: bool=True) -> str:
 		parsed = urlsplit(uri)
@@ -39,17 +32,12 @@ class FileUriCodec:
 			path = '//' + host + path
 		return _WIN_DRIVE_PREFIX_RE.sub(r'\1', path)
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.readable_link_issues()`
-	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.test_file_uri_codec()`
-	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_link_auditor_delegates_to_file_uri_codec()`
 	@staticmethod
 	def strip_local_file_scheme_prefix(target: str) -> str:
 		return _LOCAL_FILE_SCHEME_PREFIX_RE.sub('', target or '')
 	# @used-by :func:`Df.Harness.lib.trace_common._strip_win_extended_prefix()`
 	# @used-by :func:`Df.Harness.lib.uri._strip_win_extended_prefix()`
 	# @used-by :meth:`Df.Harness.Codec.PathUriCodec.PathUriCodec.local_uri_to_path()`
-	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.test_file_uri_codec()`
-	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_local_uri_to_path_and_uri_lib_delegation()`
-	# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_outcome_parser_and_trace_common_file_uri_delegation()`
 	@staticmethod
 	def strip_win_extended_prefix(text: str) -> str:
 		r = text

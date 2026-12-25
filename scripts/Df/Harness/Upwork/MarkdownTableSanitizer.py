@@ -49,7 +49,6 @@ class MarkdownTableSanitizer:
 	# @used-by :meth:`Df.Harness.Upwork.AttachmentExtractor.AttachmentExtractor.__extract_csv()`
 	# @used-by :meth:`Df.Harness.Upwork.DocxExtractor.DocxExtractor.__parse_table()`
 	# @used-by :meth:`MarkdownTableSanitizer.sanitize_kb_markdown()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@staticmethod
 	def format_table_bullet_rows(rows: list[list[str]], headers: list[str] | None=None) -> list[str]:
 		hdrs = [h.strip() for h in headers or ()]
@@ -64,7 +63,6 @@ class MarkdownTableSanitizer:
 	# @used-by :meth:`Df.Harness.Project.KbPopulator.KbPopulator.render_projects_md()`
 	# @used-by :meth:`Df.Harness.Upwork.KbProjectMdFormatter.KbProjectMdFormatter.__append_current_project()`
 	# @used-by :meth:`Df.Harness.Upwork.KbProjectMdFormatter.KbProjectMdFormatter.render()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@staticmethod
 	def markdown_fence(text: str, marker: str='~') -> str:
 		return marker * max(3, 1 + max((len(m[0]) for m in re.finditer(re.escape(marker) + '+', text)), default=0))
@@ -77,7 +75,6 @@ class MarkdownTableSanitizer:
 	# @used-by :meth:`Df.Harness.Upwork.PdfExtractor.PdfExtractor.__extract_from_pdftotext()`
 	# @used-by :meth:`Df.Harness.Upwork.PdfExtractor.PdfExtractor.__extract_from_raw_streams()`
 	# @used-by :meth:`Df.Harness.Upwork.PdfExtractor.PdfExtractor.__render_blocks()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@classmethod
 	def sanitize_kb_markdown(cls, text: str) -> str:
 		lines = (text or '').replace('\r\n', '\n').replace('\r', '\n').split('\n')
@@ -103,7 +100,6 @@ class MarkdownTableSanitizer:
 	# @used-by :meth:`Df.Harness.Upwork.DocxExtractor.DocxExtractor.__render_items()`
 	# @used-by :meth:`Df.Harness.Upwork.PdfExtractor.PdfExtractor.__render_blocks()`
 	# @used-by :meth:`MarkdownTableSanitizer.__process_line()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@staticmethod
 	def split_sentences_one_per_line(text: str) -> list[str]:
 		parts = [p.strip() for p in _SENTENCE_SPLIT_RE.split(text.strip()) if p.strip()]
@@ -113,7 +109,6 @@ class MarkdownTableSanitizer:
 	# @used-by :meth:`Df.Harness.Upwork.KbProjectMdFormatter.KbProjectMdFormatter.render()`
 	# @used-by :meth:`Df.Harness.Upwork.PdfExtractor.PdfExtractor.__extract_from_pdftotext()`
 	# @used-by :meth:`Df.Harness.Upwork.PdfExtractor.PdfExtractor.__extract_from_raw_streams()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@classmethod
 	def structure_job_description(cls, description: str, questions: list[str] | None=None) -> str:
 		raw = (description or '').replace('\r\n', '\n').replace('\r', '\n').strip()

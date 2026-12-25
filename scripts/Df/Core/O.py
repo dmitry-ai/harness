@@ -9,7 +9,6 @@ class O:
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/O.php#L31-L55
 	# @used-by :meth:`Df.Core.Text.Regex.Regex.i()`
 	# @used-by :meth:`Df.Qa.Trace.Frame.Frame.i()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_assert_class_and_other()`
 	def __init__(self, a: dict[str, Any] | None=None) -> None:
 		self.__a: dict[str, Any] = {} if None is a else a
 	# 2017-07-13

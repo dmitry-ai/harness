@@ -8,6 +8,5 @@ from Df.Core.lib.array.map.const import DF_BEFORE
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/map/kr.php#L4-L25
 # @used-by :func:`Df.Core.lib.array.key.transform.dfak_transform()`
 # @used-by :func:`Df.Core.lib.array.select.column.df_column()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_key_map_and_merge()`
 def df_map_kr(a1: Any, a2: Any) -> dict[Any, Any]:
 	return df_map(a1, a2, [], [], DF_BEFORE, True)

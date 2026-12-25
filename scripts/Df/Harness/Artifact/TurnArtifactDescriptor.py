@@ -5,26 +5,11 @@ from pathlib import Path
 from typing import Any
 import hashlib
 class TurnArtifactDescriptor:
-	# @used-by :func:`test_composite_answer_consumer_parity._make_turn()`
-	# @used-by :func:`test_composite_answer_gate_engine._build_composite()`
-	# @used-by :func:`test_deliverable_reconciliation_parity._build_sample_composite()`
-	# @used-by :func:`test_plan_deliverable_pipeline._make_turn()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__fallback_disk_artifacts()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.TurnArtifactAdapter.TurnArtifactAdapter.extract_turn_artifacts()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
 	# @used-by :meth:`TurnArtifactDescriptor.from_dict()`
-	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_03_unprepared_journal_reconciler_packages_turn_artifacts_policy_and_cli_registry()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_01_arabic_topology_shifts_headings_and_rewrites_root_and_sub_anchors()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_02_roman_part_and_zero_heading_topologies_preserve_numbering()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_05_fenced_markers_and_prose_marker_mentions_preserve_roundtrip()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_06_span_safe_crlf_inline_code_frontmatter_and_explicit_heading_ids()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_07_multiline_yaml_frontmatter_and_commonmark_backtick_spans()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_08_unmatched_multi_backtick_run_follows_commonmark_6_1()`
-	# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_06_reprepare_updates_embedded_artifact_and_matches_headerless_composite()`
-	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_10_assemble_filters_private_dedups_active_inline_and_is_idempotent()`
-	# @used-by :meth:`test_response_auditor_gate_engine.ResponseAuditorGateEngineTests.test_04_composite_deliverable_honors_independent_chat_reply_and_plan_artifact_waivers()`
 	def __init__(self, artifact_id: str, content: str, *, title: str='', source_uri: str='', source_path: str='', platform: str='antigravity', sha256: str='', start_step: int | None=None, end_step: int | None=None, user_facing: bool=True, request_feedback: bool=False, already_inline: bool=False, backfilled: bool=False, summary: str='') -> None:
 		self.artifact_id = artifact_id
 		self.content = content
@@ -52,7 +37,6 @@ class TurnArtifactDescriptor:
 			r = stem.title() if stem else 'Artifact'
 		return r
 	# @used-by :meth:`Df.Harness.Artifact.DeliverableEnvelopeCodec.DeliverableEnvelopeCodec.__coerce_descriptors()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
 	@classmethod
 	def from_dict(cls, data: dict[str, Any]) -> TurnArtifactDescriptor:
 		return cls(
@@ -71,17 +55,10 @@ class TurnArtifactDescriptor:
 			title=str(data.get('title') or '').strip(),
 			user_facing=bool(data.get('user_facing', True)),
 		)
-	# @used-by :func:`test_composite_answer_consumer_parity._make_turn()`
-	# @used-by :func:`test_composite_answer_gate_engine._build_composite()`
-	# @used-by :func:`test_plan_deliverable_pipeline._make_turn()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__fallback_disk_artifacts()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.TurnArtifactAdapter.TurnArtifactAdapter.extract_turn_artifacts()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
-	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_03_unprepared_journal_reconciler_packages_turn_artifacts_policy_and_cli_registry()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
-	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_10_assemble_filters_private_dedups_active_inline_and_is_idempotent()`
-	# @used-by :meth:`test_response_auditor_gate_engine.ResponseAuditorGateEngineTests.test_04_composite_deliverable_honors_independent_chat_reply_and_plan_artifact_waivers()`
 	def to_dict(self) -> dict[str, Any]:
 		return {
 			'already_inline': self.already_inline,

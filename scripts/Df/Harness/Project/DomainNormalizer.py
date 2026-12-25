@@ -6,12 +6,10 @@ from Df.Harness.Project.LabelValidator import LabelValidator
 class DomainNormalizer:
 	# @used-by :func:`agent_tools.project_labels.normalize_domain_host()`
 	# @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.resolve_promotable_target_domain()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_diagnostics_and_label_classes()`
 	def __init__(self, url_or_host: str | None) -> None:
 		self.__raw = url_or_host
 	# @used-by :func:`agent_tools.project_labels.normalize_domain_host()`
 	# @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.resolve_promotable_target_domain()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_diagnostics_and_label_classes()`
 	def normalize(self) -> str | None:
 		r = None
 		if isinstance(self.__raw, str) and self.__raw.strip():

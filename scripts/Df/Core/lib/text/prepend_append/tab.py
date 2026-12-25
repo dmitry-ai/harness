@@ -11,6 +11,5 @@ from Df.Core.lib.text.n.explode import df_explode_n
 # @used-by :meth:`Df.Core.Html.Tag.Tag.__openTagWithAttributesAsText()`
 # @used-by :meth:`Df.Qa.Dumper.Dumper.__dumpArray()`
 # @used-by :meth:`Df.Qa.Dumper.Dumper.__dumpObject()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
 def df_tab(v: str | Iterable[str]) -> str:
 	return df_tab(df_explode_n(v)) if isinstance(v, str) else df_cc_n(df_map(v, lambda s: f'\t{s}'))

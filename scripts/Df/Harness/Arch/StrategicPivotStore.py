@@ -119,7 +119,6 @@ class StrategicPivotStore:
 		if isinstance(report.get('scoped_boundary_ruling'), Mapping) and akey in (idx.get('scoped_boundary_rulings') or {}):
 			raise ValueError(f'Scoped boundary ruling already exists for {akey} (at most {ScopedBoundaryRulingSpecification.MAX_RULINGS_PER_ARTIFACT} per artifact_key)')
 	# @used-by :meth:`StrategicPivotStore.record_pivot()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_05_true_norm_conflict_and_cli_registration_roundtrip()`
 	@staticmethod
 	def authenticate_strategist_report(root: Path, parent_id: str, reviewer_id: str, report_bytes: bytes, pkg_name: str, *, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None, storage_root: Path | None=None, expected_package_sha256: str | None=None) -> dict[str, Any]:
 		from agent_tools import metrics
@@ -137,7 +136,6 @@ class StrategicPivotStore:
 			raise ValueError(VerdictDecoder.diagnose_digest_mismatch(report_bytes, proof.get('final_response_sha256')))
 		return proof
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_pivot_builder_prompt()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_04_strategic_pivot_store_atomic_record_supersession_ruling_and_builder_prompt()`
 	@staticmethod
 	def build_builder_prompt(root: Path, *, pivot_id: str, repo: Path | None=None) -> dict[str, Any]:
 		store_root, rec = StrategicPivotStore.__find_pivot_record(root, pivot_id, repo)
@@ -145,9 +143,6 @@ class StrategicPivotStore:
 			raise ValueError(f'Pivot {pivot_id} is TRUE_NORM_CONFLICT (escalation only; no BUILDER prompt)')
 		return {'valid': True, 'storage_root': store_root.as_posix(), 'pivot_id': pivot_id, 'artifact_key': rec.get('artifact_key'), 'target_sloc_cap': rec.get('target_sloc_cap'), 'prompt': StrategicPivotStore.__format_builder_prompt(rec)}
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare_pivot()`
-	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_01_replay_778_r1_to_r15_divergence_rollback_supersession_and_boundary_ruling()`
-	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_03_replay_502_shell_regex_thrashing_caught_early_with_true_norm_conflict_escalation()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_04_strategic_pivot_store_atomic_record_supersession_ruling_and_builder_prompt()`
 	@staticmethod
 	def prepare_pivot(root: Path, parent_id: str, *, issue_url: str | None=None, kind: str='code_diff', repo: Path | None=None, artifact_key: str | None=None, turn_request: str | None=None, platform: str | None=None, instance: str | None=None) -> dict[str, Any]:
 		return StrategicPivotPackager.prepare_pivot(root, parent_id, issue_url=issue_url, kind=kind, repo=repo, artifact_key=artifact_key, turn_request=turn_request, platform=platform, instance=instance)
@@ -156,11 +151,6 @@ class StrategicPivotStore:
 	def read_pivot_input(root: Path, package_ref: str, *, parent_id: str | None=None, reviewer_id: str | None=None, repo: Path | None=None) -> dict[str, Any]:
 		return StrategicPivotPackager.read_pivot_input(root, package_ref, parent_id=parent_id, reviewer_id=reviewer_id, repo=repo)
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_pivot()`
-	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_01_replay_778_r1_to_r15_divergence_rollback_supersession_and_boundary_ruling()`
-	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_03_replay_502_shell_regex_thrashing_caught_early_with_true_norm_conflict_escalation()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_04_strategic_pivot_store_atomic_record_supersession_ruling_and_builder_prompt()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_05_true_norm_conflict_and_cli_registration_roundtrip()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_06_r1_fixes_declared_alt_parsing_parent_turn_isolation_and_atomic_precondition_guard()`
 	@staticmethod
 	def record_pivot(root: Path, report_bytes: bytes, *, parent_id: str, reviewer_id: str, repo: Path | None=None, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None, pivot_reset_step: int | None=None, auth_fn: Callable[..., dict[str, Any]] | None=None) -> dict[str, Any]:
 		report = VerdictDecoder.parse_verdict_bytes(report_bytes)

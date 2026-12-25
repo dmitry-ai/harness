@@ -16,7 +16,6 @@ class DeliveredIssueTracker:
 	# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
 	__SKIP_TURN_SUFFIXES = AUX_TURN_SUFFIXES
 	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.validate()`
-	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 	def __init__(self, root: Path | None, conversation_id: str, *, current_turn_key: str='', current_turn_id: str='') -> None:
 		self.__root = Path(root).resolve() if None is not root and str(root).strip() else None
 		self.__cid_low = str(conversation_id or '').strip().lower()
@@ -149,7 +148,6 @@ class DeliveredIssueTracker:
 					t_id = str(turn_m.get('ID') or '').strip()
 		return (t_key, t_id)
 	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_cross_turn_provenance()`
-	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 	def was_reported(self, norm_url: str) -> bool:
 		if None is self.__reported_urls:
 			self.__reported_urls = self.__collect_reported_urls()

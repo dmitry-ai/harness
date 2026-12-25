@@ -132,10 +132,6 @@ class LandTimeoutEscalationSpecification:
 		return {Path(str(w)).resolve().as_posix() for w in raw if isinstance(w, (str, Path)) and str(w).strip()}
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 	# @used-by :meth:`LandTimeoutEscalationSpecification.run_guarded()`
-	# @used-by :meth:`test_land_escalation_cross_branch.LandEscalationCrossBranchTests.test_02_streak_survives_foreign_landings_and_escalates_repeated_unrelated_test_failures()`
-	# @used-by :meth:`test_land_escalation_cross_branch.LandEscalationCrossBranchTests.test_03_r2_batch_worktrees_full_window_and_cross_turn_deleted_repair_recovery()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_02_escalation_blocks_repeat_unrelated_timeout_and_worker_downgrade_but_allows_related_and_repair()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_06_f1_to_f6_production_turn_state_default_workers_index_batch_repair_lease_and_kind()`
 	@classmethod
 	def check_preflight(cls, main_repo: Path, wt_path: Path, branch: str, *, target_branch: str, workers: int | None, ledger_path: Path | None=None, turn_key: str | None=None, extra_worktrees: Sequence[Path]=(), impact_index_path: Path | None=None) -> dict[str, Any] | None:
 		_ = turn_key
@@ -152,7 +148,6 @@ class LandTimeoutEscalationSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.land()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
-	# @used-by :meth:`test_land_escalation_cross_branch.LandEscalationCrossBranchTests.test_03_r2_batch_worktrees_full_window_and_cross_turn_deleted_repair_recovery()`
 	@classmethod
 	def run_guarded(cls, main_repo: Path, wt_path: Path, branch: str, *, target_branch: str, workers: int | None, run_fn: Callable[[], dict[str, Any]], ledger_path: Path | None=None, turn_key: str | None=None, extra_fail_fields: dict[str, Any] | None=None, extra_worktrees: Sequence[Path]=(), impact_index_path: Path | None=None) -> dict[str, Any]:
 		pre_err = cls.check_preflight(main_repo, wt_path, branch, target_branch=target_branch, workers=workers, ledger_path=ledger_path, turn_key=turn_key, extra_worktrees=extra_worktrees, impact_index_path=impact_index_path)

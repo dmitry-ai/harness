@@ -18,21 +18,6 @@ class GitShim:
 	# @used-by :func:`git_shim.main()`
 	# @used-by :func:`git_shim.prepare_git_invocation()`
 	# @used-by :func:`git_shim.resolve_system_git()`
-	# @used-by :meth:`helpers.ShimSubprocessHarness.ShimSubprocessHarness.__resolve_real_git()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_cli_subsystem_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_dispatcher_and_git_shim_modes()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_02_pretool_and_git_shim_block_primary_mutations_and_allow_worktree()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_03_spoofed_lease_token_rejected_while_worktree_merger_succeeds()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_05_f02_multi_flag_and_env_override_bypasses_blocked()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_06_f03_f04_local_push_forms_and_benign_token_mentions()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_07_f01_f05_f06_cleanup_daily_tag_empty_sha_and_push_validator()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_08_r2_f01_to_f04_windows_push_gitdir_chained_c_and_pwsh_env()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_09_27_mutating_subcommands_and_intra_command_cd_tracking()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_10_f01_to_f06_stash_symref_post_c_gitdir_push_and_cd_flags()`
-	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_07_git_shim_forwards_std_fds_with_create_no_window()`
-	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_09_resolve_system_git_excludes_worktree_shim_and_cwd()`
-	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_11_git_exe_commit_gate_and_nested_repo_gate_work_with_shim_on_path()`
-	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_12_resolve_system_git_handles_quoted_path_and_rejects_shim_override()`
 	def __init__(self, argv: list[str] | None=None, *, mode: str='prepare', shim_mode: str | None=None, cwd: Path | None=None, script_dir: Path | None=None) -> None:
 		self.__argv = list(sys.argv[1:] if None is argv else argv)
 		self.__mode = mode
@@ -123,21 +108,6 @@ class GitShim:
 	# @used-by :func:`git_shim.main()`
 	# @used-by :func:`git_shim.prepare_git_invocation()`
 	# @used-by :func:`git_shim.resolve_system_git()`
-	# @used-by :meth:`helpers.ShimSubprocessHarness.ShimSubprocessHarness.__resolve_real_git()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_cli_subsystem_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_dispatcher_and_git_shim_modes()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_02_pretool_and_git_shim_block_primary_mutations_and_allow_worktree()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_03_spoofed_lease_token_rejected_while_worktree_merger_succeeds()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_05_f02_multi_flag_and_env_override_bypasses_blocked()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_06_f03_f04_local_push_forms_and_benign_token_mentions()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_07_f01_f05_f06_cleanup_daily_tag_empty_sha_and_push_validator()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_08_r2_f01_to_f04_windows_push_gitdir_chained_c_and_pwsh_env()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_09_27_mutating_subcommands_and_intra_command_cd_tracking()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_10_f01_to_f06_stash_symref_post_c_gitdir_push_and_cd_flags()`
-	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_07_git_shim_forwards_std_fds_with_create_no_window()`
-	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_09_resolve_system_git_excludes_worktree_shim_and_cwd()`
-	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_11_git_exe_commit_gate_and_nested_repo_gate_work_with_shim_on_path()`
-	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_12_resolve_system_git_handles_quoted_path_and_rejects_shim_override()`
 	def run(self) -> Any:
 		if 'main' == self.__mode:
 			r: Any = self.__run_main()

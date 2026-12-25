@@ -11,7 +11,6 @@ class AntigravitySqliteTimelineAdapter:
 	__TS_FIELDS = {1: 'created', 6: 'started', 8: 'completed'}
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_sqlite_delivery_timing()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.build()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_03_sqlite_timeline_adapter_decodes_milliseconds_hook_decisions_and_degrades_cleanly()`
 	def __init__(self, db_path: str | Path | None) -> None:
 		self.__db_path = Path(db_path).resolve() if None is not db_path else None
 	# @used-by :meth:`AntigravitySqliteTimelineAdapter.__decode_metadata()`
@@ -111,7 +110,6 @@ class AntigravitySqliteTimelineAdapter:
 		return 'metadata' in cols
 	# @used-by :meth:`AntigravitySqliteTimelineAdapter.turn_bounds()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.build()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_03_sqlite_timeline_adapter_decodes_milliseconds_hook_decisions_and_degrades_cleanly()`
 	def read_steps(self, *, start_step: int | None=None, end_step: int | None=None) -> dict[int, dict[str, Any]]:
 		r: dict[int, dict[str, Any]] = {}
 		if None is not self.__db_path and self.__db_path.is_file():
@@ -144,7 +142,6 @@ class AntigravitySqliteTimelineAdapter:
 			r = next((cand.resolve() for cand in cands if cand.is_file()), None)
 		return r
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_sqlite_delivery_timing()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_03_sqlite_timeline_adapter_decodes_milliseconds_hook_decisions_and_degrades_cleanly()`
 	def turn_bounds(self, start_step: int, end_step: int) -> dict[str, Any] | None:
 		steps = self.read_steps(start_step=start_step, end_step=end_step)
 		s_rec, e_rec = (steps.get(int(start_step)), steps.get(int(end_step)))

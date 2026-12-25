@@ -6,7 +6,6 @@ from Df.Harness.Git.RepoGate import RepoGate
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorktreeStatusInspector:
 	# @used-by :func:`agent_tools.worktree_flow.worktree_status()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
 	def __init__(self, repo: Path | str) -> None:
 		self.__repo = Path(repo).resolve()
 	# @used-by :meth:`WorktreeStatusInspector.__parse_porcelain()`
@@ -64,7 +63,6 @@ class WorktreeStatusInspector:
 				r = (int(parts[1]), int(parts[0]))
 		return r
 	# @used-by :func:`agent_tools.worktree_flow.worktree_status()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
 	def inspect(self) -> dict:
 		main_repo = RepoGate(self.__repo).main_repo()
 		base_ref = self.__current_branch(main_repo) or 'HEAD'

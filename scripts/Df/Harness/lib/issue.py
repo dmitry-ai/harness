@@ -50,7 +50,6 @@ def _extract_single_action(obj: dict[str, Any]) -> dict[str, Any] | None:
 	return r
 # @used-by :func:`agent_tools.issues.service_helpers.build_create_payload()`
 # @used-by :meth:`Df.Harness.Issue.Service.Service.__execute_create()`
-# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 def dfh_build_create_payload(args: argparse.Namespace, title: str, body: str) -> dict[str, Any]:
 	payload: dict[str, Any] = {'title': title, 'body': body}
 	labels = dfh_parse_csv_args(getattr(args, 'label', None))
@@ -80,7 +79,6 @@ def dfh_extract_issue_fields(fetched: dict[str, Any]) -> dict[str, Any]:
 # @used-by :func:`agent_tools.issues.comment_grounding.emit_grounding_failure()`
 # @used-by :meth:`Df.Harness.Issue.CloseCommentValidator.CloseCommentValidator.validate()`
 # @used-by :meth:`Df.Harness.Issue.CommentGrounder.CommentGrounder.check_preflight()`
-# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 def dfh_emit_grounding_failure(action: str, repo: str, errors: list[str], *, number: int | None=None, comment_id: int | None=None) -> int:
 	out: dict[str, Any] = {'ok': False, 'action': action, 'stage': 'pre_flight_grounding', 'repo': repo, 'grounding_errors': errors}
 	if None is not number:
@@ -91,7 +89,6 @@ def dfh_emit_grounding_failure(action: str, repo: str, errors: list[str], *, num
 	return 2
 # @used-by :func:`agent_tools.issues.batch_commands.extract_actions_from_decoded_obj()`
 # @used-by :meth:`Df.Harness.Git.IssueActionExtractor.IssueActionExtractor.__decode_text()`
-# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 def dfh_extract_actions_from_decoded_obj(obj: dict[str, Any]) -> list[dict[str, Any]]:
 	r: list[dict[str, Any]] = []
 	if obj.get('action') in _BATCH_ACTIONS and isinstance(obj.get('results'), list) and (not _consumed_has_temp(obj)):
@@ -108,7 +105,6 @@ def dfh_extract_actions_from_decoded_obj(obj: dict[str, Any]) -> list[dict[str, 
 # @used-by :func:`agent_tools.github_issue._gh_api()`
 # @used-by :func:`agent_tools.issues.service_helpers.gh_api_call()`
 # @used-by :meth:`Df.Harness.Issue.Service.Service.__init__()`
-# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 def dfh_gh_api_call(endpoint: str, *, method: str='GET', payload: dict[str, Any] | None=None, paginate: bool=False, runner=None) -> Any:
 	cmd = ['gh', 'api', endpoint]
 	if 'GET' != method:
@@ -133,10 +129,6 @@ def dfh_gh_api_call(endpoint: str, *, method: str='GET', payload: dict[str, Any]
 # @used-by :meth:`Df.Harness.Issue.BgTaskRecorder.BgTaskRecorder.__record_seg_issues()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_issue_action_events()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__handle_bg_shell_synthetic()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_issue_first_pretool_evaluator_bg_scanner_and_var_match()`
-# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
-# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_command_detection_uses_command_parser_without_regexes()`
-# @used-by :meth:`test_issue_first_post_close_replay.IssueFirstPostCloseReplayTests.test_df_issue_cmd_recognizes_powershell_foreach_and_rejects_echo()`
 def dfh_is_df_issue_command_text(cmd: str, direct_re=None) -> bool:
 	if None is not direct_re:
 		r = isinstance(cmd, str) and bool(direct_re.match(cmd.strip()))
@@ -149,7 +141,6 @@ def dfh_is_df_issue_command_text(cmd: str, direct_re=None) -> bool:
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_non_governed_repo_write()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`
 # @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.resolve_pending_target()`
-# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 def dfh_is_excluded_meta_rel(rel_posix: str, *, starts_with_fn=None) -> bool:
 	low = rel_posix.replace('\\', '/').casefold()
 	while low.startswith('./'):
@@ -179,7 +170,6 @@ def dfh_parse_csv_args(raw: Any) -> list[str]:
 # @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
 # @used-by :meth:`Df.Harness.Issue.Service.Service.__parse_edit_inputs()`
 # @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_create()`
-# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 def dfh_resolve_title(args: argparse.Namespace, consumable: list[tuple[Path, bytes]]) -> str | None:
 	from Df.Harness.Issue.Linter import Linter
 	if getattr(args, 'title_file', None):

@@ -69,14 +69,11 @@ class Frame(O):
 	# 2023-01-28 https://github.com/mage2pro/core/issues/187
 	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Trace/Frame.php#L30
 	# @used-by :meth:`Df.Qa.Trace.Formatter.Formatter.__format()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_trace_and_failure()`
 	def file(self) -> str:
 		return str(dfc(self, lambda: df_nts(self['file'])))
 	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Trace/Frame.php#L168
 	# @used-by :meth:`Df.Qa.Method.Method.__caller()`
 	# @used-by :meth:`Df.Qa.Trace.Trace.__init__()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_method_and_param_result()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_trace_and_failure()`
 	@staticmethod
 	def i(a: dict[str, Any]) -> Frame:
 		return Frame(a)
@@ -92,13 +89,11 @@ class Frame(O):
 	# @used-by :meth:`Df.Qa.Method.Method.raiseErrorVariable()`
 	# @used-by :meth:`Df.Qa.Trace.Formatter.Formatter.__format()`
 	# @used-by :meth:`Frame.__getParam()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_trace_and_failure()`
 	def method(self) -> str:
 		return df_cc_method(self.__class_(), self.__function_())
 	# Return the zero-based inspect.Parameter for this frame's method.
 	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Trace/Frame.php#L85-L97
 	# @used-by :meth:`Df.Qa.Method.Method.raiseErrorParam()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_method_and_param_result()`
 	def methodParameter(self, ordering: int) -> inspect.Parameter:
 		return dfc(self, self.__getParam, [ordering])
 	# 2020-02-20 Return inspect.Signature for this frame's class method, or None if non-reflectable.

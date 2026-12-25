@@ -9,7 +9,6 @@ class RulesManifest:
 	ALLOWED_TRIGGERS = frozenset({'always_on', 'model_decision'})
 	__FRONTMATTER_RE = re.compile(r'^---\r?\n(.*?)\r?\n---\r?\n?', re.S)
 	# @used-by :func:`agent_tools.rules_manifest.validate_shared_rules_for_doctor()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	def __init__(self, primary: Path, *, max_file_bytes: int=6000, max_always_on_bytes: int | None=24000, max_always_on_tokens: int | None=7000) -> None:
 		self.__primary = Path(primary)
 		self.__max_file_bytes = max_file_bytes
@@ -93,7 +92,6 @@ class RulesManifest:
 				values[key.strip()] = RulesManifest.__parse_frontmatter_value(raw_val)
 		return values
 	# @used-by :func:`agent_tools.rules_manifest.render_codex_loader()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	@staticmethod
 	def render_codex_loader(primary: Path, local=(), *, restore_global: bool=True, display_root: Path | None=None) -> str:
 		prim = Path(primary)
@@ -110,7 +108,6 @@ class RulesManifest:
 		lines.extend(['Then, in the exact project root of the current chat, read local .agents/rules/*.md and .agents/rules.json.  ', 'Read all additional path sources from rules.json while honoring their trigger; you do not need to re-read the shared rules directory.  ', 'Never pick a neighboring project.  ', 'If the root of the current task is unknown, determine it from the explicit chat binding.  ', f'''For the established root of every turn, run the Python tool "{(disp / 'scripts/harness.py').as_posix()}" turn-begin "<exact root of current chat>" --platform codex; the UUID is read from CODEX_THREAD_ID and the profile from CODEX_HOME.  ''', 'FILE-3 and EXEC-5 also apply to ordinary analytical responses and .agents investigations; the article/proposal profile does not define their scope.  ', 'Run read-only Git checks with `--no-optional-locks` so the index is not updated as a side effect (or via harness.py git-read; read rules in batches without Get-Content output truncation and do not bundle git calls with initial rule reading before turn-begin completes).  ', 'Before publishing the final response, the primary agent runs answer-prepare with the exact UTF-8 bytes per references/turn-completion.md; a child subagent does not maintain the user journal.  '])
 		return '\n'.join(lines)
 	# @used-by :func:`agent_tools.rules_manifest.resolve_rules_primary()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_rules_auditor_subprocess_and_xref_checker()`
 	@staticmethod
 	def resolve_primary(primary: str | Path | None, fallback: Path) -> Path:
 		if None is not primary:
@@ -127,7 +124,6 @@ class RulesManifest:
 	def scan_rules(primary: Path) -> list[dict]:
 		return [RulesManifest.inspect_rule(p) for p in sorted((Path(primary) / 'rules').glob('*.md'))]
 	# @used-by :func:`agent_tools.rules_manifest.validate_shared_rules_for_doctor()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	def validate_for_doctor(self) -> tuple[list[Path], dict[str, int], dict]:
 		entries = RulesManifest.scan_rules(self.__primary)
 		if not entries:

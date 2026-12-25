@@ -25,7 +25,6 @@ class Validate(ABC):
 	# Return validation error messages keyed by the validator class name.
 	# https://github.com/mage2pro/core/blob/11.6.1/Zf/Validate.php#L25
 	# @used-by :meth:`Df.Qa.Method.Method.__vp()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_type_and_kv()`
 	def getMessages(self) -> dict[str, str]:
 		return {f'{type(self).__module__}.{type(self).__qualname__}': self.message()}
 	# Return True iff `v` satisfies this validator.
@@ -39,7 +38,6 @@ class Validate(ABC):
 	# @used-by :func:`Df.Qa.lib.validation.assert_.float._float_str()`
 	# @used-by :func:`Df.Qa.lib.validation.assert_.int.df_int()`
 	# @used-by :meth:`Validate.getMessages()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_type_and_kv()`
 	# @uses :meth:`Df.Zf.Validate.StringT.FloatT.FloatT._expected()`
 	# @uses :meth:`Df.Zf.Validate.StringT.IntT.IntT._expected()`
 	# @uses :meth:`Df.Zf.Validate.StringT.Iso2.Iso2._expected()`

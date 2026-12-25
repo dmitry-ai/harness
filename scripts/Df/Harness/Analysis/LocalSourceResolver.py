@@ -11,7 +11,6 @@ class LocalSourceResolver:
 	# @used-by :meth:`Df.Harness.Analysis.ObservationContentLoader.ObservationContentLoader.load()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationProber.ObservationProber.__probe_html()`
 	# @used-by :meth:`Df.Harness.Analysis.SavedSourceLoader.SavedSourceLoader.__load_local()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
 	def __init__(self, root, reference: str) -> None:
 		self.__root = root
 		self.__reference = reference
@@ -23,7 +22,6 @@ class LocalSourceResolver:
 	# @used-by :meth:`Df.Harness.Analysis.ObservationContentLoader.ObservationContentLoader.load()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationProber.ObservationProber.__probe_html()`
 	# @used-by :meth:`Df.Harness.Analysis.SavedSourceLoader.SavedSourceLoader.__load_local()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
 	def resolve(self) -> Path:
 		from agent_tools.links import decode_file_uri
 		from agent_tools.path_registry import project_paths

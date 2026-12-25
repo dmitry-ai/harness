@@ -6,8 +6,6 @@ class CalculationContract:
 	# @used-by :func:`agent_tools.claims._calculation_structure()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.CalculationValidator.CalculationValidator.check()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.StructureAuditor.StructureAuditor.__check_impact_and_ops()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_arithmetic_and_grounding_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	def __init__(self, value, field: str, claim: dict) -> None:
 		self.__value = value
 		self.__field = field
@@ -42,8 +40,6 @@ class CalculationContract:
 	# @used-by :func:`agent_tools.claims._calculation_structure()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.CalculationValidator.CalculationValidator.check()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.StructureAuditor.StructureAuditor.__check_impact_and_ops()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_arithmetic_and_grounding_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	def issues(self) -> list[dict]:
 		v = self.__value
 		op = v.get('operation') if isinstance(v, dict) else None

@@ -6,7 +6,7 @@ from Df.Core.lib.array.select.column import df_column
 # 2026-11-26 "Port Df/Core/lib/array helper library": https://github.com/dmitry-ai/harness/issues/323
 # 2015-12-30 Index an iterable of dicts or objects into a map keyed by field/method/callable `k`.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/other/index.php#L3-L15
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_other_and_part()`
+# @used-by unused
 def df_index(k: Any, a: Iterable[Any]) -> dict[Any, Any]:
 	arr = df_ita(a)
 	vals = list(arr.values()) if isinstance(arr, dict) else arr

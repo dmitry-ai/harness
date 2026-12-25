@@ -89,7 +89,6 @@ class AnswerPrepareReceipt:
 		pol = state.get('aspect_policy')
 		return str(pol.get('policy_sha256') or '').strip() if isinstance(pol, Mapping) else ''
 	# @used-by :meth:`AnswerPrepareReceipt.stamp_prepared()`
-	# @used-by :meth:`test_answer_prepare_receipt.AnswerPrepareReceiptTests.test_05_fail_closed_omitted_keys_bool_version_empty_fields_blocked_report_and_single_verify()`
 	@classmethod
 	def build(cls, state: Mapping[str, Any], *, deferred_gates: Collection[str]=()) -> dict[str, Any]:
 		prep = state.get('prepared') if isinstance(state.get('prepared'), Mapping) else {}
@@ -114,8 +113,6 @@ class AnswerPrepareReceipt:
 			prep['answer_prepare_receipt'] = r
 		return r
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__verify_receipt()`
-	# @used-by :meth:`test_answer_prepare_receipt.AnswerPrepareReceiptTests.test_01_answer_preparer_stamps_signed_receipt_bound_to_policy_and_disk_bytes()`
-	# @used-by :meth:`test_answer_prepare_receipt.AnswerPrepareReceiptTests.test_05_fail_closed_omitted_keys_bool_version_empty_fields_blocked_report_and_single_verify()`
 	@classmethod
 	def verify(cls, state: Mapping[str, Any]) -> dict[str, Any]:
 		prep = state.get('prepared') if isinstance(state.get('prepared'), Mapping) else None

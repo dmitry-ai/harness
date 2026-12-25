@@ -18,8 +18,6 @@ class Tag:
 	# 2022-11-21 Clean null/empty/False attributes via df_clean_r().
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Html/Tag.php#L4-L42
 	# @used-by :func:`Df.Core.lib.html.df_tag()`
-	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.test_consumer_delegation_and_behavior()`
-	# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_html_js_and_option()`
 	def __init__(self, tag: str, attrs: dict[str, Any] | None=None, content: str | list[str]='', multiline: bool | None=None) -> None:
 		raw = {} if None is attrs else attrs
 		self.__tag = tag.lower()
@@ -67,8 +65,6 @@ class Tag:
 		return self.__tag in tags
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Html/Tag.php#L44-L49
 	# @used-by :func:`Df.Core.lib.html.df_tag()`
-	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.test_consumer_delegation_and_behavior()`
-	# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_html_js_and_option()`
 	def render(self) -> str:
 		c = self.__contentStr()
 		nl = '\n' if self.__multiline else ''

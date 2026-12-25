@@ -12,6 +12,5 @@ from typing import Any, Iterable
 # @used-by :func:`Df.Core.lib.array.other.index.df_index()`
 # @used-by :func:`Df.Core.lib.array.select.ordered.dfa_select_ordered()`
 # @used-by :meth:`Df.Qa.Dumper.Dumper.__dumpObject()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_other_and_part()`
 def df_ita(i: Iterable[Any]) -> list[Any] | dict[Any, Any]:
 	return i if isinstance(i, (list, dict)) else list(i)

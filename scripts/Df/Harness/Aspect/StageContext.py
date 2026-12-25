@@ -14,10 +14,6 @@ class StageContext:
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.for_turn_stop()`
 	# @used-by :meth:`StageContext.for_baseline()`
 	# @used-by :meth:`StageContext.with_tool_args()`
-	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
-	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_03_gate_engine_short_circuits_granted_aspect_with_zero_imports_and_runs_observers()`
-	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_04_gate_engine_applies_ratchet_and_mutators()`
-	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_04_begin_live_pre_invocation_pointer_and_o1_gate_engine_short_circuit()`
 	def __init__(self, *, stage: Stage, target: TargetDescriptor, raw_text: str | None=None, baseline_text: str | None=None, tool_args: dict[str, Any] | None=None, payload: dict[str, Any] | None=None, extra: dict[str, Any] | None=None, allow_disk_baseline: bool | None=None, policy: TurnAspectPolicy | None=None) -> None:
 		self.stage = stage
 		self.target = target
@@ -34,8 +30,6 @@ class StageContext:
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.analyze_context()`
 	# @used-by :meth:`StageContext.for_baseline()`
-	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
-	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
 	def baseline_text(self) -> str | None:
 		# @used-by :meth:`StageContext.baseline_text()`
 		def _load() -> str | None:
@@ -48,7 +42,7 @@ class StageContext:
 				r = TextBaselineProvider.read_baseline(self.target.path, self.__baseline_text, allow_disk_fallback=True)
 			return r
 		return self.get_or_compute('baseline_text', _load)
-	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
+	# @used-by unused
 	def commonmark_tokens(self) -> tuple[Any, ...]:
 		from Df.Harness.Aspect.Providers.CommonMarkProvider import CommonMarkProvider
 		return self.get_or_compute('commonmark_tokens', lambda: CommonMarkProvider.parse(self.raw_text()))
@@ -65,13 +59,11 @@ class StageContext:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1EvidencePresenceCheck.Verify1EvidencePresenceCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1QuoteMatchCheck.Verify1QuoteMatchCheck.evaluate()`
-	# @used-by :meth:`test_response_auditor_gate_engine.ResponseAuditorGateEngineTests.test_01_stage_context_evidence_index_is_lazy_and_memoized()`
 	def evidence_index(self) -> Any:
 		from Df.Harness.Aspect.Providers.EvidenceIndexProvider import EvidenceIndexProvider
 		return EvidenceIndexProvider.for_context(self)
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.analyze_context()`
-	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	def for_baseline(self) -> StageContext:
 		# @used-by :meth:`StageContext.for_baseline()`
 		def _build() -> StageContext:
@@ -91,7 +83,6 @@ class StageContext:
 	# @used-by :meth:`StageContext.py_ast()`
 	# @used-by :meth:`StageContext.raw_text()`
 	# @used-by :meth:`StageContext.tier0_index()`
-	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	def get_or_compute(self, key: str, factory: Callable[[], Any]) -> Any:
 		if key not in self.__cache:
 			self.__cache[key] = factory()
@@ -106,26 +97,21 @@ class StageContext:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Exec5ProblemIssueCheck.Exec5ProblemIssueCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.File6ScatterBannerCheck.File6ScatterBannerCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
-	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_01_stage_context_heading_tree_is_lazy_and_memoized()`
-	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_05_parity_with_legacy_df_analysis_validator_across_modes()`
 	def heading_tree(self) -> Any:
 		from Df.Harness.Aspect.Providers.HeadingTreeProvider import HeadingTreeProvider
 		return HeadingTreeProvider.for_context(self)
 	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`
-	# @used-by :meth:`test_nonpy_code_style_aspect_checks.NonPyCodeStyleAspectChecksTests.test_01_aspect_catalog_registers_nonpy_specs_lazily_and_js_lexer_provider_memoizes()`
 	def js_tokens(self) -> tuple[tuple[str, str, int], ...]:
 		from Df.Harness.Aspect.Providers.JsLexerProvider import JsLexerProvider
 		return self.get_or_compute('js_tokens', lambda: JsLexerProvider.tokenize(self.raw_text()))
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.evaluate()`
-	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	def parsed_commands(self) -> tuple[Any, ...]:
 		from Df.Harness.Aspect.Providers.CommandAstProvider import CommandAstProvider
 		cmd = str(self.tool_args.get('CommandLine') or self.tool_args.get('command') or '')
 		return self.get_or_compute('parsed_commands', lambda: CommandAstProvider.parse(cmd))
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSleepBudgetCheck.TestSleepBudgetCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.__analyze_ctx_cached()`
-	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	def py_ast(self) -> Any:
 		from Df.Harness.Aspect.Providers.PythonAstProvider import PythonAstProvider
 		return self.get_or_compute('py_ast', lambda: PythonAstProvider.parse(self.raw_text()))
@@ -148,9 +134,6 @@ class StageContext:
 	# @used-by :meth:`StageContext.doc4_sentence_issues()`
 	# @used-by :meth:`StageContext.js_tokens()`
 	# @used-by :meth:`StageContext.py_ast()`
-	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
-	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_04_gate_engine_applies_ratchet_and_mutators()`
-	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
 	def raw_text(self) -> str:
 		# @used-by :meth:`StageContext.raw_text()`
 		def _load() -> str:
@@ -161,13 +144,12 @@ class StageContext:
 				r = TextBaselineProvider.resolve_text(self.target.path, self.__raw_text)
 			return r
 		return self.get_or_compute('raw_text', _load)
-	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
+	# @used-by unused
 	def tier0_index(self) -> Mapping[str, str]:
 		from Df.Harness.Aspect.Providers.Tier0IndexProvider import Tier0IndexProvider
 		paths = self.extra.get('tier0_paths') or ()
 		return self.get_or_compute('tier0_index', lambda: Tier0IndexProvider.build(paths))
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_mutators()`
-	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	def with_tool_args(self, updated: dict[str, Any]) -> StageContext:
 		merged = {**self.tool_args, **updated}
 		return StageContext(stage=self.stage, target=self.target, raw_text=self.__raw_text, baseline_text=self.__baseline_text, tool_args=merged, payload=self.payload, extra=self.extra, allow_disk_baseline=self.__allow_disk_baseline, policy=self.policy)

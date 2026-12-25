@@ -274,15 +274,12 @@ class AppAspectPreToolGate:
 				break
 		return (found_apps, found_root, confirmed_prim)
 	# @used-by :func:`agent_tools.gates.app_aspects.check()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_08_app_aspect_pretool_and_select_before_io()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_11_payload_uri_args_cmd_turn_fallback_temp_bound_and_owned_owners()`
 	@classmethod
 	def check(cls, name: str, args: dict[str, Any], payload: dict[str, Any] | None=None) -> str | None:
 		eff = {**(payload if isinstance(payload, dict) else {}), 'toolCall': {'args': args or {}, 'name': name}}
 		app_ids, app_root = cls.resolve_payload_apps(eff)
 		return cls.__evaluate(app_ids, app_root, name, args or {}, eff) if app_ids else None
 	# @used-by :meth:`AppAspectPreToolGate.check()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_11_payload_uri_args_cmd_turn_fallback_temp_bound_and_owned_owners()`
 	@classmethod
 	def resolve_payload_apps(cls, payload: Mapping[str, Any] | None) -> tuple[tuple[str, ...], Path | None]:
 		if not isinstance(payload, Mapping):

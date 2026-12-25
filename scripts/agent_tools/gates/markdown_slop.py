@@ -5,7 +5,6 @@ NAME = 'DOC-4 / VERIFY-1 Anti-Slop Hook'
 PRIORITY = 140
 TOOLS = frozenset({'edit_file', 'write_file'})
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__load_builtin_entry()`
-# @used-by :meth:`test_markdown_slop_builtin_gate.MarkdownSlopBuiltinGateTests.test_02_markdown_slop_builtin_check_lazy_on_non_md_and_enforced_via_rules_server_gate()`
 def check(name: str, args: dict, payload: dict | None=None) -> str | None:
 	raw_p = str((args or {}).get('Path') or '').strip()
 	if raw_p.lower().endswith('.md'):

@@ -15,8 +15,6 @@ _NEXT_H1_RE = re.compile(b'\\r?\\n# [^#]')
 class RedFlagSyncer:
 	# @used-by :func:`agent_tools.red_flags.sync_project_red_flags()`
 	# @used-by :meth:`Df.Harness.Analysis.Publisher.Publisher.publish()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_drift_red_flags_and_card_sync_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
 	def __init__(self, root: Path | str, value: dict) -> None:
 		self.__root = root
 		self.__value = value
@@ -142,8 +140,6 @@ class RedFlagSyncer:
 	# 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
 	# @used-by :func:`agent_tools.red_flags.sync_project_red_flags()`
 	# @used-by :meth:`Df.Harness.Analysis.Publisher.Publisher.publish()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_drift_red_flags_and_card_sync_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
 	def sync(self) -> dict:
 		from Df.Harness.Analysis.Validator import Validator
 		from Df.Harness.Project.IssueValidator import IssueValidator

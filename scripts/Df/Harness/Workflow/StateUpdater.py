@@ -24,7 +24,6 @@ class StateUpdater:
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.complete()`
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.update()`
 	# @used-by :meth:`Df.Harness.Workflow.WorkflowResumer.WorkflowResumer.resume()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
 	def __init__(self, root, event: dict, change, *, engine=None) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__pp = project_paths(root, exact_root=True)
@@ -46,7 +45,6 @@ class StateUpdater:
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.complete()`
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.update()`
 	# @used-by :meth:`Df.Harness.Workflow.WorkflowResumer.WorkflowResumer.resume()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
 	def update(self) -> dict:
 		with locked(self.__pp.data_dir / 'workflow.lock'):
 			state = StateLoader(self.__root).load() if None is self.__engine else self.__engine.load()

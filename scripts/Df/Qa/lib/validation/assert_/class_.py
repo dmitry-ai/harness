@@ -40,13 +40,11 @@ def _matches_class(v: Any, c: Any) -> bool:
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/assert/class.php#L28-L39
 # @used-by :func:`Df.Core.lib.object.new.df_newa()`
 # @used-by :func:`Df.Core.lib.object.objects.df_ic()`
-# @used-by :meth:`test_df_qa.TestDfQa.test_assert_class_and_other()`
 def df_ar(v: Any, c: Any=None, m: Any=None) -> Any:
 	return dfcf(_check_ar, [v, c, m])
 # 2016-08-03 Assert that class name `c` exists and can be resolved, returning `c`.
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/assert/class.php#L48-L51
 # @used-by :func:`_matches_class()`
-# @used-by :meth:`test_df_qa.TestDfQa.test_assert_class_and_other()`
 def df_assert_class_exists(c: str, m: Any=None) -> str:
 	df_param_sne(c, 0)
 	if not df_class_exists(c):
@@ -54,6 +52,6 @@ def df_assert_class_exists(c: str, m: Any=None) -> str:
 	return c
 # 2015-03-04 Return True iff `v` belongs to at least one of the specified classes `cc`.
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/assert/class.php#L85
-# @used-by :meth:`test_df_qa.TestDfQa.test_assert_class_and_other()`
+# @used-by unused
 def df_is(v: Any, *cc: str | type) -> bool:
 	return bool(df_find(list(cc), lambda c: _matches_class(v, c)))

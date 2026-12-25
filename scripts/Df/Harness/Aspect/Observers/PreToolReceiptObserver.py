@@ -44,7 +44,7 @@ class PreToolReceiptObserver:
 			if p_obj.suffix.lower() not in PreToolReceiptObserver.__FAST_NON_CODE_EXTS or 'cmakelists.txt' == p_obj.name.lower():
 				from Df.Harness.Tdd.WriteClassificationReceipt import WriteClassificationReceipt
 				WriteClassificationReceipt.record_allowed_write(name, ctx.tool_args, ctx.payload, decision)
-	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
+	# @used-by unused
 	def on_decision(self, stage: Stage, target: TargetDescriptor, ctx: StageContext, decision: dict[str, Any], applied_events: tuple[dict[str, Any], ...]) -> None:
 		if Stage.PRE_TOOL == stage and 'allow' == decision.get('decision'):
 			name = str(target.tool_name or '')

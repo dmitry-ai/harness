@@ -7,7 +7,6 @@ from Df.Harness.Tdd.DiffContract import DiffContract
 import sys
 DIFF_EXECUTABILITY_GATES = DiffContract.DIFF_EXECUTABILITY_GATES
 MIXED_COMMIT_COMMENT_THRESHOLD = DiffContract.MIXED_COMMIT_COMMENT_THRESHOLD
-# @used-by :meth:`test_mixed_commit_audit.MixedCommitAuditTests.test_detect_mixed_commit_warning_threshold_and_exports()`
 # @used-by :mod:`agent_tools.tdd.diff_contract`
 # @used-by :mod:`agent_tools.tdd.diff_executability`
 # @used-by :mod:`agent_tools.tdd_gate`
@@ -15,14 +14,12 @@ MIXED_COMMIT_COMMENT_THRESHOLD = DiffContract.MIXED_COMMIT_COMMENT_THRESHOLD
 def check_staged_mixed_commit_warning(repo_root: Path, staged_paths: list[str], *, use_index: bool=True, threshold: int=MIXED_COMMIT_COMMENT_THRESHOLD) -> dict[str, Any] | None:
 	return DiffContract.check_staged_mixed_commit_warning(repo_root, staged_paths, use_index=use_index, threshold=threshold)
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_repo_commits_and_files()`
-# @used-by :meth:`test_mixed_commit_audit.MixedCommitAuditTests.test_detect_mixed_commit_warning_threshold_and_exports()`
 # @used-by :mod:`agent_tools.tdd.diff_contract`
 # @used-by :mod:`agent_tools.tdd.diff_executability`
 # @used-by :mod:`agent_tools.tdd_gate`
 # @used-by :mod:`agent_tools.tdd`
 def check_touched_mixed_commit_warning(repo_root: Path, rel_paths: list[str], *, project_root: Path | None=None, threshold: int=MIXED_COMMIT_COMMENT_THRESHOLD) -> dict[str, Any] | None:
 	return DiffContract.check_touched_mixed_commit_warning(repo_root, rel_paths, project_root=project_root, threshold=threshold)
-# @used-by :meth:`test_mixed_commit_audit.MixedCommitAuditTests.test_detect_mixed_commit_warning_threshold_and_exports()`
 # @used-by :mod:`agent_tools.tdd.diff_contract`
 # @used-by :mod:`agent_tools.tdd.diff_executability`
 # @used-by :mod:`agent_tools.tdd_gate`
@@ -30,8 +27,6 @@ def check_touched_mixed_commit_warning(repo_root: Path, rel_paths: list[str], *,
 def detect_mixed_commit_warning(diff_info: dict[str, Any] | None, *, threshold: int=MIXED_COMMIT_COMMENT_THRESHOLD) -> dict[str, Any] | None:
 	return DiffContract.detect_mixed_commit_warning(diff_info, threshold=threshold)
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__stage_and_check()`
-# @used-by :meth:`test_diff_executability_contract.DiffExecutabilityContractTests.test_all_six_gates_delegate_through_diff_executability()`
-# @used-by :meth:`test_diff_executability_contract.DiffExecutabilityContractTests.test_contract_constants_declare_all_six_gates_and_land_stage_policies()`
 # @used-by :mod:`agent_tools.tdd.diff_contract`
 # @used-by :mod:`agent_tools.tdd.diff_executability`
 # @used-by :mod:`agent_tools.tdd_gate`

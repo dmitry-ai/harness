@@ -13,12 +13,6 @@ class ReportValidator:
 	# @used-by :func:`Df.Harness.lib.text_review.dfh_text_review_issues()`
 	# @used-by :func:`agent_tools.review.report_issues()`
 	# @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__load_and_check()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_report_validator_classes()`
-	# @used-by :meth:`test_leaf_review_contracts.LeafReviewContractsTests.test_03_upwork_validators_behavioral_parity_with_leaf_contract()`
-	# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_report_validator_covers_falsifier_and_text_checks()`
-	# @used-by :meth:`test_schema_help_and_analysis_merge_m10.SchemaHelpAndAnalysisMergeM10Tests.test_validators_emit_actionable_hints()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_01_producer_consumer_roundtrip_review_contracts_and_validator()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_03_upwork_150_plus_calls_rework_round_and_probe_error_hydration_e2e()`
 	def __init__(self, package: dict, *, candidate=None, text_checks=(), source_reviewer=None, require_envelope: bool=False) -> None:
 		from agent_tools.path_registry import canonicalize_root_dir
 		self.candidate = candidate
@@ -40,20 +34,12 @@ class ReportValidator:
 						issues.append(str(item.get('claim_id')) + ': assess source applicability, scope, role, relevance, deduplication and numerical provenance')
 	# @used-by :meth:`Df.Harness.Review.VerdictRecorder.VerdictRecorder.record()`
 	# @used-by :meth:`ReportValidator.validate()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_report_validator_classes()`
-	# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_report_validator_covers_falsifier_and_text_checks()`
 	@staticmethod
 	def is_falsifier_report(data: dict) -> bool:
 		return 'falsifier' == data.get('review_mode') or ('disproved_claims' in data and 'claim_reviews' not in data)
 	# @used-by :func:`Df.Harness.lib.text_review.dfh_text_review_issues()`
 	# @used-by :func:`agent_tools.review.report_issues()`
 	# @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__load_and_check()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_report_validator_classes()`
-	# @used-by :meth:`test_leaf_review_contracts.LeafReviewContractsTests.test_03_upwork_validators_behavioral_parity_with_leaf_contract()`
-	# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_report_validator_covers_falsifier_and_text_checks()`
-	# @used-by :meth:`test_schema_help_and_analysis_merge_m10.SchemaHelpAndAnalysisMergeM10Tests.test_validators_emit_actionable_hints()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_01_producer_consumer_roundtrip_review_contracts_and_validator()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_03_upwork_150_plus_calls_rework_round_and_probe_error_hydration_e2e()`
 	def validate(self, data: dict) -> list[str]:
 		r = EnvelopeValidator(data, self.package, review_schema=REVIEW_SCHEMA, scopes=SCOPES, require_envelope=self.require_envelope).issues()
 		if self.is_falsifier_report(data):

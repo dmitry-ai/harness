@@ -20,10 +20,6 @@ class Phase1VerificationCache:
 	__SAFE_KEY_CHARS = frozenset('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-')
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier2_live()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
-	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_03_invalidation_on_tree_or_plan_change_and_dirty_worktree()`
-	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_04_lru_32_entry_rotation_ttl_expiry_and_fail_closed_corruption()`
-	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_01_dedicated_test_impact_dir_survives_phase1_cache_pruning_and_self_excludes()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_03_phase1_cache_tier2_live_subgraph_key_survives_non_browser_main_commits()`
 	def __init__(self, main_repo: Path | str, *, cache_dir: Path | str | None=None, max_entries: int=MAX_ENTRIES, ttl_seconds: float=DEFAULT_TTL_SECONDS) -> None:
 		self.__main_repo = Path(main_repo).resolve()
 		self.__cache_dir = Path(cache_dir).resolve() if None is not cache_dir else (project_paths(self.__main_repo).data_dir / 'land-cache').resolve()
@@ -107,8 +103,6 @@ class Phase1VerificationCache:
 		return r
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`Phase1VerificationCache.verify_or_run()`
-	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_03_invalidation_on_tree_or_plan_change_and_dirty_worktree()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_03_phase1_cache_tier2_live_subgraph_key_survives_non_browser_main_commits()`
 	def compute_key(self, wt_path: Path | str, target_branch: str, plan: dict[str, Any], *, suite_tier: str='tier1_full', selection_sha256: str='', browser_subgraph_sha256: str='') -> str | None:
 		wt = Path(wt_path).resolve()
 		r: str | None = None
@@ -129,9 +123,6 @@ class Phase1VerificationCache:
 			r = None
 		return r
 	# @used-by :meth:`Phase1VerificationCache.verify_or_run()`
-	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_03_invalidation_on_tree_or_plan_change_and_dirty_worktree()`
-	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_04_lru_32_entry_rotation_ttl_expiry_and_fail_closed_corruption()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_03_phase1_cache_tier2_live_subgraph_key_survives_non_browser_main_commits()`
 	def lookup(self, key: str | None) -> tuple[int, dict[str, Any]] | None:
 		r: tuple[int, dict[str, Any]] | None = None
 		if key and self.__cache_dir.is_dir():
@@ -144,10 +135,6 @@ class Phase1VerificationCache:
 					r = None
 		return r
 	# @used-by :meth:`Phase1VerificationCache.verify_or_run()`
-	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_03_invalidation_on_tree_or_plan_change_and_dirty_worktree()`
-	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_04_lru_32_entry_rotation_ttl_expiry_and_fail_closed_corruption()`
-	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_01_dedicated_test_impact_dir_survives_phase1_cache_pruning_and_self_excludes()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_03_phase1_cache_tier2_live_subgraph_key_survives_non_browser_main_commits()`
 	def store(self, key: str | None, test_runs: int, test_res: dict[str, Any] | None) -> bool:
 		r = False
 		if key and Phase1VerificationCache.__is_valid_result(test_runs, test_res):

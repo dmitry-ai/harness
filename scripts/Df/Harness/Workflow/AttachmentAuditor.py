@@ -8,8 +8,6 @@ _IMG_SCORE_RE = '(?i)(?:score|\\u043e\\u0446\\u0435\\u043d\\u043a\\u0430).*\\d+\
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class AttachmentAuditor:
 	# @used-by :meth:`Df.Harness.Workflow.HealthAuditor.HealthAuditor.attachment_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_question_registry_and_auditors()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_z_workflow_attachment_auditor_branches()`
 	def __init__(self, root) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__pp = project_paths(root, exact_root=True)
@@ -72,8 +70,6 @@ class AttachmentAuditor:
 				r = None
 		return r
 	# @used-by :meth:`Df.Harness.Workflow.HealthAuditor.HealthAuditor.attachment_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_question_registry_and_auditors()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_z_workflow_attachment_auditor_branches()`
 	def issues(self) -> list[dict]:
 		from Df.Harness.Project.AttachmentInventory import AttachmentInventory
 		r: list[dict] = []

@@ -236,8 +236,6 @@ class MainCheckoutMutationSpecification:
 			replace_bytes(auth_path, (json.dumps(payload, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
 	# @used-by :meth:`Df.Harness.Gate.MainCheckoutGitMutationGate.MainCheckoutGitMutationGate.__check_mutating_git()`
 	# @used-by :meth:`MainCheckoutMutationSpecification.verify_or_raise()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_03_spoofed_lease_token_rejected_while_worktree_merger_succeeds()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_07_f01_f05_f06_cleanup_daily_tag_empty_sha_and_push_validator()`
 	@classmethod
 	def check_argv(cls, cwd: Path | str | None, argv: list[str] | tuple[str, ...], *, is_agent: bool | None=None, leases_dir: Path | None=None, fallback_repo_root: Path | None=None, env_map: dict[str, str] | None=None, from_pretool: bool=False) -> str | None:
 		from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
@@ -257,8 +255,6 @@ class MainCheckoutMutationSpecification:
 						break
 		return r
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__merge_with_lease_token()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_03_spoofed_lease_token_rejected_while_worktree_merger_succeeds()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_07_f01_f05_f06_cleanup_daily_tag_empty_sha_and_push_validator()`
 	@classmethod
 	@contextmanager
 	def merger_lease_scope(cls, main_repo: Path | str, target_sha: str, *, leases_dir: Path | None=None, ttl: float=__DEFAULT_TTL_SECONDS) -> Iterator[str]:

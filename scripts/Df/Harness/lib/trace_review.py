@@ -129,7 +129,6 @@ def _check_candidate_read_coverage(info: dict) -> str | None:
 			r = f'reviewer performed a partial/truncated read of candidate response {name} ({detail})'
 	return r
 # @used-by :func:`dfh_reviewer_isolation_issues()`
-# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 def _check_isolation_call(project_root: Path, daily_root: Path, name: str, args: dict, raw_cmd: str, extra_allowed_roots: tuple[Path, ...]=()) -> list[str]:
 	r: list[str] = []
 	# 2026-12-12 "Implement OpenCode review provenance and platform adapter modules": https://github.com/dmitry-ai/harness/issues/689
@@ -183,7 +182,6 @@ def _iter_normalized_tool_calls(rows):
 		if isinstance(row, dict):
 			yield from (_codex_calls_from_row(row) if 'response_item' == row.get('type') else _ag_calls_from_row(rows_list, pos, row))
 # @used-by :func:`_check_candidate_read_coverage()`
-# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 def _merge_line_intervals(intervals: list) -> list[list[int]]:
 	r: list[list[int]] = []
 	for s_val, e_val in sorted(intervals):
@@ -225,9 +223,6 @@ def _update_candidate_read_entry(entry: dict, rp: Path, args: dict, nxt_texts: l
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.run()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.run()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.run()`
-# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_build_native_review_proof_forwards_arch_role_on_bare_workspace()`
-# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_02_trace_review_enforces_envelope_and_grants_pivot_target_repo_access()`
-# @used-by :meth:`test_cross_repo_arch_audit.CrossRepoArchAuditTests.test_arch_role_allows_downward_target_repo_only_and_blocks_ancestors_and_aa()`
 def dfh_build_native_review_proof(root, surface: str, parent_id: str, reviewer_id: str, agent_name: str, log_path, parent_log, raw_log_bytes: bytes, final_step, final_text: str, matched_prompts, rows, *, diff_error: str='Existing reviewer proof changed; preserve both and recheck native progress', extra_fields_fn=None, write: bool=True, role: str='AA', storage_root=None) -> dict:
 	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 	sess, eff_store = (Path(root).resolve(), Path(storage_root).resolve() if None is not storage_root else Path(root).resolve())
@@ -242,7 +237,7 @@ def dfh_build_native_review_proof(root, surface: str, parent_id: str, reviewer_i
 	proof = {'surface': surface, 'parent_id': parent_id, 'reviewer_id': reviewer_id, 'agent_name': agent_name, 'status': 'completed', 'native_log': str(log_path), 'parent_log': str(parent_log), 'native_log_sha256': digest, 'final_step': final_step, 'final_response_sha256': hashlib.sha256(final_text.encode('utf-8')).hexdigest(), 'final_response': final_text, **dfh_native_project_fields(eff_store, role=role), **sess_extra, **extra}
 	return dfh_persist_review_proof(eff_store, reviewer_id, digest, final_text, proof, write=write, diff_error=diff_error)
 # 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
-# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_05_trace_review_delegates_role_scoped_bias_checks()`
+# @used-by unused
 def dfh_collect_prompt_bias_issues(prompts, *, review_kind: str='upwork') -> list[str]:
 	return PromptBiasSpecification(review_kind=review_kind).collect_issues(prompts)
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_native_requests()`
@@ -273,7 +268,6 @@ def dfh_make_tool_trace_event(event_id: str, step, output_step, name: str, argum
 	return r
 # @used-by :func:`Df.Harness.lib.trace_effects.dfh_collect_subagent_bfs()`
 # @used-by :func:`dfh_reviewer_isolation_issues()`
-# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 def dfh_partial_candidate_read_issues(project_root: Path, rows: list) -> list[str]:
 	candidate_reads: dict[str, dict] = {}
 	root_resolved = Path(project_root).resolve()
@@ -288,8 +282,6 @@ def dfh_partial_candidate_read_issues(project_root: Path, rows: list) -> list[st
 			r.append(err)
 	return r
 # @used-by :func:`dfh_build_native_review_proof()`
-# @used-by :meth:`test_reused_reviewer_and_metadata_drift_m5.ReusedReviewerAndMetadataDriftM5Tests.test_tolerates_monotonic_same_model_metadata_append_and_rejects_model_change()`
-# @used-by :meth:`test_reused_reviewer_and_metadata_drift_m5.ReusedReviewerAndMetadataDriftM5Tests.test_verify_native_proof_accepts_reused_reviewer_send_message_and_rejects_self_mention()`
 def dfh_persist_review_proof(root, reviewer_id: str, digest: str, final_text: str, proof: dict, *, write: bool=True, diff_error: str='Existing reviewer proof changed; preserve both and recheck native progress') -> dict:
 	pp = dfh_project_paths(root, exact_root=True)
 	root_p = pp.root
@@ -305,9 +297,7 @@ def dfh_persist_review_proof(root, reviewer_id: str, digest: str, final_text: st
 			dfh_write_immutable_bytes(target, json_data(proof), diff_error=diff_error)
 	return {'proof': target.relative_to(root_p).as_posix() if target.is_relative_to(root_p) else target.as_posix(), **proof}
 # 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
-# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_05_trace_review_delegates_role_scoped_bias_checks()`
-# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_03_review_topic_leaf_import_isolation_and_prompt_bias_zero()`
-# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_01_producer_consumer_roundtrip_review_contracts_and_validator()`
+# @used-by unused
 def dfh_prompt_bias_issues(prompt_text, *, review_kind: str='upwork') -> list[str]:
 	return PromptBiasSpecification(review_kind=review_kind).issues(prompt_text)
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_require_current_binding()`
@@ -324,19 +314,11 @@ def dfh_require_turn_binding(selected, active, r, error_msg: str):
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_codex()`
 # @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
-# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
-# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_02_trace_review_enforces_envelope_and_grants_pivot_target_repo_access()`
-# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_06_antigravity_system_message_unwrap_and_live_pretool_isolation_parity()`
-# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_05_trace_review_delegates_role_scoped_bias_checks()`
 def dfh_review_trace_defects(root, prompts, rows, *, role: str='AA', storage_root=None) -> tuple[list[str], list[str]]:
 	extra_roots = _arch_target_repo_roots(root, prompts, storage_root=storage_root) if StrategistTracePolicy.allows_target_repo_roots(role) else ()
 	return (StrategistTracePolicy.prompt_defects(prompts, role=role), dfh_reviewer_isolation_issues(root, rows, extra_allowed_roots=extra_roots))
 # @used-by :func:`dfh_review_trace_defects()`
 # @used-by :meth:`Df.Harness.Platform.TraceAnalyzer.TraceAnalyzer.run()`
-# @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_02_reviewer_call_filter_envelopes_anti_spoof_and_multi_call_rows()`
-# @used-by :meth:`test_finalized_project_contract.FinalizedProjectContractTests.test_rename_project_preserves_all_seven_stages_config_journal_handoff_and_review_lineage()`
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue47_partial_candidate_read_blocked()`
-# @used-by :meth:`test_project_rename.ProjectRenameTests.test_rename_preserves_launcher_handoff_reg_hash_and_review_lineage()`
 def dfh_reviewer_isolation_issues(root, rows, *, extra_allowed_roots: tuple[Path, ...]=()) -> list[str]:
 	project_root = Path(root).resolve()
 	daily_root = next((p for p in project_root.parents if 'daily' == p.name), project_root.parent)
@@ -348,8 +330,6 @@ def dfh_reviewer_isolation_issues(root, rows, *, extra_allowed_roots: tuple[Path
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ProofVerifier.ProofVerifier.run()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
-# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
-# @used-by :meth:`test_reused_reviewer_and_metadata_drift_m5.ReusedReviewerAndMetadataDriftM5Tests.test_tolerates_monotonic_same_model_metadata_append_and_rejects_model_change()`
 def dfh_verify_review_proof_core(root, native: dict, r: dict, fields, *, trace_error: str='Review proof differs from the current native trace', identity_error: str='Review proof has a different explicit project identity', allow_legacy_generation_model: bool=False, storage_root=None) -> dict:
 	for field in fields:
 		if native.get(field) != r.get(field):

@@ -8,7 +8,6 @@ _EXTRAP_RE = re.compile('(?i)(?:\\u043d\\u0430\\s+(?:\\u0432\\u0441\\u0451\\u043
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ScopeCoverageAuditor:
 	# @used-by :meth:`Df.Harness.Analysis.ClaimGraph.ClaimGraph.__check_verified_claim()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
 	def __init__(self, issues: list[dict]) -> None:
 		self.__issues = issues
 	# @used-by :meth:`ScopeCoverageAuditor.check()`
@@ -17,7 +16,6 @@ class ScopeCoverageAuditor:
 		urls = [s.strip() for s in items if isinstance(s, str) and (s.strip().startswith(('http://', 'https://')) or s.strip().startswith('/')) and 'example.invalid' not in s]
 		return {urlsplit(urldefrag(s)[0]).path.rstrip('/') or '/' for s in urls}
 	# @used-by :meth:`Df.Harness.Analysis.ClaimGraph.ClaimGraph.__check_verified_claim()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
 	def check(self, field: str, claim: dict, obs_urls: set[str]) -> None:
 		observed_paths = {urlsplit(urldefrag(u)[0]).path.rstrip('/') or '/' for u in obs_urls if u}
 		sample_paths = self.__sample_paths(claim)

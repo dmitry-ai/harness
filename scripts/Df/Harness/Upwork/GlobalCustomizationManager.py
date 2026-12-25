@@ -37,7 +37,6 @@ class GlobalCustomizationManager:
 	# @used-by :func:`agent_tools.upwork_project.antigravity_global_config_dirs()`
 	# @used-by :meth:`GlobalCustomizationManager.check_global()`
 	# @used-by :meth:`GlobalCustomizationManager.install_global()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_global_custom_and_doctor()`
 	@classmethod
 	def antigravity_global_config_dirs(cls, *, settings_fn=None) -> dict[str, Path]:
 		from agent_tools.path_registry import default_platform_paths
@@ -56,14 +55,6 @@ class GlobalCustomizationManager:
 	# 2026-12-06 "Consolidate doc4-anti-slop-gate into RulesServerGate and skip scratch root scan": https://github.com/dmitry-ai/harness/issues/557
 	# 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
 	# @used-by :func:`agent_tools.upwork_project.canonical_global_hooks()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_project_management_classes()`
-	# @used-by :meth:`test_hook_consolidation_and_scratch_fastpath.HookConsolidationAndScratchFastpathTests.test_canonical_hooks_and_manifest_omit_doc4_anti_slop_gate()`
-	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_03_manifest_overlap_spec_detects_embedded_and_duplicate_dispatch()`
-	# @used-by :meth:`test_markdown_slop_builtin_gate.MarkdownSlopBuiltinGateTests.test_03_hook_manifest_overlap_spec_retired_embedded_branch_and_keeps_duplicate_checks()`
-	# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_canonical_global_hooks_omits_duplicate_markdown_slop_gate_entry()`
-	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_canonical_hooks_manifest_git_wrapper_runner_and_pre_invocation_emit_lazy_imports()`
-	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_install_native_profiles_upgrades_pre_lazy_current_matcher_hooks_without_conflict()`
-	# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_01_manifest_and_watchdog_defaults_raised_to_30s_and_25s()`
 	@staticmethod
 	def canonical_global_hooks(primary=PRIMARY_AGENTS_DIR, *, config_dir: str | Path | None=None) -> dict:
 		from Df.Harness.lib.runtime_launcher_templates import dfh_python_cmd_prefix
@@ -71,7 +62,6 @@ class GlobalCustomizationManager:
 	# @used-by :func:`agent_tools.upwork_project.check_global_customizations()`
 	# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
 	# @used-by :meth:`GlobalCustomizationManager.install_global()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_global_custom_and_doctor()`
 	@classmethod
 	def check_global(cls, config_dirs=None, primary=PRIMARY_AGENTS_DIR, *, git_ignore_path=None, dirs_fn=None) -> dict:
 		from agent_tools.native_profiles import install_native_profiles
@@ -86,18 +76,15 @@ class GlobalCustomizationManager:
 			r['valid'] = False
 		return r
 	# @used-by :func:`agent_tools.upwork_project.harness_hook_runner_source()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_project_management_classes()`
 	@staticmethod
 	def harness_hook_runner_source(primary=PRIMARY_AGENTS_DIR, *, store_dir=None) -> str:
 		from agent_tools.runtime_launchers import harness_hook_runner_source as _build_runner
 		return _build_runner(primary, store_dir=store_dir)
 	# @used-by :func:`agent_tools.upwork_project._has_entry()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_global_custom_and_doctor()`
 	@staticmethod
 	def has_entry(entries, target) -> bool:
 		return isinstance(entries, list) and any((isinstance(e, dict) and isinstance(e.get('path'), str) and Path(e['path']).resolve() == Path(target).resolve() for e in entries))
 	# @used-by :func:`agent_tools.upwork_project.install_global_customizations()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_global_custom_and_doctor()`
 	@classmethod
 	def install_global(cls, config_dir=None, primary=PRIMARY_AGENTS_DIR, *, dirs_fn=None, check_fn=None) -> dict:
 		from agent_tools.native_profiles import install_native_profiles
@@ -108,14 +95,12 @@ class GlobalCustomizationManager:
 		r['valid'] = r['valid'] and r['check']['valid']
 		return r
 	# @used-by :func:`agent_tools.upwork_project._install_profile_customizations()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_global_custom_and_doctor()`
 	@staticmethod
 	def install_profile_customizations(config, primary=PRIMARY_AGENTS_DIR) -> dict:
 		from agent_tools.native_profiles import install_native_profiles
 		result = install_native_profiles(['explicit'], primary=primary, config_dirs={'explicit': Path(config)}, codex_homes={})
 		return result['profiles']['explicit'] | {'valid': result['valid'], 'issues': result['issues']}
 	# @used-by :func:`agent_tools.upwork_project.legacy_direct_global_hooks()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_project_management_classes()`
 	@staticmethod
 	def legacy_direct_global_hooks(primary=PRIMARY_AGENTS_DIR) -> dict:
 		p = Path(primary)
@@ -125,9 +110,6 @@ class GlobalCustomizationManager:
 			'final-turn-gate': {'Stop': [{'type': 'command', 'command': f"python {(p / 'scripts/check_stop_gate.py').as_posix()}", 'timeout': 15}]},
 		}
 	# @used-by :func:`agent_tools.upwork_project.legacy_runner_global_hooks()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_project_management_classes()`
-	# @used-by :meth:`test_hook_consolidation_and_scratch_fastpath.HookConsolidationAndScratchFastpathTests.test_install_native_profiles_retires_owned_doc4_hook_and_preserves_custom_hook()`
-	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_install_native_profiles_upgrades_pre_lazy_current_matcher_hooks_without_conflict()`
 	@staticmethod
 	def legacy_runner_global_hooks(primary=PRIMARY_AGENTS_DIR) -> dict:
 		return {
@@ -137,15 +119,12 @@ class GlobalCustomizationManager:
 		}
 	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
 	# @used-by :func:`Df.Harness.lib.native_ag_plan._merge_ag_hooks()`
-	# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_05_stateless_install_upgrades_legacy_lazy_10s_hooks_to_30s_without_conflict()`
 	@staticmethod
 	def legacy_timeout_global_hooks(primary=PRIMARY_AGENTS_DIR) -> dict:
 		from Df.Harness.lib.runtime_launcher_templates import dfh_python_cmd_prefix
 		return GlobalCustomizationManager.__build_legacy_timeout_hooks(dfh_python_cmd_prefix())
 	# 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
 	# @used-by :func:`Df.Harness.lib.native_ag_plan._merge_ag_hooks()`
-	# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_install_native_profiles_upgrades_pre_lazy_current_matcher_hooks_without_conflict()`
-	# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_01_manifest_and_watchdog_defaults_raised_to_30s_and_25s()`
 	@staticmethod
 	def pre_lazy_global_hooks(primary=PRIMARY_AGENTS_DIR) -> dict:
 		return GlobalCustomizationManager.__build_legacy_timeout_hooks('python')

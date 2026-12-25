@@ -29,17 +29,6 @@ class ParallelRunner:
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier2_live()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
 	# @used-by :meth:`Df.Harness.Tdd.TestDurationRatchet.TestDurationRatchet.__confirm_single_worker()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_failfast_timeout_and_format_text()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_perf_ag_timesheet_and_parallel_runner_timeout()`
-	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_01_compute_suite_timeout_and_graceful_failfast_drain()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_04_batch_lander_and_land_suite_runner_forward_record_impact_and_suite_timeout()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
-	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_05_parallel_and_suite_runners_guard_save_timings_map_for_partial_node_targets()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
-	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_02_pytest_runner_parses_durations_failed_module_and_persists_timings_file()`
 	def __init__(self, tests_dir: Path | str, *, workers: int | None=None, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, failfast: bool=True, buffer_output: bool=True, module_timeout: float=300.0, timings_file: Path | None=None, runner: str='auto', env_extra: dict[str, str] | None=None, slot_budget_fn=None, emit_receipt: bool=True, low_priority: bool=True, suite_timeout: float | None=None) -> None:
 		self.__tests_dir = tests_dir
 		self.__workers = workers
@@ -62,15 +51,6 @@ class ParallelRunner:
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier2_live()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
 	# @used-by :meth:`Df.Harness.Tdd.TestDurationRatchet.TestDurationRatchet.__confirm_single_worker()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_failfast_timeout_and_format_text()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_perf_ag_timesheet_and_parallel_runner_timeout()`
-	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
-	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_05_parallel_and_suite_runners_guard_save_timings_map_for_partial_node_targets()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_08_f1_to_f4_live_cache_rebase_hit_staged_promotion_anchor_live_cov_and_fixture_fail_closed()`
-	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_02_pytest_runner_parses_durations_failed_module_and_persists_timings_file()`
 	def run(self) -> dict:
 		root = Path(self.__tests_dir).resolve()
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
@@ -228,16 +208,12 @@ class ParallelRunner:
 	# @used-by :func:`agent_tools.parallel_runner.default_worker_count()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__evaluate_ratchet_breach()`
 	# @used-by :meth:`ParallelRunner.run()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	@staticmethod
 	def default_worker_count(module_count: int) -> int:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 		return max(1, min(max(1, int(module_count)), WorkerSemaphore.default_max_slots()))
 	# @used-by :func:`agent_tools.parallel_runner.discover_test_modules()`
 	# @used-by :meth:`ParallelRunner.run()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
-	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
-	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_03_repo_tests_live_modules_exist_and_are_excluded_from_tier1_discovery()`
 	@staticmethod
 	def discover_modules(tests_dir: Path | str, *, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, timings: dict[str, float] | None=None) -> list[Path]:
 		root = Path(tests_dir).resolve()
@@ -259,18 +235,14 @@ class ParallelRunner:
 	# 2026-12-23 "Implement PEP 669 dynamic test impact recording and atomic index persistence": https://github.com/dmitry-ai/harness/issues/864
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__can_save_timings()`
 	# @used-by :meth:`ParallelRunner.__execute_selected_runner()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_05_parallel_and_suite_runners_guard_save_timings_map_for_partial_node_targets()`
 	@staticmethod
 	def has_partial_node_targets(modules: list[str] | tuple[str, ...] | None) -> bool:
 		return any(('::' in str(m) for m in (modules or ())))
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_cache_guards()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.run_suite()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
 	# @used-by :meth:`ParallelRunner.run()`
 	# @used-by :meth:`ParallelRunner.save_timings_map()`
-	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_06_test_duration_ratchet_enforces_budgets_confirms_single_worker_and_honors_ratchet_ok()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_05_parallel_and_suite_runners_guard_save_timings_map_for_partial_node_targets()`
 	@staticmethod
 	def load_timings(cache_path: Path | None) -> dict[str, float]:
 		r: dict[str, float] = {}
@@ -285,12 +257,9 @@ class ParallelRunner:
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# 2026-12-23 "Implement PEP 669 dynamic test impact recording and atomic index persistence": https://github.com/dmitry-ai/harness/issues/864
 	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
-	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_cache_guards()`
 	# @used-by :meth:`Df.Harness.Tdd.TestDurationRatchet.TestDurationRatchet.__ratify_clean_timings()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_suite_targets()`
 	# @used-by :meth:`ParallelRunner.__execute_selected_runner()`
-	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_06_test_duration_ratchet_enforces_budgets_confirms_single_worker_and_honors_ratchet_ok()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_05_parallel_and_suite_runners_guard_save_timings_map_for_partial_node_targets()`
 	@staticmethod
 	def save_timings_map(cache_path: Path | None, durations: dict[str, float], *, partial_modules: set[str] | None=None, allow_increase: bool=False, allow_increase_keys: set[str] | frozenset[str] | None=None) -> None:
 		if None is not cache_path and durations:

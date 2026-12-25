@@ -26,7 +26,6 @@ def _caller_key(offset: int) -> str:
 # @used-by :func:`Df.Qa.lib.validation.assert_.class_.df_ar()`
 # @used-by :meth:`Df.Core.R.ConT.ConT.generic()`
 # @used-by :meth:`Df.Qa.Trace.Formatter.Formatter.p()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cache_dfc_dfcf_and_ram()`
 def dfcf(f: Callable[..., Any], a: list[Any] | tuple[Any, ...] | None=None, tags: list[str] | None=None, unique: bool=True, offset: int=0) -> Any:
 	args = list(a) if None is not a else []
 	k = _caller_key(offset) + ('' if not args else f'--{df_hash_a(args)}') + ('' if unique else f'--{id(f):x}')

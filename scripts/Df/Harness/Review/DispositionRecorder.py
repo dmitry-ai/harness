@@ -11,7 +11,6 @@ _DIFF_ERR = 'Immutable review artifact differs; preserve the original and create
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class DispositionRecorder:
 	# @used-by :func:`agent_tools.review.disposition()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests._exercise_review_record_and_auth()`
 	def __init__(self, root, review_id: str, finding_id: str, status: str, basis: str, evidence: list, parent_id: str, *, inside_fn=None) -> None:
 		self.__root = Path(root).resolve()
 		self.__review_id = review_id
@@ -30,7 +29,6 @@ class DispositionRecorder:
 		if self.__finding_id not in {f['id'] for f in data['findings']}:
 			raise ValueError('Finding does not exist in the original report')
 	# @used-by :func:`agent_tools.review.disposition()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests._exercise_review_record_and_auth()`
 	def record(self) -> dict:
 		from Df.Harness.Workflow.HashCollector import HashCollector
 		from Df.Harness.Workflow.StateLoader import StateLoader

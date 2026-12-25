@@ -8,7 +8,6 @@ _SC_CACHE: dict[str, Any] = {}
 # 2024-06-03 Instantiate `resultClass` with optional expected base class and params dict.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/object/objects.php#L4-L27
 # @used-by :func:`df_sc()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cross_module_helpers()`
 def df_ic(resultClass: str | type, a2: Any=None, a3: dict[str, Any] | None=None) -> Any:
 	from Df.Qa.lib.validation.assert_.class_ import df_ar
 	expected_class, params = (None, a2) if isinstance(a2, dict) else (a2, {} if None is a3 else a3)
@@ -16,7 +15,7 @@ def df_ic(resultClass: str | type, a2: Any=None, a3: dict[str, Any] | None=None)
 	return df_ar(inst, expected_class or '')
 # 2015-03-23 Singleton-cached variant of df_ic() keyed by class name and optional suffix.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/object/objects.php#L29-L47
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cross_module_helpers()`
+# @used-by unused
 def df_sc(resultClass: str | type, expectedClass: str | type='', params: dict[str, Any] | None=None, cacheKeySuffix: str='') -> Any:
 	cls_key = resultClass if isinstance(resultClass, str) else f'{resultClass.__module__}.{resultClass.__qualname__}'
 	key = cls_key + cacheKeySuffix
@@ -26,7 +25,7 @@ def df_sc(resultClass: str | type, expectedClass: str | type='', params: dict[st
 # 2016-08-23 Return public non-None attribute `k` of object `o`, or evaluate fallback `d`.
 # 2017-10-08 Non-public attributes (leading underscore) are ignored, matching PHP isset($o->{$k}).
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/object/objects.php#L49-L74
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_json_and_object_helpers()`
+# @used-by unused
 def dfo(o: Any, k: str, d: Any=None) -> Any:
 	val = getattr(o, str(k), None) if not str(k).startswith('_') else None
 	return val if None is not val else df_call_if(d, k)

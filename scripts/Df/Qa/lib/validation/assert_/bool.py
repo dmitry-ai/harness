@@ -9,7 +9,6 @@ _YES = (1, '1', 'true', True, 'да', 'yes', 'on')
 # Strictly parse a boolean-like scalar (English/Russian yes/no/on/off/0/1/bool/None) or raise df_error.
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/assert/bool.php#L13-L33
 # @used-by :func:`Df.Core.lib.lang.call._bind_named_param()`
-# @used-by :meth:`test_df_qa.TestDfQa.test_assert_array_and_bool()`
 def df_bool(v: Any) -> bool:
 	if any((type(v) is type(x) and v == x for x in _NO)):
 		r = False

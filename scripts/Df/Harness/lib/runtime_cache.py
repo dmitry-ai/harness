@@ -125,7 +125,6 @@ def _safe_default_readonly(runtime_mod) -> tuple[tuple | None, dict]:
 	return r
 # @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_touches_antigravity_addons()`
 # @used-by :func:`agent_tools.runtime.sanctioned_addon_code_roots()`
-# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_runtime_cache_context_and_resolve()`
 # @used-by :mod:`agent_tools.runtime_cache`
 def dfh_cached_addon_roots(config, runtime_mod, expand_fn) -> list[Path]:
 	if None is not config:
@@ -142,7 +141,6 @@ def dfh_cached_addon_roots(config, runtime_mod, expand_fn) -> list[Path]:
 			r = list(cached)
 	return r
 # @used-by :func:`Df.Harness.lib.shell.dfh_protected_browser_perimeter()`
-# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_runtime_cache_context_and_resolve()`
 # @used-by :mod:`agent_tools.runtime_cache`
 def dfh_cached_browser_perimeter(config, runtime_mod) -> dict:
 	if None is not config:
@@ -176,7 +174,6 @@ def dfh_load_cached_settings(runtime_file: Path, validate_fn) -> dict:
 # 2026-11-28 "Implement AddonsProfileAdapter with stat-keyed runtime cache invalidation": https://github.com/dmitry-ai/harness/issues/465
 # @used-by :func:`_load_default_readonly()`
 # @used-by :func:`dfh_load_cached_settings()`
-# @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_cache_invalidates_for_profiles_and_paths_registry_coherently()`
 # @used-by :mod:`agent_tools.runtime_cache`
 def dfh_load_cached_settings_readonly(runtime_file: Path, validate_fn) -> tuple[tuple | None, dict]:
 	rt_stat = _file_stat_key(runtime_file)
@@ -196,7 +193,6 @@ def dfh_load_cached_settings_readonly(runtime_file: Path, validate_fn) -> tuple[
 			r = ((*key, extra_stats), value)
 	return r
 # @used-by :func:`Df.Harness.lib.trace_effects._record_shell_effects()`
-# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_runtime_cache_context_and_resolve()`
 # @used-by :mod:`agent_tools.runtime_cache`
 def dfh_run_shell_violation_scan(fn, *args, **kwargs) -> None:
 	if not _SKIP_SHELL_VIOLATIONS.get():
@@ -204,7 +200,6 @@ def dfh_run_shell_violation_scan(fn, *args, **kwargs) -> None:
 # @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`
 # @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.resolve_active_turn_consent()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
-# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_runtime_cache_context_and_resolve()`
 # @used-by :mod:`agent_tools.runtime_cache`
 @contextmanager
 def dfh_skip_shell_violations():

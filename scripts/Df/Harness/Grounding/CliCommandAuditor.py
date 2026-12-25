@@ -21,9 +21,6 @@ _PLACEHOLDER_RE = re.compile(r'<[^>\r\n]{1,40}>|\{[a-z_][a-z0-9_-]*\}', re.IGNOR
 class CliCommandAuditor:
 	# @used-by :func:`agent_tools.cli_command_grounding.unverified_cli_command_issues()`
 	# @used-by :meth:`CliCommandAuditor.response_turn_gate_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
-	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_cli_description_exclusion_blocker_detection_and_lazy_answer_gate()`
 	def __init__(self, response: str, *, turn: dict[str, Any] | None=None, native: dict[str, Any] | None=None) -> None:
 		self.__response = response
 		self.__turn = turn
@@ -109,9 +106,6 @@ class CliCommandAuditor:
 		return 1 + len(node.body_lines) + sum((cls.__subtree_span(ch) for ch in node.children))
 	# @used-by :func:`agent_tools.cli_command_grounding.unverified_cli_command_issues()`
 	# @used-by :meth:`CliCommandAuditor.response_turn_gate_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
-	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_cli_description_exclusion_blocker_detection_and_lazy_answer_gate()`
 	def audit(self) -> list[str]:
 		errs: list[str] = []
 		if None is not self.__turn and 'standalone' != self.__turn.get('turn_id') and (not _DISCLAIMER_RE.search(self.__response or '')):
@@ -125,7 +119,6 @@ class CliCommandAuditor:
 	# @used-by :func:`agent_tools.cli_command_grounding._is_passing_output()`
 	# @used-by :meth:`CliCommandAuditor.__record_call_outcome()`
 	# @used-by :meth:`CliCommandAuditor.__resolve_bg_completions()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
 	@staticmethod
 	def is_passing_output(text: str) -> bool:
 		from agent_tools.cli_output_json import top_level_json_has_failure
@@ -137,9 +130,6 @@ class CliCommandAuditor:
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :func:`agent_tools.cli_command_grounding.response_turn_gate_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
-	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_02_doc4_scanners_and_grounding_validators_use_turn_aspect_policy_not_regex_prose()`
-	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_aspect_policy_propagates_across_all_six_consumers_without_cross_chat_leak()`
-	# @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_03_all_five_completion_and_grounding_consumers_skip_policy_lookup_on_table_free_text()`
 	@classmethod
 	def response_turn_gate_issues(cls, root: Path, response: str, *, requests: list | tuple=(), turn: dict[str, Any] | None=None, native: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, skip_df_analysis: bool=False) -> list[str]:
 		from Df.Harness.Grounding.DfAnalysisValidator import DfAnalysisValidator

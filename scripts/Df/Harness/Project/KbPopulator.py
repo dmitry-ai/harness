@@ -15,7 +15,6 @@ from pathlib import Path
 class KbPopulator:
 	# @used-by :func:`agent_tools.knowledge.populate_agent_kb()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_knowledge_classes()`
 	def __init__(self, project_root: Path, data: dict, *, extra_sources_fn=None) -> None:
 		self.__project_root = project_root
 		self.__data = data
@@ -49,7 +48,6 @@ class KbPopulator:
 		OnceFileWriter(kb / '.md', '# Knowledge Base\n\n[Client](Client.md) · [Website](Website.md) · [Projects](Projects.md) · [Glossary](Glossary.md) · [Initial Description](Project.md).\n\nF — observation or quoted source words; H — hypothesis; M — solution method.  \nFor H/M: essence, for, against, score in %, assessment basis; links point to primary data.  \n').write()
 	# @used-by :func:`agent_tools.knowledge.populate_agent_kb()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_knowledge_classes()`
 	def populate(self) -> Path:
 		from agent_tools.path_registry import project_paths
 		pp = project_paths(self.__project_root, exact_root=True)

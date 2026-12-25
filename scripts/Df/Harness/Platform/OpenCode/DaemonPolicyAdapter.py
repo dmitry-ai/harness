@@ -19,8 +19,6 @@ class DaemonPolicyAdapter:
 	__LOOPBACK_HOSTS = frozenset({'127.0.0.1', '::1', 'localhost'})
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__resolve_oc_extractor()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__resolve_extractor()`
-	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_04_live_loopback_http_opencode_daemon_compiles_policy_into_markdown_slop_gate()`
-	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_04_opencode_adapter_uses_loopback_basic_auth_and_rejects_non_loopback()`
 	def __init__(self, *, service: Mapping[str, Any] | None=None, backend: Any=None, instance: Any=None, paths: Mapping[str, Any] | None=None, model: Mapping[str, str] | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__service = service
 		self.__backend = backend
@@ -42,7 +40,6 @@ class DaemonPolicyAdapter:
 		reason = getattr(exc, 'reason', None)
 		return isinstance(exc, TimeoutError) or isinstance(reason, TimeoutError) or 'timed out' in str(exc).lower()
 	# @used-by :meth:`DaemonPolicyAdapter.__post_generate()`
-	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_06_r1_failover_strict_types_and_malformed_json_error()`
 	@staticmethod
 	def __parse_text_payload(raw: str, status: int) -> str:
 		parsed: Any = None
@@ -107,7 +104,6 @@ class DaemonPolicyAdapter:
 		return (base_url, str(svc.get('password') or ''), svc)
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__invoke_extractor()`
-	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_04_opencode_adapter_uses_loopback_basic_auth_and_rejects_non_loopback()`
 	def extract(self, prompt: str, *, timeout: float=12.0) -> dict[str, Any]:
 		t0 = time.monotonic()
 		deadline = t0 + min(max(0.01, float(timeout)), self.MAX_TIMEOUT_S)

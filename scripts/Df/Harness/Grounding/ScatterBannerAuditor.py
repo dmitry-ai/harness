@@ -26,12 +26,6 @@ class ScatterBannerAuditor:
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scatter_banner_messages()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_scatter_banner()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
-	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_07_excluded_options_ignored_by_parser_and_scatter_banner_and_telemetry()`
-	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_09_r2_track_isolation_empty_paradigm_and_non_temp_scale_leakage()`
-	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_12_r3_bold_inline_aux_dominant_ask_opts_proposal_slice_and_h4_invariants()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
-	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	def __init__(self, body: str, *, sections: dict[int, tuple[str, str]] | None=None, blocks: list[dict] | None=None, mode: str='auto', method_bodies: list[str] | None=None) -> None:
 		self.__body = body
 		self.__sections = sections
@@ -109,17 +103,10 @@ class ScatterBannerAuditor:
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scatter_banner_messages()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_scatter_banner()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
-	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_07_excluded_options_ignored_by_parser_and_scatter_banner_and_telemetry()`
-	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_09_r2_track_isolation_empty_paradigm_and_non_temp_scale_leakage()`
-	# @used-by :meth:`test_epistemic_admissibility.EpistemicAdmissibilityTests.test_12_r3_bold_inline_aux_dominant_ask_opts_proposal_slice_and_h4_invariants()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
-	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_10_handoff_pretool_nw_builtin_on_disk_scatter_and_check_answer_e2e()`
 	def audit(self) -> list[str]:
 		return [f'FILE-6 / DOC-3: Recommendation "{lbl}" proposes creating, moving, or storing project or tool files outside the project root without starting immediately with the mandatory uppercase FILE-6 warning banner.' for lbl, item in self.__collect_candidates(self.__resolve_method_bodies()) if self.proposes_external_scattering(item) and (not self.has_leading_banner(item))]
 	# @used-by :func:`agent_tools.scatter_banner.has_leading_scatter_banner()`
 	# @used-by :meth:`ScatterBannerAuditor.audit()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 	@classmethod
 	def has_leading_banner(cls, body: str) -> bool:
 		tail = (body or '').splitlines()[1:]
@@ -128,7 +115,6 @@ class ScatterBannerAuditor:
 		return bool(rest) and (cls.__fenced_banner_at_start(rest) or cls.__bare_banner_at_start(rest))
 	# @used-by :func:`agent_tools.scatter_banner.proposes_external_scattering()`
 	# @used-by :meth:`ScatterBannerAuditor.audit()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 	@classmethod
 	def proposes_external_scattering(cls, body: str) -> bool:
 		prop = cls.__proposal_slice(body or '')

@@ -17,7 +17,7 @@ from .text_sections import ANCHOR_LINK, ARTICLE_NUMBER_KEY, AddressedSection, KE
 # @used-by unused
 def check_graph(lines, sections, findings):
 	GraphAuditor(lines, sections, findings).audit()
-# @used-by :meth:`test_source_admission.LinkPresentationTests.findings()`
+# @used-by unused
 def check_link_style(lines, findings, link_style):
 	LinkStyleAuditor(lines, findings, link_style).audit()
 # @used-by unused
@@ -26,19 +26,7 @@ def check_proposal(lines, findings):
 # @used-by unused
 def check_structure(lines, sections, findings):
 	StructureAuditor(lines, sections, findings).audit()
-# @used-by :meth:`test_df_article.LexiconAndProjectionTests.test_conditional_recommendation_must_branch_from_part_two_diagnostic_step()`
-# @used-by :meth:`test_df_article.LexiconAndProjectionTests.test_trailing_conditional_recommendation_is_flagged()`
-# @used-by :meth:`test_df_article.ReferenceArticleTests.test_keyed_view_round_trip_changes_only_normalizations()`
-# @used-by :meth:`test_df_article.ReferenceArticleTests.test_reference_article_has_no_errors_and_only_known_warnings()`
-# @used-by :meth:`test_df_article.ReferenceArticleTests.test_render_renumbers_references_and_reports_removed_sections()`
-# @used-by :meth:`test_df_article.SlopDetectionTests.assertFlags()`
-# @used-by :meth:`test_df_article.SlopDetectionTests.test_enumerating_title_case_heading()`
-# @used-by :meth:`test_df_article.SlopDetectionTests.test_orphan_analysis_paragraph_is_reported()`
-# @used-by :meth:`test_df_article.SlopDetectionTests.test_project_bans_are_discovered_from_the_project_root()`
-# @used-by :meth:`test_df_article.SlopDetectionTests.test_proposal_references_and_markdown_links()`
-# @used-by :meth:`test_df_article.SlopDetectionTests.test_structure_errors()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.lint()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_formatted_link_style_is_explicit_and_preserves_literals()`
+# @used-by unused
 def lint_text(text: str, *, kind: str | None=None, lang: str | None=None, path: Path | None=None, lexicon=None, bans=None, link_style=None) -> list[Finding]:
 	return Linter(text, kind=kind, lang=lang, path=path, lexicon=lexicon, bans=bans, link_style=link_style).lint()
 # @used-by :mod:`df_article`
@@ -52,36 +40,15 @@ def parse_keyed(lines: list[Line], findings: list[Finding]):
 def parse_sections(lines: list[Line], findings: list[Finding] | None=None):
 	return NumberedParser(lines, findings).parse()
 # @used-by :func:`render_map()`
-# @used-by :meth:`test_df_article.ReferenceArticleTests.test_deleted_premise_blocks_rendering_until_dependents_are_resolved()`
-# @used-by :meth:`test_df_article.ReferenceArticleTests.test_external_document_spacing_preserves_its_number_and_literal_examples()`
-# @used-by :meth:`test_df_article.ReferenceArticleTests.test_keyed_view_round_trip_changes_only_normalizations()`
-# @used-by :meth:`test_df_article.ReferenceArticleTests.test_new_keys_are_numbered_by_position()`
-# @used-by :meth:`test_df_article.ReferenceArticleTests.test_render_renumbers_references_and_reports_removed_sections()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_bare_article_reference_is_converted_or_diagnosed()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_literals_quotes_and_urls_are_not_rewritten()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_mixed_anchor_style_follows_keys_when_renumbering()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_reference_range_checks_both_ends_and_order()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_render_mapping_exposes_keys_and_spans_without_polluting_report()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_section_sign_anchors_survive_source_render_without_previous()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_valid_range_is_renumbered_and_generic_links_are_preserved()`
 def render(source: str, previous: str | None=None):
 	return Renderer(source, previous).render()
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_render_mapping_exposes_keys_and_spans_without_polluting_report()`
+# @used-by unused
 def render_map(source: str, markdown: str | None=None):
 	source_sections, _ = parse_keyed(scan(source), [])
 	if None is markdown:
 		markdown, _, _ = render(source)
 	rendered = parse_sections(scan(markdown))
 	return [{'key': original.name, 'number': current.key, 'part': current.part, 'anchor': current.anchor, 'source': original.span_dict(), 'rendered': current.span_dict()} for original, current in zip(source_sections, rendered)]
-# @used-by :meth:`test_df_article.ReferenceArticleTests.test_deleted_premise_blocks_rendering_until_dependents_are_resolved()`
-# @used-by :meth:`test_df_article.ReferenceArticleTests.test_external_document_spacing_preserves_its_number_and_literal_examples()`
-# @used-by :meth:`test_df_article.ReferenceArticleTests.test_keyed_view_round_trip_changes_only_normalizations()`
-# @used-by :meth:`test_df_article.ReferenceArticleTests.test_render_renumbers_references_and_reports_removed_sections()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_bare_article_reference_is_converted_or_diagnosed()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_literals_quotes_and_urls_are_not_rewritten()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_mixed_anchor_style_follows_keys_when_renumbering()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_reference_range_checks_both_ends_and_order()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_section_sign_anchors_survive_source_render_without_previous()`
-# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_valid_range_is_renumbered_and_generic_links_are_preserved()`
+# @used-by unused
 def to_source(text: str) -> str:
 	return SourceExporter(text).export()

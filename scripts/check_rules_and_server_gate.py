@@ -48,14 +48,8 @@ def __getattr__(name: str):
 	return getattr(importlib.import_module(target[0]), target[1])
 # @used-by :func:`git_fixture_cache._dispatch_hook()`
 # @used-by :func:`main()`
-# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_05_opencode_handoff_routing_and_pre_tool_use_no_typeerror()`
-# @used-by :meth:`test_service_finalization_exempt_and_sync_all_open.ServiceFinalizationAndSyncAllOpenTests.test_service_finalization_passes_under_blocked_tdd_and_shell_bypass_is_denied()`
-# @used-by :meth:`test_tdd_pre_tool_use_perf.TddPreToolUsePerfTests.test_code_and_test_writes_stay_o1_subprocesses_across_25_committed_files()`
-# @used-by :meth:`test_tdd_pre_tool_use_perf.TddPreToolUsePerfTests.test_non_code_write_and_non_writing_command_spawn_zero_subprocesses()`
 def _evaluate_payload(payload: dict) -> dict:
 	return RulesServerGate(payload).run()
-# @used-by :func:`test_issue_first_pre_tool_use._run_hook()`
-# @used-by :func:`test_tdd_pre_tool_use._run_hook()`
 # @used-by :mod:`check_rules_and_server_gate`
 def main():
 	JsonRunner(_evaluate_payload).run()

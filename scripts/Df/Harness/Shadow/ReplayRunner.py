@@ -14,8 +14,6 @@ import uuid
 NOT_RUN_STAGES = ('live_llm_generation', 'live_upwork_browser_capture', 'live_antigravity_rpc_title_sync')
 class ReplayRunner:
 	# @used-by :func:`agent_tools.shadow_replay.run_shadow_replay()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_shadow_pipeline_and_runner()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_shadow_tail()`
 	def __init__(self, project: str | Path, conversation_id: str | None=None, *, launcher: str | Path | None=None, workspace: str | Path | None=None, platform: str='antigravity', backend: str | Path | None=None, response_file: str | Path | None=None, keep: bool=False, exec_rename_domain: str | None=None, command: str | None=None, legacy_ctx: Any=None) -> None:
 		self.__src_project = Path(project).resolve()
 		self.__cid = str(conversation_id or '').strip().lower()
@@ -65,7 +63,6 @@ class ReplayRunner:
 		full_t, comp_t = (logs_dir / 'transcript_full.jsonl', logs_dir / 'transcript.jsonl')
 		return (backend_dir, full_t if full_t.is_file() else (comp_t if comp_t.is_file() else None))
 	# @used-by :meth:`ReplayRunner.run()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_shadow_tail()`
 	def __run_shadow_mode(self, shadow_project: Path, shadow_launcher: Path | None, shadow_daily: Path | None, shadow_root: Path, checks: dict, verified: list[str], errors: list[str]) -> None:
 		if self.__exec_rename_domain or self.__command:
 			CommandExecutor(self.__src_project, shadow_project, shadow_launcher, shadow_daily, shadow_root, exec_rename_domain=self.__exec_rename_domain, command=self.__command, checks=checks, verified=verified, errors=errors).run()
@@ -76,7 +73,6 @@ class ReplayRunner:
 			resp_p = Path(self.__response_file).resolve() if None is not self.__response_file else None
 			ReplayPipeline(shadow_project, shadow_launcher, shadow_root, self.__cid, self.__platform, backend_dir, native_tx, resp_p, checks, verified, errors).run()
 	# @used-by :func:`agent_tools.shadow_replay.run_shadow_replay()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_shadow_pipeline_and_runner()`
 	def run(self) -> dict:
 		command_mode = bool(self.__exec_rename_domain or self.__command)
 		src_launcher = dfh_resolve_shadow_launcher(self.__src_project, self.__launcher) if command_mode else (Path(self.__launcher).resolve() if None is not self.__launcher else None)

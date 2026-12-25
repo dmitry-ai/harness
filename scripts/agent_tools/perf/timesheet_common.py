@@ -33,7 +33,7 @@ def resolve_journal_step_meta(project_root: Path, step_num: int) -> dict[str, An
 # 2026-11-24
 # "Add harness perf-timesheet CLI for deterministic turn chronometry":
 # https://github.com/dmitry-ai/harness/issues/191
-# @used-by :meth:`test_observability_diagnostics.ObservabilityDiagnosticsTests.test_resolve_trace_source_populates_summary_db_from_journal_step()`
+# @used-by unused
 def resolve_trace_source(*, trace: Path | None=None, conversation: str | None=None, project: Path | None=None, journal_step: int | None=None, instance: str | None=None, platform: str | None=None, summary_db: Path | None=None, turn_start_step: int | None=None) -> dict[str, Any]:
 	return TimesheetCommon.resolve_trace_source(trace=trace, conversation=conversation, project=project, journal_step=journal_step, instance=instance, platform=platform, summary_db=summary_db, turn_start_step=turn_start_step)
 # @used-by unused

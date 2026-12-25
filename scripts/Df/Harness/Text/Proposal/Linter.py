@@ -15,7 +15,6 @@ from Df.Harness.lib.text_sections import KEYED_REF, PROPOSAL_MARKDOWN_LINK, PROP
 class Linter:
 	# @used-by :func:`Df.Harness.lib.text_sections.dfh_lint_document()`
 	# @used-by :func:`agent_tools.proposal.lint_text()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_proposal_subsystem_roundtrip_and_fields()`
 	def __init__(self, text: str, *, kind: str | None=None, lang: str | None=None, path: Path | None=None, lexicon=None, bans=None, profile: Mapping | None=None) -> None:
 		self.__text = text
 		self.__kind = kind
@@ -94,7 +93,6 @@ class Linter:
 				findings.append(Finding('error', 'KEY-UNRENDERED', line.no, 'render keyed references before using the proposal', line.raw))
 	# @used-by :func:`Df.Harness.lib.text_sections.dfh_lint_document()`
 	# @used-by :func:`agent_tools.proposal.lint_text()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_proposal_subsystem_roundtrip_and_fields()`
 	def lint(self) -> list[Finding]:
 		if self.__kind not in (None, 'proposal'):
 			raise ValueError('proposal.lint_text accepts only kind=proposal')

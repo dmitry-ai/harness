@@ -47,7 +47,6 @@ class TypeLattice:
 	# @used-by :meth:`Df.Harness.Xref.Python.TypeResolver.TypeResolver.resolve_with_as()`
 	# @used-by :meth:`TypeLattice.join_all()`
 	# @used-by :meth:`TypeLattice.join_envs()`
-	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_05_f18_f19_f20_type_lattice_class_aliases_and_receiver_binding()`
 	def join(self, other: TypeLattice) -> TypeLattice:
 		if TypeLattice.UNKNOWN is self or self.is_empty():
 			r = other
@@ -127,7 +126,6 @@ class TypeLattice:
 	# @used-by :meth:`Df.Harness.Xref.Python.TypeResolver.TypeResolver.resolve_attr()`
 	# @used-by :meth:`Df.Harness.Xref.Python.TypeResolver.TypeResolver.resolve_free_name()`
 	# @used-by :meth:`Df.Harness.Xref.Python.TypeResolver.TypeResolver.seed_fn_env()`
-	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_05_f18_f19_f20_type_lattice_class_aliases_and_receiver_binding()`
 	@classmethod
 	def of_class(cls, ck: str) -> TypeLattice:
 		return cls(classes=frozenset((ck,))) if ck else cls.UNKNOWN
@@ -157,7 +155,6 @@ class TypeLattice:
 	# @used-by :meth:`Df.Harness.Xref.Python.TypeResolver.TypeResolver.__resolve_container_ann()`
 	# @used-by :meth:`Df.Harness.Xref.Python.TypeResolver.TypeResolver.resolve_annotation()`
 	# @used-by :meth:`Df.Harness.Xref.Python.TypeResolver.TypeResolver.seed_fn_env()`
-	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_05_f18_f19_f20_type_lattice_class_aliases_and_receiver_binding()`
 	@classmethod
 	def of_instance(cls, ck: str) -> TypeLattice:
 		return cls(instances=frozenset((ck,))) if ck else cls.UNKNOWN
@@ -188,13 +185,11 @@ class TypeLattice:
 		kf, vf = (frozenset((c for c in ks if c)), frozenset((c for c in vs if c)))
 		return cls(map_kv=(kf, vf)) if kf or vf else cls.UNKNOWN
 	# @used-by :meth:`Df.Harness.Xref.Python.TypeResolver.TypeResolver.__special_call_ret()`
-	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_05_f18_f19_f20_type_lattice_class_aliases_and_receiver_binding()`
 	@classmethod
 	def of_raises(cls, cks: Iterable[str]) -> TypeLattice:
 		return cls(raises_exc=fs) if (fs := frozenset((c for c in cks if c))) else cls.UNKNOWN
 	# @used-by :meth:`Df.Harness.Xref.Python.ScopeEnv.ScopeEnv.__walk_coll()`
 	# @used-by :meth:`Df.Harness.Xref.Python.TypeResolver.TypeResolver.__resolve_sub_ann()`
-	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_05_f18_f19_f20_type_lattice_class_aliases_and_receiver_binding()`
 	@classmethod
 	def of_tuple(cls, slots: Sequence[frozenset[str]]) -> TypeLattice:
 		t = tuple((frozenset((c for c in s if c)) for s in slots))

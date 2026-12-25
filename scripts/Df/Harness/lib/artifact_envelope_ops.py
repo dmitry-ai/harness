@@ -164,8 +164,6 @@ def dfh_extract_artifact_blocks(text: str) -> list[dict[str, Any]]:
 # @used-by :func:`dfh_comparable_journal_body()`
 # @used-by :func:`dfh_response_bodies_match()`
 # @used-by :meth:`Df.Harness.Artifact.DeliverableEnvelopeCodec.DeliverableEnvelopeCodec.extract_comparable_chat_body()`
-# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
-# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_05_fenced_markers_and_prose_marker_mentions_preserve_roundtrip()`
 def dfh_extract_comparable_chat_body(text: str, *, header_artifacts: Sequence[dict[str, Any]] | None=None) -> str:
 	raw = text or ''
 	blocks = _scan_envelope_blocks(raw)
@@ -197,8 +195,6 @@ def dfh_format_artifact_header_entry(item: dict[str, Any]) -> dict[str, Any]:
 # @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.assemble_for_turn()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__step_matches_all()`
-# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
-# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_05_fenced_markers_and_prose_marker_mentions_preserve_roundtrip()`
 def dfh_has_artifact_envelope(text: str) -> bool:
 	return bool(_scan_envelope_blocks(text))
 # 2026-12-20 "Wire composite deliverable envelope parity across delivery reconcilers": https://github.com/dmitry-ai/harness/issues/789
@@ -238,7 +234,7 @@ def dfh_split_inline_code(line: str) -> list[tuple[str, bool]]:
 	if last < n:
 		segs.append((line[last:], False))
 	return segs
-# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_05_fenced_markers_and_prose_marker_mentions_preserve_roundtrip()`
+# @used-by unused
 def dfh_strip_artifact_blocks(text: str) -> str:
 	raw = text or ''
 	blocks = _scan_envelope_blocks(raw)

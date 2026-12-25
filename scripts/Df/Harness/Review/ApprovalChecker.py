@@ -6,7 +6,6 @@ _REVIEW_SCHEMA = 2
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ApprovalChecker:
 	# @used-by :meth:`Df.Harness.Review.QuorumEvaluator.QuorumEvaluator.approval_current()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_quorum_and_authorizer_classes()`
 	def __init__(self, root, state: dict, evaluator, approval, *, package_reader=None, inside_fn=None) -> None:
 		self.__root = root
 		self.__state = state
@@ -29,7 +28,6 @@ class ApprovalChecker:
 				r = self.__evaluator.quorum_satisfied(package, latest, eligible)
 		return r
 	# @used-by :meth:`Df.Harness.Review.QuorumEvaluator.QuorumEvaluator.approval_current()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_quorum_and_authorizer_classes()`
 	def check(self) -> bool:
 		r = False
 		if isinstance(self.__approval, dict) and self.__approval.get('package') and self.__approval.get('review_ids'):

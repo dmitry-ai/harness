@@ -4,7 +4,7 @@ from pathlib import Path
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 from Df.Harness.Completion.TurnRouter import TurnRouter
 from Df.Harness.lib.turn_routing_ops import dfh_read_optional_transcript_rows as _read_optional_transcript_rows
-# @used-by :meth:`test_turn_routing_and_handoff_m6.TurnRoutingAndHandoffM6Tests.test_stop_gate_deterministic_priority_prevents_alphabetical_shadowing()`
+# @used-by unused
 def resolve_active_turn_state(t_dir: Path, session_id: str, last_user_step: int, *, rows: list[dict] | None=None, user_text: str | None=None) -> dict | None:
 	return TurnRouter(t_dir, session_id, last_user_step, rows=rows, user_text=user_text, mode='active').run()
 # @used-by unused

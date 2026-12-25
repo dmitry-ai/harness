@@ -11,14 +11,9 @@ class HeadingNumberingEvaluator:
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_heading_numbering()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 	# @used-by :meth:`HeadingNumberingEvaluator.check_runner()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_01_arabic_topology_shifts_headings_and_rewrites_root_and_sub_anchors()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_02_roman_part_and_zero_heading_topologies_preserve_numbering()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_07_multiline_yaml_frontmatter_and_commonmark_backtick_spans()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_06_evaluator_strips_metadata_and_persists_runner_check()`
 	def __init__(self, response: str | None) -> None:
 		self.__response = response or ''
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._run_runner_audits()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_06_evaluator_strips_metadata_and_persists_runner_check()`
 	@staticmethod
 	def check_runner(runner: Any) -> None:
 		chk = HeadingNumberingEvaluator(getattr(runner, 'response', '')).evaluate()
@@ -30,10 +25,6 @@ class HeadingNumberingEvaluator:
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_heading_numbering()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 	# @used-by :meth:`HeadingNumberingEvaluator.check_runner()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_01_arabic_topology_shifts_headings_and_rewrites_root_and_sub_anchors()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_02_roman_part_and_zero_heading_topologies_preserve_numbering()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_07_multiline_yaml_frontmatter_and_commonmark_backtick_spans()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_06_evaluator_strips_metadata_and_persists_runner_check()`
 	def evaluate(self) -> dict[str, Any]:
 		body = HeaderRenderer.strip_leading(self.__response)
 		roots = HeadingTreeParser(body).parse()

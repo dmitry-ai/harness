@@ -15,8 +15,6 @@ class CompetingTurnChecker:
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__candidate_turn_issues()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
-	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 	def __init__(self, root: Path, current_cid: str) -> None:
 		self.__root = Path(root).resolve()
 		self.__cur_low = str(current_cid or '').strip().lower()
@@ -39,8 +37,6 @@ class CompetingTurnChecker:
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__candidate_turn_issues()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
-	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 	def has_competing(self) -> bool:
 		open_cids: set[str] = set()
 		open_total = 0

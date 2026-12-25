@@ -18,8 +18,6 @@ class IntegrityVerifier:
 	# @used-by :func:`agent_tools.text_workflow.integrity_snapshot()`
 	# @used-by :func:`agent_tools.text_workflow.verify_integrity()`
 	# @used-by :meth:`Df.Harness.Text.Workspace.Workspace.gate()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_workspace_integrity_and_review_classes()`
-	# @used-by :meth:`test_text_workflow.TextTransactionTests.test_workspace_and_integrity_verifier_single_pass_invariants()`
 	def __init__(self, workspace: Workspace, *, index_state=None) -> None:
 		self.ws = workspace
 		self.index_state = index_state
@@ -163,12 +161,9 @@ class IntegrityVerifier:
 		return {'previous': saved['previous'], 'files': {reference: dfh_text_digest(raw), saved['baseline']['file']: dfh_text_digest(base), op_json_rel: dfh_text_digest((op_dir / 'operation.json').read_bytes())}}
 	# @used-by :func:`agent_tools.text_workflow.integrity_snapshot()`
 	# @used-by :meth:`Df.Harness.Text.Workspace.Workspace.gate()`
-	# @used-by :meth:`test_text_workflow.TextTransactionTests.test_workspace_and_integrity_verifier_single_pass_invariants()`
 	def snapshot(self, entries: dict) -> dict:
 		return {'schema_version': 1, 'root': str(self.ws.root), 'targets': [self.applied_integrity(name, entry) for name, entry in sorted(entries.items())]}
 	# @used-by :func:`agent_tools.text_workflow.verify_integrity()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_workspace_integrity_and_review_classes()`
-	# @used-by :meth:`test_text_workflow.TextTransactionTests.test_workspace_and_integrity_verifier_single_pass_invariants()`
 	def verify(self, graph: dict) -> dict:
 		with locked(self.ws.folder / 'writer.lock'):
 			self.index_state = self.ws.index()

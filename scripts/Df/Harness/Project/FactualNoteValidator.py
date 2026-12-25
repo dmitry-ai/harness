@@ -5,7 +5,6 @@ import re
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class FactualNoteValidator:
 	# @used-by :func:`agent_tools.knowledge.validate_kb_factual_note()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_knowledge_classes()`
 	def __init__(self, path: Path | str, text: str) -> None:
 		self.__name = Path(path).name
 		self.__text = text
@@ -19,7 +18,6 @@ class FactualNoteValidator:
 			if m_cause:
 				out.append(f"{self.__name}:{lineno}: Causal assertion '{m_cause.group(0)}' requires H-* hypothesis in Analysis.json per DOC-2")
 	# @used-by :func:`agent_tools.knowledge.validate_kb_factual_note()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_knowledge_classes()`
 	def issues(self) -> list[str]:
 		from agent_tools.causal_checks import unsupported_probability_claims
 		r: list[str] = []

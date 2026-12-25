@@ -112,10 +112,6 @@ class SubprocessHygienePreToolGate:
 		return r
 	# @used-by :func:`agent_tools.gates.subprocess_hygiene.check()`
 	# @used-by :func:`agent_tools.subprocess_hygiene_gate.evaluate_pre_tool_use_subprocess_hygiene()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_thin_pretool_shims_and_checkers()`
-	# @used-by :meth:`test_subprocess_hygiene_run_command_nul.SubprocessHygieneRunCommandNulTests.test_01_denies_reserved_device_name_redirects_on_run_command()`
-	# @used-by :meth:`test_subprocess_hygiene_run_command_nul.SubprocessHygieneRunCommandNulTests.test_02_allows_safe_null_sinks_and_non_redirect_mentions()`
-	# @used-by :meth:`test_subprocess_hygiene_run_command_nul.SubprocessHygieneRunCommandNulTests.test_05_r1_audit_vectors_fd_dups_quoted_pwsh_and_python_subprocess()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		if 'run_command' == name:
 			cmd = str((args or {}).get('CommandLine') or '')

@@ -165,7 +165,6 @@ def _unique_fn_map(pairs: list[tuple[str, ast.AST]], effective_lines: set[int]) 
 # @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.__verify_sloc()`
 # @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.__is_thin_reexport()`
 # @used-by :meth:`Df.Harness.Gate.CodeSizeAnalyzer.CodeSizeAnalyzer.analyze()`
-# @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_01_stdlib_layers_code_size_ops_and_hook_budget_ops_parity()`
 def dfh_analyze_python_source(source: str) -> dict[str, Any]:
 	src = source or ''
 	try:
@@ -193,7 +192,6 @@ def dfh_build_ast_module_manifest(repo: Path | None, targets: Sequence[str]) -> 
 # @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.__verify_sloc()`
 # @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
 # @used-by :meth:`Df.Harness.Gate.CodeSizeChecker.CodeSizeChecker.check()`
-# @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_01_stdlib_layers_code_size_ops_and_hook_budget_ops_parity()`
 def dfh_check_python_budget(path: str | Path, source: str, *, baseline_source: str | None=None, is_test: bool=False) -> list[str]:
 	cur = dfh_analyze_python_source(source)
 	rel_label = Path(path).as_posix()

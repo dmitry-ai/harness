@@ -28,23 +28,23 @@ _WARM_MODULES = (_WarmCliRunner, _warm_cli_common, _warm_cli_reg, _warm_comp_def
 _WORK_CONFIG = '[core]\n\trepositoryformatversion = 0\n\tfilemode = false\n\tbare = false\n\tlogallrefupdates = true\n\tsymlinks = false\n\tignorecase = true\n\tautocrlf = false\n\ttrustctime = false\n[user]\n\temail = test@example.com\n\tname = Test User\n'
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
 class FakeClock:
-	# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_fake_clock_and_run_hook_inprocess_isolate_state()`
+	# @used-by :meth:`1–20.1.T1.test_t1()`
 	def __init__(self, start: float=1_700_000_000.0) -> None:
 		self.__now = float(start)
 		self.sleeps: list[float] = []
-	# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_fake_clock_and_run_hook_inprocess_isolate_state()`
+	# @used-by :meth:`1–20.1.T1.test_t1()`
 	def advance(self, seconds: float) -> float:
 		self.__now += float(seconds)
 		return self.__now
-	# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_fake_clock_and_run_hook_inprocess_isolate_state()`
+	# @used-by :meth:`1–20.1.T1.test_t1()`
 	def monotonic(self) -> float:
 		return self.__now
-	# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_fake_clock_and_run_hook_inprocess_isolate_state()`
+	# @used-by :meth:`1–20.1.T1.test_t1()`
 	def sleep(self, seconds: float) -> None:
 		val = max(0.0, float(seconds))
 		self.sleeps.append(val)
 		self.__now += val
-	# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_fake_clock_and_run_hook_inprocess_isolate_state()`
+	# @used-by :meth:`1–20.1.T1.test_t1()`
 	def time(self) -> float:
 		return self.__now
 # @used-by :func:`clone_template_committed_pair()`
@@ -272,12 +272,7 @@ def _write_ref(base_dir: Path, ref_rel: str, oid: str) -> None:
 	fp.parent.mkdir(parents=True, exist_ok=True)
 	fp.write_bytes(f'{oid}\n'.encode('ascii'))
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_clone_template_bare_repo_caches_init_and_supports_push()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_code_and_issue_lifecycle_gate_blocks_uncommitted_unpushed_and_open_issue_in_prepare()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_git_blob_size_gates_cygwin_paths_and_stale_credential_locks()`
-# @used-by :meth:`test_turn_completion.IssueLifecycleTests.test_mixed_multi_commit_closed_issues_and_open_backlog_issue()`
-# @used-by :meth:`test_turn_completion.IssueLifecycleTests.test_multi_subtask_parent_and_child_commits_enforced_in_lifecycle()`
-# @used-by :meth:`test_turn_completion.IssueLifecycleTests.test_post_audit_turn_isolation_diagnostic_parent_and_unclosed_parent_checks()`
+# @used-by unused
 def clone_template_bare_repo(dest: Path, *, initial_branch: str='main') -> Path:
 	target = Path(dest)
 	_init_git_layout(target, initial_branch, _BARE_CONFIG, is_bare=True)
@@ -285,16 +280,7 @@ def clone_template_bare_repo(dest: Path, *, initial_branch: str='main') -> Path:
 	return target
 # 2026-12-21 "Extend git_fixture_cache and migrate WT-5.1 slow test fixtures": https://github.com/dmitry-ai/harness/issues/804
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
-# @used-by :func:`test_batch_worktree_lander._init_batch_repo()`
-# @used-by :func:`test_canary_structural_budget._seed_canary_repo()`
-# @used-by :func:`test_issue_first_completion._init_github_project()`
-# @used-by :func:`test_mixed_commit_audit._init_bulk_repo()`
-# @used-by :func:`test_runtime_snapshot._seed_harness_git_repo()`
-# @used-by :func:`test_snapshot_latency_and_delegation_policy._seed_canary_repo()`
-# @used-by :func:`test_tdd_completion._build_template_project()`
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_clone_template_committed_pair_caches_commit_and_push_and_isolates()`
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_fast_git_commit_and_worktree_build_valid_objects_and_index()`
-# @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_similar_projects_parity_gate_stop_hook_pre_invocation_and_exemption()`
+# @used-by unused
 def clone_template_committed_pair(work_dest: Path, bare_dest: Path, *, key: str, files: Mapping[str, str | bytes], commit_message: str='init', initial_branch: str='main', remote_url: str | None=None, use_instead_of: bool=False) -> tuple[Path, Path]:
 	cached = _PAIR_TEMPLATES.get((key, initial_branch)) or _build_committed_pair_template(key, files, commit_message, initial_branch)
 	work_bytes, obj_store, blob_oids, commit_oid = cached
@@ -317,26 +303,7 @@ def clone_template_committed_pair(work_dest: Path, bare_dest: Path, *, key: str,
 	_append_origin_remote(work_t / '.git/config', bare_pos if None is remote_url else remote_url, None if None is remote_url else bare_pos, instead_of=remote_url if use_instead_of and None is not remote_url else None)
 	return (work_t, bare_t)
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
-# @used-by :func:`test_commit_message_policy_spec._init_repo()`
-# @used-by :func:`test_tdd_git_gate._init_repo()`
-# @used-by :func:`test_wt1_2_runner_priority_and_preflight_cov._seed_multi_test_repo()`
-# @used-by :meth:`problem_report_fixtures.ProblemReportFixtureBuilder.__seed_git_repo()`
-# @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_issue_tracked_code_repo_requires_github_issue_url_in_code_and_commit_message()`
-# @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_read_git_and_git_shim_and_unflagged_detector()`
-# @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_shell_audit_inspector_and_single_pass_repo_gate_commit()`
-# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_05_bucket_root_collapse_guard_unittest_fallback_and_unquoted_git_paths()`
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_clone_template_bare_repo_caches_init_and_supports_push()`
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_clone_template_git_repo_caches_init_and_isolates_clones()`
-# @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_answer_check_detects_link5_doc4_verify1_and_exec5_without_disk_side_effects()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_code_and_issue_lifecycle_gate_blocks_uncommitted_unpushed_and_open_issue_in_prepare()`
-# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_git_blob_size_gates_cygwin_paths_and_stale_credential_locks()`
-# @used-by :meth:`test_turn_completion.IssueLifecycleTests.test_mixed_multi_commit_closed_issues_and_open_backlog_issue()`
-# @used-by :meth:`test_turn_completion.IssueLifecycleTests.test_multi_subtask_parent_and_child_commits_enforced_in_lifecycle()`
-# @used-by :meth:`test_turn_completion.IssueLifecycleTests.test_post_audit_turn_isolation_diagnostic_parent_and_unclosed_parent_checks()`
-# @used-by :meth:`test_worktree_flow.WorktreeFlowTests._init_repo()`
-# @used-by :meth:`test_worktree_flow.WorktreeFlowTests.test_isolated_temp_project_ignores_unrelated_host_worktree_cwd()`
-# @used-by :meth:`test_worktree_flow.WorktreeFlowTests.test_resolve_code_scope_keeps_active_worktree_for_new_files_and_falls_back_after_cleanup()`
-# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_04_batch_worktree_lander_preserves_main_head_on_canary_failure()`
+# @used-by unused
 def clone_template_git_repo(dest: Path, *, initial_branch: str='main', remote_url: str | None=None, push_url: str | None=None, instead_of: str | None=None) -> Path:
 	target = Path(dest)
 	_init_git_layout(target / '.git', initial_branch, _WORK_CONFIG, is_bare=False)
@@ -345,11 +312,7 @@ def clone_template_git_repo(dest: Path, *, initial_branch: str='main', remote_ur
 		_append_origin_remote(target / '.git/config', remote_url, push_url, instead_of=instead_of)
 	return target
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
-# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_05_bucket_root_collapse_guard_unittest_fallback_and_unquoted_git_paths()`
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_clone_template_bare_repo_caches_init_and_supports_push()`
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_clone_template_committed_pair_caches_commit_and_push_and_isolates()`
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_clone_template_git_repo_caches_init_and_isolates_clones()`
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_fast_git_commit_and_worktree_build_valid_objects_and_index()`
+# @used-by unused
 def fast_git_commit(repo: Path, files: Mapping[str, str | bytes | None], *, message: str='commit', branch: str | None=None, timestamp: int=1_700_000_000, push_bare: Path | None=None) -> str:
 	work_dir, obj_store = (Path(repo), {})
 	git_dir, common_dir = _resolve_git_dirs(work_dir)
@@ -367,7 +330,7 @@ def fast_git_commit(repo: Path, files: Mapping[str, str | bytes | None], *, mess
 		_write_ref(common_dir, f'refs/remotes/origin/{branch_name}', commit_oid)
 	return commit_oid
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_fast_git_commit_and_worktree_build_valid_objects_and_index()`
+# @used-by unused
 def fast_git_worktree(main_repo: Path, wt_dest: Path, *, branch: str, name: str | None=None) -> Path:
 	src_repo, target, obj_store = (Path(main_repo), Path(wt_dest), {})
 	_, common_dir = _resolve_git_dirs(src_repo)
@@ -387,19 +350,7 @@ def fast_git_worktree(main_repo: Path, wt_dest: Path, *, branch: str, name: str 
 	_write_git_index(admin_dir / 'index', rows)
 	assert dot_git_fp.is_file(), f'Worktree .git pointer missing in {target}'
 	return target
-# @used-by :func:`test_finalized_project_contract._run_harness()`
-# @used-by :func:`test_project_rename._run_harness()`
-# @used-by :func:`test_upwork_init_e2e._run_cli()`
-# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_04_problem_metadata_cli_conversation_flag_and_launcher_title_filter()`
-# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_run_harness_inprocess_executes_cli_isolates_env_cwd_and_clears_caches()`
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_run_harness_inprocess_restores_env_and_cwd_on_system_exit_and_exception()`
-# @used-by :meth:`test_issue_first_completion.IssueFirstTurnCompletionAndGitTests.test_cli_issue_first_check_read_only_and_legacy_delivered_immutability()`
-# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_standalone_four_track_accepts_nested_and_rejects_flat_h1_and_allows_user_requested_open_issue()`
-# @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.test_cli_ratchet_ok_and_tdd_check_commands()`
-# @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_answer_check_detects_link5_doc4_verify1_and_exec5_without_disk_side_effects()`
-# @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_antigravity_journal_conversation_auto_titling_and_comma_append()`
-# @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_pre_invocation_hook_idempotent_turn_begin_child_skip_terminate_and_dry_run()`
+# @used-by unused
 def run_harness_inprocess(args: list[str] | tuple[str, ...], *, cwd: Path | None=None, env: dict[str, str] | None=None) -> CompletedProcess:
 	arg_list, out_buf, err_buf, rc = ([str(a) for a in args], io.StringIO(), io.StringIO(), 0)
 	with _isolated_runtime(cwd, env), redirect_stdout(out_buf), redirect_stderr(err_buf):
@@ -410,7 +361,7 @@ def run_harness_inprocess(args: list[str] | tuple[str, ...], *, cwd: Path | None
 			rc = _exit_code_from_system_exit(exc, err_buf)
 	return CompletedProcess(['harness.py', *arg_list], rc, out_buf.getvalue(), err_buf.getvalue())
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_fake_clock_and_run_hook_inprocess_isolate_state()`
+# @used-by unused
 def run_hook_inprocess(hook_name: str, payload: Mapping[str, object], *, backend_override: Path | None=None, cwd: Path | None=None, env: Mapping[str, str] | None=None) -> dict:
 	with _isolated_runtime(cwd, env):
 		r = _dispatch_hook(hook_name, dict(payload), backend_override)

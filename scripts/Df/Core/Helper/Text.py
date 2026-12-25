@@ -15,7 +15,6 @@ class Text:
 	# @used-by :func:`Df.Core.lib.text.quote.df_quote_double()`
 	# @used-by :func:`Df.Core.lib.text.quote.df_quote_russian()`
 	# @used-by :func:`Df.Core.lib.text.quote.df_quote_single()`
-	# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part1()`
 	def quote(self, s: str | list[str] | dict[str, str], t: str=QUOTE__RUSSIAN) -> str | list[str] | dict[str, str]:
 		eff = Text.QUOTE__DOUBLE if '"' == t else (Text.QUOTE__SINGLE if "'" == t else t)
 		quotes = dfa(Text.__QUOTES, eff)
@@ -32,7 +31,6 @@ class Text:
 		return r
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Helper/Text.php#L48-L49
 	# @used-by :func:`Df.Core.lib.text.main.df_t()`
-	# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part1()`
 	@staticmethod
 	def s() -> Text:
 		if None is Text.__s:

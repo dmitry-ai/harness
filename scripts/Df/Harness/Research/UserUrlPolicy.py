@@ -55,14 +55,12 @@ class UserUrlPolicy:
 	# @used-by :meth:`UserUrlPolicy.check_urls()`
 	# @used-by :meth:`UserUrlPolicy.collect_client_site_hosts()`
 	# @used-by :meth:`UserUrlPolicy.format_card_url()`
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_policy_helpers_classification_and_immutability()`
 	@staticmethod
 	def apex_host(url_or_host: str) -> str:
 		raw = (url_or_host or '').strip()
 		host = (urlsplit(raw).hostname or '').lower() if '://' in raw else raw.lower().split('/', 1)[0].split(':', 1)[0]
 		return host[4:] if host.startswith('www.') and '.' in host[4:] else host
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck.Link5NonWwwPolicyCheck.evaluate()`
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_policy_helpers_classification_and_immutability()`
 	def check_urls(self, urls: Iterable[str]) -> list[str]:
 		errors: list[str] = []
 		for url in dict.fromkeys(urls or ()):
@@ -80,7 +78,6 @@ class UserUrlPolicy:
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_observation_bundle()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__record_apex_status()`
 	# @used-by :meth:`UserUrlPolicy.from_evidence_dir()`
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_policy_helpers_classification_and_immutability()`
 	@staticmethod
 	def classify_observation(data: dict) -> tuple[str | None, str | None]:
 		req_url = data.get('url') if isinstance(data, dict) else None
@@ -94,7 +91,7 @@ class UserUrlPolicy:
 			elif host and UserUrlPolicy.__is_root_path(parsed.path, parsed.query) and (bool(err) or (isinstance(status, int) and 400 <= status)):
 				r = ('failed', host)
 		return r
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_policy_helpers_classification_and_immutability()`
+	# @used-by unused
 	@property
 	def client_site_hosts(self) -> frozenset[str]:
 		return self.__client_site_hosts
@@ -115,12 +112,10 @@ class UserUrlPolicy:
 		return frozenset(hosts)
 	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.__collect_selected()`
 	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.sync_initial()`
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_policy_helpers_classification_and_immutability()`
 	@property
 	def failed_apex_hosts(self) -> frozenset[str]:
 		return self.__failed_apex_hosts
 	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.__format_url()`
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_policy_helpers_classification_and_immutability()`
 	@staticmethod
 	def format_card_url(url: str, *, failed_apex_hosts: frozenset[str]=frozenset()) -> str:
 		text = (url or '').strip()
@@ -132,7 +127,6 @@ class UserUrlPolicy:
 		return text
 	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.__collect_selected()`
 	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.sync_initial()`
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_policy_helpers_classification_and_immutability()`
 	@classmethod
 	def from_evidence_dir(cls, evidence_dir: Path, *, client_site_hosts: Iterable[str]=()) -> UserUrlPolicy:
 		working: set[str] = set()
@@ -156,7 +150,6 @@ class UserUrlPolicy:
 	# @used-by :meth:`UserUrlPolicy.format_card_url()`
 	# @used-by :meth:`UserUrlPolicy.non_www_alias()`
 	# @used-by :meth:`UserUrlPolicy.strip_www()`
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_policy_helpers_classification_and_immutability()`
 	@staticmethod
 	def is_www_host(url: str) -> bool:
 		raw = (url or '').strip()
@@ -189,11 +182,10 @@ class UserUrlPolicy:
 	# @used-by :meth:`UserUrlPolicy.check_urls()`
 	# @used-by :meth:`UserUrlPolicy.format_card_url()`
 	# @used-by :meth:`UserUrlPolicy.non_www_alias()`
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_policy_helpers_classification_and_immutability()`
 	@staticmethod
 	def strip_www(url: str) -> str:
 		return UserUrlPolicy.__slice_www_prefix(url) if UserUrlPolicy.is_www_host(url) else url
-	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_policy_helpers_classification_and_immutability()`
+	# @used-by unused
 	@property
 	def working_apex_hosts(self) -> frozenset[str]:
 		return self.__working_apex_hosts

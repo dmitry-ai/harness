@@ -15,8 +15,6 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 class RetroTagger:
 	# @used-by :func:`agent_tools.repo_tags.plan_retro_tags()`
 	# @used-by :func:`agent_tools.repo_tags.retro_tag_repo()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
 	def __init__(self, repo: Path | str, *, apply: bool=False, push: bool=False, include_task_groups: bool=False, extra_commits: list[str] | tuple[str, ...]=(), remote: str='origin') -> None:
 		self.__repo = Path(repo).resolve()
 		self.__apply = apply
@@ -105,8 +103,6 @@ class RetroTagger:
 		return proc.stdout.decode('utf-8', errors='replace').strip()
 	# @used-by :func:`agent_tools.repo_tags.plan_retro_tags()`
 	# @used-by :func:`agent_tools.repo_tags.retro_tag_repo()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
 	def run(self) -> dict:
 		plan = self.__plan()
 		created = 0

@@ -10,8 +10,6 @@ import time
 # 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 class PytestReceiptPlugin:
 	# @used-by :func:`conftest.pytest_configure()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_pytest_receipt_plugin_emits_receipt_and_suppresses_in_test_items()`
-	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_01_narrow_pytest_flag_specification_and_command_inspector_reject_filters_and_subdirs()`
 	def __init__(self, *, target_path: Path | str | None=None, turns_dir: Path | str | None=None, conversation_id: str | None=None) -> None:
 		self.__target_path = Path(target_path).resolve() if None is not target_path else Path.cwd().resolve()
 		self.__turns_dir = Path(turns_dir).resolve() if None is not turns_dir else None
@@ -39,7 +37,6 @@ class PytestReceiptPlugin:
 		raw_file = str(nodeid or '').split('::', 1)[0].strip()
 		if raw_file and raw_file not in self.__targets:
 			self.__targets.append(raw_file)
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_pytest_receipt_plugin_emits_receipt_and_suppresses_in_test_items()`
 	# @used-by pytest
 	def pytest_runtest_logreport(self, report: Any) -> None:
 		when = getattr(report, 'when', '')
@@ -57,7 +54,6 @@ class PytestReceiptPlugin:
 				self.__failed += 1
 			else:
 				self.__skipped += 1
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_pytest_receipt_plugin_emits_receipt_and_suppresses_in_test_items()`
 	# @used-by pytest
 	def pytest_runtest_setup(self, item: Any) -> None:
 		self.__had_suppress = 'HARNESS_RECEIPT_SUPPRESS' in os.environ
@@ -65,7 +61,6 @@ class PytestReceiptPlugin:
 		os.environ['HARNESS_RECEIPT_SUPPRESS'] = '1'
 		self.__item_ctx = ExecutionReceiptRepository.suppress_context()
 		self.__item_ctx.__enter__()
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_pytest_receipt_plugin_emits_receipt_and_suppresses_in_test_items()`
 	# @used-by pytest
 	def pytest_runtest_teardown(self, item: Any, nextitem: Any) -> None:
 		if None is not self.__item_ctx:
@@ -77,8 +72,6 @@ class PytestReceiptPlugin:
 			os.environ['HARNESS_RECEIPT_SUPPRESS'] = self.__prev_suppress
 		else:
 			os.environ.pop('HARNESS_RECEIPT_SUPPRESS', None)
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_pytest_receipt_plugin_emits_receipt_and_suppresses_in_test_items()`
-	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_01_narrow_pytest_flag_specification_and_command_inspector_reject_filters_and_subdirs()`
 	# @used-by pytest
 	def pytest_sessionfinish(self, session: Any, exitstatus: int) -> None:
 		cfg = getattr(session, 'config', None)

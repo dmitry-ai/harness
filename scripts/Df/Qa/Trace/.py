@@ -14,7 +14,6 @@ class Trace:
 	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Trace.php#L13-L39
 	# @used-by :func:`Df.Qa.lib.bt.log.df_bt_s()`
 	# @used-by :meth:`Df.Qa.Failure.Failure._postface()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_trace_and_failure()`
 	def __init__(self, ff: list[dict[str, Any]]) -> None:
 		from Df.Qa.Trace.Frame import Frame
 		# 2024-03-04 "Skip the leading `df_error()` from the logged backtraces": https://github.com/mage2pro/core/issues/355
@@ -28,12 +27,11 @@ class Trace:
 	# 2020-02-27
 	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Trace.php#L55
 	# @used-by :meth:`Formatter.Formatter.__format()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_trace_and_failure()`
 	def __iter__(self) -> Iterator[Any]:
 		return self.getIterator()
 	# 2020-02-27
 	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Trace.php#L47
-	# @used-by :meth:`test_df_qa.TestDfQa.test_trace_and_failure()`
+	# @used-by unused
 	def __len__(self) -> int:
 		return self.count()
 	# 2020-02-27

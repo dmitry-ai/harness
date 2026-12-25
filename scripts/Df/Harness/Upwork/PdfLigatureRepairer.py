@@ -35,7 +35,6 @@ class PdfLigatureRepairer:
 		return r
 	# @used-by :func:`agent_tools.upwork_data.discover_pdf_ligature_repairs()`
 	# @used-by :meth:`Df.Harness.Upwork.PdfExtractor.PdfExtractor.__init__()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_docx_pdf_xlsx_odt_and_loom_extractors()`
 	@classmethod
 	def discover_repairs(cls, pdf_bytes: bytes) -> dict[str, str]:
 		cid_to_uni, content_streams, unmapped = cls.parse_streams(pdf_bytes, text_ops_only=True)

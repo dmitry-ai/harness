@@ -203,7 +203,6 @@ def _verify_gate_entry(tests_dir: Path, gate: str, entry: dict[str, tuple[tuple[
 			errs.append(err)
 	return errs
 # @used-by :meth:`Df.Harness.Completion.EnvIsolationAuditor.EnvIsolationAuditor.run()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_env_isolation_auditor_and_recovery_ops()`
 def dfh_audit_metadata_test_env_isolation(tests_dir: Path) -> list[str]:
 	errs: list[str] = []
 	for path in sorted(Path(tests_dir).glob('test_*.py')):
@@ -218,7 +217,6 @@ def dfh_audit_metadata_test_env_isolation(tests_dir: Path) -> list[str]:
 						errs.extend(_audit_test_function(path.name, item, class_isolated=cls_iso))
 	return errs
 # @used-by :meth:`Df.Harness.Completion.EnvIsolationAuditor.EnvIsolationAuditor.run()`
-# @used-by :meth:`test_env_isolation_and_worktree_gate_contracts.EnvIsolationAndWorktreeGateContractsTests.test_harness_worktree_land_gates_pass_scaling_and_timeout_contract_and_negative_detection()`
 def dfh_audit_worktree_land_gate_contracts(scripts_dir: Path, tests_dir: Path, *, registry: dict[str, dict[str, tuple[tuple[str, str], ...]]] | None=None) -> list[str]:
 	reg = WORKTREE_LAND_GATE_CONTRACTS if None is registry else registry
 	wf_path = Path(scripts_dir) / 'agent_tools/worktree_flow.py'
@@ -231,49 +229,11 @@ def dfh_audit_worktree_land_gate_contracts(scripts_dir: Path, tests_dir: Path, *
 			errs.extend(_verify_gate_entry(Path(tests_dir), gate, reg[gate]))
 	return errs
 # @used-by :func:`dfh_isolated_subprocess_env()`
-# @used-by :func:`test_finalized_project_contract._iso_env()`
-# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.setUp()`
-# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.setUp()`
-# @used-by :meth:`test_canary_structural_budget_live.CanaryStructuralBudgetLiveTests.setUp()`
-# @used-by :meth:`test_canary_structural_budget_regressions.CanaryStructuralBudgetRegressionsTests.setUp()`
-# @used-by :meth:`test_cleanup.CleanupReportTests.test_cli_logs_actual_stdin_answer_from_either_platform_without_running_cleanup()`
-# @used-by :meth:`test_cleanup.CleanupReportTests.test_empty_answer_or_naive_timestamp_does_not_create_a_log()`
-# @used-by :meth:`test_cleanup.CleanupReportTests.test_exact_answer_and_filename_use_the_same_istanbul_time_across_utc_midnight()`
-# @used-by :meth:`test_cleanup.CleanupReportTests.test_repeated_and_concurrent_answers_never_overwrite_logs_in_the_same_minute()`
-# @used-by :meth:`test_cleanup.CleanupTests.setUp()`
-# @used-by :meth:`test_cleanup_audit.CleanupAuditTests.test_cleanup_report_isolates_conflicting_host_a0_and_codex_env()`
-# @used-by :meth:`test_cleanup_audit.CleanupAuditTests.test_cleanup_report_writes_metadata_header_links_manifest_and_consumes_scratch_file()`
-# @used-by :meth:`test_cleanup_integration.CleanupIntegrationTests.test_apply_and_cleanup_report_manifest_and_metadata_roundtrip()`
-# @used-by :meth:`test_env_isolation_and_worktree_gate_contracts.EnvIsolationAndWorktreeGateContractsTests.test_harness_metadata_tests_pass_host_env_isolation_contract_and_negative_detection()`
-# @used-by :meth:`test_finalized_project_contract.FinalizedProjectContractTests.setUp()`
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_create_and_consume_input_with_readback_verification()`
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_create_prepends_tab_indented_json_metadata_header_and_supports_opt_out()`
-# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_01_cli_and_service_support_edit_labels()`
-# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_03_edit_labels_readback_mismatch_fails()`
-# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_04_handles_string_label_entries_on_readback()`
-# @used-by :meth:`test_issue_first_completion.IssueFirstTurnCompletionAndGitTests.setUp()`
-# @used-by :meth:`test_issue_first_completion.IssueFirstTurnCompletionAndGitTests.test_cli_issue_first_check_read_only_and_legacy_delivered_immutability()`
-# @used-by :meth:`test_mixed_commit_audit.MixedCommitAuditTests.setUp()`
-# @used-by :meth:`test_runtime_snapshot.RuntimeSnapshotTests.setUp()`
-# @used-by :meth:`test_snapshot_latency_and_delegation_policy.SnapshotLatencyAndDelegationPolicyTests.setUp()`
-# @used-by :meth:`test_snapshot_latency_canary_live.SnapshotLatencyCanaryLiveTests.setUp()`
-# @used-by :meth:`test_snapshot_latency_canary_promotion.SnapshotLatencyCanaryPromotionTests.setUp()`
-# @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.setUp()`
-# @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.test_cli_ratchet_ok_and_tdd_check_commands()`
-# @used-by :meth:`turn_completion_bases.AntigravityCompletionBase.setUp()`
-# @used-by :meth:`turn_completion_bases.CompletionCaseBase.setUp()`
 def dfh_isolated_host_env(**overrides: str) -> dict[str, str]:
 	r = {k: '' for k in HOST_PROFILE_ENV_VARS}
 	r.update(overrides)
 	return r
-# @used-by :func:`test_hypothesis_coverage_and_multi_issue._run_analysis_cli()`
-# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_04_problem_metadata_cli_conversation_flag_and_launcher_title_filter()`
-# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_env_isolation_auditor_and_recovery_ops()`
-# @used-by :meth:`test_env_isolation_and_worktree_gate_contracts.EnvIsolationAndWorktreeGateContractsTests.test_harness_metadata_tests_pass_host_env_isolation_contract_and_negative_detection()`
-# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_04_repeatable_problem_metadata_cli_and_blocked_report_roundtrip()`
-# @used-by :meth:`test_problem_metadata.ProblemMetadataTests.test_build_problem_metadata_and_cli_reject_unverified_closed_child_and_foreign_issues()`
-# @used-by :meth:`test_problem_metadata.ProblemMetadataTests.test_cli_problem_metadata_outputs_json_and_markdown_and_enforces_issue_key()`
+# @used-by unused
 def dfh_isolated_subprocess_env(base: dict[str, str] | None=None, **overrides: str) -> dict[str, str]:
 	r = dict(os.environ if None is base else base)
 	r.update(dfh_isolated_host_env(**overrides))

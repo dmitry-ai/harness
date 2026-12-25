@@ -5,7 +5,6 @@ from pathlib import Path
 from Df.Harness.Xref.Js.Model import Model
 JS_EXTS = Model.JS_EXTS
 SKIP_PARTS = Model.SKIP_PARTS
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_harness_callers_delegate_to_new_core_and_qa_helpers()`
 # @used-by :mod:`agent_tools.xref.js_model`
 def _line_indent(lines: list[str], lineno: int) -> str:
 	return Model.line_indent(lines, lineno)

@@ -12,8 +12,6 @@ class ProjectConfigurator:
 	# @used-by :func:`agent_tools.upwork_project.configure_project()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_configure()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__run_configure()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_10_policy_compiler_and_project_configurator()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_docx_pdf_csv_and_config_coverage()`
 	def __init__(self, project_root, primary_agents_dir=PRIMARY_AGENTS_DIR, job_url=None, domain_or_topic=None, *, platform=None, settings_fn=None) -> None:
 		self.__root, self.__primary = (Path(project_root).resolve(), Path(primary_agents_dir).resolve())
 		self.__job_url, self.__domain_or_topic, self.__platform = (job_url, domain_or_topic, platform)
@@ -95,8 +93,6 @@ class ProjectConfigurator:
 	# @used-by :func:`agent_tools.upwork_project.configure_project()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_configure()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__run_configure()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_10_policy_compiler_and_project_configurator()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_docx_pdf_csv_and_config_coverage()`
 	def configure(self) -> Path:
 		from agent_tools.journal import ensure_project_journal_upgraded
 		from agent_tools.path_registry import project_paths, relocated_harness_code_dirs
@@ -114,8 +110,6 @@ class ProjectConfigurator:
 	# 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
 	# @used-by :func:`agent_tools.upwork_project.default_context_config()`
 	# @used-by :meth:`ProjectConfigurator.__sync_context_config()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_project_management_classes()`
-	# @used-by :meth:`test_upwork_v2_root_card.UpworkV2RootCardTests.test_legacy_v2_readme_fallback_works_across_card_consumers()`
 	@staticmethod
 	def default_context_config(root: Path | None=None) -> dict:
 		out_rel, overview_rel, manual_kb_glob, agent_kb_glob, ev_excl, journal_rel, proposals_rel, letters_my, letters_client = ('ꙮ/0/Context.md', '.md', 'KB/**/*.md', 'ꘖ/KB/**/*.md', '\ua616/KB/Evidence/**', 'ꙮ', 'result', 'Letters/my', 'Letters/client')

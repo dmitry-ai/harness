@@ -13,8 +13,6 @@ class HttpCollector:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.research.collect_http()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__run_plan_entry()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_batch_http_and_browser_collectors_and_site_summarizer()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_03_http_and_batch_collectors_fail_closed_validation_and_permission_propagation()`
 	def __init__(self, root, url, *, profile: str='html', scope: str='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age: float=86400, headers=None, context=None, fetcher=None, browser: str='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None, headless_shell=None) -> None:
 		self.__root = root
 		self.__url = url
@@ -104,8 +102,6 @@ class HttpCollector:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.research.collect_http()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__run_plan_entry()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_batch_http_and_browser_collectors_and_site_summarizer()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_03_http_and_batch_collectors_fail_closed_validation_and_permission_propagation()`
 	def collect(self) -> dict:
 		if isinstance(self.__url, (list, tuple)) and 1 != len(self.__url):
 			sel = self.__validate_selectors()

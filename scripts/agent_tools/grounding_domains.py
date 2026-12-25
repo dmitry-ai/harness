@@ -8,7 +8,6 @@ from Df.Harness.lib.grounding import CLIENT_DELIVERABLE_METRIC_RE, META_REFUTATI
 # @used-by :mod:`agent_tools.grounding_domains`
 def _collect_json_fact_tuples(obj, default_entity: str, source_loc: str, out: list[dict]) -> None:
 	DomainFactExtractor.collect_json_fact_tuples(obj, default_entity, source_loc, out)
-# @used-by :meth:`test_source_grounding.SourceGroundingRefactorTests.test_auditor_and_domain_rules_deduplicate_ledger_tuples()`
 # @used-by :mod:`agent_tools.grounding_domains`
 def extract_domain_entities(text: str, *, include_substring_metrics: bool=False) -> dict[str, list[str]]:
 	return DomainFactExtractor.extract_domain_entities(text, include_substring_metrics=include_substring_metrics)

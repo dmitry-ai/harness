@@ -9,7 +9,6 @@ from Df.Harness.Research.Page import Page
 class NetworkLinkChecker:
 	# @used-by :func:`Df.Harness.lib.text_sources.dfh_check_source_links()`
 	# @used-by :func:`agent_tools.links.check_network()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
 	def __init__(self, urls: list[str], *, anchors: bool=False, timeout: float=15, fetcher=None) -> None:
 		self.__urls = urls
 		self.__anchors = anchors
@@ -60,7 +59,6 @@ class NetworkLinkChecker:
 		return r
 	# @used-by :func:`Df.Harness.lib.text_sources.dfh_check_source_links()`
 	# @used-by :func:`agent_tools.links.check_network()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
 	def check(self) -> list[dict]:
 		cache: dict = {}
 		results: list[dict] = []
@@ -75,7 +73,6 @@ class NetworkLinkChecker:
 		return results
 	# @used-by :func:`agent_tools.links.fetch_page()`
 	# @used-by :meth:`NetworkLinkChecker.__init__()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_dom_capturer_and_network_link_checker_fetch()`
 	@staticmethod
 	def fetch_page(url: str, timeout: float=15) -> Page:
 		if urlsplit(url).scheme not in ('http', 'https'):

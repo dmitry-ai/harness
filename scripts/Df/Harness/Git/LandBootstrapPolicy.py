@@ -112,7 +112,6 @@ class LandBootstrapPolicy:
 		return (ok, 1, cls.__merge_results(combined, selection), cov)
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.select_plan()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__post_merge_checks()`
-	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_policy_and_suite_runner_in_memory()`
 	@classmethod
 	def is_active(cls, main_repo: Path, *, mode_file: Path | None=None) -> bool:
 		fp, r = (cls.__mode_path(Path(main_repo).resolve(), mode_file), False)
@@ -124,8 +123,6 @@ class LandBootstrapPolicy:
 				r = False
 		return r
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.run_suite()`
-	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_fail_closed_and_proof_roundtrip()`
-	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_policy_and_suite_runner_in_memory()`
 	@classmethod
 	def run_suite(cls, wt_path: Path, tests_dir: Path, selection: AstDiffImpactSelector.Plan, *, target_branch: str='main', added: dict | None=None, workers: int | None=None, suite_timeout: float | None=None, runner_fn: Callable | None=None) -> tuple[bool, int, dict, dict]:
 		eff_add = added or {}
@@ -138,9 +135,6 @@ class LandBootstrapPolicy:
 				r = cls.__run_with_cov(wt_path, target_branch, tests_dir, selection, added=eff_add, workers=workers, suite_timeout=suite_timeout, cov_overlay=overlay, cov_dir=cov_dir, runner_fn=runner_fn)
 		return r
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.select_plan()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
-	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_fail_closed_and_proof_roundtrip()`
-	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_policy_and_suite_runner_in_memory()`
 	@classmethod
 	def select_plan(cls, wt_path: Path | str, target_branch: str, *, diff_entries: Sequence[tuple[str, str, str | None]] | None=None) -> AstDiffImpactSelector.Plan:
 		wt = Path(wt_path).resolve()

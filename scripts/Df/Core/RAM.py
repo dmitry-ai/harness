@@ -17,7 +17,7 @@ class RAM:
 		self.__tags: dict[str, list[str]] = {}
 	# 2017-08-10
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/RAM.php#L5-L17
-	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cache_dfc_dfcf_and_ram()`
+	# @used-by unused
 	def clean(self, tag: str) -> None:
 		if tag in self.__tags:
 			for k in self.__tags[tag]:
@@ -29,25 +29,22 @@ class RAM:
 	# 2026-11-26 "Handle worktree-land gate timeouts cleanly and add cross-cutting boundary regressions": https://github.com/dmitry-ai/harness/issues/365
 	# @used-by :func:`Df.Core.lib.cache.dfcf.dfcf()`
 	# @used-by :meth:`RAM.get()`
-	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cache_dfc_dfcf_and_ram()`
 	def exists(self, k: str) -> bool:
 		return k in self.__data
 	# 2017-08-11
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/RAM.php#L31-L36
 	# @used-by :func:`Df.Core.lib.cache.dfcf.dfcf()`
-	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cache_dfc_dfcf_and_ram()`
 	def get(self, k: str) -> Any:
 		return self.__data[k] if self.exists(k) else None
 	# 2017-08-11
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/RAM.php#L38-L42
-	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cache_dfc_dfcf_and_ram()`
+	# @used-by unused
 	def reset(self) -> None:
 		self.__data = {}
 		self.__tags = {}
 	# 2017-08-10
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/RAM.php#L44-L65
 	# @used-by :func:`Df.Core.lib.cache.dfcf.dfcf()`
-	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cache_dfc_dfcf_and_ram()`
 	def set(self, k: str, v: Any, tags: list[str] | None=None) -> Any:
 		eff_tags = list(tags or ())
 		if isinstance(v, ICached):

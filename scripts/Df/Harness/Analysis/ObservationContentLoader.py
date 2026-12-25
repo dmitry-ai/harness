@@ -11,8 +11,6 @@ class ObservationContentLoader:
 	# 2026-12-08 "Add ObservationLoadStrategy for saved error-probe metadata verification": https://github.com/dmitry-ai/harness/issues/634
 	# @used-by :func:`agent_tools.evidence_loader.load_observation_content()`
 	# @used-by :meth:`Df.Harness.Analysis.SavedSourceLoader.SavedSourceLoader.load()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
-	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_04_content_loader_double_guard_preserves_2xx_json_and_html()`
 	def __init__(self, root, observation_ref: str, meta: dict, *, fragment: str='', need_sections: bool=True, extract_fn=None, allow_probe_metadata: bool=False) -> None:
 		self.__root = root
 		self.__observation_ref = observation_ref
@@ -28,8 +26,6 @@ class ObservationContentLoader:
 	# 2026-12-08 "Add ObservationLoadStrategy for saved error-probe metadata verification": https://github.com/dmitry-ai/harness/issues/634
 	# @used-by :func:`agent_tools.evidence_loader.load_observation_content()`
 	# @used-by :meth:`Df.Harness.Analysis.SavedSourceLoader.SavedSourceLoader.load()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
-	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_04_content_loader_double_guard_preserves_2xx_json_and_html()`
 	# @uses :meth:`Df.Harness.Analysis.ContentObservationStrategy.ContentObservationStrategy.load()`
 	# @uses :meth:`Df.Harness.Analysis.ObservationLoadStrategy.ObservationLoadStrategy.load()`
 	# @uses :meth:`Df.Harness.Analysis.ProbeMetadataObservationStrategy.ProbeMetadataObservationStrategy.load()`

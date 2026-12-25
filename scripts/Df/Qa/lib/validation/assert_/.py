@@ -16,7 +16,6 @@ from Df.Qa.lib.validation.error import df_error
 # @used-by :func:`stringable.df_assert_stringable()`
 # @used-by :meth:`Df.Core.Html.Tag.Tag.__formatAttr()`
 # @used-by :meth:`Df.Qa.Trace.Frame.Frame.__getParam()`
-# @used-by :meth:`test_df_qa.TestDfQa.test_assert_array_and_bool()`
 def df_assert(cond: Any, *a: Any) -> Any:
 	if not cond:
 		df_error(*a)

@@ -32,8 +32,6 @@ def _consume_link(tokens, start: int, label_types: tuple[str, ...]) -> tuple[str
 # @used-by :func:`agent_tools.markdown_links.decode_file_uri()`
 # @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__resolve_workspace_uri()`
 # @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__has_repo_uri_or_slug()`
-# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
-# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_completion_links_and_markdown_decode_file_uri()`
 def dfh_decode_file_uri(reference: str, *, reject_remote: bool=False) -> str:
 	raw = urldefrag((reference or '').strip())[0]
 	parsed = urlsplit(raw)
@@ -46,7 +44,6 @@ def dfh_decode_file_uri(reference: str, *, reject_remote: bool=False) -> str:
 	return r
 # @used-by :func:`agent_tools.markdown_links.display_address()`
 # @used-by :meth:`Df.Harness.Text.Article.LinkStyleAuditor.LinkStyleAuditor.__check_inline_labels()`
-# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
 def dfh_display_address(href: str, *, trim_fn=None) -> str:
 	trimmer = df_trim_text_left if None is trim_fn else trim_fn
 	value = urlsplit(dfh_readable_reference(href))
@@ -80,7 +77,6 @@ def dfh_extract_markdown_sections(prose: str, marker_re: re.Pattern[str]) -> str
 	return '\n'.join(dfh_extract_markdown_section_list(prose, marker_re))
 # @used-by :func:`agent_tools.markdown_links.inline_links()`
 # @used-by :meth:`Df.Harness.Text.Article.LinkStyleAuditor.LinkStyleAuditor.__check_inline_labels()`
-# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
 def dfh_inline_links(tokens, *, include_images: bool=True):
 	for item in dfh_iter_inline_segments(tokens, include_images=include_images):
 		if 'link' == item[0]:
@@ -107,7 +103,6 @@ def dfh_iter_inline_segments(tokens, *, include_images: bool=True):
 # @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.references()`
 # @used-by :meth:`Df.Harness.Research.MarkdownHeadingParser.MarkdownHeadingParser.__collect_rows()`
 # @used-by :meth:`Df.Harness.Text.Article.LinkStyleAuditor.LinkStyleAuditor.audit()`
-# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
 def dfh_markdown_it_parser(*, preserve_links: bool=False, allow_file_links: bool=False, html: bool=True):
 	try:
 		from markdown_it import MarkdownIt
@@ -123,7 +118,6 @@ def dfh_markdown_it_parser(*, preserve_links: bool=False, allow_file_links: bool
 		r.validateLink = lambda value: value.lower().startswith('file:') or validate_uri(value)
 	return r
 # @used-by :func:`agent_tools.markdown_links.numeric_text()`
-# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
 def dfh_numeric_text(text: str, *, trim_fn=None) -> str:
 	engine = dfh_markdown_it_parser()
 	environment: dict = {}
@@ -142,7 +136,6 @@ def dfh_numeric_text(text: str, *, trim_fn=None) -> str:
 	return '\n'.join(result)
 # @used-by :func:`agent_tools.markdown_links.technical_label()`
 # @used-by :func:`dfh_numeric_text()`
-# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
 def dfh_technical_label(label: str, href: str, *, trim_fn=None) -> bool:
 	if not label or any((c.isspace() for c in label)):
 		r = False

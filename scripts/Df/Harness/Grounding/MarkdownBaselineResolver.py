@@ -12,8 +12,6 @@ import json
 # @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
 class MarkdownBaselineResolver:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.__audit_touched_text()`
-	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_ratchets_against_pre_turn_commit_not_in_turn_commit()`
-	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
 	def __init__(self, target: Path, *, turn: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None) -> None:
 		self.__target = Path(target).resolve()
 		self.__turn = turn if isinstance(turn, dict) else None
@@ -89,8 +87,6 @@ class MarkdownBaselineResolver:
 			r = self.__pick_snapshot(cands, tkey, cutoff)
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.__audit_touched_text()`
-	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_ratchets_against_pre_turn_commit_not_in_turn_commit()`
-	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_response_auditor_uses_draft_snapshot_on_non_git_workspace()`
 	def resolve(self) -> str | None:
 		cutoff = self.__cutoff_ts()
 		snap = self.__snapshot_baseline(cutoff)

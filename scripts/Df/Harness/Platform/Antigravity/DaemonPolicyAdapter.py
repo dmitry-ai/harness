@@ -19,8 +19,6 @@ class DaemonPolicyAdapter:
 	__SERVICE = '/exa.language_server_pb.LanguageServerService'
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__resolve_ag_extractor()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__resolve_extractor()`
-	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_03_antigravity_adapter_discovers_light_model_caches_by_pid_and_calls_get_model_response()`
-	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_06_r1_failover_strict_types_and_malformed_json_error()`
 	def __init__(self, daemon: Mapping[str, Any] | None=None, *, backend: Any=None, instance: Any=None, paths: Any=None, model: str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__daemon = daemon
 		self.__backend = backend
@@ -132,15 +130,12 @@ class DaemonPolicyAdapter:
 			if None is not r and 0 < key[0]:
 				self._MODEL_CACHE[key] = r
 		return r
-	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_03_antigravity_adapter_discovers_light_model_caches_by_pid_and_calls_get_model_response()`
-	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_06_r1_failover_strict_types_and_malformed_json_error()`
+	# @used-by unused
 	@classmethod
 	def clear_model_cache(cls) -> None:
 		cls._MODEL_CACHE.clear()
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__invoke_extractor()`
-	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_03_antigravity_adapter_discovers_light_model_caches_by_pid_and_calls_get_model_response()`
-	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_06_r1_failover_strict_types_and_malformed_json_error()`
 	def extract(self, prompt: str, *, timeout: float=12.0) -> dict[str, Any]:
 		t0 = time.monotonic()
 		deadline = t0 + min(max(0.01, float(timeout)), self.MAX_TIMEOUT_S)

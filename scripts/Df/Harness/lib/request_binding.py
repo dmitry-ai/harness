@@ -148,8 +148,6 @@ def dfh_canonical_path(value) -> Path:
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_context()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__load_context()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__load_context()`
-# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_review_project_id_and_fields_support_bare_code_workspace_for_arch_only()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_quoted_and_non_leading_upwork_init_never_override_or_poison_and_support_cross_platform_commands()`
 def dfh_completion_project_id(root) -> str:
 	root_p = Path(root).resolve()
 	if not root_p.is_dir():
@@ -157,7 +155,6 @@ def dfh_completion_project_id(root) -> str:
 	pp = dfh_project_paths(root_p, exact_root=True)
 	return dfh_native_project_id(pp.root) if pp.project_json.exists() or pp.text_project_json.exists() else dfh_text_project_id(pp.root)
 # @used-by :func:`Df.Harness.lib.completion_recovery._is_handoff_candidate()`
-# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 def dfh_explicit(text, job_id: str, *, meta=None):
 	choice, source, _ = dfh_explicit_with_ids(text, job_id, meta=meta)
 	return (choice, source)
@@ -168,8 +165,6 @@ def dfh_explicit_with_ids(text, job_id: str, *, meta=None):
 	return (None, None, []) if not commands else (all((ident == job_id for ident in commands)), 'explicit-upwork-init', commands)
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_handoff_matches_user_step()`
 # @used-by :func:`dfh_explicit_with_ids()`
-# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_platform_subsystem_classes()`
-# @used-by :meth:`test_native_review_binding_m4.NativeReviewBindingM4Tests.test_extract_leading_upwork_init_strips_outer_user_request_wrapper()`
 def dfh_extract_leading_upwork_init_ids(text, *, meta=None) -> list[str]:
 	cleaned = _strip_user_request_wrapper(text)
 	if not cleaned.strip():
@@ -203,7 +198,6 @@ def dfh_format_binding_diagnostic(expected_root, binding, *, expected_job_id=Non
 # @used-by :func:`Df.Harness.lib.trace_review.dfh_build_native_review_proof()`
 # @used-by :meth:`Df.Harness.Text.ReviewPackageReader.ReviewPackageReader.read()`
 # @used-by :meth:`Df.Harness.Text.ReviewPreparer.ReviewPreparer.__build_payload()`
-# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_review_project_id_and_fields_support_bare_code_workspace_for_arch_only()`
 def dfh_native_project_fields(root, *, role: str='AA') -> dict:
 	identifier = dfh_review_project_id(root, role=role)
 	pp = dfh_project_paths(root, exact_root=True)
@@ -215,9 +209,6 @@ def dfh_native_project_fields(root, *, role: str='AA') -> dict:
 # @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_request_scope()`
 # @used-by :func:`dfh_completion_project_id()`
 # @used-by :func:`dfh_review_project_id()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
-# @used-by :meth:`test_text_native_binding.TextNativeBindingTests.test_existing_real_job_identity_wins_and_invalid_job_file_cannot_fall_back()`
-# @used-by :meth:`test_text_native_binding.TextNativeBindingTests.test_internal_identity_is_explicit_and_validated_without_creating_upwork_state()`
 def dfh_native_project_id(root) -> str:
 	pp = dfh_project_paths(root, exact_root=True)
 	job = pp.project_json
@@ -241,15 +232,11 @@ def dfh_raw_text_project_id(path_val) -> str:
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_require_current_binding()`
 # @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_require_current_binding()`
 # @used-by :func:`dfh_native_project_fields()`
-# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_review_project_id_and_fields_support_bare_code_workspace_for_arch_only()`
-# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_01_strategist_trace_policy_contracts_and_bare_workspace_binding()`
-# @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests.test_01_policy_subagent_adapters_and_strategist_policy_role_are_retired()`
 def dfh_review_project_id(root, *, role: str='AA') -> str:
 	return dfh_completion_project_id(root) if role in ('ARCH', 'STRATEGIST') else dfh_native_project_id(root)
 # @used-by :func:`_validate_text_project_marker()`
 # @used-by :func:`dfh_scoped_inputs()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__hop_workspace_matches()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_git_folder_project_id_fallback_and_relocated_root_canonicalization()`
 def dfh_same_root(value, root) -> bool:
 	if not isinstance(value, str) or (not value.strip()) or (not Path(value).is_absolute()):
 		r = False
@@ -259,9 +246,6 @@ def dfh_same_root(value, root) -> bool:
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_request_scope()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_request_scope()`
 # @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_request_scope()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_quoted_and_non_leading_upwork_init_never_override_or_poison_and_support_cross_platform_commands()`
-# @used-by :meth:`test_native_review_binding_m4.NativeReviewBindingM4Tests.test_extract_leading_upwork_init_strips_outer_user_request_wrapper()`
-# @used-by :meth:`test_text_native_binding.TextNativeBindingTests.test_internal_id_or_text_root_never_substitutes_for_actual_cwd()`
 def dfh_scoped_inputs(root, job_id: str, inputs, contexts=(), *, until=None):
 	events = _build_scope_events(inputs, contexts, until)
 	state = {'selected': [], 'active': False, 'legacy': not any((0 == kind for _, kind, _, _ in events)), 'previous_root': object(), 'binding': None, 'native_exact_match': False}
@@ -278,11 +262,6 @@ def dfh_scoped_inputs(root, job_id: str, inputs, contexts=(), *, until=None):
 	return (state['selected'], state['active'], state['binding'])
 # @used-by :func:`_validate_text_project_marker()`
 # @used-by :func:`dfh_completion_project_id()`
-# @used-by :func:`test_arch_review_cli._init_text_workspace()`
 # @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__ensure_workspace_identity()`
-# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests._init_workspace()`
-# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests._init_workspace()`
-# @used-by :meth:`test_opencode_turn_scanner.OpenCodeTurnScannerTests._init_workspace()`
-# @used-by :meth:`test_text_native_binding.TextNativeBindingTests.setUp()`
 def dfh_text_project_id(root) -> str:
 	return dfh_raw_text_project_id(dfh_canonical_path(root))

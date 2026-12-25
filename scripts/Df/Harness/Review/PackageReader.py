@@ -18,7 +18,6 @@ class PackageReader:
 	# @used-by :meth:`Df.Harness.Review.ReviewAuthorizer.ReviewAuthorizer.__validate_entry()`
 	# @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__load_and_check()`
 	# @used-by :meth:`Df.Harness.Review.VerdictRecorder.VerdictRecorder.record()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_review_lifecycle_and_validators_extra()`
 	def __init__(self, root, package: str, *, state=None, require_current: bool=True, analysis_fn=None, approved_fn=None, inside_fn=None) -> None:
 		self.__root = root
 		self.__package = package
@@ -64,7 +63,6 @@ class PackageReader:
 	# @used-by :meth:`Df.Harness.Review.ReviewAuthorizer.ReviewAuthorizer.__validate_entry()`
 	# @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__load_and_check()`
 	# @used-by :meth:`Df.Harness.Review.VerdictRecorder.VerdictRecorder.record()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_review_lifecycle_and_validators_extra()`
 	def read_package(self) -> dict:
 		from Df.Harness.Workflow.StateLoader import StateLoader
 		_, peek = read_addressed_json(self.__inside(Path(self.__root).resolve(), self.__package), suffix='-inputs.json', error_msg=_ERR_MSG)

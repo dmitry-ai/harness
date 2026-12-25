@@ -8,6 +8,5 @@ from typing import Any
 # @used-by :func:`Df.Core.lib.array.map.df_map()`
 # @used-by :func:`Df.Core.lib.lang.call.a.df_call_a()`
 # @used-by :func:`Df.Core.lib.text.explode.df_explode_xpath()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_other_and_part()`
 def df_array(v: Any) -> list[Any] | dict[Any, Any]:
 	return v if isinstance(v, (list, dict)) else [v]

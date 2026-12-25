@@ -8,7 +8,6 @@ class ClaimMerkleHasher:
 	# @used-by :func:`agent_tools.review.claim_merkle_hash()`
 	# @used-by :meth:`Df.Harness.Review.MerkleCacheUpdater.MerkleCacheUpdater.update()`
 	# @used-by :meth:`Df.Harness.Review.MerkleDeltaCalculator.MerkleDeltaCalculator.compute()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_merkle_and_predicates()`
 	def __init__(self, claim_entry: dict, index: dict, evidence_inputs: dict | None) -> None:
 		self.__entry = claim_entry
 		self.__index = index
@@ -16,7 +15,6 @@ class ClaimMerkleHasher:
 	# @used-by :func:`agent_tools.review.claim_merkle_hash()`
 	# @used-by :meth:`Df.Harness.Review.MerkleCacheUpdater.MerkleCacheUpdater.update()`
 	# @used-by :meth:`Df.Harness.Review.MerkleDeltaCalculator.MerkleDeltaCalculator.compute()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_merkle_and_predicates()`
 	def compute_hash(self) -> str:
 		ident = self.__entry.get('claim_id', '')
 		claim_obj = self.__index.get(ident) or {}

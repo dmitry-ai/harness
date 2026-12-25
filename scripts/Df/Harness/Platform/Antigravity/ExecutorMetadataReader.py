@@ -11,9 +11,6 @@ from Df.Harness.lib.trace_review import dfh_finalize_executor_checks
 class ExecutorMetadataReader:
 	# @used-by :func:`agent_tools.platforms.antigravity.native_executor_metadata()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__build_extra_fields()`
-	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_05_orchestrator_multimodel_history_verifies_cleanly_and_catches_rogue_step()`
-	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_06_fail_closed_tier_roles_reject_tiers_while_browser_flash_remains_allowed()`
-	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_07_review_prover_orchestrator_inherit_dotted_gemini_versions_and_rogue_step_without_executor_meta()`
 	def __init__(self, root, conversation_id: str, *, role: str='primary', parent_id: str | None=None, backend=None, instance=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = root
 		self.__conversation_id = conversation_id
@@ -64,9 +61,6 @@ class ExecutorMetadataReader:
 	# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
 	# @used-by :func:`agent_tools.platforms.antigravity.native_executor_metadata()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__build_extra_fields()`
-	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_05_orchestrator_multimodel_history_verifies_cleanly_and_catches_rogue_step()`
-	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_06_fail_closed_tier_roles_reject_tiers_while_browser_flash_remains_allowed()`
-	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_07_review_prover_orchestrator_inherit_dotted_gemini_versions_and_rogue_step_without_executor_meta()`
 	def run(self) -> dict[str, Any]:
 		# 2026-12-23 "Remove POLICY subagent role from pre-tool gates and provenance provers": https://github.com/dmitry-ai/harness/issues/856
 		if self.__role not in ('primary', 'AA', 'AF', 'ARCH', 'STRATEGIST', 'browser'):

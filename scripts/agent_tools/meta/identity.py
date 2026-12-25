@@ -28,8 +28,6 @@ def _resolve_codex_paths_safe(backend=None, *, instance=None, conversation_id=No
 # 2026-11-24
 # "Decompose metadata.py into modular metadata collection package":
 # https://github.com/dmitry-ai/harness/issues/170
-# @used-by :meth:`test_journal_metadata.JournalMetadataIntegrationTests.test_resolve_project_identity_skips_user_registry_for_isolated_temp_dir()`
-# @used-by :meth:`test_metadata_decomposition.MetadataDecompositionTests.test_identity_submodule_resolves_registry_project_json_and_fallback()`
 # @used-by :mod:`agent_tools.meta`
 # @used-by :mod:`agent_tools.metadata`
 def resolve_project_identity(root: str | Path, *, ag_paths: dict[str, Any] | None=None, project_id: str | None=None) -> dict[str, str]:

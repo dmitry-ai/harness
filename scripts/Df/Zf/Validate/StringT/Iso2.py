@@ -15,7 +15,6 @@ class Iso2(Validate):
 		return 'an ISO 3166-1 alpha-2 country code'
 	# https://github.com/mage2pro/core/blob/11.6.1/Zf/Validate/StringT/Iso2.php#L11
 	# @used-by :func:`Df.Qa.lib.validation.check.df_check_iso2()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_type_and_kv()`
 	# @see :meth:`Df.Zf.Validate.Validate.isValid()`
 	@override
 	def isValid(self, v: Any) -> bool:
@@ -25,7 +24,6 @@ class Iso2(Validate):
 	# https://github.com/mage2pro/core/blob/11.6.1/Zf/Validate/StringT/Iso2.php#L24
 	# @used-by :func:`Df.Qa.lib.validation.check.df_check_iso2()`
 	# @used-by :meth:`Df.Qa.Method.Method.assertParamIsIso2()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_type_and_kv()`
 	@classmethod
 	def s(cls) -> Iso2:
 		if None is cls.__s:

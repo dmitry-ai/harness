@@ -16,8 +16,7 @@ class DiffExecutability:
 	NON_EXECUTABLE_CATEGORIES = frozenset({'comment_only', 'mechanical_exempt', 'non_code', 'unchanged', 'whitespace_only'})
 	__NO_TESTS_SLOP_RE = re.compile(r'(?i)\b(?:hurry|faster|lazy|skip\s+tests?\s+(?:because|to\s+save)|bypass\s+(?:tdd|tests?|gate))\b')
 	__NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_tdd_and_xref_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_diff_executability_and_coverage()`
+	# @used-by unused
 	def classify(self, path: str | Path, old_text: str | None, new_text: str | None, *, repo_root: Path | None=None, message: str | None=None, project_root: Path | None=None) -> dict[str, Any]:
 		cat = DiffExecutability.classify_text_diff(path, old_text, new_text, repo_root=repo_root, message=message, project_root=project_root)
 		return {'category': cat, 'executable': cat not in DiffExecutability.NON_EXECUTABLE_CATEGORIES}
@@ -167,7 +166,6 @@ class DiffExecutability:
 	# @used-by :func:`agent_tools.tdd.diff_executability.classify_git_path()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.check_touched_mixed_commit_warning()`
 	# @used-by :meth:`DiffExecutability.is_git_path_non_executable()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_diff_contract_coverage_and_executability()`
 	@staticmethod
 	def classify_git_path(repo_root: Path, rel_posix: str, *, disk_text: str | None=None, use_index: bool=False, message: str | None=None, project_root: Path | None=None) -> str:
 		repo = Path(repo_root).resolve()
@@ -183,7 +181,6 @@ class DiffExecutability:
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.should_run_snapshot_canary()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.verify()`
 	# @used-by :meth:`DiffExecutability.resolve_land_test_plan()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_diff_contract_coverage_and_executability()`
 	@staticmethod
 	def classify_git_range(repo_root: Path, base_ref: str, head_ref: str='HEAD', *, message: str | None=None, project_root: Path | None=None) -> dict[str, Any]:
 		repo = Path(repo_root).resolve()
@@ -238,7 +235,6 @@ class DiffExecutability:
 		return r
 	# @used-by :func:`agent_tools.tdd.diff_executability.is_git_path_non_executable()`
 	# @used-by :meth:`Df.Harness.Tdd.Exemption.Exemption.is_git_path_exempt()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_diff_contract_executability_and_coverage_end_to_end()`
 	@staticmethod
 	def is_git_path_non_executable(repo_root: Path, rel_posix: str, *, disk_text: str | None=None, use_index: bool=False, message: str | None=None, project_root: Path | None=None) -> bool:
 		return DiffExecutability.classify_git_path(repo_root, rel_posix, disk_text=disk_text, use_index=use_index, message=message, project_root=project_root) in DiffExecutability.NON_EXECUTABLE_CATEGORIES

@@ -12,7 +12,6 @@ class ClaimEvidenceCollector:
 	# @used-by :meth:`Df.Harness.Review.BlindPredicateBuilder.BlindPredicateBuilder.build()`
 	# @used-by :meth:`Df.Harness.Review.ClaimMerkleHasher.ClaimMerkleHasher.compute_hash()`
 	# @used-by :meth:`Df.Harness.Review.MerkleCacheUpdater.MerkleCacheUpdater.update()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_merkle_and_predicates()`
 	def __init__(self, claim_id: str, index: dict, evidence_inputs: dict | None=None, visited: set | None=None) -> None:
 		self.__claim_id = claim_id
 		self.__index = index
@@ -69,7 +68,6 @@ class ClaimEvidenceCollector:
 	# @used-by :meth:`Df.Harness.Review.BlindPredicateBuilder.BlindPredicateBuilder.build()`
 	# @used-by :meth:`Df.Harness.Review.ClaimMerkleHasher.ClaimMerkleHasher.compute_hash()`
 	# @used-by :meth:`Df.Harness.Review.MerkleCacheUpdater.MerkleCacheUpdater.update()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_merkle_and_predicates()`
 	def pairs(self) -> list[tuple[str, str]]:
 		if not df_is_sne(self.__claim_id) or self.__claim_id in self.__visited:
 			r: list[tuple[str, str]] = []

@@ -209,7 +209,6 @@ class RefusalBannerSpecification:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.RefusalBannerCheck.RefusalBannerCheck.evaluate()`
 	# @used-by :meth:`RefusalBannerSpecification.evaluate_blocked_report()`
 	# @used-by :meth:`RefusalBannerSpecification.is_payload_refusal_context()`
-	# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_06_r2_fixes_doc4_roundtrip_opencode_ag_payload_and_turn_state_dataflow()`
 	@classmethod
 	def is_harness_refusal_context(cls, root: Path | None, turn: Mapping[str, Any] | None, turn_state: Mapping[str, Any] | None, *, timing_repo: Any=None, turns_dir: Path | None=None) -> bool:
 		if None is turn and None is turn_state:
@@ -223,7 +222,6 @@ class RefusalBannerSpecification:
 			r = cls.__has_open_owned_issue(tdir, cid, tn, ts) or cls.__has_stall_denial(tdir, tk) or cls.__has_timeout_denial(cid, cls.__parse_start_ts(ts), timing_repo)
 		return r
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.check()`
-	# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_06_r2_fixes_doc4_roundtrip_opencode_ag_payload_and_turn_state_dataflow()`
 	@classmethod
 	def is_payload_refusal_context(cls, payload: Mapping[str, Any] | None, *, timing_repo: Any=None) -> bool:
 		r = False
@@ -238,8 +236,6 @@ class RefusalBannerSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__check_item()`
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__check_semantic_item()`
-	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_ask_question_gate_allows_sanctioned_lite_prompt_and_keeps_blocks()`
-	# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_01_refusal_banner_specification_enforces_exact_prefix_passport_and_option_ban()`
 	@classmethod
 	def validate_ask_question(cls, question: str, options: Sequence[str]) -> list[str]:
 		errs = cls.validate_text(question)
@@ -248,9 +244,6 @@ class RefusalBannerSpecification:
 		return errs
 	# @used-by :meth:`Df.Harness.Aspect.Checks.RefusalBannerCheck.RefusalBannerCheck.evaluate()`
 	# @used-by :meth:`RefusalBannerSpecification.validate_ask_question()`
-	# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_01_refusal_banner_specification_enforces_exact_prefix_passport_and_option_ban()`
-	# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_06_r2_fixes_doc4_roundtrip_opencode_ag_payload_and_turn_state_dataflow()`
-	# @used-by :meth:`test_stage4c_contract_cleanup.Stage4cContractCleanupTests.test_02_lite_prompt_specification_and_ask_question_gate_preserve_prompt_rules()`
 	@classmethod
 	def validate_text(cls, text: str) -> list[str]:
 		raw = str(text or '').replace('\r\n', '\n')

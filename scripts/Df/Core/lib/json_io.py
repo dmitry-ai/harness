@@ -8,7 +8,6 @@ import json
 # @used-by :func:`Df.Harness.lib.admission_ops.dfh_admission_binding()`
 # @used-by :func:`Df.Harness.lib.admission_ops.dfh_capture_admission()`
 # @used-by :func:`agent_tools.admission._bytes()`
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_sha256_json_io_and_time_helpers()`
 def df_json_bytes(value: Any, *, indent: int | str | None=None) -> bytes:
 	if None is indent:
 		txt = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
@@ -23,7 +22,6 @@ def df_json_bytes(value: Any, *, indent: int | str | None=None) -> bytes:
 # @used-by :meth:`Df.Harness.Project.DriftAuditor.DriftAuditor.__title_mismatches()`
 # @used-by :meth:`Df.Harness.Project.DriftAuditor.DriftAuditor.audit()`
 # @used-by :meth:`Df.Harness.Project.FinalizeDriftGuard.FinalizeDriftGuard.require()`
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_sha256_json_io_and_time_helpers()`
 def df_json_dict_load(path: str | Path) -> dict[str, Any] | None:
 	p = Path(path)
 	r: dict[str, Any] | None = None

@@ -42,10 +42,6 @@ class Workspace:
 	# @used-by :meth:`Df.Harness.Text.ReviewAuthorizer.ReviewAuthorizer.authorize()`
 	# @used-by :meth:`Df.Harness.Text.ReviewPackageReader.ReviewPackageReader.read()`
 	# @used-by :meth:`Df.Harness.Text.ReviewPreparer.ReviewPreparer.prepare()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_workspace_integrity_and_review_classes()`
-	# @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
-	# @used-by :meth:`test_path_registry.PathRegistryTests.test_custom_overlay_end_to_end_context_workflow_text_diagnostics_and_completion_canonicalization()`
-	# @used-by :meth:`test_text_workflow.TextTransactionTests.test_workspace_and_integrity_verifier_single_pass_invariants()`
 	def __init__(self, root, *, strict: bool=False) -> None:
 		from agent_tools.path_registry import canonicalize_root_dir, project_paths
 		raw_p = Path(root)
@@ -177,8 +173,6 @@ class Workspace:
 			raise OSError('Applied text read-back differs')
 	# @used-by :func:`agent_tools.text_workflow.apply()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__workspace_handlers()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_workspace_integrity_and_review_classes()`
-	# @used-by :meth:`test_text_workflow.TextTransactionTests.test_workspace_and_integrity_verifier_single_pass_invariants()`
 	def apply(self, reference: str) -> dict:
 		with locked(self.folder / 'writer.lock'):
 			checked, candidate, op = self.refresh_check_with_operation(reference)
@@ -199,8 +193,6 @@ class Workspace:
 		return r
 	# @used-by :func:`agent_tools.text_workflow.begin()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__workspace_handlers()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_workspace_integrity_and_review_classes()`
-	# @used-by :meth:`test_path_registry.PathRegistryTests.test_custom_overlay_end_to_end_context_workflow_text_diagnostics_and_completion_canonicalization()`
 	def begin(self, spec: dict) -> dict:
 		target, current, protected = self.__validate_begin_spec(spec)
 		ident = uuid.uuid4().hex
@@ -223,7 +215,6 @@ class Workspace:
 	# @used-by :func:`agent_tools.text_workflow.check()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__workspace_handlers()`
 	# @used-by :meth:`Workspace.refresh_check_with_operation()`
-	# @used-by :meth:`test_text_workflow.TextTransactionTests.test_workspace_and_integrity_verifier_single_pass_invariants()`
 	def check(self, ident: str, candidate: str, manifest=None, *, run_replay: bool=False, replay_record=None, warning_dispositions=None, applied: bool=False, _return_op: bool=False):
 		return WorkspaceCheckRunner(self, ident, candidate, manifest, run_replay=run_replay, replay_record=replay_record, warning_dispositions=warning_dispositions, applied=applied, return_op=_return_op).run()
 	# @used-by :func:`agent_tools.text_workflow._document()`
@@ -240,7 +231,6 @@ class Workspace:
 	# @used-by :func:`agent_tools.text_workflow.gate()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__workspace_handlers()`
 	# @used-by :meth:`Workspace.gate_requests_for_root()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_workspace_integrity_and_review_classes()`
 	def gate(self, *, targets=None, response=None, publication: bool=False, capture: bool=False) -> dict:
 		state, issues = (self.index(), [])
 		selected = set(targets) if None is not targets else set(state['targets'])
@@ -274,7 +264,6 @@ class Workspace:
 	# @used-by :meth:`Workspace.begin()`
 	# @used-by :meth:`Workspace.gate()`
 	# @used-by :meth:`Workspace.gate_requests_for_root()`
-	# @used-by :meth:`test_text_workflow.TextTransactionTests.test_workspace_and_integrity_verifier_single_pass_invariants()`
 	def index(self) -> dict:
 		file = self.folder / 'index.json'
 		r = dfh_read_json_sig(file) if file.exists() else {'schema_version': 1, 'targets': {}, 'operations': []}
@@ -295,7 +284,6 @@ class Workspace:
 	# @used-by :func:`agent_tools.text_workflow.operation_meta()`
 	# @used-by :meth:`Workspace.gate_requests_for_root()`
 	# @used-by :meth:`Workspace.operation()`
-	# @used-by :meth:`test_text_workflow.TextTransactionTests.test_workspace_and_integrity_verifier_single_pass_invariants()`
 	def operation_meta(self, ident: str) -> dict:
 		from agent_tools.path_registry import same_project_root
 		if not isinstance(ident, str) or not re.fullmatch('[a-f0-9]{32}', ident):
@@ -334,11 +322,9 @@ class Workspace:
 	# @used-by :func:`agent_tools.text_workflow._save_index()`
 	# @used-by :meth:`Workspace.__persist_applied()`
 	# @used-by :meth:`Workspace.begin()`
-	# @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
 	def save_index(self, value: dict) -> None:
 		replace_bytes(self.folder / 'index.json', dfh_json_data(value))
 	# @used-by :func:`agent_tools.text_workflow.scope_issues()`
-	# @used-by :meth:`test_text_workflow.TextTransactionTests.test_workspace_and_integrity_verifier_single_pass_invariants()`
 	@staticmethod
 	def scope_issues(op: dict, base, candidate: str) -> list[dict]:
 		return WorkspaceScopeChecker(op, base, candidate).check()

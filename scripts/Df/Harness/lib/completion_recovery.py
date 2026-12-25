@@ -97,7 +97,6 @@ def _handoff_single_turn(sf: Path, launcher_p: Path, target_p: Path, job_str: st
 		r = {'turn_key': key, 'conversation_id': cur.get('conversation_id'), 'launcher_root': str(launcher_p), 'target_root': str(target_p), 'job_id': job_str, 'status': 'handed_off'}
 	return r
 # @used-by :func:`dfh_handoff_launcher_turn()`
-# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 def _is_handoff_candidate(sf: Path, cid_filter: str | None, job_str: str | None, prior_cids: set[str], read_fn: Any) -> str | None:
 	r: str | None = None
 	if not sf.name.endswith(NON_TURN_STATE_SUFFIXES):
@@ -224,8 +223,6 @@ def _write_recovery_records(rec_dir: Path, root_p: Path, raw_records: list[dict[
 	return (indexed, inline)
 # @used-by :func:`Df.Harness.lib.completion_commands._try_launcher_handoff()`
 # @used-by :func:`agent_tools.completion.handoff_launcher_turn()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_recovery_validation_and_empty_handoff()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_env_isolation_auditor_and_recovery_ops()`
 def dfh_handoff_launcher_turn(launcher_root: Any, target_root: Any, job_id: Any, *, conversation_id: Any=None, ops: dict[str, Any] | None=None) -> list[dict[str, Any]]:
 	eff_ops = ops or {}
 	r: list[dict[str, Any]] = []
@@ -248,9 +245,6 @@ def dfh_handoff_launcher_turn(launcher_root: Any, target_root: Any, job_id: Any,
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # @used-by :func:`Df.Harness.lib.completion_commands._dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.issue_first_check_turn()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_recovery_validation_and_empty_handoff()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_env_isolation_auditor_and_recovery_ops()`
-# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_06_env_session_check_answer_readonly_turn_and_journal_sync()`
 def dfh_issue_first_check_turn(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	root_p, role, turn_key, turn_obj = _scan_readonly_turn(root, conversation, platform, backend, eff_ops)
@@ -259,9 +253,6 @@ def dfh_issue_first_check_turn(root: Any, conversation: Any=None, *, platform: A
 # 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
 # @used-by :func:`Df.Harness.lib.completion_commands._dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.ratchet_ok()`
-# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_wildcard_and_closed_turn_ratchet_rejection()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_recovery_validation_and_empty_handoff()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_env_isolation_auditor_and_recovery_ops()`
 def dfh_ratchet_ok(root: Any, file_path: Any, reason: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	from Df.Harness.Tdd.RatchetGuard import RatchetGuard
 	eff_ops = ops or {}
@@ -282,13 +273,6 @@ def dfh_ratchet_ok(root: Any, file_path: Any, reason: Any, conversation: Any=Non
 	return {'turn_key': key, 'file': file_clean, 'reason': reason_clean, 'receipt_file': rel_file, 'approvals': items}
 # @used-by :func:`Df.Harness.lib.completion_commands._dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.recover_checkpoint()`
-# @used-by :meth:`test_active_worktrees_diagnostics.ActiveWorktreesDiagnosticsTests.test_02_active_worktrees_included_in_recover_checkpoint_dry_run_live_and_compaction_index()`
-# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_01_unchanged_pre_checkpoint_file_auto_verified_after_recover_checkpoint()`
-# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_02_modified_or_deleted_file_after_checkpoint_still_blocks_evicted_citations()`
-# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_04_r1_no_circular_self_hash_multi_checkpoint_baseline_unreread_analysis_and_file_uri_decoding()`
-# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_05_r2_post_allow_digest_isolation_subdir_scanner_exclusion_multi_cp_and_v1_root()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_recovery_validation_and_empty_handoff()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_env_isolation_auditor_and_recovery_ops()`
 def dfh_recover_checkpoint(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, dry_run: bool=False, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
@@ -303,16 +287,12 @@ def dfh_recover_checkpoint(root: Any, conversation: Any=None, *, platform: Any=N
 	return r
 # @used-by :func:`Df.Harness.lib.completion_commands._dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.recover_turn_violation()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_recovery_validation_and_empty_handoff()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_env_isolation_auditor_and_recovery_ops()`
 def dfh_recover_turn_violation(root: Any, conversation: Any=None, *, reason: Any=None, platform: Any=None, backend: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	now_fn = eff_ops.get('now') or dfh_now
 	return dfh_persist_turn_recovery(root, conversation, 'violation-recovery', lambda rp, k, t, nat: dfh_build_violation_recovery_receipt(rp, k, t, reason, now_fn, native=nat), platform=platform, backend=backend, ops=eff_ops)
 # @used-by :func:`Df.Harness.lib.completion_commands._dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.similar_project_exempt()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_recovery_validation_and_empty_handoff()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_env_isolation_auditor_and_recovery_ops()`
 def dfh_similar_project_exempt(root: Any, peer: Any, reason: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	reason_clean = (reason or '').strip()
@@ -332,8 +312,6 @@ def dfh_similar_project_exempt(root: Any, peer: Any, reason: Any, conversation: 
 	return {'turn_key': key, 'peer_root': matched_peer.as_posix(), 'peer_repos': matched_slugs, 'reason': reason_clean, 'exemption_file': rel_file, 'code_lifecycle_check': value['code_lifecycle_check']}
 # @used-by :func:`Df.Harness.lib.completion_commands._dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.sync_conversation_title()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_recovery_validation_and_empty_handoff()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_env_isolation_auditor_and_recovery_ops()`
 def dfh_sync_conversation_title(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, journal_directory: Any=None, dry_run: bool=False, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
@@ -357,8 +335,6 @@ def dfh_sync_conversation_title(root: Any, conversation: Any=None, *, platform: 
 # 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :func:`Df.Harness.lib.completion_commands._dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.tdd_check_turn()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_recovery_validation_and_empty_handoff()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_env_isolation_auditor_and_recovery_ops()`
 def dfh_tdd_check_turn(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	from agent_tools.tdd.diff_coverage import enrich_tdd_check_report
 	eff_ops = ops or {}

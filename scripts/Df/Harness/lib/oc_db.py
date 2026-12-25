@@ -275,7 +275,6 @@ def _oc_match_instance_for_db(db_p: Path, inst_hint: str | None, configured: lis
 # @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.collect_issue_ctx()`
 # @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.enrich_journal_state()`
 # @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.resolve_journal_platform()`
-# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_08_r3_explicit_instance_scoping_and_none_hint()`
 def dfh_oc_resolve_session_db(cid: str | None=None, *, backend: Any=None, instance: str | None=None, env: Mapping[str, str] | None=None, settings_fn: Any=None) -> tuple[Path | None, str | None, str | None]:
 	sid = str(cid or '').strip()
 	configured = _oc_configured_instances(settings_fn)

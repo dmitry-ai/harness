@@ -10,9 +10,6 @@ from Df.Harness.lib.turn_routing_ops import dfh_resolve_active_turn_state
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class ReplayPipeline:
 	# @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__run_shadow_mode()`
-	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_07_handoff_fast_exit_and_replay_pipeline_zero_launcher_orphans()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_shadow_pipeline_and_runner()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_shadow_tail()`
 	def __init__(self, shadow_project: Path, shadow_launcher: Path | None, shadow_root: Path, cid: str, platform: str, backend_dir: Path, native_tx: Path | None, response_file: Path | None, checks: dict, verified: list[str], errors: list[str]) -> None:
 		self.__shadow_project = shadow_project
 		self.__shadow_launcher = shadow_launcher
@@ -26,7 +23,6 @@ class ReplayPipeline:
 		self.__verified = verified
 		self.__errors = errors
 	# @used-by :meth:`ReplayPipeline.__run_finalize_stage()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_shadow_tail()`
 	def __execute_finalize_reply(self, reply_p: Path) -> None:
 		from agent_tools import workflow
 		try:
@@ -45,7 +41,6 @@ class ReplayPipeline:
 			self.__errors.append(f'stage_finalize: {exc}')
 	# @used-by :meth:`ReplayPipeline.__load_candidate()`
 	# @used-by :meth:`ReplayPipeline.__run_finalize_stage()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_shadow_tail()`
 	def __find_reply_path(self) -> Path | None:
 		from Df.Harness.lib.journal_core import dfh_journal_pair_dirs, dfh_resolve_journal_dir, dfh_step_file
 		from Df.Harness.lib.journal_records import dfh_get_existing_step_ids
@@ -118,7 +113,6 @@ class ReplayPipeline:
 				else:
 					self.__execute_finalize_reply(reply_p)
 	# @used-by :meth:`ReplayPipeline.run()`
-	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_07_handoff_fast_exit_and_replay_pipeline_zero_launcher_orphans()`
 	def __run_pre_invocation(self) -> None:
 		from Df.Harness.Hook.PreInvocationGate import PreInvocationGate
 		target = self.__shadow_launcher or self.__shadow_project
@@ -180,7 +174,6 @@ class ReplayPipeline:
 	def __turn_state_names(l_turns: Path | None) -> set[str]:
 		return {p.name for p in l_turns.glob('*.json') if not p.name.endswith(AUX_TURN_SUFFIXES)} if None is not l_turns and l_turns.is_dir() else set()
 	# @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__run_shadow_mode()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_shadow_pipeline_and_runner()`
 	def run(self) -> None:
 		self.__run_pre_invocation()
 		self.__run_turn_begin()

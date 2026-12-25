@@ -64,7 +64,6 @@ def dfh_codex_assignment_source(rows: list, meta: dict, assignment: str) -> str:
 	return r
 # @used-by :func:`dfh_codex_selection()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.run()`
-# @used-by :meth:`test_executor_metadata.ExecutorMetadataTests.test_existing_codex_review_model_gate_still_rejects_missing_actual_context()`
 def dfh_codex_model(rows: list, before=None) -> dict:
 	contexts = [item['payload'] for index, item in rows if 'turn_context' == item.get('type') and (None is before or index <= before)]
 	if not contexts or (not contexts[-1].get('model')) or (not contexts[-1].get('effort')):
@@ -74,8 +73,6 @@ def dfh_codex_model(rows: list, before=None) -> dict:
 # @used-by :func:`dfh_codex_assigned_package()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__build_extra_fields()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__collect_arch_review_inputs()`
-# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_03_antigravity_codex_and_opencode_extract_arch_pivot_input_receipts_and_truncated_headers()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
 def dfh_codex_review_inputs(root, rows: list, parent_id: str, reviewer_id: str, *, role: str='AA', round_start_step: int | None=None, final_step: int | None=None, expected_package_sha256: str | None=None) -> list[dict]:
 	from Df.Harness.Arch.RoundProofSliceSpecification import RoundProofSliceSpecification
 	calls: dict = {}

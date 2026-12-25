@@ -13,9 +13,6 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class GlobalIgnoreSyncer:
 	# @used-by :func:`agent_tools.git_ignore.sync_global_git_ignore()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
-	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_03_global_ignore_syncer_ignores_ephemeral_caches_without_masking_durable_data()`
 	def __init__(self, *, check: bool=False, ignore_path: Path | str | None=None, env: dict[str, str] | None=None, patterns: tuple[str, ...]=HARNESS_GLOBAL_IGNORE_PATTERNS) -> None:
 		self.__check = check
 		self.__ignore_path = ignore_path
@@ -75,9 +72,6 @@ class GlobalIgnoreSyncer:
 			err = str(exc)
 		return err
 	# @used-by :func:`agent_tools.git_ignore.sync_global_git_ignore()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
-	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_03_global_ignore_syncer_ignores_ephemeral_caches_without_masking_durable_data()`
 	def sync(self) -> dict:
 		target = self.__resolve_path()
 		existing, desired, plan_err = self.__plan(target)

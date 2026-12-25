@@ -6,9 +6,6 @@ class ScopeCompletenessChecker:
 	# @used-by :func:`agent_tools.issues.scope_completeness.find_open_deferred_children()`
 	# @used-by :func:`agent_tools.issues.scope_completeness.flag_parent_and_deferred_children()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.check_multi_subtask_decomposition()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_parity_and_scope_completeness()`
-	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_01_scope_completeness_dedups_multi_worktree_slug_and_evaluator_filters_closed_evidence()`
-	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_03_r2_unclosed_parent_dedup_peer_evidence_and_altered_conflict_bytes()`
 	def __init__(self, auditor, slug: str) -> None:
 		self.__auditor = auditor
 		self.__slug = slug
@@ -64,8 +61,6 @@ class ScopeCompletenessChecker:
 	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
 	# @used-by :func:`agent_tools.issues.scope_completeness.flag_parent_and_deferred_children()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.check_multi_subtask_decomposition()`
-	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_01_scope_completeness_dedups_multi_worktree_slug_and_evaluator_filters_closed_evidence()`
-	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_03_r2_unclosed_parent_dedup_peer_evidence_and_altered_conflict_bytes()`
 	def check(self, code_repo: Path, parent_nums: set[int]) -> None:
 		from Df.Harness.Grounding.ScopeDeferralEvaluator import ScopeDeferralEvaluator
 		checked_parents = set(getattr(self.__auditor, '_checked_unclosed_parents', ()))
@@ -85,7 +80,6 @@ class ScopeCompletenessChecker:
 			self.__auditor.deferred_children = recorded
 	# @used-by :func:`agent_tools.issues.scope_completeness.find_open_deferred_children()`
 	# @used-by :meth:`ScopeCompletenessChecker.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_parity_and_scope_completeness()`
 	def find_open_deferred_children(self) -> dict[int, list[str]]:
 		grouped: dict[int, list[str]] = {}
 		slug_low = self.__slug.lower()

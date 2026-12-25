@@ -12,7 +12,6 @@ def _is_inside_harness_code(raw_path: str) -> bool:
 def _is_inside_sanctioned_code(raw_path: str) -> bool:
 	return CdpBypassGate.is_inside_sanctioned_code(raw_path)
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__load_builtin_entry()`
-# @used-by :meth:`test_hook_lazy_imports.HookLazyImportsTests.test_cdp_bypass_py_edit_and_read_skip_git_gate_and_still_blocks_loopback()`
 # @used-by :mod:`agent_tools.gates.cdp_bypass`
 def check(name: str, args: dict, payload: dict | None=None) -> str | None:
 	return CdpBypassGate().check(name, args, payload)

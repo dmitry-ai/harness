@@ -12,7 +12,6 @@ from Df.Zf.Validate.StringT.IntT import IntT
 # @used-by :func:`Df.Core.lib.array.key.transform.dfa_key_int()`
 # @used-by :func:`Df.Core.lib.text.csv.df_csv_parse_int()`
 # @used-by :func:`df_nat()`
-# @used-by :meth:`test_df_qa.TestDfQa.test_assert_float_and_int()`
 def df_int(v: Any, allowNull: bool=True) -> Any:
 	if isinstance(v, (list, dict)):
 		r: Any = df_map(df_int, v, allowNull)
@@ -30,13 +29,12 @@ def df_int(v: Any, allowNull: bool=True) -> Any:
 	return r
 # 2015-04-13 Convert every element of a list or dict to int without validation, preserving dict keys.
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/assert/int.php#L49
-# @used-by :meth:`test_df_qa.TestDfQa.test_assert_float_and_int()`
+# @used-by unused
 def df_int_simple(v: list[Any] | dict[Any, Any]) -> list[int] | dict[Any, int]:
 	return {k: int(val) for k, val in v.items()} if isinstance(v, dict) else [int(val) for val in v]
 # Validate and convert `v` into a positive integer (or >= 0 when `allow0` is True).
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/assert/int.php#L60-L64
 # @used-by :func:`df_nat0()`
-# @used-by :meth:`test_df_qa.TestDfQa.test_assert_float_and_int()`
 def df_nat(v: Any, allow0: bool=False) -> int:
 	r = int(df_int(v, allow0))
 	if allow0:
@@ -46,6 +44,6 @@ def df_nat(v: Any, allow0: bool=False) -> int:
 	return r
 # Validate and convert `v` into a non-negative integer (>= 0).
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/assert/int.php#L76
-# @used-by :meth:`test_df_qa.TestDfQa.test_assert_float_and_int()`
+# @used-by unused
 def df_nat0(v: Any) -> int:
 	return df_nat(v, True)

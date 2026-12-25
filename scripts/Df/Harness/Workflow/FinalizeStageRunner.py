@@ -6,7 +6,6 @@ from Df.Harness.Review.ReviewAuthorizer import ReviewAuthorizer
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class FinalizeStageRunner:
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__run_approval_gate()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests._exercise_stage_completer_and_auditors()`
 	def __init__(self, root, state: dict, out_hashes: dict, outputs: list, *, authorize_fn=None, drift_fn=None) -> None:
 		self.__root = Path(root).resolve()
 		self.__state = state
@@ -30,7 +29,6 @@ class FinalizeStageRunner:
 			raise ValueError('Latest journal request differs from the recorded current continuation request')
 		return (reply, reply_body)
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__run_approval_gate()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests._exercise_stage_completer_and_auditors()`
 	def run(self) -> dict:
 		from agent_tools.links import chat_reply_link_issues
 		from agent_tools.text_workflow import gate_paths

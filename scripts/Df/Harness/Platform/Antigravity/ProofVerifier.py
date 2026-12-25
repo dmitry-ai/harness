@@ -12,11 +12,6 @@ from Df.Harness.lib.trace_review import dfh_verify_review_proof_core
 class ProofVerifier:
 	# 2026-12-14 "Propagate storage_root across platform review provers and verifiers": https://github.com/dmitry-ai/harness/issues/717
 	# @used-by :func:`agent_tools.platforms.antigravity.verify_native_proof()`
-	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_01_antigravity_nested_json_truncated_receipt_and_model_ids_slice()`
-	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_04_r2_fixes_parent_prompt_bounding_empty_slice_legacy_codex_and_ag_exit0()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_04_proof_verifiers_and_executor_metadata_readers_support_strategist_role()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_ag_and_codex_registrars_verifiers_and_title_sync()`
-	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_01_antigravity_primary_and_child_subagent_split_session_and_storage_root()`
 	def __init__(self, root, native: dict[str, Any], package: str | None=None, *, storage_root=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = root
 		self.__native = native
@@ -24,11 +19,6 @@ class ProofVerifier:
 		self.__storage_root = storage_root
 		self.__ops = _ops or {}
 	# @used-by :func:`agent_tools.platforms.antigravity.verify_native_proof()`
-	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_01_antigravity_nested_json_truncated_receipt_and_model_ids_slice()`
-	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_04_r2_fixes_parent_prompt_bounding_empty_slice_legacy_codex_and_ag_exit0()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_04_proof_verifiers_and_executor_metadata_readers_support_strategist_role()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_ag_and_codex_registrars_verifiers_and_title_sync()`
-	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_01_antigravity_primary_and_child_subagent_split_session_and_storage_root()`
 	def run(self) -> dict[str, Any]:
 		paths_fn = self.__ops.get('proof_paths') or (lambda n: dfh_proof_paths(n, settings_fn=self.__ops.get('settings'), instances_fn=self.__ops.get('platform_instances')))
 		paths = paths_fn(self.__native)

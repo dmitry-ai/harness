@@ -16,7 +16,6 @@ class WorkerRoleClassifier:
 		return Path(text).stem.strip().lower() if text else ''
 	# @used-by :meth:`WorkerRoleClassifier.is_aa_child()`
 	# @used-by :meth:`WorkerRoleClassifier.spawn_step_bucket()`
-	# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_02_worker_role_classifier_maps_cross_platform_roles_and_excludes_builder_from_aa_audit()`
 	@classmethod
 	def classify_role(cls, platform: str, agent: Any) -> str:
 		raw_s = str(agent or '').strip()
@@ -39,7 +38,6 @@ class WorkerRoleClassifier:
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__resolve_subagent_child()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__resolve_subagent_child()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__resolve_subagent_child()`
-	# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_02_worker_role_classifier_maps_cross_platform_roles_and_excludes_builder_from_aa_audit()`
 	@classmethod
 	def is_aa_child(cls, platform: str, agent: Any, *, aa_hint: bool=False) -> bool:
 		plat, raw_s = (str(platform or '').strip().lower(), str(agent or '').strip())
@@ -53,13 +51,11 @@ class WorkerRoleClassifier:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.verify_pivot_builder()`
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__iter_non_exempt_workers()`
-	# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_02_worker_role_classifier_maps_cross_platform_roles_and_excludes_builder_from_aa_audit()`
 	@classmethod
 	def is_builder_agent(cls, agent: Any, *, platform: str='') -> bool:
 		name, plat = (cls.__norm_agent(agent), str(platform or '').strip().lower())
 		return 'code-worker' == name or ('self' == name and plat in ('', 'antigravity'))
 	# @used-by :func:`Df.Harness.lib.trace_effects._track_other_subagent()`
-	# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_02_worker_role_classifier_maps_cross_platform_roles_and_excludes_builder_from_aa_audit()`
 	@classmethod
 	def spawn_step_bucket(cls, scan_text: str) -> str | None:
 		roles = [cls.classify_role('', m.group(1)) for m in cls.__SPAWN_AGENT_RE.finditer(str(scan_text or ''))]

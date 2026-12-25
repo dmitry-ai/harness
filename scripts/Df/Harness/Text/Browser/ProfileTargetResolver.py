@@ -163,7 +163,6 @@ class ProfileTargetResolver:
 		return target_profile
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.check()`
 	# @used-by :meth:`ProfileTargetResolver.__resolve_explicit_profile()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_01_selector_validation_and_collision_resistant_sentinel_coords()`
 	@staticmethod
 	def sentinel_coords(chrome_profile: str | None, prof_cfg: dict | None=None) -> tuple[str, str]:
 		cfg = prof_cfg or {}

@@ -9,7 +9,6 @@ import argparse
 class CloseCommentValidator:
 	# @used-by :func:`agent_tools.issues.comment_grounding.validate_close_comment()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__verify_close_prereqs()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
 	def __init__(self, service, args: argparse.Namespace, repo: str, number: int, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, project_root: str | Path | None) -> None:
 		self.__service = service
 		self.__args = args
@@ -21,7 +20,6 @@ class CloseCommentValidator:
 		self.__project_root = project_root
 	# @used-by :func:`agent_tools.issues.comment_grounding.validate_close_comment()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__verify_close_prereqs()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
 	def validate(self) -> tuple[str | None, int | None]:
 		comment_body: str | None = None
 		err_rc: int | None = None

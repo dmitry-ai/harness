@@ -43,15 +43,12 @@ def collect_unique_public_past_jobs(data: dict) -> list[dict]:
 # @used-by :mod:`agent_tools.upwork_data`
 def detect_client_videos(description: str='', document_markdowns: list[str] | tuple[str, ...]=(), saved_attachments: list[dict] | tuple[dict, ...]=()) -> list[dict]:
 	return VideoDetector.detect(description, document_markdowns, saved_attachments)
-# @used-by :meth:`test_upwork_data.UpworkDataExtractorTests.test_pdf_extractor_xml_layout_and_raw_stream_ligature_fallback()`
 # @used-by :mod:`agent_tools.upwork_data`
 def discover_pdf_ligature_repairs(pdf_bytes: bytes) -> dict[str, str]:
 	return PdfLigatureRepairer.discover_repairs(pdf_bytes)
-# @used-by :meth:`test_upwork_data.UpworkDataExtractorTests.test_shared_table_bullet_rows_across_markdown_and_csv()`
 # @used-by :mod:`agent_tools.upwork_data`
 def extract_attachment_markdown(path_or_name, raw_bytes: bytes | None=None) -> str:
 	return AttachmentExtractor.extract_markdown(path_or_name, raw_bytes, pdf_fn=extract_pdf_markdown, docx_fn=extract_docx_markdown)
-# @used-by :meth:`test_onboarding.EvidenceTests.test_domain_mentions_include_vendors_and_keep_full_hostnames()`
 # @used-by :mod:`agent_tools.upwork_data`
 def extract_candidate_domains(texts: list[str]) -> list[str]:
 	return ClientMetadataExtractor.extract_candidate_domains(texts)
@@ -60,7 +57,6 @@ def extract_client_names(work_history: list[dict]) -> list[dict]:
 	return ClientMetadataExtractor.extract_client_names(work_history)
 # @used-by :func:`extract_attachment_markdown()`
 # @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_docx()`
-# @used-by :meth:`test_readable_links.ReadableReferenceTests.test_docx_hyperlinks_are_readable_without_altering_their_visible_source_text()`
 # @used-by :mod:`agent_tools.upwork_data`
 def extract_docx_markdown(raw_bytes: bytes) -> str:
 	return DocxMarkdownExtractor(raw_bytes).extract()
@@ -82,11 +78,9 @@ def extract_upwork_job_url_id(url: str, *, allow_query_or_fragment: bool=False) 
 # @used-by :mod:`agent_tools.upwork_data`
 def format_duration_ru(seconds: int | float | None) -> str:
 	return LoomVideoExtractor.format_duration_ru(seconds)
-# @used-by :meth:`test_onboarding.EvidenceTests.test_embedded_fences_do_not_end_the_manual_description()`
 # @used-by :mod:`agent_tools.upwork_data`
 def format_kb_project_md(data: dict) -> str:
 	return KbProjectMdFormatter(data).render()
-# @used-by :meth:`test_upwork_data.UpworkDataExtractorTests.test_shared_table_bullet_rows_across_markdown_and_csv()`
 # @used-by :mod:`agent_tools.upwork_data`
 def format_table_bullet_rows(rows: list[list[str]], headers: list[str] | None=None) -> list[str]:
 	return MarkdownTableSanitizer.format_table_bullet_rows(rows, headers)
@@ -105,7 +99,6 @@ def parse_webvtt_phrases(vtt_text: str) -> list[dict]:
 # @used-by :mod:`agent_tools.upwork_data`
 def resolve_nuxt_devalue(arr: list, idx: int=0, seen: set[int] | None=None):
 	return JobUrlParser.resolve_nuxt_devalue(arr, idx, seen)
-# @used-by :meth:`test_upwork_data.UpworkDataExtractorTests.test_shared_table_bullet_rows_across_markdown_and_csv()`
 # @used-by :mod:`agent_tools.upwork_data`
 def sanitize_kb_markdown(text: str) -> str:
 	return MarkdownTableSanitizer.sanitize_kb_markdown(text)

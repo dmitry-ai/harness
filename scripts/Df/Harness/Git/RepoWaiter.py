@@ -12,7 +12,6 @@ DEFAULT_WAIT_TIMEOUT_SECONDS = 180.0
 class RepoWaiter:
 	# @used-by :func:`agent_tools.repo_wait.wait_for_repo()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__wait_active_leases()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	def __init__(self, repo: Path | str, *, clean: bool=False, lease_free: bool=False, timeout: float=DEFAULT_WAIT_TIMEOUT_SECONDS, poll_interval: float=DEFAULT_WAIT_POLL_SECONDS, leases_dir: Path | None=None) -> None:
 		resolved = Path(repo).resolve()
 		self.__main_repo = RepoGate(resolved).main_repo() if (resolved / '.git').exists() else resolved
@@ -35,7 +34,6 @@ class RepoWaiter:
 		return {'ready': ready, 'clean': is_clean, 'lease_free': is_free, 'dirty_files': dirty, 'holder': st.get('holder'), 'queue_length': len(st.get('queue') or [])}
 	# @used-by :func:`agent_tools.repo_wait.wait_for_repo()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__wait_active_leases()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	def wait(self) -> dict[str, Any]:
 		started = time.monotonic()
 		deadline = started + self.__timeout

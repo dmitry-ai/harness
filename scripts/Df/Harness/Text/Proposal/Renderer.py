@@ -10,7 +10,6 @@ from Df.Harness.lib.text_sections import PROPOSAL_NUMBER_KEY, dfh_build_render_r
 class Renderer:
 	# @used-by :func:`agent_tools.proposal.render()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__transform_keyed()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_proposal_subsystem_roundtrip_and_fields()`
 	def __init__(self, source: str, previous: str | None=None) -> None:
 		self.__source = source
 		self.__previous = previous
@@ -59,7 +58,6 @@ class Renderer:
 		return dfh_reassemble_lines(self.__source, lines, out)
 	# @used-by :func:`agent_tools.proposal.render()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__transform_keyed()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_proposal_subsystem_roundtrip_and_fields()`
 	def render(self) -> tuple[str, dict, list[Finding]]:
 		lines = dfh_scan(self.__source)
 		findings, external_changes = ([], [])

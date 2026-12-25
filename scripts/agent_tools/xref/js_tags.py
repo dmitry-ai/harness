@@ -4,7 +4,6 @@ from pathlib import Path
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 from Df.Core.lib.text.trim import df_trim_text_left_right
 from Df.Harness.Xref.Js.Tags import Tags
-# @used-by :meth:`test_df_harness_dedup_s8.DfHarnessDedupS8Tests.test_normalize_and_trim_delegation_to_df()`
 # @used-by :mod:`agent_tools.xref.js_tags`
 def _parse_jsdoc_lines(lines: list[str], start_idx: int, end_idx: int, rel_path: str) -> dict:
 	return Tags.parse_jsdoc_lines(lines, start_idx, end_idx, rel_path, trim_lr_fn=df_trim_text_left_right)

@@ -4,7 +4,7 @@ from pathlib import Path
 from Df.Core.Codec.FileUriCodec import FileUriCodec
 # 2026-11-26 "Extract general duplicated helpers into Df/Core and Df/Qa": https://github.com/dmitry-ai/harness/issues/378
 # Return True iff resolved `child` lies inside or equals resolved `parent`.
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_fs_and_git_helpers()`
+# @used-by unused
 def df_path_inside(child: str | Path, parent: str | Path) -> bool:
 	try:
 		r = Path(child).resolve().is_relative_to(Path(parent).resolve())
@@ -15,7 +15,6 @@ def df_path_inside(child: str | Path, parent: str | Path) -> bool:
 # @used-by :func:`Df.Harness.lib.hook_addon_ops._norm_posix()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLockFinder.WorktreeLockFinder.__norm_posix()`
 # @used-by :meth:`Df.Harness.Tdd.CodeClassifier.CodeClassifier.norm_posix()`
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_fs_and_git_helpers()`
 def df_path_posix(path: str | Path) -> str:
 	return path.as_posix() if isinstance(path, Path) else str(path).replace('\\', '/')
 # Return effective lowercase file suffix, treating dotfiles such as `.py` as their own suffix.
@@ -34,14 +33,12 @@ def df_path_posix(path: str | Path) -> str:
 # @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__iter_untracked_files()`
 # @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.dirty_referencing_issue()`
 # @used-by :meth:`Df.Harness.Tdd.CommentDiff.CommentDiff.detect_language()`
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_fs_and_git_helpers()`
 def df_path_suffix(path: str | Path) -> str:
 	p = Path(path)
 	return p.suffix.lower() or (p.name.lower() if p.name.startswith('.') else '')
 # Return `(st_mtime_ns, st_size)` for an existing path, or None if unavailable.
 # @used-by :func:`Df.Harness.lib.path_state._fast_sig()`
 # @used-by :meth:`Df.Harness.Analysis.ObservationHtmlResolver.ObservationHtmlResolver.resolve()`
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_fs_and_git_helpers()`
 def df_stat_sig(path: str | Path) -> tuple[int, int] | None:
 	try:
 		st = Path(path).stat()
@@ -51,7 +48,6 @@ def df_stat_sig(path: str | Path) -> tuple[int, int] | None:
 	return r
 # 2026-12-08 "Introduce layered Core and Harness text codecs with initial consumer migration": https://github.com/dmitry-ai/harness/issues/622
 # Decode a `file://` URI into a readable host path string.
-# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.test_consumer_delegation_and_behavior()`
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_fs_and_git_helpers()`
+# @used-by unused
 def df_uri_file_decode(uri: str) -> str:
 	return FileUriCodec.decode_file_uri(uri)

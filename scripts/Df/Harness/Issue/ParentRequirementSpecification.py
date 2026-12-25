@@ -292,9 +292,6 @@ class ParentRequirementSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__check_parent_requirement()`
-	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_04_single_root_fix_with_deferred_doc5_problem_and_foreign_turn_stay_unblocked()`
-	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_05_r1_f1_f2_f5_github_issues_closed_parent_fence_and_linked_refusal()`
-	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_06_r1_f3_f4_fetch_uncommitted_doc5_second_commit_and_subagent_walk()`
 	@classmethod
 	def check_commit_requires_parent(cls, repo_root: Path, project_root: Path | None, issue_url: str, *, ev_data: Mapping[str, Any] | None=None) -> str | None:
 		r: str | None = None

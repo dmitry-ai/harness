@@ -74,7 +74,6 @@ def dfh_classify_provenance_tier(path: Path, root: Path | None=None) -> str:
 	return r
 # @used-by :func:`agent_tools.grounding_helpers.clean_line_for_number_grounding()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.line_grounded_numbers_check()`
-# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_01_local_source_auditor_thousand_grouping_and_bare_issue_refs()`
 def dfh_clean_line_for_number_grounding(sline: str, *, is_ticket: bool=False) -> str:
 	cleaned = re.sub(r'\[[^\]]*\]\([^)]*\)', ' ', sline)
 	cleaned = re.sub(r'https?://\S+|file://\S+', ' ', cleaned)
@@ -208,7 +207,6 @@ def dfh_quote_segments_present(q_raw: str, obs_norm: str, min_seg_len: int=12) -
 	return r
 # @used-by :func:`agent_tools.source_grounding.read_only_grounding()`
 # @used-by :meth:`Df.Harness.Issue.CommentGrounder.CommentGrounder.check_grounding()`
-# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
 @contextmanager
 def dfh_read_only_grounding():
 	tok = _READ_ONLY_GROUNDING.set(True)

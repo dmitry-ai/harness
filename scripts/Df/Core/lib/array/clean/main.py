@@ -22,12 +22,11 @@ def _is_custom_object(v: Any) -> bool:
 # @used-by :func:`Df.Qa.lib.dump.kv.table.df_kv_table()`
 # @used-by :func:`dfa_remove_objects()`
 # @used-by :meth:`Df.Qa.Failure.Failure._sections()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_assert_clean_and_filter()`
 def df_clean(r: list[Any] | dict[Any, Any], *k: Any) -> list[Any] | dict[Any, Any]:
 	return df_clean_r(r, [False, *df_args(list(k))], False)
 # 2017-02-18 Filter out empty, None, or explicitly excluded keys from an associative dict.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/clean/main.php#L96-L117
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_assert_clean_and_filter()`
+# @used-by unused
 def df_clean_keys(a: dict[Any, Any], *remove: Any) -> dict[Any, Any]:
 	from Df.Qa.lib.validation.assert_.array import df_assert_assoc
 	df_assert_assoc(a)
@@ -42,8 +41,6 @@ def df_clean_keys(a: dict[Any, Any], *remove: Any) -> dict[Any, Any]:
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_journal_trace()`
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_turn_trace()`
 # @used-by :meth:`Df.Harness.Project.Diagnostics.Diagnostics.__init__()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_assert_clean_and_filter()`
-# @used-by :meth:`test_df_harness_dedup_s8.DfHarnessDedupS8Tests.test_clean_null_and_unique_fast_delegation_to_df()`
 # @used-by :mod:`agent_tools.diagnostics`
 def df_clean_null(r: list[Any] | dict[Any, Any]) -> list[Any] | dict[Any, Any]:
 	return {k: v for k, v in r.items() if None is not v} if isinstance(r, dict) else [v for v in r if None is not v]
@@ -51,14 +48,13 @@ def df_clean_null(r: list[Any] | dict[Any, Any]) -> list[Any] | dict[Any, Any]:
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/clean/main.php#L127-L146
 # @used-by :func:`df_clean()`
 # @used-by :meth:`Df.Core.Html.Tag.Tag.__init__()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_assert_clean_and_filter()`
 def df_clean_r(r: list[Any] | dict[Any, Any], k: list[Any] | None=None, req: bool=True) -> list[Any] | dict[Any, Any]:
 	rem = [*(k or ()), '', None, [], {}]
 	cur = df_map(r, lambda v: df_clean_r(v, rem) if isinstance(v, (list, dict)) else v) if req else r
 	return df_filter(cur, lambda v: not _in_strict(v, rem))
 # 2018-08-11 Recursively strip object instances from nested dicts/lists, optionally cleaning empty containers.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/clean/main.php#L158-L172
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_assert_clean_and_filter()`
+# @used-by unused
 def dfa_remove_objects(v: list[Any] | dict[Any, Any], clean: bool=True) -> list[Any] | dict[Any, Any]:
 	if isinstance(v, dict):
 		r: list[Any] | dict[Any, Any] = {k: (dfa_remove_objects(val, clean) if isinstance(val, (list, dict)) else val) for k, val in v.items() if not _is_custom_object(val)}

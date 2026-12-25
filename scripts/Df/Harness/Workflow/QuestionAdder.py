@@ -10,7 +10,6 @@ class QuestionAdder:
 	# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
 	# @used-by :meth:`Df.Harness.Analysis.SchemaHelp.SchemaHelp.__question()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRegistry.QuestionRegistry.add()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_question_registry_and_auditors()`
 	def __init__(self, root, ident: str, question: str, impact: str, done_when: str, inputs: list, outputs: list, *, requirements=None, supersedes: str | None=None, update_fn=None) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__pp = project_paths(root, exact_root=True)
@@ -60,7 +59,6 @@ class QuestionAdder:
 			raise ValueError('Declare exact project-owned outputs under \ua616; not workflow state')
 		return permitted
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRegistry.QuestionRegistry.add()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_question_registry_and_auditors()`
 	def add(self) -> dict:
 		if not re.fullmatch('[A-Z][A-Z0-9-]*', self.__ident) or not all((isinstance(x, str) and x.strip() for x in (self.__question, self.__impact, self.__done_when))):
 			raise ValueError('Question needs a stable ID, question, impact and completion criterion')

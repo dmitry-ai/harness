@@ -14,7 +14,6 @@ class IntakeIndexer:
 	__SPLIT_INTRO_VARIANTS = (b'Previous paths in receipts record provenance only.  \nWorking links point to permanent evidence.', b'Previous paths in receipts record provenance only.\nWorking links point to permanent evidence.', b'Previous paths in receipts record provenance only.\n\nWorking links point to permanent evidence.')
 	# @used-by :func:`agent_tools.intake._index()`
 	# @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__init__()`
-	# @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_02_owned_publisher_migrates_legacy_line4_and_preserves_manual_notes()`
 	def __init__(self, project: Path) -> None:
 		self.__project = project
 	# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
@@ -46,7 +45,6 @@ class IntakeIndexer:
 	# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
 	# @used-by :func:`agent_tools.intake._index()`
 	# @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__init__()`
-	# @used-by :meth:`test_intake_doc4_and_question_recovery.IntakeDoc4MigrationTests.test_02_owned_publisher_migrates_legacy_line4_and_preserves_manual_notes()`
 	def rebuild(self) -> None:
 		pp = project_paths(self.__project, exact_root=True)
 		kb_rel, ev_rel = (pp.rel_to_root(pp.kb_dir), pp.rel_to_root(pp.evidence_dir))

@@ -144,7 +144,6 @@ class NotPlannedArchiver:
 				break
 		return r
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__finalize_close()`
-	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_05_open_sibling_cleaned_not_superseded_and_real_junction_repo_root_refused()`
 	@staticmethod
 	def apply_close_outcome(out: dict[str, Any], args: Any, repo_slug: str, number: int, fetched: Mapping[str, Any], code_repo: Path | None, project_root: str | Path | None) -> None:
 		if 'not_planned' == str(getattr(args, 'reason', '') or '').strip().lower():
@@ -155,7 +154,6 @@ class NotPlannedArchiver:
 			if res.get('archived') or res.get('blocked'):
 				out['arch_not_planned'] = res
 	# @used-by :meth:`NotPlannedArchiver.apply_close_outcome()`
-	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_04_not_planned_ignores_open_approved_ledger_and_refuses_linked_index()`
 	@staticmethod
 	def archive_on_not_planned_close(project_root: str | Path | None, repo_slug: str, number: int, fetched: Mapping[str, Any], *, code_repo: Path | None=None, parent_number: int | None=None) -> dict[str, Any]:
 		issue_url = f'https://github.com/{repo_slug}/issues/{int(number)}'.lower()
@@ -171,7 +169,6 @@ class NotPlannedArchiver:
 			r = ReviewIndexRepository.locked_update(store_root, lambda idx: NotPlannedArchiver.__mutate_index(idx, issue_url, parent_key))
 		return r
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__verify_close_prereqs()`
-	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_05_open_sibling_cleaned_not_superseded_and_real_junction_repo_root_refused()`
 	@staticmethod
 	def check_close_preflight(workspace: Any, args: Any, repo_slug: str, number: int, consumable: list[tuple[Path, bytes]], project_root: str | Path | None) -> tuple[Path | None, str | None, str]:
 		raw_rr = getattr(args, 'repo_root', None)
@@ -196,8 +193,6 @@ class NotPlannedArchiver:
 	# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.__sibling_repo_clean()`
 	# @used-by :meth:`NotPlannedArchiver.__mutate_index()`
 	# @used-by :meth:`NotPlannedArchiver.check_close_preflight()`
-	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_06_r4_unlinked_parent_resolution_junction_root_and_linked_dot_git_refused()`
-	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_07_not_planned_checks_dirty_main_repo_via_repo_is_dirty()`
 	@staticmethod
 	def has_unclean_worktree(target_repos: set[str]) -> bool:
 		r = False

@@ -51,7 +51,6 @@ def _side_needs_bucketing(side_p: Path) -> bool:
 					break
 	return r
 # @used-by :func:`dfh_journal_pair_names()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def _resolve_dual_pair_names(directory: Path) -> tuple[str, str]:
 	v2_files = any((bool(dfh_iter_side_step_files(directory / sub)) for sub in V2_PAIR if (directory / sub).is_dir()))
 	v1_files = any((bool(dfh_iter_side_step_files(directory / sub)) for sub in V1_PAIR if (directory / sub).is_dir()))
@@ -86,7 +85,6 @@ def dfh_canonicalize_journal_dir_identity(journal_path: str | Path) -> Path:
 # @used-by :func:`Df.Harness.lib.journal_upgrade._unit_needs_upgrade()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_ensure_project_journal_upgraded()`
 # @used-by :func:`dfh_step_file()`
-# @used-by :meth:`test_agent_tools.JournalTests.test_o_journal_20_entry_bucketing_and_partial_range_normalization()`
 def dfh_detect_journal_version(directory: Path) -> int:
 	d = Path(directory)
 	if V1_PAIR == dfh_journal_pair_names(d):
@@ -110,8 +108,6 @@ def dfh_digest(data: bytes) -> str:
 	return hashlib.sha256(data).hexdigest()
 # @used-by :func:`dfh_resolve_migrated_step_file()`
 # @used-by :func:`dfh_step_file()`
-# @used-by :meth:`test_agent_tools.JournalTests.test_o_journal_20_entry_bucketing_and_partial_range_normalization()`
-# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_orphan_pair_adopted_without_duplicate_and_overwritten_claimed_pair_flags_conflict()`
 def dfh_find_step_file(side_dir: Path, step: int) -> Path | None:
 	r: Path | None = None
 	side_p = Path(side_dir)
@@ -153,12 +149,6 @@ def dfh_is_step_md(path: Path) -> bool:
 # @used-by :func:`Df.Harness.lib.journal_upgrade._summarize_v2_buckets()`
 # @used-by :func:`_resolve_dual_pair_names()`
 # @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.__check_duplicates()`
-# @used-by :meth:`test_readable_links.ReadableProjectTests.test_record_answer_blocks_encoded_authored_links_before_any_journal_mutation()`
-# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_concurrent_native_reconciliation_creates_one_pair()`
-# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_native_sync_recovers_a_completely_skipped_prepare_once()`
-# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_foreground_integrity_check_preserves_a_deleted_completed_journal_file()`
-# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_matching_native_request_ids_reuse_an_existing_record_answer_group()`
-# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_missing_completed_group_receipt_cannot_create_a_duplicate_exchange()`
 def dfh_iter_side_step_files(side_dir: Path) -> list[tuple[int, Path]]:
 	side_p = Path(side_dir)
 	found: dict[int, Path] = {}
@@ -182,8 +172,6 @@ def dfh_journal_bucket_bounds(step: int, bucket_size: int=JOURNAL_BUCKET_SIZE) -
 # @used-by :func:`_side_needs_bucketing()`
 # @used-by :func:`dfh_find_step_file()`
 # @used-by :func:`dfh_step_file()`
-# @used-by :func:`test_journal_integrity._write_step_pair()`
-# @used-by :meth:`test_agent_tools.JournalTests.test_o_journal_20_entry_bucketing_and_partial_range_normalization()`
 def dfh_journal_bucket_name(step: int, bucket_size: int=JOURNAL_BUCKET_SIZE) -> str:
 	start, end = dfh_journal_bucket_bounds(step, bucket_size)
 	return f'{start}{JOURNAL_RANGE_SEP}{end}'
@@ -200,8 +188,6 @@ def dfh_journal_bucket_name(step: int, bucket_size: int=JOURNAL_BUCKET_SIZE) -> 
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_record_step()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_step_errors()`
 # @used-by :func:`dfh_resolve_migrated_step_file()`
-# @used-by :func:`test_artifact_backfill_reconciler._seed_prepared_journal()`
-# @used-by :func:`test_turn_scanner_and_stop_gate_prose._setup_multi_request_scan()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__apply_backfill_writes()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__commit_locked()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
@@ -215,11 +201,6 @@ def dfh_journal_bucket_name(step: int, bucket_size: int=JOURNAL_BUCKET_SIZE) -> 
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.__load_latest_reply()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
-# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_06_multistep_backfill_preserves_canonical_first_step_response_file()`
-# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_02_completion_record_and_orphan_matching_preserve_raw_body_sha256()`
-# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_journal_tail()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
 def dfh_journal_pair_dirs(directory: Path) -> tuple[Path, Path]:
 	d = Path(directory)
 	req_name, res_name = dfh_journal_pair_names(d)
@@ -251,8 +232,6 @@ def dfh_journal_pair_names(directory: Path) -> tuple[str, str]:
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_find_orphan_or_overwritten_steps()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_matching_group_response()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_effective_response()`
-# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_01_journal_core_norm_and_stop_gate_prepared_match_on_composite_envelope()`
-# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_02_completion_record_and_orphan_matching_preserve_raw_body_sha256()`
 # @used-by :mod:`agent_tools.completion`
 def dfh_norm_journal_response_text(text: str) -> str:
 	from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
@@ -265,7 +244,6 @@ def dfh_norm_journal_response_text(text: str) -> str:
 # @used-by :func:`Df.Harness.lib.journal_records._match_orphan_window()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_find_orphan_or_overwritten_steps()`
 # @used-by :func:`dfh_norm_journal_response_text()`
-# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_02_completion_record_and_orphan_matching_preserve_raw_body_sha256()`
 # @used-by :mod:`agent_tools.completion`
 def dfh_norm_journal_text(text: str) -> str:
 	return dfh_strip_local_file_scheme((text or '').replace('\r\n', '\n'))
@@ -294,7 +272,6 @@ def dfh_raw_state_dir(eff: Path, *, data_root: Path | None=None) -> Path:
 # @used-by :func:`Df.Harness.lib.shadow_clone.dfh_remap_shadow_state()`
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_stage_command_shadow_copies()`
 # @used-by :func:`agent_tools.completion._directory()`
-# @used-by :func:`test_turn_scanner_and_stop_gate_prose._setup_multi_request_scan()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__apply_issue_state_details()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_statuses_and_journal()`
 # @used-by :meth:`Df.Harness.Project.Rename.PostRenameVerifier.PostRenameVerifier.__collect_journal_errors()`
@@ -304,12 +281,6 @@ def dfh_raw_state_dir(eff: Path, *, data_root: Path | None=None) -> Path:
 # @used-by :meth:`Df.Harness.Workflow.AnswerRecorder.AnswerRecorder.record()`
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.__load_latest_reply()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_live_five_projects_integration_across_harness_subsystems_and_cli()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_v1_journal_only_upgrade_preserves_v1_project_layout_and_historical_receipts()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
-# @used-by :meth:`test_turn_completion.AnswerPreparationRunnerTests.test_gate_id_auto_clearing_and_resolve_journal_dir()`
-# @used-by :meth:`test_turn_completion_auditors.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
 def dfh_resolve_journal_dir(root: Path, selected=None) -> Path:
 	pp = dfh_project_paths(Path(root).resolve(), exact_root=True)
 	if selected:
@@ -324,8 +295,6 @@ def dfh_resolve_journal_dir(root: Path, selected=None) -> Path:
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_effective_response()`
 # @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.__validate_local_target()`
 # @used-by :meth:`Df.Harness.Workflow.ReceiptVerifier.ReceiptVerifier.__resolve_artifact()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_v1_journal_only_upgrade_preserves_v1_project_layout_and_historical_receipts()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
 def dfh_resolve_migrated_step_file(path: str | Path) -> Path:
 	p = Path(path)
 	r = p.resolve() if p.is_file() else p
@@ -353,7 +322,6 @@ def dfh_resolve_migrated_step_file(path: str | Path) -> Path:
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_recover_step()`
 # @used-by :func:`agent_tools.shadow_replay_clone._legacy_shadow_patch_ctx()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__load_existing_group()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
 def dfh_same_journal_identity(first: str | Path | None, second: str | Path | None) -> bool:
 	from agent_tools.project_rename_state import same_journal_identity_with_rename
 	base_fn = lambda a, b: same_journal_identity_with_rename(a, b, dfh_canonicalize_journal_dir_identity)
@@ -383,38 +351,11 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_write_turn_reservations()`
 # @used-by :func:`Df.Harness.lib.shadow_clone.dfh_remap_shadow_state()`
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_stage_command_shadow_copies()`
-# @used-by :func:`test_artifact_backfill_reconciler._seed_prepared_journal()`
-# @used-by :func:`test_conflict_reservation_adopt._patch_reservation_steps()`
-# @used-by :func:`test_project_rename._assert_renamed_journal_and_state()`
-# @used-by :func:`test_project_rename._seed_project_artifacts()`
-# @used-by :func:`test_turn_scanner_and_stop_gate_prose._setup_multi_request_scan()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__commit_step()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__resolve_issue_group_file()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__prepare_stage()`
-# @used-by :meth:`test_agent_tools.JournalTests.test_concurrent_real_processes_same_request_get_distinct_pairs()`
-# @used-by :meth:`test_agent_tools.JournalTests.test_exact_bytes_and_no_keyword_authorization()`
-# @used-by :meth:`test_agent_tools.JournalTests.test_failed_second_write_recovers_with_token()`
-# @used-by :meth:`test_agent_tools.JournalTests.test_process_crash_releases_lock_and_reservation_is_recoverable()`
-# @used-by :meth:`test_agent_tools.JournalTests.test_recovery_does_not_overwrite_conflict()`
-# @used-by :meth:`test_agent_tools.UpworkProjectTests.test_agent_data_dir_prefers_vai_directory()`
-# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_06_multistep_backfill_preserves_canonical_first_step_response_file()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_stale_released_conflict_pruning_and_acknowledged_gap_rejection()`
-# @used-by :meth:`test_journal_idle_sync_and_liveness.JournalIdleSyncAndLivenessTests.test_live_running_parallel_reservation_not_orphaned_while_idle_stuck_is_orphaned()`
-# @used-by :meth:`test_journal_integrity.JournalIntegrityM4Tests.test_finalize_stage_blocks_step_gap_dangling_reservation_and_reconciliation_error()`
-# @used-by :meth:`test_journal_integrity.JournalIntegrityM4Tests.test_validate_step_strict_sequence_and_check_project_detect_gaps_and_orphans()`
-# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_05_retires_superseded_and_unowned_committed_prepared_turns_from_pending_index()`
-# @used-by :meth:`test_onboarding.IsolationTests.test_pending_journal_cannot_be_recovered_into_another()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
-# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_data_dir_for_supports_exact_root_and_state_dir_skips_host_scan()`
-# @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_antigravity_journal_conversation_auto_titling_and_comma_append()`
-# @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_registered_empty_launcher_project_tracks_pre_init_failures_and_hands_off_to_daily_project()`
-# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_adopt_requests_isolates_foreign_answer_group_mismatch()`
-# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_orphan_pair_adopted_without_duplicate_and_overwritten_claimed_pair_flags_conflict()`
-# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_complete_group_metadata_tamper_does_not_pass_historical_identity()`
-# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_legacy_complete_group_without_turn_state_exposes_proof_gap_without_readmission()`
-# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_missing_completed_group_receipt_cannot_create_a_duplicate_exchange()`
 def dfh_state_dir(directory: Path) -> Path:
 	return dfh_raw_state_dir(dfh_canonicalize_journal_dir_identity(directory))
 # @used-by :func:`Df.Harness.lib.completion_record._build_record_receipt()`
@@ -427,8 +368,6 @@ def dfh_state_dir(directory: Path) -> Path:
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_matching_group_response()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_publish_step()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_step_errors()`
-# @used-by :func:`test_artifact_backfill_reconciler._seed_prepared_journal()`
-# @used-by :func:`test_turn_scanner_and_stop_gate_prose._setup_multi_request_scan()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__apply_backfill_writes()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__commit_locked()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
@@ -442,9 +381,6 @@ def dfh_state_dir(directory: Path) -> Path:
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__find_reply_path()`
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.__load_latest_reply()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
-# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_06_multistep_backfill_preserves_canonical_first_step_response_file()`
-# @used-by :meth:`test_journal_metadata.JournalMetadataIntegrationTests.test_codex_prepare_reprepare_and_unprepared_recovery_prepend_metadata()`
-# @used-by :meth:`turn_completion_bases.CompletionCaseBase.saved()`
 def dfh_step_file(side_dir: Path, step: int, *, directory: Path | None=None) -> Path:
 	side_p = Path(side_dir)
 	found = dfh_find_step_file(side_p, step)
@@ -456,7 +392,6 @@ def dfh_step_file(side_dir: Path, step: int, *, directory: Path | None=None) -> 
 	return r
 # 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
 # @used-by :func:`dfh_norm_journal_text()`
-# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_strip_local_file_scheme_and_journal_delegation()`
 # @used-by :mod:`agent_tools.completion`
 def dfh_strip_local_file_scheme(text: str) -> str:
 	return PathUriCodec.strip_local_file_scheme(text)

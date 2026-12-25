@@ -150,10 +150,6 @@ class TurnBeginCommandSpecification:
 	# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops._evaluate_hook_spec_report()`
 	# @used-by :meth:`TurnBeginCommandSpecification.is_message_satisfied()`
-	# @used-by :meth:`test_command_regex_ban.TestCommandRegexBanAndCliLazyImports.test_turn_begin_command_specification_rejects_x_flags_and_accepts_plain_python()`
-	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_04_turn_begin_command_spec_validates_source_and_runtime_message()`
-	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_02_pre_invocation_gate_opencode_turn_begin_pointer_and_dedup()`
-	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_04_turn_begin_command_spec_and_startup_budget()`
 	@classmethod
 	def evaluate_message(cls, payload: Mapping[str, Any], *, expected_turn_key: str | None=None, expected_conversation_id: str | None=None) -> list[str]:
 		msg = cls.__extract_system_message(payload)
@@ -185,12 +181,11 @@ class TurnBeginCommandSpecification:
 				missing = [tok for tok in cls.REQUIRED_SOURCE_TOKENS if tok not in blob]
 				r = [f"TurnBeginCommandSpecification: {cls.ENTRY_FUNCTION} in {rel_path} omits required token(s): {', '.join(missing)}"] if missing else []
 		return r
-	# @used-by :meth:`test_active_worktrees_diagnostics.ActiveWorktreesDiagnosticsTests.test_03_turn_begin_message_and_worktree_isolation_gate_surface_active_worktrees()`
-	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_04_turn_begin_command_spec_validates_source_and_runtime_message()`
+	# @used-by unused
 	@classmethod
 	def is_message_satisfied(cls, payload: Mapping[str, Any], *, expected_turn_key: str | None=None, expected_conversation_id: str | None=None) -> bool:
 		return 0 == len(cls.evaluate_message(payload, expected_turn_key=expected_turn_key, expected_conversation_id=expected_conversation_id))
-	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_04_turn_begin_command_spec_validates_source_and_runtime_message()`
+	# @used-by unused
 	@classmethod
 	def is_satisfied_by(cls, source: str) -> bool:
 		return 0 == len(cls.evaluate_source(source))
@@ -200,7 +195,7 @@ class TurnBeginCommandSpecification:
 	@classmethod
 	def is_target(cls, rel_path: str) -> bool:
 		return cls.__norm_rel(rel_path) == cls.TARGET_PATH
-	# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_04_turn_begin_command_spec_validates_source_and_runtime_message()`
+	# @used-by unused
 	@classmethod
 	def verify_staged(cls, repo_root: Path, staged_paths: Sequence[str], *, use_index: bool=True) -> list[str]:
 		repo = Path(repo_root).resolve()

@@ -248,20 +248,17 @@ class AppRegistry:
 	# @used-by :meth:`AppRegistry.__app_subdirs()`
 	# @used-by :meth:`AppRegistry.__resolve_repo_apps_and_root()`
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__prepare_codex_outputs()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_06_round1_registry_roundtrip_and_confinement()`
 	@classmethod
 	def active_app_ids(cls, root: Path | str | None) -> tuple[str, ...]:
 		return cls.__resolve_direct_apps(root)[0]
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
+	# @used-by unused
 	@classmethod
 	def active_app_ids_for_payload(cls, payload: Mapping[str, Any] | None) -> tuple[str, ...]:
 		return cls.resolve_apps_and_root_for_paths(cls.__extract_payload_paths(payload))[0]
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`AppRegistry.merged_registry_for_root()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_07_round1_codex_publish_and_latency_budget()`
 	@classmethod
 	def active_app_ids_for_repo(cls, repo: Path | str | None) -> tuple[str, ...]:
 		return cls.__resolve_repo_apps_and_root(repo)[0]
@@ -283,8 +280,6 @@ class AppRegistry:
 	# @used-by :meth:`AppRegistry.merged_registry_for_root()`
 	# @used-by :meth:`AppRegistry.sub_registry_for_apps()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_06_round1_registry_roundtrip_and_confinement()`
 	@classmethod
 	def aspect_specs_for_apps(cls, app_ids: Sequence[str], *, primary: Path | str | None=None) -> tuple[Any, ...]:
 		specs: list[Any] = []
@@ -293,7 +288,7 @@ class AppRegistry:
 				if isinstance(item, Mapping):
 					specs.append(cls.__build_aspect_spec(item))
 		return tuple(specs)
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
+	# @used-by unused
 	@classmethod
 	def load_symbol(cls, app_id: str, entrypoint_key: str, *, primary: Path | str | None=None) -> Any:
 		eps = cls.__load_manifest(app_id, primary).get('entrypoints')
@@ -304,8 +299,6 @@ class AppRegistry:
 		return getattr(importlib.import_module(mod_name.strip()), attr_name.strip())
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__default_registry_for_turn()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_06_round1_registry_roundtrip_and_confinement()`
 	@classmethod
 	def merged_registry_for_root(cls, root: Path | str | None, base_registry: Any=None, *, primary: Path | str | None=None) -> Any:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
@@ -342,24 +335,20 @@ class AppRegistry:
 		return (tuple(found), app_root or (b_tuple[0] if b_tuple else None), b_tuple)
 	# @used-by :meth:`AppRegistry.rule_files_for_root()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__expected_discovery_entries()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_06_round1_registry_roundtrip_and_confinement()`
 	@classmethod
 	def rule_dirs_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
 		return cls.__app_subdirs(root, 'rules_dir', 'rules', primary)
 	# @used-by :func:`Df.Harness.lib.config_codex._run_codex_project_publish()`
 	# @used-by :func:`Df.Harness.lib.config_codex.dfh_project_rule_paths()`
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.run()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
 	@classmethod
 	def rule_files_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
 		return tuple((f for rdir in cls.rule_dirs_for_root(root, primary) for f in sorted(rdir.glob('*.md'))))
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__expected_discovery_entries()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
 	@classmethod
 	def skill_dirs_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
 		return cls.__app_subdirs(root, 'skills_dir', 'skills', primary)
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__evaluate()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
 	@classmethod
 	def sub_registry_for_apps(cls, app_ids: Sequence[str], *, primary: Path | str | None=None) -> Any:
 		from Df.Harness.Aspect.AspectRegistry import AspectRegistry

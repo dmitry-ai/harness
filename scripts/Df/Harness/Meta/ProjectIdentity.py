@@ -9,16 +9,12 @@ import tempfile
 class ProjectIdentity:
 	PROJECTS_DIR_CACHE: dict[tuple[str, int], list[dict[str, Any]]] = {}
 	# @used-by :func:`agent_tools.meta.identity.resolve_project_identity()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	# @used-by :mod:`Df.Harness.Meta.Builders`
 	def __init__(self, root: str | Path, *, ag_paths: dict[str, Any] | None=None, project_id: str | None=None) -> None:
 		self.__root = root
 		self.__ag_paths = ag_paths
 		self.__project_id = project_id
 	# @used-by :func:`agent_tools.meta.identity.resolve_project_identity()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	# @used-by :mod:`Df.Harness.Meta.Builders`
 	def resolve(self) -> dict[str, str]:
 		from agent_tools.path_registry import canonicalize_root_dir

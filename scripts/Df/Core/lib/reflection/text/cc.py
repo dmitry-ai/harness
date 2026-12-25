@@ -11,12 +11,11 @@ from Df.Core.lib.text.transform import df_ucfirst
 # 2016-02-08 Concatenate namespace segments with `\` after flattening and cleaning empty items.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/reflection/text/cc.php#L2-L15
 # @used-by :func:`df_cc_class_uc()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_reflection_text()`
 def df_cc_class(*a: Any) -> str:
 	return '\\'.join((str(x) for x in df_clean(dfa_flatten(list(a)))))
 # 2016-03-25 Concatenate namespace segments with `\` after capitalizing the first letter of each segment.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/reflection/text/cc.php#L17-L30
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_reflection_text()`
+# @used-by unused
 def df_cc_class_uc(*a: Any) -> str:
 	return df_cc_class(df_ucfirst(dfa_flatten(list(a))))
 # 2016-08-10 Format `Class::method` from (class, method) or a backtrace frame dict.
@@ -24,7 +23,6 @@ def df_cc_class_uc(*a: Any) -> str:
 # @used-by :func:`Df.Core.lib.caller.other.df_caller_m()`
 # @used-by :func:`Df.Core.lib.caller.other.df_caller_mf()`
 # @used-by :meth:`Df.Qa.Trace.Frame.Frame.method()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_reflection_text()`
 def df_cc_method(a1: Any, a2: str | None=None) -> str:
 	if a2:
 		parts: Any = [df_cts(a1), a2]

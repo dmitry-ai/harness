@@ -162,7 +162,6 @@ def _parse_iso_ts(raw: str | None) -> datetime | None:
 # 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 # @used-by :func:`dfh_run_large_transcript_latency_canary()`
 # @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.__run_pre_tool_probe()`
-# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_03_canary_probe_separates_wall_clock_and_uses_worker_barrier()`
 def dfh_canary_barrier_ctx(*, serialize: bool=False):
 	if not serialize or not dfh_is_parallel_worker_env():
 		r = nullcontext()
@@ -171,7 +170,6 @@ def dfh_canary_barrier_ctx(*, serialize: bool=False):
 		r = WorkerSemaphore.exclusive_barrier()
 	return r
 # @used-by :func:`dfh_evaluate_stage_verdict()`
-# @used-by :meth:`test_snapshot_latency_and_delegation_policy.SnapshotLatencyAndDelegationPolicyTests.test_inspect_fallback_timeout_spike_filters_timestamps_and_check_before_promote()`
 # @used-by :mod:`agent_tools.snapshot_latency_canary`
 def dfh_check_fallback_before_promote(store: Path, prior: dict, *, fail_on_fallback_spike: bool=False, spike_threshold: int=DEFAULT_FALLBACK_SPIKE_THRESHOLD) -> tuple[dict, str | None]:
 	since_raw = prior.get('updated_at') if isinstance(prior, dict) else None
@@ -197,7 +195,6 @@ def dfh_finalize_snapshot_promotion(store: Path, prior: dict, sha: str, ok: bool
 	fb_audit, fail = dfh_evaluate_stage_verdict(store, prior, sha, ok, detail, fail_on_fallback_spike=fail_on_fallback_spike)
 	return fail if None is not fail else {**activate_fn(), 'fallback_audit': fb_audit}
 # @used-by :func:`dfh_check_fallback_before_promote()`
-# @used-by :meth:`test_snapshot_latency_and_delegation_policy.SnapshotLatencyAndDelegationPolicyTests.test_inspect_fallback_timeout_spike_filters_timestamps_and_check_before_promote()`
 # @used-by :mod:`agent_tools.snapshot_latency_canary`
 def dfh_inspect_fallback_timeout_spike(store: Path, *, since_iso: str | None=None, threshold: int=DEFAULT_FALLBACK_SPIKE_THRESHOLD) -> dict:
 	log_file = Path(store) / 'fallback.log'
@@ -212,18 +209,10 @@ def dfh_inspect_fallback_timeout_spike(store: Path, *, since_iso: str | None=Non
 	return {'new_timeout_count': count, 'since': since_iso, 'spike_detected': count >= threshold, 'threshold': threshold}
 # 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
 # @used-by :func:`dfh_canary_barrier_ctx()`
-# @used-by :meth:`test_hook_runner_e2e_budget.HookRunnerE2EBudgetTests.test_all_four_hooks_cold_start_budget_and_single_write_dispatch()`
-# @used-by :meth:`test_hook_runner_e2e_budget.HookRunnerE2EBudgetTests.test_cold_start_runner_stays_within_25_percent_of_hooks_json_timeout()`
-# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
-# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_14_canary_probe_succeeds_even_with_shim_dir_on_path()`
-# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_15_system_git_resolver_and_canary_probe_from_shim_cwd()`
-# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_03_canary_probe_separates_wall_clock_and_uses_worker_barrier()`
 def dfh_is_parallel_worker_env() -> bool:
 	return '1' == os.environ.get('HARNESS_TEST_IN_WORKER')
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 # @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.run()`
-# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
-# @used-by :meth:`test_nested_workspace_canary_spec.NestedWorkspaceCanarySpecTests.test_02_canary_probe_passes_live_checkout_and_rejects_hijacking_snapshot()`
 def dfh_run_hook_spec_canary(staging: Path, *, timeout_seconds: float=60.0) -> tuple[bool, str]:
 	try:
 		proc = subprocess.run([sys.executable, '-I', '-c', HOOK_SPEC_CANARY_PROBE, str(Path(staging).resolve())], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout_seconds, check=False, creationflags=NO_WINDOW)
@@ -243,9 +232,6 @@ def dfh_run_hook_spec_canary(staging: Path, *, timeout_seconds: float=60.0) -> t
 # 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 # @used-by :func:`agent_tools.snapshot_canary._large_canary_via_facade()`
 # @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.run()`
-# @used-by :meth:`test_canary_structural_budget_live.CanaryStructuralBudgetLiveTests.test_06_live_worktree_passes_structural_canary_with_zero_scratch_opens_and_rescans()`
-# @used-by :meth:`test_canary_structural_budget_regressions.CanaryStructuralBudgetRegressionsTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
-# @used-by :meth:`test_snapshot_latency_canary_live.SnapshotLatencyCanaryLiveTests.test_live_worktree_passes_large_transcript_latency_canary()`
 # @used-by :mod:`agent_tools.snapshot_latency_canary`
 def dfh_run_large_transcript_latency_canary(staging: Path, *, max_median_seconds: float=LARGE_CANARY_MAX_MEDIAN_SECONDS, runs: int=LARGE_CANARY_RUNS, target_bytes: int=LARGE_TRANSCRIPT_BYTES, hang_timeout_seconds: float=CanaryStructuralBudget.IN_PROBE_HANG_WATCHDOG_SECONDS, serialize: bool=False) -> tuple[bool, str]:
 	_ = max_median_seconds

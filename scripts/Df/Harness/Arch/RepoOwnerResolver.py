@@ -183,8 +183,6 @@ class RepoOwnerResolver:
 		rel = '_/\ua616/data/arch-reviews' if cls.is_dual_repo_root(res) else '\ua616/data/arch-reviews'
 		return res / rel
 	# @used-by :meth:`RepoOwnerResolver.resolve_repo_owner()`
-	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_02a_linked_worktrees_subdirs_and_foreign_worktree_dir()`
-	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_03_gitdir_posix_host_paths_multiline_and_commondir_conformance()`
 	@classmethod
 	def gitdir_main_repo(cls, repo: Path | str | None) -> Path | None:
 		r: Path | None = None
@@ -215,7 +213,6 @@ class RepoOwnerResolver:
 	# @used-by :meth:`RepoOwnerResolver.__owner_at_ancestor()`
 	# @used-by :meth:`RepoOwnerResolver.arch_dir()`
 	# @used-by :meth:`RepoOwnerResolver.index_paths_for_root()`
-	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
 	@staticmethod
 	def is_dual_repo_root(owner: Path | str) -> bool:
 		res = Path(owner).resolve()
@@ -253,12 +250,6 @@ class RepoOwnerResolver:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.resolve_storage_root()`
 	# @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.owning_project_root()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__load_live_turn_policy()`
-	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_04_fresh_dual_repo_meta_ancestor_f8_and_tempdir_isolation()`
-	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_01_arbitrary_depth_owner_resolution_1_to_12_and_v2_topologies()`
-	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_02a_linked_worktrees_subdirs_and_foreign_worktree_dir()`
-	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_02b_dual_nested_subproject_and_mock_worktree()`
-	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_03_gitdir_posix_host_paths_multiline_and_commondir_conformance()`
-	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_04_registry_reverse_lookup_overrides_and_tempdir_isolation()`
 	@classmethod
 	def resolve_repo_owner(cls, repo: Path | str | None, *, allow_registry_scan: bool=False, standalone_fallback: bool=True) -> Path | None:
 		r: Path | None = None
@@ -271,7 +262,6 @@ class RepoOwnerResolver:
 				r = cls.__worktree_dir_owner(res) or cls.__resolve_anchor_owner(res, allow_registry_scan=allow_registry_scan, standalone_fallback=standalone_fallback)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.load_merged_index()`
-	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
 	@staticmethod
 	def root_from_index_path(idx_path: Path | str) -> Path:
 		idx_res = Path(idx_path).resolve()

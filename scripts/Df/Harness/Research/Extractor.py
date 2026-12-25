@@ -22,8 +22,6 @@ class Extractor:
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__hydrated_sections()`
 	# @used-by :meth:`Extractor.extract_file()`
 	# @used-by :meth:`Extractor.extract_observation()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_extractor_docx_pdf_tracking_and_sitemap_images()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_extractor_json_summarizer_and_challenge_classifier()`
 	def __init__(self, body: bytes, content_type: str, profile: str, charset: str='utf-8', *, status=None) -> None:
 		self.__body = body
 		self.__content_type = content_type
@@ -145,8 +143,6 @@ class Extractor:
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__hydrated_sections()`
 	# @used-by :meth:`Extractor.extract_file()`
 	# @used-by :meth:`Extractor.extract_observation()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_extractor_docx_pdf_tracking_and_sitemap_images()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_extractor_json_summarizer_and_challenge_classifier()`
 	def extract(self) -> dict:
 		if self.__profile not in PROFILES:
 			raise ValueError(f'Unknown profile: {self.__profile}; choose {PROFILES}')
@@ -168,7 +164,6 @@ class Extractor:
 				r = self.__extract_html(text)
 		return r
 	# @used-by :func:`agent_tools.research.extract_file()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_extractor_json_summarizer_and_challenge_classifier()`
 	@classmethod
 	def extract_file(cls, root, file, profile: str='document') -> dict:
 		from agent_tools.path_registry import project_paths
@@ -186,7 +181,6 @@ class Extractor:
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__build_item()`
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`
 	# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.__try_extract()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
 	@classmethod
 	def extract_observation(cls, root, reference: str, profile: str='html') -> dict:
 		from agent_tools.path_registry import project_paths

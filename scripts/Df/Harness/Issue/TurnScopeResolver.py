@@ -13,11 +13,6 @@ class TurnScopeResolver:
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_fatigued_for_workspace()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.record_issue_in_open_turns()`
 	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.__resolve_open_turns()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_turn_auditor_scope_completeness_and_turn_scope_resolver()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
-	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_codex_and_antigravity_multihop_parent_resolution_and_builders()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_05_turn_scope_resolver_opencode_multihop_case_insensitive_and_cycle_safe()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_06_r2_cross_instance_and_empty_platform_resolution()`
 	def __init__(self, open_files: list[tuple[Path, str, str]], active_plat: str, active_cid: str, *, env: dict[str, str] | None=None) -> None:
 		self.__open_files = open_files
 		self.__active_plat = active_plat
@@ -128,9 +123,6 @@ class TurnScopeResolver:
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_antigravity_parent()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_parent_for_platform()`
 	# @used-by :meth:`TurnScopeResolver.select()`
-	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_codex_and_antigravity_multihop_parent_resolution_and_builders()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_05_turn_scope_resolver_opencode_multihop_case_insensitive_and_cycle_safe()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_06_r2_cross_instance_and_empty_platform_resolution()`
 	@staticmethod
 	def resolve_primary_cid(platform: str, active_cid: str, *, env: Mapping[str, str] | None=None) -> str:
 		from Df.Harness.lib.runtime_conversations import OPENCODE_SESSION_RE
@@ -155,11 +147,6 @@ class TurnScopeResolver:
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_fatigued_for_workspace()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.record_issue_in_open_turns()`
 	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.__resolve_open_turns()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_turn_auditor_scope_completeness_and_turn_scope_resolver()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
-	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_codex_and_antigravity_multihop_parent_resolution_and_builders()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_05_turn_scope_resolver_opencode_multihop_case_insensitive_and_cycle_safe()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_06_r2_cross_instance_and_empty_platform_resolution()`
 	def select(self) -> tuple[list[Path], str, str]:
 		from Df.Harness.lib.runtime_conversations import OPENCODE_SESSION_RE
 		if not self.__active_cid:

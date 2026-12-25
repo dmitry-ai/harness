@@ -34,12 +34,12 @@ def _obj_prop_bag(o: Any) -> dict[str, Any]:
 	return r
 # Convert sentinel DF_N back to None.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/lang/prop/custom.php#L37-L42
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_lang_call_if_and_prop()`
+# @used-by unused
 def df_n_get(v: Any) -> Any:
 	return None if DF_N == v else v
 # Convert None to sentinel DF_N.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/lang/prop/custom.php#L44-L49
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_lang_call_if_and_prop()`
+# @used-by unused
 def df_n_set(v: Any) -> Any:
 	return DF_N if None is v else v
 # 2019-04-05 Combined getter/setter property helper; pass o=None for static class/module properties.
@@ -65,7 +65,6 @@ def df_prop(o: Any, v: Any=DF_N, d: Any=None, type_: str='') -> Any:
 # 2024-05-20 "Remove the special `ArrayAccess` case's handling from `df_prop_k()`": https://github.com/mage2pro/core/issues/377
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/lang/prop/custom.php#L131-L232
 # @used-by :func:`df_prop()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_lang_call_if_and_prop()`
 def df_prop_k(o: Any, k: str, v: Any=DF_N, d: Any=None) -> Any:
 	bag = _obj_prop_bag(o)
 	if DF_N == v:

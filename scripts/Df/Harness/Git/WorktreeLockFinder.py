@@ -14,11 +14,6 @@ _PS_PROC_QUERY = 'Get-CimInstance Win32_Process | Select-Object ProcessId,Name,C
 class WorktreeLockFinder:
 	# @used-by :func:`agent_tools.worktree_guard.find_worktree_lock_holders()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRemovalGuard.WorktreeRemovalGuard.__find_holders()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_worktree_lock_finder_rebase_and_removal_guard()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
-	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_05_worktree_lock_finder_invokes_pwsh_never_legacy_powershell()`
-	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_06_worktree_lock_finder_uses_pwsh_candidates_and_handles_missing_pwsh()`
 	def __init__(self, wt_path: Path, *, process_rows: list[dict[str, Any]] | None=None) -> None:
 		self.__wt_path = Path(wt_path).resolve()
 		self.__process_rows = process_rows
@@ -76,11 +71,6 @@ class WorktreeLockFinder:
 		return r
 	# @used-by :func:`agent_tools.worktree_guard.find_worktree_lock_holders()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRemovalGuard.WorktreeRemovalGuard.__find_holders()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_worktree_lock_finder_rebase_and_removal_guard()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
-	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_05_worktree_lock_finder_invokes_pwsh_never_legacy_powershell()`
-	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_06_worktree_lock_finder_uses_pwsh_candidates_and_handles_missing_pwsh()`
 	def find(self) -> list[dict[str, Any]]:
 		rows = self.__process_rows if None is not self.__process_rows else self.__query_win32()
 		target_posix = self.__norm_posix(self.__wt_path)

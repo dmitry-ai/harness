@@ -13,7 +13,6 @@ class Parser:
 	# @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.lint()`
 	# @used-by :meth:`Df.Harness.Text.Proposal.Renderer.Renderer.render()`
 	# @used-by :meth:`Df.Harness.Text.Proposal.SourceExporter.SourceExporter.export()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_proposal_subsystem_roundtrip_and_fields()`
 	def __init__(self, value: str | list[Line], findings: list[Finding] | None=None, *, keyed: bool=False) -> None:
 		self.__lines = dfh_scan(value) if isinstance(value, str) else value
 		self.__findings = [] if None is findings else findings
@@ -49,7 +48,6 @@ class Parser:
 	# @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.lint()`
 	# @used-by :meth:`Df.Harness.Text.Proposal.Renderer.Renderer.render()`
 	# @used-by :meth:`Df.Harness.Text.Proposal.SourceExporter.SourceExporter.export()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_proposal_subsystem_roundtrip_and_fields()`
 	def parse(self) -> list[Block]:
 		r, known = ([], {})
 		pattern = PROPOSAL_KEYED if self.__keyed else PROPOSAL_NUMBERED

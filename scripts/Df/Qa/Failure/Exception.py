@@ -47,7 +47,7 @@ class Exception(Failure):
 		return df_bt(df_xf(self.__e))
 	# Wrap `t` into a Df\Core\Exception and construct a Failure\Exception reporter.
 	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Failure/Exception.php#L54
-	# @used-by :meth:`test_df_qa.TestDfQa.test_trace_and_failure()`
+	# @used-by unused
 	@staticmethod
 	def i(t: BaseException) -> Exception:
 		return Exception(DFE.wrap(t))

@@ -116,7 +116,6 @@ def dfh_bounded_metrics(value):
 	return r
 # @used-by :func:`agent_tools.research.classify_network_error()`
 # @used-by :meth:`Df.Harness.Research.Collector.Collector.__execute_fetch()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_research_lib_blob_errors_relocation_and_tab()`
 def dfh_classify_network_error(exc):
 	cause = exc.reason if isinstance(exc, URLError) and None is not getattr(exc, 'reason', None) else exc
 	if isinstance(cause, socket.gaierror):
@@ -151,7 +150,6 @@ def dfh_document_urls(text: str):
 		yield match.group().rstrip('.,;!?)')
 # @used-by :func:`agent_tools.research.extract_github_blob_lines()`
 # @used-by :meth:`Df.Harness.Research.ObservationBundleScanner.ObservationBundleScanner.__scan_raw_html()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_research_lib_blob_errors_relocation_and_tab()`
 def dfh_extract_github_blob_lines(raw_text: str) -> list[str]:
 	r: list[str] = []
 	if raw_text:
@@ -201,7 +199,6 @@ def dfh_fingerprint(value) -> str:
 # @used-by :meth:`Df.Harness.Text.Workspace.Workspace.read_check()`
 # @used-by :meth:`Df.Harness.Text.WorkspaceCheckRunner.WorkspaceCheckRunner.__check_replay()`
 # @used-by :meth:`Df.Harness.Text.WorkspaceCheckRunner.WorkspaceCheckRunner.__collect_target_and_lint_issues()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_research_lib_blob_errors_relocation_and_tab()`
 def dfh_inside(root, relative) -> Path:
 	root_p = Path(root).resolve()
 	target = (root_p / relative).resolve()
@@ -221,7 +218,6 @@ def dfh_inside(root, relative) -> Path:
 # @used-by :meth:`Df.Harness.Analysis.ObservationResolver.ObservationResolver.resolve()`
 # @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__build_entry()`
 # @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__summarize_bundle()`
-# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_01_error_probe_classification_and_capabilities()`
 def dfh_is_error_probe(meta: dict) -> bool:
 	if not isinstance(meta, dict) or 'http' != meta.get('kind', 'http'):
 		r = False
@@ -250,7 +246,6 @@ def dfh_json_data(value) -> bytes:
 	return (json.dumps(value, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
 # 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
 # @used-by :func:`agent_tools.links.markdown_link()`
-# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_file_uri_codec_decode_percent_and_research_helpers()`
 def dfh_markdown_link(label: str | None, target: str | Path) -> str:
 	return MarkdownLinkCodec.format_link(label, dfh_readable_reference(target))
 # @used-by :func:`agent_tools.research.metric_counts()`
@@ -260,7 +255,6 @@ def dfh_metric_counts(events) -> dict[str, int]:
 	return dict(zip(METRIC_KEYS, (len(events), sum((True is x.get('cached') for x in events)), sum((False is x.get('cached') for x in events)), sum((bool(x.get('error')) for x in events)), sum(('http' == x.get('kind') and 400 <= (x.get('status') or 0) for x in events)))))
 # 2026-12-08 "Add ObservationLoadStrategy for saved error-probe metadata verification": https://github.com/dmitry-ai/harness/issues/634
 # @used-by :func:`agent_tools.research.observation_capabilities()`
-# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_01_error_probe_classification_and_capabilities()`
 def dfh_observation_capabilities(meta) -> set[str]:
 	if dfh_is_error_probe(meta):
 		r: set[str] = {'probe_error'}
@@ -305,7 +299,6 @@ def dfh_observed_use(root, result):
 # @used-by :meth:`Df.Harness.Text.SourceEvaluator.SourceEvaluator.__validate_spec()`
 # @used-by :meth:`Df.Harness.Text.SourceEvaluator.SourceEvaluator.evaluate()`
 # @used-by :meth:`Df.Harness.Text.SourceReceiptStore.SourceReceiptStore.save()`
-# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_file_uri_codec_decode_percent_and_research_helpers()`
 def dfh_readable_reference(value: str | Path) -> str:
 	text = value.as_posix() if isinstance(value, Path) else value
 	base, fragment_sep, fragment = text.partition('#')
@@ -316,8 +309,6 @@ def dfh_readable_reference(value: str | Path) -> str:
 # @used-by :func:`agent_tools.research.request_context()`
 # @used-by :func:`dfh_request_key()`
 # @used-by :meth:`Df.Harness.Research.Collector.Collector.__prepare_headers_and_keys()`
-# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
-# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_05_experiment_run_and_question_topics_match_owners()`
 def dfh_request_context(value=None) -> dict:
 	if None is value:
 		r = {'session': {'mode': 'unknown', 'verification': 'unverified'}, 'egress': {'country': None, 'verification': 'unverified'}}
@@ -364,7 +355,6 @@ def dfh_research_seam(name: str, default_fn, *, module_name: str='agent_tools.re
 	cand = getattr(mod, name, None) if None is not mod else None
 	return cand if callable(cand) and (True is not getattr(cand, '_df_default_research_facade', False)) else default_fn
 # @used-by :func:`agent_tools.research.select_dom_tab()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_research_lib_blob_errors_relocation_and_tab()`
 def dfh_select_dom_tab(tabs, url, tab_id):
 	matches = [t for t in tabs if 'page' == t.get('type') and t.get('id') == tab_id and (urldefrag(t.get('url', ''))[0] == urldefrag(url)[0])]
 	if 1 != len(matches):

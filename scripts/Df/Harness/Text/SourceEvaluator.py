@@ -14,8 +14,6 @@ class SourceEvaluator:
 	# @used-by :func:`agent_tools.text_sources._evaluate()`
 	# @used-by :meth:`Df.Harness.Text.SourceReceiptReader.SourceReceiptReader.read()`
 	# @used-by :meth:`Df.Harness.Text.SourceReceiptStore.SourceReceiptStore.save()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
-	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_06_default_opener_tab_passes_source_evaluator_and_rejects_secondary_profile()`
 	def __init__(self, root, candidate: str, spec) -> None:
 		self.__root = root
 		self.__candidate = candidate
@@ -50,8 +48,6 @@ class SourceEvaluator:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
 	# @used-by :meth:`SourceEvaluator.__verify_dom_identity()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
-	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_06_default_opener_tab_passes_source_evaluator_and_rejects_secondary_profile()`
 	@staticmethod
 	def __dom_mode_auth(data: dict, meta: dict, reported_ctx: dict, identity: str, raw_sha: str) -> bool:
 		sid, req_scope = (data.get('session_id'), meta.get('request_scope') or '')
@@ -73,7 +69,6 @@ class SourceEvaluator:
 		return r
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :meth:`SourceEvaluator.__verify_dom_identity()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
 	@staticmethod
 	def __dom_mode_public(data: dict, meta: dict, reported_ctx: dict, identity: str, raw_sha: str) -> bool:
 		req_scope = meta.get('request_scope') or ''
@@ -81,7 +76,6 @@ class SourceEvaluator:
 		return None is data.get('session_id') and None is reported_ctx.get('session_id') and bool(req_scope) and (not req_scope.startswith('CDP-session:')) and no_prof and data.get('target_mode') in ('ephemeral_headless_context', 'hidden_session_target') and meta.get('cdp_identity') == identity and meta.get('cdp_identity_sha256') in (None, raw_sha)
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :meth:`SourceEvaluator.__verify_dom_identity()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
 	@staticmethod
 	def __dom_mode_tab(data: dict, meta: dict, reported_ctx: dict, identity: str, raw_sha: str) -> bool:
 		sid, req_scope = (data.get('session_id'), meta.get('request_scope') or '')
@@ -131,8 +125,6 @@ class SourceEvaluator:
 	# @used-by :func:`agent_tools.text_sources._evaluate()`
 	# @used-by :meth:`Df.Harness.Text.SourceReceiptReader.SourceReceiptReader.read()`
 	# @used-by :meth:`Df.Harness.Text.SourceReceiptStore.SourceReceiptStore.save()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
-	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_06_default_opener_tab_passes_source_evaluator_and_rejects_secondary_profile()`
 	def evaluate(self) -> dict:
 		from agent_tools.claims import _verify_quote
 		self.__validate_spec()

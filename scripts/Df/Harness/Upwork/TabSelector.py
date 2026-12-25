@@ -7,7 +7,6 @@ from urllib.parse import urlsplit
 class TabSelector:
 	# @used-by :func:`agent_tools.upwork_extract.select_tab()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__resolve_target()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_extract_classes()`
 	def __init__(self, tabs: list[dict], job_id: str, tab_id: str | None=None) -> None:
 		self.__tabs = tabs
 		self.__job_id = job_id
@@ -22,7 +21,6 @@ class TabSelector:
 		return r
 	# @used-by :func:`agent_tools.upwork_extract.select_tab()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__resolve_target()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_extract_classes()`
 	def select(self) -> dict:
 		candidates = [t for t in self.__tabs if 'page' == t.get('type') and AttachmentDownloader.upwork_host(t.get('url', ''))]
 		candidates = [t for t in candidates if t.get('id') == self.__tab_id] if self.__tab_id else [t for t in candidates if self.__matches_job(t)]

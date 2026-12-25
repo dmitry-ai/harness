@@ -12,6 +12,5 @@ from Df.Core.lib.array.map.const import DF_BEFORE
 # @used-by :meth:`Df.Core.Html.Tag.Tag.__openTagWithAttributesAsText()`
 # @used-by :meth:`Df.Qa.Dumper.Dumper.__dumpArrayElements()`
 # @used-by :meth:`Df.Qa.Trace.Formatter.Formatter.__format()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_key_map_and_merge()`
 def df_map_k(a1: Any, a2: Any) -> list[Any] | dict[Any, Any]:
 	return df_map(a1, a2, [], [], DF_BEFORE)

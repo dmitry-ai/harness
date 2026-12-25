@@ -11,7 +11,6 @@ import time
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-12-24 "Use exponential backoff in _acquire_stream_lock to eliminate contention sleep": https://github.com/dmitry-ai/harness/issues/891
 # @used-by :func:`dfh_locked()`
-# @used-by :meth:`test_storage_lock_backoff.StorageLockBackoffTests.test_01_acquire_stream_lock_uses_bounded_exponential_backoff()`
 def _acquire_stream_lock(stream, path: Path, timeout: float) -> None:
 	deadline = time.monotonic() + timeout
 	delay = 0.002
@@ -97,7 +96,6 @@ def dfh_create_bytes(path: Path, data: bytes) -> None:
 # @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__resolve_store()`
 # @used-by :meth:`Df.Harness.Runtime.LauncherRenderer.LauncherRenderer.__resolve_store()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.snapshot()`
-# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_codex_roles_and_proof_metadata_tail()`
 def dfh_data_dir_for(path: Path, *, exact_root: bool=False) -> Path:
 	from Df.Harness.lib.path_resolve import dfh_project_paths
 	return dfh_project_paths(Path(path), exact_root=exact_root).data_dir
@@ -173,10 +171,6 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.activate_staged()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.run()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.snapshot()`
-# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_concurrent_save_disk_index_balks_when_sidecar_lock_busy()`
-# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_10_daemon_quota_client_http_exception_and_sidecar_cleaner_delimiter_and_reconciler_ttl()`
-# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_04_concurrent_policy_commit_and_answer_prepare_preserve_both_fields()`
-# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_04_prune_stale_open_reservations_handles_gt_max_existing_custom_folder_fn_and_codex_protection()`
 @contextmanager
 def dfh_locked(path: Path, timeout: float=15, *, create: bool=True):
 	if create:
@@ -246,8 +240,6 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__stage_and_check()`
 # @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__save_checkpoint()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.__capture_new()`
-# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_06_journal_prevents_concurrent_overlap_and_heals_corrupt_tail()`
-# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_04_concurrent_policy_commit_and_answer_prepare_preserve_both_fields()`
 def dfh_replace_bytes(path: Path, data: bytes) -> None:
 	AtomicWriter(path, data, mode='replace').run()
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_conflict()`

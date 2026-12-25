@@ -11,7 +11,6 @@ _SIGNIFICANT_PROPS = frozenset({'causality', 'business_impact', 'architecture_ch
 class ClaimMapValidator:
 	# @used-by :func:`agent_tools.text_claims.validate_map()`
 	# @used-by :meth:`Df.Harness.Text.WorkspaceCheckRunner.WorkspaceCheckRunner.run()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_claims_sources_and_cli_runner_classes()`
 	def __init__(self, root, text: str, kind: str, manifest) -> None:
 		self.__root = root
 		self.__text = text
@@ -106,7 +105,6 @@ class ClaimMapValidator:
 			issues.append(dfh_text_issue('text.nonfactual', 'A salutation/offer/question needs its exact nonfactual purpose; review confirms this classification', key=key))
 	# @used-by :func:`agent_tools.text_claims.validate_map()`
 	# @used-by :meth:`Df.Harness.Text.WorkspaceCheckRunner.WorkspaceCheckRunner.run()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_claims_sources_and_cli_runner_classes()`
 	def validate(self) -> dict:
 		issues, inputs, assessment, index = ([], {}, [], {})
 		if not isinstance(self.__manifest, dict) or 1 != self.__manifest.get('schema_version') or (not isinstance(self.__manifest.get('blocks'), list)):

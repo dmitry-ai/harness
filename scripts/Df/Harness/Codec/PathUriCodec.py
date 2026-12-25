@@ -12,13 +12,11 @@ class PathUriCodec:
 	CYGDRIVE_RE = re.compile(r'^/(?:cygdrive|mnt)/([a-zA-Z])(?:/(.*))?$')
 	# @used-by :func:`Df.Harness.lib.completion_child_trace._collect_following_outputs()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__record_step_output_reads()`
-	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_iter_step_output_paths_and_trace_consumers()`
 	@staticmethod
 	def iter_step_output_paths(text: str) -> list[str]:
 		return [m.group(1).replace('\\', '/') for m in _STEP_OUTPUT_URI_RE.finditer(text or '')]
 	# @used-by :func:`Df.Harness.lib.uri.dfh_local_uri_to_path()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__uri_matches_target()`
-	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_local_uri_to_path_and_uri_lib_delegation()`
 	@staticmethod
 	def local_uri_to_path(value: Any, *, require_absolute: bool=False) -> Path:
 		raw = os.fspath(value) if isinstance(value, os.PathLike) else value
@@ -32,7 +30,6 @@ class PathUriCodec:
 		return Path(FileUriCodec.strip_win_extended_prefix(str(Path(raw).resolve())))
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__decode_path()`
 	# @used-by :meth:`Df.Harness.Git.HostPathNormalizer.HostPathNormalizer.normalize()`
-	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_host_path_normalizer_and_ntfs_whitespace()`
 	@staticmethod
 	def normalize_host_path(value: str | Path) -> Path:
 		raw = str(value).strip('\r\n')
@@ -46,7 +43,6 @@ class PathUriCodec:
 		return r
 	# @used-by :func:`Df.Harness.lib.journal.dfh_strip_local_file_scheme()`
 	# @used-by :func:`Df.Harness.lib.journal_core.dfh_strip_local_file_scheme()`
-	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_strip_local_file_scheme_and_journal_delegation()`
 	@staticmethod
 	def strip_local_file_scheme(text: str) -> str:
 		return _LOCAL_FILE_SCHEME_RE.sub('', text or '').rstrip('\r\n ')

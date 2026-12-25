@@ -111,15 +111,11 @@ class WorktreeAuditPolicy:
 	# @used-by :meth:`Df.Harness.Arch.WorktreePivotResetter.WorktreePivotResetter.reset_worktree()`
 	# @used-by :meth:`WorktreeAuditPolicy.allows_pre_tool_worktree_edit()`
 	# @used-by :meth:`WorktreeAuditPolicy.record_allowed_worktree_edit()`
-	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02a_worktree_policy_cap_and_staged_commit_guard()`
 	@staticmethod
 	def is_linked_worktree(repo: Path | None) -> bool:
 		return None is not repo and (Path(repo).resolve() / '.git').is_file()
 	# @used-by :meth:`WorktreeAuditPolicy.allows_pre_tool_worktree_edit()`
 	# @used-by :meth:`WorktreeAuditPolicy.record_allowed_worktree_edit()`
-	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_01_replay_778_r1_to_r15_divergence_rollback_supersession_and_boundary_ruling()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_03_worktree_pivot_resetter_rolls_back_intermediate_commits_and_clears_tracker()`
-	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02b_worktree_policy_never_shadows_design_and_tracks_post_allow()`
 	@staticmethod
 	def load_tracked_files(repo: Path) -> set[str]:
 		tpath = WorktreeAuditPolicy.tracker_path(repo)
@@ -135,10 +131,6 @@ class WorktreeAuditPolicy:
 	# 2026-12-14 "Count logical production units in WorktreeAuditPolicy and document Consumer-First": https://github.com/dmitry-ai/harness/issues/732
 	# @used-by :meth:`WorktreeAuditPolicy.allows_pre_tool_worktree_edit()`
 	# @used-by :meth:`WorktreeAuditPolicy.record_allowed_worktree_edit()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_03_arch_tier0_gates_govern_df_apps_single_class_worktree_and_genealogy()`
-	# @used-by :meth:`test_worktree_logical_budget.WorktreeLogicalBudgetTests.test_01_thin_agent_tools_reexports_weight_zero_only_when_paired_and_bounded()`
-	# @used-by :meth:`test_worktree_logical_budget.WorktreeLogicalBudgetTests.test_02_symmetric_platform_adapters_collapse_to_one_logical_unit()`
-	# @used-by :meth:`test_worktree_logical_budget.WorktreeLogicalBudgetTests.test_04_pre_disk_write_record_and_malformed_sources_fail_closed()`
 	@staticmethod
 	def logical_unit_count(repo: Path, rels: Iterable[str], *, content_overrides: dict[str, str] | None=None) -> int:
 		norm_rels = {n for raw in rels if (n := WorktreeAuditPolicy.__norm_rel(raw))}
@@ -148,7 +140,6 @@ class WorktreeAuditPolicy:
 		return len(units)
 	# 2026-12-14 "Implement RepoOwnerResolver for arbitrary-depth repository owner resolution": https://github.com/dmitry-ai/harness/issues/715
 	# @used-by :meth:`WorktreeAuditPolicy.tracker_path()`
-	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
 	@staticmethod
 	def owning_project_root(repo: Path | None) -> Path | None:
 		if None is repo:
@@ -159,12 +150,6 @@ class WorktreeAuditPolicy:
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.Observers.PreToolReceiptObserver.PreToolReceiptObserver.__record_worktree_edit()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_worktree_edit()`
-	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_01_replay_778_r1_to_r15_divergence_rollback_supersession_and_boundary_ruling()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_03_worktree_pivot_resetter_rolls_back_intermediate_commits_and_clears_tracker()`
-	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02a_worktree_policy_cap_and_staged_commit_guard()`
-	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
-	# @used-by :meth:`test_worktree_logical_budget.WorktreeLogicalBudgetTests.test_03_enforcement_passes_proposed_new_text_and_cites_consumer_first()`
-	# @used-by :meth:`test_worktree_logical_budget.WorktreeLogicalBudgetTests.test_04_pre_disk_write_record_and_malformed_sources_fail_closed()`
 	@staticmethod
 	def record_allowed_worktree_edit(repo: Path | None, rel: str, *, new_text: str | None=None) -> dict[str, Any] | None:
 		norm = WorktreeAuditPolicy.__norm_rel(rel)
@@ -186,9 +171,6 @@ class WorktreeAuditPolicy:
 	# @used-by :meth:`Df.Harness.Arch.WorktreePivotResetter.WorktreePivotResetter.__clear_worktree_tracker()`
 	# @used-by :meth:`WorktreeAuditPolicy.load_tracked_files()`
 	# @used-by :meth:`WorktreeAuditPolicy.record_allowed_worktree_edit()`
-	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_02a_worktree_policy_cap_and_staged_commit_guard()`
-	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_05_enforcement_worktree_policy_fresh_dual_repo_and_hotpath_budget()`
-	# @used-by :meth:`test_worktree_logical_budget.WorktreeLogicalBudgetTests.test_04_pre_disk_write_record_and_malformed_sources_fail_closed()`
 	@staticmethod
 	def tracker_path(repo: Path) -> Path:
 		res = Path(repo).resolve()

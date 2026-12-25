@@ -21,7 +21,7 @@ class AstDiffImpactSelector:
 		mode: str
 		run_live_tier: bool
 		tier1_modules: tuple[str, ...]
-		# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_07_config_aspects_to_dict_and_overlay_composition_with_subset_diff_cov()`
+		# @used-by unused
 		def to_dict(self) -> dict[str, Any]:
 			return {'browser_subgraph_sha256': self.browser_subgraph_sha256, 'changed_aspects': list(self.changed_aspects), 'fallback_reason': self.fallback_reason, 'impact_proof_sha256': self.impact_proof_sha256, 'live_modules': list(self.live_modules), 'mode': self.mode, 'run_live_tier': self.run_live_tier, 'tier1_modules': list(self.tier1_modules)}
 	DEFAULT_MAX_FANOUT = 0.40
@@ -184,10 +184,6 @@ class AstDiffImpactSelector:
 		return next((reason for cond, reason in checks if cond), None)
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.select_plan()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__related_test_stems()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_01_ast_diff_impact_selector_subset_comment_invariance_and_xref_union()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_02_ast_diff_impact_selector_fail_closed_fallbacks()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_07_config_aspects_to_dict_and_overlay_composition_with_subset_diff_cov()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_08_f1_to_f4_live_cache_rebase_hit_staged_promotion_anchor_live_cov_and_fixture_fail_closed()`
 	@classmethod
 	def select(cls, wt_path: Path | str, target_branch: str, *, index_path: Path | None=None, force_full_anchor: bool=False, max_selective_commits: int=DEFAULT_MAX_SELECTIVE_COMMITS, max_fanout_ratio: float=DEFAULT_MAX_FANOUT, xref_test_modules: Sequence[str]=()) -> AstDiffImpactSelector.Plan:
 		wt = Path(wt_path).resolve()

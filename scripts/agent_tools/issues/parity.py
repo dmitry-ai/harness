@@ -10,7 +10,7 @@ def check_similar_project_parity(root: Path, repo_touched: dict[Path, set[str]],
 # @used-by :mod:`agent_tools.issue_lifecycle`
 def extract_implemented_m_roots(response) -> list[str]:
 	return dfh_extract_implemented_m_roots(response)
-# @used-by :meth:`test_issue_conversation_isolation.IssueConversationIsolationTests.test_filter_rejects_legacy_non_codex_broadcast_and_competing_untagged_entries()`
+# @used-by unused
 def filter_turn_state_items(gh_items: list, ts_cid: str, ts_plat: str, native_urls: set[str], *, has_competing_open_turns: bool=False) -> list[dict]:
 	return dfh_filter_turn_state_items(gh_items, ts_cid, ts_plat, native_urls, has_competing_open_turns=has_competing_open_turns)
 # @used-by unused

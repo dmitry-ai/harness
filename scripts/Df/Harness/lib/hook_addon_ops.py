@@ -54,7 +54,6 @@ def _win_pid_alive(pid: int) -> bool:
 			ctypes.windll.kernel32.CloseHandle(handle)
 	return r
 # @used-by :meth:`Df.Harness.Issue.AcceptanceGate.AcceptanceGate.check_readiness()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
 # @used-by :mod:`agent_tools.addon_observability`
 def dfh_check_close_companion_health(repo: str, code_repo: Path | None=None) -> str | None:
 	r: str | None = None
@@ -81,8 +80,6 @@ def dfh_check_runner_addon_observability(runner) -> None:
 		runner._fail_gate('addon_observability', chk['detail'])
 # 2026-12-14 "Resolve companion runtime.json and watch_host_files via ANTIGRAVITY_ADDONS_CODE": https://github.com/dmitry-ai/harness/issues/748
 # @used-by :func:`dfh_inspect_companion_runtime_health()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_default_companion_runtime_path_uses_addons_code_root()`
 # @used-by :mod:`agent_tools.addon_observability`
 def dfh_default_companion_runtime_path() -> Path | None:
 	env_path = str(os.environ.get('HARNESS_COMPANION_RUNTIME_JSON') or '').strip()
@@ -107,7 +104,6 @@ def dfh_detect_suppressed_worktree_errors(native: dict[str, Any] | None, turn: d
 				r.append({'error': m.group(0).strip(), 'step': step_idx})
 	return r
 # @used-by :meth:`Df.Harness.Hook.AddonObserver.AddonObserver.run()`
-# @used-by :meth:`test_addon_observability.AddonObservabilityTests.test_suppressed_worktree_removal_error_audit()`
 # @used-by :mod:`agent_tools.addon_observability`
 def dfh_evaluate_worktree_removal_audit(root: Path, native: dict[str, Any] | None, turn: dict[str, Any] | None, value: dict[str, Any] | None, response: str | None) -> dict[str, Any]:
 	errors = dfh_detect_suppressed_worktree_errors(native, turn)
@@ -126,8 +122,6 @@ def dfh_evaluate_worktree_removal_audit(root: Path, native: dict[str, Any] | Non
 			r = {'detail': f'EXEC-5 / DOC-5 worktree_removal_audit: unhandled worktree removal failure(s) occurred during the active turn ({summary}). Diagnose the locking process or explicitly disclose the error in the response.', 'errors': errors, 'verified': False}
 	return r
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_format_turn_begin_message()`
-# @used-by :meth:`test_addon_observability.AddonObservabilityTests.test_pre_invocation_surfaces_companion_warning()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
 # @used-by :mod:`agent_tools.addon_observability`
 def dfh_format_pre_invocation_companion_warning(runtime_json: str | Path | None=None, *, pid_alive_fn=None) -> str:
 	health = dfh_inspect_companion_runtime_health(runtime_json, pid_alive_fn=pid_alive_fn)
@@ -136,8 +130,6 @@ def dfh_format_pre_invocation_companion_warning(runtime_json: str | Path | None=
 # @used-by :func:`dfh_check_close_companion_health()`
 # @used-by :func:`dfh_format_pre_invocation_companion_warning()`
 # @used-by :meth:`Df.Harness.Hook.AddonObserver.AddonObserver.run()`
-# @used-by :meth:`test_addon_observability.AddonObservabilityTests.test_companion_runtime_health_detects_error_dead_pid_and_worktree_path()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
 # @used-by :mod:`agent_tools.addon_observability`
 def dfh_inspect_companion_runtime_health(runtime_json: str | Path | None=None, *, pid_alive_fn=None) -> dict[str, Any]:
 	target = Path(runtime_json) if None is not runtime_json else dfh_default_companion_runtime_path()
@@ -158,7 +150,6 @@ def dfh_inspect_companion_runtime_health(runtime_json: str | Path | None=None, *
 	return r
 # @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.find_blocking()`
 # @used-by :meth:`Df.Harness.Issue.DirtyIssueFirstScanner.DirtyIssueFirstScanner.__parse_dirty_porcelain()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
 # @used-by :mod:`agent_tools.addon_observability`
 def dfh_is_live_runtime_data_file(code_repo: Path, rel_posix: str) -> bool:
 	from agent_tools.issues.workspace import IssueEvidenceWorkspace
@@ -172,7 +163,6 @@ def dfh_is_live_runtime_data_file(code_repo: Path, rel_posix: str) -> bool:
 			r = rel_low in allowed
 	return r
 # @used-by :func:`dfh_inspect_companion_runtime_health()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
 # @used-by :mod:`agent_tools.addon_observability`
 def dfh_is_pid_alive(pid: int) -> bool:
 	if 0 >= int(pid):

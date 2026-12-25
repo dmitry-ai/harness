@@ -107,8 +107,6 @@ class AppBoundarySpecification(ast.NodeVisitor):
 	# @used-by :meth:`AppBoundarySpecification.scan_tree()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_02_app_boundary_specification_enforces_one_way_ast_imports()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_05_round1_boundary_preprepare_and_genealogy_contracts()`
 	# @uses :meth:`AppBoundarySpecification.visit_Call()`
 	# @uses :meth:`AppBoundarySpecification.visit_Import()`
 	# @uses :meth:`AppBoundarySpecification.visit_ImportFrom()`
@@ -145,7 +143,7 @@ class AppBoundarySpecification(ast.NodeVisitor):
 		while r.startswith('./') or r.startswith('/'):
 			r = r[2:] if r.startswith('./') else r[1:]
 		return r
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_02_app_boundary_specification_enforces_one_way_ast_imports()`
+	# @used-by unused
 	@classmethod
 	def scan_tree(cls, repo_root: Path) -> list[str]:
 		root = Path(repo_root).resolve()

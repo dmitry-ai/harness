@@ -14,8 +14,6 @@ class TimestampFormatter:
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__format_clarification_ts()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_time()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_github_issue()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	def __init__(self, value: datetime | str | None=None, *, tz=None) -> None:
 		self.__value = value
 		self.__tz = tz
@@ -23,8 +21,6 @@ class TimestampFormatter:
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__format_clarification_ts()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_time()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_github_issue()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	def format_local(self) -> str:
 		dt = TimestampFormatter.parse_timestamp(self.__value) if None is not self.__value else datetime.now().astimezone()
 		if None is dt:
@@ -49,8 +45,6 @@ class TimestampFormatter:
 			r = None
 		return r
 	# @used-by :meth:`TimestampFormatter.format_duration_timecode()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	@staticmethod
 	def format_duration(seconds: float) -> str:
 		secs = max(0, int(round(float(seconds))))
@@ -70,7 +64,7 @@ class TimestampFormatter:
 	def format_step_value(steps: list[int] | tuple[int, ...]) -> int | list[int] | None:
 		clean = sorted({int(s) for s in (steps or ()) if int is type(s) and 1 <= s})
 		return None if not clean else (clean[0] if 1 == len(clean) else clean)
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_01_timestamp_formatter_system_display_and_conversation_id()`
+	# @used-by unused
 	@staticmethod
 	def is_conversation_id(value: str | None) -> bool:
 		raw = str(value or '').strip()
@@ -125,7 +119,6 @@ class TimestampFormatter:
 		return (model, effort)
 	# @used-by :func:`agent_tools.meta.formatting._system_display_name()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_agent()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_01_timestamp_formatter_system_display_and_conversation_id()`
 	@staticmethod
 	def system_display_name(platform: str | None) -> str | None:
 		raw = str(platform or '').strip().lower()

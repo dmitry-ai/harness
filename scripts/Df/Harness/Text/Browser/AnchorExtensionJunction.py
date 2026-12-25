@@ -5,20 +5,11 @@ import os
 # 2026-12-10 "Keep a stable ASCII path to the M-2A extension folder": https://github.com/dmitry-ai/harness/issues/671
 class AnchorExtensionJunction:
 	# @used-by :meth:`AnchorExtensionJunction.from_profile()`
-	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_01_missing_stable_path_becomes_a_junction_to_the_current_extension_folder()`
-	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_02_stale_junction_is_repointed_without_touching_the_old_target()`
-	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_03_real_directory_and_missing_target_are_reported_without_changes()`
-	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_04_check_mode_reports_without_creating_and_config_without_keys_is_skipped()`
 	def __init__(self, stable_path, extension_path):
 		self.__stable = Path(stable_path)
 		self.__ext = Path(extension_path)
 	# @used-by :meth:`AnchorExtensionJunction.restore()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_install_global()`
-	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_01_missing_stable_path_becomes_a_junction_to_the_current_extension_folder()`
-	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_02_stale_junction_is_repointed_without_touching_the_old_target()`
-	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_03_real_directory_and_missing_target_are_reported_without_changes()`
-	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_04_check_mode_reports_without_creating_and_config_without_keys_is_skipped()`
-	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_06_from_config_reads_the_primary_session_profile()`
 	def ensure(self, *, check: bool=False) -> dict:
 		state = self.__state()
 		status = state
@@ -29,7 +20,6 @@ class AnchorExtensionJunction:
 			status = 'created' if 'missing' == state else 'repointed'
 		return {'status': status, 'path': str(self.__stable), 'target': str(self.__ext)}
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_install_global()`
-	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_06_from_config_reads_the_primary_session_profile()`
 	@staticmethod
 	def from_config(config: dict) -> AnchorExtensionJunction | None:
 		browser = (config.get('text') or {}).get('browser') or {}
@@ -38,7 +28,6 @@ class AnchorExtensionJunction:
 	# 2026-12-14 "Relocate Chrome extensions to dmitrii-fediuk/Chrome and retire AI/harness/code junctions": https://github.com/dmitry-ai/harness/issues/739
 	# @used-by :meth:`AnchorExtensionJunction.from_config()`
 	# @used-by :meth:`AnchorExtensionJunction.restore()`
-	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_04_check_mode_reports_without_creating_and_config_without_keys_is_skipped()`
 	@staticmethod
 	def from_profile(profile) -> AnchorExtensionJunction | None:
 		p = profile if isinstance(profile, dict) else {}

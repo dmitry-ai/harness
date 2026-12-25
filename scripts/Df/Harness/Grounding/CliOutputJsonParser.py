@@ -11,7 +11,6 @@ class CliOutputJsonParser:
 	__INLINE_FAIL_RE = re.compile(r'"(?:valid|ok)"\s*:\s*false\b', re.IGNORECASE)
 	__TOP_INDENT_FAIL_RE = re.compile(r'^(?: {1,2}|\t)"(?:valid|ok)"\s*:\s*false\b', re.IGNORECASE)
 	# @used-by :func:`agent_tools.cli_output_json.top_level_json_has_failure()`
-	# @used-by :meth:`test_df_harness_s11_final_338.DfHarnessS11Final338Tests.test_cli_output_json_parser_and_facade_cover_all_branches()`
 	def __init__(self, text: str) -> None:
 		self.__text = text
 	# @used-by :meth:`CliOutputJsonParser.extract_objects()`
@@ -44,7 +43,6 @@ class CliOutputJsonParser:
 		return r
 	# @used-by :func:`agent_tools.cli_output_json.extract_top_level_json_objects()`
 	# @used-by :meth:`CliOutputJsonParser.has_failure()`
-	# @used-by :meth:`test_df_harness_s11_final_338.DfHarnessS11Final338Tests.test_cli_output_json_parser_and_facade_cover_all_branches()`
 	@staticmethod
 	def extract_objects(text: str) -> tuple[list[dict[str, Any]], bool]:
 		body = CliOutputJsonParser.__body_without_header(text)
@@ -63,7 +61,6 @@ class CliOutputJsonParser:
 				trunc_fail = True
 		return (objs, trunc_fail)
 	# @used-by :func:`agent_tools.cli_output_json.top_level_json_has_failure()`
-	# @used-by :meth:`test_df_harness_s11_final_338.DfHarnessS11Final338Tests.test_cli_output_json_parser_and_facade_cover_all_branches()`
 	def has_failure(self) -> bool:
 		objs, trunc_fail = CliOutputJsonParser.extract_objects(self.__text)
 		return trunc_fail or any((False is obj.get('valid') or False is obj.get('ok') for obj in objs))

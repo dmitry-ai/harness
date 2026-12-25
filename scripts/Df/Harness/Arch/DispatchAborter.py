@@ -34,21 +34,6 @@ class DispatchAborter:
 	__SURFACE_PLATFORMS = {'antigravity-ui': 'antigravity', 'codex-ui': 'codex', 'opencode-ui': 'opencode'}
 	__UUID_RE = re.compile(r'(?:[a-f0-9-]{36}|ses_[A-Za-z0-9_-]+)')
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
-	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_02a_abort_dispatch_without_and_with_repo_and_opencode_crash()`
-	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
-	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_05_dispatch_aborter_codex_missing_review_input_duality()`
-	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_02_review_store_auto_round_start_step_and_warm_abort_pair_scoping()`
-	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_05_r1_fixes_warm_abort_slice_compaction_detection_dispatch_gate_and_child_report()`
-	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_06_r2_fixes_ag_missing_receipt_abort_and_live_upward_send_message()`
-	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_codex_spoofed_agent_type_on_completed_paths()`
-	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_cross_package_and_unknown_surface_replay()`
-	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
-	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_crashed_antigravity_and_codex_fallback_guards()`
-	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_refuses_to_discard_valid_needs_changes_verdict()`
-	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_01_dispatch_aborter_opencode_native_proof_and_valid_verdict_guard()`
-	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_02_dispatch_aborter_crashed_opencode_fallback_guards()`
-	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_04_r2_remediations_deadlock_duality_role_spoof_and_hardening()`
-	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_02_review_validator_delta_pinned_audit_and_dispatch_aborter_suboptimal_paradigm()`
 	def __init__(self, root: Path, *, proof_fn: Callable[..., dict[str, Any]] | None=None, assign_fn: Callable[..., bool] | None=None, repo: Path | None=None) -> None:
 		self.__root, self.__repo, self.__proof_fn, self.__assign_fn = (Path(root), repo, proof_fn, assign_fn)
 		self.__session_root = self.__storage_root = self.__root.resolve()
@@ -366,21 +351,6 @@ class DispatchAborter:
 		DispatchAborter.__verify_evidence_arch_role(proof)
 		DispatchAborter.__reject_any_valid_verdict([proof.get('final_response'), *DispatchAborter.__trace_response_texts(proof.get('surface'), proof.get('native_log'), reviewer_id=reviewer_id)], pkg, pkg_rel, pkg_sha)
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
-	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_02a_abort_dispatch_without_and_with_repo_and_opencode_crash()`
-	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_04_dispatch_aborter_antigravity_trace_defect_duality()`
-	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_05_dispatch_aborter_codex_missing_review_input_duality()`
-	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_02_review_store_auto_round_start_step_and_warm_abort_pair_scoping()`
-	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_05_r1_fixes_warm_abort_slice_compaction_detection_dispatch_gate_and_child_report()`
-	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_06_r2_fixes_ag_missing_receipt_abort_and_live_upward_send_message()`
-	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_codex_spoofed_agent_type_on_completed_paths()`
-	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_cross_package_and_unknown_surface_replay()`
-	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_blocks_same_package_consumed_reviewer_replay()`
-	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_crashed_antigravity_and_codex_fallback_guards()`
-	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_refuses_to_discard_valid_needs_changes_verdict()`
-	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_01_dispatch_aborter_opencode_native_proof_and_valid_verdict_guard()`
-	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_02_dispatch_aborter_crashed_opencode_fallback_guards()`
-	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_04_r2_remediations_deadlock_duality_role_spoof_and_hardening()`
-	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_02_review_validator_delta_pinned_audit_and_dispatch_aborter_suboptimal_paradigm()`
 	def abort(self, package_ref: str, *, parent_id: str, reviewer_id: str, reason: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None) -> dict[str, Any]:
 		n_ref, n_par, n_rev, n_rsn = DispatchAborter.__validate_inputs(package_ref, parent_id, reviewer_id, reason)
 		pkg_rel, pkg_sha, pkg = self.__load_dispatched_target(n_ref, n_par)

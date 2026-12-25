@@ -87,17 +87,12 @@ if _raw_t and _out_d:
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_single_pass_cov()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.run_trace()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_diff_executability_and_coverage()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
-	# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_04_diff_coverage_hook_overlay_strips_host_env_and_bounds_run_trace()`
 	def __init__(self, repo_root: Path, added_funcs: dict[str, list[dict[str, Any]]], work_dir: Path, *, trace_backend: str='auto') -> None:
 		self.__repo_root = repo_root
 		self.__added_funcs = added_funcs
 		self.__work_dir = work_dir
 		self.__trace_backend = trace_backend
 	# @used-by :func:`agent_tools.tdd.diff_coverage_hook.prepare_single_pass_coverage_env()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_diff_executability_and_coverage()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
 	def prepare_env(self) -> tuple[dict[str, str], Path]:
 		# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
 		overlay, cov_dir = self.prepare_env_overlay(base_pythonpath=os.environ.get('PYTHONPATH', ''))
@@ -110,7 +105,6 @@ if _raw_t and _out_d:
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_single_pass_cov()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.run_trace()`
 	# @used-by :meth:`DiffCoverageHook.prepare_env()`
-	# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_04_diff_coverage_hook_overlay_strips_host_env_and_bounds_run_trace()`
 	def prepare_env_overlay(self, *, base_pythonpath: str | None=None) -> tuple[dict[str, str], Path]:
 		targets = [os.path.normcase(os.path.realpath(str(self.__repo_root / rel))) for rel in sorted(self.__added_funcs)]
 		site_dir = self.__work_dir / 'site'
@@ -126,7 +120,6 @@ if _raw_t and _out_d:
 	# @used-by :func:`agent_tools.tdd.diff_coverage_hook.resolve_trace_backend()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.evaluate_collected()`
 	# @used-by :meth:`DiffCoverageHook.prepare_env_overlay()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_diff_executability_and_coverage()`
 	@staticmethod
 	def resolve_trace_backend(trace_backend: str='auto') -> str:
 		req = (trace_backend or 'auto').strip().lower()
@@ -137,8 +130,6 @@ if _raw_t and _out_d:
 		return r
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_added_cov_suite()`
-	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_04_worktree_rebase_verifier_runs_full_suite_without_diff_coverage_overlay_after_preflight_passes()`
-	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_07_mod_role_external_runner_tags_and_preflight_fanout_cap()`
 	@staticmethod
 	def should_run_preflight(targeted_count: int, total_count: int) -> bool:
 		cap = min(32, total_count // 4)

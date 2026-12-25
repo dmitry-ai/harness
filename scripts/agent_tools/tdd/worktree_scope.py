@@ -15,7 +15,6 @@ def extract_worktree_scope_id(path: str | Path | None) -> str | None:
 # @used-by :mod:`agent_tools.tdd.worktree_scope`
 def resolve_tdd_scope_key(path: str | Path, scope: str | Path) -> str:
 	return WorktreeScope.resolve_key(path, scope)
-# @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_missing_transcript_inheritance_and_plain_repo_commit_scope_reset()`
 # @used-by :mod:`agent_tools.tdd.worktree_scope`
 def scope_matches_commit(scope_key: str, commit_scope: str | None, event: dict | None=None) -> bool:
 	return WorktreeScope.scope_matches_commit(scope_key, commit_scope, event)

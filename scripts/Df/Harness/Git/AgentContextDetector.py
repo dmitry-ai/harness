@@ -11,9 +11,6 @@ class AgentContextDetector:
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.run()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.check_argv()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_worktree_locks_and_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
-	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_03_agent_context_detector_landing_lease_enforcement_and_review_input_env()`
 	def __init__(self, env: dict[str, str] | None=None, *, ancestor_names: list[str] | tuple[str, ...] | None=None) -> None:
 		self.__env = os.environ if None is env else env
 		self.__ancestor_names = ancestor_names
@@ -55,9 +52,6 @@ class AgentContextDetector:
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.run()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.check_argv()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_worktree_locks_and_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
-	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_03_agent_context_detector_landing_lease_enforcement_and_review_input_env()`
 	def detect(self) -> bool:
 		has_env = any((isinstance(val, str) and bool(val.strip()) and val.strip().lower() not in ('0', 'false', 'no') for key in AGENT_ENV_KEYS for val in (self.__env.get(key),)))
 		if has_env:

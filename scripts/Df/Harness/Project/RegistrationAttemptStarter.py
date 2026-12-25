@@ -10,7 +10,6 @@ import uuid
 class RegistrationAttemptStarter:
 	# @used-by :func:`agent_tools.registration._begin()`
 	# @used-by :meth:`Df.Harness.Project.Registry.Registry.__attempt()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_registration_classes()`
 	def __init__(self, root: Path, platform: str, intent: dict) -> None:
 		self.__root = Path(root)
 		self.__platform = platform
@@ -48,7 +47,6 @@ class RegistrationAttemptStarter:
 		return r
 	# @used-by :func:`agent_tools.registration._begin()`
 	# @used-by :meth:`Df.Harness.Project.Registry.Registry.__attempt()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_registration_classes()`
 	def begin(self) -> dict:
 		from agent_tools.path_registry import project_paths
 		pp = project_paths(self.__root, exact_root=True)

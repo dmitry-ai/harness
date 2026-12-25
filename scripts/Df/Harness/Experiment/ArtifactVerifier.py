@@ -8,7 +8,6 @@ from agent_tools.research import inside
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ArtifactVerifier:
 	# @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.load_run()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_validators_and_evaluators()`
 	def __init__(self, root, run: dict, contents: dict, events: dict) -> None:
 		self.__root = Path(root).resolve()
 		self.__run = run
@@ -55,7 +54,6 @@ class ArtifactVerifier:
 					if not event or ArtifactIngestor.result_bytes(event['result']) != self.__contents[artifact['id']]:
 						raise ValueError('Saved native primary output differs from native authored tool result')
 	# @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.load_run()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_validators_and_evaluators()`
 	def verify(self, path: Path) -> None:
 		from agent_tools.path_registry import project_paths
 		kb_dir = project_paths(self.__root, exact_root=True).kb_dir

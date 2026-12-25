@@ -40,8 +40,6 @@ def _validate_platform_entry(plat_id: Any, plat_cfg: Any) -> None:
 	if 'homes' in plat_cfg and 'instances' in plat_cfg:
 		raise ValueError(f'runtime.json platforms.{plat_id} cannot define both instances and legacy homes')
 # @used-by :func:`Df.Harness.lib.runtime_instances._build_instance_record()`
-# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_runtime_cache_context_and_resolve()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_default_system_paths_overrides_and_nested_codex_globs()`
 def dfh_exists_flag(path_str: Any) -> bool:
 	text = dfh_expand_path(path_str) if isinstance(path_str, str) else str(path_str)
 	return any((Path(match).exists() for match in glob.glob(text, recursive=True))) if dfh_has_glob_wildcard(text) else Path(text).exists()
@@ -61,7 +59,6 @@ def dfh_has_glob_wildcard(value: Any) -> bool:
 	text = str(value or '')
 	return '*' in text or '?' in text
 # @used-by :func:`Df.Harness.lib.runtime_conversations._codex_db_files()`
-# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_runtime_cache_context_and_resolve()`
 def dfh_resolve_glob_paths(raw_glob: Any, base_dir: Path | None=None) -> list[Path]:
 	text = dfh_expand_path(raw_glob) if isinstance(raw_glob, str) and raw_glob.strip() else ''
 	if not text:
@@ -76,7 +73,6 @@ def dfh_resolve_glob_paths(raw_glob: Any, base_dir: Path | None=None) -> list[Pa
 			r = sorted((Path(match) for match in glob.glob(text, recursive=True)))
 	return r
 # @used-by :meth:`Df.Harness.Runtime.SettingsLoader.SettingsLoader.run()`
-# @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_cache_invalidates_for_profiles_and_paths_registry_coherently()`
 def dfh_validate_runtime(value: Any) -> None:
 	if 2 != value.get('version') or not value.get('workspace_root') or (not isinstance(value.get('platforms'), dict)) or (not value['platforms']):
 		raise ValueError('runtime.json needs version 2, workspace_root and platforms')

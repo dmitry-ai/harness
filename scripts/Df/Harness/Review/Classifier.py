@@ -13,7 +13,6 @@ class Classifier:
 	# @used-by :func:`agent_tools.review.classification()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.prepare()`
 	# @used-by :meth:`Df.Harness.Review.PackageReader.PackageReader.__validate_current()`
-	# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_classifier_has_significant_flags_and_post_finalize_synthetic_claims()`
 	def __init__(self, root, state: dict, value: dict, *, exclude_package=None, approved_fn=None) -> None:
 		self.exclude_package = exclude_package
 		self.is_finalized = 'complete' == state.get('stages', {}).get('finalize', {}).get('status')
@@ -93,7 +92,6 @@ class Classifier:
 	# @used-by :func:`agent_tools.review.classification()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.prepare()`
 	# @used-by :meth:`Df.Harness.Review.PackageReader.PackageReader.__validate_current()`
-	# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_classifier_has_significant_flags_and_post_finalize_synthetic_claims()`
 	def classify(self, spec: dict, response: str) -> dict:
 		from Df.Harness.Review.QuorumEvaluator import QuorumEvaluator
 		flags, claim_ids = self.__validate_spec(spec)
@@ -113,9 +111,6 @@ class Classifier:
 			raise ValueError('Task flags omit typed significant work: ' + ', '.join(sorted(req_flags - set(flags))))
 		return {'risk': spec['risk'], 'minimum_risk': minimum, 'risk_basis': spec['basis'], 'risk_reasons': reasons, 'request_scope': spec['request_scope'], 'claims': manifest, 'task_flags': flags, 'minimum_task_flags': sorted(req_flags)}
 	# @used-by :meth:`Df.Harness.Text.ReviewPreparer.ReviewPreparer.prepare()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_alignment_and_classifier_classes()`
-	# @used-by :meth:`test_leaf_review_contracts.LeafReviewContractsTests.test_03_upwork_validators_behavioral_parity_with_leaf_contract()`
-	# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_classifier_has_significant_flags_and_post_finalize_synthetic_claims()`
 	@staticmethod
 	def has_significant_flags(claims, flags) -> bool:
 		return any(('significant' == c.get('materiality') for c in claims)) or bool(set(flags) & TASK_FLAGS)

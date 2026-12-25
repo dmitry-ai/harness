@@ -10,8 +10,6 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class CredentialLockCleaner:
 	# @used-by :func:`agent_tools.git_gate.cleanup_stale_credential_locks()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_worktree_locks_and_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
 	def __init__(self, max_age_seconds: float=10.0, *, candidates: list[Path] | tuple[Path, ...] | None=None, check_running: bool=True) -> None:
 		self.__max_age = max_age_seconds
 		self.__candidates = candidates
@@ -63,8 +61,6 @@ class CredentialLockCleaner:
 			r = 'git-credential-store' in (proc.stdout or '').lower()
 		return r
 	# @used-by :func:`agent_tools.git_gate.cleanup_stale_credential_locks()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_worktree_locks_and_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
 	def clean(self) -> list[str]:
 		existing = [lp for lp in self.__collect_candidates() if lp.is_file()]
 		r: list[str] = []

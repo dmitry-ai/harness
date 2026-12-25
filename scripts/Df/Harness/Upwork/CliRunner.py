@@ -11,10 +11,7 @@ import sys
 class CliRunner:
 	__BUILTIN_COMMANDS = frozenset({'browser-anchor', 'build-native', 'cleanup', 'cleanup-report', 'configure', 'doctor', 'init', 'inspect', 'install-global', 'instances', 'intake-drain', 'journal-upgrade', 'paths', 'policy-instructions', 'register'})
 	# @used-by :func:`agent_tools.upwork_project.run()`
-	# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._run_init_with_real_incoming()`
 	# @used-by :meth:`CliRunner.main()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_cli_runner_dispatch_coverage()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 	def __init__(self, args, *, doctor_fn=None, configure_fn=None, check_cfg_fn=None, init_fn=None, extract_fn=None, instances_fn=None, register_fn=None, platform_settings_fn=None, incoming_fn=None, commit_capture_fn=None, drain_incoming_fn=None) -> None:
 		self.__args = args
 		self.__doctor_fn = doctor_fn
@@ -56,9 +53,6 @@ class CliRunner:
 				r = bool(add_registered_parsers(sub, target_cmd=target_cmd))
 		return r
 	# @used-by :meth:`CliRunner.main()`
-	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_06_browser_anchor_cli_accepts_chrome_profile_flag()`
-	# @used-by :meth:`test_multiprofile_harness_installer.MultiProfileHarnessInstallerTests.test_04_browser_anchor_cli_parses_and_forwards_bind_anchor_tab()`
 	@classmethod
 	def __build_parser(cls, cfg: dict, daily_root: Path | None, description, *, target_cmd: str | None=None) -> argparse.ArgumentParser:
 		from agent_tools.cli_common import add_arg_specs
@@ -304,13 +298,6 @@ class CliRunner:
 			'policy-instructions': ('Read only the current profile global developer_instructions key', ()),
 		}
 	# @used-by :func:`agent_tools.upwork_project.main()`
-	# @used-by :func:`test_lite_override_store_and_cli._run_cli_main()`
-	# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._run_init_with_real_incoming()`
-	# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_04_r1_fixes_cli_symmetry_upwork_workspace_guard_and_null_payload_ancestor()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_turn_begin_message_answer_prepare_cmd_executes_first_try()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
-	# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_begin_result_and_pre_invocation_emit_conversation_id_and_runnable_command()`
-	# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_cli_turn_resolution_codex_context_and_multiturn_binding()`
 	@classmethod
 	def main(cls, argv=None, *, settings_fn=None, daily_root: Path | None=None, run_fn=None, description=None) -> int:
 		cfg = (settings if None is settings_fn else settings_fn)()
@@ -322,10 +309,7 @@ class CliRunner:
 			r = cls(args).run() if None is run_fn else run_fn(args)
 		return r
 	# @used-by :func:`agent_tools.upwork_project.run()`
-	# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._run_init_with_real_incoming()`
 	# @used-by :meth:`CliRunner.main()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_cli_runner_dispatch_coverage()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 	def run(self) -> int:
 		from agent_tools.cli_common import dump_json, operation_error_payload, result_exit_code
 		from agent_tools.operations import COMMANDS, execute

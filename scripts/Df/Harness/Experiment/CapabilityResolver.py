@@ -5,7 +5,6 @@ class CapabilityResolver:
 	# @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.load_run()`
 	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__audit_run()`
 	# @used-by :meth:`Df.Harness.Experiment.RunValidator.RunValidator.capabilities()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_validators_and_evaluators()`
 	def __init__(self, run: dict) -> None:
 		self.__run = run
 	# @used-by :meth:`CapabilityResolver.capabilities()`
@@ -22,7 +21,6 @@ class CapabilityResolver:
 	# @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.load_run()`
 	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__audit_run()`
 	# @used-by :meth:`Df.Harness.Experiment.RunValidator.RunValidator.capabilities()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_validators_and_evaluators()`
 	def capabilities(self) -> list[str]:
 		if self.__run.get('status') not in ('verified', 'refuted'):
 			r: list[str] = []

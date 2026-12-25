@@ -6,12 +6,10 @@ from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class IssueMetadataPrepender:
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__write_created_issue()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
 	def __init__(self, workspace: EvidenceWorkspace, api_fn) -> None:
 		self.__workspace = workspace
 		self.__api = api_fn
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__write_created_issue()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
 	def prepend(self, repo: str, num: int, created: dict[str, Any], body: str, project_root: str | Path | None, consumable: list[tuple[Path, bytes]], state: dict[str, Any]) -> None:
 		from agent_tools.metadata import build_github_issue_metadata, extract_leading_metadata_header, prepend_metadata_header
 		existing_meta, _ = extract_leading_metadata_header(body)

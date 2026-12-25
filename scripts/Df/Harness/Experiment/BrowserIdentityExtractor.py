@@ -8,7 +8,6 @@ class BrowserIdentityExtractor:
 	# @used-by :meth:`Df.Harness.Experiment.AssertionEvaluator.AssertionEvaluator.__is_primary()`
 	# @used-by :meth:`Df.Harness.Experiment.TraceContextAuditor.TraceContextAuditor.issues()`
 	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.event_browser_identity()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_trace_inspector_classes()`
 	def __init__(self, event: dict) -> None:
 		self.__event = event
 	# @used-by :meth:`BrowserIdentityExtractor.extract_identity()`
@@ -67,7 +66,6 @@ class BrowserIdentityExtractor:
 	# @used-by :meth:`Df.Harness.Experiment.AssertionEvaluator.AssertionEvaluator.__is_primary()`
 	# @used-by :meth:`Df.Harness.Experiment.TraceContextAuditor.TraceContextAuditor.issues()`
 	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.event_browser_identity()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_trace_inspector_classes()`
 	def extract_identity(self) -> dict | None:
 		if not CallChainParser.event_actions(self.__event):
 			r = None

@@ -89,11 +89,6 @@ def dfh_close_spans(nodes: list, lines: list[Line]) -> None:
 		current.end = nxt.line - 1 if None is not nxt else last
 # @used-by :func:`dfh_scope_blocks()`
 # @used-by :meth:`Df.Harness.Text.ClaimMapValidator.ClaimMapValidator.__run_validation()`
-# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_text_core_linters_replayer_and_sections()`
-# @used-by :meth:`test_text_core.SharedMechanicsTests.test_article_reexports_single_shared_implementation()`
-# @used-by :meth:`test_text_workflow.TextMapTests.test_article_grouping_node_does_not_duplicate_its_child_claim()`
-# @used-by :meth:`test_text_workflow.TextMapTests.test_map_includes_proposal_continuations_and_literal_evidence()`
-# @used-by :meth:`test_text_workflow.TextWorkspaceCase.manifest()`
 def dfh_content_blocks(text: str, kind: str) -> list[dict]:
 	if kind not in TEXT_KINDS:
 		raise ValueError('Choose article, proposal or letter')
@@ -203,7 +198,6 @@ def dfh_section_at(sections: list, line_no: int):
 	return r
 # @used-by :meth:`Df.Harness.Text.Article.StructureAuditor.StructureAuditor.__check_section_link()`
 # @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.check_references()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_tail.DfHarnessS11Wave2CCovTailTests.test_issue_build_write_event_parent_linked_urls_and_dense_range()`
 def dfh_validate_ref_range(start, end, known, findings, line_no, excerpt, *, order_key, order_rule='REF-RANGE', order_msg='range endpoints are in reverse document order', allow_same=False, check_dense=False, start_checked=False, end_prefix='§') -> None:
 	if not start_checked and start and (start not in known):
 		findings.append(Finding('error', 'REF-DANGLING', line_no, f'§{start} does not exist', excerpt))

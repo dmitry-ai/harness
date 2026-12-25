@@ -297,7 +297,6 @@ class GitWriteCommandInspector:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.MainCheckoutGitMutationGate.MainCheckoutGitMutationGate.check()`
 	# @used-by :meth:`GitWriteCommandInspector.__segment_assigns_lease_token()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_01_inspector_classifies_mutating_subcommands_token_injection_and_zero_git_imports()`
 	@classmethod
 	def has_lease_token_injection(cls, cmd: str) -> bool:
 		r = False
@@ -307,8 +306,6 @@ class GitWriteCommandInspector:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.MainCheckoutGitMutationGate.MainCheckoutGitMutationGate.__check_mutating_git()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.check_argv()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_01_inspector_classifies_mutating_subcommands_token_injection_and_zero_git_imports()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_09_27_mutating_subcommands_and_intra_command_cd_tracking()`
 	@classmethod
 	def is_mutating_argv(cls, argv: list[str] | tuple[str, ...]) -> bool:
 		norm = cls.normalize_git_argv(argv)

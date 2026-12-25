@@ -32,7 +32,7 @@ def _parse_error_args(a: list[Any]) -> tuple[Any, bool, dict[str, Any]]:
 # 2016-08-27 Raise an HTML error stating that the abstract method must be redefined by `caller`.
 # 2017-11-19 https://github.com/mage2pro/core/issues/56
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/error.php#L15-L28
-# @used-by :meth:`test_df_qa._AbstractBase.doWork()`
+# @used-by unused
 def df_abstract(caller: Any) -> None:
 	caller_c = df_cts(caller)
 	if caller_c == df_caller_c():
@@ -79,7 +79,6 @@ def df_abstract(caller: Any) -> None:
 # @used-by :meth:`Df.Core.Text.Regex.Regex.__throwNotMatch()`
 # @used-by :meth:`Df.Qa.Method.Method.__throwException()`
 # @used-by :meth:`Df.Qa.Trace.Frame.Frame.__getParam()`
-# @used-by :meth:`test_df_qa.TestDfQa.test_error_helpers()`
 def df_error(*a: Any) -> None:
 	df_error_create(*a).throw_()
 # 2016-07-31 Construct a Df\Core\Exception with optional formatted message, wrapped cause, and context dict.
@@ -88,7 +87,6 @@ def df_error(*a: Any) -> None:
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/error.php#L203-L237
 # @used-by :func:`df_error()`
 # @used-by :func:`df_error_html()`
-# @used-by :meth:`test_df_qa.TestDfQa.test_error_helpers()`
 def df_error_create(*a: Any) -> DFE:
 	from Df.Qa.lib.validation.assert_ import df_assert
 	args = list(a)
@@ -109,16 +107,15 @@ def df_error_create(*a: Any) -> DFE:
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/error.php#L248
 # @used-by :func:`df_abstract()`
 # @used-by :func:`df_should_not_be_here()`
-# @used-by :meth:`test_df_qa.TestDfQa.test_error_helpers()`
 def df_error_html(*a: str) -> None:
 	df_error_create(*a).markMessageAsHtml().throw_()
 # 2016-07-27 Raise a Df\Core\Exception stating that method `m` is not implemented yet.
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/error.php#L256
-# @used-by :meth:`test_df_qa.TestDfQa.test_error_helpers()`
+# @used-by unused
 def df_not_implemented(m: str) -> None:
 	df_error(f'The method «{m}» is not implemented yet.')
 # Raise an HTML Df\Core\Exception indicating that the calling method is forbidden.
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/error.php#L274
-# @used-by :meth:`test_df_qa._SampleService.forbidden()`
+# @used-by unused
 def df_should_not_be_here() -> None:
 	df_error_html('The method %s is not allowed to call.', df_caller_mh())

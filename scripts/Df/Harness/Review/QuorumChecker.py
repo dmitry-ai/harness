@@ -3,7 +3,6 @@ from __future__ import annotations
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class QuorumChecker:
 	# @used-by :meth:`Df.Harness.Review.QuorumEvaluator.QuorumEvaluator.quorum_satisfied()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_quorum_and_authorizer_classes()`
 	def __init__(self, evaluator, package: dict, latest: dict, eligible: list[dict], *, allow_falsifier_or_cached: bool=True) -> None:
 		self.__evaluator = evaluator
 		self.__package = package
@@ -11,7 +10,6 @@ class QuorumChecker:
 		self.__eligible = eligible
 		self.__allow_fast = allow_falsifier_or_cached
 	# @used-by :meth:`Df.Harness.Review.QuorumEvaluator.QuorumEvaluator.quorum_satisfied()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_quorum_and_authorizer_classes()`
 	def satisfied(self) -> bool:
 		required = 1
 		if 'significant' == self.__package['risk']:

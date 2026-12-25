@@ -14,7 +14,6 @@ class RunLoader:
 	# @used-by :meth:`Df.Harness.Analysis.Claim.PrimaryCapabilities.PrimaryCapabilities.__resolve_experiment()`
 	# @used-by :meth:`Df.Harness.Experiment.ResultValidator.ResultValidator.__check_run()`
 	# @used-by :meth:`Df.Harness.Experiment.RunValidator.RunValidator.load()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_plan_and_run_classes()`
 	def __init__(self, root, reference: str) -> None:
 		self.__root = root
 		self.__reference = reference
@@ -38,7 +37,6 @@ class RunLoader:
 	# @used-by :meth:`Df.Harness.Analysis.Claim.PrimaryCapabilities.PrimaryCapabilities.__resolve_experiment()`
 	# @used-by :meth:`Df.Harness.Experiment.ResultValidator.ResultValidator.__check_run()`
 	# @used-by :meth:`Df.Harness.Experiment.RunValidator.RunValidator.load()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_plan_and_run_classes()`
 	def load_run(self) -> dict:
 		from agent_tools.path_registry import project_paths
 		pp = project_paths(self.__root, exact_root=True)

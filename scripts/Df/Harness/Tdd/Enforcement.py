@@ -20,26 +20,10 @@ class Enforcement:
 	__HEAD_TEXT_CACHE: dict[tuple[str, str, str], str | None] = {}
 	# @used-by :func:`agent_tools.tdd.enforcement.evaluate_pre_tool_use_tdd()`
 	# @used-by :meth:`Df.Harness.Gate.TddPreToolGate.TddPreToolGate.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_enforcement_evaluator_events_and_worktree()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_enforcement_evaluator_events_and_guards()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_enforcement_pretool_and_staged_diff()`
-	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_05_tdd_enforcement_pre_tool_opencode_red_first_gate()`
-	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
-	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_01_subsecond_red_watchdog_boundary_keeps_order_in_turn_scanner_events_and_pretool()`
-	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_02_parallel_same_step_test_write_and_run_command_rejected_in_pretool_and_evaluator()`
 	def __init__(self, *, event_extractor: Callable | None=None, diff_non_exec_fn: Callable | None=None) -> None:
 		self.__event_extractor, self.__diff_non_exec_fn = (event_extractor, diff_non_exec_fn)
 	# @used-by :func:`agent_tools.tdd.enforcement.evaluate_pre_tool_use_tdd()`
 	# @used-by :meth:`Df.Harness.Gate.TddPreToolGate.TddPreToolGate.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_enforcement_evaluator_events_and_worktree()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_enforcement_evaluator_events_and_guards()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_enforcement_pretool_and_staged_diff()`
-	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_05_tdd_enforcement_pre_tool_opencode_red_first_gate()`
-	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_git_rebase_conflict_before_any_write_and_with_ps_var_in_pretool_enforcement()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
-	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_01_subsecond_red_watchdog_boundary_keeps_order_in_turn_scanner_events_and_pretool()`
-	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_02_parallel_same_step_test_write_and_run_command_rejected_in_pretool_and_evaluator()`
 	def evaluate_pre_tool_use(self, name: str, args: dict, payload: dict) -> str | None:
 		r = None
 		if not ServiceExempt().is_exempt(name, args, payload):
@@ -299,7 +283,6 @@ class Enforcement:
 		return r
 	# @used-by :func:`agent_tools.tdd.enforcement._active_turn_issue_urls()`
 	# @used-by :meth:`Enforcement.__eval_test_ratchet_and_fitting()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_enforcement_pretool_and_staged_diff()`
 	@staticmethod
 	def active_turn_issue_urls(new_text: str | None, old_text: str | None) -> list[str]:
 		r: list[str] = []
@@ -347,7 +330,6 @@ class Enforcement:
 	# @used-by :meth:`Enforcement.__eval_shell_test_deletes()`
 	# @used-by :meth:`Enforcement.__eval_test_ratchet_and_fitting()`
 	# @used-by :meth:`Enforcement.__staged_entry_texts()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_enforcement_evaluator_events_and_worktree()`
 	@staticmethod
 	def git_head_text(repo_root: Path, rel_posix: str) -> str | None:
 		sha = Enforcement.__git_head_sha(repo_root)
@@ -376,14 +358,10 @@ class Enforcement:
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__read_target_text()`
 	# @used-by :meth:`Df.Harness.Gate.XrefStagedGate.XrefStagedGate.__staged_overrides()`
 	# @used-by :meth:`Enforcement.__staged_entry_texts()`
-	# @used-by :meth:`test_staged_gates_aspect_engine.StagedGatesAspectEngineTests.test_02_staged_gates_reads_index_once_per_file_and_enforces_code4_sleep_and_all_staged_guards()`
-	# @used-by :meth:`test_staged_gates_aspect_engine.StagedGatesAspectEngineTests.test_04_r1_fixes_dotfile_surface_prefix_normalization_and_non_target_zero_git_show()`
 	@staticmethod
 	def git_index_text(repo_root: Path, rel_posix: str) -> str | None:
 		return Enforcement.__git_show_text(repo_root, f':{rel_posix}')
 	# @used-by :func:`agent_tools.tdd.enforcement.verify_staged_tdd_diff()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_enforcement_evaluator_events_and_worktree()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_enforcement_pretool_and_staged_diff()`
 	@staticmethod
 	def verify_staged_diff(repo_root: Path, staged_paths: list[str], *, message: str | None=None, project_root: Path | None=None, use_index: bool=False, diff_non_exec_fn: Callable | None=None) -> list[str]:
 		repo, r, staged_prod, staged_tests = (Path(repo_root).resolve(), [], [], [])
@@ -404,9 +382,6 @@ class Enforcement:
 	# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__inspect_commits()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
-	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_02_sibling_violation_and_non_agent_cli_do_not_block_and_receipt_recorded()`
-	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_04_merge_base_ignores_newer_main_commits_and_sibling_prefix_does_not_collide()`
-	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_05_opencode_mixed_case_session_id_and_none_test_result_guard()`
 	@staticmethod
 	def verify_worktree_land_parity(main_repo: Path, wt_path: Path, *, project_root: Path | None=None, target_branch: str='main', env: dict[str, str] | None=None) -> dict:
 		from Df.Harness.Tdd.WorktreeLandParityChecker import WorktreeLandParityChecker

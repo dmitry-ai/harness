@@ -12,7 +12,6 @@ class DriftAuditor:
 	# @used-by :func:`agent_tools.project_drift.domain_drift_issues()`
 	# @used-by :meth:`Df.Harness.Project.CardSyncAuditor.CardSyncAuditor.audit()`
 	# @used-by :meth:`Df.Harness.Project.FinalizeDriftGuard.FinalizeDriftGuard.require()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_drift_red_flags_and_card_sync_classes()`
 	def __init__(self, root: Path | str, analysis_value: dict) -> None:
 		self.__root = root
 		self.__analysis_value = analysis_value
@@ -31,7 +30,6 @@ class DriftAuditor:
 	# @used-by :func:`agent_tools.project_drift.domain_drift_issues()`
 	# @used-by :meth:`Df.Harness.Project.CardSyncAuditor.CardSyncAuditor.audit()`
 	# @used-by :meth:`Df.Harness.Project.FinalizeDriftGuard.FinalizeDriftGuard.require()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_drift_red_flags_and_card_sync_classes()`
 	def audit(self) -> list[dict]:
 		pp = project_paths(self.__root, exact_root=True)
 		pj = df_json_dict_load(pp.project_json)

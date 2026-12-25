@@ -81,7 +81,7 @@ class LazyTranscriptRowProxy(Mapping[str, Any]):
 		if self.__compaction_checked:
 			r['compaction_checked'] = True
 		return r
-	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`
+	# @used-by unused
 	@property
 	def is_hydrated(self) -> bool:
 		return self.__hydrated

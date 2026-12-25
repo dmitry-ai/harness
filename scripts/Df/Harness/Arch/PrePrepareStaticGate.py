@@ -61,8 +61,6 @@ class PrePrepareStaticGate:
 		return sorted(found)
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 	# @used-by :meth:`PrePrepareStaticGate.check()`
-	# @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_03_preprepare_specless_code_diff_lazy_ratchet_and_ast_manifest()`
-	# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_03_hot_hook_transitive_ast_budget_catches_forbidden_imports_in_under_50ms_without_lib_false_positives()`
 	@staticmethod
 	def __filter_code_budgets(kind: str, repo: Path | None, targets: list[str], has_syntax_err: bool) -> list[str]:
 		errs: list[str] = []
@@ -229,15 +227,6 @@ class PrePrepareStaticGate:
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`
 	# @used-by :meth:`PrePrepareStaticGate.validate()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_03_arch_tier0_gates_govern_df_apps_single_class_worktree_and_genealogy()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_05_round1_boundary_preprepare_and_genealogy_contracts()`
-	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_03_pre_prepare_static_gate_enforces_pivot_sloc_cap_and_banned_boundary_class()`
-	# @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_03_preprepare_specless_code_diff_lazy_ratchet_and_ast_manifest()`
-	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_01_spec_validator_and_preprepare_extract_link6_blob_paths()`
-	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_02_symbol_contract_verifier_catches_missing_readonly_member_and_planned_multiclass()`
-	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_03_symbol_contract_verifier_allows_canonical_oop_method_names()`
-	# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_03_hot_hook_transitive_ast_budget_catches_forbidden_imports_in_under_50ms_without_lib_false_positives()`
-	# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_04_preprepare_invokes_single_codec_ast_visitor_and_blocks_duplicate_fence_helpers()`
 	@staticmethod
 	def check(kind: str, *, spec_text: str | None=None, repo: Path | None=None, target_rels: Sequence[str]=(), spec_validation: dict[str, Any] | None=None, root: Path | None=None, strict_paradigms: bool | None=None, unified_design: bool=False, require_unified_spec: bool=False, pivot_target_sloc_cap: int | None=None, banned_boundary_classes: Sequence[str]=()) -> dict[str, Any]:
 		eff_spec = spec_validation if None is not spec_validation else (SpecValidator().validate(spec_text or '', require_full_fields=True) if 'design' == kind or ('code_diff' == kind and None is not spec_text) else None)
@@ -296,9 +285,6 @@ class PrePrepareStaticGate:
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
 	# @used-by :meth:`PrePrepareStaticGate.__raise_pre_errors()`
-	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_04_pre_prepare_static_gate_rejects_undeclared_xref_comment_drift()`
-	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_08_pre_prepare_static_gate_preserves_df_apps_and_blocks_comment_drift()`
-	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_09_p2_top_aliases_nested_defs_with_raise_mapping_cm_init_and_finally()`
 	@staticmethod
 	def check_code_diff_files(repo: Path | None, target_rels: Sequence[str], *, strict: bool=False) -> list[str]:
 		errs: list[str] = []
@@ -365,7 +351,7 @@ class PrePrepareStaticGate:
 		audit_clusters = DeltaPinnedAudit.partition_clusters(cluster_cands, dependency_order=impact_manifest.get('dependency_order') or ())
 		return {'spec_validation': spec_res, 'impact_manifest': impact_manifest, 'allowed_cross_imports': list(impact_manifest.get('allowed_cross_imports') or ()), 'external_spec_excerpts': excerpts, 'paradigm_invariants_required': bool(chk['paradigm']['required']), 'paradigm_matrix': chk['paradigm'], 'ast_manifest': chk['ast_manifest'], 'cluster_candidates': cluster_cands, 'audit_clusters': audit_clusters, 'unified_design': bool(unified_design)}
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
-	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_01_paradigm_matrix_taxonomic_orthogonality_invariants_and_scoped_activation()`
+	# @used-by unused
 	@staticmethod
 	def validate(kind: str, *, spec_text: str | None=None, repo: Path | None=None, target_rels: Sequence[str]=(), spec_validation: dict[str, Any] | None=None, root: Path | None=None) -> dict[str, Any]:
 		res = PrePrepareStaticGate.check(kind, spec_text=spec_text, repo=repo, target_rels=target_rels, spec_validation=spec_validation, root=root)

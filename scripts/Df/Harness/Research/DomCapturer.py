@@ -12,9 +12,6 @@ from Df.Harness.lib.browser import dfh_validate_profile_selector_args
 class DomCapturer:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.research.capture_dom()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_dom_capturer_and_network_link_checker_fetch()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_02_dom_capturer_profile_validation_and_provenance_invariance()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
 	def __init__(self, root, url: str, tab_id: str, *, session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, context=None, config=None, guard=None) -> None:
 		self.__root = root
 		self.__url = url
@@ -74,9 +71,6 @@ class DomCapturer:
 	# 2026-12-05 "Implement read-only access to secondary-profile tabs with Default-only creation": https://github.com/dmitry-ai/harness/issues/539
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.research.capture_dom()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_dom_capturer_and_network_link_checker_fetch()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_02_dom_capturer_profile_validation_and_provenance_invariance()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
 	# @uses :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.inspect()`
 	def capture(self) -> dict:
 		from Df.Harness.lib.browser import dfh_save_cdp_identity

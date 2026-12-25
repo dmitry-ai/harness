@@ -30,11 +30,6 @@ class HeadingTreeParser:
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__parse_standalone()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
 	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.resolve()`
-	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_01_standalone_oneline_clean_journal_and_hygiene_tracks_accepted_without_ttl()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_01_commonmark_fence_frontmatter_and_indentation()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_02_roman_part_grammar_and_annex_state_machine()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_03_arabic_decimal_grammar_and_non_match_boundaries()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
 	def __init__(self, text: str) -> None:
 		self.__text = text or ''
 	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingSpecification.HeadingNumberingSpecification.has_heading_title()`
@@ -63,13 +58,6 @@ class HeadingTreeParser:
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__parse_standalone()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
 	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.resolve()`
-	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_01_standalone_oneline_clean_journal_and_hygiene_tracks_accepted_without_ttl()`
-	# @used-by :meth:`test_df_analysis_gate_engine.DfAnalysisGateEngineTests.test_03_df_analysis_validator_facade_delegates_to_gate_engine_with_flags_and_telemetry()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_01_commonmark_fence_frontmatter_and_indentation()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_02_roman_part_grammar_and_annex_state_machine()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_03_arabic_decimal_grammar_and_non_match_boundaries()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_04_doc5_schemas_and_non_hijack_general_numbered_answers()`
-	# @used-by :meth:`test_problem_block_target_resolver.ProblemBlockTargetResolverTests.test_04_unresolved_legacy_retention_exact_owner_repo_and_single_ast_parse()`
 	def parse(self) -> list[HeadingNode]:
 		roots: list[HeadingNode] = []
 		stack: list[HeadingNode] = []

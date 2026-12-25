@@ -20,7 +20,6 @@ class DomainFactExtractor:
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__read_and_index_entry()`
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__resolve_source_info()`
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.hydrate_standalone()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_domain_fact_extractor_and_contradiction_checker()`
 	def __init__(self, path: Path, raw_text: str | None=None, *, root: Path | None=None) -> None:
 		self.__path = path
 		self.__raw_text = raw_text
@@ -123,7 +122,6 @@ class DomainFactExtractor:
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__read_and_index_entry()`
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__resolve_source_info()`
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.hydrate_standalone()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_domain_fact_extractor_and_contradiction_checker()`
 	def extract(self) -> list[dict]:
 		r: list[dict] = []
 		loaded_text = self.__load_text(self.__path, self.__raw_text)
@@ -155,7 +153,6 @@ class DomainFactExtractor:
 	# @used-by :func:`agent_tools.grounding_domains.extract_ticket_metadata()`
 	# @used-by :func:`agent_tools.source_grounding.extract_ticket_metadata()`
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__build_hydrated_info()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_domain_fact_extractor_and_contradiction_checker()`
 	@staticmethod
 	def extract_ticket_metadata(path: Path, raw: str) -> tuple[bool, set[int], str | None]:
 		msg_nums: set[int] = set()
@@ -172,7 +169,6 @@ class DomainFactExtractor:
 	# @used-by :func:`agent_tools.grounding_domains.order_url_issues()`
 	# @used-by :func:`agent_tools.source_grounding.order_url_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_prose_line()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_domain_fact_extractor_and_contradiction_checker()`
 	@staticmethod
 	def order_url_issues(sline: str, ev_nums: set[str], combined_raw: str, src_label: str) -> list[str]:
 		r: list[str] = []
@@ -184,7 +180,6 @@ class DomainFactExtractor:
 	# @used-by :func:`agent_tools.grounding_domains.ticket_author_issues()`
 	# @used-by :func:`agent_tools.source_grounding.ticket_author_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_prose_line()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_domain_fact_extractor_and_contradiction_checker()`
 	@staticmethod
 	def ticket_author_issues(sline: str, combined_norm: str, src_label: str) -> list[str]:
 		r: list[str] = []

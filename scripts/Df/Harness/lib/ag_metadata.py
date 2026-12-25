@@ -68,7 +68,6 @@ def _read_step_model_history(connection, history: dict) -> None:
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_inherit()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.run()`
-# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_ag_and_codex_registrars_verifiers_and_title_sync()`
 def dfh_apply_requested_config(requested: dict, observed: dict, raw_config, selection_kind: str, source, *, generations: list[str] | None=None) -> None:
 	cfg = dfh_configuration(raw_config)
 	gen_match = dfh_observed_matches_executor(observed, cfg['model'], generations=generations)
@@ -79,7 +78,6 @@ def dfh_apply_requested_config(requested: dict, observed: dict, raw_config, sele
 # @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.resolve_ag_model_and_effort()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_inherit()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.run()`
-# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_05_orchestrator_multimodel_history_verifies_cleanly_and_catches_rogue_step()`
 def dfh_model_metadata(backend, conversation_id: str, *, paths=None) -> tuple[dict, dict, list]:
 	path = dfh_conversation_db_path(backend, conversation_id, paths=paths)
 	history: dict = {'generations': [], 'configurations': [], 'model_ids': []}
@@ -129,7 +127,6 @@ def dfh_observed_matches_executor(observed: dict, executor_model, *, generations
 	return bool(items) and all((dfh_generation_matches_executor(gen, executor_model) for gen in items))
 # @used-by :func:`agent_tools.platforms.antigravity._proof_paths()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
-# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_codex_and_ag_scanners_and_tool_trace()`
 def dfh_proof_paths(native, *, settings_fn=None, instances_fn=None, default_paths_fn=None) -> dict:
 	if not isinstance(native, dict):
 		raise ValueError('Native review proof must be a JSON object')

@@ -31,8 +31,6 @@ class AddressedSection:
 	# @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.__check_sequence()`
 	# @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.check_references()`
 	# @used-by :meth:`Df.Harness.Text.Proposal.Renderer.Renderer.render()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_article_subsystem_roundtrip_and_audit()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_proposal_subsystem_roundtrip_and_fields()`
 	@property
 	def key(self) -> str:
 		return f'{self.part}.{self.dotted}' if self.part and self.number else self.dotted
@@ -44,6 +42,6 @@ class AddressedSection:
 		while node:
 			yield node
 			node = node.parent
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_text.DfHarnessS11Wave2CCovTextTests.test_article_linter_structure_source_exporter_and_sections()`
+	# @used-by unused
 	def span_dict(self) -> dict:
 		return {'start': self.line, 'end': self.end, 'subtree_end': max([self.end, *(c.end for c in self.descendants())])}

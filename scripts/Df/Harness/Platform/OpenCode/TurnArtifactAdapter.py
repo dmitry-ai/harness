@@ -119,7 +119,6 @@ class TurnArtifactAdapter:
 					if key not in order:
 						order.append(key)
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.scan()`
-	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_05_attach_turns_active_turn_codex_row_fallback_and_opencode_scope()`
 	@classmethod
 	def attach_turns(cls, turns: list[dict[str, Any]], messages: list[dict[str, Any]], parts_by_msg: dict[str, list[dict[str, Any]]], *, conversation_id: str='', session_dir: Path | str | None=None) -> list[dict[str, Any]]:
 		for idx, turn in enumerate(turns):
@@ -129,8 +128,6 @@ class TurnArtifactAdapter:
 			turn['turn_artifacts'] = cls.extract_turn_artifacts(messages, parts_by_msg, chat_body=str(turn.get('response') or ''), conversation_id=conversation_id, end_step=end_bound, session_dir=session_dir, start_step=int(turn.get('start_step') or 0))
 		return turns
 	# @used-by :meth:`TurnArtifactAdapter.attach_turns()`
-	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_04_codex_inline_dedup_and_opencode_step_bounded_replay()`
-	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_07_opencode_relative_paths_nested_artifact_ids_and_noop_edit_guard()`
 	@classmethod
 	def extract_turn_artifacts(cls, messages: list[dict[str, Any]], parts_by_msg: dict[str, list[dict[str, Any]]], *, chat_body: str='', conversation_id: str='', end_step: int | None=None, session_dir: Path | str | None=None, start_step: int=0) -> list[dict[str, Any]]:
 		ordered = sorted((m for m in messages or () if isinstance(m, dict)), key=lambda item: int(item.get('seq') or 0))

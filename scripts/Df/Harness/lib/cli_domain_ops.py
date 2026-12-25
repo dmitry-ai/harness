@@ -18,7 +18,6 @@ def _load_consumed(args: Any, path: Any, fn, *extra_args, **extra_kwargs) -> Any
 	result = fn(*extra_args, json.loads(payload.decode('utf-8-sig')), **extra_kwargs)
 	return dfh_consume_scratch_input(args, path, payload, result)
 # @used-by :func:`dfh_execute_collect()`
-# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_domain_ops_all_handlers_and_collect_merge()`
 def _merge_prior_collection(project: Any, target: Path, receipts_file: Path, result: dict, digest_fn, summary_fn) -> dict:
 	r = result
 	if target.is_file() and receipts_file.is_file():
@@ -165,7 +164,6 @@ def _op_record_answer(args: Any) -> Any:
 def _op_record_experiment(args: Any) -> Any:
 	from agent_tools.experiments import record_experiment
 	return _load_consumed(args, args.spec, lambda spec: record_experiment(args.project, spec))
-# @used-by :meth:`test_review_contract_package_and_paths_m6.ReviewContractPackageAndPathsM6Tests.test_record_review_resolves_project_relative_report_from_foreign_cwd()`
 # @used-by :mod:`Df.Harness.lib.cli_domain_ops`
 def _op_record_review(args: Any) -> Any:
 	from agent_tools import workflow as flow
@@ -233,7 +231,6 @@ def _op_unadopt_requests(args: Any) -> Any:
 	from agent_tools import workflow as flow
 	return flow.unadopt_requests(args.project, args.conversation, request_ids=args.request_id)
 # @used-by :func:`_op_record_review()`
-# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_domain_ops_all_handlers_and_collect_merge()`
 def _resolve_project_input(project: Any, raw_path: Any) -> Any:
 	r = raw_path
 	if isinstance(raw_path, str) and '-' != raw_path and (not Path(raw_path).is_absolute()):
@@ -243,7 +240,6 @@ def _resolve_project_input(project: Any, raw_path: Any) -> Any:
 			r = str(proj_cand)
 	return r
 # @used-by :func:`_op_render_analysis()`
-# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_domain_ops_all_handlers_and_collect_merge()`
 def dfh_analysis_root(file: str | Path) -> Path:
 	file_p = Path(file).resolve()
 	r = file_p.parent
@@ -254,7 +250,6 @@ def dfh_analysis_root(file: str | Path) -> Path:
 	return r
 # @used-by :func:`_op_collect()`
 # @used-by :func:`agent_tools.operations.__getattr__()`
-# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 def dfh_execute_collect(args: Any) -> Any:
 	from agent_tools.research import collect_plan, compute_site_summary, inside, json_data
 	payload = dfh_load_operation_input(args, args.plan)

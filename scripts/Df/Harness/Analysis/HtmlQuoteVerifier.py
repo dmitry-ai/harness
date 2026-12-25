@@ -4,8 +4,6 @@ from __future__ import annotations
 class HtmlQuoteVerifier:
 	# @used-by :func:`agent_tools.evidence.verify_html_quote_scope()`
 	# @used-by :meth:`Df.Harness.Analysis.SavedQuoteVerifier.SavedQuoteVerifier.verify()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
 	def __init__(self, saved: dict, quote: str, mode: str='exact', *, documentation: bool=False, exception=None, observation=None, require_bound_observation: bool=False) -> None:
 		self.__saved = saved
 		self.__quote = quote
@@ -62,8 +60,6 @@ class HtmlQuoteVerifier:
 		return r
 	# @used-by :func:`agent_tools.evidence.verify_html_quote_scope()`
 	# @used-by :meth:`Df.Harness.Analysis.SavedQuoteVerifier.SavedQuoteVerifier.verify()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
 	def verify(self) -> str:
 		from agent_tools.research import classify_html_challenge
 		data, fragment = (self.__saved['data'], self.__saved.get('fragment'))

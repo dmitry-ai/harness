@@ -11,7 +11,6 @@ import re
 class ProjectDirResolver:
 	# @used-by :func:`agent_tools.upwork_project.resolve_or_create_project_dir()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.initialize()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_project_management_classes()`
 	def __init__(self, job_id: str, domain_or_topic: str, date_str=None, daily_root=None, *, default_daily_root=None) -> None:
 		self.__job_id, self.__domain_or_topic, self.__date_str = (job_id, domain_or_topic, date_str)
 		self.__daily_root, self.__default_daily_root = (daily_root, default_daily_root)
@@ -74,7 +73,6 @@ class ProjectDirResolver:
 		return target
 	# @used-by :func:`agent_tools.upwork_project.resolve_or_create_project_dir()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.initialize()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_project_management_classes()`
 	def resolve_or_create(self) -> Path:
 		from agent_tools.path_registry import store_path
 		job_id, label, day = (JobUrlParser.normalize_job_id(self.__job_id), LabelValidator(self.__domain_or_topic).validate(kind='safe'), request_day(self.__date_str))

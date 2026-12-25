@@ -9,7 +9,6 @@ from Df.Harness.Project.Diagnostics import Diagnostics
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class AnalysisCardAuditor:
 	# @used-by :meth:`Df.Harness.Workflow.HealthAuditor.HealthAuditor.check_project()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_question_registry_and_auditors()`
 	def __init__(self, root, path: Path, prevalidated=None, *, analysis_issues_fn=None, evidence_issues_fn=None, drift_fn=None) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__pp = project_paths(root, exact_root=True)
@@ -20,7 +19,6 @@ class AnalysisCardAuditor:
 		self.__evidence_issues_fn = (lambda r, v, **kw: EvidenceAuditor(r, v, **kw).issues()) if None is evidence_issues_fn else evidence_issues_fn
 		self.__drift_fn = drift_fn
 	# @used-by :meth:`Df.Harness.Workflow.HealthAuditor.HealthAuditor.check_project()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_question_registry_and_auditors()`
 	def issues(self) -> list[dict]:
 		r: list[dict] = []
 		analysis_rel = self.__pp.rel_to_root(self.__path)

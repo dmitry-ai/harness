@@ -9,11 +9,9 @@ from pathlib import Path
 # @used-by :mod:`agent_tools.project_rename_state`
 def _path_pairs(old_root: Path, new_root: Path, old_state: Path | None, new_state: Path | None) -> list[tuple[str, str]]:
 	return RenameLineage.path_pairs(old_root, new_root, old_state, new_state)
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_harness_callers_delegate_to_new_core_and_qa_helpers()`
 # @used-by :mod:`agent_tools.project_rename_state`
 def _rewrite_text(text: str, pairs: list[tuple[str, str]]) -> str:
 	return df_text_rewrite_pairs(text, pairs)
-# @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_harness_callers_delegate_to_df_harness_helpers()`
 # @used-by :mod:`agent_tools.project_rename_state`
 def _rewrite_value(value, pairs: list[tuple[str, str]]):
 	return dfh_rewrite_value(value, pairs)

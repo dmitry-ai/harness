@@ -22,15 +22,6 @@ class ClaimGraph:
 	# @used-by :func:`agent_tools.claims.evidence_contract_issues()`
 	# @used-by :meth:`Df.Harness.Analysis.EvidenceAuditor.EvidenceAuditor.issues()`
 	# @used-by :meth:`Df.Harness.Analysis.Validator.Validator.issues()`
-	# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_01_rehash_topological_multi_hop_intra_section_and_diamond()`
-	# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_02_rehash_preserves_cycles_and_unknown_deps_for_validator()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_remaining_edge_paths()`
-	# @used-by :meth:`test_evidence_contract.ClaimGraphValidatorTests.test_claim_graph_validator_memoizes_diamond_dag_and_dns_cache()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_01_claim_graph_verifies_probe_error_facts_and_rejects_invalid_variants()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_02_multi_property_2xx_json_claim_verifies_response_bin_not_obs_json()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_10_failed_apex_valid_isolation_error_probe_metadata_only_and_nondict_locator_fail_closed()`
 	def __init__(self, value, *, root=None) -> None:
 		self.value = value
 		self.root = root
@@ -264,13 +255,6 @@ class ClaimGraph:
 			visited.add(ident)
 	# @used-by :func:`agent_tools.claims.evidence_contract_issues()`
 	# @used-by :meth:`Df.Harness.Analysis.EvidenceAuditor.EvidenceAuditor.issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_remaining_edge_paths()`
-	# @used-by :meth:`test_evidence_contract.ClaimGraphValidatorTests.test_claim_graph_validator_memoizes_diamond_dag_and_dns_cache()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_01_claim_graph_verifies_probe_error_facts_and_rejects_invalid_variants()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_02_multi_property_2xx_json_claim_verifies_response_bin_not_obs_json()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_10_failed_apex_valid_isolation_error_probe_metadata_only_and_nondict_locator_fail_closed()`
 	def evidence_issues(self, *, skip_structural: bool=False) -> list[dict]:
 		structural = [] if skip_structural or not self.is_v3 else self.structural_issues()
 		if not self.is_v3 or structural:
@@ -286,8 +270,6 @@ class ClaimGraph:
 	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__save_partial()`
 	# @used-by :meth:`Df.Harness.Analysis.Saver.Saver.save()`
-	# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_01_rehash_topological_multi_hop_intra_section_and_diamond()`
-	# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_02_rehash_preserves_cycles_and_unknown_deps_for_validator()`
 	@staticmethod
 	def rehash_derived_dependencies(value: dict) -> dict:
 		if not isinstance(value, dict):
@@ -299,10 +281,6 @@ class ClaimGraph:
 	# @used-by :func:`agent_tools.claims.contract_issues()`
 	# @used-by :meth:`ClaimGraph.evidence_issues()`
 	# @used-by :meth:`Df.Harness.Analysis.Validator.Validator.issues()`
-	# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_01_rehash_topological_multi_hop_intra_section_and_diamond()`
-	# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_02_rehash_preserves_cycles_and_unknown_deps_for_validator()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_evidence_contract.ClaimGraphValidatorTests.test_claim_graph_validator_memoizes_diamond_dag_and_dns_cache()`
 	def structural_issues(self) -> list[dict]:
 		self.issues, self.seen = ([], {})
 		if self.is_v3:

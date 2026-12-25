@@ -20,7 +20,6 @@ class FloatT(Validate):
 	# Accept numeric values or en_US/ru_RU float strings, including trailing decimal dot like `368.`.
 	# https://github.com/mage2pro/core/blob/11.6.1/Zf/Validate/StringT/FloatT.php#L10-L25
 	# @used-by :func:`Df.Qa.lib.validation.assert_.float._float_str()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_type_and_kv()`
 	# @see :meth:`Df.Zf.Validate.Validate.isValid()`
 	@override
 	def isValid(self, v: Any) -> bool:
@@ -38,7 +37,6 @@ class FloatT(Validate):
 	# Return the singleton FloatT validator instance.
 	# https://github.com/mage2pro/core/blob/11.6.1/Zf/Validate/StringT/FloatT.php#L42
 	# @used-by :func:`Df.Qa.lib.validation.assert_.float._float_str()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_type_and_kv()`
 	@classmethod
 	def s(cls) -> FloatT:
 		if None is cls.__s:

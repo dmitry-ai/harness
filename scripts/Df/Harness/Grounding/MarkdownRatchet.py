@@ -52,7 +52,6 @@ class MarkdownRatchet:
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_check_doc_grounding_and_links()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.__audit_touched_text()`
-	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_markdown_ratchet_prioritizes_new_slop_and_preserves_grounding_multiplicity()`
 	@classmethod
 	def new_grounding_issues(cls, before_issues: list[str], after_issues: list[str]) -> list[str]:
 		rem = Counter((cls.__norm_grounding(m) for m in before_issues))
@@ -65,7 +64,6 @@ class MarkdownRatchet:
 				r.append(msg)
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops._slop_violation()`
-	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_markdown_ratchet_prioritizes_new_slop_and_preserves_grounding_multiplicity()`
 	@classmethod
 	def new_slop_issues(cls, before_issues: list[str], after_issues: list[str]) -> list[str]:
 		before_by_cat: dict[str, list[str]] = {}

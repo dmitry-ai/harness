@@ -154,8 +154,6 @@ class SiblingSupersessionSpecification:
 		return r
 	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_blocking_item()`
-	# @used-by :meth:`test_arch_same_issue_worktree_supersession.ArchSameIssueWorktreeSupersessionTests.test_01_deleted_worktree_code_diff_findings_superseded_by_later_same_issue_approval()`
-	# @used-by :meth:`test_arch_same_issue_worktree_supersession.ArchSameIssueWorktreeSupersessionTests.test_03_fail_closed_missing_meta_legacy_owners_traversal_and_linked_worktree()`
 	@staticmethod
 	def is_superseded_by_same_issue_approval(index: Mapping[str, Any], finding: Mapping[str, Any], *, owners: Mapping[str, Any] | None=None) -> bool:
 		r = False
@@ -173,7 +171,6 @@ class SiblingSupersessionSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.NotPlannedArchiver.NotPlannedArchiver.__resolve_parent_key()`
 	# @used-by :meth:`SiblingSupersessionSpecification.__shared_parent_url()`
-	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_06_r4_unlinked_parent_resolution_junction_root_and_linked_dot_git_refused()`
 	@staticmethod
 	def resolve_unlinked_parent_url(issue_url: str, eff_roots: Sequence[Path]) -> str | None:
 		parsed = dfh_parse_issue_url(issue_url)
@@ -191,8 +188,6 @@ class SiblingSupersessionSpecification:
 		return r
 	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.is_superseded_by_approval()`
-	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_05_open_sibling_cleaned_not_superseded_and_real_junction_repo_root_refused()`
-	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_06_r4_unlinked_parent_resolution_junction_root_and_linked_dot_git_refused()`
 	@staticmethod
 	def supersedes(finding: Mapping[str, Any], pkg: Mapping[str, Any], parent_id: str | None, *, finding_owner: str, target_covered: bool, roots: Sequence[Path] | None=None) -> bool:
 		r = False

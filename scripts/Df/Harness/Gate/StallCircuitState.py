@@ -22,16 +22,6 @@ class StallCircuitState:
 	OPEN = 'OPEN'
 	TRIPPED_STALL = 'TRIPPED_STALL'
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
-	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
-	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_13_rules_server_gate_allow_flushes_deferred_gates_atomically()`
-	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_03_stall_circuit_state_message_guides_scratch_answer_draft_without_unsolicited_lite()`
-	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_04_stall_circuit_gate_uses_active_turn_pointer_with_zero_heavy_or_budget_imports()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_distinct_consecutive_denials_reset_streak_and_fingerprint_normalization()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_read_only_untracked_and_child_conversations_skip_with_zero_files()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_recovery_operations_pass_through_when_tripped_without_resetting_stall()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_02_recovery_exemptions_cygwin_pwsh_utf8_and_stall_circuit_denial_isolation()`
 	def __init__(self, turns_dir: Path, turn_key: str, conversation_id: str='', *, max_consecutive_denials: int=MAX_CONSECUTIVE_IDENTICAL_DENIALS) -> None:
 		self.__turns_dir = Path(turns_dir)
 		self.__turn_key = str(turn_key).strip()
@@ -107,8 +97,6 @@ class StallCircuitState:
 		except OSError:
 			pass
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.check()`
-	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_03_stall_circuit_state_message_guides_scratch_answer_draft_without_unsolicited_lite()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_distinct_consecutive_denials_reset_streak_and_fingerprint_normalization()`
 	def check_allowed(self) -> str | None:
 		r: str | None = None
 		if self.__state_path.is_file():
@@ -120,8 +108,6 @@ class StallCircuitState:
 				r = f'Zero-progress stall circuit tripped ({gate}, consecutive_denials={count}/{self.__max_denials}). Stop repeating the rejected action, persist verified machine state to \ua616/data/continuation.md, write the user-facing recovery draft to \ua616/data/scratch/answer-{self.__turn_key}.md, and exit via harness.py answer-prepare --blocked-report.'
 		return r
 	# @used-by :meth:`StallCircuitState.__apply_denial()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_distinct_consecutive_denials_reset_streak_and_fingerprint_normalization()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
 	@staticmethod
 	def normalize_fingerprint(gate_name: str, reason: str) -> str:
 		gate = str(gate_name or '').strip().upper()
@@ -134,15 +120,6 @@ class StallCircuitState:
 		norm = _WS_RE.sub(' ', text).strip().casefold()
 		return hashlib.sha256(f'{gate}\n{norm}'.encode('utf-8')).hexdigest()
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.record_outcome()`
-	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_12_r1_atomic_pretool_deferral_dotted_plugin_and_hook_policy()`
-	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_13_rules_server_gate_allow_flushes_deferred_gates_atomically()`
-	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_03_stall_circuit_state_message_guides_scratch_answer_draft_without_unsolicited_lite()`
-	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_04_stall_circuit_gate_uses_active_turn_pointer_with_zero_heavy_or_budget_imports()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_distinct_consecutive_denials_reset_streak_and_fingerprint_normalization()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_read_only_untracked_and_child_conversations_skip_with_zero_files()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_recovery_operations_pass_through_when_tripped_without_resetting_stall()`
 	def record_denial(self, gate_name: str, reason: str) -> dict[str, Any]:
 		gate = str(gate_name or '').strip().upper()
 		if (not gate) or 'STALL-CIRCUIT-GATE' == gate:
@@ -155,8 +132,6 @@ class StallCircuitState:
 				r = self.__read_state()
 		return r
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.record_outcome()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
 	def record_progress(self) -> dict[str, Any]:
 		if not self.__state_path.is_file():
 			r = self.__default_state()
@@ -171,11 +146,7 @@ class StallCircuitState:
 				except (OSError, TimeoutError):
 					r = self.__read_state()
 		return r
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_distinct_consecutive_denials_reset_streak_and_fingerprint_normalization()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r1_failfast_markdown_slop_lock_balk_and_budget_counter_normalization()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_read_only_untracked_and_child_conversations_skip_with_zero_files()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_recovery_operations_pass_through_when_tripped_without_resetting_stall()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_02_recovery_exemptions_cygwin_pwsh_utf8_and_stall_circuit_denial_isolation()`
+	# @used-by unused
 	@property
 	def state_path(self) -> Path:
 		return self.__state_path

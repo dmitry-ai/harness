@@ -24,7 +24,6 @@ SECTIONS = ('identity', 'concerns', 'misconceptions', 'causes', 'methods')
 # @used-by :mod:`agent_tools.claims`
 def _calculation_structure(value, field, claim):
 	return CalculationContract(value, field, claim).issues()
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue46_ast_arithmetic_grounding()`
 # @used-by :mod:`agent_tools.claims`
 def _check_calculation(claim, index, refs):
 	CalculationValidator(claim, index, refs).check()
@@ -70,11 +69,9 @@ def _verify_quote(root, ref, *, observation=None):
 # @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__find_snapshot()`
 # @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__verify_target_artifacts()`
 # @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.claim_snapshot()`
-# @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_claim_index_includes_facts_and_all_five_stages()`
 # @used-by :mod:`agent_tools.claims`
 def all_claims(value):
 	return [claim for _, _, claim in claim_locations(value)]
-# @used-by :func:`test_evidence_contract.v3_analysis()`
 # @used-by :meth:`Df.Harness.Text.ClaimMapValidator.ClaimMapValidator.__audit_block()`
 # @used-by :meth:`Df.Harness.Text.ClaimMapValidator.ClaimMapValidator.validate()`
 # @used-by :meth:`Df.Harness.Text.ClaimRegistryStore.ClaimRegistryStore.__refresh_dep_digests()`
@@ -82,35 +79,12 @@ def all_claims(value):
 # @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__find_snapshot()`
 # @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__verify_target_artifacts()`
 # @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.claim_snapshot()`
-# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_01_rehash_topological_multi_hop_intra_section_and_diamond()`
-# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_02_rehash_preserves_cycles_and_unknown_deps_for_validator()`
-# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_04_save_merged_analysis_rehash_derived_partial_and_full_commit()`
-# @used-by :meth:`test_evidence_contract.ClaimGraphValidatorTests.test_claim_graph_validator_memoizes_diamond_dag_and_dns_cache()`
-# @used-by :meth:`test_evidence_contract.ClaimGraphValidatorTests.test_collect_claim_closure_and_save_registry_single_structural_pass()`
-# @used-by :meth:`test_evidence_contract.EvidenceContractTests.price_analysis()`
-# @used-by :meth:`test_evidence_contract.EvidenceContractTests.signed_price_analysis()`
-# @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_currency_cannot_be_borrowed_from_another_quantity()`
-# @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_dependency_change_and_cycle_are_reported()`
-# @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_html_markup_cannot_hide_a_sign_between_spans()`
-# @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_json_amount_currency_pair_is_an_exact_quantity_locator()`
-# @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_misconception_hypothesis_requires_alternatives_and_discriminating_check()`
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue46_ast_arithmetic_grounding()`
-# @used-by :meth:`test_review_contract.ReviewContractTests.test_e8_causes_misconceptions_and_methods_cannot_be_downgraded_or_omitted_in_routine_review()`
-# @used-by :meth:`test_text_workflow.TextClaimRevisionTests.dependent_registry()`
-# @used-by :meth:`test_text_workflow.TextClaimRevisionTests.test_a_self_authored_note_is_not_a_native_reassessment_of_changed_evidence()`
 # @used-by :mod:`agent_tools.claims`
 def claim_digest(claim):
 	return hashlib.sha256(json.dumps(claim, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
 # @used-by :func:`Df.Harness.lib.text_claims.dfh_claim_subset()`
 # @used-by :meth:`Df.Harness.Text.ClaimMapValidator.ClaimMapValidator.__load_registry()`
 # @used-by :meth:`Df.Harness.Text.ClaimRegistryStore.ClaimRegistryStore.save()`
-# @used-by :meth:`test_analysis_workflow.ProjectCase.review_package()`
-# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_01_rehash_topological_multi_hop_intra_section_and_diamond()`
-# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_02_rehash_preserves_cycles_and_unknown_deps_for_validator()`
-# @used-by :meth:`test_claim_graph_rehash_derived.ClaimGraphRehashDerivedTests.test_04_save_merged_analysis_rehash_derived_partial_and_full_commit()`
-# @used-by :meth:`test_evidence_contract.ClaimGraphValidatorTests.test_collect_claim_closure_and_save_registry_single_structural_pass()`
-# @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_claim_index_includes_facts_and_all_five_stages()`
-# @used-by :meth:`test_text_workflow.TextClaimRevisionTests.test_primary_revision_marks_all_transitive_dependents_stale_and_archives_old_bytes()`
 # @used-by :mod:`agent_tools.claims`
 def claim_index(value):
 	return {claim['id']: claim for claim in all_claims(value) if _text(claim.get('id'))}
@@ -125,19 +99,15 @@ def claim_locations(value):
 					yield (f'/{section}/{number}', section, claim)
 # @used-by :func:`Df.Harness.lib.text_claims.dfh_claim_subset()`
 # @used-by :func:`Df.Harness.lib.text_claims.dfh_primary_numbers()`
-# @used-by :meth:`test_evidence_contract.ClaimGraphValidatorTests.test_collect_claim_closure_and_save_registry_single_structural_pass()`
 # @used-by :mod:`agent_tools.claims`
 def collect_claim_closure(seed_ids, index, *, include_addresses=False, unknown_prefix=None):
 	return ClosureCollector(seed_ids, index, include_addresses=include_addresses, unknown_prefix=unknown_prefix).collect()
 # @used-by :func:`Df.Harness.lib.text_sources.dfh_check_claim_sources()`
 # @used-by :meth:`Df.Harness.Text.ClaimMapValidator.ClaimMapValidator.__load_registry()`
 # @used-by :meth:`Df.Harness.Text.ClaimRegistryStore.ClaimRegistryStore.save()`
-# @used-by :meth:`test_evidence_contract.EvidenceContractTests.test_malformed_typed_metadata_returns_diagnostics()`
-# @used-by :meth:`test_schema_help_and_analysis_merge_m10.SchemaHelpAndAnalysisMergeM10Tests.test_validators_emit_actionable_hints()`
 # @used-by :mod:`agent_tools.claims`
 def contract_issues(value):
 	return ClaimGraphValidator(value).structural_issues()
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue46_ast_arithmetic_grounding()`
 # @used-by :mod:`agent_tools.claims`
 def evaluate_safe_arithmetic(expr: str, env: dict[str, Decimal] | None=None) -> tuple[Decimal | None, set[str]]:
 	return SafeArithmetic(expr, env).evaluate()
@@ -148,7 +118,6 @@ def evaluate_safe_arithmetic(expr: str, env: dict[str, Decimal] | None=None) -> 
 def evidence_contract_issues(root, value, *, skip_structural=False):
 	return ClaimGraphValidator(value, root=root).evidence_issues(skip_structural=skip_structural)
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.line_grounded_numbers_check()`
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue46_ast_arithmetic_grounding()`
 # @used-by :mod:`agent_tools.claims`
 def extract_verified_inline_calc_numbers(text: str, grounded_nums: set[str]) -> tuple[set[str], list[str]]:
 	return InlineCalcVerifier(text, grounded_nums).extract()
@@ -157,7 +126,6 @@ def grounded_numbers_for_claim(claim, index=None, visited=None, _memo=None):
 	return NumericGrounding(claim, index, visited, _memo).grounded_numbers()
 # @used-by :meth:`Df.Harness.Grounding.ActiveCorpusBuilder.ActiveCorpusBuilder.resolve_text_helpers()`
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__build_hydrated_info()`
-# @used-by :meth:`test_turn_completion_auditors.ResponseEvidenceAuditorTests.test_multi_segment_quote_and_thousand_grouped_numeric_tokens()`
 # @used-by :mod:`agent_tools.claims`
 # @used-by :mod:`agent_tools.source_grounding`
 def source_numeric_tokens(raw_text: str) -> set[str]:
@@ -165,9 +133,6 @@ def source_numeric_tokens(raw_text: str) -> set[str]:
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.line_grounded_numbers_check()`
 # @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__check_tier2_sole_evidence()`
 # @used-by :meth:`Df.Harness.Text.ClaimMapValidator.ClaimMapValidator.__audit_block()`
-# @used-by :meth:`test_source_admission.LinkPresentationTests.test_numeric_prose_in_a_link_label_still_needs_grounding()`
-# @used-by :meth:`test_source_admission.LinkPresentationTests.test_original_numeric_anchor_is_not_a_quantitative_claim()`
-# @used-by :meth:`test_source_admission.LinkPresentationTests.test_reference_links_and_balanced_parentheses_keep_the_same_behavior()`
 # @used-by :mod:`agent_tools.claims`
 def standalone_numbers(text):
 	return StandaloneNumberExtractor(text).extract()

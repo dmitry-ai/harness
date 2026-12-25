@@ -33,8 +33,6 @@ class ResponseUnitDigestSpecification:
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__is_cached()`
-	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_02_readonly_arch_trigger_and_response_unit_digest_caching()`
-	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_preamble_candidate_metadata_header_and_missing_legacy_package()`
 	def __init__(self, response_text: str, *, roots: list[Path] | tuple[Path, ...]=(), workspace_root: Path | None=None) -> None:
 		self.__response = response_text or ''
 		self.__roots = [Path(rt).resolve() for rt in (roots or ())]
@@ -249,19 +247,6 @@ class ResponseUnitDigestSpecification:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__attach_optional_extras()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.__approved_pairs()`
 	# @used-by :meth:`ResponseUnitDigestSpecification.is_satisfied_by()`
-	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_02_readonly_arch_trigger_and_response_unit_digest_caching()`
-	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_02_per_section_genealogy_maintains_producer_consumer_parity_with_digest()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_08_response_unit_digest_completed_work_proposal_markers()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_response_unit_digest_ignores_external_host_os_section_with_workspace_root()`
-	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_genuine_arch_proposals_stay_significant_and_cached_across_prose_edits()`
-	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`
-	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r2_f1_f2_f3_f4_op_nouns_bridges_bold_m_uri_and_list_m11()`
-	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_05_localized_m_and_h4_solution_headings_preserve_triage_boundary()`
-	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_07_compound_h3_list_m_proposals_and_tilde_fence_roundtrip_parity()`
-	# @used-by :meth:`test_readonly_triage_and_blocked_tier0_arch.ReadOnlyTriageAndBlockedTier0ArchTests.test_08_trailing_blank_lines_and_commonmark_tilde_four_backtick_fences()`
-	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_legacy_flat_doc5_and_non_chimera_lazy_package_extraction()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02a_mixed_turn_and_builders_enforce_fatigue_and_skip_arch_receipts()`
 	@staticmethod
 	def extract_units(response_text: str, *, workspace_root: Path | None=None) -> dict[str, Any]:
 		body = HeaderRenderer.strip_leading(response_text or '')
@@ -280,8 +265,6 @@ class ResponseUnitDigestSpecification:
 	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__is_cached()`
-	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_02_readonly_arch_trigger_and_response_unit_digest_caching()`
-	# @used-by :meth:`test_response_unit_digest_specification.ResponseUnitDigestSpecificationTests.test_preamble_candidate_metadata_header_and_missing_legacy_package()`
 	def is_satisfied_by(self, index: dict[str, Any], parent_id: str | None, *, allow_design_proxy: bool=False) -> bool:
 		norm_pid = str(parent_id or '').strip().lower()
 		owners = index.get('review_owners') or RepoReceiptSpecification.review_owners(index)

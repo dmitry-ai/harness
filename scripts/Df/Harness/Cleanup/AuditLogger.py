@@ -10,7 +10,6 @@ class AuditLogger:
 	# @used-by :func:`Df.Harness.lib.cleanup_audit_ops.dfh_record_cleanup_answer_log()`
 	# @used-by :func:`Df.Harness.lib.cleanup_audit_ops.dfh_write_cleanup_manifest()`
 	# @used-by :func:`agent_tools.cleanup_audit.build_cleanup_metadata()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_cleanup_subsystem_classes()`
 	def __init__(self, *, timestamp: str, project_root: str | Path | None=None, config: dict | None=None, manifest_path: str | Path | None=None, env: dict[str, str] | None=None) -> None:
 		self.__timestamp = timestamp
 		self.__project_root = project_root
@@ -20,7 +19,6 @@ class AuditLogger:
 	# @used-by :func:`Df.Harness.lib.cleanup_audit_ops.dfh_record_cleanup_answer_log()`
 	# @used-by :func:`Df.Harness.lib.cleanup_audit_ops.dfh_write_cleanup_manifest()`
 	# @used-by :func:`agent_tools.cleanup_audit.build_cleanup_metadata()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_cleanup_subsystem_classes()`
 	def run(self) -> dict[str, Any]:
 		eff_root = dfh_resolve_meta_root(self.__project_root, self.__config)
 		try:

@@ -223,7 +223,6 @@ class TurnArtifactAdapter:
 				out_s = outs[c_idx] if c_idx < len(outs) else ''
 				cls.__visit_call(step_idx, call, out_s, conversation_id, start_step, end_step, states, order)
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__group_segments()`
-	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_05_attach_turns_active_turn_codex_row_fallback_and_opencode_scope()`
 	@classmethod
 	def attach_turns(cls, turns: list[dict[str, Any]], rows: list[Any], *, conversation_id: str, brain_dir: Path | str | None=None) -> list[dict[str, Any]]:
 		for idx, turn in enumerate(turns):
@@ -234,10 +233,6 @@ class TurnArtifactAdapter:
 		return turns
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__reconstruct_artifacts()`
 	# @used-by :meth:`TurnArtifactAdapter.attach_turns()`
-	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_01_antigravity_replay_write_append_single_edit_atomic_batch_and_denied_skip()`
-	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_02_antigravity_multi_turn_prevents_time_travel_and_replays_turn2_from_step_zero()`
-	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_03_antigravity_filters_service_files_and_reads_metadata_sidecar()`
-	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_06_antigravity_chunk_line_window_allow_multiple_noop_and_mapping_rows()`
 	@classmethod
 	def extract_turn_artifacts(cls, rows: list[Any], *, conversation_id: str, start_step: int=0, end_step: int | None=None, chat_body: str='', brain_dir: Path | str | None=None) -> list[dict[str, Any]]:
 		ordered_rows = sorted((r for r in rows or () if isinstance(r, Mapping)), key=lambda item: item.get('step_index', -1))

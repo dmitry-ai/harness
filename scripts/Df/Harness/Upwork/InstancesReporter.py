@@ -5,14 +5,12 @@ from agent_tools.runtime import all_instances, find_conversation_instance, insta
 class InstancesReporter:
 	# @used-by :func:`agent_tools.upwork_project.instances_report()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_instances()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_project_management_classes()`
 	def __init__(self, *, platform=None, instance=None, conversation=None, include_disabled: bool=True, check_exists: bool=True, settings_fn=None) -> None:
 		self.__platform, self.__instance, self.__conversation = (platform, instance, conversation)
 		self.__include_disabled, self.__check_exists = (include_disabled, check_exists)
 		self.__settings_fn = settings if None is settings_fn else settings_fn
 	# @used-by :func:`agent_tools.upwork_project.instances_report()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_instances()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_project_management_classes()`
 	def report(self) -> dict:
 		config = self.__settings_fn()
 		if self.__conversation:

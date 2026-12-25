@@ -138,9 +138,6 @@ class AdrPrecedentStore:
 			out.append(tail)
 		return out
 	# @used-by :meth:`AdrPrecedentStore.record_precedent()`
-	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_05_per_file_diff_cap_removal_diff_and_adr_precedent_exclusion()`
-	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04a_precedent_keys_and_user_consent_verification()`
-	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_03_strawman_contract_adr_precedent_declared_alternatives_and_acyclic_arch()`
 	@staticmethod
 	def build_precedent_key(target: str, symbol: str | None, violation_class: str) -> str:
 		norm_path, sym = FindingSignatureNormalizer.normalize_target_symbol(target, symbol)
@@ -161,7 +158,6 @@ class AdrPrecedentStore:
 			r = [dict(f) for f in findings or () if isinstance(f, Mapping) and (not AdrPrecedentStore.is_covered_by_precedent(index, f))]
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceMetricsEvaluator.ConvergenceMetricsEvaluator.compute_metrics()`
-	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_03_strawman_contract_adr_precedent_declared_alternatives_and_acyclic_arch()`
 	@staticmethod
 	def has_normative_disagreement(findings: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 		return [dict(f) for f in findings or () if isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in AdrPrecedentStore.__BLOCKING_SEVERITIES and str(f.get('violation_class') or '').strip().casefold() in AdrPrecedentStore.NORMATIVE_CLASSES]
@@ -176,9 +172,6 @@ class AdrPrecedentStore:
 			r = FindingSignatureNormalizer.precedent_key(finding) in precs
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_adr_precedent()`
-	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
-	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_01_anti_ping_pong_hash_block_and_dead_post_adr_bonus_removed()`
-	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_01_rounds_1_to_5_and_normative_disagreement_stay_converging()`
 	@staticmethod
 	def record_precedent(root: Path, *, artifact_key: str, target: str, symbol: str | None, violation_class: str, decision: str, issue_url: str | None=None, consent: Mapping[str, Any] | None=None, parent_id: str | None=None) -> dict[str, Any]:
 		if not isinstance(consent, Mapping) or True is not consent.get('authorized'):
@@ -233,7 +226,6 @@ class AdrPrecedentStore:
 		return r
 	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_adr_precedent()`
-	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_01_adr_precedent_consent_in_client_and_persistence_in_storage_root()`
 	@staticmethod
 	def resolve_storage_root(session_root: Path | str, *, artifact_key: str | None=None, repo: Path | str | None=None, issue_url: str | None=None) -> Path:
 		from Df.Harness.Arch.ReviewStorageRouter import ReviewStorageRouter
@@ -258,11 +250,6 @@ class AdrPrecedentStore:
 					out.append({'precedent_key': pkey, 'target': rec.get('target'), 'symbol': rec.get('symbol'), 'violation_class': rec.get('violation_class'), 'decision': rec.get('decision'), 'issue_url': rec.get('issue_url'), 'recorded_at': rec.get('recorded_at')})
 		return out
 	# @used-by :meth:`AdrPrecedentStore.resolve_active_turn_consent()`
-	# @used-by :meth:`test_arch_unified_supersession_and_delta_checklist.ArchUnifiedSupersessionAndDeltaChecklistTests.test_03_adr_precedent_consent_accepts_multi_sentence_with_incidental_question_and_rejects_pure_questions()`
-	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04a_precedent_keys_and_user_consent_verification()`
-	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_04b_post_round2_normative_escalation_and_adr_unblock_lifecycle()`
-	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_01_anti_ping_pong_hash_block_and_dead_post_adr_bonus_removed()`
-	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_01_rounds_1_to_5_and_normative_disagreement_stay_converging()`
 	@classmethod
 	def verify_user_adr_consent(cls, turn: Mapping[str, Any] | None, turn_state: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		consent: dict[str, Any] | None = None

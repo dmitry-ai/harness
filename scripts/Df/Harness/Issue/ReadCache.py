@@ -13,16 +13,6 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 class ReadCache:
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.verify()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__init__()`
-	# @used-by :meth:`test_df_dotpy_bootstrap.DfDotPyBootstrapTests.test_git_read_cache_detects_issue_url_in_untracked_dotpy()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
-	# @used-by :meth:`test_dirty_diff_issue_scope.DirtyDiffIssueScopeTests.test_diff_cache_runs_once_for_dirty_repo_and_zero_times_for_clean_repo()`
-	# @used-by :meth:`test_dirty_diff_issue_scope.DirtyDiffIssueScopeTests.test_historical_header_ignored_while_added_removed_and_untracked_refs_caught()`
-	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_03_read_cache_shares_immutable_head_log_across_instances_and_keeps_dirty_extrinsic()`
-	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_04_shallow_boundary_digest_and_verified_ancestor_negative_caching()`
-	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_close_rejects_unpushed_and_no_upstream_parent_commit_when_children_exist()`
-	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
-	# @used-by :meth:`test_readcache_verify_commit_pushed.ReadCacheVerifyCommitPushedTests.test_pushed_commit_passes_when_newer_local_commit_is_ahead_of_upstream()`
 	def __init__(self) -> None:
 		self.__diff_cache: dict[tuple[Path, str, tuple[str, ...]], dict[str, set[str]]] = {}
 		self.__log_cache: dict[tuple[Path, str], tuple[dict[str, str], dict[str, list[str]], bool]] = {}
@@ -165,16 +155,9 @@ class ReadCache:
 			r = cached
 		return r
 	# @used-by :meth:`ReadCache.has_dirty_for_paths()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
-	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_03_read_cache_shares_immutable_head_log_across_instances_and_keeps_dirty_extrinsic()`
 	def dirty_paths(self, repo: Path) -> list[str]:
 		return [rel_path for _, rel_path in self.__dirty_entries(repo)]
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__ensure_clean()`
-	# @used-by :meth:`test_df_dotpy_bootstrap.DfDotPyBootstrapTests.test_git_read_cache_detects_issue_url_in_untracked_dotpy()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
-	# @used-by :meth:`test_dirty_diff_issue_scope.DirtyDiffIssueScopeTests.test_diff_cache_runs_once_for_dirty_repo_and_zero_times_for_clean_repo()`
-	# @used-by :meth:`test_dirty_diff_issue_scope.DirtyDiffIssueScopeTests.test_historical_header_ignored_while_added_removed_and_untracked_refs_caught()`
 	def dirty_referencing_issue(self, repo: Path, issue_url: str, suffixes: frozenset[str], extract_urls_fn) -> list[str]:
 		resolved = Path(repo).resolve()
 		entries = self.__dirty_entries(resolved)
@@ -188,8 +171,6 @@ class ReadCache:
 					hits.append(u_rel)
 		return hits
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.verify()`
-	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_03_read_cache_shares_immutable_head_log_across_instances_and_keeps_dirty_extrinsic()`
-	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_04_shallow_boundary_digest_and_verified_ancestor_negative_caching()`
 	def find_commit_for_issue(self, repo: Path, issue_url: str, extract_urls_fn) -> str:
 		issue_to_sha, _, complete = self.__load_log(repo, extract_urls_fn)
 		r = issue_to_sha.get(issue_url, '')
@@ -204,7 +185,6 @@ class ReadCache:
 							break
 		return r
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_repo_commits_and_files()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
 	def has_dirty_for_paths(self, repo: Path, rel_paths: list[str]) -> bool:
 		dirty = self.dirty_paths(repo)
 		norms = [p.replace('\\', '/').lstrip('./') for p in rel_paths]
@@ -212,8 +192,6 @@ class ReadCache:
 	# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_parent_children()`
 	# @used-by :meth:`ReadCache.verify_commit_pushed()`
-	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_close_rejects_unpushed_and_no_upstream_parent_commit_when_children_exist()`
-	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_turn_auditor_and_read_cache_upstream_memoization_on_reconciled_parent()`
 	def is_commit_on_upstream(self, repo: Path, commit_sha: str) -> bool:
 		sha = str(commit_sha or '').strip()
 		key = (*self.__key(repo), sha)
@@ -227,8 +205,6 @@ class ReadCache:
 			self.__upstream_ancestor_cache[key] = cached
 		return cached
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__inspect_latest_commits()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
-	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_03_read_cache_shares_immutable_head_log_across_instances_and_keeps_dirty_extrinsic()`
 	def latest_commit_urls_for_files(self, repo: Path, rel_paths: list[str], extract_urls_fn) -> list[str]:
 		_, file_to_urls, complete = self.__load_log(repo, extract_urls_fn)
 		found: list[str] = []
@@ -245,7 +221,6 @@ class ReadCache:
 		return found
 	# @used-by :func:`agent_tools.issues.git_read_cache._parse_porcelain_z()`
 	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__dirty_files()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
 	@staticmethod
 	def parse_porcelain_z(status_out: str) -> list[str]:
 		return [rel_path for _, rel_path in ReadCache.parse_porcelain_z_entries(status_out)]
@@ -282,8 +257,7 @@ class ReadCache:
 			self.__upstream_cache[key] = cached
 		return cached
 	# 2026-12-16 "ReadCache.verify_commit_pushed false-positives when parallel session adds local commit ahead of origin/main": https://github.com/dmitry-ai/harness/issues/758
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
-	# @used-by :meth:`test_readcache_verify_commit_pushed.ReadCacheVerifyCommitPushedTests.test_pushed_commit_passes_when_newer_local_commit_is_ahead_of_upstream()`
+	# @used-by unused
 	def verify_commit_pushed(self, repo: Path, commit_sha: str, issue_url: str) -> bool:
 		has_upstream, unpushed = self.upstream_unpushed(repo)
 		if has_upstream and 0 < unpushed and (not (commit_sha and self.is_commit_on_upstream(repo, commit_sha))):

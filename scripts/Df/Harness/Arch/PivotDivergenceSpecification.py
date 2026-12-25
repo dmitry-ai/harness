@@ -218,8 +218,6 @@ class PivotDivergenceSpecification:
 				errs.append(f'BANNED_BOUNDARY_CLASS_REUSED: selected boundary_class {sel_cls!r} is banned after strategic pivot')
 		return errs
 	# @used-by :meth:`PivotDivergenceSpecification.apply_needs_changes_divergence()`
-	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_03_replay_502_shell_regex_thrashing_caught_early_with_true_norm_conflict_escalation()`
-	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_01_lyapunov_predicate_fires_on_r2_r3_and_protects_layered_1_to_1_to_1_refinement()`
 	@staticmethod
 	def evaluate(*, rounds_since_pivot: int, pivot_count: int, repeat_streak: int, active_sigs: Collection[str], prev_sigs: Collection[str], regression_set: Collection[str], thrash_reasons: Sequence[str], blocking_counts: Sequence[int], total_sloc: int, pivot_base_sloc: int, pivot_target_sloc_cap: int | None=None, selected_boundary_class: str | None=None, banned_boundary_classes: Collection[str]=()) -> dict[str, Any]:
 		sloc_delta = max(0, int(total_sloc) - int(pivot_base_sloc))
@@ -274,13 +272,10 @@ class PivotDivergenceSpecification:
 		return r
 	# @used-by :meth:`PivotDivergenceSpecification.apply_needs_changes_divergence()`
 	# @used-by :meth:`PivotDivergenceSpecification.check_pivot_constraints()`
-	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_01_lyapunov_predicate_fires_on_r2_r3_and_protects_layered_1_to_1_to_1_refinement()`
 	@staticmethod
 	def total_executable_sloc(ast_manifest: Mapping[str, Any] | None) -> int:
 		return sum((int(v.get('file_sloc') or 0) for v in (ast_manifest or {}).values() if isinstance(v, Mapping))) if isinstance(ast_manifest, Mapping) else 0
 	# @used-by :meth:`PivotDivergenceSpecification.evaluate_prepare_state()`
-	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_05_negative_security_matrix_envelope_spoof_builder_and_invariant_waiver_blocks()`
-	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_06_r1_native_stores_and_parent_binding()`
 	@staticmethod
 	def verify_pivot_builder(store_root: Path | None, entry: Mapping[str, Any], *, builder_id: str | None, parent_id: str | None=None, sess_root: Path | None=None, native_ctx: Mapping[str, Any] | None=None) -> str | None:
 		bid, pid = (str(builder_id or '').strip(), str(parent_id or '').strip())

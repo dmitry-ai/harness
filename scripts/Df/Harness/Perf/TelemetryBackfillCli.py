@@ -14,9 +14,6 @@ import json
 import os
 class TelemetryBackfillCli:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_backfill_telemetry()`
-	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_01_idempotent_backfill_with_overlap_usd_null_quota_and_hook_timings()`
-	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_02_dry_run_limit_and_opencode_codex_safety()`
-	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_04_r1_fixes_central_hook_store_preserve_live_codex_ts_and_lazy_limit()`
 	def __init__(self, project: str | Path, *, dry_run: bool=False, limit: int=0, timing_store: str | Path | None=None, model_pricing: Mapping[str, Any] | None=None) -> None:
 		self.__pp = dfh_project_paths(project, exact_root=True)
 		self.__dry_run = bool(dry_run)
@@ -195,9 +192,6 @@ class TelemetryBackfillCli:
 		raw = row.get('created_at') or row.get('timestamp')
 		return raw.strip() if isinstance(raw, str) and raw.strip() else None
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_backfill_telemetry()`
-	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_01_idempotent_backfill_with_overlap_usd_null_quota_and_hook_timings()`
-	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_02_dry_run_limit_and_opencode_codex_safety()`
-	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_04_r1_fixes_central_hook_store_preserve_live_codex_ts_and_lazy_limit()`
 	def run(self) -> dict[str, Any]:
 		t_dir, all_metas, hook_idx, pricing = (TelemetryDigestWriter.telemetry_dir(self.__pp.root), self.__load_turn_metas(), self.__hook_index(), self.__resolve_pricing())
 		existing = TelemetryDigestWriter.read_metrics(t_dir)

@@ -51,7 +51,6 @@ class NarrowPytestFlagSpecification:
 		return any((NarrowPytestFlagSpecification.__is_narrow_subdir_token(tok) for tok in NarrowPytestFlagSpecification.__iter_positionals(args)))
 	# @used-by :meth:`Df.Harness.Receipt.PytestReceiptPlugin.PytestReceiptPlugin.__is_full_suite_config()`
 	# @used-by :meth:`NarrowPytestFlagSpecification.match_py_runner()`
-	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_01_narrow_pytest_flag_specification_and_command_inspector_reject_filters_and_subdirs()`
 	@staticmethod
 	def is_full_suite_args(args: Sequence[str]) -> bool:
 		has_flag = any((NarrowPytestFlagSpecification.__is_narrow_flag(a) or '::' in a for a in args))

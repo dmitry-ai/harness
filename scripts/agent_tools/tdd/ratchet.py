@@ -21,23 +21,16 @@ def _parse_ratchet_ok_lines(body: str) -> list[tuple[str, str]]:
 def _turn_receipt_dirs(project_root: Path) -> list[Path]:
 	return RatchetGuard.turn_receipt_dirs(project_root)
 # 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
-# @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.test_cli_ratchet_ok_and_tdd_check_commands()`
-# @used-by :meth:`test_tdd_decomposition.TddDecompositionTests.test_ratchet_module_behavior_and_parity()`
-# @used-by :meth:`test_tdd_gate.TddGateCoreTests.test_shell_code_write_targets_and_ratchet_issue_evidence()`
 # @used-by :mod:`agent_tools.tdd.ratchet`
 # @used-by :mod:`agent_tools.tdd_gate`
 # @used-by :mod:`agent_tools.tdd`
 def find_ratchet_approval(file_path: str | Path, *, repo_root: Path | None=None, project_root: Path | None=None, turn_receipts: list[dict] | None=None, issue_urls: list[str] | tuple[str, ...]=(), turn_key: str | None=None, payload: dict | None=None) -> dict | None:
 	return RatchetGuard.find_approval(file_path, repo_root=repo_root, project_root=project_root, turn_receipts=turn_receipts, issue_urls=issue_urls, turn_key=turn_key, payload=payload)
-# @used-by :meth:`test_tdd_decomposition.TddDecompositionTests.test_ratchet_module_behavior_and_parity()`
-# @used-by :meth:`test_tdd_gate.TddGateCoreTests.test_ratchet_diff_guard_and_ratchet_ok_validation()`
 # @used-by :mod:`agent_tools.tdd.ratchet`
 # @used-by :mod:`agent_tools.tdd_gate`
 # @used-by :mod:`agent_tools.tdd`
 def ratchet_diff_violations(rel_path: str, old_text: str, new_text: str | None, *, approval: dict | None=None) -> list[str]:
 	return RatchetGuard(rel_path, old_text, new_text, approval=approval).check()
-# @used-by :meth:`test_tdd_decomposition.TddDecompositionTests.test_ratchet_module_behavior_and_parity()`
-# @used-by :meth:`test_tdd_gate.TddGateCoreTests.test_ratchet_diff_guard_and_ratchet_ok_validation()`
 # @used-by :mod:`agent_tools.tdd.ratchet`
 # @used-by :mod:`agent_tools.tdd_gate`
 # @used-by :mod:`agent_tools.tdd`

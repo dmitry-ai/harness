@@ -9,11 +9,7 @@ from Df.Harness.lib.hook_pre_invocation_ops import dfh_binding_violation_message
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class PreInvocationGate:
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
-	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
-	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_11_r2_same_step_handoff_invalidates_stale_launcher_pointer_and_cleans_on_delivery()`
-	# @used-by :meth:`test_hook_payload_contracts.HookPayloadContractsTests.test_02_pre_invocation_input_and_output_contract()`
-	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_02_pre_invocation_gate_opencode_turn_begin_pointer_and_dedup()`
 	def __init__(self, payload: dict, *, backend_override: Path | None=None, settings_fn=None, begin_fn=None) -> None:
 		self.__payload = payload
 		self.__backend_override = backend_override
@@ -98,7 +94,6 @@ class PreInvocationGate:
 		return r
 	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 	# @used-by :meth:`PreInvocationGate.__resolve_target()`
-	# @used-by :meth:`test_abandoned_active_turn_pointer_cleanup.AbandonedActiveTurnPointerCleanupTests.test_05_handed_off_sync_skips_abandoned_target_in_gate_and_fast_exit()`
 	@staticmethod
 	def __sync_handed_off_pointer(ag_ctx: dict, step: int) -> None:
 		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
@@ -121,8 +116,6 @@ class PreInvocationGate:
 					ActiveTurnPointer.write(t_turns, cid, doc)
 	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 	# @used-by :meth:`PreInvocationGate.__run_begin()`
-	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_04_begin_live_pre_invocation_pointer_and_o1_gate_engine_short_circuit()`
-	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_06_r1_fixes_exhausted_circuit_key_pending_retry_roundtrip_locked_sig_and_turn_carry()`
 	@staticmethod
 	def __write_active_pointer(ctx: dict, res: dict) -> None:
 		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
@@ -138,11 +131,7 @@ class PreInvocationGate:
 		if None is not l_turns and l_turns.is_dir() and l_turns.resolve() != turns_dir.resolve():
 			ActiveTurnPointer.write(l_turns, cid, doc)
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
-	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
-	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_11_r2_same_step_handoff_invalidates_stale_launcher_pointer_and_cleans_on_delivery()`
-	# @used-by :meth:`test_hook_payload_contracts.HookPayloadContractsTests.test_02_pre_invocation_input_and_output_contract()`
-	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_02_pre_invocation_gate_opencode_turn_begin_pointer_and_dedup()`
 	def run(self) -> dict:
 		err_out, ctx = self.__resolve_invocation()
 		if None is not err_out:

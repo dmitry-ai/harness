@@ -14,7 +14,7 @@ class Verify1LocalNumbersCheck:
 	@staticmethod
 	def __should_skip(p_obj: Path, norm_p: str) -> bool:
 		return dfh_is_request_journal_file(norm_p) or dfh_is_scratch_draft_file(norm_p) or '/source/' in norm_p or 'source.md' == p_obj.name.lower()
-	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_03_link6_and_verify1_atomic_checks_honor_surface_and_scratch_exclusions()`
+	# @used-by unused
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		text, raw_path = (ctx.raw_text(), ctx.target.path)
 		out: list[Violation] = []

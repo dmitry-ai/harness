@@ -29,7 +29,6 @@ class RecoveryExemptionPolicy:
 	def __is_clean_prefix_token(tok: str) -> bool:
 		return '"' not in tok or (2 <= len(tok) and '"' == tok[0] and '"' == tok[-1] and '"' not in tok[1:-1])
 	# @used-by :meth:`RecoveryExemptionPolicy.is_recovery_exempt()`
-	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_02_recovery_command_allows_clean_cygwin_and_pwsh_utf8_and_rejects_metachars_and_ps51()`
 	@classmethod
 	def is_recovery_command(cls, args: dict[str, Any] | None) -> bool:
 		cmd = str((args or {}).get('CommandLine') or (args or {}).get('command') or '').strip()
@@ -42,12 +41,6 @@ class RecoveryExemptionPolicy:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_step_telemetry()`
-	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_01_recovery_write_allows_continuation_and_any_scratch_md_and_rejects_traversal_and_non_md()`
-	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_02_recovery_command_allows_clean_cygwin_and_pwsh_utf8_and_rejects_metachars_and_ps51()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_recovery_exemptions_pass_through_when_tripped_and_reject_chaining()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_recovery_exemptions_reject_attached_flags_glued_quotes_substitution_and_redirection()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_02_recovery_exemptions_cygwin_pwsh_utf8_and_stall_circuit_denial_isolation()`
 	@classmethod
 	def is_recovery_exempt(cls, name: str, args: dict[str, Any] | None) -> bool:
 		eff_args = args or {}
@@ -59,7 +52,6 @@ class RecoveryExemptionPolicy:
 			r = False
 		return r
 	# @used-by :meth:`RecoveryExemptionPolicy.is_recovery_exempt()`
-	# @used-by :meth:`test_recovery_exemption_policy.RecoveryExemptionPolicyTests.test_01_recovery_write_allows_continuation_and_any_scratch_md_and_rejects_traversal_and_non_md()`
 	@staticmethod
 	def is_recovery_write(args: dict[str, Any] | None) -> bool:
 		eff_args = args or {}

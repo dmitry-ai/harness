@@ -26,20 +26,6 @@ class HookTimingLogRepository:
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.collect_turn_timeout_incidents()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__hook_index()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
-	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_01_repository_diagnostic_constants_and_conditional_enrichment()`
-	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_02_launcher_renderer_and_runner_capture_terminate_and_error_diagnostics()`
-	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_03_watchdog_timeout_fallback_preserves_detail_override_over_lkg_reason()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_02_launcher_runner_logs_hook_timings_fail_open_rotates_and_handles_concurrency()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_04_timesheet_builder_joins_sqlite_milliseconds_and_hook_timings_including_post_reply_stop()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_02_fallback_spike_surfaces_warning_without_blocking_merge_and_turn_timeouts_surface()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_03_repeated_infra_failures_trigger_crash_auditor_while_single_occurrence_does_not()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_04_worktree_merger_e2e_fallback_spike_warns_without_blocking_and_row_window_works()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_05_turn_scanner_window_priority_stage_disclosure_recovery_parity_truncation_and_ps_vars()`
-	# @used-by :meth:`test_watchdog_event_typed_fail_closed.WatchdogEventTypedFailClosedTests.test_01_pretool_mutating_dispatch_and_malformed_json_fail_closed()`
-	# @used-by :meth:`test_watchdog_event_typed_fail_closed.WatchdogEventTypedFailClosedTests.test_02_pretool_readonly_and_recovery_allowlist_pass_while_chaining_denied()`
-	# @used-by :meth:`test_watchdog_event_typed_fail_closed.WatchdogEventTypedFailClosedTests.test_03_pre_invocation_emits_empty_json_and_stop_never_emits_deny()`
-	# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_04_subagent_concurrency_harness_self_repair_quota_carveout()`
 	def __init__(self, store_dir: str | Path | None=None, *, max_bytes: int=MAX_BYTES) -> None:
 		self.__store_dir = HookTimingLogRepository.__resolve_store(store_dir)
 		self.__max_bytes = max(1, int(max_bytes))
@@ -132,14 +118,7 @@ class HookTimingLogRepository:
 				os.lseek(fd, 0, os.SEEK_SET)
 				msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
 		return locked
-	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_01_repository_diagnostic_constants_and_conditional_enrichment()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_04_timesheet_builder_joins_sqlite_milliseconds_and_hook_timings_including_post_reply_stop()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_02_fallback_spike_surfaces_warning_without_blocking_merge_and_turn_timeouts_surface()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_03_repeated_infra_failures_trigger_crash_auditor_while_single_occurrence_does_not()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_04_worktree_merger_e2e_fallback_spike_warns_without_blocking_and_row_window_works()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_05_turn_scanner_window_priority_stage_disclosure_recovery_parity_truncation_and_ps_vars()`
-	# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_04_subagent_concurrency_harness_self_repair_quota_carveout()`
+	# @used-by unused
 	def append_record(self, record: dict[str, Any]) -> bool:
 		r = False
 		try:
@@ -163,14 +142,11 @@ class HookTimingLogRepository:
 		return r
 	# @used-by :meth:`HookTimingLogRepository.query()`
 	# @used-by :meth:`HookTimingLogRepository.rotate_if_needed()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
 	def backup_path(self) -> Path:
 		return self.__store_dir / self.BACKUP_FILENAME
 	# @used-by :meth:`HookTimingLogRepository.append_record()`
 	# @used-by :meth:`HookTimingLogRepository.query()`
 	# @used-by :meth:`HookTimingLogRepository.rotate_if_needed()`
-	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_01_repository_diagnostic_constants_and_conditional_enrichment()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
 	def log_path(self) -> Path:
 		return self.__store_dir / self.LOG_FILENAME
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_timeout_denial()`
@@ -178,14 +154,6 @@ class HookTimingLogRepository:
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.collect_turn_timeout_incidents()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__hook_index()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
-	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_01_repository_diagnostic_constants_and_conditional_enrichment()`
-	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_02_launcher_renderer_and_runner_capture_terminate_and_error_diagnostics()`
-	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_03_watchdog_timeout_fallback_preserves_detail_override_over_lkg_reason()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_02_launcher_runner_logs_hook_timings_fail_open_rotates_and_handles_concurrency()`
-	# @used-by :meth:`test_watchdog_event_typed_fail_closed.WatchdogEventTypedFailClosedTests.test_01_pretool_mutating_dispatch_and_malformed_json_fail_closed()`
-	# @used-by :meth:`test_watchdog_event_typed_fail_closed.WatchdogEventTypedFailClosedTests.test_02_pretool_readonly_and_recovery_allowlist_pass_while_chaining_denied()`
-	# @used-by :meth:`test_watchdog_event_typed_fail_closed.WatchdogEventTypedFailClosedTests.test_03_pre_invocation_emits_empty_json_and_stop_never_emits_deny()`
 	def query(self, *, conversation_id: str | None=None, start_ts: float | None=None, end_ts: float | None=None) -> list[dict[str, Any]]:
 		norm_cid = str(conversation_id).strip().lower() if conversation_id else None
 		rows = HookTimingLogRepository.__read_file(self.backup_path()) + HookTimingLogRepository.__read_file(self.log_path())
@@ -206,8 +174,6 @@ class HookTimingLogRepository:
 	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__build_hooks_section()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__match_hooks()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
-	# @used-by :meth:`test_hook_timing_diagnostics.HookTimingDiagnosticsTests.test_01_repository_diagnostic_constants_and_conditional_enrichment()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_01_hook_timing_repository_append_rotate_query_and_summarize()`
 	@staticmethod
 	def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
 		by_event: dict[str, list[dict[str, Any]]] = {}

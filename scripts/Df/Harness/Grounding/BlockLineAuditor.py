@@ -119,7 +119,6 @@ class BlockLineAuditor:
 				cls.__tag_new_errors(auditor.errors, before, None if None is base_line else base_line + offset)
 	# @used-by :func:`agent_tools.source_grounding._line_grounded_numbers_check()`
 	# @used-by :meth:`BlockLineAuditor.__check_prose_line()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_active_corpus_builder_and_block_line_auditor()`
 	@staticmethod
 	def line_grounded_numbers_check(sline: str, ev_nums: set[str], valid_msg_nums: set[int], bound_ticket_ids: set[str], is_ticket: bool) -> list[str]:
 		r: list[str] = []

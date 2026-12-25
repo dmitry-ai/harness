@@ -56,12 +56,10 @@ class ReviewerCallFilter:
 			r = False
 		return r
 	# @used-by :meth:`ReviewerCallFilter.is_ag_call_denied()`
-	# @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_02_reviewer_call_filter_envelopes_anti_spoof_and_multi_call_rows()`
 	@staticmethod
 	def is_ag_hook_denied_envelope(text: Any) -> bool:
 		return isinstance(text, str) and bool(ReviewerCallFilter.__AG_HOOK_DENY_RE.match(text)) and (not ReviewerCallFilter.__EXEC_EXIT_RE.search(text))
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__normalize_tool_part()`
-	# @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_02_reviewer_call_filter_envelopes_anti_spoof_and_multi_call_rows()`
 	@staticmethod
 	def is_opencode_denied_part(name: str, state: Mapping[str, Any]) -> bool:
 		if 'error' != state.get('status'):
@@ -77,7 +75,6 @@ class ReviewerCallFilter:
 		return r
 	# @used-by :func:`Df.Harness.lib.trace_review._is_file_writing_isolation_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ReviewerIsolationPreToolGate.ReviewerIsolationPreToolGate.check()`
-	# @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_02_reviewer_call_filter_envelopes_anti_spoof_and_multi_call_rows()`
 	@staticmethod
 	def is_unsafe_reviewer_command(cmd_text: str) -> bool:
 		from Df.Harness.Command.CommandParser import CommandParser

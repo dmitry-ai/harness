@@ -51,8 +51,6 @@ class ActiveWorktreeLocator:
 	# @used-by :func:`Df.Harness.lib.completion_recovery._execute_checkpoint_recovery()`
 	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._format_active_worktrees_part()`
 	# @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__active_worktrees_hint()`
-	# @used-by :meth:`test_active_worktrees_diagnostics.ActiveWorktreesDiagnosticsTests.test_01_list_active_worktrees_parses_linked_worktrees_and_ignores_stale_or_non_worktree_dirs()`
-	# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_04b_r1_file_uri_decoding_and_v1_active_worktrees()`
 	@classmethod
 	def list_active_worktrees(cls, root: Path, *, extra_roots: Sequence[Path | str]=()) -> list[dict[str, str]]:
 		r, seen = ([], set())

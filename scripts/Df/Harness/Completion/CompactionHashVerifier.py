@@ -144,7 +144,6 @@ class CompactionHashVerifier:
 		return r
 	# @used-by :meth:`CompactionHashVerifier.record_pre_read_digest()`
 	# @used-by :meth:`CompactionHashVerifier.verify_evicted_files()`
-	# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_03_stale_receipt_written_files_and_verifier_edge_cases()`
 	@classmethod
 	def hash_file(cls, path: Path, *, hash_fn=None) -> str | None:
 		try:
@@ -160,7 +159,6 @@ class CompactionHashVerifier:
 		return isinstance(receipt, Mapping) and (None is last_cp or (isinstance(cov, int) and cov >= last_cp))
 	# @used-by :meth:`Df.Harness.Aspect.Observers.PreToolReceiptObserver.PreToolReceiptObserver.__record_read_digest()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_read_digest()`
-	# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_05b_r2_legacy_v1_relative_digest_root_resolution()`
 	@classmethod
 	def record_pre_read_digest(cls, target_path: str | Path, payload: Mapping[str, Any] | None=None) -> bool:
 		r = False
@@ -179,7 +177,6 @@ class CompactionHashVerifier:
 					r = cls.__persist_read_digest(tdir, cid, rel, sha)
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_compaction.dfh_compaction_status()`
-	# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_03_stale_receipt_written_files_and_verifier_edge_cases()`
 	@classmethod
 	def verify_evicted_files(cls, root: Path, evicted_files: Sequence[str], *, post_writes: Sequence[str]=(), receipt: Mapping[str, Any] | None=None, index_payload: Mapping[str, Any] | None=None, last_checkpoint_step: Any=None, hash_fn=None) -> tuple[list[str], list[str]]:
 		if not cls.receipt_covers_checkpoint(receipt, last_checkpoint_step):

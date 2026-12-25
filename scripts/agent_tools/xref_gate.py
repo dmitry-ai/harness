@@ -7,27 +7,22 @@ from Df.Harness.Gate.XrefChecker import XrefChecker
 from Df.Harness.Gate.XrefPreToolGate import XrefPreToolGate
 from Df.Harness.Gate.XrefStagedGate import XrefStagedGate
 from Df.Harness.Gate.XrefWorktreeGate import XrefWorktreeGate
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_harness_callers_delegate_to_new_core_and_qa_helpers()`
+# @used-by unused
 def _path_suffix(path: str | Path) -> str:
 	return df_path_suffix(path)
-# @used-by :meth:`test_df_dotpy_bootstrap.DfDotPyBootstrapTests.test_gates_and_classifiers_recognize_dotpy_files()`
-# @used-by :meth:`test_xref_gate.XrefGateTests.test_pre_tool_use_blocks_unannotated_new_python_js_java_and_forbidden_syntax()`
 # @used-by :mod:`agent_tools.xref_gate`
 def check_file_xref_violations(path: str | Path, source: str, *, baseline_source: str | None=None) -> list[str]:
 	return XrefChecker(path, source, baseline_source=baseline_source).check()
 # @used-by :mod:`agent_tools.xref_gate`
 def evaluate_pre_tool_use_xref(name: str, args: dict, payload: dict) -> str | None:
 	return XrefPreToolGate().check(name, args, payload)
-# @used-by :meth:`test_xref_gate.XrefGateTests.test_pre_tool_use_blocks_unannotated_new_python_js_java_and_forbidden_syntax()`
 # @used-by :mod:`agent_tools.xref_gate`
 def is_xref_governed_repo(repo_root: Path, staged_paths: list[str] | tuple[str, ...]=(), *, overrides_map: dict[str, str | None] | None=None) -> bool:
 	return XrefChecker.is_governed_repo(repo_root, staged_paths, overrides_map=overrides_map)
-# @used-by :meth:`test_xref_gate.XrefGateTests._assert_staged_js_java_and_legacy()`
 # @used-by :mod:`agent_tools.xref_gate`
 def verify_staged_xref(repo_root: Path, staged_paths: list[str], *, use_index: bool=True, strict: bool=False) -> list[str]:
 	return XrefStagedGate(repo_root, staged_paths, use_index=use_index, strict=strict).verify()
 # @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.verify()`
-# @used-by :meth:`test_xref_gate.XrefGateTests.test_worktree_land_blocks_stale_xref_and_passes_when_synced()`
 # @used-by :mod:`agent_tools.xref_gate`
 def verify_worktree_xref_changes(wt_path: Path, target_branch: str, *, strict: bool=False) -> list[str]:
 	return XrefWorktreeGate(wt_path, target_branch, strict=strict).verify()

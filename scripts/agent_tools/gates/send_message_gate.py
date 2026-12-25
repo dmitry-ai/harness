@@ -6,6 +6,5 @@ NAME = SendMessageGate.NAME
 PRIORITY = SendMessageGate.PRIORITY
 TOOLS = SendMessageGate.TOOLS
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__load_builtin_entry()`
-# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_cli_registry_and_send_message_gate_expose_arch_commands_and_block_verdict_duplication()`
 def check(name: str, args: dict, payload: dict | None=None) -> str | None:
 	return SendMessageGate().check(name, args, payload)

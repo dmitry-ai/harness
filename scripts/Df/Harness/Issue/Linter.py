@@ -278,16 +278,6 @@ class Linter:
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.run_verified_mutation()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
-	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_04_design_draft_linter_proxy_evidence_and_issue_locks()`
-	# @used-by :meth:`test_arch_spec_and_triggers.ArchSpecAndTriggersTests.test_issue_linter_enforces_architecture_pattern_specs_on_structural_parent_issues()`
-	# @used-by :meth:`test_df_analysis.DfAnalysisGatesTests.test_markdown_table_blocked_across_doc4_hook_linter_and_grounding()`
-	# @used-by :meth:`test_issue_linter_backticked_links.IssueLinterBacktickedLinksTests.test_01_allows_clickable_links_commands_placeholders_and_fenced_blocks()`
-	# @used-by :meth:`test_issue_linter_backticked_links.IssueLinterBacktickedLinksTests.test_02_rejects_backticked_urls_and_commit_shas_in_prose()`
-	# @used-by :meth:`test_issue_linter_backticked_links.IssueLinterBacktickedLinksTests.test_03_handles_nested_tilde_fences_markdown_links_and_case_variants()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
-	# @used-by :meth:`test_repo_link_gate.RepoLinkGateTests.test_issue_linter_staged_gate_and_markdown_hook_enforce_repo_link_ban()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
 	def lint(self, text: str, *, is_title: bool=False, target_locale: str='en-US', container_text: str | None=None, check_structure_policy: bool=True, parent_number: int | None=None, repo: str | None=None, self_number: int | None=None, workspace_root: Path | None=None, allow_triage_only: bool=False, allow_design_draft: bool=False) -> list[dict[str, Any]]:
 		from Df.Harness.Grounding.LocaleVerifier import LocaleVerifier
 		r: list[dict[str, Any]] = []
@@ -304,7 +294,6 @@ class Linter:
 	# @used-by :func:`agent_tools.github_issue.normalize_newlines()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__mutation_readback_check()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__post_close_comment()`
-	# @used-by :meth:`test_df_harness_dedup_s8.DfHarnessDedupS8Tests.test_normalize_and_trim_delegation_to_df()`
 	@classmethod
 	def normalize_newlines(cls, text: str) -> str:
 		return cls.__normalize_fn(text) if None is not cls.__normalize_fn else df_normalize(text)

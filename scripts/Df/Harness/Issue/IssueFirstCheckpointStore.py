@@ -314,13 +314,10 @@ class IssueFirstCheckpointStore:
 			pass
 		return r
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
-	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_03_issue_first_checkpoint_reuses_cursor_and_invalidates_on_close()`
-	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_06_incomplete_planner_row_preserves_issue_first_events_and_receipts_sig()`
 	@classmethod
 	def extract_incremental(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None, pending_repo_inits: Sequence[Mapping[str, Any]]=()) -> tuple[list[dict], list[dict]]:
 		return cls.extract_incremental_with_stats(transcript_path, cwd=cwd, payload=payload, turn_key=turn_key, turns_dir=turns_dir, pending_repo_inits=pending_repo_inits)[:2]
 	# @used-by :meth:`IssueFirstCheckpointStore.extract_incremental()`
-	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_03_issue_first_checkpoint_reuses_cursor_and_invalidates_on_close()`
 	@classmethod
 	def extract_incremental_with_stats(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None, pending_repo_inits: Sequence[Mapping[str, Any]]=()) -> tuple[list[dict], list[dict], dict[str, int]]:
 		r: tuple[list[dict], list[dict], dict[str, int]] = ([], [], {'parsed_delta_rows': 0})

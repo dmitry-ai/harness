@@ -9,7 +9,6 @@ from Df.Harness.lib.journal_reservations import dfh_iter_turn_reservations
 class IntegrityAuditor:
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_orphaned_reservation_issues()`
 	# @used-by :func:`agent_tools.journal_integrity.classify_reservations()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_journal_subsystem_classes()`
 	def __init__(self, jdir: Path, *, project_root: Path | None=None, conversation_ids: set[str] | None=None, require_empty_for_cids: bool=False) -> None:
 		self.__jdir = Path(jdir).resolve()
 		self.__project_root = project_root
@@ -17,7 +16,6 @@ class IntegrityAuditor:
 		self.__require_empty = require_empty_for_cids
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_orphaned_reservation_issues()`
 	# @used-by :func:`agent_tools.journal_integrity.classify_reservations()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_journal_subsystem_classes()`
 	def run(self) -> dict[str, list]:
 		reservations = dfh_iter_turn_reservations(self.__jdir)
 		orphaned, active_parallel = ([], [])

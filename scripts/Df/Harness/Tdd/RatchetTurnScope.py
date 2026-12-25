@@ -166,7 +166,6 @@ class RatchetTurnScope:
 			r = hits if 1 == len(hits) else []
 		return r
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.load_turn_receipts()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_payload_child_subagent_and_stale_pointer_scoping()`
 	@staticmethod
 	def caller_identity(turn_key: str | None, payload: dict | None) -> tuple[str, str, str, str]:
 		p_tk = str((payload or {}).get('turnKey', (payload or {}).get('turn_key', ''))).strip()

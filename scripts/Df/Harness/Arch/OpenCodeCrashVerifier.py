@@ -90,7 +90,6 @@ class OpenCodeCrashVerifier:
 		if bad_sess or bad_spawn or (not ok_sess and (not ok_spawn)):
 			raise ValueError('Crashed OpenCode subagent is not an ARCH role reviewer')
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__trace_response_texts()`
-	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_04_r2_remediations_deadlock_duality_role_spoof_and_hardening()`
 	@staticmethod
 	def extract_response_texts(db_path: Path, reviewer_id: str | None) -> list[str]:
 		r: list[str] = []
@@ -109,7 +108,6 @@ class OpenCodeCrashVerifier:
 		return r
 	# 2026-12-14 "Propagate storage_root across platform review provers and verifiers": https://github.com/dmitry-ai/harness/issues/717
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_fallback()`
-	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_03_opencode_prover_verifier_and_crash_verifier_split_session_and_storage_root()`
 	@classmethod
 	def verify_crashed(cls, root: Path, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, backend: Any, instance: str | None, *, reject_verdict_fn: Callable, storage_root: Path | None=None) -> None:
 		paths = dfh_oc_paths(backend, instance=instance, conversation_id=reviewer_id)

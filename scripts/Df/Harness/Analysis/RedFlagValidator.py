@@ -8,7 +8,6 @@ FLAGS = {'RF-CLIENT-INTERMEDIARY': ('Client is an intermediary', ('confirmed', '
 class RedFlagValidator:
 	# @used-by :func:`agent_tools.red_flags.red_flag_issues()`
 	# @used-by :meth:`Df.Harness.Analysis.Validator.Validator.issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_drift_red_flags_and_card_sync_classes()`
 	def __init__(self, value: dict, claims: dict) -> None:
 		self.__value = value
 		self.__claims = claims
@@ -32,7 +31,6 @@ class RedFlagValidator:
 				out.append(Diagnostics().problem('red_flags.basis', field + '/basis_ids', 'Reference existing identity claims with evidence'))
 	# @used-by :func:`agent_tools.red_flags.red_flag_issues()`
 	# @used-by :meth:`Df.Harness.Analysis.Validator.Validator.issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_drift_red_flags_and_card_sync_classes()`
 	def issues(self) -> list[dict]:
 		if 'red_flags' not in self.__value:
 			r: list[dict] = []

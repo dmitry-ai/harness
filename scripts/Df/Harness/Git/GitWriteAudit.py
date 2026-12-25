@@ -6,8 +6,6 @@ from Df.Harness.Git.GitSegmentExtractor import GitSegmentExtractor
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class GitWriteAudit:
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_git_write_commands()`
-	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_04_git_write_audit_allows_prose_messages_and_retains_unconditional_bans()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
 	def __init__(self, text: str) -> None:
 		self.__text = text
 	# 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
@@ -23,8 +21,6 @@ class GitWriteAudit:
 			out.append(f'git commit -a/--all is prohibited ({clean_seg})')
 		return out
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_git_write_commands()`
-	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_04_git_write_audit_allows_prose_messages_and_retains_unconditional_bans()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
 	def detect(self) -> list[str]:
 		r: list[str] = []
 		if isinstance(self.__text, str) and 'git' in self.__text:

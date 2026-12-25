@@ -7,5 +7,4 @@ from Df.Harness.Aspect.Violation import Violation
 class AtomicCheck(Protocol):
 	# @used-by :meth:`Df.Harness.Aspect.AspectRegistry.AspectRegistry.load_check()`
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
-	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_03_registry_lazy_load_version_hash_and_duplicate_rejection()`
 	def evaluate(self, ctx: Any) -> tuple[Violation, ...]: ...

@@ -26,7 +26,6 @@ def _map_entry(k: Any, v: Any, f: Any, prep: list[Any], app: list[Any], key_pos:
 # @used-by :func:`kr.df_map_kr()`
 # @used-by :func:`r.df_map_r()`
 # @used-by :meth:`Df.Qa.Trace.Trace.__init__()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_key_map_and_merge()`
 def df_map(a1: Any, a2: Any, pAppend: Any=None, pPrepend: Any=None, keyPosition: int=0, returnKey: bool=False) -> list[Any] | dict[Any, Any]:
 	a, f = dfaf(a1, a2)
 	arr = df_ita(a)

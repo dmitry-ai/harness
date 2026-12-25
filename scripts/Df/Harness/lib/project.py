@@ -8,7 +8,6 @@ from Df.Core.lib.text.source import df_text_rewrite_pairs
 # Return True when a project-relative path should be skipped during Harness tree cloning.
 # @used-by :func:`agent_tools.shadow_replay_clone._is_skipped_rel()`
 # @used-by :meth:`Df.Harness.Shadow.WorkspaceCloner.WorkspaceCloner.run()`
-# @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_cli_journal_and_project_helpers()`
 def dfh_is_skipped_rel(rel: Path) -> bool:
 	parts = rel.parts
 	if any((p.endswith('.lock') for p in parts)):
@@ -27,7 +26,6 @@ def dfh_is_skipped_rel(rel: Path) -> bool:
 # @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.default_context_config()`
 # @used-by :meth:`Df.Harness.Workflow.HealthAuditor.HealthAuditor.__check_deliverable_links()`
 # @used-by :meth:`Df.Harness.Workflow.ReceiptVerifier.ReceiptVerifier.__resolve_artifact()`
-# @used-by :meth:`test_upwork_v2_root_card.UpworkV2RootCardTests.test_legacy_v2_readme_fallback_works_across_card_consumers()`
 def dfh_resolve_overview_md(pp: Any) -> Path:
 	primary = pp.path('overview_md', pp.root / '.md')
 	legacy = pp.root / 'readme.md'
@@ -37,7 +35,6 @@ def dfh_resolve_overview_md(pp: Any) -> Path:
 # @used-by :func:`Df.Harness.lib.shadow_clone.dfh_remap_shadow_state()`
 # @used-by :func:`Df.Harness.lib.shadow_command._copy_native_profile()`
 # @used-by :func:`agent_tools.shadow_replay_clone._rewrite_json_file()`
-# @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_cli_journal_and_project_helpers()`
 def dfh_rewrite_json_file(path: Path, pairs: list[tuple[str, str]], *, preserve_keys: tuple[str, ...]=()) -> bool:
 	r = False
 	if path.is_file():
@@ -52,7 +49,6 @@ def dfh_rewrite_json_file(path: Path, pairs: list[tuple[str, str]], *, preserve_
 # @used-by :func:`dfh_rewrite_json_file()`
 # @used-by :meth:`Df.Harness.Project.Rename.StateRewriter.StateRewriter.__rewrite_json_file()`
 # @used-by :meth:`Df.Harness.Project.Rename.StateRewriter.StateRewriter.rewrite_launcher_handoffs()`
-# @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_cli_journal_and_project_helpers()`
 def dfh_rewrite_value(value: Any, pairs: list[tuple[str, str]], *, preserve_keys: tuple[str, ...]=()) -> Any:
 	if isinstance(value, str):
 		r: Any = df_text_rewrite_pairs(value, pairs)

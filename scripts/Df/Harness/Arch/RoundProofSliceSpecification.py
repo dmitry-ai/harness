@@ -110,8 +110,6 @@ class RoundProofSliceSpecification:
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__build_extra_fields()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__build_extra_fields()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.run()`
-	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_02_codex_round_slice_and_executor_verification_recomputation()`
-	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_04_r2_fixes_parent_prompt_bounding_empty_slice_legacy_codex_and_ag_exit0()`
 	@classmethod
 	def slice_executor_metadata(cls, exec_meta: dict[str, Any], *, final_step: int | None=None) -> dict[str, Any]:
 		if None is final_step or not isinstance(exec_meta, dict):

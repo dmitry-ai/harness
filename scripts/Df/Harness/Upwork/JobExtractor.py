@@ -22,11 +22,6 @@ class JobExtractor:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.upwork_extract.extract_upwork_job()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_inspect()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_extract_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_job_extractor_full_flow()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_04_upwork_job_extractor_explicit_profile_and_post_creation_guard()`
-	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_03_job_extractor_uses_secondary_profile_own_m2a_broker_when_focus_refuses()`
-	# @used-by :meth:`test_tab_chain_completion.TabChainCompletionTests.test_03_upwork_temp_tab_uses_the_opener_chain_and_is_closed()`
 	def __init__(self, url_or_id: str, cdp_port: int | None=9222, fetch_related: bool=True, attachments_dir=None, tab_id: str | None=None, *, session_id: str | None=None, chrome_profile: str | None=None, profile_directory: str | None=None, browser_context_id: str | None=None, config: dict | None=None, http_get=None, cdp_call=None) -> None:
 		sel = dfh_validate_profile_selector_args(chrome_profile=chrome_profile, profile_directory=profile_directory, browser_context_id=browser_context_id)
 		self.__url_or_id = url_or_id
@@ -213,11 +208,6 @@ class JobExtractor:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.upwork_extract.extract_upwork_job()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_inspect()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_extract_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_job_extractor_full_flow()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_04_upwork_job_extractor_explicit_profile_and_post_creation_guard()`
-	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_03_job_extractor_uses_secondary_profile_own_m2a_broker_when_focus_refuses()`
-	# @used-by :meth:`test_tab_chain_completion.TabChainCompletionTests.test_03_upwork_temp_tab_uses_the_opener_chain_and_is_closed()`
 	def extract(self) -> dict:
 		from agent_tools.text_browser import GuardedCDP, preflight
 		job_id = JobUrlParser.normalize_job_id(self.__url_or_id)

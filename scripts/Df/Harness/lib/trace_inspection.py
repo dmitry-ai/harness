@@ -217,7 +217,6 @@ def _py_inv_is_inspection(inv: Any, prev_herestr: str) -> bool:
 def _tool_leaf_name(name: str) -> str:
 	return str(name or '').strip().rsplit(':', 1)[-1].rsplit('/', 1)[-1].rsplit('.', 1)[-1].lower()
 # @used-by :func:`Df.Harness.lib.trace_effects._track_turn_steps()`
-# @used-by :meth:`test_primary_inspection_counter.PrimaryInspectionCounterTests.test_02_real_reads_subagents_collectors_and_chained_git_read_count_as_primary_inspection()`
 def dfh_classify_shell_tracking(shell_cmd: str, has_kb: bool) -> tuple[bool, bool, bool, bool, bool]:
 	is_kb, is_svc, is_prep, is_rec, has_insp, prev_hs = (False, False, False, False, False, '')
 	for inv in CommandParser.parse_all(shell_cmd):
@@ -263,7 +262,6 @@ def dfh_is_primary_inspection_step(name: str, is_read_tool: bool, target_path: s
 	return has_subagent or shell_insp or is_mcp or (leaf in _READONLY_INSPECT_TOOLS) or (is_read_tool and dfh_is_inspection_read_path(target_path, transcript_tokens))
 # @used-by :func:`Df.Harness.lib.trace_effects._track_kb_and_service_steps()`
 # @used-by :func:`dfh_is_inspection_read_path()`
-# @used-by :meth:`test_primary_inspection_counter.PrimaryInspectionCounterTests.test_02_real_reads_subagents_collectors_and_chained_git_read_count_as_primary_inspection()`
 def dfh_is_scratch_path(text: str) -> bool:
 	norm = _norm_slashes(text)
 	return any((tok in norm for tok in _SCRATCH_PATH_TOKENS))

@@ -58,7 +58,6 @@ class ConvergenceMetricsEvaluator:
 	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# @used-by :meth:`ConvergenceMetricsEvaluator.__artifact_hash_and_text()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__prepare_convergence_guard()`
-	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_03_scoped_boundary_ruling_changes_subject_digest_and_artifact_hash_without_code_edit()`
 	@staticmethod
 	def artifact_hash(raw_text: str, mod_hashes: Mapping[str, str], adr_precedents: Sequence[Mapping[str, Any]]=(), *, scoped_boundary_ruling: Mapping[str, Any] | None=None) -> tuple[str, str]:
 		norm_txt = ' '.join(str(raw_text or '').split())
@@ -68,7 +67,6 @@ class ConvergenceMetricsEvaluator:
 		basis = json.dumps(payload, sort_keys=True, ensure_ascii=False)
 		return (hashlib.sha256(basis.encode('utf-8')).hexdigest(), norm_txt)
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
-	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_02_convergence_metrics_evaluator_tracks_baseline_bonus_and_thrash()`
 	@staticmethod
 	def compute_metrics(entry: dict[str, Any], pkg: Mapping[str, Any], round_idx: int, prev_spec: str, classified: Sequence[Mapping[str, Any]], all_sigs: set[str], active_sigs: set[str], late_only: bool, mod_hashes: dict[str, str], still_open: set[str], *, max_rounds_base: int=MAX_ROUNDS, max_bonus_rounds: int=MAX_BONUS_ROUNDS, repeat_streak_limit: int=REPEAT_STREAK_LIMIT, low_novelty_ratio: float=LOW_NOVELTY_RATIO) -> dict[str, Any]:
 		prev_sigs = set(entry.get('last_signatures') or ())
@@ -88,7 +86,6 @@ class ConvergenceMetricsEvaluator:
 		reasons = ConvergenceMetricsEvaluator.__thrash_reasons(set() if bonus else regression_set, repeat_streak, hash_cycle, low_nov, eff_rounds, max_rounds, repeat_streak_limit=repeat_streak_limit)
 		return {'all_sigs': all_sigs, 'resolved': resolved, 'repeat_set': repeat_set, 'regression_set': regression_set, 'repeat_streak': repeat_streak, 'seen_hashes': seen_hashes, 'norm_txt': norm_txt, 'participant_count': p_count, 'max_rounds': max_rounds, 'effective_rounds': eff_rounds, 'thrash_reasons': reasons, 'normative': AdrPrecedentStore.has_normative_disagreement(classified)}
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
-	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_02_convergence_metrics_evaluator_tracks_baseline_bonus_and_thrash()`
 	@staticmethod
 	def split_signatures(classified: list[dict[str, Any]]) -> tuple[set[str], set[str], bool]:
 		open_f = [f for f in classified if 'open' == f.get('status')]
@@ -99,7 +96,6 @@ class ConvergenceMetricsEvaluator:
 		active_sigs = all_sigs - late_sigs
 		return (all_sigs, active_sigs, bool(all_sigs) and (not active_sigs))
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
-	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_02_convergence_metrics_evaluator_tracks_baseline_bonus_and_thrash()`
 	@staticmethod
 	def update_cycle_baseline(entry: dict[str, Any], round_idx: int, pkg: Mapping[str, Any], pkg_sha: str, findings: Sequence[Mapping[str, Any]]) -> None:
 		all_targets = DeltaPinnedAudit.package_targets(pkg)

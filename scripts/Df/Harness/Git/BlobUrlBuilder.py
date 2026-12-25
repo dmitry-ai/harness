@@ -11,7 +11,6 @@ _LINE_FRAG_RE = re.compile(r'^L(\d+)(?:-L?(\d+))?$')
 class BlobUrlBuilder:
 	# @used-by :func:`agent_tools.repo_tags.build_github_blob_url()`
 	# @used-by :func:`agent_tools.repo_tags.validate_tree_path_and_fragment()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	def __init__(self, file_path: Path | str, *, commit: str='HEAD', lines: str | None=None, anchor: str | None=None, push: bool=False, date_override: str | None=None) -> None:
 		self.__target = Path(file_path).resolve()
 		self.__commit = commit
@@ -43,7 +42,6 @@ class BlobUrlBuilder:
 		total = self.__validate_blob_fragment(repo, ref, rel_path, self.__frag) if 'blob' == obj_type else 0
 		return (obj_type, total)
 	# @used-by :func:`agent_tools.repo_tags.build_github_blob_url()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	def build(self) -> str:
 		raw_root = df_git_root(self.__target)
 		repo_root = raw_root.resolve() if None is not raw_root else None

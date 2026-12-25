@@ -167,7 +167,6 @@ def _strip_aux_subsections(masked: list[tuple[int, str, bool]]) -> tuple[list[tu
 	return (kept, [(k, '\n'.join(v)) for k, v in aux])
 # @used-by :func:`agent_tools.statements.external_anchor_issues()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Verify1EvidencePresenceCheck.Verify1EvidencePresenceCheck.__check_link()`
-# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 def dfh_external_anchor_issues(label: str, href: str, norm_url: str, observed_anchors: dict[str, set[str]], response: str) -> list[str]:
 	errs: list[str] = []
 	frag = urlsplit(href).fragment
@@ -224,7 +223,6 @@ def dfh_is_documentation_url(url: str) -> bool:
 # @used-by :func:`agent_tools.statements.markdown_table_issues()`
 # @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.analysis_gate_issues()`
-# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 def dfh_markdown_table_issues(text: str) -> list[str]:
 	return [f'DOC-4 Line {ln}: Markdown table detected; Markdown tables are forbidden by rule DOC-4 (rewrite as structured prose or a list).' for ln in dfh_find_markdown_table_lines(text)]
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
@@ -289,8 +287,6 @@ def dfh_mask_fenced_lines(text: str) -> list[tuple[int, str, bool]]:
 # @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.__init__()`
 # @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.general_items()`
 # @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__collect_candidates()`
-# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
-# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_07_explicit_items_strip_commonmark_closing_hashes()`
 def dfh_parse_explicit_items(text: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
 	hyps: list[tuple[str, list[str]]] = []
 	mets: list[tuple[str, list[str]]] = []
@@ -314,7 +310,6 @@ def dfh_parse_explicit_items(text: str) -> tuple[list[tuple[str, str]], list[tup
 # @used-by :meth:`Df.Harness.Aspect.Checks.Doc3MethodsCheck.Doc3MethodsCheck.__evaluate_problem_blocks()`
 # @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.block_entries()`
 # @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__collect_candidates()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_df_analysis_validator_general_and_section_lists()`
 def dfh_parse_section_items(body: str) -> list[tuple[str, str]]:
 	masked, _ = _strip_aux_subsections(dfh_mask_fenced_lines(body))
 	levels = [len(m.group(1)) for _, raw, fenced in masked if (not fenced) and (m := _SUBHEAD_RE.match(raw.strip()))]

@@ -17,14 +17,10 @@ class TimesheetCommon:
 	__UNITTEST_RE = re.compile(r'Ran\s+(\d+)\s+tests?\s+in\s+([0-9]+(?:\.[0-9]+)?)s')
 	# @used-by :func:`agent_tools.perf.timesheet_common.load_jsonl_rows()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.build()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_perf_classes_profile_and_build_timesheets()`
 	def __init__(self, path: Path) -> None:
 		self.__path = Path(path)
 	# @used-by :func:`agent_tools.perf.timesheet_common.load_jsonl_rows()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.build()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_perf_classes_profile_and_build_timesheets()`
 	def load_jsonl_rows(self) -> tuple[str, list[dict[str, Any]]]:
 		raw = self.__path.read_bytes()
 		digest = hashlib.sha256(raw).hexdigest()
@@ -103,7 +99,6 @@ class TimesheetCommon:
 	# @used-by :func:`agent_tools.perf.timesheet_common.classify_command()`
 	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__record_tool_call()`
 	# @used-by :meth:`Df.Harness.Perf.CodexTimesheetAnalyzer.CodexTimesheetAnalyzer.__record_codex_call()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_git_experiment_doc5_timesheet_and_shadow_consumers()`
 	@staticmethod
 	def classify_command(cmd: str) -> str:
 		order = ('test_runs', 'github_issue_cli', 'answer_check_prepare', 'git_commit_push', 'harness_cli_other')
@@ -123,8 +118,6 @@ class TimesheetCommon:
 		gaps.sort(key=lambda item: (-item['dur_s'], item['from_step']))
 		return gaps[:max(1, int(limit))]
 	# @used-by :func:`agent_tools.perf.timesheet_common.format_timesheet_text()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_perf_analyzers_and_timesheet_cli()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_04_timesheet_builder_joins_sqlite_milliseconds_and_hook_timings_including_post_reply_stop()`
 	@staticmethod
 	def format_text(report: dict[str, Any]) -> str:
 		ts = report.get('timestamps') or {}
@@ -215,7 +208,6 @@ class TimesheetCommon:
 		return {'conversation_id': trace.get('Conversation ID'), 'trace_path': tpath, 'start_step': s_step}
 	# @used-by :func:`agent_tools.perf.timesheet_common.resolve_trace_source()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.run_cli()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_perf_analyzers_and_timesheet_cli()`
 	@staticmethod
 	def resolve_trace_source(*, trace: Path | None=None, conversation: str | None=None, project: Path | None=None, journal_step: int | None=None, instance: str | None=None, platform: str | None=None, summary_db: Path | None=None, turn_start_step: int | None=None) -> dict[str, Any]:
 		cid, tpath, s_step, sdb = (conversation, trace, turn_start_step, summary_db)

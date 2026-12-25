@@ -16,7 +16,6 @@ class LabelValidator:
 	# @used-by :meth:`Df.Harness.Project.InitLabelResolver.InitLabelResolver.__resolve_domain()`
 	# @used-by :meth:`Df.Harness.Project.InitLabelResolver.InitLabelResolver.resolve()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectDirResolver.ProjectDirResolver.resolve_or_create()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_diagnostics_and_label_classes()`
 	def __init__(self, value: str) -> None:
 		self.__value = value
 	# @used-by :meth:`LabelValidator.validate()`
@@ -31,14 +30,12 @@ class LabelValidator:
 			raise LabelError(f'Machine-style lowercase kebab-case slug "{clean}" is prohibited; pass a verified --domain <host> or a human-readable --topic "<Title>" (e.g., "Magento & GA4")')
 	# @used-by :func:`agent_tools.project_labels.is_kebab_slug()`
 	# @used-by :meth:`LabelValidator.__reject_kebab()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_diagnostics_and_label_classes()`
 	@staticmethod
 	def is_kebab(value: str) -> bool:
 		return isinstance(value, str) and bool(_KEBAB_SLUG_RE.fullmatch(value))
 	# @used-by :func:`agent_tools.project_labels.is_valid_domain_label()`
 	# @used-by :meth:`Df.Harness.Project.DomainNormalizer.DomainNormalizer.normalize()`
 	# @used-by :meth:`LabelValidator.validate()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_diagnostics_and_label_classes()`
 	@staticmethod
 	def is_valid_domain(value: str) -> bool:
 		r = False
@@ -55,7 +52,6 @@ class LabelValidator:
 	# @used-by :meth:`Df.Harness.Project.InitLabelResolver.InitLabelResolver.__resolve_domain()`
 	# @used-by :meth:`Df.Harness.Project.InitLabelResolver.InitLabelResolver.resolve()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectDirResolver.ProjectDirResolver.resolve_or_create()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_diagnostics_and_label_classes()`
 	def validate(self, *, kind: str='safe') -> str:
 		clean = self.__check_safe()
 		if 'domain' == kind:

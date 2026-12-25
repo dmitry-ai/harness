@@ -82,13 +82,10 @@ class PolicyReportValidator:
 			raise ValueError('PolicyDeltaReport root must be a JSON object')
 		return parsed
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__compile_via_extractor()`
-	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_02_report_validator_enforces_bare_json_waivable_polarity_and_types()`
-	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_06_r1_failover_strict_types_and_malformed_json_error()`
 	@classmethod
 	def validate_raw(cls, raw_text: Any, *, expected_package_sha256: str, registry: AspectRegistry) -> dict[str, Any]:
 		return cls.validate_report(cls.parse_bare_json(raw_text), expected_package_sha256=expected_package_sha256, registry=registry)
 	# @used-by :meth:`PolicyReportValidator.validate_raw()`
-	# @used-by :meth:`test_cdp_browser_aspect_checks.CdpBrowserAspectChecksTests.test_01_aspect_catalog_registers_cdp_and_browser_specs_with_hard_invariants_excluded_from_policy_schema()`
 	@classmethod
 	def validate_report(cls, report: Mapping[str, Any], *, expected_package_sha256: str, registry: AspectRegistry) -> dict[str, Any]:
 		cls.__validate_header(report, expected_package_sha256)

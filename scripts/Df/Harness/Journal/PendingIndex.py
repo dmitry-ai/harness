@@ -7,13 +7,11 @@ from Df.Harness.lib.journal_sync_ops import dfh_read_index_doc, dfh_scan_prepare
 class PendingIndex:
 	# @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_foreign_open_reservations()`
 	# @used-by :func:`agent_tools.journal_pending_index.collect_pending_prepared()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_journal_subsystem_classes()`
 	def __init__(self, turns_dir: Path, *, read_fn: Any) -> None:
 		self.__turns_dir = Path(turns_dir)
 		self.__read_fn = read_fn
 	# @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_foreign_open_reservations()`
 	# @used-by :func:`agent_tools.journal_pending_index.collect_pending_prepared()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_journal_subsystem_classes()`
 	def run(self) -> tuple[dict[str, dict[str, Any]], bool]:
 		doc = dfh_read_index_doc(self.__turns_dir)
 		if None is not doc and bool(doc.get('bootstrapped')):

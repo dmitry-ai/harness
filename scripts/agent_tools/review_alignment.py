@@ -7,7 +7,6 @@ from Df.Harness.Review.ContractBinder import ContractBinder
 from Df.Harness.Review.EnvelopeValidator import EnvelopeValidator
 from Df.Harness.Review.ReviewModeResolver import ReviewModeResolver
 from Df.Qa.lib.validation.check_strict import df_is_sne
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_harness_callers_delegate_to_new_core_and_qa_helpers()`
 # @used-by :mod:`agent_tools.review_alignment`
 def _nonempty(value) -> bool:
 	return df_is_sne(value)

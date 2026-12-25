@@ -19,12 +19,6 @@ class ChromeExtensionInstaller:
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.__sync_in_slot()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__default_install_ext()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__is_chrome_running()`
-	# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests.test_01_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`
-	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_02_discovers_user_profiles_and_builds_default_plan_harness_default_only_df_all()`
-	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_03_running_chrome_guard_refuses_without_mutating_user_data_dir()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_06_extension_installer_waits_for_lockfile_drain_between_profiles()`
-	# @used-by :meth:`test_multiprofile_harness_installer.MultiProfileHarnessInstallerTests.test_01_pipe_runner_receives_profile_name_and_harness_ext_id_with_set_profile_script()`
-	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_04_chrome_pipe_runner_acquires_slot_uses_normal_priority_and_polls_preferences()`
 	def __init__(self, *, user_data_dir: Path | str | None=None, chrome_exe: Path | str | None=None, df_extension_dir: Path | str | None=None, harness_extension_dir: Path | str | None=None, profiles: list[str] | tuple[str, ...] | None=None, extensions: list[Path | str] | tuple[Path | str, ...] | None=None, config: dict | None=None, timeout: float=ChromePipeRunner.DEFAULT_TIMEOUT) -> None:
 		self.__config = settings() if None is config else config
 		reg = load_registry()
@@ -61,7 +55,6 @@ class ChromeExtensionInstaller:
 	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# 2026-12-24 "Install Harness extension with persisted profileDirectory across all Chrome profiles": https://github.com/dmitry-ai/harness/issues/901
 	# @used-by :meth:`ChromeExtensionInstaller.__install_plan()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_06_extension_installer_waits_for_lockfile_drain_between_profiles()`
 	# @uses :meth:`Df.Harness.Text.Browser.ChromePipeRunner.ChromePipeRunner.run()`
 	def __install_for_profile(self, profile_name: str, ext_paths: list[str]) -> list[dict[str, str]]:
 		return ChromePipeRunner(self.__config).run(chrome_exe=self.__chrome_exe, launch_args=self.__build_launch_args(profile_name), profile_name=profile_name, profile_dir=self.__user_data_dir / profile_name, ext_paths=ext_paths, harness_extension_id=self.__harness_ext_id, timeout=self.__timeout)
@@ -103,14 +96,12 @@ class ChromeExtensionInstaller:
 		return not self.is_chrome_running()
 	# 2026-12-24 "Install Harness extension with persisted profileDirectory across all Chrome profiles": https://github.com/dmitry-ai/harness/issues/901
 	# @used-by :meth:`ChromeExtensionInstaller.install()`
-	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_02_discovers_user_profiles_and_builds_default_plan_harness_default_only_df_all()`
 	def build_plan(self) -> dict[str, list[str]]:
 		targets = self.__profiles if self.__profiles else self.discover_profiles()
 		items = [str(p) for p in self.__extensions] if self.__extensions else [str(self.__df_dir), str(self.__harness_dir)]
 		return {prof: list(items) for prof in targets}
 	# @used-by :meth:`ChromeExtensionInstaller.build_plan()`
 	# @used-by :meth:`ChromeExtensionInstaller.install()`
-	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_02_discovers_user_profiles_and_builds_default_plan_harness_default_only_df_all()`
 	def discover_profiles(self) -> list[str]:
 		numbered: list[tuple[int, str]] = []
 		has_default = False
@@ -125,11 +116,6 @@ class ChromeExtensionInstaller:
 		return (['Default'] if has_default else []) + [name for _, name in sorted(numbered)]
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_chrome_install_ext()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__default_install_ext()`
-	# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests.test_01_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`
-	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_03_running_chrome_guard_refuses_without_mutating_user_data_dir()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_06_extension_installer_waits_for_lockfile_drain_between_profiles()`
-	# @used-by :meth:`test_multiprofile_harness_installer.MultiProfileHarnessInstallerTests.test_01_pipe_runner_receives_profile_name_and_harness_ext_id_with_set_profile_script()`
-	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_04_chrome_pipe_runner_acquires_slot_uses_normal_priority_and_polls_preferences()`
 	def install(self, *, check: bool=False) -> dict:
 		profiles = self.__profiles if self.__profiles else self.discover_profiles()
 		plan = self.build_plan()
@@ -151,7 +137,5 @@ class ChromeExtensionInstaller:
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.__assert_lock_clear()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.__preflight_error()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__is_chrome_running()`
-	# @used-by :meth:`test_chrome_extension_installer.ChromeExtensionInstallerTests.test_03_running_chrome_guard_refuses_without_mutating_user_data_dir()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_06_extension_installer_waits_for_lockfile_drain_between_profiles()`
 	def is_chrome_running(self) -> bool:
 		return self.__lockfile_held() or self.__devtools_port_reachable()

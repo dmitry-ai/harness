@@ -17,7 +17,6 @@ _OWNED_KEYS = ('capabilities', 'recorded_at', 'requirement_sha256', 'evaluation'
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class RunRecorder:
 	# @used-by :meth:`Df.Harness.Experiment.RunValidator.RunValidator.record()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_plan_and_run_classes()`
 	def __init__(self, root, specification, *, tool_trace=None) -> None:
 		self.__root = root
 		self.__spec = specification
@@ -71,7 +70,6 @@ class RunRecorder:
 		create_bytes(target, json_data(run))
 		return {'experiment': target.relative_to(pp.kb_dir).as_posix(), 'experiment_sha256': df_sha256(target.read_bytes()), 'requirement_id': run['requirement']['id'], 'status': run['status'], 'capabilities': capabilities, 'limitation': run.get('limitation')}
 	# @used-by :meth:`Df.Harness.Experiment.RunValidator.RunValidator.record()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_plan_and_run_classes()`
 	def record_run(self) -> dict:
 		from agent_tools.path_registry import project_paths
 		pp = project_paths(self.__root, exact_root=True)

@@ -8,6 +8,5 @@ from Df.Core.lib.text.n.normalize import df_normalize
 # @used-by :meth:`Df.Core.Html.Tag.Tag.__contentStr()`
 # @used-by :meth:`Df.Core.Text.Regex.Regex.__isSubjectMultiline()`
 # @used-by :meth:`Df.Qa.Dumper.Dumper.__dumpObject()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
 def df_is_multiline(s: str) -> bool:
 	return df_contains(df_normalize(s), '\n')

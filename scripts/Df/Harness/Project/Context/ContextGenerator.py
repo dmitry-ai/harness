@@ -9,7 +9,6 @@ from pathlib import Path
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ContextGenerator:
 	# @used-by :func:`agent_tools.context.generate()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_context_classes()`
 	def __init__(self, root: Path, config: Path | dict | None=None, output: Path | None=None, dry_run: bool=False, now: datetime | None=None) -> None:
 		self.__root, self.__config, self.__output = (root, config, output)
 		self.__dry_run, self.__now = (dry_run, now)
@@ -37,7 +36,6 @@ class ContextGenerator:
 			r = json.loads(cfg_path.read_text(encoding='utf-8-sig'))
 		return r
 	# @used-by :func:`agent_tools.context.generate()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_context_classes()`
 	def generate(self) -> tuple[Path, str, list[Path]]:
 		from agent_tools.path_registry import canonicalize_root_dir, project_paths
 		root = canonicalize_root_dir(self.__root)

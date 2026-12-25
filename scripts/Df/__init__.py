@@ -8,7 +8,6 @@ import sys
 # 2026-11-26 "Add Df package dot-py bootstrap and dot-py support across Harness gates": https://github.com/dmitry-ai/harness/issues/320
 class DotPyFinder(MetaPathFinder):
 	# @used-by :func:`_install_dotpy_finder()`
-	# @used-by :meth:`test_df_dotpy_bootstrap.DfDotPyBootstrapTests.test_df_bootstrap_loads_dotpy_packages_and_sibling_modules()`
 	def __init__(self, prefix: str, root: Path) -> None:
 		self.__prefix = prefix
 		self.__root = Path(root).resolve()

@@ -248,10 +248,6 @@ def dfh_profile_state(state: dict, name: str, path: str | Path) -> dict:
 # @used-by :func:`_populate_codex_shared_outputs()`
 # @used-by :func:`agent_tools.native_profiles._role_values()`
 # @used-by :func:`dfh_legacy_project_projection_paths()`
-# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_01_native_role_generates_opencode_codex_code_worker_and_ag_exclude_default_components()`
-# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_01_native_role_and_codex_generate_read_only_arch_strategist_across_three_platforms()`
-# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_01_policy_verifier_manifests_role_and_pretool_filters_are_retired()`
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests._seed_legacy_profiles()`
 def dfh_role_values(primary: str | Path, *, settings_fn: Any=None) -> list[tuple[str, str, str, dict]]:
 	config = dfh_configuration(primary, settings_fn=settings_fn)['platforms'].get('codex') or {}
 	roles = config.get('roles') or {}
@@ -266,9 +262,6 @@ def dfh_role_values(primary: str | Path, *, settings_fn: Any=None) -> list[tuple
 # @used-by :func:`dfh_shared_plan()`
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__build_codex_disabled()`
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__build_codex_enabled()`
-# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_01_native_role_generates_opencode_codex_code_worker_and_ag_exclude_default_components()`
-# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_01_native_role_and_codex_generate_read_only_arch_strategist_across_three_platforms()`
-# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_01_policy_verifier_manifests_role_and_pretool_filters_are_retired()`
 def dfh_shared_native_outputs(primary: str | Path | None=None, *, settings_fn: Any=None) -> dict[Path, str]:
 	prim_p = Path(primary if None is not primary else dfh_var_value('HARNESS_CODE')).resolve()
 	out: dict[Path, str] = {}
@@ -303,10 +296,6 @@ def dfh_shared_plan(plan: Any, primary: str | Path, state: dict, *, settings_fn:
 				plan.shared[str(path)] = dfh_hash(payload)
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_codex_plan()`
 # @used-by :func:`dfh_legacy_project_projection_paths()`
-# @used-by :meth:`test_arch_rules_contract.ArchRulesContractTests.test_df_architecture_skill_discovered_and_lints_cleanly()`
-# @used-by :meth:`test_df_analysis_companion_tracks.DfAnalysisCompanionTracksTests.test_skill_rules_and_docs_codify_mandatory_separate_companion_tracks()`
-# @used-by :meth:`test_df_analysis_rules_contract.DfAnalysisRulesAndSkillContractTests.test_df_analysis_skill_discovered_by_native_profiles_and_lints_cleanly()`
-# @used-by :meth:`test_perf_improvement_skill_contract.PerfImprovementSkillContractTests.test_perf_improvement_skill_discovered_and_references_pass_lint()`
 def dfh_skills(primary: str | Path) -> dict[str, tuple[Path, dict]]:
 	r: dict[str, tuple[Path, dict]] = {}
 	for path in sorted((Path(primary) / 'skills').glob('*/SKILL.md')):

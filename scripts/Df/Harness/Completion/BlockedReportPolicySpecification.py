@@ -116,7 +116,6 @@ class BlockedReportPolicySpecification:
 			issues.append('REVIEW-3 blocked-report: unreviewed client hypothesis, argument-balance, or expert probability blocks are prohibited outside # II in --blocked-report; complete A.A review authorization instead')
 		return issues
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._attach_blocked_adoption_diag()`
-	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_06_f1_to_f5_leading_trailing_h1_standalone_cont_schema_doc5_and_same_conv_orphans()`
 	@staticmethod
 	def workflow_adoption_diagnostics(wf_state: dict | None, current_request_ids: set[str]) -> dict[str, list[str]]:
 		reqs = (wf_state.get('requests') or ()) if isinstance(wf_state, dict) else ()

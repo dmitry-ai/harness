@@ -4,7 +4,6 @@ from __future__ import annotations
 class ClosureCollector:
 	# @used-by :func:`agent_tools.claims.collect_claim_closure()`
 	# @used-by :meth:`Df.Harness.Review.ClaimEvidenceCollector.ClaimEvidenceCollector.pairs()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
 	def __init__(self, seed_ids, index: dict, *, include_addresses: bool=False, unknown_prefix: str | None=None) -> None:
 		self.__seed_ids = seed_ids
 		self.__index = index
@@ -36,7 +35,6 @@ class ClosureCollector:
 					self.__visit(cid)
 	# @used-by :func:`agent_tools.claims.collect_claim_closure()`
 	# @used-by :meth:`Df.Harness.Review.ClaimEvidenceCollector.ClaimEvidenceCollector.pairs()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
 	def collect(self) -> list[str]:
 		for seed in self.__seed_ids:
 			if self.__should_visit(seed):

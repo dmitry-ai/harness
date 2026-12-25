@@ -21,7 +21,6 @@ def _sort_key(f: Any, is_get: bool, posix: bool) -> Callable[[Any], Any]:
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/sort.php#L2-L25
 # @used-by :func:`df_ksort_r()`
 # @used-by :meth:`Df.Qa.Dumper.Dumper.__dumpArrayElements()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_select_sort_and_unpack()`
 def df_ksort(a: dict[Any, Any] | list[Any], f: Callable[[Any, Any], int] | None=None) -> dict[Any, Any] | list[Any]:
 	if not df_is_assoc(a) or (not isinstance(a, dict)):
 		r: dict[Any, Any] | list[Any] = a
@@ -31,20 +30,18 @@ def df_ksort(a: dict[Any, Any] | list[Any], f: Callable[[Any, Any], int] | None=
 	return r
 # 2017-08-22 Case-insensitive key sort on a dict.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/sort.php#L27-L39
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_select_sort_and_unpack()`
+# @used-by unused
 def df_ksort_ci(a: dict[Any, Any]) -> dict[Any, Any]:
 	return {k: a[k] for k in sorted(a.keys(), key=lambda x: str(x).lower())}
 # 2017-07-05 Recursively sort associative dict keys at all nesting levels.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/sort.php#L41-L52
 # @used-by :func:`df_ksort_r_ci()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_select_sort_and_unpack()`
 def df_ksort_r(a: dict[Any, Any] | list[Any], f: Callable[[Any, Any], int] | None=None) -> dict[Any, Any] | list[Any]:
 	mapped = df_map_k(lambda _k, v: df_ksort_r(v, f) if isinstance(v, (dict, list)) else v, a)
 	return df_ksort(mapped, f)
 # 2017-08-22 Recursively case-insensitive key sort on associative dicts, preserving list ordering.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/sort.php#L54-L75
 # @used-by :func:`Df.Core.lib.json.df_json_sort()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_select_sort_and_unpack()`
 def df_ksort_r_ci(a: dict[Any, Any] | list[Any]) -> dict[Any, Any] | list[Any]:
 	# @used-by :func:`df_ksort_r_ci()`
 	def _ci_cmp(x: Any, y: Any) -> int:
@@ -55,7 +52,6 @@ def df_ksort_r_ci(a: dict[Any, Any] | list[Any]) -> dict[Any, Any] | list[Any]:
 # 2024-04-08 Supports locale-aware sorting and getter mode via `isGet=True`.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/sort.php#L77-L184
 # @used-by :func:`df_sort_posix()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_select_sort_and_unpack()`
 def df_sort(a: list[Any] | dict[Any, Any], f: Any=None, isGet: bool=False, l: str='') -> list[Any] | dict[Any, Any]:
 	key_fn = _sort_key(f, isGet, 'en_US_POSIX' == l or '' == l)
 	if isinstance(a, dict):
@@ -65,12 +61,12 @@ def df_sort(a: list[Any] | dict[Any, Any], f: Any=None, isGet: bool=False, l: st
 	return r
 # 2018-05-21 Sort dict values in ascending order while preserving key association.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/sort.php#L186-L192
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_select_sort_and_unpack()`
+# @used-by unused
 def df_sort_a(a: dict[Any, Any]) -> dict[Any, Any]:
 	return dict(sorted(a.items(), key=lambda kv: kv[1]))
 # 2025-06-10 "Implement `df_sort_posix()`": https://github.com/mage2pro/core/issues/419
 # Sort deterministically using POSIX byte/codepoint order.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/sort.php#L194-L238
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_select_sort_and_unpack()`
+# @used-by unused
 def df_sort_posix(a: list[Any] | dict[Any, Any], f: Any=None, isGet: bool=False) -> list[Any] | dict[Any, Any]:
 	return df_sort(a, f, isGet, 'en_US_POSIX')

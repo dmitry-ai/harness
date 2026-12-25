@@ -17,17 +17,6 @@ class AnchorStatusChecker:
 	# 2026-12-24 "Install Harness extension with persisted profileDirectory across all Chrome profiles": https://github.com/dmitry-ai/harness/issues/901
 	# @used-by :func:`agent_tools.text_browser.browser_anchor_status()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__check_anchor()`
-	# @used-by :meth:`test_anchor_junction_diagnostics.AnchorJunctionDiagnosticsTests.test_02_anchor_status_reports_the_restored_junction()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_02_non_circular_anchor_bootstrap_and_explicit_profile_resolution()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.setUp()`
-	# @used-by :meth:`test_multiprofile_harness_installer.MultiProfileHarnessInstallerTests.test_02_anchor_status_checker_binds_live_profile_anchor_and_verifies_m2a()`
-	# @used-by :meth:`test_multiprofile_harness_installer.MultiProfileHarnessInstallerTests.test_03_bind_anchor_tab_fails_closed_when_context_lacks_harness_extension()`
-	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_05_secondary_profile_never_uses_opener_tab()`
 	def __init__(self, *, session_id=None, chrome_profile=None, init_sentinel_tab=None, bind_anchor_tab=None, config=None, http_get=None, cdp_call=None):
 		self.__cfg = settings() if None is config else deepcopy(config)
 		self.__sid = session_id or self.__cfg.get('text', {}).get('browser', {}).get('primary_session_id') or 'chrome-default'
@@ -110,17 +99,6 @@ class AnchorStatusChecker:
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :func:`agent_tools.text_browser.browser_anchor_status()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__check_anchor()`
-	# @used-by :meth:`test_anchor_junction_diagnostics.AnchorJunctionDiagnosticsTests.test_02_anchor_status_reports_the_restored_junction()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_02_non_circular_anchor_bootstrap_and_explicit_profile_resolution()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.setUp()`
-	# @used-by :meth:`test_multiprofile_harness_installer.MultiProfileHarnessInstallerTests.test_02_anchor_status_checker_binds_live_profile_anchor_and_verifies_m2a()`
-	# @used-by :meth:`test_multiprofile_harness_installer.MultiProfileHarnessInstallerTests.test_03_bind_anchor_tab_fails_closed_when_context_lacks_harness_extension()`
-	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_05_secondary_profile_never_uses_opener_tab()`
 	def check(self) -> dict:
 		session = dfh_session({'session_id': self.__sid}, self.__cfg)
 		prof_cfg = session.get('profile', {})

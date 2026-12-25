@@ -67,17 +67,14 @@ class Win32ChromeAdapter:
 		'@{ launched = (0 -eq $res.ReturnValue); pid = [int]$res.ProcessId; return_value = [int]$res.ReturnValue } | ConvertTo-Json -Compress\n'
 	)
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__init__()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_10_win32_chrome_adapter_executes_pwsh_and_win32_placement_safely()`
 	def __init__(self, *, pwsh_exe: Path | str | None=None) -> None:
 		self.__pwsh = str(pwsh_exe) if None is not pwsh_exe else self.__resolve_pwsh()
 	# @used-by :meth:`Win32ChromeAdapter.enum_windows()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_09_snapshot_and_win32_adapter_helpers_cover_cdp_launch_and_restore()`
 	@staticmethod
 	def __is_chrome_widget(u32: Any, hwnd: int) -> bool:
 		buf = ctypes.create_unicode_buffer(64)
 		return 0 < int(u32.GetClassNameW(hwnd, buf, 64)) and 'Chrome_WidgetWin_1' == buf.value
 	# @used-by :meth:`Win32ChromeAdapter.enum_windows()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_09_snapshot_and_win32_adapter_helpers_cover_cdp_launch_and_restore()`
 	@classmethod
 	def __read_window_row(cls, u32: Any, hwnd: int, z_order: int) -> dict | None:
 		n = int(u32.GetWindowTextLengthW(hwnd))
@@ -139,7 +136,6 @@ class Win32ChromeAdapter:
 		u32.SetWindowPlacement.argtypes, u32.SetWindowPlacement.restype = ((wintypes.HWND, wp_ptr), wintypes.BOOL)
 		return u32
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.restore_placement()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_10_win32_chrome_adapter_executes_pwsh_and_win32_placement_safely()`
 	@classmethod
 	def apply_repair(cls, repair: dict) -> bool:
 		r = False
@@ -161,7 +157,6 @@ class Win32ChromeAdapter:
 				r = bool(u32.SetWindowPlacement(hwnd, ctypes.byref(wp)))
 		return r
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.graceful_exit()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_10_win32_chrome_adapter_executes_pwsh_and_win32_placement_safely()`
 	def close_via_uia(self, hwnd: int) -> bool:
 		r = False
 		if 'nt' == os.name and self.__pwsh and 0 < hwnd:
@@ -190,7 +185,6 @@ class Win32ChromeAdapter:
 			u32.EnumWindows(proc_t(_cb), 0)
 		return rows
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.launch_detached()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_10_win32_chrome_adapter_executes_pwsh_and_win32_placement_safely()`
 	def launch_detached(self, chrome_exe: Path, launch_args: list[str]) -> dict:
 		r: dict = {'launched': False, 'method': 'wmi_win32_process', 'pid': 0}
 		if 'nt' == os.name and self.__pwsh:
@@ -200,7 +194,6 @@ class Win32ChromeAdapter:
 				r = {'launched': bool(data.get('launched')), 'method': 'wmi_win32_process', 'pid': int(data.get('pid') or 0)}
 		return r
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__chrome_pids()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_10_win32_chrome_adapter_executes_pwsh_and_win32_placement_safely()`
 	def list_chrome_processes(self) -> list[dict]:
 		r: list[dict] = []
 		if 'nt' == os.name and self.__pwsh:
@@ -208,7 +201,6 @@ class Win32ChromeAdapter:
 			r = [parsed] if isinstance(parsed, dict) else (list(parsed) if isinstance(parsed, list) else [])
 		return r
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__read_shortcut_args()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_10_win32_chrome_adapter_executes_pwsh_and_win32_placement_safely()`
 	def read_shortcut_rows(self, shortcut_dir: Path) -> list[dict]:
 		r: list[dict] = []
 		if 'nt' == os.name and self.__pwsh and shortcut_dir.is_dir():

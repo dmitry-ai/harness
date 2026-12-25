@@ -5,12 +5,6 @@ from pathlib import Path
 from Df.Harness.Gate.IssueCommentChecker import IssueCommentChecker
 from Df.Harness.Gate.IssueCommentPreToolGate import IssueCommentPreToolGate
 from Df.Harness.Gate.IssueCommentStagedGate import IssueCommentStagedGate
-# @used-by :meth:`test_comment_exemption_and_denied_writes.CommentExemptionAndDeniedWritesTests.test_issue_comment_gate_skips_body_misalignment_on_comment_only_diff()`
-# @used-by :meth:`test_df_dotpy_bootstrap.DfDotPyBootstrapTests.test_gates_and_classifiers_recognize_dotpy_files()`
-# @used-by :meth:`test_issue_comment_gate.IssueCommentGateTests.test_allows_block_adjacent_function_header_trailing_and_new_file_comments()`
-# @used-by :meth:`test_issue_comment_gate.IssueCommentGateTests.test_rejects_duplicate_and_out_of_header_author_lines()`
-# @used-by :meth:`test_issue_comment_gate.IssueCommentGateTests.test_rejects_header_dumped_and_misplaced_issue_comments_across_languages()`
-# @used-by :meth:`test_issue_comment_gate.IssueCommentGateTests.test_supports_xml_css_and_rejects_coarse_class_header_for_single_method_edit()`
 # @used-by :mod:`agent_tools.issue_comment_gate`
 def check_issue_comment_violations(path: str | Path, source: str, *, baseline_source: str | None=None) -> list[str]:
 	return IssueCommentChecker(path, source, baseline_source=baseline_source).check()

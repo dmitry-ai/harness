@@ -14,8 +14,6 @@ class ContinuationBlockerSpecification:
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._local_defect_blocker_issue()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__documented_blocked_family()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__continuation_blocker_urls()`
-	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_admits_documented_prior_conversation_blocker_issue_e2e()`
-	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
 	def __init__(self, root: Path | str | None) -> None:
 		self.__root = Path(root).resolve() if None is not root and str(root).strip() else None
 	# @used-by :meth:`ContinuationBlockerSpecification.active_blocker_urls()`
@@ -82,11 +80,9 @@ class ContinuationBlockerSpecification:
 				lines.append(line)
 		return '\n'.join(lines)
 	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__continuation_blocker_urls()`
-	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_admits_documented_prior_conversation_blocker_issue_e2e()`
-	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocked_report_rejects_foreign_issue_on_normal_and_mixed_problem_reports()`
 	def active_blocker_urls(self) -> set[str]:
 		return ContinuationBlockerSpecification.__extract_urls(self.active_blocker_prose())
-	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_continuation_blocker_specification_scopes_latest_h1_and_excludes_archived_russian_and_h1_leak()`
+	# @used-by unused
 	@staticmethod
 	def extract_from_text(text: str) -> set[str]:
 		return ContinuationBlockerSpecification.__extract_urls(ContinuationBlockerSpecification.active_blocker_text(text))

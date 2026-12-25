@@ -12,7 +12,6 @@ class Saver:
 	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
 	# @used-by :func:`agent_tools.analysis.save_analysis()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.save()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
 	def __init__(self, root, candidate, expected_sha256=None, *, rehash_derived: bool=False) -> None:
 		self.__root = root
 		self.__candidate = candidate
@@ -43,7 +42,6 @@ class Saver:
 	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
 	# @used-by :func:`agent_tools.analysis.save_analysis()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.save()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
 	def save(self) -> dict:
 		from agent_tools.path_registry import project_paths
 		from agent_tools.research import inside

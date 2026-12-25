@@ -35,10 +35,6 @@ class LocalHarnessDefectBlockerSpecification:
 		weak = cls.__spans(cls.__WEAK, text) + cls.__spans(cls.__WEAK_SCRIPT, text) + [(m.start(), 'harness.py') for m in re.finditer(re.escape('harness.py'), text, re.IGNORECASE)]
 		return cls.__near(strong, cls.__spans(cls.__BROAD, text)) or cls.__near(weak, cls.__spans(cls.__NARROW, text))
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._local_defect_blocker_issue()`
-	# @used-by :meth:`test_blocked_report_local_defect.BlockedReportLocalDefectTests.test_04_external_causes_and_generic_failure_words_are_not_local_defects()`
-	# @used-by :meth:`test_blocked_report_local_defect.BlockedReportLocalDefectTests.test_06_external_words_never_exempt_a_local_exception()`
-	# @used-by :meth:`test_blocked_report_local_defect.BlockedReportLocalDefectTests.test_07_any_harness_class_or_path_with_an_exception_is_a_local_defect()`
-	# @used-by :meth:`test_blocked_report_local_defect.BlockedReportLocalDefectTests.test_08_a_wrapped_paragraph_is_checked_as_one_unit_and_client_errors_stay_accepted()`
 	@staticmethod
 	def issue(prose: str) -> str | None:
 		hit = next((h for para in re.split(r'\n\s*\n', prose or '') for h in [LocalHarnessDefectBlockerSpecification.__paragraph_hit(' '.join(para.split()))] if h), None)

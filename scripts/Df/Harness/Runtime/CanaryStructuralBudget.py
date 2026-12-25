@@ -49,13 +49,11 @@ class CanaryStructuralBudget:
 			'max_subprocesses': int(max_subprocesses),
 		}
 	# @used-by :meth:`CanaryStructuralBudget.evaluate_probe_output()`
-	# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_01_budget_spec_constants_and_predicates_are_deterministic()`
 	@classmethod
 	def evaluate_large_metrics(cls, metrics: Mapping[str, Any], *, max_scratch_opens: int=MAX_SCRATCH_OPENS, max_cold_code_opens: int=MAX_COLD_CODE_OPENS, max_index_write_bytes: int=MAX_INDEX_WRITE_BYTES, max_compactor_rescans: int=MAX_COMPACTOR_RESCANS) -> list[str]:
 		return cls.__evaluate_io_metrics(metrics, max_scratch_opens=max_scratch_opens, max_cold_code_opens=max_cold_code_opens, max_index_write_bytes=max_index_write_bytes, max_compactor_rescans=max_compactor_rescans)
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_run_large_transcript_latency_canary()`
 	# @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.__run_pre_tool_probe()`
-	# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_01_budget_spec_constants_and_predicates_are_deterministic()`
 	@classmethod
 	def evaluate_probe_output(cls, returncode: int, stdout: str, stderr: str, *, include_subprocesses: bool, max_subprocesses: int=MAX_SUBPROCESSES) -> tuple[bool, str]:
 		raw_out, raw_err = ((stdout or '').strip(), (stderr or '').strip())
@@ -76,7 +74,6 @@ class CanaryStructuralBudget:
 					r = (False, '; '.join(errs)) if errs else (True, raw_out)
 		return r
 	# @used-by :meth:`CanaryStructuralBudget.evaluate_probe_output()`
-	# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_01_budget_spec_constants_and_predicates_are_deterministic()`
 	@classmethod
 	def evaluate_small_metrics(cls, metrics: Mapping[str, Any], *, max_subprocesses: int=MAX_SUBPROCESSES, max_scratch_opens: int=MAX_SCRATCH_OPENS, max_cold_code_opens: int=MAX_COLD_CODE_OPENS, max_index_write_bytes: int=MAX_INDEX_WRITE_BYTES, max_compactor_rescans: int=MAX_COMPACTOR_RESCANS) -> list[str]:
 		errs = cls.__evaluate_io_metrics(metrics, max_scratch_opens=max_scratch_opens, max_cold_code_opens=max_cold_code_opens, max_index_write_bytes=max_index_write_bytes, max_compactor_rescans=max_compactor_rescans)

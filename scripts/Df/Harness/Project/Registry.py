@@ -16,7 +16,6 @@ class Registry:
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_register()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__maybe_register()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.complete()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_registration_classes()`
 	def __init__(self, project, label=None, day=None, *, settings_fn=None) -> None:
 		self.__project = project
 		self.__label = label
@@ -58,7 +57,6 @@ class Registry:
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_register()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__maybe_register()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.complete()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_registration_classes()`
 	def register(self, *, platform=None, targets=None, registrars=None, single: bool=False) -> dict:
 		active = platform_name(platform)
 		if single:

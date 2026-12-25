@@ -60,7 +60,6 @@ def _is_excluded_archive_member(name: str) -> bool:
 	return 'scripts/shim' == norm or norm.startswith('scripts/shim/')
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.__getattr__()`
 # @used-by :func:`dfh_finalize_native_install()`
-# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_runtime_cache_context_and_resolve()`
 # @used-by :mod:`agent_tools.runtime_snapshot`
 def dfh_check_runtime_snapshot(primary: str | Path, *, store_dir: str | Path | None=None) -> dict:
 	prim_p = Path(primary).resolve()
@@ -84,7 +83,6 @@ def dfh_deploy_git_hooks(store: Path, primary: Path) -> Path:
 			pass
 	return gh_dir
 # @used-by :func:`dfh_ensure_repo_git_hooks()`
-# @used-by :meth:`test_runtime_snapshot.RuntimeSnapshotTests.test_ensure_hooks_uses_deployed_immutable_git_hooks_dir()`
 # @used-by :mod:`agent_tools.runtime_snapshot`
 def dfh_effective_git_hooks_dir(fallback_dir: str | Path | None=None, *, store_dir: str | Path | None=None, primary: str | Path | None=None) -> Path:
 	env_store = os.environ.get('HARNESS_RUNTIME_STORE')
@@ -132,7 +130,6 @@ def dfh_export_git_archive(repo: Path, staging: Path, *, commit_ref: str='HEAD')
 		dfh_safe_extract_tar(tf, staging)
 	return sha
 # @used-by :func:`agent_tools.runtime_snapshot.finalize_native_install()`
-# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_runtime_cache_context_and_resolve()`
 def dfh_finalize_native_install(result: dict, primary: Path, *, check: bool, promote_fn: Any=None) -> dict:
 	if check:
 		snap = dfh_check_runtime_snapshot(primary)
@@ -174,7 +171,6 @@ def dfh_has_git_head(repo: Path) -> bool:
 # @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__is_intermediary_rel()`
 # @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_protected_main_checkout()`
 # @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__stage_snapshot_before_merge()`
-# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_runtime_cache_context_and_resolve()`
 # @used-by :mod:`agent_tools.runtime_snapshot`
 def dfh_is_harness_code_repo(repo: str | Path) -> bool:
 	p = Path(repo).resolve()

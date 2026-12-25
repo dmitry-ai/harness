@@ -6,7 +6,6 @@ from Df.Harness.Experiment.CallChainParser import CallChainParser
 class TraceContextAuditor:
 	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.issues()`
 	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.context_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_trace_inspector_classes()`
 	def __init__(self, run: dict, events: dict, native_texts_fn) -> None:
 		self.__run = run
 		self.__events = events
@@ -39,7 +38,6 @@ class TraceContextAuditor:
 		return relevant
 	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.issues()`
 	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.context_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_trace_inspector_classes()`
 	def issues(self) -> list[str]:
 		method = self.__run['requirement']['method']
 		if method not in ('browser_scenario', 'admin', 'serp'):

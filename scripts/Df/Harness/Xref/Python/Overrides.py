@@ -11,7 +11,6 @@ class Overrides:
 	# @used-by :func:`agent_tools.xref.python_overrides.find_overridden_method()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Graph.Graph.__add_method_framework_edges()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__override_base_for_def()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_python_xref_classes_and_engine_roundtrip()`
 	def __init__(self, file_info: dict, cls_info: dict, repo_index: dict) -> None:
 		self.__file_info = file_info
 		self.__cls_info = cls_info
@@ -19,7 +18,6 @@ class Overrides:
 	# @used-by :func:`agent_tools.xref.python_overrides.find_overridden_method()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Graph.Graph.__add_method_framework_edges()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__override_base_for_def()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_python_xref_classes_and_engine_roundtrip()`
 	def find_overridden_method(self, method_name: str) -> str | None:
 		r: str | None = None
 		for b_raw in self.__cls_info.get('bases') or ():

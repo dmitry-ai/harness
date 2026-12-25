@@ -4,11 +4,9 @@ from pathlib import Path
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class StatementDirValidator:
 	# @used-by :func:`agent_tools.statements.validate_statements()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 	def __init__(self, directory: Path) -> None:
 		self.__directory = Path(directory)
 	# @used-by :func:`agent_tools.statements.validate_statements()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_df_analysis_problem_tracks_scatter_banner_and_statements()`
 	def validate(self) -> list[str]:
 		if not self.__directory.is_dir():
 			r = [f'Missing statement directory: {self.__directory}']

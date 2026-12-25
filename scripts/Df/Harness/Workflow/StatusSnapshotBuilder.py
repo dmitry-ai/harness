@@ -9,7 +9,6 @@ from agent_tools.research import inside
 class StatusSnapshotBuilder:
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.status()`
 	# @used-by :meth:`Df.Harness.Workflow.StateUpdater.StateUpdater.update()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
 	def __init__(self, root, *, state=None, statuses=None, kb_hashes_fn=None, reg_fn=None) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__pp = project_paths(root, exact_root=True)
@@ -25,7 +24,6 @@ class StatusSnapshotBuilder:
 		return [{'path': inside(self.__root, path).relative_to(self.__root).as_posix(), 'sha256': HashCollector.file_hash(inside(self.__root, path))} for path in prop_files if path.is_file() and path.name in ('draft.md', 'final.md', 'draft.prev.md')]
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.status()`
 	# @used-by :meth:`Df.Harness.Workflow.StateUpdater.StateUpdater.update()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
 	def build(self) -> dict:
 		state = StateLoader(self.__root).load() if None is self.__state else self.__state
 		statuses = StageStatusEvaluator(self.__root, state).evaluate() if None is self.__statuses else self.__statuses

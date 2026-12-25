@@ -8,8 +8,6 @@ class Exec5ProblemIssueCheck:
 	ASPECT_ID = 'exec5.problem_issue'
 	RULE_REF = 'EXEC-5'
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__df_analysis_specs()`
-	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_04_exec5_problem_issue_check_validates_metadata_issue_entries()`
-	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_05_parity_with_legacy_df_analysis_validator_across_modes()`
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		ht = ctx.heading_tree()
 		msgs: list[str] = []

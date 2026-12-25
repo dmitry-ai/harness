@@ -208,11 +208,7 @@ class ImmutableGitReadCache:
 				cls.__cache_put(key, out, anc_scope, cls.__extract_verified_ancestors(tup, fmt, out))
 			elif allow_neg and 128 == code:
 				cls.__cache_put(key, None)
-	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_01_df_git_read_text_memoizes_commit_reads_and_invalidates_on_head_advance()`
-	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_02_mutable_index_working_tree_branch_and_override_reads_never_cache()`
-	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_03_read_cache_shares_immutable_head_log_across_instances_and_keeps_dirty_extrinsic()`
-	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_04_shallow_boundary_digest_and_verified_ancestor_negative_caching()`
-	# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_05_custom_log_format_and_tree_header_isolation()`
+	# @used-by unused
 	@classmethod
 	def clear(cls) -> None:
 		with cls._LOCK:

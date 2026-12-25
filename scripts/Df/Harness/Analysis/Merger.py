@@ -17,7 +17,6 @@ _PARTIAL_IGNORED_CODES = frozenset({'analysis.empty'})
 class Merger:
 	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
 	# @used-by :func:`agent_tools.analysis_merge.save_merged_analysis()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
 	def __init__(self, root: Path | str, patch: dict, expected_sha256: str | None=None, *, partial: bool=False, rehash_derived: bool=False) -> None:
 		self.__root = root
 		self.__patch = patch
@@ -61,7 +60,6 @@ class Merger:
 		IssueValidator(EvidenceAuditor(root, merged, skip_structural=True).issues()).require_valid()
 	# 2026-12-08 "Add topological ClaimGraph derived_from rehashing to save-analysis": https://github.com/dmitry-ai/harness/issues/633
 	# @used-by :func:`agent_tools.analysis_merge.save_merged_analysis()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
 	def save(self) -> dict:
 		pp = project_paths(self.__root, exact_root=True)
 		draft = pp.data_dir / 'analysis-draft.json'

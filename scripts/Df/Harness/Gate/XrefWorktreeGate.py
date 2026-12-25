@@ -6,8 +6,6 @@ from Df.Harness.Gate.XrefChecker import XrefChecker
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class XrefWorktreeGate:
 	# @used-by :func:`agent_tools.xref_gate.verify_worktree_xref_changes()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
-	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_06_self_hosted_xref_gates_route_engine_edits_and_clean_rollout_commits()`
 	def __init__(self, wt_path: Path, target_branch: str, *, strict: bool=False) -> None:
 		self.__wt = Path(wt_path).resolve()
 		self.__target_branch = target_branch
@@ -19,8 +17,6 @@ class XrefWorktreeGate:
 		return sorted({ln.strip().replace('\\', '/') for ln in raw.splitlines() if ln.strip()})
 	# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
 	# @used-by :func:`agent_tools.xref_gate.verify_worktree_xref_changes()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
-	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_06_self_hosted_xref_gates_route_engine_edits_and_clean_rollout_commits()`
 	def verify(self) -> list[str]:
 		changed = self.__git_changed_paths()
 		changed_set = set(changed)

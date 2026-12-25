@@ -21,18 +21,6 @@ from Df.Harness.lib.worktree import dfh_attach_land_telemetry, dfh_fail_land
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorktreeLander:
 	# @used-by :func:`agent_tools.worktree_land_flow.execute_optimistic_worktree_land()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
-	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_01_single_lander_phase2_retry_hits_cache_and_records_receipt()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_03_worktree_land_cli_defaults_record_impact_false_and_routes_suite_timeout()`
-	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_fail_closed_and_proof_roundtrip()`
-	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_01_worktree_land_blocks_on_target_worktree_tdd_red_violation()`
-	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_02_sibling_violation_and_non_agent_cli_do_not_block_and_receipt_recorded()`
-	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_03_no_tests_override_on_executable_diff_does_not_forge_worktree_land_receipt()`
-	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_04_merge_base_ignores_newer_main_commits_and_sibling_prefix_does_not_collide()`
-	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_05_opencode_mixed_case_session_id_and_none_test_result_guard()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_05_worktree_lander_and_batch_lander_dual_channel_proof_and_selective_counter()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_04_worktree_lander_and_batch_lander_record_attempts_and_block_on_escalation()`
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, cfg: dict, *, max_optimistic_retries: int=2) -> None:
 		self.__main_repo = main_repo
 		self.__wt_path = wt_path
@@ -124,8 +112,6 @@ class WorktreeLander:
 	# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`WorktreeLander.land()`
-	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_fail_closed_and_proof_roundtrip()`
-	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_05_opencode_mixed_case_session_id_and_none_test_result_guard()`
 	def __record_land_receipt(self, res: dict, *, started_ts: str | None=None) -> None:
 		# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
 		if OutcomeParser.is_verified_land_result(res):
@@ -153,16 +139,6 @@ class WorktreeLander:
 				break
 		return r if None is not r else self.__fifo_fallback(prior_test_runs=total_runs, plan=last_plan)
 	# @used-by :func:`agent_tools.worktree_land_flow.execute_optimistic_worktree_land()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
-	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_01_single_lander_phase2_retry_hits_cache_and_records_receipt()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_03_worktree_land_cli_defaults_record_impact_false_and_routes_suite_timeout()`
-	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_01_worktree_land_blocks_on_target_worktree_tdd_red_violation()`
-	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_02_sibling_violation_and_non_agent_cli_do_not_block_and_receipt_recorded()`
-	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_03_no_tests_override_on_executable_diff_does_not_forge_worktree_land_receipt()`
-	# @used-by :meth:`test_tdd_worktree_land_parity.TddWorktreeLandParityTests.test_04_merge_base_ignores_newer_main_commits_and_sibling_prefix_does_not_collide()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_05_worktree_lander_and_batch_lander_dual_channel_proof_and_selective_counter()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_04_worktree_lander_and_batch_lander_record_attempts_and_block_on_escalation()`
 	def land(self) -> dict:
 		# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 		started_ts = datetime.now(timezone.utc).isoformat()

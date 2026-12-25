@@ -8,11 +8,9 @@ from Df.Harness.Xref.Python.Tags import Tags
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class Syncer:
 	# @used-by :func:`agent_tools.xref.python_sync.sync_python_repo()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_python_xref_classes_and_engine_roundtrip()`
 	def __init__(self, repo_root: Path) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 	# @used-by :func:`agent_tools.xref.python_sync.sync_python_repo()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_python_xref_classes_and_engine_roundtrip()`
 	def sync(self, *, apply: bool=True, files: list[str] | None=None) -> dict:
 		repo_index = Model(self.__repo_root).build_repo_index()
 		used_by = Graph(repo_index).build()
@@ -253,9 +251,6 @@ class Syncer:
 	# @used-by :func:`agent_tools.xref.python_sync.check_python_repo()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__check_comment_only_xref_drift()`
 	# @used-by :meth:`Df.Harness.Xref.Engine.Engine.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref_cov.DfHarnessS11Wave2bXrefCovTests.test_python_xref_covers_all_exports_with_overrides_and_stdlib_tags()`
-	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_01_xref_dataclass_post_init_init_subclass_set_name_and_property_accessors()`
-	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_02_xref_stdlib_sphinx_diagnostic_in_check_and_no_silent_erasure_in_sync()`
 	@staticmethod
 	def check_repo(repo_root: Path, *, files: list[str] | None=None, overrides_map: dict[str, str] | None=None) -> dict:
 		repo_index = Model(repo_root, overrides_map=overrides_map).build_repo_index()

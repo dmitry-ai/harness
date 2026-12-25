@@ -40,7 +40,6 @@ class ViolationRatchet:
 		return tuple(out)
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
-	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_04_violation_ratchet_suppresses_baseline_and_reports_new_occurrences()`
 	@staticmethod
 	def filter_new(candidate: Sequence[Violation], baseline: Sequence[Violation]) -> tuple[Violation, ...]:
 		if candidate and all(('DOC-4' == v.rule_ref for v in candidate)):

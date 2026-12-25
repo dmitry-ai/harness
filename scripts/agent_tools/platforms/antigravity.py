@@ -57,7 +57,7 @@ def _proof_backend(native):
 # @used-by :func:`_proof_backend()`
 def _proof_paths(native):
 	return dfh_proof_paths(native, settings_fn=settings, instances_fn=platform_instances, default_paths_fn=_default_platform_paths)
-# @used-by :meth:`test_text_native_binding.TextNativeBindingTests.test_antigravity_scope_uses_workspace_only_for_text()`
+# @used-by unused
 def _request_scope(root, conversation_id, backend, *, inputs=None, until=None, identifier=None, paths=None, contexts=None):
 	return dfh_request_scope(root, conversation_id, backend, inputs=inputs, until=until, identifier=identifier, paths=paths, contexts=contexts, settings_fn=settings)
 # @used-by unused
@@ -69,83 +69,35 @@ def _workspace_context(backend, conversation_id, *, paths=None):
 # @used-by :func:`_ag_ops()`
 def discover_live_daemon(backend=None, *, instance=None, conversation_id=None, paths=None) -> dict | None:
 	return dfh_discover_live_daemon(backend=backend, instance=instance, conversation_id=conversation_id, paths=paths, settings_fn=settings, is_live_pid_fn=_is_live_language_server_pid)
-# @used-by :meth:`test_ask_question_clarifications_m8.AskQuestionClarificationsM8Tests.test_antigravity_scanner_and_turn_state_preserve_clarifications_without_breaking_user_turns()`
-# @used-by :meth:`test_background_wait_and_tdd_inheritance.BackgroundWaitAndTddInheritanceTests.test_unfinished_background_run_command_and_russian_stub_merge_and_preserve_tdd_full_gate()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_quoted_and_non_leading_upwork_init_never_override_or_poison_and_support_cross_platform_commands()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_antigravity_verify_native_proof_tool_trace_and_custom_system_paths()`
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue45_post_checkpoint_res_citation_and_issue48_recursive_subagent_aggregation()`
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue48_antigravity_multiturn_subagent_isolation_mid_invocation()`
-# @used-by :meth:`test_multiturn_handoff_stop_guard_and_schedule_m1.MultiturnHandoffStopGuardAndScheduleM1Tests.test_schedule_timers_and_stdout_prose_do_not_merge_completed_turn1_into_turn2()`
-# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_unfinished_parallel_subagent_turn_merges_with_next_request_and_blocks_english_stub_on_russian_request()`
-# @used-by :meth:`test_turn_completion_auditors.TurnJournalReconcilerTests.test_compacted_status5_steps_single_pass_authorize_and_group_helpers()`
+# @used-by unused
 def native_answers(root, conversation_id, *, backend=None, instance=None):
 	return AntigravityTurnScanner(root, conversation_id, backend=backend, instance=instance, _ops=_ag_ops()).scan()
-# @used-by :meth:`test_executor_metadata.ExecutorMetadataTests.ag_read()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_antigravity_verify_native_proof_tool_trace_and_custom_system_paths()`
+# @used-by unused
 def native_executor_metadata(root, conversation_id, *, role='primary', parent_id=None, backend=None, instance=None):
 	return ExecutorMetadataReader(root, conversation_id, role=role, parent_id=parent_id, backend=backend, instance=instance, _ops=_ag_ops()).run()
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_exact_native_workspace_allows_plain_continuation_and_independent_review()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_explicit_upwork_init_binds_generic_workspace_without_rewriting_user_text()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_foreign_job_does_not_claim_parent_or_self_review_while_text_root_preserves_workspace()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_foreign_or_multiple_native_workspaces_cannot_claim_identical_request()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_git_folder_project_id_fallback_and_relocated_root_canonicalization()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_legacy_job_mention_after_foreign_init_cannot_reactivate_old_project()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_native_workspace_supports_self_review_and_empty_metadata_keeps_legacy_job_id()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_quoted_and_non_leading_upwork_init_never_override_or_poison_and_support_cross_platform_commands()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_status_five_compacted_step_recovers_nested_protobuf_and_transcript_fallback()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_text_root_labels_neither_break_valid_workspace_nor_claim_foreign_workspace()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_antigravity_verify_native_proof_tool_trace_and_custom_system_paths()`
+# @used-by unused
 def native_requests(root, conversation_id, *, backend=None, instance=None):
 	return dfh_native_requests(root, conversation_id, backend=backend, instance=instance, settings_fn=settings)
 # 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 # 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 # 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 # @used-by :func:`_ag_ops()`
-# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`
-# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_02_multi_hop_ancestor_chain_binds_cleanly()`
-# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_03_fail_closed_on_foreign_ancestor_mismatched_workspace_cycle_and_empty_top_level()`
-# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_04_r1_fixes_cli_symmetry_upwork_workspace_guard_and_null_payload_ancestor()`
-# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_01_antigravity_nested_json_truncated_receipt_and_model_ids_slice()`
-# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_04_r2_fixes_parent_prompt_bounding_empty_slice_legacy_codex_and_ag_exit0()`
-# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_antigravity_arch_record_review_works_on_bare_code_workspace_without_text_marker()`
-# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_antigravity_native_review_proof_supports_arch_auditor_role()`
-# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_cli_prepare_input_record_needs_changes_and_check_text_roundtrip()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_exact_native_workspace_allows_plain_continuation_and_independent_review()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_explicit_upwork_init_binds_generic_workspace_without_rewriting_user_text()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_foreign_job_does_not_claim_parent_or_self_review_while_text_root_preserves_workspace()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_antigravity_verify_native_proof_tool_trace_and_custom_system_paths()`
-# @used-by :meth:`test_native_review_binding_m4.NativeReviewBindingM4Tests.test_native_review_proof_binds_launcher_chat_with_user_request_and_uses_native_meta()`
-# @used-by :meth:`test_review_target_claim_and_wait_m5.ReviewTargetClaimAndWaitM5Tests.test_native_review_proof_retryable_flag_and_bounded_wait_for_final_response()`
-# @used-by :meth:`test_text_native_binding.TextNativeBindingTests.test_antigravity_native_review_for_text_uses_actual_workspace_binding()`
 def native_review_proof(root, parent_id, reviewer_id, *, backend=None, instance=None, write=True, wait_timeout=0.0, role='AA', storage_root=None, round_start_step=None, expected_final_step=None, expected_package_sha256=None):
 	kw = {k: v for k, v in (('storage_root', storage_root if None is not storage_root and str(storage_root).strip() else None), ('round_start_step', round_start_step), ('expected_final_step', expected_final_step), ('expected_package_sha256', expected_package_sha256)) if None is not v}
 	return ReviewProver(root, parent_id, reviewer_id, backend=backend, instance=instance, write=write, wait_timeout=wait_timeout, role=role, _ops=_ag_ops(), **kw).run()
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_antigravity_verify_native_proof_tool_trace_and_custom_system_paths()`
+# @used-by unused
 def native_tool_trace(root, request):
 	return ToolTraceReader(root, request, _ops=_ag_ops()).run()
 # @used-by :func:`agent_tools.upwork_project.__getattr__()`
 # @used-by :func:`agent_tools.upwork_project.initialize_upwork_project()`
 # @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__build_ag_registrar()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init__()`
-# @used-by :meth:`test_cleanup_audit.CleanupAuditTests._make_old_project()`
-# @used-by :meth:`test_cleanup_integration.CleanupIntegrationTests._init_and_register()`
-# @used-by :meth:`test_cleanup_lifecycle.CleanupLifecycleTests._make_project()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_cleanup_custom_system_paths_stop_gate_and_claude_code_only_extensibility()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_cleanup_per_instance_folders_json_uninitialized_instance_and_stop_gate_a6()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_cleanup_skips_disabled_codex_and_checks_all_enabled_antigravity_instances()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_dynamic_folders_json_and_cleanup_without_homes()`
 def register(project_dir, domain_or_topic, date_str=None, *, projects_dir=None, folders_json_path=None):
 	return ProjectRegistrar(project_dir, domain_or_topic, date_str, projects_dir=projects_dir, folders_json_path=folders_json_path, multi_instance=True, _ops=_ag_ops()).run()
-# @used-by :func:`test_project_rename._dual_ag_registrar()`
 # @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__build_ag_registrar()`
-# @used-by :meth:`test_cleanup.CleanupTests.project()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_disabled_codex_is_skipped_in_registration_workflow_cleanup_install_and_diagnostics()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
-# @used-by :meth:`test_registration_portability.RegistrationTests.ag()`
 def register_antigravity_project(project_dir, domain_or_topic, date_str=None, projects_dir=ANTIGRAVITY_PROJECTS_DIR, folders_json_path=None, preferred_id=None):
 	return ProjectRegistrar(project_dir, domain_or_topic, date_str, projects_dir=projects_dir, folders_json_path=folders_json_path, preferred_id=preferred_id, multi_instance=False, _ops=_ag_ops()).run()
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_foreign_job_does_not_claim_parent_or_self_review_while_text_root_preserves_workspace()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_legacy_job_mention_after_foreign_init_cannot_reactivate_old_project()`
+# @used-by unused
 def require_current_binding(root, conversation_id, *, backend=None, instance=None, inputs=None, until=None, role='AA'):
 	return dfh_require_current_binding(root, conversation_id, backend=backend, instance=instance, inputs=inputs, until=until, role=role, settings_fn=settings)
 # @used-by :func:`agent_tools.completion._ag_title_sync()`
@@ -153,10 +105,7 @@ def require_current_binding(root, conversation_id, *, backend=None, instance=Non
 def update_conversation_title(conversation_id: str, title: str, *, backend=None, instance=None, paths=None, timeout: float=2.0) -> dict:
 	return TitleSyncer(conversation_id, title, backend=backend, instance=instance, paths=paths, timeout=timeout, _ops=_ag_ops()).run()
 # 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
-# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_01_child_subagent_arch_prepare_and_record_review_roundtrip()`
-# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_antigravity_arch_record_review_works_on_bare_code_workspace_without_text_marker()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_antigravity_verify_native_proof_tool_trace_and_custom_system_paths()`
-# @used-by :meth:`test_reused_reviewer_and_metadata_drift_m5.ReusedReviewerAndMetadataDriftM5Tests.test_verify_native_proof_accepts_reused_reviewer_send_message_and_rejects_self_mention()`
+# @used-by unused
 def verify_native_proof(root, native, package=None, *, storage_root=None):
 	kw = {'storage_root': storage_root} if None is not storage_root and str(storage_root).strip() else {}
 	return ProofVerifier(root, native, package, _ops=_ag_ops(), **kw).run()

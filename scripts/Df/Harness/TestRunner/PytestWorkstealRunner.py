@@ -27,9 +27,6 @@ class PytestWorkstealRunner:
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_worksteal()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
-	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
-	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_01_pytest_worksteal_runner_honors_low_priority_and_ignores_live_dir_on_root_run()`
-	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_02_pytest_worksteal_runner_spawns_with_low_priority_worker_kwargs()`
 	def __init__(self, tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=True) -> None:
 		self.__tests_dir = tests_dir
 		self.__modules = modules
@@ -41,9 +38,6 @@ class PytestWorkstealRunner:
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_worksteal()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
-	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_03_test_runners_strip_opencode_and_xdg_host_env_vars_in_workers()`
-	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_01_pytest_worksteal_runner_honors_low_priority_and_ignores_live_dir_on_root_run()`
-	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_02_pytest_worksteal_runner_spawns_with_low_priority_worker_kwargs()`
 	def run(self) -> dict:
 		# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
 		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
@@ -62,7 +56,6 @@ class PytestWorkstealRunner:
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 	# @used-by :meth:`PytestWorkstealRunner.__wait_proc()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_01_compute_suite_timeout_and_graceful_failfast_drain()`
 	@staticmethod
 	def __advance_failfast(proc: subprocess.Popen, log_path: Path, now: float, state: list) -> bool:
 		killed_ff = False
@@ -77,8 +70,6 @@ class PytestWorkstealRunner:
 			killed_ff = True
 		return killed_ff
 	# @used-by :meth:`PytestWorkstealRunner.run()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
-	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_05_pytest_cmd_avoids_windows_cmdline_overflow_with_directory_and_relative_targets()`
 	@staticmethod
 	def __build_pytest_cmd(modules: list[Path], *, workers: int, failfast: bool, tests_dir: Path | None=None, run_cwd: Path | None=None) -> list[str]:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
@@ -125,7 +116,6 @@ class PytestWorkstealRunner:
 		return r
 	# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
 	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
-	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_05_pytest_cmd_avoids_windows_cmdline_overflow_with_directory_and_relative_targets()`
 	@staticmethod
 	def __extract_failure_output(output: str) -> str:
 		text = output or ''
@@ -217,7 +207,6 @@ class PytestWorkstealRunner:
 	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_01_compute_suite_timeout_and_graceful_failfast_drain()`
 	@staticmethod
 	def compute_suite_timeout(module_timeout: float, module_count: int, *, suite_timeout: float | None=None) -> float:
 		base = float(module_timeout)
@@ -231,8 +220,6 @@ class PytestWorkstealRunner:
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.resolve_runner_mode()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__execute_selected_runner()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_suite_targets()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
-	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_01_resolve_runner_mode_auto_defaults_to_pytest_and_preserves_unittest()`
 	@staticmethod
 	def resolve_runner_mode(runner: str='auto') -> str:
 		req = str(runner or 'auto').strip().lower()
@@ -241,7 +228,6 @@ class PytestWorkstealRunner:
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_for_parallel()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__execute_selected_runner()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	@staticmethod
 	def run_for_parallel(tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=True, suite_timeout: float | None=None) -> dict:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
@@ -256,8 +242,6 @@ class PytestWorkstealRunner:
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_for_suite()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_suite_targets()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_01_compute_suite_timeout_and_graceful_failfast_drain()`
 	@staticmethod
 	def run_for_suite(base: Path, ordered: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=True, suite_timeout: float | None=None) -> dict:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
@@ -282,14 +266,12 @@ class PytestWorkstealRunner:
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__spawn_and_wait_module()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_module_proc()`
 	# @used-by :meth:`PytestWorkstealRunner.run()`
-	# @used-by :meth:`test_opencode_turn_scanner_and_runner_env.OpenCodeTurnScannerAndRunnerEnvTests.test_05_strip_host_env_keeps_xdg_variables_when_no_opencode_markers_present()`
 	@staticmethod
 	def strip_host_env(env: Mapping[str, str]) -> dict[str, str]:
 		drop = PytestWorkstealRunner.HOST_ENV_STRIP | (PytestWorkstealRunner.HOST_XDG_STRIP if any((k.upper().startswith('OPENCODE') for k in env)) else frozenset())
 		return {k: v for k, v in env.items() if k.upper() not in drop}
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.xdist_available()`
 	# @used-by :meth:`PytestWorkstealRunner.resolve_runner_mode()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	@staticmethod
 	def xdist_available() -> bool:
 		return None is not importlib.util.find_spec('pytest') and None is not importlib.util.find_spec('xdist')

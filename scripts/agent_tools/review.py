@@ -64,20 +64,10 @@ def authenticate_report(root, package, package_path, data, source_payload, *, pa
 # @used-by :func:`agent_tools.workflow.record_current_answer()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__authorize_and_sync_workflow()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_review_stage()`
-# @used-by :meth:`test_falsifier_default_send_message_and_schedule_m8.FalsifierDefaultSendMessageAndScheduleM8Tests.test_significant_prepare_review_defaults_to_falsifier_and_authorizes_single_auditor()`
-# @used-by :meth:`test_finalized_project_contract.FinalizedProjectContractTests.test_rename_project_preserves_all_seven_stages_config_journal_handoff_and_review_lineage()`
-# @used-by :meth:`test_issue44.TestIssue44.test_authorize_post_finalize_enforces_post_finalize_questions()`
-# @used-by :meth:`test_issue44.TestIssue44.test_authorize_post_finalize_enforces_request_scoped_questions()`
-# @used-by :meth:`test_issue44.TestIssue44.test_authorize_post_finalize_ignores_historical_questions()`
-# @used-by :meth:`test_journal_metadata.JournalMetadataIntegrationTests.test_text_core_and_review_authorize_handle_metadata_prefixed_response()`
-# @used-by :meth:`test_review_contract.ReviewContractTests.authorize()`
-# @used-by :meth:`test_review_contract.ReviewContractTests.test_legacy_review_and_analysis_cannot_authorize_new_answer()`
-# @used-by :meth:`test_runtime_cache_and_evidence_fastpath_m9.RuntimeCacheAndEvidenceFastpathM9Tests.test_authorize_deduplicates_evidence_issues_across_check_project()`
 # @used-by :mod:`agent_tools.review`
 def authorize(root, state, *, response=None, package_path=None, request_ids=None):
 	from .workflow import check_project
 	return ReviewAuthorizer(root, state, response=response, package_path=package_path, request_ids=request_ids, analysis_fn=_analysis, package_reader=read_package, update_cache_fn=update_verified_claims_cache, check_project_fn=check_project, inside_fn=inside).authorize()
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue47_merkle_cache_blind_predicates_and_falsifier_mode()`
 # @used-by :mod:`agent_tools.review`
 def build_blind_verification_predicates(manifest: list[dict], value: dict) -> list[dict]:
 	return BlindPredicateBuilder(manifest, value).build()
@@ -87,7 +77,6 @@ def claim_merkle_hash(claim_entry: dict, index: dict, evidence_inputs: dict) -> 
 # @used-by :mod:`agent_tools.review`
 def classification(root, state, spec, response, value, *, exclude_package=None):
 	return ReviewClassifier(root, state, value, exclude_package=exclude_package, approved_fn=_approved_digests).classify(spec, response)
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue47_merkle_cache_blind_predicates_and_falsifier_mode()`
 # @used-by :mod:`agent_tools.review`
 def compute_claim_merkle_delta(root, manifest: list[dict], value: dict, evidence_inputs: dict) -> dict:
 	return MerkleDeltaCalculator(root, manifest, value, evidence_inputs).compute()
@@ -98,11 +87,6 @@ def compute_claim_merkle_delta(root, manifest: list[dict], value: dict, evidence
 # @used-by :meth:`Df.Harness.Text.ReviewPackageReader.ReviewPackageReader.read()`
 # @used-by :meth:`Df.Harness.Text.ReviewPreparer.ReviewPreparer.__build_payload()`
 # @used-by :meth:`Df.Harness.Text.ReviewPreparer.ReviewPreparer.prepare()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
-# @used-by :meth:`test_review_contract.ReviewContractTests.test_handwritten_empty_manifest_package_cannot_pass_record_review()`
-# @used-by :meth:`test_review_contract.ReviewContractTests.test_handwritten_routine_package_cannot_bypass_computed_risk()`
-# @used-by :meth:`test_review_contract.ReviewContractTests.test_merkle_cached_single_reviewer_quorum_recognizes_approved_digests_and_storage_receipts()`
-# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_package_handler_registry_dispatches_custom_kind()`
 # @used-by :mod:`agent_tools.review`
 def digest(payload):
 	return df_sha256(payload)
@@ -118,9 +102,6 @@ def has_unhandled_verdicts(root, state, package, latest):
 	return ReviewQuorumEvaluator(root, state, inside_fn=inside).has_unhandled_verdicts(package, latest)
 # @used-by :func:`agent_tools.workflow.review_input()`
 # @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
-# @used-by :meth:`test_review_contract.ReviewContractTests.test_review_input_returns_neutral_report_contract_with_all_options()`
-# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_package_handler_registry_dispatches_custom_kind()`
-# @used-by :meth:`test_review_target_claim_and_wait_m5.ReviewTargetClaimAndWaitM5Tests.test_review_input_and_validator_expose_verbatim_target_claim_rule_and_diff()`
 # @used-by :mod:`agent_tools.review`
 def input_receipt(root, package):
 	return InputReceiptBuilder(root, package, package_reader=read_package, inside_fn=inside).build()
@@ -141,7 +122,6 @@ def load_verified_claims_cache(root) -> dict:
 def parse_report_object(text):
 	return ReportParser(text).parse()
 # @used-by :func:`agent_tools.workflow.prepare_review()`
-# @used-by :func:`test_finalized_project_contract._complete_review_and_finalize()`
 # @used-by :mod:`agent_tools.review`
 def prepare(root, parent_id, spec, response):
 	return PackagePreparer(root, parent_id, spec, response, analysis_fn=_analysis, approved_fn=_approved_digests).prepare()
@@ -159,32 +139,21 @@ def quorum_satisfied(root, state, package, latest, eligible, *, allow_falsifier_
 # @used-by :func:`input_receipt()`
 # @used-by :func:`prepare_verdict_record()`
 # @used-by :func:`record()`
-# @used-by :meth:`test_review_contract.ReviewContractTests.test_handwritten_routine_package_cannot_bypass_computed_risk()`
-# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_package_handler_registry_dispatches_custom_kind()`
-# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_quorum_evaluator_selects_authorized_group_and_checks_approval_current()`
 # @used-by :mod:`agent_tools.review`
 def read_package(root, package, *, state=None, require_current=True):
 	return PackageReader(root, package, state=state, require_current=require_current, analysis_fn=_analysis, approved_fn=_approved_digests, inside_fn=inside).read_package()
 # @used-by :meth:`Df.Harness.Text.ReviewPackageReader.ReviewPackageReader.read()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
 # @used-by :mod:`agent_tools.review`
 def read_package_envelope(root, reference, *, expected_kind=None, error_msg='Invalid immutable review package'):
 	return PackageEnvelopeReader(root, reference, expected_kind=expected_kind, error_msg=error_msg, inside_fn=inside).read_envelope()
 # @used-by :func:`agent_tools.workflow.record_review()`
-# @used-by :func:`test_finalized_project_contract._complete_review_and_finalize()`
 # @used-by :mod:`agent_tools.review`
 def record(root, report, *, parent_id, reviewer_id, role='AA', native_evidence=None, risk=None):
 	return VerdictRecorder(root, report, parent_id=parent_id, reviewer_id=reviewer_id, role=role, native_evidence=native_evidence, risk=risk, package_reader=read_package, inside_fn=inside).record()
-# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_package_handler_registry_dispatches_custom_kind()`
 # @used-by :mod:`agent_tools.review`
 # @used-by :mod:`agent_tools.text_review`
 def register_package_handler(kind, *, package_reader, contract_factory=None):
 	PackageReader.register_handler(kind, package_reader=package_reader, contract_factory=contract_factory)
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue47_merkle_cache_blind_predicates_and_falsifier_mode()`
-# @used-by :meth:`test_review_contract.ReviewContractTests.test_audit_target_must_equal_the_analysis_claim_and_irrelevant_test_is_unsupported()`
-# @used-by :meth:`test_review_contract.ReviewContractTests.test_review_package_rejects_ungrounded_numbers_in_response_excerpt_and_reviewer_report()`
-# @used-by :meth:`test_review_contract_package_and_paths_m6.ReviewContractPackageAndPathsM6Tests.test_report_contract_and_validator_require_package_envelope_keys()`
-# @used-by :meth:`test_review_target_claim_and_wait_m5.ReviewTargetClaimAndWaitM5Tests.test_review_input_and_validator_expose_verbatim_target_claim_rule_and_diff()`
 # @used-by :mod:`agent_tools.review`
 def report_issues(data, package, *, candidate=None, require_envelope=False):
 	return ReviewReportValidator(package, candidate=candidate, require_envelope=require_envelope).validate(data)
@@ -199,13 +168,10 @@ def resolve_addressed_reviews(root, data, package, independent, existing_reviews
 def significant_findings(root, state, subject):
 	return ReviewQuorumEvaluator(root, state).significant_findings(subject)
 # @used-by :meth:`Df.Harness.Text.ReviewPreparer.ReviewPreparer.__build_payload()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
 # @used-by :mod:`agent_tools.review`
 def subject_digest(package):
 	return PackageEnvelopeReader.subject_digest(package)
 # @used-by :func:`authorize()`
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue47_merkle_cache_blind_predicates_and_falsifier_mode()`
-# @used-by :meth:`test_review_contract.ReviewContractTests.test_merkle_cached_single_reviewer_quorum_recognizes_approved_digests_and_storage_receipts()`
 # @used-by :mod:`agent_tools.review`
 def update_verified_claims_cache(root, package: dict, value: dict | None=None) -> dict:
 	return MerkleCacheUpdater(root, package, value, analysis_fn=_analysis).update()

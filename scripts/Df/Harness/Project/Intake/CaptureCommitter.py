@@ -18,8 +18,6 @@ class CaptureCommitter:
 	# @used-by :func:`agent_tools.intake.commit_capture()`
 	# @used-by :meth:`CaptureCommitter.drain_incoming()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_init()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_z_project_intake_and_context_full_coverage()`
-	# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_02_intake_indexer_dual_mode_doc4_and_cli_recovery_roundtrip()`
 	def __init__(self, capture, *, incoming_root=None, daily_root=None, apply: bool=False, create_bytes_fn=None, index_fn=None, rename_fn=None, default_daily_root=None) -> None:
 		self.__capture = Path(capture)
 		self.__incoming = Path(store_path('incoming_dir') if None is incoming_root else incoming_root)
@@ -129,8 +127,6 @@ class CaptureCommitter:
 	# @used-by :func:`agent_tools.intake.commit_capture()`
 	# @used-by :meth:`CaptureCommitter.drain_incoming()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_init()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_z_project_intake_and_context_full_coverage()`
-	# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_02_intake_indexer_dual_mode_doc4_and_cli_recovery_roundtrip()`
 	def commit(self) -> dict:
 		report = {'capture': str(self.__capture), 'status': 'retained', 'drained': False}
 		try:
@@ -145,7 +141,6 @@ class CaptureCommitter:
 		return r
 	# @used-by :func:`agent_tools.intake.drain_incoming()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_intake_drain()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_intake_classes()`
 	@classmethod
 	def drain_incoming(cls, capture=None, *, incoming_root=None, daily_root=None, apply: bool=False, commit_fn=None) -> dict:
 		incoming = IntakePathGuard.plain(store_path('incoming_dir') if None is incoming_root else incoming_root)
@@ -190,7 +185,6 @@ class CaptureCommitter:
 		return (project, state)
 	# @used-by :func:`agent_tools.intake._restore()`
 	# @used-by :meth:`CaptureCommitter.commit()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_z_project_intake_and_context_full_coverage()`
 	@staticmethod
 	def restore(receipt: dict, capture: Path, *, rename_fn=None) -> None:
 		rfn = os.rename if None is rename_fn else rename_fn

@@ -193,8 +193,6 @@ class Tier0Index:
 	# @used-by :func:`agent_tools.source_grounding.discover_entity_tier0_sources()`
 	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__check_tier2_sole_evidence()`
 	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__load_ledger_tuples()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
-	# @used-by :meth:`test_source_grounding.SourceGroundingRefactorTests.test_tier0_source_index_schema_upgrade_and_single_read()`
 	def discover_entities(self, text: str) -> list[dict]:
 		r: list[dict] = []
 		if text and isinstance(text, str):
@@ -232,9 +230,6 @@ class Tier0Index:
 	# @used-by :func:`agent_tools.source_grounding.discover_entity_tier0_sources()`
 	# @used-by :func:`agent_tools.source_grounding.sync_fact_ledger()`
 	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__init__()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_locale_problem_track_scope_deferral_tier0_and_facade()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
-	# @used-by :meth:`test_source_grounding.SourceGroundingRefactorTests.test_tier0_source_index_schema_upgrade_and_single_read()`
 	@classmethod
 	def for_root(cls, root: Path) -> Tier0Index:
 		resolved = Path(root).resolve()
@@ -245,8 +240,6 @@ class Tier0Index:
 			cls._INDICES[rkey] = r
 		return r
 	# @used-by :func:`agent_tools.source_grounding._load_local_source_info()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
-	# @used-by :meth:`test_evidence_unification.EvidenceUnificationTests.test_standalone_source_hydration_uses_tier0_index()`
 	@classmethod
 	def hydrate_standalone(cls, path: Path, cache: dict | None=None) -> dict:
 		key = str(path)
@@ -259,7 +252,6 @@ class Tier0Index:
 				cache[key] = r
 		return r
 	# @used-by :func:`agent_tools.source_grounding._infer_source_root()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
 	@classmethod
 	def infer_source_root(cls, path: Path) -> Path | None:
 		r: Path | None = None
@@ -291,7 +283,6 @@ class Tier0Index:
 	# @used-by :func:`agent_tools.source_grounding._load_local_source_info()`
 	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__check_relational_operands()`
 	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__load_ledger_tuples()`
-	# @used-by :meth:`test_source_grounding.SourceGroundingRefactorTests.test_tier0_source_index_schema_upgrade_and_single_read()`
 	def load_source_info(self, path: Path, cache: dict | None=None) -> dict:
 		key = str(path)
 		if None is not cache and key in cache:
@@ -320,14 +311,11 @@ class Tier0Index:
 			r = path.as_posix()
 		return r
 	# @used-by :func:`agent_tools.source_grounding._get_tier0_file_entry()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_locale_problem_track_scope_deferral_tier0_and_facade()`
 	def seed_entries(self, mem_idx: dict[str, dict]) -> None:
 		self.entries = mem_idx
 		_TIER0_INDEX_CACHE[self.root_key] = mem_idx
 		self._disk_loaded = True
 	# @used-by :func:`agent_tools.source_grounding.sync_fact_ledger()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
-	# @used-by :meth:`test_source_grounding.SourceGroundingRefactorTests.test_tier0_source_index_schema_upgrade_and_single_read()`
 	def sync_ledger(self) -> dict:
 		candidates, mem_idx = self.load_index()
 		tuples = [t for rp in candidates if isinstance(mem_idx.get(self.locator_for(rp)), dict) and isinstance(mem_idx[self.locator_for(rp)].get('fact_tuples'), list) for t in mem_idx[self.locator_for(rp)]['fact_tuples']]

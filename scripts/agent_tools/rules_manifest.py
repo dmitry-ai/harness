@@ -4,7 +4,6 @@ from pathlib import Path
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 from Df.Harness.Gate.RulesManifest import RulesManifest
 ALLOWED_TRIGGERS = RulesManifest.ALLOWED_TRIGGERS
-# @used-by :meth:`test_rules_progressive_disclosure.RulesProgressiveDisclosureTests.test_token_estimator_is_positive_and_monotonic()`
 # @used-by :mod:`agent_tools.rules_manifest`
 def estimate_tokens(text: str) -> int:
 	return RulesManifest.estimate_tokens(text)
@@ -20,7 +19,6 @@ def render_codex_loader(primary: Path, local=(), *, restore_global: bool=True, d
 	return RulesManifest.render_codex_loader(primary, local, restore_global=restore_global, display_root=display_root)
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_rules_audit()`
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
-# @used-by :meth:`test_rules_audit.RulesAuditTests.test_doctor_and_rules_audit_default_to_active_checkout_rules()`
 # @used-by :mod:`agent_tools.rules_manifest`
 def resolve_rules_primary(primary: str | Path | None, fallback: Path) -> Path:
 	return RulesManifest.resolve_primary(primary, fallback)

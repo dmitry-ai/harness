@@ -136,30 +136,11 @@ def dfh_is_released_conflict(entry: Any) -> bool:
 # @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_foreign_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_stale_open_reservations()`
-# @used-by :meth:`test_addon_observability.AddonObservabilityTests.test_conflict_recording_and_reconciliation_prune_terminal_reservations()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_all_open_prune_then_all_open_adopt_conflict_reuses_reserved_steps()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_cli_journal_sync_conflict_then_adopt_restores_reserved_steps()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_concurrent_mutators_preserve_unrelated_released_conflict_and_drop_overlapping_wholesale()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_conflict_sync_prune_and_adopt_conflict_preserves_multi_step_reservation()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_publisher_and_record_answer_reuse_released_conflict_only_when_free_and_adopting()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_stale_released_conflict_pruning_and_acknowledged_gap_rejection()`
-# @used-by :meth:`test_journal_integrity.JournalIntegrityM4Tests.test_handoff_launcher_turn_cascades_followup_without_job_url_and_clears_reservation()`
-# @used-by :meth:`test_journal_integrity.JournalIntegrityM4Tests.test_record_answer_subtracts_overlapping_request_ids_and_excludes_stale_steps_from_title()`
-# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_02_foreign_batch_routes_idle_pending_uncompleted_to_pruning_without_starving_later_completed()`
-# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_03_open_turn_syncer_transitions_unreserved_and_reserved_abandoned_open_files_preserving_codex_and_prepared()`
-# @used-by :meth:`test_service_finalization_exempt_and_sync_all_open.ServiceFinalizationAndSyncAllOpenTests.test_journal_sync_all_open_reconciles_idle_turns_and_honors_adopt_conflict()`
-# @used-by :meth:`test_stop_emergency_capture_and_foreign_sync.StopEmergencyCaptureAndForeignSyncTests.test_begin_syncs_idle_open_foreign_reservation_and_skips_conflict_failed_and_running()`
-# @used-by :meth:`test_stop_emergency_capture_and_foreign_sync.StopEmergencyCaptureAndForeignSyncTests.test_stop_gate_fail_open_persists_emergency_capture_and_sync_avoids_duplicate()`
-# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_04_prune_stale_open_reservations_handles_gt_max_existing_custom_folder_fn_and_codex_protection()`
-# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_05_foreign_sync_batch_skip_exclusions_and_open_turn_syncer_post_sync_pruning()`
 def dfh_iter_turn_reservations(directory: Path, *, include_released: bool=False) -> dict[str, dict]:
 	return dfh_read_turn_reservations(directory, include_released=include_released)
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops._prune_one_conflict_reservation()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_finalize_conflict_turn()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_concurrent_mutators_preserve_unrelated_released_conflict_and_drop_overlapping_wholesale()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_publisher_and_record_answer_reuse_released_conflict_only_when_free_and_adopting()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_stale_released_conflict_pruning_and_acknowledged_gap_rejection()`
 def dfh_mark_conflict_reservation_released(directory: Path, turn_key: str, *, request_ids: list[str] | None=None) -> bool:
 	eff = Path(directory).resolve()
 	journal_state = dfh_state_dir(eff)
@@ -211,7 +192,6 @@ def dfh_prune_turn_reservations_locked(directory: Path, turn_key: str | None, re
 # @used-by :func:`dfh_reserved_step_ids()`
 # @used-by :func:`dfh_resolve_turn_step_candidates()`
 # @used-by :func:`dfh_trim_turn_reservation()`
-# @used-by :func:`test_turn_telemetry_and_stale_open_pruning._write_state_and_res()`
 def dfh_read_turn_reservations(directory: Path, *, include_released: bool=False) -> dict[str, dict]:
 	res_file = dfh_state_dir(Path(directory).resolve()) / TURN_RESERVATIONS_FILE
 	r: dict[str, dict] = {}
@@ -231,9 +211,6 @@ def dfh_read_turn_reservations(directory: Path, *, include_released: bool=False)
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops._prune_one_conflict_reservation()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_finalize_conflict_turn()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_concurrent_mutators_preserve_unrelated_released_conflict_and_drop_overlapping_wholesale()`
-# @used-by :meth:`test_liveness_tail_and_abandoned_turns.LivenessTailAndAbandonedTurnsTests.test_02_foreign_batch_routes_idle_pending_uncompleted_to_pruning_without_starving_later_completed()`
-# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_05_foreign_sync_batch_skip_exclusions_and_open_turn_syncer_post_sync_pruning()`
 def dfh_release_turn_steps(directory: Path, turn_key: str, *, request_ids: list[str] | None=None) -> bool:
 	eff = Path(directory).resolve()
 	journal_state = dfh_state_dir(eff)
@@ -246,17 +223,6 @@ def dfh_release_turn_steps(directory: Path, turn_key: str, *, request_ids: list[
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
 # @used-by :func:`Df.Harness.lib.completion_record._maybe_prepend_journal_metadata()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
-# @used-by :meth:`test_addon_observability.AddonObservabilityTests.test_conflict_recording_and_reconciliation_prune_terminal_reservations()`
-# @used-by :meth:`test_atomic_prepare_and_narrowed_reconcile_m7.AtomicPrepareAndNarrowedReconcileM7Tests.test_narrowed_open_turn_reconciles_safely_and_trims_stale_reservation()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_concurrent_mutators_preserve_unrelated_released_conflict_and_drop_overlapping_wholesale()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_publisher_and_record_answer_reuse_released_conflict_only_when_free_and_adopting()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_stale_released_conflict_pruning_and_acknowledged_gap_rejection()`
-# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_narrow_reconciler_trim_tail()`
-# @used-by :meth:`test_journal_idle_sync_and_liveness.JournalIdleSyncAndLivenessTests.test_live_running_parallel_reservation_not_orphaned_while_idle_stuck_is_orphaned()`
-# @used-by :meth:`test_journal_integrity.JournalIntegrityM4Tests.test_handoff_launcher_turn_cascades_followup_without_job_url_and_clears_reservation()`
-# @used-by :meth:`test_journal_integrity.JournalIntegrityM4Tests.test_record_answer_subtracts_overlapping_request_ids_and_excludes_stale_steps_from_title()`
-# @used-by :meth:`test_journal_integrity.JournalIntegrityM4Tests.test_validate_step_strict_sequence_and_check_project_detect_gaps_and_orphans()`
-# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_04_prune_stale_open_reservations_and_mixed_case_run_probe()`
 def dfh_reserve_turn_steps(directory: Path, turn_key: str, conversation_id: str, request_ids: list[str]) -> list[int]:
 	from Df.Harness.lib.journal_records import dfh_completed_request_group_index, dfh_get_existing_step_ids
 	if not isinstance(turn_key, str) or (not turn_key.strip()) or (not isinstance(request_ids, list)) or (not request_ids) or any((not isinstance(x, str) or (not x) for x in request_ids)):
@@ -278,7 +244,6 @@ def dfh_reserve_turn_steps(directory: Path, turn_key: str, conversation_id: str,
 	return assigned
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`Df.Harness.lib.journal_records._reserve_and_publish_step()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def dfh_reserved_step_ids(directory: Path, *, exclude_turn: str | None=None) -> set[int]:
 	return _active_reserved_steps(dfh_read_turn_reservations(directory), exclude_key=exclude_turn)
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
@@ -323,7 +288,6 @@ def dfh_trim_turn_reservation(directory: Path, turn_key: str, keep_request_ids: 
 # @used-by :func:`dfh_prune_stale_reservations_batch()`
 # @used-by :func:`dfh_prune_turn_reservations_locked()`
 # @used-by :func:`dfh_trim_turn_reservation()`
-# @used-by :func:`test_turn_telemetry_and_stale_open_pruning._write_state_and_res()`
 def dfh_write_turn_reservations(directory: Path, reservations: dict[str, dict]) -> None:
 	eff = Path(directory).resolve()
 	res_file = dfh_state_dir(eff) / TURN_RESERVATIONS_FILE

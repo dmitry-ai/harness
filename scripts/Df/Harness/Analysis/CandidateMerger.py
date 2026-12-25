@@ -6,7 +6,6 @@ _LIST_SECTIONS = ('facts', 'identity', 'concerns', 'misconceptions', 'causes', '
 class CandidateMerger:
 	# @used-by :func:`agent_tools.analysis_merge.merge_analysis_candidate()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.save()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
 	def __init__(self, base: dict, patch: dict) -> None:
 		self.__base = base
 		self.__patch = patch
@@ -51,7 +50,6 @@ class CandidateMerger:
 				merged[key] = val
 	# @used-by :func:`agent_tools.analysis_merge.merge_analysis_candidate()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.save()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
 	def merge(self) -> dict:
 		if not isinstance(self.__patch, dict):
 			raise ValueError('Analysis merge candidate must be a JSON object')

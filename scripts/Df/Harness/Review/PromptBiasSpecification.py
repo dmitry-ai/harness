@@ -20,11 +20,6 @@ class PromptBiasSpecification:
 	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.__check_schema_help_result()`
 	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.__check_arch_text()`
 	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.__check_invoke_subagent()`
-	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_02_prompt_bias_specification_upwork_and_arch_modes()`
-	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_01_builder_leaf_import_isolation_and_neutral_falsifier_and_standard_prompts()`
-	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_03_package_preparer_emits_prompt_and_input_receipt_exposes_it()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_01_producer_consumer_roundtrip_review_contracts_and_validator()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_03_upwork_150_plus_calls_rework_round_and_probe_error_hydration_e2e()`
 	def __init__(self, review_kind: Literal['upwork', 'arch']='upwork') -> None:
 		if review_kind not in PromptBiasSpecification.__VALID_KINDS:
 			raise ValueError(f'Unsupported review_kind: {review_kind!r}')
@@ -64,7 +59,6 @@ class PromptBiasSpecification:
 		return r
 	# @used-by :func:`Df.Harness.lib.trace_review.dfh_collect_prompt_bias_issues()`
 	# @used-by :meth:`Df.Harness.Arch.StrategistTracePolicy.StrategistTracePolicy.prompt_defects()`
-	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_02_prompt_bias_specification_upwork_and_arch_modes()`
 	def collect_issues(self, prompts: Iterable[str] | None) -> list[str]:
 		r: list[str] = []
 		for prompt_text in prompts or ():
@@ -79,11 +73,6 @@ class PromptBiasSpecification:
 	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.__check_arch_text()`
 	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.__check_invoke_subagent()`
 	# @used-by :meth:`PromptBiasSpecification.collect_issues()`
-	# @used-by :meth:`test_review_prompt_gate.ReviewPromptGateTests.test_02_prompt_bias_specification_upwork_and_arch_modes()`
-	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_01_builder_leaf_import_isolation_and_neutral_falsifier_and_standard_prompts()`
-	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_03_package_preparer_emits_prompt_and_input_receipt_exposes_it()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_01_producer_consumer_roundtrip_review_contracts_and_validator()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_03_upwork_150_plus_calls_rework_round_and_probe_error_hydration_e2e()`
 	def issues(self, prompt_text: str) -> list[str]:
 		r: list[str] = []
 		if isinstance(prompt_text, str) and prompt_text.strip():

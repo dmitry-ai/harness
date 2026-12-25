@@ -5,7 +5,7 @@ from Df.Core.lib.array.select import dfa
 # 2026-11-26 "Port Df/Core/lib/array helper library": https://github.com/dmitry-ai/harness/issues/323
 # 2020-02-12 Transpose a dict/list of sequences into a list of position-aligned dicts/lists padded with None.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/other/tuple.php#L2-L20
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_other_and_part()`
+# @used-by unused
 def df_tuple(arrays: dict[Any, list[Any]] | list[list[Any]]) -> list[Any]:
 	vals = list(arrays.values()) if isinstance(arrays, dict) else arrays
 	count_items = max((len(x) for x in vals), default=0)

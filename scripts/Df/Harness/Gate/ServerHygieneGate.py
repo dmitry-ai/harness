@@ -42,8 +42,6 @@ class ServerHygieneGate:
 		low = content.lower()
 		return any((h in low for h in (*ServerHygieneGate.__REMOTE_HOSTS, 'ss' + 'h.exe')))
 	# @used-by :func:`agent_tools.gates.server_hygiene.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r = None
 		if 'run_command' == name:

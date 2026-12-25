@@ -16,11 +16,6 @@ _NO_WINDOW = ImmutableGitReadCache._NO_WINDOW
 # @used-by :meth:`Df.Harness.Grounding.MarkdownBaselineResolver.MarkdownBaselineResolver.__git_baseline()`
 # @used-by :meth:`Df.Harness.Tdd.CommentDiff.CommentDiff.git_read_text()`
 # @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__git_show_text()`
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_fs_and_git_helpers()`
-# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_01_df_git_read_text_memoizes_commit_reads_and_invalidates_on_head_advance()`
-# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_02_mutable_index_working_tree_branch_and_override_reads_never_cache()`
-# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_04_shallow_boundary_digest_and_verified_ancestor_negative_caching()`
-# @used-by :meth:`test_immutable_git_read_memoization.ImmutableGitReadMemoizationTests.test_05_custom_log_format_and_tree_header_isolation()`
 def df_git_read_text(repo: str | Path, *args: str, timeout: int=30) -> str | None:
 	return ImmutableGitReadCache.read_text(repo, args, timeout=timeout)
 # Locate the nearest enclosing Git repository root containing `.git`, or None.
@@ -36,7 +31,6 @@ def df_git_read_text(repo: str | Path, *args: str, timeout: int=30) -> str | Non
 # @used-by :meth:`Df.Harness.Grounding.MarkdownBaselineResolver.MarkdownBaselineResolver.__git_baseline()`
 # @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.__inspect_repo()`
 # @used-by :meth:`Df.Harness.Tdd.CodeClassifier.CodeClassifier.__resolve_code_scope_uncached()`
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_fs_and_git_helpers()`
 def df_git_root(path: str | Path) -> Path | None:
 	p = Path(path)
 	start = p if p.is_dir() else p.parent

@@ -23,8 +23,6 @@ class PivotSupersessionSpecification:
 	def __norm_repo(value: Any) -> str:
 		return str(value or '').strip().replace('\\', '/').rstrip('/').casefold()
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__apply_pivot_commit()`
-	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_01_pivot_supersession_marks_deleted_and_reset_module_findings_non_blocking()`
-	# @used-by :meth:`test_arch_pivot_supersession_and_boundary_ruling.ArchPivotSupersessionAndBoundaryRulingTests.test_06_r1_r2_delta_composition_pivot_scope_and_remediation()`
 	@staticmethod
 	def apply_pivot_supersession(index: dict[str, Any], *, artifact_key: str, issue_url: str | None, target_repo: str | None=None, removed_modules: Sequence[str]=(), reset_modules: Sequence[str]=(), pivot_id: str) -> list[str]:
 		modules = [str(m).strip() for m in (*removed_modules, *reset_modules) if str(m or '').strip()]

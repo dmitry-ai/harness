@@ -10,13 +10,11 @@ import argparse
 class IssueLintRunner:
 	# @used-by :func:`agent_tools.issues.repo_commands.run_lint()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_lint()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	def __init__(self, linter: Linter, args: argparse.Namespace) -> None:
 		self.__linter = linter
 		self.__args = args
 	# @used-by :func:`agent_tools.issues.repo_commands.run_lint()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_lint()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	def run(self) -> int:
 		consumable: list = []
 		target_locale = getattr(self.__args, 'target_locale', 'en-US') or 'en-US'

@@ -15,6 +15,5 @@ from Df.Core.lib.text.concatenate import df_ccc
 # @used-by :meth:`Df.Qa.Method.Method.raiseErrorParam()`
 # @used-by :meth:`Df.Qa.Method.Method.raiseErrorResult()`
 # @used-by :meth:`Df.Qa.Method.Method.raiseErrorVariable()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
 def df_cc_n(*a: Any) -> str:
 	return df_ccc('\n', *a)

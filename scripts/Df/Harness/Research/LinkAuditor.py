@@ -14,8 +14,6 @@ import re
 class LinkAuditor:
 	# @used-by :func:`agent_tools.links.validate_file()`
 	# @used-by :meth:`Df.Harness.Git.CommitVerifier.CommitVerifier.__check_markdown()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_link_auditor_and_observation_bundle_scanner()`
-	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_link_auditor_delegates_to_file_uri_codec()`
 	def __init__(self, file_path: Path, **options) -> None:
 		self.__file_path = Path(file_path)
 		self.__options = options
@@ -125,7 +123,6 @@ class LinkAuditor:
 	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 	# @used-by :func:`agent_tools.links.chat_reply_link_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__init__()`
-	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_01_ephemeral_artifact_link_spec_blocks_brain_user_docs_and_allows_diagnostic_logs()`
 	@classmethod
 	def chat_reply_link_issues(cls, content: str, *, root: Path | None=None, policy=None) -> list[str]:
 		# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
@@ -136,9 +133,6 @@ class LinkAuditor:
 		return cls.readable_link_issues(content, allow_unencoded_file_uri=True) + repo_errs + EphemeralArtifactLinkSpecification.violations(content)
 	# @used-by :meth:`LinkAuditor.chat_reply_link_issues()`
 	# @used-by :meth:`LinkAuditor.validate_content()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cross_wave.DfHarnessS11Wave2CCrossWaveTests.test_link_audit_accepts_wave2c_call_sites_and_guarded_cdp_class_seam()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
-	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_link_auditor_delegates_to_file_uri_codec()`
 	# @used-by :mod:`agent_tools.links`
 	@classmethod
 	def readable_link_issues(cls, content: str, *, allow_unencoded_file_uri: bool=False) -> list[str]:
@@ -187,8 +181,6 @@ class LinkAuditor:
 		return errors
 	# @used-by :func:`agent_tools.links.validate_file()`
 	# @used-by :meth:`Df.Harness.Git.CommitVerifier.CommitVerifier.__check_markdown()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_link_auditor_and_observation_bundle_scanner()`
-	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_link_auditor_delegates_to_file_uri_codec()`
 	def validate_file(self) -> list[str]:
 		file_path = self.__file_path
 		try:

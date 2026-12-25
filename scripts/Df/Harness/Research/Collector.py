@@ -15,19 +15,10 @@ import uuid
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class Collector:
 	# @used-by :func:`agent_tools.research.collect()`
-	# @used-by :func:`test_probe_error_claim_and_grounding._collect_http()`
-	# @used-by :func:`test_probe_error_observation_strategy._collect_http()`
-	# @used-by :func:`test_reviewer_prompt_builder._seed_review_project()`
-	# @used-by :func:`test_upwork_workflow_roundtrip_and_cold_budget._seed_probe_review_project()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__collect_single()`
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`
 	# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.__collect_http_and_fallback()`
 	# @used-by :meth:`Df.Harness.Text.SourceProber.SourceProber.probe()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
-	# @used-by :meth:`test_dom_url_fragment.DomUrlFragmentTests.test_01_dom_collection_preserves_fragment_and_isolates_cache_keys()`
-	# @used-by :meth:`test_dom_url_fragment.DomUrlFragmentTests.test_02_http_collection_still_defragments_url_and_shares_cache()`
-	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_02_observation_resolver_gates_error_probes_by_flag()`
-	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_05_apex_probe_error_preserves_live_www_sibling_and_ignores_primary_evidence()`
 	def __init__(self, root, url: str, *, headers=None, scope: str='public', max_age: float=86400, refresh_reason=None, timeout: float=15, fetcher=None, observation_kind: str='http', context=None, extra_meta=None) -> None:
 		self.__root = Path(root).resolve()
 		self.__url = url
@@ -128,19 +119,10 @@ class Collector:
 				r = dfh_observed_use(root, {'cached': True, 'observation': entry['observation'], **meta})
 		return r
 	# @used-by :func:`agent_tools.research.collect()`
-	# @used-by :func:`test_probe_error_claim_and_grounding._collect_http()`
-	# @used-by :func:`test_probe_error_observation_strategy._collect_http()`
-	# @used-by :func:`test_reviewer_prompt_builder._seed_review_project()`
-	# @used-by :func:`test_upwork_workflow_roundtrip_and_cold_budget._seed_probe_review_project()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__collect_single()`
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`
 	# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.__collect_http_and_fallback()`
 	# @used-by :meth:`Df.Harness.Text.SourceProber.SourceProber.probe()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
-	# @used-by :meth:`test_dom_url_fragment.DomUrlFragmentTests.test_01_dom_collection_preserves_fragment_and_isolates_cache_keys()`
-	# @used-by :meth:`test_dom_url_fragment.DomUrlFragmentTests.test_02_http_collection_still_defragments_url_and_shares_cache()`
-	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_02_observation_resolver_gates_error_probes_by_flag()`
-	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_05_apex_probe_error_preserves_live_www_sibling_and_ignores_primary_evidence()`
 	def collect(self) -> dict:
 		from agent_tools.path_registry import project_paths
 		from agent_tools.storage import locked

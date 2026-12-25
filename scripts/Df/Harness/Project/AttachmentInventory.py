@@ -12,8 +12,6 @@ class AttachmentInventory:
 	# @used-by :meth:`Df.Harness.Project.ExtraSourceBuilder.ExtraSourceBuilder.build()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 	# @used-by :meth:`Df.Harness.Workflow.AttachmentAuditor.AttachmentAuditor.issues()`
-	# @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_workflow_classes_and_shared_attachment_inventory()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_knowledge_classes()`
 	def __init__(self, project_root: Path | str) -> None:
 		from agent_tools.path_registry import project_paths
 		self.pp = project_paths(project_root, exact_root=True)
@@ -66,8 +64,6 @@ class AttachmentInventory:
 	def __source_entries(self) -> list[Path]:
 		return [f for f in sorted(self.source_dir.iterdir()) if f.is_file()] if self.source_dir.is_dir() else []
 	# @used-by :meth:`Df.Harness.Workflow.AttachmentAuditor.AttachmentAuditor.issues()`
-	# @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_workflow_classes_and_shared_attachment_inventory()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_knowledge_classes()`
 	def scan(self, asset_evidence: list[dict] | None=None) -> dict:
 		attachments: list[dict] = []
 		seen_sha: set[str] = set()
@@ -91,8 +87,6 @@ class AttachmentInventory:
 	# @used-by :meth:`Df.Harness.Project.AttachmentKbSyncer.AttachmentKbSyncer.sync()`
 	# @used-by :meth:`Df.Harness.Project.ExtraSourceBuilder.ExtraSourceBuilder.build()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
-	# @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_workflow_classes_and_shared_attachment_inventory()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_knowledge_classes()`
 	def sync(self, saved_attachments: list[dict] | None=None, asset_evidence: list[dict] | None=None) -> list[dict]:
 		r: list[dict] = []
 		seen_digests: set[str] = set()

@@ -12,10 +12,6 @@ class MetricsSummarizer:
 	__ERROR_RES_RE = re.compile(r'Encountered error in step execution|failed to read file|cannot find the file', re.I)
 	# @used-by :func:`agent_tools.metrics.summarize()`
 	# @used-by :meth:`MetricsSummarizer.summarize_instance()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_04_metrics_summarizer_opencode_sqlite_mixed_rejection_and_instance_scoping()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_07_r2_slice_timestamps_effort_single_conn_and_sqlite_guard()`
 	def __init__(self, paths, bindings=None, *, session_ids=None) -> None:
 		self.__paths = list(paths)
 		self.__bindings = bindings
@@ -23,10 +19,6 @@ class MetricsSummarizer:
 	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 	# @used-by :func:`agent_tools.metrics.summarize()`
 	# @used-by :meth:`MetricsSummarizer.summarize_instance()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_04_metrics_summarizer_opencode_sqlite_mixed_rejection_and_instance_scoping()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_07_r2_slice_timestamps_effort_single_conn_and_sqlite_guard()`
 	def summarize(self) -> dict:
 		formats = MetricsSummarizer.__detect_trace_formats(self.__paths)
 		kinds = set(formats)
@@ -200,7 +192,6 @@ class MetricsSummarizer:
 		result = adapter(platform).native_executor_metadata(root, conversation_id, **kw)
 		return MetricsSummarizer.__save_executor_metadata(root, result) if write else result
 	# @used-by :func:`agent_tools.metrics.native_requests()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
 	@staticmethod
 	def native_requests(root, conversation_id, *, backend=None, platform=None, instance=None):
 		from agent_tools.platforms import adapter
@@ -212,8 +203,6 @@ class MetricsSummarizer:
 	# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 	# 2026-12-22 "Implement round-sliced review proofs and expected_package_sha256 binding": https://github.com/dmitry-ai/harness/issues/817
 	# @used-by :func:`agent_tools.metrics.native_review_proof()`
-	# @used-by :meth:`test_arch_m92_wt3_round_proof_slice.ArchM92Wt3RoundProofSliceTests.test_03_metrics_summarizer_forwards_slice_kwargs_under_upwork_platform_env()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
 	@staticmethod
 	def native_review_proof(root, parent_id, reviewer_id, *, backend=None, write=True, platform=None, instance=None, wait_timeout=0.0, role='AA', storage_root=None, round_start_step=None, expected_final_step=None, expected_package_sha256=None):
 		from agent_tools.platforms import adapter
@@ -221,7 +210,6 @@ class MetricsSummarizer:
 		kw = {'backend': backend, 'write': write, **({'instance': resolved_instance} if None is not resolved_instance else {}), **({'wait_timeout': float(wait_timeout)} if 0.0 < float(wait_timeout or 0.0) else {}), **({'role': role} if 'AA' != role else {}), **({'storage_root': storage_root} if None is not storage_root and str(storage_root).strip() else {}), **({k: v for k, v in (('round_start_step', round_start_step), ('expected_final_step', expected_final_step), ('expected_package_sha256', expected_package_sha256)) if None is not v})}
 		return adapter(platform).native_review_proof(root, parent_id, reviewer_id, **kw)
 	# @used-by :func:`agent_tools.metrics.native_tool_trace()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
 	@staticmethod
 	def native_tool_trace(root, request):
 		from agent_tools.platforms import adapter
@@ -231,7 +219,6 @@ class MetricsSummarizer:
 			raise ValueError('Native trace accepts only exact native source selectors')
 		return adapter(surface=request['surface']).native_tool_trace(root, request)
 	# @used-by :func:`agent_tools.metrics.project_metrics()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
 	@staticmethod
 	def project_metrics(root) -> dict:
 		from agent_tools.path_registry import project_paths
@@ -246,11 +233,11 @@ class MetricsSummarizer:
 		reviews = MetricsSummarizer.__collect_project_reviews(root, state)
 		executors, executor_issues = MetricsSummarizer.__collect_project_executors(root, pp.executors_json)
 		return {'collector': collector, 'questions': questions, 'reviews': reviews, 'executors': executors, 'executor_issues': executor_issues, 'stages': stage_statuses(root, state), 'semantic_quality_verified': False, 'unrecorded_activity': 'unknown'}
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
+	# @used-by unused
 	@staticmethod
 	def record_executor_metadata(root, conversation_id, *, role='primary', parent_id=None, platform=None, backend=None, instance=None):
 		return MetricsSummarizer.native_executor_metadata(root, conversation_id, role=role, parent_id=parent_id, platform=platform, backend=backend, instance=instance, write=True)
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
+	# @used-by unused
 	@staticmethod
 	def resolve_platform_and_backend(platform, backend, instance, conversation_id=None):
 		return MetricsSummarizer.resolve_target(platform, backend, instance, conversation_id=conversation_id)[:2]
@@ -260,7 +247,6 @@ class MetricsSummarizer:
 	# @used-by :meth:`MetricsSummarizer.native_requests()`
 	# @used-by :meth:`MetricsSummarizer.native_review_proof()`
 	# @used-by :meth:`MetricsSummarizer.resolve_platform_and_backend()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_07_r2_slice_timestamps_effort_single_conn_and_sqlite_guard()`
 	@staticmethod
 	def resolve_target(platform, backend, instance, conversation_id=None):
 		from agent_tools.runtime import _platform, find_conversation_instance, instance_entry
@@ -307,10 +293,6 @@ class MetricsSummarizer:
 					r = {'backend_dir': str(db_p.parent), 'enabled': entry['enabled'], 'id': entry['id'], 'platform': entry['platform'], 'system_paths': entry['system_paths'], 'trace_file': str(db_p)}
 		return r
 	# @used-by :func:`agent_tools.metrics.summarize_instance()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_04_metrics_summarizer_opencode_sqlite_mixed_rejection_and_instance_scoping()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_06_r2_cross_instance_and_empty_platform_resolution()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_08_r3_explicit_instance_scoping_and_none_hint()`
 	@staticmethod
 	def summarize_instance(conversation_id, *, instance=None, platform=None, bindings=None) -> dict:
 		from Df.Harness.lib.oc_db import dfh_oc_session_exists_ci
@@ -331,7 +313,6 @@ class MetricsSummarizer:
 		return r
 	# 2026-12-14 "Forward storage_root through MetricsSummarizer and platform adapter facades": https://github.com/dmitry-ai/harness/issues/719
 	# @used-by :func:`agent_tools.metrics.verify_native_proof()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
 	@staticmethod
 	def verify_native_proof(root, native, package=None, *, storage_root=None):
 		from agent_tools.platforms import adapter
@@ -340,7 +321,6 @@ class MetricsSummarizer:
 		kw = {'storage_root': storage_root} if None is not storage_root and str(storage_root).strip() else {}
 		return adapter(surface=native.get('surface')).verify_native_proof(root, native, package=package, **kw)
 	# @used-by :func:`agent_tools.metrics.wire_fields()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_metrics_summarizer_covers_adapters_executors_reviews_and_instances()`
 	@staticmethod
 	def wire_fields(data):
 		from agent_tools.platforms.antigravity import wire_fields as decode

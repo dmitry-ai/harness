@@ -11,7 +11,6 @@ class Catalog:
 	# @used-by :func:`agent_tools.arch.catalog.lookup_pattern()`
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__validate_idiom_spec()`
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__validate_pattern_spec()`
-	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_catalog_and_spec_validator_resolve_patterns_and_idiom_exceptions()`
 	def __init__(self, primary: str | Path | None=None, *, catalog: dict | None=None) -> None:
 		self.__data = Catalog.load(primary) if None is catalog else catalog
 	# @used-by :meth:`Catalog.load()`
@@ -69,7 +68,6 @@ class Catalog:
 	# @used-by :meth:`Catalog.__init__()`
 	# @used-by :meth:`Catalog.names()`
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.validate()`
-	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_catalog_and_spec_validator_resolve_patterns_and_idiom_exceptions()`
 	@classmethod
 	def load(cls, primary: str | Path | None=None) -> dict:
 		path = cls.__resolve_catalog_path(primary)
@@ -86,7 +84,6 @@ class Catalog:
 	# @used-by :func:`agent_tools.arch.catalog.lookup_pattern()`
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__validate_idiom_spec()`
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__validate_pattern_spec()`
-	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_catalog_and_spec_validator_resolve_patterns_and_idiom_exceptions()`
 	def lookup(self, name: str) -> dict | None:
 		index = self.__data.get('_lookup') or Catalog.__build_lookup_index(list(self.__data.get('patterns') or ()))
 		r: dict | None = None
@@ -97,7 +94,6 @@ class Catalog:
 				break
 		return r
 	# @used-by :func:`agent_tools.arch.catalog.catalog_pattern_names()`
-	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_catalog_and_spec_validator_resolve_patterns_and_idiom_exceptions()`
 	@classmethod
 	def names(cls, *, catalog: dict | None=None) -> set[str]:
 		cat = cls.load() if None is catalog else catalog

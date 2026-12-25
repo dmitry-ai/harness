@@ -160,8 +160,6 @@ class CodeOutlineCli:
 		max_cc = max((int(f.get('mccabe', 0)) for f in fn_m.values()), default=0)
 		return {'file_sloc': int(metrics.get('file_sloc', 0)), 'max_func_sloc': max_fn, 'max_mccabe': max_cc}
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_code_outline()`
-	# @used-by :meth:`test_code_outline_and_evidence_excerpt.CodeOutlineAndEvidenceExcerptTests.test_01_code_outline_extracts_public_ast_signatures_dict_keys_and_code4_budgets()`
-	# @used-by :meth:`test_code_outline_and_evidence_excerpt.CodeOutlineAndEvidenceExcerptTests.test_02_code_outline_resolves_dotted_module_and_fails_cleanly_on_missing_or_syntax_error()`
 	@classmethod
 	def code_outline(cls, target: str, *, repo_root: Path | None=None) -> dict[str, Any]:
 		path, sym = cls.__resolve_python_target(target, repo_root)
@@ -178,7 +176,6 @@ class CodeOutlineCli:
 				r = {'classes': classes, 'code4': cls.__summarize_code4(dfh_analyze_python_source(src)), 'dict_keys': cls.__extract_dict_keys(tree), 'functions': funcs, 'path': path.as_posix(), 'symbol': sym or None, 'valid': True}
 		return r
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_evidence_excerpt()`
-	# @used-by :meth:`test_code_outline_and_evidence_excerpt.CodeOutlineAndEvidenceExcerptTests.test_03_evidence_excerpt_delegates_url_to_evidence_querier_and_reads_local_bundles()`
 	@classmethod
 	def evidence_excerpt(cls, path_or_url: str, *, project_root: Path | None=None, query: str='', max_chars: int=DEFAULT_MAX_CHARS) -> dict[str, Any]:
 		raw = str(path_or_url or '').strip()
@@ -192,7 +189,6 @@ class CodeOutlineCli:
 				r = cls.__read_local_evidence(src_p, query, max_chars)
 		return r
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_evidence_excerpt()`
-	# @used-by :meth:`test_code_outline_and_evidence_excerpt.CodeOutlineAndEvidenceExcerptTests.test_03_evidence_excerpt_delegates_url_to_evidence_querier_and_reads_local_bundles()`
 	@staticmethod
 	def format_excerpt(res: dict[str, Any]) -> str:
 		if not res.get('valid'):
@@ -202,7 +198,6 @@ class CodeOutlineCli:
 			r = '\n'.join(lines) + '\n'
 		return r
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_code_outline()`
-	# @used-by :meth:`test_code_outline_and_evidence_excerpt.CodeOutlineAndEvidenceExcerptTests.test_01_code_outline_extracts_public_ast_signatures_dict_keys_and_code4_budgets()`
 	@staticmethod
 	def format_outline(res: dict[str, Any]) -> str:
 		if not res.get('valid'):

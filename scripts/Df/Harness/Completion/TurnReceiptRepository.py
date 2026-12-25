@@ -15,8 +15,6 @@ _UUID_RE = re.compile(r'^[a-f0-9-]{36}$')
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 class TurnReceiptRepository:
 	# @used-by :func:`Df.Harness.lib.completion_commands._resolve_cli_turn_context()`
-	# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_02_turn_receipt_repository_and_group_steps_for_cid()`
-	# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_receipt_repository_pure_storage_and_invariants()`
 	def __init__(self, root: str | Path, *, folder_fn: Any=None, read_fn: Any=None, settings_fn: Any=None) -> None:
 		self.__root = dfh_canonicalize_root_dir(root, dfh_load_registry())
 		self.__folder_fn = folder_fn or dfh_turns_folder
@@ -61,19 +59,15 @@ class TurnReceiptRepository:
 			raise ValueError(f"Turn receipt for turn_key={turn_key} has non-active status {data.get('status')!r}")
 		return self.__validate_platform_and_cid(turn_key, data, expected_platform)
 	# @used-by :func:`Df.Harness.lib.completion_commands._bind_cli_turn_receipt()`
-	# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_receipt_repository_pure_storage_and_invariants()`
 	def exists(self, turn_key: str) -> bool:
 		key = str(turn_key or '').strip().lower()
 		return bool(_TURN_KEY_RE.fullmatch(key)) and (self.__folder_fn(self.__root) / f'{key}.json').is_file()
 	# @used-by :meth:`TurnReceiptRepository.resolve_conversation_id()`
-	# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_receipt_repository_pure_storage_and_invariants()`
 	def find_active_receipt(self, turn_key: str, *, expected_platform: str | None=None) -> dict[str, Any]:
 		key = str(turn_key or '').strip().lower()
 		data = self.__load_receipt(key)
 		cid = self.__validate_receipt(key, data, expected_platform)
 		return {'turn_key': key, 'conversation_id': cid, 'platform': str(data['platform']).strip(), 'status': str(data['status']).strip()}
 	# @used-by :func:`Df.Harness.lib.completion_commands._bind_cli_turn_receipt()`
-	# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_02_turn_receipt_repository_and_group_steps_for_cid()`
-	# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_receipt_repository_pure_storage_and_invariants()`
 	def resolve_conversation_id(self, turn_key: str, *, expected_platform: str | None=None) -> str:
 		return self.find_active_receipt(turn_key, expected_platform=expected_platform)['conversation_id']

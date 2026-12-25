@@ -8,12 +8,6 @@ from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class PushValidator:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
-	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_02_push_validator_allows_untracked_and_blocks_tracked_prose()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_push_validator_commit_msg_file_and_specs()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_07_f01_f05_f06_cleanup_daily_tag_empty_sha_and_push_validator()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_08_r2_f01_to_f04_windows_push_gitdir_chained_c_and_pwsh_env()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_10_f01_to_f06_stash_symref_post_c_gitdir_push_and_cd_flags()`
 	def __init__(self, gate) -> None:
 		self.__gate = gate
 	# @used-by :meth:`PushValidator.__verify_commit()`
@@ -72,12 +66,6 @@ class PushValidator:
 					self.__gate.verify_agent_staged(clean, message=msg, use_index=not bool(pathspecs))
 	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
-	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_02_push_validator_allows_untracked_and_blocks_tracked_prose()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_push_validator_commit_msg_file_and_specs()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_07_f01_f05_f06_cleanup_daily_tag_empty_sha_and_push_validator()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_08_r2_f01_to_f04_windows_push_gitdir_chained_c_and_pwsh_env()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_10_f01_to_f06_stash_symref_post_c_gitdir_push_and_cd_flags()`
 	def validate(self, argv: list[str] | tuple[str, ...], *, subcommand: str | None=None, cwd: Path | None=None, agent_context: bool | None=None) -> None:
 		from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
 		from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification

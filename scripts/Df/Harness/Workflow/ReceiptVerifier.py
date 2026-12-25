@@ -11,8 +11,6 @@ class ReceiptVerifier:
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRegistry.QuestionRegistry.current()`
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.receipt_current()`
 	# @used-by :meth:`Df.Harness.Workflow.StageStatusEvaluator.StageStatusEvaluator.__stage_current()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
-	# @used-by :meth:`test_upwork_v2_root_card.UpworkV2RootCardTests.test_receipt_verifier_and_dir_resolver_support_dot_md_and_readme_bidirectional()`
 	def __init__(self, root, receipt: dict, *, kb_hashes_fn=None, ev_hashes_fn=None) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__pp = project_paths(root, exact_root=True)
@@ -40,8 +38,6 @@ class ReceiptVerifier:
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRegistry.QuestionRegistry.current()`
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.receipt_current()`
 	# @used-by :meth:`Df.Harness.Workflow.StageStatusEvaluator.StageStatusEvaluator.__stage_current()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
-	# @used-by :meth:`test_upwork_v2_root_card.UpworkV2RootCardTests.test_receipt_verifier_and_dir_resolver_support_dot_md_and_readme_bidirectional()`
 	def is_current(self) -> bool:
 		kb_fn = self.__kb_hashes_fn or (lambda: HashCollector(self.__root, HashCollector.kb_paths(self.__root)).collect())
 		ev_fn = self.__ev_hashes_fn or (lambda: HashCollector(self.__root, HashCollector.evidence_paths(self.__root)).collect())

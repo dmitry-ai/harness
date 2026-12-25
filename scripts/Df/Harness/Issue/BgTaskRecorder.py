@@ -7,7 +7,6 @@ from agent_tools.tdd.outcomes import _BG_TASK_FINISHED_RE, _BG_TASK_LOG_RE, _uri
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class BgTaskRecorder:
 	# @used-by :func:`agent_tools.issue_first_bg.handle_antigravity_bg_task_message()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 	def __init__(self, c_str: str, step_idx, seg: dict, parse_command_outcome) -> None:
 		self.__c_str = c_str
 		self.__step_idx = step_idx
@@ -42,7 +41,6 @@ class BgTaskRecorder:
 		if 'issue_first_events' in self.__seg and cmd:
 			self.__seg['issue_first_events'].extend(build_repo_init_events(eff_step, cmd, outs))
 	# @used-by :func:`agent_tools.issue_first_bg.handle_antigravity_bg_task_message()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_bg_scanner_recorder_and_issue_lib_helpers()`
 	def record(self) -> None:
 		m_fin = _BG_TASK_FINISHED_RE.search(self.__c_str)
 		if m_fin:

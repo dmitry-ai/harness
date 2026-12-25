@@ -165,7 +165,6 @@ class StrategicPivotValidator:
 		err = None if valid else f'paradigm_options[{idx}] requires valid boundary_class, bool selected, and rationale >= {StrategicPivotValidator.MIN_RATIONALE_CHARS} chars'
 		return (err, bcls, bool(opt.get('selected')) if valid else False)
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.record_pivot()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_02_tier0_validator_checks_boundary_classes_ast_reuse_and_spec_under_50ms()`
 	@staticmethod
 	def validate(report: Any, *, pkg: Mapping[str, Any], pkg_sha: str, repo: Path | None=None) -> dict[str, Any]:
 		t0 = time.perf_counter()

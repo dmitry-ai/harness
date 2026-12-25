@@ -11,7 +11,6 @@ import hashlib
 class ExecutorMetadataReader:
 	# @used-by :func:`agent_tools.platforms.codex.native_executor_metadata()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__build_extra_fields()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_04_proof_verifiers_and_executor_metadata_readers_support_strategist_role()`
 	def __init__(self, root, conversation_id: str, *, role: str='primary', parent_id: str | None=None, backend=None, instance=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = root
 		self.__conversation_id = conversation_id
@@ -36,7 +35,6 @@ class ExecutorMetadataReader:
 		return requested
 	# @used-by :func:`agent_tools.platforms.codex.native_executor_metadata()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__build_extra_fields()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_04_proof_verifiers_and_executor_metadata_readers_support_strategist_role()`
 	def run(self) -> dict[str, Any]:
 		# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
 		# 2026-12-23 "Remove POLICY subagent role from pre-tool gates and provenance provers": https://github.com/dmitry-ai/harness/issues/856

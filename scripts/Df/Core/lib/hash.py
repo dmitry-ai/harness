@@ -17,14 +17,12 @@ def _hash_item(v: Any) -> str:
 # @used-by :func:`Df.Core.lib.cache.dfc.dfc()`
 # @used-by :func:`Df.Core.lib.cache.dfcf.dfcf()`
 # @used-by :func:`_hash_item()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cli_state_and_hash()`
 def df_hash_a(a: dict[Any, Any] | list[Any] | tuple[Any, ...]) -> str:
 	pairs = a.items() if isinstance(a, dict) else enumerate(a)
 	return '::'.join((f'{k}=>{_hash_item(v)}' for k, v in pairs))
 # 2016-09-04 Hash an object using getId() / id() when available, falling back to object identity.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/hash.php#L24-L45
 # @used-by :func:`_hash_item()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cli_state_and_hash()`
 def df_hash_o(o: Any) -> str:
 	oid = o.getId() if callable(getattr(o, 'getId', None)) else (o.id() if callable(getattr(o, 'id', None)) else None)
 	return f'{type(o).__module__}.{type(o).__qualname__}::{oid}' if oid else f'{id(o):x}'

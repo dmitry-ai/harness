@@ -9,8 +9,6 @@ _UNIT_MAP = {'EUR': ('EUR', '\u20ac'), 'GBP': ('GBP', '\u00a3'), 'USD': ('USD', 
 class QuantityMatcher:
 	# @used-by :func:`agent_tools.claims._quantity_matches()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.CalculationValidator.CalculationValidator.__load_operands()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_arithmetic_and_grounding_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	def __init__(self, reference: dict, decimal_value: str, unit: str, source_context: str | None=None) -> None:
 		self.__ref = reference
 		self.__dec_str = decimal_value
@@ -104,8 +102,6 @@ class QuantityMatcher:
 		return r
 	# @used-by :func:`agent_tools.claims._quantity_matches()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.CalculationValidator.CalculationValidator.__load_operands()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_arithmetic_and_grounding_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	def matches(self) -> bool:
 		json_res = self.__check_json()
 		return json_res if None is not json_res else self.__check_text()

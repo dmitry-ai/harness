@@ -10,12 +10,6 @@ from pathlib import Path
 class DoctorAuditor:
 	# @used-by :func:`agent_tools.upwork_project.doctor()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_doctor()`
-	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_rejects_missing_or_writable_arch_auditor_tools()`
-	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_validates_read_only_shell_tools_for_arch_auditor()`
-	# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_02_doctor_auditor_validates_read_only_strategist_on_antigravity_and_opencode()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_global_custom_and_doctor()`
-	# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_03_doctor_auditor_opencode_validates_v2_read_only_permissions()`
-	# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_04_doctor_auditor_opencode_alias_scoped_bypasses_globs_and_unclosed_fm()`
 	def __init__(self, primary=None, *, git_ignore_path=None, settings_fn=None, platform_settings_fn=None, check_global_fn=None) -> None:
 		self.__primary, self.__git_ignore_path = (primary, git_ignore_path)
 		self.__settings_fn = settings if None is settings_fn else settings_fn
@@ -172,12 +166,6 @@ class DoctorAuditor:
 		return hashlib.sha256(b''.join((p.relative_to(primary).as_posix().encode() + hashlib.sha256(p.read_bytes()).digest() for p in version_files))).hexdigest()
 	# @used-by :func:`agent_tools.upwork_project.doctor()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_doctor()`
-	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_rejects_missing_or_writable_arch_auditor_tools()`
-	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_doctor_auditor_validates_read_only_shell_tools_for_arch_auditor()`
-	# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_02_doctor_auditor_validates_read_only_strategist_on_antigravity_and_opencode()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_global_custom_and_doctor()`
-	# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_03_doctor_auditor_opencode_validates_v2_read_only_permissions()`
-	# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_04_doctor_auditor_opencode_alias_scoped_bypasses_globs_and_unclosed_fm()`
 	def audit(self) -> dict:
 		from agent_tools.operations import COMMANDS
 		from agent_tools.path_registry import load_registry, paths_report

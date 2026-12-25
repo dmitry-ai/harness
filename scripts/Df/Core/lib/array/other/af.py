@@ -13,7 +13,6 @@ def _is_iter(v: Any) -> bool:
 # @used-by :func:`Df.Core.lib.array.key.transform.dfak_transform()`
 # @used-by :func:`Df.Core.lib.array.map.df_map()`
 # @used-by :func:`Df.Core.lib.lang.call.a.df_call_a()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_other_and_part()`
 def dfaf(a: Any, b: Any) -> list[Any]:
 	ca, cb, ia, ib = (callable(a), callable(b), _is_iter(a), _is_iter(b))
 	if ca and cb:

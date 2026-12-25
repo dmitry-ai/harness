@@ -7,9 +7,6 @@ import sys
 class RegistryExecutor:
 	# @used-by :func:`agent_tools.cli_registry.dispatch_registered()`
 	# @used-by :func:`agent_tools.cli_registry.execute_registered()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
-	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_cli_lite_enable_rejects_unauthorized_and_short_reason()`
-	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_r1_f3_f4_f5_f6_prompt_hardening_store_invariants_cli_errors_and_evidence_scanners()`
 	def __init__(self, args: Any, *, mode: str='execute', dump_fn: Callable | None=None, exit_fn: Callable | None=None) -> None:
 		self.__args = args
 		self.__mode = mode
@@ -43,9 +40,6 @@ class RegistryExecutor:
 	# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 	# @used-by :func:`agent_tools.cli_registry.dispatch_registered()`
 	# @used-by :func:`agent_tools.cli_registry.execute_registered()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
-	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_cli_lite_enable_rejects_unauthorized_and_short_reason()`
-	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_r1_f3_f4_f5_f6_prompt_hardening_store_invariants_cli_errors_and_evidence_scanners()`
 	def run(self) -> Any:
 		dfh_ensure_builtin_plugins(target_cmd=self.__args.command)
 		entry = REGISTRY.get(self.__args.command)

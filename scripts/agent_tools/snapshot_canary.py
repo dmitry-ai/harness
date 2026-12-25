@@ -11,8 +11,6 @@ def _large_canary_via_facade(staging: Path, *, hang_timeout_seconds: float | Non
 	return run_large_transcript_latency_canary(staging) if None is hang_timeout_seconds else run_large_transcript_latency_canary(staging, hang_timeout_seconds=hang_timeout_seconds)
 # 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 # @used-by :func:`agent_tools.runtime_snapshot._canary_via_facade()`
-# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_05_hot_hook_budgets_preserved_with_wave1_checkpoints()`
-# @used-by :meth:`test_snapshot_canary_and_hook_crash_audit.SnapshotCanaryAndHookCrashAuditTests.test_live_worktree_passes_pre_tool_use_canary()`
 # @used-by :mod:`agent_tools.snapshot_canary`
 def run_pre_tool_use_canary(staging: Path, *, max_seconds: float=CANARY_MAX_SECONDS, max_subprocesses: int=CANARY_MAX_SUBPROCESSES, committed_files: int=CANARY_COMMITTED_FILES, hang_timeout_seconds: float | None=None) -> tuple[bool, str]:
 	if None is hang_timeout_seconds:

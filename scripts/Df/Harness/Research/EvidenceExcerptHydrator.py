@@ -247,9 +247,6 @@ class EvidenceExcerptHydrator:
 	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.extract_external_doc_urls()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__hydrate_evidence_memento()`
 	# @used-by :meth:`EvidenceExcerptHydrator.__resolve_urls()`
-	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_01_extract_external_doc_urls_caps_unique_base_urls_and_preserves_all_fragments()`
-	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_07_pre_heading_quote_www_canonicalization_and_third_party_github_policy()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_09_evidence_excerpt_hydrator_preserves_distinct_hosts_for_allowed_error_probes()`
 	@staticmethod
 	def extract_external_doc_urls(text: str | None, *, exclude_slugs: Sequence[str]=(), max_urls: int=MAX_URLS, exclude_workspace_github: bool=False, preserve_host_bases: Collection[str]=()) -> list[str]:
 		cleaned = EvidenceExcerptHydrator.__INLINE_CODE_RE.sub(' ', EvidenceExcerptHydrator.__FENCE_RE.sub(' ', text or ''))
@@ -259,13 +256,6 @@ class EvidenceExcerptHydrator:
 	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
 	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.hydrate()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__hydrate_evidence_memento()`
-	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_03_hydrator_byte_budget_strict_mode_and_arch_delegation()`
-	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_06_capacity_shared_budget_fits_all_40_review_and_12_arch_urls()`
-	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_08_dense_anchor_and_multi_quote_compaction_preserves_centered_quotes()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_06_evidence_querier_and_hydrator_admit_scoped_error_probes_only_when_allowed()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_07_error_probe_querier_ignores_untrusted_body_and_preserves_key_order()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_09_evidence_excerpt_hydrator_preserves_distinct_hosts_for_allowed_error_probes()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_10_failed_apex_valid_isolation_error_probe_metadata_only_and_nondict_locator_fail_closed()`
 	@staticmethod
 	def hydrate(root: Path | None, urls_or_text: str | Sequence[str] | None, *, per_url_quotes: Mapping[str, Sequence[str]] | None=None, max_urls: int=MAX_URLS, max_total_bytes: int=MAX_TOTAL_BYTES, max_excerpt_chars: int=MAX_EXCERPT_CHARS, exclude_slugs: Sequence[str]=(), strict: bool=False, error_template: str=__DEFAULT_MISSING_TEMPLATE, exclude_workspace_github: bool=False, allowed_error_probe_urls: Collection[str] | None=None) -> tuple[list[str], list[dict[str, Any]]]:
 		if None is root or (not urls_or_text):

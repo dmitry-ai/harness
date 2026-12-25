@@ -75,7 +75,6 @@ class Doc5ReplayAuditor:
 		'scripts/agent_tools/verification_observability.py',
 	})
 	# @used-by :func:`agent_tools.doc5_replay_audit.verify_worktree_answer_gate_corpus()`
-	# @used-by :meth:`test_df_harness_s11_final_338.DfHarnessS11Final338Tests.test_doc5_replay_auditor_saved_turns_and_worktree_verify()`
 	def __init__(self, wt_path: Path, target_branch: str, *, subprocess_runner=None) -> None:
 		self.__wt_path = Path(wt_path)
 		self.__target_branch = target_branch
@@ -117,7 +116,6 @@ class Doc5ReplayAuditor:
 		proc = subprocess.run(['git', '--no-optional-locks', '-C', str(wt_path), 'diff', '--name-only', f'{target_branch}..HEAD'], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=15, creationflags=_NO_WINDOW, check=False)
 		return [ln.strip().replace('\\', '/') for ln in proc.stdout.splitlines() if ln.strip()] if 0 == proc.returncode else []
 	# @used-by :meth:`Doc5ReplayAuditor.__load_saved_turn_entry()`
-	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_cli_description_exclusion_blocker_detection_and_lazy_answer_gate()`
 	@staticmethod
 	def __is_problem_response(state: dict[str, Any]) -> bool:
 		rf = str((state.get('prepared') or {}).get('response_file') or '').strip()
@@ -186,7 +184,6 @@ class Doc5ReplayAuditor:
 		return errs
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	# @used-by :meth:`Doc5ReplayAuditor.audit_worktree_corpora()`
-	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_04_doc5_replay_auditor_contrast_corpus_and_single_subprocess()`
 	@staticmethod
 	def audit_contrast_corpus(fixtures_dir: Path | str) -> dict[str, Any]:
 		root = Path(fixtures_dir).resolve()
@@ -197,8 +194,6 @@ class Doc5ReplayAuditor:
 		return {'valid': (0 < len(results)) and (not failures), 'checked': len(results), 'failures': failures, 'results': results}
 	# @used-by :func:`agent_tools.doc5_replay_audit.audit_feature_turn_corpus()`
 	# @used-by :meth:`Doc5ReplayAuditor.audit_worktree_corpora()`
-	# @used-by :meth:`test_df_harness_s11_final_338.DfHarnessS11Final338Tests.test_doc5_replay_auditor_corpus_and_subprocess()`
-	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_doc5_requirement_checker_answer_check_prepare_failures_and_corpus_invariants()`
 	@staticmethod
 	def audit_corpus(fixtures_dir: Path | str, *, checker_fn=None) -> dict[str, Any]:
 		root = Path(fixtures_dir).resolve()
@@ -213,7 +208,6 @@ class Doc5ReplayAuditor:
 		fns = [x['file'] for x in results if x['expected'] and (not x['actual'])]
 		return {'valid': (0 < len(results)) and (not fps) and (not fns), 'checked': len(results), 'false_positives': fps, 'false_negatives': fns, 'results': results}
 	# @used-by :func:`agent_tools.doc5_replay_audit.audit_local_saved_turns()`
-	# @used-by :meth:`test_df_harness_s11_final_338.DfHarnessS11Final338Tests.test_doc5_replay_auditor_saved_turns_and_worktree_verify()`
 	@staticmethod
 	def audit_saved_turns(project_root: Path | str, *, limit: int=20, checker_fn=None) -> dict[str, Any]:
 		root_p = Path(project_root).resolve()
@@ -232,7 +226,6 @@ class Doc5ReplayAuditor:
 		return {'valid': not fps, 'checked': len(results), 'false_positives': fps, 'results': results}
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	# @used-by :meth:`Doc5ReplayAuditor.run_worktree_corpus_subprocess()`
-	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_07_three_small_doc5_tracks_contrast_error_surface_and_arch_gate_paths()`
 	@staticmethod
 	def audit_worktree_corpora(wt_path: Path | str, fixtures_dir: Path | str) -> dict[str, Any]:
 		doc5 = Doc5ReplayAuditor.audit_corpus(fixtures_dir)
@@ -248,8 +241,6 @@ class Doc5ReplayAuditor:
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	# @used-by :func:`agent_tools.doc5_replay_audit._run_worktree_corpus_subprocess()`
 	# @used-by :meth:`Doc5ReplayAuditor.verify_worktree()`
-	# @used-by :meth:`test_df_harness_s11_final_338.DfHarnessS11Final338Tests.test_doc5_replay_auditor_corpus_and_subprocess()`
-	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_04_doc5_replay_auditor_contrast_corpus_and_single_subprocess()`
 	# @uses :meth:`Doc5ReplayAuditor.audit_worktree_corpora()`
 	@staticmethod
 	def run_worktree_corpus_subprocess(wt_path: Path, fixtures_dir: Path, *, timeout: float=120.0) -> dict[str, Any]:
@@ -268,7 +259,6 @@ class Doc5ReplayAuditor:
 				pass
 		return r
 	# @used-by :func:`agent_tools.doc5_replay_audit.verify_worktree_answer_gate_corpus()`
-	# @used-by :meth:`test_df_harness_s11_final_338.DfHarnessS11Final338Tests.test_doc5_replay_auditor_saved_turns_and_worktree_verify()`
 	def verify_worktree(self) -> dict[str, Any]:
 		changed = set(Doc5ReplayAuditor.__changed_files_in_worktree(self.__wt_path, self.__target_branch))
 		touched_gates = sorted(changed & Doc5ReplayAuditor.ANSWER_GATE_PATHS)

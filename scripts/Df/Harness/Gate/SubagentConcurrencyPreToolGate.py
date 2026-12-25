@@ -31,14 +31,6 @@ class SubagentConcurrencyPreToolGate:
 	}
 	__SAFE_ID_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 	# @used-by :func:`agent_tools.gates.subagent_concurrency.check()`
-	# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_05_opencode_subagent_code_worker_enforces_subagent_concurrency_gate()`
-	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_01_exempt_auditors_and_upwork_reviewers_always_allowed()`
-	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_02_quota_5h_floor_and_weekly_uniform_pacing_block_workers()`
-	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_03_same_step_burst_ramp_and_running_count_enforce_max_concurrent()`
-	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_04_quota_cache_ttl_and_fail_open_when_daemon_unavailable()`
-	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_06_r1_sqlite_live_children_flat_and_paired_weekly_buckets_locator_and_runtime_exempt()`
-	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_07_stateless_research_payload_avoids_live_daemon_and_review_prompt_import()`
-	# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_04_subagent_concurrency_harness_self_repair_quota_carveout()`
 	def __init__(self, *, now_fn: Callable[[], float] | None=None, policy_override: Mapping[str, Any] | None=None, quota_fn: Callable[[], Mapping[str, Any] | None] | None=None, running_fn: Callable[[dict, str], int] | None=None) -> None:
 		self.__now_fn = now_fn or time.time
 		self.__policy_override = policy_override
@@ -338,13 +330,6 @@ class SubagentConcurrencyPreToolGate:
 				dfh_replace_bytes(fp, (json.dumps({'conversation_id': cid, 'timestamps': recent}, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 		return r
 	# @used-by :func:`agent_tools.gates.subagent_concurrency.check()`
-	# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_05_opencode_subagent_code_worker_enforces_subagent_concurrency_gate()`
-	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_01_exempt_auditors_and_upwork_reviewers_always_allowed()`
-	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_02_quota_5h_floor_and_weekly_uniform_pacing_block_workers()`
-	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_03_same_step_burst_ramp_and_running_count_enforce_max_concurrent()`
-	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_04_quota_cache_ttl_and_fail_open_when_daemon_unavailable()`
-	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_06_r1_sqlite_live_children_flat_and_paired_weekly_buckets_locator_and_runtime_exempt()`
-	# @used-by :meth:`test_subagent_concurrency_pretool_gate.SubagentConcurrencyPreToolGateTests.test_07_stateless_research_payload_avoids_live_daemon_and_review_prompt_import()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820

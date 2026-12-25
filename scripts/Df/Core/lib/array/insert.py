@@ -7,7 +7,7 @@ from Df.Core.lib.array.select import dfa
 # 2016-08-26 Insert element(s) into a list or associative dict at position `pos` without mutating the caller's reference.
 # 2016-11-24 Handles associative dicts by slicing and merging preserving insertion order.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/insert.php#L3-L24
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
+# @used-by unused
 def dfa_insert(a: list[Any] | dict[Any, Any], pos: int, add: Any) -> list[Any] | dict[Any, Any]:
 	if isinstance(a, dict):
 		items = list(a.items())
@@ -22,7 +22,6 @@ def dfa_insert(a: list[Any] | dict[Any, Any], pos: int, add: Any) -> list[Any] |
 # 2015-02-07 Move entries with keys listed in `k` to the front of associative dict `a`.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/insert.php#L26-L53
 # @used-by :func:`dfa_prepend_by_values()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
 def dfa_prepend_by_keys(a: dict[Any, Any], k: list[Any]) -> dict[Any, Any]:
 	r = dict(dfa(a, k))
 	for ak, av in a.items():
@@ -31,7 +30,7 @@ def dfa_prepend_by_keys(a: dict[Any, Any], k: list[Any]) -> dict[Any, Any]:
 	return r
 # 2015-02-07 Move entries whose values appear in `v` to the front of associative dict `a`.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/insert.php#L55-L85
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
+# @used-by unused
 def dfa_prepend_by_values(a: dict[Any, Any], v: list[Any]) -> dict[Any, Any]:
 	flipped = {val: key for key, val in a.items()}
 	ordered = dfa_prepend_by_keys(flipped, v)

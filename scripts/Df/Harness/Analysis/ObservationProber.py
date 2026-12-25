@@ -8,7 +8,6 @@ _MD_CTYPES = ('text/markdown', 'text/x-markdown')
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ObservationProber:
 	# @used-by :func:`agent_tools.evidence_loader.probe_observation_status()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
 	def __init__(self, root, meta: dict, base_url: str, fragment: str='', *, extract_fn=None) -> None:
 		self.__root = root
 		self.__meta = meta
@@ -28,7 +27,6 @@ class ObservationProber:
 			r = 'http-ok'
 		return r
 	# @used-by :func:`agent_tools.evidence_loader.probe_observation_status()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
 	def probe(self) -> str:
 		ct_low = (self.__meta.get('content_type') or '').split(';', 1)[0].strip().lower()
 		valid = (not self.__meta.get('error')) and ('dom' == self.__meta.get('kind') or 200 <= (self.__meta.get('status') or 0) < 300)

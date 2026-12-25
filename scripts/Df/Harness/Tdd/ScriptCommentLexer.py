@@ -111,7 +111,6 @@ class ScriptCommentLexer:
 			r = (CLikeCommentLexer.scan_word_or_char(src, i, tokens), ':' == ch, True)
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_lexers_script.lex_batch()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_batch(source: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -125,7 +124,6 @@ class ScriptCommentLexer:
 		return (CommentScanners.finalize_line_tokens(tokens), tuple(comments))
 	# @used-by :func:`agent_tools.tdd.comment_lexers_script.lex_hash_script()`
 	# @used-by :meth:`Df.Harness.Tdd.CommentDiff.CommentDiff.lex_language()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	@staticmethod
 	def lex_hash_script(source: str, cfg: dict) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
 		n, tokens, comments, ok = (len(source), [], [], True)
@@ -143,7 +141,6 @@ class ScriptCommentLexer:
 				i = CLikeCommentLexer.scan_word_or_char(source, i, tokens) if -2 == nxt else nxt
 		return (CommentScanners.finalize_line_tokens(tokens), tuple(comments)) if ok else None
 	# @used-by :func:`agent_tools.tdd.comment_lexers_script.lex_sql()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_sql(source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
@@ -157,7 +154,6 @@ class ScriptCommentLexer:
 				i = CLikeCommentLexer.scan_word_or_char(source, i, tokens) if -2 == nxt else nxt
 		return (tuple(tokens), tuple(comments)) if ok else None
 	# @used-by :func:`agent_tools.tdd.comment_lexers_script.lex_vbscript()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_vbscript(source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:

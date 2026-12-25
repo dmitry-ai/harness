@@ -8,8 +8,6 @@ class CacheStore:
 	# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_opencode_plan()`
 	# @used-by :func:`agent_tools.path_cache.resolve_code_anchor()`
 	# @used-by :meth:`Df.Harness.Path.Registry.Registry.__init_variables()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_path_subsystem_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
 	# @used-by :mod:`Df.Harness.lib.path_state`
 	def __init__(self, anchor_dir: Path) -> None:
 		self.__anchor = Path(anchor_dir).resolve()
@@ -29,7 +27,6 @@ class CacheStore:
 				r = None
 		return r
 	# @used-by :meth:`CacheStore.run()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
 	def __snapshot_canonical_primary(self, meta_file: Path) -> Path | None:
 		r: Path | None = None
 		try:
@@ -44,7 +41,6 @@ class CacheStore:
 	# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_opencode_plan()`
 	# @used-by :func:`agent_tools.path_cache.resolve_code_anchor()`
 	# @used-by :meth:`Df.Harness.Path.Registry.Registry.__init_variables()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_path_subsystem_classes()`
 	# @used-by :mod:`Df.Harness.lib.path_state`
 	def run(self) -> Path:
 		meta_file = self.__anchor / 'snapshot.json'

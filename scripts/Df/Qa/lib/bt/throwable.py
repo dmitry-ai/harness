@@ -6,7 +6,6 @@ from typing import Any
 # Extract innermost-first backtrace frame dicts from an exception's traceback.
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/bt/throwable.php#L8
 # @used-by :func:`Df.Qa.lib.bt.main.df_bt()`
-# @used-by :meth:`test_df_qa.TestDfQa.test_bt_helpers()`
 def df_bt_th(t: BaseException) -> list[dict[str, Any]]:
 	from Df.Qa.lib.bt.main import _frame_dict
 	r: list[dict[str, Any]] = []

@@ -10,9 +10,6 @@ _NAME_UNKNOWN_RE = re.compile('#\\s*1\\.1\\s+(?:Name|\\u0418\\u043c\\u044f)\\s*\
 class CardSyncAuditor:
 	# @used-by :func:`agent_tools.project_drift.analysis_card_sync_issues()`
 	# @used-by :meth:`Df.Harness.Workflow.AnalysisCardAuditor.AnalysisCardAuditor.issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_drift_red_flags_and_card_sync_classes()`
-	# @used-by :meth:`test_upwork_card_and_red_flags.UpworkCardAndRedFlagsTests.test_bare_url_website_sync_and_legacy_migration()`
-	# @used-by :meth:`test_upwork_v2_root_card.UpworkV2RootCardTests.test_legacy_v2_readme_fallback_works_across_card_consumers()`
 	def __init__(self, pp, value: dict, *, drift_fn=None) -> None:
 		self.__pp = pp
 		self.__value = value
@@ -32,9 +29,6 @@ class CardSyncAuditor:
 	# 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
 	# @used-by :func:`agent_tools.project_drift.analysis_card_sync_issues()`
 	# @used-by :meth:`Df.Harness.Workflow.AnalysisCardAuditor.AnalysisCardAuditor.issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_drift_red_flags_and_card_sync_classes()`
-	# @used-by :meth:`test_upwork_card_and_red_flags.UpworkCardAndRedFlagsTests.test_bare_url_website_sync_and_legacy_migration()`
-	# @used-by :meth:`test_upwork_v2_root_card.UpworkV2RootCardTests.test_legacy_v2_readme_fallback_works_across_card_consumers()`
 	def audit(self) -> list[dict]:
 		from Df.Harness.Project.WebsiteCardSyncer import WebsiteCardSyncer
 		drift_fn = (lambda r, v: DriftAuditor(r, v).audit()) if None is self.__drift_fn else self.__drift_fn

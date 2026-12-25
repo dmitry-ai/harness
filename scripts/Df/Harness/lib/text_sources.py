@@ -26,7 +26,6 @@ def _write_attempt_if_newer(root, candidate: str, observation, reference, previo
 	if None is previous or dt.fromisoformat(value['observed_at']) >= dt.fromisoformat(previous['observed_at']):
 		replace_bytes(index, dfh_json_data(value))
 # @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_text.DfHarnessS11Wave2CCovTextTests.test_cli_runner_source_render_and_text_helpers()`
 def dfh_check_claim_sources(root, identifiers, *, reference=None) -> dict:
 	path = dfh_registry_path(root, reference)
 	selected = dfh_claim_subset(json.loads(path.read_text(encoding='utf-8-sig')), identifiers)
@@ -34,8 +33,7 @@ def dfh_check_claim_sources(root, identifiers, *, reference=None) -> dict:
 	if not issues:
 		issues.extend(evidence_contract_issues(root, selected))
 	return {'valid': not issues, 'issues': issues, 'inputs': dfh_evidence_inputs(root, selected) if not issues else {}, 'coverage': 'Saved primary bytes, quotes, locators and declared method contracts; source applicability and entailment require authored review.'}
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_text.DfHarnessS11Wave2CCovTextTests.test_cli_runner_source_render_and_text_helpers()`
-# @used-by :meth:`test_text_integration.TextBoundaryTests.test_network_source_checks_distinguish_missing_anchor_and_skip_inline_code()`
+# @used-by unused
 def dfh_check_source_links(text: str, *, fetcher=None) -> list[Finding]:
 	prose = '\n'.join((line.raw for line in dfh_scan(text) if 'prose' == line.kind))
 	urls = list(dict.fromkeys((url.rstrip('.,;') for url in LinkAuditor.references(prose)[0] if url.startswith(('https://', 'http://')))))
@@ -68,8 +66,6 @@ def dfh_source_datetime():
 # @used-by :meth:`Df.Harness.Text.SourceEvaluator.SourceEvaluator.__validate_spec()`
 # @used-by :meth:`Df.Harness.Text.SourceProber.SourceProber.probe()`
 # @used-by :meth:`Df.Harness.Text.SourceReceiptStore.SourceReceiptStore.save()`
-# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_claims_sources_and_cli_runner_classes()`
-# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_unicode_address_and_encoded_markdown_destination_share_one_identity()`
 def dfh_source_urls(text: str) -> list[str]:
 	prose = '\n'.join((line.raw for line in dfh_scan(text) if line.kind in ('prose', 'heading')))
 	return list(dict.fromkeys((dfh_readable_reference(url) for url in LinkAuditor.references(prose)[0] if url.startswith(('http://', 'https://')))))

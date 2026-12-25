@@ -98,7 +98,6 @@ class ModuleBlobStore:
 			removed = 0
 		return removed
 	# @used-by :meth:`ModuleBlobStore.gc_for_worktree()`
-	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_01_module_blob_store_roundtrip_and_gc_on_retired_repo()`
 	@staticmethod
 	def gc_unreferenced(root: Path, *, retired_repos: Collection[str]=(), prune_missing_repos: bool=True) -> int:
 		bdir = ModuleBlobStore.__blob_dir(root)
@@ -109,7 +108,6 @@ class ModuleBlobStore:
 		return removed
 	# @used-by :meth:`Df.Harness.Arch.ReviewInputProjector.ReviewInputProjector.__build_code_diffs()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__build_inter_round_diffs()`
-	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_01_module_blob_store_roundtrip_and_gc_on_retired_repo()`
 	@staticmethod
 	def read_blob_text(root: Path, digest: str) -> str | None:
 		tok = str(digest or '').strip().lower()
@@ -120,9 +118,6 @@ class ModuleBlobStore:
 				r = fp.read_bytes().decode('utf-8', errors='replace')
 		return r
 	# @used-by :meth:`ModuleBlobStore.store_repo_modules()`
-	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_01_module_blob_store_roundtrip_and_gc_on_retired_repo()`
-	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_05_per_file_diff_cap_removal_diff_and_adr_precedent_exclusion()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_01_sterile_packager_builds_blob_diffs_and_verified_pivot_input()`
 	@staticmethod
 	def store_blob(root: Path, raw: bytes, *, digest: str | None=None) -> Path:
 		actual = hashlib.sha256(raw).hexdigest()

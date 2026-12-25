@@ -136,7 +136,6 @@ class RegressionGenealogySpecification:
 					break
 		return r
 	# @used-by :meth:`RegressionGenealogySpecification.__get_open_defect_issues()`
-	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_05_interrogative_readonly_checks_and_single_issue_cache_load()`
 	@classmethod
 	def __load_open_defect_issues(cls, gh_dirs: Sequence[Path]) -> list[dict[str, Any]]:
 		out: list[dict[str, Any]] = []
@@ -237,7 +236,6 @@ class RegressionGenealogySpecification:
 		return r
 	# @used-by :meth:`RegressionGenealogySpecification.__count_defect_issues()`
 	# @used-by :meth:`RegressionGenealogySpecification.__parse_open_defect_file()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
 	@classmethod
 	def classify_issue_kind(cls, title: str, labels: Sequence[str]=()) -> str:
 		norm_lbs = {str(lb).strip().lower() for lb in (labels or ()) if str(lb).strip()}
@@ -253,7 +251,6 @@ class RegressionGenealogySpecification:
 			r = 'defect' if has_kw and ((not is_feat_pfx) or has_override) else 'feature'
 		return r
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.classify_code_change()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
 	@classmethod
 	def evaluate_code_change(cls, rel_path: str, old_text: str | None, new_text: str | None, *, repo_root: Path | None=None, workspace_root: Path | None=None) -> dict[str, Any]:
 		norm = Path(rel_path).as_posix()
@@ -310,10 +307,6 @@ class RegressionGenealogySpecification:
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 	# @used-by :meth:`RegressionGenealogySpecification.evaluate_code_change()`
 	# @used-by :meth:`RegressionGenealogySpecification.evaluate_markdown()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_03_arch_tier0_gates_govern_df_apps_single_class_worktree_and_genealogy()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_05_round1_boundary_preprepare_and_genealogy_contracts()`
-	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_03_lazy_open_issue_loading_empty_subsystems_and_o1_untruncated_siblings()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
 	@classmethod
 	def find_sibling_clusters(cls, workspace_root: Path | str | None, *, target_paths: Sequence[str]=(), text: str='', repo_root: Path | None=None, issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]] | None=None) -> dict[str, Any]:
 		gh_dirs = cls.__evidence_gh_dirs((workspace_root, repo_root))

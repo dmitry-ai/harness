@@ -141,7 +141,6 @@ def dfh_oc_latest_user_turn(db_path: Path | None, session_id: str) -> tuple[int 
 			r = (None, None)
 	return r
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_opencode_state_context()`
-# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_06_stop_gate_lingering_job_finish_parity_and_instance_fallback()`
 def dfh_oc_load_stop_segment(db_path: Path | None, session_id: str) -> dict[str, Any] | None:
 	r: dict[str, Any] | None = None
 	sid = str(session_id or '').strip()
@@ -175,7 +174,6 @@ def dfh_oc_session_primary_status(db_path: Path | None, session_id: str) -> tupl
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.__resolve_opencode_context()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.PreToolSnapshotCache.PreToolSnapshotCache.load()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.PreToolSnapshotCache.PreToolSnapshotCache.load_session_meta()`
-# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_06_stop_gate_lingering_job_finish_parity_and_instance_fallback()`
 def dfh_resolve_opencode_hook_db(payload: Mapping[str, Any], *, backend_override: Path | None=None, settings_fn: Any=None) -> tuple[Path | None, Path | None]:
 	r: tuple[Path | None, Path | None] = (None, None)
 	raw_db = str(payload.get('dbPath') or '').strip()

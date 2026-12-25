@@ -17,11 +17,6 @@ class Doc5RequirementChecker:
 	# @used-by :func:`agent_tools.doc5_context.turn_requires_doc5_problem_analysis()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ContextDetector.Doc5ContextDetector.__requires_doc5()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__resolve_checker()`
-	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_05_doc5_requirement_checker_excludes_arch_check_only()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
-	# @used-by :meth:`test_doc5_arch_check_exclusion.Doc5ArchCheckExclusionTests.test_arch_check_excluded_while_answer_check_and_prepare_stay_tracked()`
-	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_doc5_requirement_checker_answer_check_prepare_failures_and_corpus_invariants()`
-	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_readonly_scratch_paths_foreign_cid_and_precedence_isolation()`
 	def __init__(self, turn_context: dict | None) -> None:
 		self.__turn_context = turn_context
 	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
@@ -161,7 +156,6 @@ class Doc5RequirementChecker:
 		return (min(steps) if steps else None, min(stamps) if stamps else None)
 	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_omitted_created_issues()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
 	@classmethod
 	def failure_anchor(cls, turn: dict[str, Any] | None, native: dict[str, Any] | None, *, turn_state: dict[str, Any] | None=None) -> tuple[int | None, Any]:
 		fail_step = cls.__earliest_cli_failure_step(turn, native) if isinstance(turn, dict) and isinstance(native, dict) else None
@@ -172,7 +166,6 @@ class Doc5RequirementChecker:
 	# @used-by :func:`agent_tools.doc5_context._is_failed_cli_output()`
 	# @used-by :meth:`Doc5RequirementChecker.__inspect_call_failure()`
 	# @used-by :meth:`Doc5RequirementChecker.__record_bg_cli_failures()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
 	@staticmethod
 	def is_failed_cli_output(text: str) -> bool:
 		from agent_tools.cli_output_json import top_level_json_has_failure
@@ -188,11 +181,6 @@ class Doc5RequirementChecker:
 	# @used-by :func:`agent_tools.doc5_context.turn_requires_doc5_problem_analysis()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ContextDetector.Doc5ContextDetector.__requires_doc5()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__resolve_checker()`
-	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_05_doc5_requirement_checker_excludes_arch_check_only()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
-	# @used-by :meth:`test_doc5_arch_check_exclusion.Doc5ArchCheckExclusionTests.test_arch_check_excluded_while_answer_check_and_prepare_stay_tracked()`
-	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_doc5_requirement_checker_answer_check_prepare_failures_and_corpus_invariants()`
-	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_readonly_scratch_paths_foreign_cid_and_precedence_isolation()`
 	def is_required(self) -> bool:
 		r = False
 		if isinstance(self.__turn_context, dict):

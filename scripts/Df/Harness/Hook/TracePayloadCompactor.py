@@ -223,9 +223,6 @@ class TracePayloadCompactor:
 					break
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._to_index_entry()`
-	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_02_cold_code_call_uses_shared_span_reader_append_journal_and_segment_cache()`
-	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_03_trace_step_journal_compacts_at_threshold_and_recovers_truncated_tail()`
-	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_07_trace_payload_compactor_resolves_worktree_commondir_loose_blobs_without_spawning_git()`
 	@classmethod
 	def compact_tool_calls(cls, tool_calls: Any, git_cache: dict[str, Any], prev_files: dict[str, str], repo_hint: Path | None) -> tuple[Any, bool]:
 		if not isinstance(tool_calls, list):
@@ -244,10 +241,7 @@ class TracePayloadCompactor:
 			r = out
 		return (r, any_chg)
 	# 2026-12-25 "Short-circuit loose Git blobs in TracePayloadCompactor via O(1) filesystem lookup": https://github.com/dmitry-ai/harness/issues/921
-	# @used-by :func:`test_pretool_trace_o1_journal._init_repo()`
-	# @used-by :func:`test_sidecar_gc_and_quota_client._git()`
 	# @used-by :meth:`TracePayloadCompactor.__run_git()`
-	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_07_trace_payload_compactor_resolves_worktree_commondir_loose_blobs_without_spawning_git()`
 	@classmethod
 	def system_git_exe(cls) -> str:
 		raw_path = os.environ.get('PATH', '')

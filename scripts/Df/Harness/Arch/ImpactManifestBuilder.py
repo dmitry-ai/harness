@@ -17,9 +17,6 @@ class ImpactManifestBuilder:
 	__SKIP_DIRS = frozenset({'.agents', '.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'out', 'target', 'tests', 'venv', '\ua616', '\ua66e'})
 	__USED_BY_RE = re.compile(r'#\s*@used-by\s+:(?:class|func|meth|mod):`([^`]+)`')
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_impact_consumers()`
-	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_03_target_neighbors_delta_verify_and_round2_advisory_promotion()`
-	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_04_transitive_consumers_used_by_and_cycles_in_impact_manifest()`
-	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_04_impact_manifest_builder_derives_deterministic_allowed_cross_imports()`
 	def __init__(self, repo: Path) -> None:
 		self.__repo = Path(repo).resolve()
 	# @used-by :meth:`ImpactManifestBuilder.__build_alias_map()`
@@ -303,9 +300,6 @@ class ImpactManifestBuilder:
 			refs.add(node.id)
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_impact_consumers()`
-	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_03_target_neighbors_delta_verify_and_round2_advisory_promotion()`
-	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_04_transitive_consumers_used_by_and_cycles_in_impact_manifest()`
-	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_04_impact_manifest_builder_derives_deterministic_allowed_cross_imports()`
 	def build(self, target_rels: Sequence[str], *, spec_text: str | None=None, declared_participants: Sequence[str]=()) -> dict[str, Any]:
 		targets = sorted({str(x).strip().replace('\\', '/').lstrip('./') for x in target_rels if str(x).strip()})
 		allowed = ImpactManifestBuilder.derive_allowed_cross_imports(self.__repo, targets, declared_participants, spec_text) if self.__repo.is_dir() else []
@@ -328,7 +322,6 @@ class ImpactManifestBuilder:
 	# 2026-12-07 "Use lightweight derive_allowed_cross_imports in DesignProxyEvaluator fallback": https://github.com/dmitry-ai/harness/issues/580
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__allowed_imports_for_pkg()`
 	# @used-by :meth:`ImpactManifestBuilder.build()`
-	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	@staticmethod
 	def derive_allowed_cross_imports(repo: Path, targets: Sequence[str], declared_participants: Sequence[str], spec_text: str | None) -> list[str]:
 		from Df.Harness.Arch.TriggerClassifier import TriggerClassifier

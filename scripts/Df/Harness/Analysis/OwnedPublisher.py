@@ -11,7 +11,6 @@ class OwnedPublisher:
 	# @used-by :meth:`Df.Harness.Analysis.Publisher.Publisher.publish()`
 	# @used-by :meth:`Df.Harness.Project.Intake.IntakeIndexer.IntakeIndexer.rebuild()`
 	# @used-by :meth:`Df.Harness.Workflow.ProgressPublisher.ProgressPublisher.publish()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
 	def __init__(self, target, content, *, source=None, history: bool=True, replace_fn=None, legacy_match_fn=None) -> None:
 		self.__target = Path(target).resolve()
 		self.__payload = content.encode('utf-8') if isinstance(content, str) else content
@@ -68,7 +67,6 @@ class OwnedPublisher:
 	# @used-by :meth:`Df.Harness.Analysis.Publisher.Publisher.publish()`
 	# @used-by :meth:`Df.Harness.Project.Intake.IntakeIndexer.IntakeIndexer.rebuild()`
 	# @used-by :meth:`Df.Harness.Workflow.ProgressPublisher.ProgressPublisher.publish()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
 	def publish(self) -> dict:
 		from agent_tools.path_registry import project_paths
 		self.__check_links()

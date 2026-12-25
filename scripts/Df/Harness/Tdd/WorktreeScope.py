@@ -120,14 +120,12 @@ class WorktreeScope:
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__is_exempt_cached()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__scope_is_ordinary_full()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.command_matches_scope()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_outcome_service_substantive_and_worktree_scope()`
 	@staticmethod
 	def canonical_scope_path(scope_key: str) -> Path:
 		base, wt_id = WorktreeScope.split_key(scope_key)
 		return CodeClassifier.resolve_code_scope(base / '_wt_scope_probe') if (not base.exists()) and None is not wt_id else base
 	# 2026-12-24 "Memoize WorktreeScope extraction and scope caches in PreToolUse TDD path": https://github.com/dmitry-ai/harness/issues/877
-	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_01_worktree_scope_prefilter_lru_cache_scoped_split_and_landed_state()`
-	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_04_scaling_6000_steps_30_worktrees_meets_o1_structural_and_ratio_budgets()`
+	# @used-by unused
 	@classmethod
 	def clear_command_cache(cls) -> None:
 		cls.__extract_cmd_worktree_ids.cache_clear()
@@ -142,9 +140,6 @@ class WorktreeScope:
 	# @used-by :func:`agent_tools.tdd.worktree_scope.extract_command_worktree_ids()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__is_ok_cleanup_cmd()`
 	# @used-by :meth:`WorktreeScope.worktree_command_matches()`
-	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_01_worktree_scope_prefilter_lru_cache_scoped_split_and_landed_state()`
-	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_deleted_worktree_set_location_red_run_remains_verified()`
-	# @used-by :meth:`test_tdd_worktree_cmd_scope.TddWorktreeCmdScopeTests.test_runner_script_worktree_ignored_while_var_assignment_and_cd_extracted()`
 	@staticmethod
 	def extract_command_worktree_ids(event: dict) -> set[str]:
 		found: set[str] = set()
@@ -163,7 +158,6 @@ class WorktreeScope:
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__cmd_worktree_roots()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__resolve_receipt_cwd()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__resolve_scope_root()`
-	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_05_f1_f5_receipt_started_ts_propagation_and_flag_relative_wt_root()`
 	@staticmethod
 	def extract_worktree_root(path: str | Path | None, *, cwd: str | Path | None=None) -> Path | None:
 		r: Path | None = None
@@ -227,8 +221,6 @@ class WorktreeScope:
 		return [msg for msg in violations if any((pat.search(msg.replace('\\', '/').lower()) for pat in pats))]
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__enter_rebase_conflict()`
-	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_variable_wt_commit_resets_scope_and_blocks_untested_second_commit()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
 	@staticmethod
 	def resolve_command_scope_key(raw_scope: str | Path | None, event: dict | None) -> str | None:
 		expanded = WorktreeScope.expand_ps_var_paths(str((event or {}).get('cmd') or ''))
@@ -251,7 +243,6 @@ class WorktreeScope:
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__apply_file_write_event()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.classify_write()`
 	# @used-by :meth:`WorktreeScope.resolve_command_scope_key()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_enforcement_evaluator_events_and_guards()`
 	@staticmethod
 	def resolve_key(path: str | Path, scope: str | Path) -> str:
 		scope_s = str(scope or '')
@@ -266,9 +257,6 @@ class WorktreeScope:
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__apply_commit_reset()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__enter_rebase_conflict()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__exit_rebase_conflict()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_enforcement_evaluator_events_and_worktree()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_outcome_service_substantive_and_worktree_scope()`
-	# @used-by :meth:`test_tdd_commit_reset_and_rebase.TddCommitResetAndRebaseTests.test_variable_wt_commit_resets_scope_and_blocks_untested_second_commit()`
 	@staticmethod
 	def scope_matches_commit(scope_key: str, commit_scope: str | None, event: dict | None=None) -> bool:
 		base, sk_wt = WorktreeScope.split_key(scope_key)
@@ -301,7 +289,6 @@ class WorktreeScope:
 		return r
 	# 2026-12-24 "Memoize WorktreeScope extraction and scope caches in PreToolUse TDD path": https://github.com/dmitry-ai/harness/issues/877
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.evaluate_with_state()`
-	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_01_worktree_scope_prefilter_lru_cache_scoped_split_and_landed_state()`
 	@classmethod
 	@contextmanager
 	def scoped_split_cache(cls) -> Iterator[None]:
@@ -320,8 +307,6 @@ class WorktreeScope:
 	# @used-by :meth:`WorktreeScope.scope_matches_commit()`
 	# @used-by :meth:`WorktreeScope.scope_matches_worktree()`
 	# @used-by :meth:`WorktreeScope.worktree_command_matches()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_outcome_service_substantive_and_worktree_scope()`
-	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_01_worktree_scope_prefilter_lru_cache_scoped_split_and_landed_state()`
 	@staticmethod
 	def split_key(scope_key: str) -> tuple[Path, str | None]:
 		cache = WorktreeScope.__SCOPED_SPLIT_CACHE.get()
@@ -339,8 +324,6 @@ class WorktreeScope:
 		return r
 	# @used-by :func:`agent_tools.tdd.worktree_scope.worktree_command_matches()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.command_matches_scope()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_outcome_service_substantive_and_worktree_scope()`
-	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_03_worktree_command_matches_is_symmetric_live_vs_deleted()`
 	@staticmethod
 	def worktree_command_matches(event: dict, scope_key: str, is_full_cmd: bool) -> bool | None:
 		_, sk_wt = WorktreeScope.split_key(scope_key)

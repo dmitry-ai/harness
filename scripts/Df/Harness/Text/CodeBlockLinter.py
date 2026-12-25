@@ -9,7 +9,6 @@ class CodeBlockLinter:
 	# @used-by :func:`agent_tools.text_core.check_code()`
 	# @used-by :meth:`Df.Harness.Text.Article.Linter.Linter.lint()`
 	# @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.lint()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_text_core_linters_replayer_and_sections()`
 	def __init__(self, lines: list[Line], findings: list[Finding]) -> None:
 		self.__lines = lines
 		self.__findings = findings
@@ -38,7 +37,6 @@ class CodeBlockLinter:
 	# @used-by :func:`agent_tools.text_core.check_code()`
 	# @used-by :meth:`Df.Harness.Text.Article.Linter.Linter.lint()`
 	# @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.lint()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_text_core_linters_replayer_and_sections()`
 	def check(self) -> None:
 		index = 0
 		while index < len(self.__lines):

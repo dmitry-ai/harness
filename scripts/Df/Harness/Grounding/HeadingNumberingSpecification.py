@@ -16,8 +16,6 @@ _UNI_ROMAN_MAP = {'\u2160': 'I', '\u2161': 'II', '\u2162': 'III', '\u2163': 'IV'
 class HeadingNumberingSpecification:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4HeadingNumberingCheck.Doc4HeadingNumberingCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.evaluate()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_02_roman_part_grammar_and_annex_state_machine()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_03_arabic_decimal_grammar_and_non_match_boundaries()`
 	def __init__(self, roots: list[HeadingNode]) -> None:
 		self.__roots = list(roots or ())
 	# @used-by :meth:`HeadingNumberingSpecification.__check_h1_step()`
@@ -227,7 +225,6 @@ class HeadingNumberingSpecification:
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.review3_issues()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__validate_response()`
 	# @used-by :meth:`Df.Harness.Workflow.AnswerRecorder.AnswerRecorder.__check_red_flags()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	@classmethod
 	def has_heading_title(cls, text: str, title_pat: str | re.Pattern[str], *, max_level: int=6) -> bool:
 		from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
@@ -267,8 +264,6 @@ class HeadingNumberingSpecification:
 		return (tok['canonical_id'], tok['rest']) if None is not tok else (None, cleaned)
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4HeadingNumberingCheck.Doc4HeadingNumberingCheck.evaluate()`
 	# @used-by :meth:`HeadingNumberingSpecification.evaluate()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_02_roman_part_grammar_and_annex_state_machine()`
-	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_03_arabic_decimal_grammar_and_non_match_boundaries()`
 	def validate(self) -> list[str]:
 		errs: list[str] = []
 		if self.__roots:

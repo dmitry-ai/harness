@@ -338,9 +338,6 @@ def dfh_normalize_path_str(raw: str, *, preserve_trailing_slash: bool=False) -> 
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__resolve_input_files()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.run()`
 # @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.__evaluate_explicit()`
-# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_03_repo_locator_isolates_conflicting_overlay_and_discovers_mid_process_overlay()`
-# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
-# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_04_registry_reverse_lookup_overrides_and_tempdir_isolation()`
 def dfh_path_key(value: str | Path) -> str:
 	return str(value).replace('\\', '/').rstrip('/').casefold()
 # @used-by :func:`_lookup_fallback_env()`

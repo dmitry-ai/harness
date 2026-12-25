@@ -11,10 +11,6 @@ import os
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class Registry:
 	# @used-by :func:`Df.Harness.lib.path_resolve.dfh_load_registry()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_11_payload_uri_args_cmd_turn_fallback_temp_bound_and_owned_owners()`
-	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_07_real_registry_overlay_discovery_roots_and_no_issue_artifact_key()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_path_subsystem_classes()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_09_gate_persistent_flags_delete_asset_bindings_and_intent_liveness()`
 	def __init__(self, source_path: Path, raw: dict[str, Any], *, primary: Path | None=None, env: dict[str, str] | None=None) -> None:
 		self.source_path = Path(source_path).resolve()
 		self.env = dict(env) if None is not env else None
@@ -138,18 +134,12 @@ class Registry:
 		return (raw_fs_ver, raw_j_ver)
 	# @used-by :func:`Df.Harness.lib.path_discovery.dfh_default_platform_paths()`
 	# @used-by :func:`Df.Harness.lib.runtime_validate.dfh_expand_path()`
-	# @used-by :func:`live.test_live_chrome_ua_extension._chrome_paths()`
-	# @used-by :func:`test_chrome_ua_extension._df_ext_dir()`
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.run()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeExtensionInstaller.ChromeExtensionInstaller.__init__()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.__init__()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__is_primary_udd()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__init__()`
 	# @used-by :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.__resolve_pwsh()`
-	# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests.test_01_live_chrome_139_installs_persists_without_flags_and_preserves_sessions()`
-	# @used-by :meth:`live.test_live_chrome_settings_syncer.LiveChromeSettingsSyncerTests.test_01_live_chrome_139_inspects_and_syncs_settings_without_crash()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_path_subsystem_classes()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
 	def expand(self, template: str, extra_variables: dict[str, str] | None=None) -> str:
 		merged = self.raw_variables if not extra_variables else {**self.raw_variables, **extra_variables}
 		return dfh_expand_template(template, merged, env=self.env, normalize=True)

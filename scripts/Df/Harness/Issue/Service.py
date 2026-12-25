@@ -29,25 +29,6 @@ class Service:
 	__dump_fn = None
 	__verify_fn = None
 	# @used-by :func:`agent_tools.github_issue._service()`
-	# @used-by :meth:`test_addon_observability.AddonObservabilityTests.test_close_blocks_antigravity_addons_when_companion_unhealthy()`
-	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_03_not_planned_preflight_blocks_worktree_and_enforces_cap()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_acceptance_gate_and_batch_runner_close_and_subparsers()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_batch_runner_repo_auditor_and_transfer_runner()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
-	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_fetcher_and_service_emit_receipts_and_satisfy_issue_first()`
-	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_01_create_blocks_unparented_replacement_of_child_issue_and_preserves_dirty_gate()`
-	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_02_create_blocks_active_not_planned_slot_overlap_and_admits_root_problem_or_closed_parent()`
-	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_05_r1_f1_f2_f5_github_issues_closed_parent_fence_and_linked_refusal()`
-	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_07_r2_f6_f2_no_local_clone_and_consumable_backed_parent_without_project_root()`
-	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_01_cli_and_service_support_edit_labels()`
-	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_02_requires_at_least_one_edit_field()`
-	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_03_edit_labels_readback_mismatch_fails()`
-	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_04_handles_string_label_entries_on_readback()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
-	# @used-by :meth:`test_polyglot_land.PolyglotLandTests.test_close_blocks_on_unhealthy_repo_health_command()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03a_triage_locks_issue_first_seeding_child_and_inheritance_while_preserving_fetch()`
 	def __init__(self, *, api_fn=None, linter: Linter | None=None, workspace: EvidenceWorkspace | None=None, conversation_id: str | None=None) -> None:
 		self.__api = api_fn if None is not api_fn else dfh_gh_api_call
 		self.linter = linter if None is not linter else Linter()
@@ -256,11 +237,6 @@ class Service:
 			self.verify_and_persist_parent_issue(consumable, repo, active_parent, self_number=number, project_root=project_root, require_design_ready=True)
 		self.__api(f'repos/{repo}/issues/{number}', method='PATCH', payload=payload)
 		return number
-	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_03_not_planned_preflight_blocks_worktree_and_enforces_cap()`
-	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_01_cli_and_service_support_edit_labels()`
-	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_03_edit_labels_readback_mismatch_fails()`
-	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_04_handles_string_label_entries_on_readback()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	# @used-by :mod:`agent_tools.issues.service`
 	@classmethod
 	def bind_runtime_hooks(cls, *, verify_fn=None, dump_fn=None) -> None:
@@ -270,14 +246,9 @@ class Service:
 	def call_api(self, endpoint: str, *, method: str='GET', payload: dict[str, Any] | None=None, paginate: bool=False) -> Any:
 		return self.__api(endpoint, method=method, payload=payload, paginate=paginate)
 	# @used-by :func:`agent_tools.github_issue.cmd_audit_repo()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	def cmd_audit_repo(self, args: argparse.Namespace) -> int:
 		return RepoAuditor(self.__api, self.linter, args).audit()
 	# @used-by :func:`agent_tools.github_issue.cmd_close()`
-	# @used-by :meth:`test_addon_observability.AddonObservabilityTests.test_close_blocks_antigravity_addons_when_companion_unhealthy()`
-	# @used-by :meth:`test_convergence_sibling_supersession_and_not_planned.ConvergenceSiblingAndNotPlannedTests.test_03_not_planned_preflight_blocks_worktree_and_enforces_cap()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
-	# @used-by :meth:`test_polyglot_land.PolyglotLandTests.test_close_blocks_on_unhealthy_repo_health_command()`
 	def cmd_close(self, args: argparse.Namespace) -> int:
 		repo, number, consumable = (self.linter.validate_repo(args.repo), args.issue, [])
 		target_locale, project_root = (getattr(args, 'target_locale', 'en-US') or 'en-US', getattr(args, 'project_root', None))
@@ -290,7 +261,6 @@ class Service:
 			r = 2 if not comment_ok else self.__finalize_close(args, repo, number, comment_id, code_repo, consumable, project_root)
 		return r
 	# @used-by :func:`agent_tools.github_issue.cmd_comment()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	def cmd_comment(self, args: argparse.Namespace) -> int:
 		repo = self.linter.validate_repo(args.repo)
 		b_path, b_raw, body = self.linter.read_utf8_no_bom_file(args.body_file)
@@ -304,11 +274,6 @@ class Service:
 			r = self.run_verified_mutation(action='comment', repo=repo, consumable=consumable, target_locale=target_locale, container_text=container_text, expected_title=None, expected_body=body, write_fn=lambda: self.__write_comment(args, repo, body), read_fn=lambda cid: self.__api(f'repos/{repo}/issues/comments/{cid}', method='GET'), kind='comment', id_key='comment_id', consume_input=args.consume_input, project_root=project_root)
 		return r
 	# @used-by :func:`agent_tools.github_issue.cmd_create()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
-	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_01_create_blocks_unparented_replacement_of_child_issue_and_preserves_dirty_gate()`
-	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_02_create_blocks_active_not_planned_slot_overlap_and_admits_root_problem_or_closed_parent()`
-	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_05_r1_f1_f2_f5_github_issues_closed_parent_fence_and_linked_refusal()`
-	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_07_r2_f6_f2_no_local_clone_and_consumable_backed_parent_without_project_root()`
 	def cmd_create(self, args: argparse.Namespace) -> int:
 		repo, consumable = (self.linter.validate_repo(args.repo), [])
 		target_locale, project_root = (getattr(args, 'target_locale', 'en-US') or 'en-US', getattr(args, 'project_root', None))
@@ -329,11 +294,6 @@ class Service:
 			r = self.__execute_create(args, repo, title, body, eff_parent, consumable, target_locale, project_root)
 		return r
 	# @used-by :func:`agent_tools.github_issue.cmd_edit()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
-	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_01_cli_and_service_support_edit_labels()`
-	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_02_requires_at_least_one_edit_field()`
-	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_03_edit_labels_readback_mismatch_fails()`
-	# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_04_handles_string_label_entries_on_readback()`
 	def cmd_edit(self, args: argparse.Namespace) -> int:
 		repo, number, consumable = (self.linter.validate_repo(args.repo), args.issue, [])
 		target_locale, project_root = (getattr(args, 'target_locale', 'en-US') or 'en-US', getattr(args, 'project_root', None))
@@ -350,23 +310,17 @@ class Service:
 			r = self.__execute_edit(args, repo, number, title, body, parent_num, active_parent, eff_parent, consumable, target_locale, project_root, labels=labels)
 		return r
 	# @used-by :func:`agent_tools.github_issue.cmd_fetch()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	def cmd_fetch(self, args: argparse.Namespace) -> int:
 		return IssueFetcher(self, args).fetch()
 	# @used-by :func:`agent_tools.github_issue.cmd_lint()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 	def cmd_lint(self, args: argparse.Namespace) -> int:
 		return IssueLintRunner(self.linter, args).run()
 	# @used-by :func:`agent_tools.github_issue.cmd_transfer_repo()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	def cmd_transfer_repo(self, args: argparse.Namespace) -> int:
 		return RepoTransferRunner(self.__api, self.linter, self.workspace, args).transfer()
 	# @used-by :meth:`Service.__execute_create()`
 	# @used-by :meth:`Service.__execute_edit()`
 	# @used-by :meth:`Service.cmd_comment()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	def run_verified_mutation(self, *, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, expected_body: str | None, write_fn, read_fn, kind: str, id_key: str, consume_input: bool, project_root: str | Path | None, parent_number: int | None=None, self_number: int | None=None, check_structure_policy: bool=True, post_write_fn=None, expected_body_fn=None, expected_labels: list[str] | None=None) -> int:
 		eff_struct = check_structure_policy and ('comment' != kind)
 		# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
@@ -399,7 +353,6 @@ class Service:
 	# @used-by :meth:`Service.__edit_parent_only()`
 	# @used-by :meth:`Service.__write_created_issue()`
 	# @used-by :meth:`Service.__write_edited_issue()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03a_triage_locks_issue_first_seeding_child_and_inheritance_while_preserving_fetch()`
 	def verify_and_persist_parent_issue(self, source_files: list[tuple[Path, bytes]], repo: str, parent_number: int, *, self_number: int | None=None, project_root: str | Path | None=None, require_open: bool=False, require_design_ready: bool=False) -> dict[str, Any]:
 		pnum = int(parent_number)
 		if None is not self_number and pnum == int(self_number):

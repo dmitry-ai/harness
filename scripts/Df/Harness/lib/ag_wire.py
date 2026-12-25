@@ -10,7 +10,6 @@ _ORCHESTRATOR_PAREN_RE = re.compile('^Orchestrator\\s*\\((.+)\\)$', re.IGNORECAS
 _ORCHESTRATOR_SLUG_RE = re.compile('^orchestrator[-:/\\s]+(.+)$', re.IGNORECASE)
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # @used-by :func:`_decode_message_payload()`
-# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_platform_turn_scanner_and_ag_tail()`
 def _decode_media_lines(msg_fields: list) -> str | None:
 	medias: list[str] = []
 	for field, kind, val in msg_fields:
@@ -186,8 +185,6 @@ def _wire_step_values(values: list, field: int) -> list:
 # @used-by :meth:`Df.Harness.Meta.TimestampFormatter.TimestampFormatter.split_model_and_effort()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__has_mismatch()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__finalize_segment()`
-# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_02_ag_wire_parses_standard_gemini_display_and_dual_model_orchestrator()`
-# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_07_review_prover_orchestrator_inherit_dotted_gemini_versions_and_rogue_step_without_executor_meta()`
 def dfh_configuration(value) -> dict:
 	if not isinstance(value, str) or (not value.strip()):
 		r: dict = {'model': None, 'effort': None}
@@ -228,7 +225,6 @@ def dfh_decode_user_step_entry(payload, status: int, index: int, load_transcript
 		raise ValueError('Exact native user text is unavailable; do not reconstruct it from summaries')
 	return (r, meta)
 # @used-by :func:`Df.Harness.lib.turn_routing_ops._extract_step_text_from_db()`
-# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 def dfh_extract_step_text(payload) -> str | None:
 	r: str | None = None
 	try:
@@ -263,9 +259,6 @@ def dfh_extract_user_step_meta(msg_fields: list) -> dict:
 	return {'has_structured_items': True, 'slash_commands': slash_commands} if has_items else {}
 # 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_observed_matches_executor()`
-# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_03_generation_matches_executor_supports_gemini_templates_and_orchestrator_rejects_foreign()`
-# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_07_review_prover_orchestrator_inherit_dotted_gemini_versions_and_rogue_step_without_executor_meta()`
-# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 def dfh_generation_matches_executor(generation_model, executor_model) -> bool:
 	r = False
 	if isinstance(generation_model, str) and generation_model.strip() and isinstance(executor_model, str) and executor_model.strip():

@@ -60,8 +60,6 @@ class DesignIssueScopeResolver:
 				pass
 		return r
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.evaluate_pre_tool_write()`
-	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_01_design_issue_scope_resolver_extracts_resolves_and_filters_turns()`
-	# @used-by :meth:`test_design_proxy_worktree_sibling_isolation.DesignProxyWorktreeSiblingIsolationTests.test_01_active_turn_issue_urls_excludes_closed_issues()`
 	@staticmethod
 	def active_turn_issue_urls(roots: Sequence[Path], repo: Path | None, conversation_id: str | None) -> list[str]:
 		cid = str(conversation_id or '').strip().lower()
@@ -74,7 +72,6 @@ class DesignIssueScopeResolver:
 		return out
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.evaluate_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.extract_added_issue_urls()`
-	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_01_design_issue_scope_resolver_extracts_resolves_and_filters_turns()`
 	@staticmethod
 	def extract_added_issue_urls(base_text: str | None, new_text: str | None) -> list[str]:
 		found: list[str] = []
@@ -92,7 +89,6 @@ class DesignIssueScopeResolver:
 		return found
 	# @used-by :meth:`DesignIssueScopeResolver.scoped_urls()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.resolve_parent_issue_url()`
-	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_01_design_issue_scope_resolver_extracts_resolves_and_filters_turns()`
 	@staticmethod
 	def resolve_parent_issue_url(issue_url: str, roots: Sequence[Path], repo: Path | None) -> str:
 		m = DesignIssueScopeResolver.__ISSUE_URL_RE.search(str(issue_url or ''))
@@ -122,7 +118,6 @@ class DesignIssueScopeResolver:
 					out.append(raw_u)
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__select_designs()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.response_unit_satisfied_by_design()`
-	# @used-by :meth:`test_arch_evaluator_and_ledger_decomposition.ArchEvaluatorAndLedgerDecompositionTests.test_01_design_issue_scope_resolver_extracts_resolves_and_filters_turns()`
 	@staticmethod
 	def scoped_urls(raw_urls: Sequence[str], roots: Sequence[Path], repo: Path | None) -> set[str]:
 		out: set[str] = set()

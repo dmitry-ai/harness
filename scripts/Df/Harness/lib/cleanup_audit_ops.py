@@ -128,7 +128,6 @@ def dfh_record_cleanup_answer_log(body, *, now=None, log_root=None, config=None,
 	return {'path': str(target), 'timestamp': timestamp, 'metadata': meta, 'manifest': m_str, 'answer': clean_body, 'log_sha256': hashlib.sha256(payload).hexdigest(), 'body_sha256': hashlib.sha256(clean_body.encode('utf-8')).hexdigest()}
 # 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
 # @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.run()`
-# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_01_cleanup_lock_scoped_per_workspace_and_preserves_live_upwork()`
 def dfh_resolve_cleanup_lock_path(config: dict | None=None) -> Path:
 	ws_raw = config.get('workspace_root') if isinstance(config, dict) else None
 	ws = Path(ws_raw).resolve() if ws_raw else None

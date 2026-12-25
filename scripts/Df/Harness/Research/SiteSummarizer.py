@@ -7,7 +7,6 @@ import json
 class SiteSummarizer:
 	# @used-by :func:`agent_tools.research.compute_site_summary()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__build_batch_result()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_batch_http_and_browser_collectors_and_site_summarizer()`
 	def __init__(self, root, results) -> None:
 		self.__root = root
 		self.__results = results
@@ -57,7 +56,6 @@ class SiteSummarizer:
 			state['descriptions'].setdefault(desc, []).append(url)
 	# @used-by :func:`agent_tools.research.compute_site_summary()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__build_batch_result()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_batch_http_and_browser_collectors_and_site_summarizer()`
 	def summarize(self) -> dict:
 		from agent_tools.path_registry import project_paths
 		kb_dir = project_paths(self.__root, exact_root=True).kb_dir

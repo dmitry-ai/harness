@@ -21,15 +21,6 @@ _AGENT_NAME_SET = frozenset((n.lower() for n in AGENT_PROCESS_NAMES))
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 class DeployStateStore:
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__init__()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_02_dual_fifo_leases_isolate_local_remote_prevent_self_race_and_support_hold_release()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_03_git_state_fingerprint_and_local_verify_receipt_roundtrip()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_04_guard_enforces_readonly_turn_local_verify_local_lease_and_git_vendor_safety()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_09_remediation_f1_f6_f7_quoting_setup_upgrade_and_nested_git_root()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_10_remediation_f2_f3_f4_f5_holds_heartbeat_ambiguous_turns_and_toctou()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_11_force_release_with_active_conversation_and_no_hold()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_12_r2_f1_guard_fail_closed_duplicate_cid_unmatched_cid_and_codex_unavailable()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_13_r2_f2_f3_f4_remote_self_hold_verify_release_errors_and_keyed_stale_holds()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_14_r3_f1_codex_live_rollout_scan_allows_writes_and_blocks_readonly()`
 	def __init__(self, config: DeployConfig) -> None:
 		self.__cfg = config
 	# @used-by :meth:`DeployStateStore.release_lease()`
@@ -156,11 +147,6 @@ class DeployStateStore:
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__lease_acquire()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__run_local_locked()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__run_remote_locked()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_02_dual_fifo_leases_isolate_local_remote_prevent_self_race_and_support_hold_release()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_04_guard_enforces_readonly_turn_local_verify_local_lease_and_git_vendor_safety()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_10_remediation_f2_f3_f4_f5_holds_heartbeat_ambiguous_turns_and_toctou()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_11_force_release_with_active_conversation_and_no_hold()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_13_r2_f2_f3_f4_remote_self_hold_verify_release_errors_and_keyed_stale_holds()`
 	def acquire_lease(self, env_name: str, *, owner: str | None=None, wait: bool=True, timeout: float=600.0, ttl: float=DEFAULT_TTL_SECONDS, poll_interval: float=DEFAULT_POLL_SECONDS, pid: int | None=None) -> dict[str, Any]:
 		lease = self.__lease_for(env_name, owner)
 		res = lease.acquire(wait=wait, timeout=timeout, ttl=ttl, poll_interval=poll_interval, pid=pid)
@@ -190,9 +176,6 @@ class DeployStateStore:
 	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.check_remote()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.status()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.verify_local()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_03_git_state_fingerprint_and_local_verify_receipt_roundtrip()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_04_guard_enforces_readonly_turn_local_verify_local_lease_and_git_vendor_safety()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_09_remediation_f1_f6_f7_quoting_setup_upgrade_and_nested_git_root()`
 	def inspect_git_state(self, *, module_filters: Sequence[str]=()) -> dict[str, Any]:
 		m_head, m_clean = self.__inspect_repo(self.__cfg.magento_root)
 		dirty: list[str] = [] if m_clean else [self.__cfg.magento_root.as_posix()]
@@ -210,7 +193,6 @@ class DeployStateStore:
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__lease_acquire()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__run_local_locked()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__run_remote_locked()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_13_r2_f2_f3_f4_remote_self_hold_verify_release_errors_and_keyed_stale_holds()`
 	def is_same_conversation_hold(self, env_name: str, conversation_id: str) -> bool:
 		norm = conversation_id.strip().lower()
 		r = False
@@ -226,10 +208,6 @@ class DeployStateStore:
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__lease_release()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.deploy()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.status()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_02_dual_fifo_leases_isolate_local_remote_prevent_self_race_and_support_hold_release()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_10_remediation_f2_f3_f4_f5_holds_heartbeat_ambiguous_turns_and_toctou()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_11_force_release_with_active_conversation_and_no_hold()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_13_r2_f2_f3_f4_remote_self_hold_verify_release_errors_and_keyed_stale_holds()`
 	def lease_status(self, env_name: str) -> dict[str, Any]:
 		return self.__lease_for(env_name).status()
 	# @used-by :meth:`DeployStateStore.match_local_verify()`
@@ -238,7 +216,6 @@ class DeployStateStore:
 		return self.__read_json(self.__cfg.receipts_dir / 'local-verify.json')
 	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.check_remote()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.status()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_03_git_state_fingerprint_and_local_verify_receipt_roundtrip()`
 	def match_local_verify(self, git_state: Mapping[str, Any]) -> tuple[bool, str]:
 		rec = self.load_local_verify_receipt()
 		if None is rec:
@@ -254,18 +231,15 @@ class DeployStateStore:
 		return r
 	# @used-by :meth:`DeployStateStore.record_local_hold()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__lease_acquire()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_13_r2_f2_f3_f4_remote_self_hold_verify_release_errors_and_keyed_stale_holds()`
 	def record_hold(self, env_name: str, conversation_id: str, owner: str) -> dict[str, Any]:
 		doc = {'conversation_id': conversation_id.strip().lower(), 'env': env_name, 'owner': owner, 'recorded_at': datetime.now(timezone.utc).isoformat()}
 		self.__write_json(self.__hold_file(env_name), doc)
 		return doc
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__finalize_local_run()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_02_dual_fifo_leases_isolate_local_remote_prevent_self_race_and_support_hold_release()`
 	def record_local_hold(self, conversation_id: str, owner: str) -> dict[str, Any]:
 		return self.record_hold('local', conversation_id, owner)
 	# @used-by :meth:`DeployStateStore.release_local_hold()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__lease_release()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_13_r2_f2_f3_f4_remote_self_hold_verify_release_errors_and_keyed_stale_holds()`
 	def release_hold(self, env_name: str, conversation_id: str, *, force: bool=False) -> dict[str, Any]:
 		hfile = self.__hold_file(env_name)
 		hfile.parent.mkdir(parents=True, exist_ok=True)
@@ -285,16 +259,12 @@ class DeployStateStore:
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__lease_release()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__run_local_locked()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__run_remote_locked()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_02_dual_fifo_leases_isolate_local_remote_prevent_self_race_and_support_hold_release()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_04_guard_enforces_readonly_turn_local_verify_local_lease_and_git_vendor_safety()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_10_remediation_f2_f3_f4_f5_holds_heartbeat_ambiguous_turns_and_toctou()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_13_r2_f2_f3_f4_remote_self_hold_verify_release_errors_and_keyed_stale_holds()`
 	def release_lease(self, env_name: str, *, owner: str | None=None, force: bool=False) -> dict[str, Any]:
 		rel = self.__lease_for(env_name, owner).release(force=force)
 		if rel['released']:
 			self.__clear_hold_file(env_name, expected_owner=owner, clear_all=force)
 		return rel
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_02_dual_fifo_leases_isolate_local_remote_prevent_self_race_and_support_hold_release()`
+	# @used-by unused
 	def release_local_hold(self, conversation_id: str, *, force: bool=False) -> dict[str, Any]:
 		return self.release_hold('local', conversation_id, force=force)
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__lease_acquire()`
@@ -308,8 +278,6 @@ class DeployStateStore:
 			r = anc if None is not anc else (os.getppid() or os.getpid())
 		return r
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.verify_local()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_03_git_state_fingerprint_and_local_verify_receipt_roundtrip()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_04_guard_enforces_readonly_turn_local_verify_local_lease_and_git_vendor_safety()`
 	def save_local_verify_receipt(self, git_state: Mapping[str, Any], *, local_url: str, checks: Sequence[Mapping[str, Any]], conversation_id: str | None=None, owner: str | None=None, evidence_paths: Sequence[str]=()) -> dict[str, Any]:
 		valid = bool(git_state.get('clean')) and bool(checks) and all((bool(c.get('ok')) for c in checks))
 		doc = {'checks': [dict(c) for c in checks], 'conversation_id': str(conversation_id or ''), 'evidence_paths': list(evidence_paths), 'local_url': local_url, 'magento_head': git_state.get('magento_head', ''), 'magento_root': self.__cfg.magento_root.as_posix(), 'module_heads': dict(git_state.get('module_heads') or {}), 'owner': str(owner or ''), 'project_root': self.__cfg.project_root.as_posix(), 'schema_version': 1, 'state_sha256': git_state.get('state_sha256', ''), 'valid': valid, 'verified_at': datetime.now(timezone.utc).isoformat()}

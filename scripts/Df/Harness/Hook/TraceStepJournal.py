@@ -102,7 +102,6 @@ class TraceStepJournal:
 		replace_bytes(idx_path, (json.dumps(payload, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 		cls.journal_path(idx_path).unlink(missing_ok=True)
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._read_incremental_tail()`
-	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_06_journal_prevents_concurrent_overlap_and_heals_corrupt_tail()`
 	@classmethod
 	def append_delta(cls, idx_path: Path | None, fh: Any, source: str, expected_offset: int, total_bytes: int, all_rows: Sequence[Mapping[str, Any]], added_rows: Sequence[Mapping[str, Any]], prior_delta_rows: int, *, to_entry: Callable[..., dict[str, Any]], read_slice_sha256: Callable[[Any, int, int], str], replace_bytes: Callable[[Path, bytes], None]) -> None:
 		if None is not idx_path and expected_offset < total_bytes:
@@ -119,10 +118,6 @@ class TraceStepJournal:
 	# @used-by :meth:`TraceStepJournal.__write_delta_locked()`
 	# @used-by :meth:`TraceStepJournal.__write_full_locked()`
 	# @used-by :meth:`TraceStepJournal.load_combined()`
-	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_concurrent_save_disk_index_balks_when_sidecar_lock_busy()`
-	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_02_cold_code_call_uses_shared_span_reader_append_journal_and_segment_cache()`
-	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_03_trace_step_journal_compacts_at_threshold_and_recovers_truncated_tail()`
-	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_06_journal_prevents_concurrent_overlap_and_heals_corrupt_tail()`
 	@staticmethod
 	def journal_path(idx_path: Path) -> Path:
 		return idx_path.with_name(f'{idx_path.stem}.journal.jsonl')

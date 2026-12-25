@@ -8,7 +8,6 @@ class NumericGrounding:
 	# @used-by :func:`agent_tools.claims.grounded_numbers_for_claim()`
 	# @used-by :meth:`Df.Harness.Review.Classifier.Classifier.__resolve_claim()`
 	# @used-by :meth:`NumericGrounding.__compute()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
 	def __init__(self, claim, index=None, visited=None, memo=None) -> None:
 		self.__claim = claim
 		self.__index = index
@@ -68,7 +67,6 @@ class NumericGrounding:
 	# @used-by :func:`agent_tools.claims.grounded_numbers_for_claim()`
 	# @used-by :meth:`Df.Harness.Review.Classifier.Classifier.__resolve_claim()`
 	# @used-by :meth:`NumericGrounding.__compute()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
 	def grounded_numbers(self) -> set[str]:
 		ident = self.__claim.get('id') if isinstance(self.__claim, dict) else None
 		has_id = isinstance(ident, str) and bool(ident.strip())

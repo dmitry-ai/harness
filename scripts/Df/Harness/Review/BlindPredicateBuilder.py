@@ -6,13 +6,11 @@ import re
 class BlindPredicateBuilder:
 	# @used-by :func:`agent_tools.review.build_blind_verification_predicates()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__build_data()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_merkle_and_predicates()`
 	def __init__(self, manifest: list[dict], value: dict) -> None:
 		self.__manifest = manifest
 		self.__value = value
 	# @used-by :func:`agent_tools.review.build_blind_verification_predicates()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__build_data()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_merkle_and_predicates()`
 	def build(self) -> list[dict]:
 		index = ClaimEvidenceCollector.claim_index(self.__value)
 		r: list[dict] = []

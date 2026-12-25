@@ -43,9 +43,7 @@ class Link6RepoBlobCheck:
 			r = Link6RepoBlobCheck.__collect_file_issues(ctx.target.path, text, exp_root)
 		return r
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
-	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_03_scratch_drafts_skip_root_scan_and_stateless_payloads_skip_policy_disk_io()`
-	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_05_r1_fixes_transcript_path_session_id_link6_regex_and_doc4_ratchet_parity()`
-	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_03_link6_and_verify1_atomic_checks_honor_surface_and_scratch_exclusions()`
+	# @used-by unused
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		text = ctx.raw_text()
 		issues = self.__collect_issues(ctx, text) if text else []

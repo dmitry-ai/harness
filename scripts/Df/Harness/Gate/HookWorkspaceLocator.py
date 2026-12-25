@@ -148,7 +148,6 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.resolve_turn_context()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__payload_identity()`
 	# @used-by :meth:`HookWorkspaceLocator.resolve_payload_workspace()`
-	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_01_locator_and_active_turn_pointer_opencode_fast_bootstrap_and_case()`
 	@classmethod
 	def extract_payload_context(cls, payload: Mapping[str, Any]) -> tuple[str, Path | None, Path | None]:
 		t_raw = str(payload.get('transcriptPath') or '').strip()

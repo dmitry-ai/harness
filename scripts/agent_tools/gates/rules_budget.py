@@ -6,6 +6,5 @@ NAME = RulesBudgetGate.NAME
 PRIORITY = RulesBudgetGate.PRIORITY
 TOOLS = RulesBudgetGate.TOOLS
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__load_builtin_entry()`
-# @used-by :meth:`test_rules_audit.RulesAuditTests.test_pre_tool_use_rules_budget_and_doctor_and_pre_commit_enforce_limits()`
 def check(name: str, args: dict, payload: dict | None=None) -> str | None:
 	return RulesBudgetGate().check(name, args, payload)

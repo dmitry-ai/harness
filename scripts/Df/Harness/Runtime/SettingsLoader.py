@@ -43,9 +43,6 @@ class SettingsLoader:
 	# @used-by :meth:`Df.Harness.Platform.Codex.ToolTraceReader.ToolTraceReader.run()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.__allowed_db_paths()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__allowed_db_paths()`
-	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests._ag_ops()`
-	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_01_runtime_json_declares_antigravity_tiers_fail_closed_roles_and_model_pricing()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_runtime_and_shadow_subsystem_classes()`
 	def __init__(self, path: str | Path | None=None, *, default_file_fn: Any=None, primary: Path | None=None, code_anchor: Path | None=None, registry_file: Path | None=None) -> None:
 		self.__path = path
 		self.__default_file_fn = default_file_fn
@@ -96,8 +93,5 @@ class SettingsLoader:
 	# @used-by :meth:`Df.Harness.Platform.Codex.ToolTraceReader.ToolTraceReader.run()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.__allowed_db_paths()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__allowed_db_paths()`
-	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests._ag_ops()`
-	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_01_runtime_json_declares_antigravity_tiers_fail_closed_roles_and_model_pricing()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_runtime_and_shadow_subsystem_classes()`
 	def run(self) -> dict:
 		return dfh_load_cached_settings(self.__resolve_file(), dfh_validate_runtime)

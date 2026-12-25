@@ -22,15 +22,6 @@ class EvidenceQuerier:
 	# @used-by :func:`agent_tools.research.evidence_query()`
 	# @used-by :meth:`Df.Harness.Analysis.CodeOutlineCli.CodeOutlineCli.__query_evidence_by_url()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceExcerptHydrator.EvidenceExcerptHydrator.hydrate()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
-	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_02_evidence_querier_multi_anchor_and_per_url_quote_windows()`
-	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_07_pre_heading_quote_www_canonicalization_and_third_party_github_policy()`
-	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_01_evidence_querier_exact_match_valid_only_and_bounded_excerpts()`
-	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_06_evidence_querier_and_hydrator_admit_scoped_error_probes_only_when_allowed()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_07_error_probe_querier_ignores_untrusted_body_and_preserves_key_order()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_08_evidence_querier_enforces_one_way_failed_apex_www_isolation()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_10_failed_apex_valid_isolation_error_probe_metadata_only_and_nondict_locator_fail_closed()`
 	def __init__(self, root, *, urls=None, include_anchors: bool=False, grep_pattern: str | None=None, context_lines: int=2, max_matches: int=20, include_excerpts: bool=False, max_excerpt_chars: int=1500, exact_url_match: bool=False, valid_only: bool=False, per_url_quotes: Mapping[str, Sequence[str]] | None=None, allowed_error_probe_urls: Collection[str] | None=None) -> None:
 		self.__root, self.__urls, self.__include_anchors, self.__grep_pattern = (root, urls, include_anchors, grep_pattern)
 		self.__context_lines, self.__max_matches, self.__include_excerpts = (context_lines, max_matches, include_excerpts)
@@ -358,15 +349,6 @@ class EvidenceQuerier:
 	# @used-by :func:`agent_tools.research.evidence_query()`
 	# @used-by :meth:`Df.Harness.Analysis.CodeOutlineCli.CodeOutlineCli.__query_evidence_by_url()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceExcerptHydrator.EvidenceExcerptHydrator.hydrate()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
-	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_02_evidence_querier_multi_anchor_and_per_url_quote_windows()`
-	# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_07_pre_heading_quote_www_canonicalization_and_third_party_github_policy()`
-	# @used-by :meth:`test_external_spec_memento_and_kb_credit.ExternalSpecMementoAndKbCreditTests.test_01_evidence_querier_exact_match_valid_only_and_bounded_excerpts()`
-	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_06_evidence_querier_and_hydrator_admit_scoped_error_probes_only_when_allowed()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_07_error_probe_querier_ignores_untrusted_body_and_preserves_key_order()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_08_evidence_querier_enforces_one_way_failed_apex_www_isolation()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_10_failed_apex_valid_isolation_error_probe_metadata_only_and_nondict_locator_fail_closed()`
 	def query(self) -> dict:
 		from agent_tools.path_registry import project_paths
 		pp = project_paths(self.__root, exact_root=True)

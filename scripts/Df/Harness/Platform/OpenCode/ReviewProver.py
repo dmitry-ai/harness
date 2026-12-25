@@ -31,7 +31,6 @@ class ReviewProver:
 	# @used-by :func:`agent_tools.platforms.opencode.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
 	# @used-by :meth:`ReviewProver.collect_verified_inputs()`
-	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_03_opencode_prover_verifier_and_crash_verifier_split_session_and_storage_root()`
 	def __init__(self, root, parent_id: str, reviewer_id: str, *, backend=None, instance=None, write: bool=True, wait_timeout: float=0.0, role: str='AA', storage_root=None, round_start_step: int | None=None, expected_final_step: int | None=None, expected_package_sha256: str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = root
 		self.__storage_root = storage_root
@@ -243,7 +242,6 @@ class ReviewProver:
 		return (json.dumps({'messages': messages, 'parts': parts, 'session': imm_sess}, ensure_ascii=False, sort_keys=True) + '\n').encode('utf-8')
 	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 	# @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_03_antigravity_codex_and_opencode_extract_arch_pivot_input_receipts_and_truncated_headers()`
 	@classmethod
 	def collect_verified_inputs(cls, root, parent_id: str, reviewer_id: str, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]], db_path: Path, *, role: str='ARCH') -> list[dict[str, Any]]:
 		prover = cls(root, parent_id, reviewer_id, write=False, role=role)
@@ -251,13 +249,11 @@ class ReviewProver:
 		return [item for msg in c_msgs for part in c_parts.get(str(msg['id']), ()) for item in prover.__extract_part_receipts(part, root_p, int(msg.get('seq') or 0), db_path)]
 	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 	# @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
-	# @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_02_reviewer_call_filter_envelopes_anti_spoof_and_multi_call_rows()`
 	@classmethod
 	def normalize_rows(cls, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
 		return cls.__build_normalized_rows(c_msgs, c_parts)
 	# @used-by :func:`agent_tools.platforms.opencode.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
-	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_03_opencode_prover_verifier_and_crash_verifier_split_session_and_storage_root()`
 	def run(self) -> dict[str, Any]:
 		paths = dfh_oc_paths(self.__backend, instance=self.__instance, conversation_id=self.__reviewer_id or self.__parent_id, settings_fn=self.__ops.get('settings'))
 		db_path = Path(paths['db_path']).resolve()

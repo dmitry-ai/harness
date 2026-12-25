@@ -125,7 +125,6 @@ class ReviewPackageState:
 	def __utc_now() -> str:
 		return datetime.now(timezone.utc).isoformat()
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
-	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_scope_key_and_pending_dispatched_isolation()`
 	@staticmethod
 	def all_dispatched(index: dict[str, Any], *, parent_id: str | None=None, issue_url: str | None=None) -> list[dict[str, Any]]:
 		pid = None if None is parent_id else ReviewPackageState.__norm(parent_id)
@@ -147,7 +146,6 @@ class ReviewPackageState:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__find_indexed_entry()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__validate_dispatch_target()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__warm_block_reason()`
-	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_04_epistemic_convergence_gate_cross_root_dispatch_prepare_unindexed_and_linked_repo()`
 	@staticmethod
 	def find_package(index: dict[str, Any], package_ref: str) -> tuple[str, dict[str, Any]] | None:
 		norm_ref = ReviewPackageState.__norm_path(package_ref)
@@ -159,7 +157,6 @@ class ReviewPackageState:
 					break
 		return r
 	# @used-by :meth:`ReviewPackageState.register_package()`
-	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_scope_key_and_pending_dispatched_isolation()`
 	@staticmethod
 	def initial_state(cached_approval: bool) -> str:
 		return ReviewPackageState.CACHED if cached_approval else ReviewPackageState.FROZEN
@@ -178,10 +175,6 @@ class ReviewPackageState:
 				entry['aborted_reviewer_id'] = reviewer_id
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.apply_dispatches()`
-	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_cached_approval_persists_terminal_cached_state_without_deadlock()`
-	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_full_lifecycle_frozen_dispatched_recorded_and_inspect_status()`
-	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_reprepare_preserves_dispatched_and_recorded_unless_superseded_by_cached()`
-	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_scope_key_and_pending_dispatched_isolation()`
 	@staticmethod
 	def mark_dispatched(index: dict[str, Any], package_ref: str, *, dispatched_at: str | None=None) -> str | None:
 		norm_ref = ReviewPackageState.__norm_path(package_ref)
@@ -197,8 +190,6 @@ class ReviewPackageState:
 		return r
 	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__record_review_entry()`
-	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_cached_approval_persists_terminal_cached_state_without_deadlock()`
-	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_scope_key_and_pending_dispatched_isolation()`
 	@staticmethod
 	def mark_recorded(index: dict[str, Any], pkg_sha: str, *, result: str | None=None, raw_result: str | None=None, review_id: str | None=None, recorded_at: str | None=None) -> bool:
 		entry = ReviewPackageState.__lookup_package(index, pkg_sha)
@@ -217,7 +208,6 @@ class ReviewPackageState:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.check_dispatch_allowed()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_store_prepare()`
-	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_scope_key_and_pending_dispatched_isolation()`
 	@staticmethod
 	def pending_dispatched(index: dict[str, Any], *, parent_id: str | None, issue_url: str | None, subject_kind: str | None, exclude_pkg_sha: str | None=None) -> list[dict[str, Any]]:
 		target = ReviewPackageState.scope_key(parent_id, issue_url, subject_kind)
@@ -225,7 +215,6 @@ class ReviewPackageState:
 		out = [ReviewPackageState.__to_dispatched_item(sha, e) for sha, e in ReviewPackageState.__package_items(index) if ReviewPackageState.DISPATCHED == e.get('state') and ReviewPackageState.__entry_scope_key(e) == target and ((not excl) or sha.lower() != excl)]
 		return ReviewPackageState.__sort_dispatched(out)
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.register_package_index()`
-	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_terminal_recorded_and_cached_invariants_in_register_package()`
 	@staticmethod
 	def register_package(index: dict[str, Any], pkg_rel: str, pkg_sha: str, payload: dict[str, Any], *, cached_approval: bool, created_at: str | None=None) -> str:
 		pkgs = index.setdefault('packages', {})
@@ -242,8 +231,6 @@ class ReviewPackageState:
 	# @used-by :meth:`ReviewPackageState.__entry_scope_key()`
 	# @used-by :meth:`ReviewPackageState.pending_dispatched()`
 	# @used-by :meth:`ReviewPackageState.register_package()`
-	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_cached_approval_persists_terminal_cached_state_without_deadlock()`
-	# @used-by :meth:`test_review_package_state.ReviewPackageStateTests.test_scope_key_and_pending_dispatched_isolation()`
 	@staticmethod
 	def scope_key(parent_id: str | None, issue_url: str | None, subject_kind: str | None) -> str:
 		pid = ReviewPackageState.__norm(parent_id)

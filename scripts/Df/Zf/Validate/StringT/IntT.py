@@ -17,7 +17,6 @@ class IntT(Validate):
 	# Validate integer values and integer strings including leading zeroes like `09`.
 	# https://github.com/mage2pro/core/blob/11.6.1/Zf/Validate/StringT/IntT.php#L10-L28
 	# @used-by :func:`Df.Qa.lib.validation.assert_.int.df_int()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_type_and_kv()`
 	# @see :meth:`Df.Zf.Validate.Validate.isValid()`
 	@override
 	def isValid(self, v: Any) -> bool:
@@ -36,7 +35,6 @@ class IntT(Validate):
 	# Return the singleton IntT validator instance.
 	# https://github.com/mage2pro/core/blob/11.6.1/Zf/Validate/StringT/IntT.php#L38
 	# @used-by :func:`Df.Qa.lib.validation.assert_.int.df_int()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_type_and_kv()`
 	@classmethod
 	def s(cls) -> IntT:
 		if None is cls.__s:

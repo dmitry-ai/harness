@@ -37,10 +37,6 @@ class BrowserMcpGate:
 		return r
 	# 2026-12-23 "Route CdpBypassGate and BrowserMcpGate through AspectCatalog GateEngine": https://github.com/dmitry-ai/harness/issues/871
 	# @used-by :func:`agent_tools.gates.browser_mcp.check()`
-	# @used-by :meth:`test_cdp_browser_gate_switch.CdpBrowserGateSwitchTests.test_02_browser_mcp_gate_routes_through_gate_engine_and_enforces_hard_invariants()`
-	# @used-by :meth:`test_cdp_browser_gate_switch.CdpBrowserGateSwitchTests.test_04_prefilters_handle_cwd_alternate_keys_and_skip_non_browser_mcp_imports()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		safe_args = args if isinstance(args, dict) else {}
@@ -56,7 +52,6 @@ class BrowserMcpGate:
 		return r
 	# @used-by :func:`agent_tools.gates.browser_mcp._turn_has_background_mcp_new_page()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.BrowserUserTabCheck.BrowserUserTabCheck.evaluate()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_browser_bulk_read_external_write_and_registry_gates()`
 	@staticmethod
 	def turn_has_background_mcp_new_page(payload: dict) -> bool:
 		t_raw = (payload or {}).get('transcriptPath') or ''

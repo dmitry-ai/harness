@@ -19,7 +19,6 @@ _WAIT_STUB_RU_BG_RE = re.compile(r'(?i)(?:^|\n)\s*(?:\u043f\u043e\u043b\u043d\u0
 _WAIT_STUB_RU_RE = re.compile(r'(?i)(?:^|\n|[.;]\s*)\s*(?:\u043e\u0436\u0438\u0434\u0430\u044e|\u0436\u0434\u0443)\s+(?:\u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u0438[\u044f\u044e]|\u043e\u043a\u043e\u043d\u0447\u0430\u043d\u0438[\u044f\u044e]|\u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438[\u044f\u044e]|\u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442(?:\u0430|\u043e\u0432)?)\s+(?:\u043e\u0441\u0442\u0430\u0432\u0448\w*\s+|\u0444\u043e\u043d\u043e\u0432\w*\s+|\u043f\u043e\u043b\u043d\w*\s+)?(?:\d+\s+)?(?:\u0441\u0443\u0431-?\u0430\u0433\u0435\u043d\u0442\w*|\u0437\u0430\u0434\u0430\u0447\w*|\u043a\u043e\u043c\u0430\u043d\u0434\w*|\u043f\u0440\u043e\u0433\u043e\u043d\w*|\u0442\u0435\u0441\u0442\w*|\u043f\u0440\u043e\u0432\u0435\u0440\u043a\w*)')
 # 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
 # @used-by :func:`dfh_local_uri_to_path()`
-# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_outcome_parser_and_trace_common_file_uri_delegation()`
 def _strip_win_extended_prefix(text: str) -> str:
 	return FileUriCodec.strip_win_extended_prefix(text)
 # @used-by :func:`Df.Harness.lib.ag_daemon.dfh_project_item_matches_root()`
@@ -37,7 +36,6 @@ def dfh_extract_resource_uri(res) -> str | None:
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_intermediate_or_language_issues()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__should_defer_segment()`
 # @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.antigravity_segment_is_interrupted()`
-# @used-by :meth:`test_background_wait_and_tdd_inheritance.BackgroundWaitAndTddInheritanceTests.test_waiting_stub_classifier_handles_ru_en_and_avoids_false_positives()`
 def dfh_is_waiting_status_stub(text: str) -> bool:
 	r = False
 	raw = (text or '').strip()
@@ -49,7 +47,6 @@ def dfh_is_waiting_status_stub(text: str) -> bool:
 # @used-by :func:`Df.Harness.lib.ag_inputs._match_event_subagents()`
 # @used-by :func:`Df.Harness.lib.trace_effects._track_invoke_subagent()`
 # @used-by :func:`Df.Harness.lib.trace_inspection.dfh_is_investigation_subagent()`
-# @used-by :meth:`test_turn_completion_auditors.TraceCommonTests.test_iter_antigravity_subagents_and_kb_persistence_parity()`
 def dfh_iter_antigravity_subagents(call) -> list[dict]:
 	r: list[dict] = []
 	if isinstance(call, dict) and 'invoke_subagent' == call.get('name'):
@@ -82,7 +79,6 @@ def dfh_iter_antigravity_subagents(call) -> list[dict]:
 # @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_request_scope()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__index_db_threads()`
 # @used-by :meth:`Df.Harness.Project.RegistrationValidator.RegistrationValidator.__check_antigravity()`
-# @used-by :meth:`test_remaining_codec_consumers.RemainingCodecConsumersTests.test_outcome_parser_and_trace_common_file_uri_delegation()`
 def dfh_local_uri_to_path(value, *, require_absolute: bool=False) -> Path:
 	raw = os.fspath(value) if isinstance(value, os.PathLike) else value
 	if not isinstance(raw, str) or (not raw):
@@ -131,7 +127,6 @@ def dfh_local_uri_to_path(value, *, require_absolute: bool=False) -> Path:
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__index_db_threads()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TitleSyncer.TitleSyncer.__read_db_title()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TokenSummarizer.TokenSummarizer.__scan_db()`
-# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_07_r2_slice_timestamps_effort_single_conn_and_sqlite_guard()`
 @contextmanager
 def dfh_open_readonly_sqlite(db_path, *, guard=None, query_only: bool=False, row_factory=None, timeout=None):
 	path = Path(db_path)

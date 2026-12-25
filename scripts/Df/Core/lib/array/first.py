@@ -24,8 +24,6 @@ from Df.Core.lib.array.other.ita import df_ita
 # @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__ag_timestamps()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.find_matching_recipes()`
 # @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__extract_bg_meta()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
-# @used-by :meth:`test_df_harness_dedup_s8.DfHarnessDedupS8Tests.test_first_last_starts_with_and_is_windows_delegation_to_df()`
 def df_first(i: Iterable[Any]) -> Any:
 	a = df_ita(i)
 	if not a:
@@ -35,7 +33,7 @@ def df_first(i: Iterable[Any]) -> Any:
 	return r
 # 2019-08-21 Return the first key of a dict (or 0 for a non-empty list), or None if empty.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/first.php#L38-L51
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
+# @used-by unused
 def df_first_key(a: dict[Any, Any] | list[Any]) -> Any:
 	if not a:
 		r: Any = None
@@ -55,8 +53,6 @@ def df_first_key(a: dict[Any, Any] | list[Any]) -> Any:
 # @used-by :meth:`Df.Core.Text.Regex.Regex.__execMatch()`
 # @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__ag_timestamps()`
 # @used-by :meth:`Df.Harness.Platform.ClarificationExtractor.ClarificationExtractor.__init__()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
-# @used-by :meth:`test_df_harness_dedup_s8.DfHarnessDedupS8Tests.test_first_last_starts_with_and_is_windows_delegation_to_df()`
 # @used-by :mod:`agent_tools.hook_runtime`
 def df_last(i: Iterable[Any]) -> Any:
 	a = df_ita(i)

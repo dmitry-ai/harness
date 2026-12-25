@@ -11,8 +11,7 @@ class SingleCodecAstVisitor(SingleCodecAstChecker):
 	@staticmethod
 	def __read_target_text(repo: Path, rel: str, use_index: bool) -> str | None:
 		return Enforcement.git_index_text(repo, rel) if use_index else ((repo / rel).read_text(encoding='utf-8', errors='replace') if (repo / rel).is_file() else None)
-	# @used-by :meth:`test_single_codec_boundary.SingleCodecBoundaryTests.test_git_index_isolation_and_staged_gates()`
-	# @used-by :meth:`test_single_codec_boundary.SingleCodecBoundaryTests.test_negative_staged_fixtures_both_index_modes()`
+	# @used-by unused
 	@classmethod
 	def verify_staged(cls, repo_root: Path, staged_paths: Sequence[str], *, use_index: bool=True) -> list[str]:
 		repo = Path(repo_root).resolve()

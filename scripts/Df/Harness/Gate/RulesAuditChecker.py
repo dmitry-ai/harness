@@ -122,7 +122,6 @@ class RulesAuditChecker:
 		return r
 	# @used-by :func:`agent_tools.rules_audit_checks.check_html_comments()`
 	# @used-by :meth:`RulesAuditChecker.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_rules_auditor_subprocess_and_xref_checker()`
 	@staticmethod
 	def check_html_comments(entries: list[dict]) -> list[dict]:
 		r: list[dict] = []
@@ -187,8 +186,6 @@ class RulesAuditChecker:
 	# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__check_shared_rule_content()`
 	# @used-by :meth:`RulesAuditChecker.check_instruction_drift()`
-	# @used-by :meth:`test_legacy_powershell_gate.LegacyPowerShellGateTests.test_04_rules_audit_rejects_unsafe_release_and_legacy_powershell_templates()`
-	# @used-by :meth:`test_legacy_powershell_gate.LegacyPowerShellGateTests.test_05_no_hardcoded_legacy_powershell_paths_in_governed_dirs()`
 	@staticmethod
 	def find_unsafe_templates(text: str) -> list[str]:
 		r: list[str] = []

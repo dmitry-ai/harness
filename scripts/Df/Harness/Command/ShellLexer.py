@@ -36,9 +36,6 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__iter_git_flag_paths()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.filter_pids_for_user_data_dir()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.select_shortcut_tokens()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_powershell_parser_differential_quoting_and_operators()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_segments_wrappers_and_python_edge_modes()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_shell_lexer_value_objects_and_wrappers()`
 	def __init__(self, text: str) -> None:
 		self.__text = str(text or '')
 	# @used-by :meth:`ShellLexer.tokenize()`
@@ -263,7 +260,6 @@ class ShellLexer:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__normalize_test_cmd()`
 	# @used-by :meth:`Df.Harness.Git.ShellSegmenter.ShellSegmenter.split()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_segments_wrappers_and_python_edge_modes()`
 	def split_segments(self) -> list[str]:
 		segs: list[str] = []
 		for group in self.split_token_segments():
@@ -312,10 +308,6 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.filter_pids_for_user_data_dir()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.select_shortcut_tokens()`
 	# @used-by :meth:`ShellLexer.split_token_segments()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_powershell_parser_differential_quoting_and_operators()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_shell_lexer_value_objects_and_wrappers()`
-	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_01_worktree_scope_prefilter_lru_cache_scoped_split_and_landed_state()`
-	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_04_scaling_6000_steps_30_worktrees_meets_o1_structural_and_ratio_budgets()`
 	def tokenize(self) -> list[ShellToken]:
 		text, n = (self.__text, len(self.__text))
 		i, out, heredocs = (0, [], [])

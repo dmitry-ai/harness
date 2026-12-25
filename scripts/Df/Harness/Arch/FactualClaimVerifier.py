@@ -109,7 +109,6 @@ class FactualClaimVerifier:
 		symbols = FactualClaimVerifier.__collect_symbols(tree.body)
 		return {'valid': True, 'claim': 'symbol_exists', 'target': rel, 'symbol': tok, 'verified': tok in symbols, 'symbols_sample': sorted(symbols)[:40]}
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_verify_factual_claim()`
-	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_01_factual_claim_verifier_ast_symbols_imports_and_sloc_ratchet()`
 	@staticmethod
 	def verify(repo: Path, rel_path: str, *, claim: str, symbol: str | None=None, limit: int | None=None) -> dict[str, Any]:
 		if claim not in FactualClaimVerifier.VALID_CLAIMS:

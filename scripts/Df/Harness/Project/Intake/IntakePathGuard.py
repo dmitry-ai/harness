@@ -14,7 +14,6 @@ class IntakePathGuard:
 	# @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__prepare_receipt()`
 	# @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__unlink_and_mark_drained()`
 	# @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.remaining()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_intake_classes()`
 	@classmethod
 	def inventory(cls, capture: Path) -> tuple[dict[str, bytes], set[str]]:
 		result, dirs = ({}, set())
@@ -48,7 +47,6 @@ class IntakePathGuard:
 	# @used-by :meth:`IntakePathGuard.inventory()`
 	# @used-by :meth:`IntakePathGuard.read_stable()`
 	# @used-by :meth:`IntakePathGuard.within()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_intake_classes()`
 	@classmethod
 	def plain(cls, path) -> Path:
 		resolved = Path(os.path.abspath(path))
@@ -81,8 +79,6 @@ class IntakePathGuard:
 	# @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__retire_entries()`
 	# @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__unlink_and_mark_drained()`
 	# @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.restore()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_intake_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_z_project_intake_and_context_full_coverage()`
 	@classmethod
 	def retired_path(cls, capture: Path, name: str) -> Path:
 		return cls.within(capture, name).with_name('.intake-retired-' + df_sha256(name.encode('utf-8'))[:24])
@@ -101,7 +97,6 @@ class IntakePathGuard:
 	# @used-by :meth:`Df.Harness.Project.Intake.ReceiptValidator.ReceiptValidator.validate()`
 	# @used-by :meth:`Df.Harness.Project.Intake.ReceiptValidator.ReceiptValidator.verify_snapshot()`
 	# @used-by :meth:`IntakePathGuard.retired_path()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_intake_classes()`
 	@classmethod
 	def within(cls, root: Path, relative) -> Path:
 		rel = Path(str(relative).replace('\\', '/'))

@@ -12,7 +12,6 @@ class StagedAstGuardsCheck:
 	ASPECT_ID = 'staged.ast_guards'
 	RULE_REF = 'EXEC-1'
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__staged_hard_specs()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_09_staged_ast_guards_live_policy_and_ratchet()`
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		rel = StagedGates.norm_rel(ctx.target.path)
 		raw = ctx.raw_text()

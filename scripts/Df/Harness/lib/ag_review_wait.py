@@ -45,7 +45,6 @@ def _extend_unique_prompts(out: list[str], texts) -> None:
 			out.append(txt)
 # @used-by :func:`dfh_wait_for_reviewer_final_step()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
-# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 def _is_reviewer_in_flight(conversations_db: Path, reviewer_id: str) -> bool:
 	r = False
 	if conversations_db.is_file():
@@ -149,7 +148,6 @@ def _sqlite_planner_final(conn: sqlite3.Connection, idx: int, rows: list) -> dic
 # 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__ag_has_review_input()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__slice_round()`
-# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_03_antigravity_codex_and_opencode_extract_arch_pivot_input_receipts_and_truncated_headers()`
 def dfh_ag_review_inputs(root: Any, rows: list[dict[str, Any]], parent_id: str, reviewer_id: str, *, role: str='ARCH', expected_package_sha256: str | None=None) -> list[dict[str, Any]]:
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
 	found: list[dict[str, Any]] = []
@@ -196,8 +194,6 @@ def dfh_resolve_parent_binding_inputs(backend, parent_id: str, parent_inputs: li
 # 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_proof_assignment()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
-# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_01_antigravity_nested_json_truncated_receipt_and_model_ids_slice()`
-# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 def dfh_reviewer_assigned_package(native_log: str | Path, package: str, *, parent_id: str | None=None, final_step: int | None=None, round_start_step: int | None=None) -> bool:
 	rows = dfh_read_jsonl_objects(Path(native_log))
 	r = False
@@ -226,9 +222,6 @@ def dfh_reviewer_incoming_prompts(rows: list, *, parent_id: str | None=None, par
 	return out
 # 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.run()`
-# @used-by :meth:`test_ag_review_sqlite_fallback.AgReviewSqliteFallbackTests.test_01_sqlite_planner_fallback_recovers_lagging_transcript()`
-# @used-by :meth:`test_ag_review_sqlite_fallback.AgReviewSqliteFallbackTests.test_02_sqlite_planner_ignores_step_with_tool_calls()`
-# @used-by :meth:`test_ag_review_sqlite_fallback.AgReviewSqliteFallbackTests.test_03_sqlite_planner_rejects_later_non_planner_step()`
 def dfh_wait_for_reviewer_final_step(paths: dict, backend: Path, reviewer_id: str, *, wait_timeout: float=0.0, poll_interval: float=0.2, transcript_path_fn, db_path_fn, completed_statuses, expected_final_step: int | None=None) -> tuple:
 	budget = min(max(0.0, float(wait_timeout or 0.0)), MAX_REVIEW_WAIT_SECONDS)
 	deadline = time.monotonic() + budget

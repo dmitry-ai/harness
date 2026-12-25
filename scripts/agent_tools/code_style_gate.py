@@ -9,9 +9,6 @@ from Df.Harness.Gate.CodeStyleStagedGate import CodeStyleStagedGate
 # @used-by :mod:`agent_tools.code_style_gate`
 def analyze_python_style(source: str) -> dict:
 	return CodeStyleAnalyzer(source).analyze()
-# @used-by :meth:`test_code_style_gate.CodeStyleGateTests.test_clean_code1_python_passes_all_checks()`
-# @used-by :meth:`test_code_style_gate.CodeStyleGateTests.test_legacy_ratchet_preserves_existing_violations_but_blocks_new_ones()`
-# @used-by :meth:`test_code_style_gate.CodeStyleGateTests.test_rejects_blank_lines_spaces_multireturn_non_yoda_and_double_quotes()`
 # @used-by :mod:`agent_tools.code_style_gate`
 def check_python_style_violations(path: str | Path, source: str, *, baseline_source: str | None=None) -> list[str]:
 	return CodeStyleChecker(path, source, baseline_source=baseline_source).check()

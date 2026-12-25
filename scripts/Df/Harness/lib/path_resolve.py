@@ -84,10 +84,6 @@ def _stat_unlinked_registry(target: Path) -> tuple[Path, os.stat_result]:
 # 2026-12-08 "Extract TrackedWorkspaceSpecification with exact canonical root boundary": https://github.com/dmitry-ai/harness/issues/596
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_tracked_workspace()`
 # @used-by :func:`agent_tools.path_registry.is_tracked_workspace()`
-# @used-by :func:`test_contract_invariants._run_roundtrip_topology_case()`
-# @used-by :meth:`test_nested_workspace_tracking.NestedWorkspaceTrackingTests.test_01_nested_registered_project_under_marker_bearing_ancestor_without_overrides()`
-# @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_01_nested_registered_workspace_under_marker_bearing_ancestor_is_not_hijacked()`
-# @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_02_opt_outs_direct_artifacts_and_dual_repo_v2_canonicalization_preserved()`
 def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_dirs: Any=None) -> tuple[bool, Path]:
 	return TrackedWorkspaceSpecification.resolve(root, registry=registry, projects_dirs=projects_dirs)
 # @used-by :func:`Df.Harness.lib.admission_ops.dfh_resolve_admission_proof_file()`
@@ -145,16 +141,6 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.resolve()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__collect_review_inputs()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.collect_verified_inputs()`
-# @used-by :meth:`helpers.CygwinShellStrategy.CygwinShellStrategy.__resolve_bash()`
-# @used-by :meth:`helpers.PwshShellStrategy.PwshShellStrategy.__resolve_pwsh()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
-# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_hook_emergency_and_path_tail()`
-# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_03_git_exe_roundtrips_special_chars_with_real_git_and_shells()`
-# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_04_paths_json_resolves_pwsh_and_candidates()`
-# @used-by :meth:`test_nested_workspace_tracking.NestedWorkspaceTrackingTests.test_01_nested_registered_project_under_marker_bearing_ancestor_without_overrides()`
-# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
-# @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_01_nested_registered_workspace_under_marker_bearing_ancestor_is_not_hijacked()`
-# @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_02_opt_outs_direct_artifacts_and_dual_repo_v2_canonicalization_preserved()`
 def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | Path | None=None, env: dict[str, str] | None=None, default_registry_file: Path=DEFAULT_REGISTRY_FILE) -> Registry:
 	target = _resolve_registry_target(registry_path, primary, env, default_registry_file)
 	target_abs, lst = _stat_unlinked_registry(target)
@@ -234,17 +220,6 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__find_reply_path()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.run()`
-# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_01_unchanged_pre_checkpoint_file_auto_verified_after_recover_checkpoint()`
-# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_02_modified_or_deleted_file_after_checkpoint_still_blocks_evicted_citations()`
-# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_04b_r1_file_uri_decoding_and_v1_active_worktrees()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_compaction_and_response_links()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_addon_and_markdown_ops()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
-# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_hook_emergency_and_path_tail()`
-# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_04_code_classifier_scoped_scope_cache_deduplicates_deleted_worktree_resolution()`
-# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_04_blocked_report_topic_matches_owner_and_roundtrips()`
 def dfh_project_paths(path_or_root: str | Path, *, registry: Any=None, env: dict[str, str] | None=None, exact_root: bool=False, journal_sig_fn: Any=None) -> ProjectPaths:
 	reg = registry or dfh_load_registry(env=env)
 	fast_key = (id(reg), str(path_or_root), bool(exact_root))
@@ -285,7 +260,6 @@ def dfh_resolve_journal_data_dir(eff: Path) -> Path:
 # @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_infer_project_root()`
 # @used-by :func:`_build_or_fetch_project_paths()`
 # @used-by :func:`agent_tools.path_registry.resolve_project_root()`
-# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 def dfh_resolve_project_root(target: str | Path, *, registry: Any=None, env: dict[str, str] | None=None, default_registry_file: Path=DEFAULT_REGISTRY_FILE) -> Path:
 	reg = registry or dfh_load_registry(env=env)
 	resolved = Path(target).resolve()
@@ -318,7 +292,6 @@ def dfh_same_project_root(first: str | Path | None, second: str | Path | None, *
 # @used-by :func:`Df.Harness.lib.cleanup_audit_ops.dfh_resolve_cleanup_lock_path()`
 # @used-by :func:`Df.Harness.lib.cleanup_store_ops._check_legacy_manifests()`
 # @used-by :func:`agent_tools.path_registry.store_path()`
-# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_01_cleanup_lock_scoped_per_workspace_and_preserves_live_upwork()`
 def dfh_store_path(name: str, *, registry: Any=None) -> Path:
 	val = dfh_store_value(name, registry=registry)
 	if not isinstance(val, str):
@@ -336,9 +309,6 @@ def dfh_store_value(name: str, *, registry: Any=None) -> Any:
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__normalize_arg_token()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_system_git()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLockFinder.WorktreeLockFinder.__resolve_pwsh()`
-# @used-by :meth:`helpers.CygwinShellStrategy.CygwinShellStrategy.__resolve_bash()`
-# @used-by :meth:`helpers.PwshShellStrategy.PwshShellStrategy.__resolve_pwsh()`
-# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_04_paths_json_resolves_pwsh_and_candidates()`
 def dfh_tool_list(name: str, *, project_root: str | Path | None=None, registry: Any=None) -> list[str]:
 	val = dfh_tool_value(name, project_root=project_root, registry=registry)
 	if isinstance(val, list):
@@ -351,8 +321,6 @@ def dfh_tool_list(name: str, *, project_root: str | Path | None=None, registry: 
 # @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_effective_git_hooks_dir()`
 # @used-by :func:`agent_tools.path_registry.tool_path()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__excluded_shim_dirs()`
-# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_03_git_exe_roundtrips_special_chars_with_real_git_and_shells()`
-# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_04_paths_json_resolves_pwsh_and_candidates()`
 def dfh_tool_path(name: str, *, project_root: str | Path | None=None, registry: Any=None) -> Path:
 	val = dfh_tool_value(name, project_root=project_root, registry=registry)
 	if not isinstance(val, str):
@@ -393,7 +361,6 @@ def dfh_tool_value(name: str, *, project_root: str | Path | None=None, registry:
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.run()`
 # @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__resolve_store()`
 # @used-by :meth:`Df.Harness.Runtime.SettingsLoader.SettingsLoader.__resolve_file()`
-# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_01_cleanup_lock_scoped_per_workspace_and_preserves_live_upwork()`
 def dfh_var_value(name: str, *, registry: Any=None) -> str:
 	reg = registry or dfh_load_registry()
 	if name not in reg.resolved_variables:

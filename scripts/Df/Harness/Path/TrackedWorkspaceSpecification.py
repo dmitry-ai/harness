@@ -23,14 +23,12 @@ class TrackedWorkspaceSpecification:
 			else:
 				r = None
 		return r
-	# @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_01_nested_registered_workspace_under_marker_bearing_ancestor_is_not_hijacked()`
+	# @used-by unused
 	@classmethod
 	def is_satisfied_by(cls, root: str | Path, *, registry: Any=None, projects_dirs: Any=None) -> bool:
 		return cls.resolve(root, registry=registry, projects_dirs=projects_dirs)[0]
 	# @used-by :func:`Df.Harness.lib.path_resolve.dfh_is_tracked_workspace()`
 	# @used-by :meth:`TrackedWorkspaceSpecification.is_satisfied_by()`
-	# @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_01_nested_registered_workspace_under_marker_bearing_ancestor_is_not_hijacked()`
-	# @used-by :meth:`test_tracked_workspace_specification.TrackedWorkspaceSpecificationTests.test_02_opt_outs_direct_artifacts_and_dual_repo_v2_canonicalization_preserved()`
 	@classmethod
 	def resolve(cls, root: str | Path, *, registry: Any=None, projects_dirs: Any=None) -> tuple[bool, Path]:
 		from Df.Harness.lib.path_resolve import dfh_load_registry

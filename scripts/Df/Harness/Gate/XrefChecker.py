@@ -46,7 +46,6 @@ class XrefChecker:
 	# @used-by :func:`agent_tools.xref_gate.check_file_xref_violations()`
 	# @used-by :meth:`Df.Harness.Gate.XrefPreToolGate.XrefPreToolGate.check()`
 	# @used-by :meth:`XrefChecker.verify_legacy_changed_files()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_thin_pretool_shims_and_checkers()`
 	def __init__(self, path: str | Path, source: str, *, baseline_source: str | None=None) -> None:
 		self.__path = path
 		self.__source = source or ''
@@ -123,7 +122,6 @@ class XrefChecker:
 		return f'XREF-GATE: {msg[6:]}' if msg.startswith('XREF: ') else (msg if msg.startswith('XREF-GATE:') else f'XREF-GATE: {msg}')
 	# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
 	# @used-by :meth:`Df.Harness.Gate.XrefStagedGate.XrefStagedGate.verify()`
-	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_06_self_hosted_xref_gates_route_engine_edits_and_clean_rollout_commits()`
 	@staticmethod
 	def has_worktree_xref_diff(repo: Path, base_ref: str='main') -> bool:
 		root = Path(repo).resolve()
@@ -167,7 +165,6 @@ class XrefChecker:
 			r = any((XrefChecker.has_xref_marker(fp.read_text(encoding='utf-8', errors='replace')) for _, fp in XrefChecker.__iter_repo_source_files(repo)))
 		return r
 	# @used-by :meth:`Df.Harness.Gate.XrefPreToolGate.XrefPreToolGate.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_rules_auditor_subprocess_and_xref_checker()`
 	@staticmethod
 	def is_pre_tool_governed(repo_root: Path | None, target: Path, new_text: str) -> bool:
 		has_sig = XrefChecker.has_xref_marker(new_text) or '@override' in new_text or '@Override' in new_text
@@ -180,7 +177,6 @@ class XrefChecker:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.XrefStagedGate.XrefStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.XrefWorktreeGate.XrefWorktreeGate.verify()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_rules_auditor_subprocess_and_xref_checker()`
 	@staticmethod
 	def is_repo_lang_synced(repo: Path, lang: str, changed_rels: set[str]) -> bool:
 		pat = XrefChecker.DEF_HINT_RE[lang]
@@ -203,7 +199,6 @@ class XrefChecker:
 	def lang_for_rel(rel: str) -> str | None:
 		return None if XrefChecker.__is_skipped_rel(rel) else XrefChecker.EXT_TO_LANG.get(df_path_suffix(rel))
 	# @used-by :meth:`Df.Harness.Gate.XrefPreToolGate.XrefPreToolGate.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_rules_auditor_subprocess_and_xref_checker()`
 	@staticmethod
 	def resolve_target(args: dict, payload: dict) -> tuple[Path | None, Path, str] | None:
 		raw_p = str(args.get('Path') or '').strip()
@@ -228,7 +223,6 @@ class XrefChecker:
 		return XrefChecker.__run_self_hosted_subprocess(root, lang, files, overrides_map, engine_overrides) if self_hosted and has_eng else Engine(root).check(lang=lang, files=files, overrides_map=overrides_map)
 	# @used-by :meth:`Df.Harness.Gate.XrefStagedGate.XrefStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.XrefWorktreeGate.XrefWorktreeGate.verify()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_rules_auditor_subprocess_and_xref_checker()`
 	@staticmethod
 	def verify_legacy_changed_files(repo: Path, lang: str, rels: list[str], cur_texts: dict[str, str | None], base_fn) -> list[str]:
 		errs: list[str] = []
@@ -241,7 +235,6 @@ class XrefChecker:
 	# @used-by :func:`agent_tools.xref_gate.check_file_xref_violations()`
 	# @used-by :meth:`Df.Harness.Gate.XrefPreToolGate.XrefPreToolGate.check()`
 	# @used-by :meth:`XrefChecker.verify_legacy_changed_files()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_thin_pretool_shims_and_checkers()`
 	def check(self) -> list[str]:
 		rel = Path(self.__path).as_posix()
 		lang = XrefChecker.lang_for_rel(rel)

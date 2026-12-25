@@ -6,9 +6,6 @@ class ComparisonContract:
 	# @used-by :func:`agent_tools.claims._comparison_structure()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.ComparisonValidator.ComparisonValidator.check()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.StructureAuditor.StructureAuditor.__check_impact_and_ops()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_arithmetic_and_grounding_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_remaining_edge_paths()`
 	def __init__(self, value, field: str, claim: dict, evidence) -> None:
 		self.__value = value
 		self.__field = field
@@ -21,9 +18,6 @@ class ComparisonContract:
 	# @used-by :func:`agent_tools.claims._comparison_structure()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.ComparisonValidator.ComparisonValidator.check()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.StructureAuditor.StructureAuditor.__check_impact_and_ops()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_arithmetic_and_grounding_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_remaining_edge_paths()`
 	def issues(self) -> list[dict]:
 		v = self.__value
 		has_dep = isinstance(self.__claim.get('derived_from'), list) and bool(self.__claim['derived_from'])

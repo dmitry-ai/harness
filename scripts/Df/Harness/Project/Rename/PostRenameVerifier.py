@@ -101,7 +101,6 @@ class PostRenameVerifier:
 		return post_j
 	# @used-by :func:`agent_tools.project_rename_verify.capture_pre_rename_snapshot()`
 	# @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.rename()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_z_project_website_and_extra_loom_coverage()`
 	@classmethod
 	def capture_pre_snapshot(cls, old_root: Path, *, review_auth_fn=None, stage_statuses_fn=None) -> dict:
 		wf_state, stages = cls.__probe_workflow(old_root, stage_statuses_fn)
@@ -111,7 +110,6 @@ class PostRenameVerifier:
 		return {'workflow_stages': stages, 'has_reviews': has_reviews, 'review_auth_ok': rev_ok, 'configure_valid': cfg_ok, 'journal_errors': cls.__collect_journal_errors(old_root)}
 	# @used-by :func:`agent_tools.project_rename_verify.infer_launcher_root()`
 	# @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.rename()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_rename_classes()`
 	@staticmethod
 	def infer_launcher_root(old_root: Path, daily_root: Path | None, launcher_root: Path | None) -> Path | None:
 		if None is not launcher_root:

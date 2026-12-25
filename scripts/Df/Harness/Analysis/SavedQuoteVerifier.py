@@ -10,8 +10,6 @@ class SavedQuoteVerifier:
 	# @used-by :func:`agent_tools.evidence.verify_saved_quote()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.PrimaryCapabilities.PrimaryCapabilities.__verify_quote()`
 	# @used-by :meth:`Df.Harness.Analysis.EvidenceAuditor.EvidenceAuditor.__check_arguments()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
-	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_05_saved_source_loader_and_quote_verifier_end_to_end()`
 	def __init__(self, root, source: str, quote: str, *, mode: str='exact', expected_hash=None, require_hash: bool=False, observation=None, documentation: bool=False, exception=None, locator=None, require_bound_observation: bool=False, hash_error: str='Source hash differs from the referenced observation', absent_error: str='Quote is absent from the referenced source fragment', extract_fn=None, allow_probe_metadata: bool=False) -> None:
 		self.__root = root
 		self.__source = source
@@ -54,8 +52,6 @@ class SavedQuoteVerifier:
 	# @used-by :func:`agent_tools.evidence.verify_saved_quote()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.PrimaryCapabilities.PrimaryCapabilities.__verify_quote()`
 	# @used-by :meth:`Df.Harness.Analysis.EvidenceAuditor.EvidenceAuditor.__check_arguments()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
-	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_05_saved_source_loader_and_quote_verifier_end_to_end()`
 	def verify(self) -> dict:
 		# 2026-12-08 "Add ObservationLoadStrategy for saved error-probe metadata verification": https://github.com/dmitry-ai/harness/issues/634
 		r = SavedSourceLoader(self.__root, self.__source, self.__observation, need_sections=bool(urldefrag(self.__source)[1] or self.__documentation), extract_fn=self.__extract_fn, allow_probe_metadata=self.__allow_probe_metadata).load()

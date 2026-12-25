@@ -12,7 +12,6 @@ class MarkdownExtractor:
 	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.extract()`
 	# @used-by :meth:`Df.Harness.Research.NetworkLinkChecker.NetworkLinkChecker.__check_anchor_status()`
 	# @used-by :meth:`Df.Harness.Research.ObservationBundleScanner.ObservationBundleScanner.__scan_raw_markdown()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_extractor_json_summarizer_and_challenge_classifier()`
 	def __init__(self, text: str) -> None:
 		self.__text = text
 	# @used-by :meth:`MarkdownExtractor.extract()`
@@ -65,7 +64,6 @@ class MarkdownExtractor:
 	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.extract()`
 	# @used-by :meth:`Df.Harness.Research.NetworkLinkChecker.NetworkLinkChecker.__check_anchor_status()`
 	# @used-by :meth:`Df.Harness.Research.ObservationBundleScanner.ObservationBundleScanner.__scan_raw_markdown()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_extractor_json_summarizer_and_challenge_classifier()`
 	def extract(self) -> dict:
 		headings_meta, md_anchors, md_ambiguous, doc_title = MarkdownHeadingParser(self.__text).parse()
 		doc_links, html_anchors = LinkAuditor.references(self.__text)

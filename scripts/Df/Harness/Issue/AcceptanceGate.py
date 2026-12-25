@@ -16,9 +16,6 @@ class AcceptanceGate:
 	# @used-by :func:`agent_tools.issues.acceptance_gate.check_close_acceptance_receipt()`
 	# @used-by :func:`agent_tools.issues.acceptance_gate.check_close_readiness()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__check_close_commit_readiness()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_acceptance_gate_and_batch_runner_close_and_subparsers()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
-	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_acceptance_gate_blocks_completed_close_for_single_child_parent_but_allows_not_planned_or_two_children()`
 	def __init__(self, code_repo: Path | None, repo: str, number: int, *, project_root: str | Path | None=None) -> None:
 		self.__code_repo = code_repo
 		self.__repo = repo
@@ -90,9 +87,6 @@ class AcceptanceGate:
 	# 2026-12-17 "Block single-child sub-issue decomposition and multi-task bundling in Harness": https://github.com/dmitry-ai/harness/issues/773
 	# @used-by :func:`agent_tools.issues.acceptance_gate.check_close_readiness()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__check_close_commit_readiness()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_acceptance_gate_and_batch_runner_close_and_subparsers()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
-	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_acceptance_gate_blocks_completed_close_for_single_child_parent_but_allows_not_planned_or_two_children()`
 	def check_readiness(self, workspace, args, consumable: list[tuple[Path, bytes]], *, verify_fn=None, is_tracked_fn=None) -> tuple[Path | None, str | None, str]:
 		from agent_tools.addon_observability import check_close_companion_health
 		code_repo = self.__code_repo if None is not self.__code_repo else workspace.find_local_code_repo(self.__repo, project_root=self.__project_root, source_files=consumable, repo_root=getattr(args, 'repo_root', None))

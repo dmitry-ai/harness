@@ -6,7 +6,6 @@ import json
 class CardValidationLoader:
 	# @used-by :func:`agent_tools.evidence_loader.load_analysis_card_validation()`
 	# @used-by :meth:`Df.Harness.Workflow.AnalysisCardAuditor.AnalysisCardAuditor.issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
 	def __init__(self, root, path: Path, prevalidated, *, analysis_issues_fn, evidence_issues_fn) -> None:
 		self.__root = root
 		self.__path = path
@@ -15,7 +14,6 @@ class CardValidationLoader:
 		self.__evidence_issues_fn = evidence_issues_fn
 	# @used-by :func:`agent_tools.evidence_loader.load_analysis_card_validation()`
 	# @used-by :meth:`Df.Harness.Workflow.AnalysisCardAuditor.AnalysisCardAuditor.issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
 	def load(self) -> tuple[dict | None, list, list]:
 		if None is not self.__prevalidated:
 			r = (self.__prevalidated, [], [])

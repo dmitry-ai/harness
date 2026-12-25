@@ -5,11 +5,9 @@ from pathlib import Path
 from Df.Harness.Gate.SubprocessHygieneChecker import SubprocessHygieneChecker
 from Df.Harness.Gate.SubprocessHygienePreToolGate import SubprocessHygienePreToolGate
 from Df.Harness.Gate.SubprocessHygieneStagedGate import SubprocessHygieneStagedGate
-# @used-by :meth:`test_subprocess_hygiene_and_tree_kill.SubprocessHygieneAndTreeKillTests.test_ast_hygiene_flags_unguarded_subprocess_in_tests_and_launchers_with_ratchet()`
 # @used-by :mod:`agent_tools.subprocess_hygiene_gate`
 def check_subprocess_hygiene_violations(path: str | Path, source: str, *, baseline_source: str | None=None) -> list[str]:
 	return SubprocessHygieneChecker(path, source, baseline_source=baseline_source).check()
-# @used-by :meth:`test_subprocess_hygiene_and_tree_kill.SubprocessHygieneAndTreeKillTests.test_pre_commit_and_pre_tool_use_enforce_subprocess_hygiene_ratchet()`
 # @used-by :mod:`agent_tools.subprocess_hygiene_gate`
 def evaluate_pre_tool_use_subprocess_hygiene(name: str, args: dict, payload: dict) -> str | None:
 	return SubprocessHygienePreToolGate().check(name, args, payload)

@@ -11,7 +11,6 @@ class StructureAuditor:
 	# @used-by :func:`agent_tools.article.check_structure()`
 	# @used-by :meth:`Df.Harness.Text.Article.Linter.Linter.lint()`
 	# @used-by :meth:`Df.Harness.Text.Article.Renderer.Renderer.render()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_article_subsystem_roundtrip_and_audit()`
 	def __init__(self, lines: list[Line], sections: list[Section], findings: list[Finding]) -> None:
 		self.__lines = lines
 		self.__sections = sections
@@ -122,7 +121,6 @@ class StructureAuditor:
 	# @used-by :func:`agent_tools.article.check_structure()`
 	# @used-by :meth:`Df.Harness.Text.Article.Linter.Linter.lint()`
 	# @used-by :meth:`Df.Harness.Text.Article.Renderer.Renderer.render()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_article_subsystem_roundtrip_and_audit()`
 	def audit(self) -> None:
 		self.__check_parts_and_addressing()
 		anchors = self.__collect_anchors()

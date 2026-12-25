@@ -10,7 +10,6 @@ class RegistrationStatusChecker:
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.registration_status()`
 	# @used-by :meth:`Df.Harness.Workflow.StageStatusEvaluator.StageStatusEvaluator.__stage_current()`
 	# @used-by :meth:`Df.Harness.Workflow.StatusSnapshotBuilder.StatusSnapshotBuilder.build()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
 	def __init__(self, root) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__pp = project_paths(root, exact_root=True)
@@ -50,7 +49,6 @@ class RegistrationStatusChecker:
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.registration_status()`
 	# @used-by :meth:`Df.Harness.Workflow.StageStatusEvaluator.StageStatusEvaluator.__stage_current()`
 	# @used-by :meth:`Df.Harness.Workflow.StatusSnapshotBuilder.StatusSnapshotBuilder.build()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
 	def status(self) -> dict:
 		from agent_tools.runtime import platform_active, platform_name, settings
 		config, platform = (settings(), platform_name())
@@ -64,8 +62,6 @@ class RegistrationStatusChecker:
 		return {'platform': platform, 'required': required, 'complete': targets_status[platform]['complete'], 'all_registered': not pending, 'targets': targets_status, 'pending_targets': pending, 'receipt': receipt}
 	# @used-by :func:`agent_tools.workflow._target_complete()`
 	# @used-by :meth:`RegistrationStatusChecker.__target_entry()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_z_workflow_remaining_branches()`
 	@classmethod
 	def target_complete(cls, target: str, item) -> bool:
 		if not isinstance(item, dict):

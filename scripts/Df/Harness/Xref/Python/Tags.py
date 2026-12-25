@@ -17,7 +17,6 @@ class Tags:
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__sync_def_edit()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_file_local()`
 	# @used-by :meth:`Tags.collect_file_uses()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_python_xref_classes_and_engine_roundtrip()`
 	def __init__(self, lines: list[str], anchor_line: int, rel_path: str='') -> None:
 		self.__lines = lines
 		self.__anchor_line = anchor_line
@@ -27,7 +26,6 @@ class Tags:
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__sync_def_edit()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_file_local()`
 	# @used-by :meth:`Tags.collect_file_uses()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_python_xref_classes_and_engine_roundtrip()`
 	def parse_header_block(self) -> dict:
 		idx = self.__anchor_line - 2
 		block_lines: list[tuple[int, str]] = []
@@ -214,7 +212,6 @@ class Tags:
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__is_manual_stdlib_sphinx()`
 	# @used-by :meth:`Tags.__resolve_module_attr_in_repo()`
 	# @used-by :meth:`Tags.resolve_sphinx_target()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref_cov.DfHarnessS11Wave2bXrefCovTests.test_python_xref_covers_all_exports_with_overrides_and_stdlib_tags()`
 	@staticmethod
 	@lru_cache(maxsize=512)
 	def resolve_stdlib_symbol(dotted: str) -> bool:

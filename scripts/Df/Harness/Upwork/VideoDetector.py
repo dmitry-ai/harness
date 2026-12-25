@@ -29,7 +29,6 @@ class VideoDetector:
 	# @used-by :func:`agent_tools.upwork_data.canonical_video_url()`
 	# @used-by :meth:`Df.Harness.Upwork.LoomVideoExtractor.LoomVideoExtractor.extract()`
 	# @used-by :meth:`VideoDetector.__scan_text_urls()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@staticmethod
 	def canonical_video_url(url: str) -> str:
 		u = url.strip().rstrip('.,;!?')
@@ -38,7 +37,6 @@ class VideoDetector:
 	# @used-by :func:`agent_tools.upwork_data.detect_client_videos()`
 	# @used-by :meth:`Df.Harness.Project.ExtraSourceBuilder.ExtraSourceBuilder.build()`
 	# @used-by :meth:`Df.Harness.Workflow.AttachmentAuditor.AttachmentAuditor.__check_videos()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@classmethod
 	def detect(cls, description: str='', document_markdowns: list[str] | tuple[str, ...]=(), saved_attachments: list[dict] | tuple[dict, ...]=()) -> list[dict]:
 		r: list[dict] = []

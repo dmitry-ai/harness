@@ -25,7 +25,6 @@ def _hash(payload):
 	return df_sha256(payload)
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_intake_rebuild()`
 # @used-by :func:`commit_capture()`
-# @used-by :meth:`test_intake.IntakeTests.test_concurrent_edit_after_copy_is_preserved_and_not_silently_replanned()`
 # @used-by :mod:`agent_tools.intake`
 def _index(project):
 	IntakeIndexer(project).rebuild()
@@ -53,7 +52,6 @@ def _remaining(receipt, capture):
 # @used-by :mod:`agent_tools.intake`
 def _restore(receipt, capture):
 	CaptureCommitter.restore(receipt, capture, rename_fn=os.rename)
-# @used-by :meth:`test_intake.IntakeTests.test_concurrent_replacement_during_retirement_keeps_both_versions()`
 # @used-by :mod:`agent_tools.intake`
 def _retired(capture, name):
 	return IntakePathGuard.retired_path(capture, name)
@@ -70,7 +68,6 @@ def _validate_receipt(receipt, capture, project, state):
 def _within(root, relative):
 	return IntakePathGuard.within(root, relative)
 # @used-by :func:`drain_incoming()`
-# @used-by :meth:`test_intake.IntakeTests.commit()`
 # @used-by :mod:`agent_tools.intake`
 def commit_capture(capture, *, incoming_root=None, daily_root=None, apply=False):
 	return CaptureCommitter(capture, incoming_root=INCOMING if None is incoming_root else incoming_root, daily_root=DAILY if None is daily_root else daily_root, apply=apply, create_bytes_fn=create_bytes, index_fn=_index, rename_fn=os.rename, default_daily_root=DAILY).commit()

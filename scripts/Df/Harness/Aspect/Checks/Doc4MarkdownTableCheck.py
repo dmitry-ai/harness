@@ -8,7 +8,7 @@ import re
 class Doc4MarkdownTableCheck:
 	ASPECT_ID = 'doc4.markdown_table'
 	RULE_REF = 'DOC-4'
-	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_02_doc4_atomic_checks_evaluate_ratchet_and_respect_surface_waivers()`
+	# @used-by unused
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		text = ctx.raw_text()
 		aid = 'doc4.markdown_table.rule_file' if 'rule_file' == ctx.target.surface else self.ASPECT_ID

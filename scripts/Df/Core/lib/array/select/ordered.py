@@ -9,7 +9,6 @@ from Df.Core.lib.array.other.ita import df_ita
 # 2023-07-20 Uses df_clean_null() to drop missing keys: https://github.com/mage2pro/core/issues/238
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/select/ordered.php#L2-L49
 # @used-by :func:`Df.Core.lib.array.select.dfa()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_select_sort_and_unpack()`
 def dfa_select_ordered(a: Any, k: list[Any]) -> dict[Any, Any]:
 	result_keys = {key: None for key in k}
 	arr = df_ita(a)

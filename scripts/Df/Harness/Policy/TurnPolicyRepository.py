@@ -50,7 +50,6 @@ class TurnPolicyRepository:
 			raise ValueError(f'Turn state path escapes turns_dir: {turn_key!r}')
 		return (tk, st_path)
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
-	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_03_turn_policy_repository_and_active_pointer_projection_roundtrip()`
 	@staticmethod
 	def read_policy(turns_dir: Path | str, turn_key: str) -> TurnAspectPolicy:
 		_, st_path = TurnPolicyRepository.__resolve_state_path(Path(turns_dir).resolve(), turn_key)
@@ -58,20 +57,7 @@ class TurnPolicyRepository:
 		raw = st.get('aspect_policy')
 		return TurnAspectPolicy.from_dict(raw if isinstance(raw, dict) else None)
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
-	# @used-by :func:`test_answer_prepare_receipt._prepare_turn()`
-	# @used-by :func:`test_cdp_browser_gate_switch._seed_policy_turn()`
-	# @used-by :func:`test_composite_answer_consumer_parity._setup_policy_turn()`
-	# @used-by :func:`test_markdown_slop_gate_engine._seed_turn_policy()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
-	# @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_03_resolve_answer_policy_and_o1_lazy_markdown_slop_without_substring_filter()`
-	# @used-by :meth:`test_df_analysis_gate_engine.DfAnalysisGateEngineTests.test_04_df_analysis_validator_resolves_policy_instances_and_persisted_repo()`
-	# @used-by :meth:`test_policy_timeout_and_pretool_retry.PolicyTimeoutAndPretoolRetryTests.test_04_r1_fixes_shared_ask_question_deadline_fail_closed_retry_cas_and_port_default()`
-	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_03_markdown_slop_gate_uses_compiled_aspect_policy_and_enforces_rule_file_hard_ban()`
-	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_06_r1_fixes_scratch_ownership_stale_pointer_historical_isolation_and_custom_overlay()`
-	# @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_02_rules_server_gate_tabled_md_reads_o1_policy_with_zero_transcript_opens()`
-	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_03_turn_policy_repository_and_active_pointer_projection_roundtrip()`
-	# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_04_concurrent_policy_commit_and_answer_prepare_preserve_both_fields()`
-	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_04_stage_adapter_rule_file_surface_allows_aspect_and_compiler_default_catalog()`
 	@staticmethod
 	def write_policy(turns_dir: Path | str, turn_key: str, policy_doc: Mapping[str, Any], *, conversation_id: str | None=None, lock_timeout: float=15.0, only_if_pending_circuit: str | None=None) -> dict[str, Any]:
 		tdir = Path(turns_dir).resolve()

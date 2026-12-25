@@ -245,15 +245,6 @@ class ExternalWriteGate:
 				roots.append(hit)
 		return roots
 	# @used-by :func:`agent_tools.gates.external_write.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_browser_bulk_read_external_write_and_registry_gates()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_gate_bulk_size_external_issue_and_subproc()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_04_external_write_gate_blocks_gh_release_and_checks_scope2()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_09_gate_persistent_flags_delete_asset_bindings_and_intent_liveness()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_11_allowlist_upwork_entrypoint_var_path_and_intent_precision()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_12_hoisted_gh_flags_cwd_multi_root_and_scoped_write_liveness()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_13_v2_turns_dir_non_git_root_and_batch_spec_file_ownership()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r = None
 		if 'run_command' == name:
@@ -265,7 +256,6 @@ class ExternalWriteGate:
 					break
 		return r
 	# @used-by :func:`agent_tools.gates.external_write._upwork_project_root_for_command()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_browser_bulk_read_external_write_and_registry_gates()`
 	@staticmethod
 	def upwork_project_root_for_command(cmd: str, extra_words: tuple[str, ...]=(), payload: dict | None=None) -> Path | None:
 		roots = ExternalWriteGate.__upwork_project_roots(cmd, extra_words=extra_words, payload=payload)

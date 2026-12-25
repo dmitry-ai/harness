@@ -20,7 +20,6 @@ def configure_test_environment(*, sys_path: list[str] | None=None, env: MutableM
 	target_env.setdefault('HARNESS_TEST_NO_FSYNC', '1')
 # 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # 2026-12-23 "Implement PEP 669 dynamic test impact recording and atomic index persistence": https://github.com/dmitry-ai/harness/issues/864
-# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_04_test_impact_recorder_subprocess_sitecustomize_and_conftest_xdist_worker()`
 # @used-by pytest
 def pytest_configure(config) -> None:
 	is_worker = hasattr(config, 'workerinput') or bool(os.environ.get('PYTEST_XDIST_WORKER')) or '1' == os.environ.get('HARNESS_TEST_IN_WORKER') or '1' == os.environ.get('HARNESS_RECEIPT_SUPPRESS')

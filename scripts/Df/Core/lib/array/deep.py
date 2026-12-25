@@ -25,7 +25,6 @@ def _walk_deep(cur: Any, parts: list[Any]) -> Any:
 # @used-by :func:`Df.Core.lib.array.select.dfa()`
 # @used-by :meth:`Df.Core.O.O.offsetExists()`
 # @used-by :meth:`Df.Core.O.O.offsetGet()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
 def dfa_deep(a: dict[Any, Any] | list[Any], path: Any='', d: Any=None) -> Any:
 	if df_nes(path):
 		r: Any = a
@@ -40,7 +39,6 @@ def dfa_deep(a: dict[Any, Any] | list[Any], path: Any='', d: Any=None) -> Any:
 # 2015-12-07 Mutate nested dict `array` at slash-separated `path` (or key list) to `value`.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/deep.php#L92-L117
 # @used-by :meth:`Df.Core.O.O.offsetSet()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
 def dfa_deep_set(array: dict[Any, Any], path: str | list[str], value: Any) -> dict[Any, Any]:
 	from Df.Core.lib.text.explode import df_explode_xpath
 	parts = df_explode_xpath(path)
@@ -54,7 +52,7 @@ def dfa_deep_set(array: dict[Any, Any], path: str | list[str], value: Any) -> di
 	return array
 # 2018-04-24 Truncate a nested dict/list structure to depth `l`, returning keys at the leaf dict level.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/deep.php#L119-L128
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
+# @used-by unused
 def dfa_deep_slice(a: dict[Any, Any] | list[Any], l: int) -> dict[Any, Any] | list[Any]:
 	if 1 == l:
 		r: dict[Any, Any] | list[Any] = a if array_is_list(a) else list(a.keys())
@@ -66,7 +64,6 @@ def dfa_deep_slice(a: dict[Any, Any] | list[Any], l: int) -> dict[Any, Any] | li
 # 2017-07-13 Remove a nested key at slash-separated `path` (or key list) from dict `a` in place.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/deep.php#L130-L163
 # @used-by :meth:`Df.Core.O.O.offsetUnset()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
 def dfa_deep_unset(a: dict[Any, Any], path: str | list[str]) -> None:
 	from Df.Core.lib.text.explode import df_explode_xpath
 	parts = list(path) if isinstance(path, list) else df_explode_xpath(path)

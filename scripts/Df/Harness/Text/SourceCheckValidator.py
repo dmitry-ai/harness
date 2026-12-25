@@ -7,7 +7,6 @@ class SourceCheckValidator:
 	# @used-by :func:`agent_tools.text_sources.validate_source_checks()`
 	# @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__gate_applied_receipt()`
 	# @used-by :meth:`Df.Harness.Text.WorkspaceCheckRunner.WorkspaceCheckRunner.run()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_claims_sources_and_cli_runner_classes()`
 	def __init__(self, root, candidate: str, records) -> None:
 		self.__root = root
 		self.__candidate = candidate
@@ -28,7 +27,6 @@ class SourceCheckValidator:
 	# @used-by :func:`agent_tools.text_sources.validate_source_checks()`
 	# @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__gate_applied_receipt()`
 	# @used-by :meth:`Df.Harness.Text.WorkspaceCheckRunner.WorkspaceCheckRunner.run()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_claims_sources_and_cli_runner_classes()`
 	def validate(self) -> dict:
 		required = set(dfh_source_urls(self.__candidate))
 		inputs, checks, seen, issues = ({}, [], set(), [])

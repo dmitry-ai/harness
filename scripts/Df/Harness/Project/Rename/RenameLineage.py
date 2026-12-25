@@ -40,13 +40,11 @@ class RenameLineage:
 	# @used-by :func:`agent_tools.project_rename_state.capture_file_sha()`
 	# @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__sync_registrations()`
 	# @used-by :meth:`Df.Harness.Project.Rename.StateRewriter.StateRewriter.refresh_workflow_file_hash()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_rename_classes()`
 	@staticmethod
 	def capture_file_sha(path: Path) -> str | None:
 		return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
 	# 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
 	# @used-by :func:`agent_tools.project_rename_state.find_sibling_project_path()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_z_project_rename_full_coverage()`
 	@classmethod
 	def find_sibling_project_path(cls, raw_val: str, project_root: Path, daily_root: Path, *, extra_allowed_roots: tuple[Path, ...]=()) -> Path | None:
 		r: Path | None = None
@@ -67,7 +65,6 @@ class RenameLineage:
 	# @used-by :meth:`Df.Harness.Project.Rename.StateRewriter.StateRewriter.migrate_journal_state()`
 	# @used-by :meth:`Df.Harness.Project.Rename.StateRewriter.StateRewriter.rewrite()`
 	# @used-by :meth:`Df.Harness.Project.Rename.StateRewriter.StateRewriter.rewrite_launcher_handoffs()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_rename_classes()`
 	@staticmethod
 	def path_pairs(old_root: Path, new_root: Path, old_state: Path | None, new_state: Path | None) -> list[tuple[str, str]]:
 		raw: list[tuple[Path, Path]] = []
@@ -81,7 +78,6 @@ class RenameLineage:
 				r.append((src.as_posix(), dst.as_posix()))
 		return r
 	# @used-by :func:`agent_tools.project_rename_state.same_journal_identity_with_rename()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_z_project_rename_full_coverage()`
 	@classmethod
 	def same_journal_identity_with_rename(cls, first: str | Path | None, second: str | Path | None, canon_fn) -> bool:
 		r = False
@@ -95,7 +91,6 @@ class RenameLineage:
 					r = (r1.is_dir() and (not r2.is_dir()) and cls.__has_rename_lineage(r1, r2)) or (r2.is_dir() and (not r1.is_dir()) and cls.__has_rename_lineage(r2, r1))
 		return r
 	# @used-by :func:`agent_tools.project_rename_state.same_project_root_check()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_rename_classes()`
 	@classmethod
 	def same_project_root_check(cls, first: str | Path | None, second: str | Path | None, canon_fn, key_fn) -> bool:
 		r = False

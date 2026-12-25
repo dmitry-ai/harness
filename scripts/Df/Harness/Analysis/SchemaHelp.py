@@ -5,17 +5,6 @@ class SchemaHelp:
 	# 2026-12-08 "Expand SchemaHelp facade to eight workflow topics and align review template": https://github.com/dmitry-ai/harness/issues/638
 	TOPICS = ('analysis', 'blocked-report', 'experiment', 'experiment-run', 'question', 'question-finish', 'review', 'stage')
 	# @used-by :func:`agent_tools.schema_help.schema_help_payload()`
-	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_05_schema_help_blocked_report_example_roundtrips_with_doc5_requirement()`
-	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_06_f1_to_f5_leading_trailing_h1_standalone_cont_schema_doc5_and_same_conv_orphans()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_schema_help_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
-	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_04_f1_to_f6_marker_spoof_crlf_reclaim_cycle_running_supersede_and_cli_parity()`
-	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_01_topics_cli_choices_and_lazy_startup_isolation()`
-	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_03_review_topic_leaf_import_isolation_and_prompt_bias_zero()`
-	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_04_blocked_report_topic_matches_owner_and_roundtrips()`
-	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_05_experiment_run_and_question_topics_match_owners()`
-	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_06_question_finish_and_stage_topics_match_owners()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_01_producer_consumer_roundtrip_review_contracts_and_validator()`
 	def __init__(self, topic: str) -> None:
 		self.__topic = str(topic or '').strip().lower()
 	# @used-by :meth:`SchemaHelp.payload()`
@@ -149,17 +138,6 @@ class SchemaHelp:
 		}
 	# 2026-12-08 "Expand SchemaHelp facade to eight workflow topics and align review template": https://github.com/dmitry-ai/harness/issues/638
 	# @used-by :func:`agent_tools.schema_help.schema_help_payload()`
-	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_05_schema_help_blocked_report_example_roundtrips_with_doc5_requirement()`
-	# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_06_f1_to_f5_leading_trailing_h1_standalone_cont_schema_doc5_and_same_conv_orphans()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_schema_help_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
-	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_04_f1_to_f6_marker_spoof_crlf_reclaim_cycle_running_supersede_and_cli_parity()`
-	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_01_topics_cli_choices_and_lazy_startup_isolation()`
-	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_03_review_topic_leaf_import_isolation_and_prompt_bias_zero()`
-	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_04_blocked_report_topic_matches_owner_and_roundtrips()`
-	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_05_experiment_run_and_question_topics_match_owners()`
-	# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_06_question_finish_and_stage_topics_match_owners()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_01_producer_consumer_roundtrip_review_contracts_and_validator()`
 	def payload(self) -> dict:
 		builders = {'analysis': self.__analysis, 'blocked-report': self.__blocked_report, 'experiment': self.__experiment, 'experiment-run': self.__experiment_run, 'question': self.__question, 'question-finish': self.__question_finish, 'review': self.__review, 'stage': self.__stage}
 		builder = builders.get(self.__topic)

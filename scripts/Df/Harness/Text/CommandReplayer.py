@@ -9,7 +9,6 @@ class CommandReplayer:
 	# @used-by :func:`agent_tools.text_core.replay()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__dispatch()`
 	# @used-by :meth:`Df.Harness.Text.WorkspaceCheckRunner.WorkspaceCheckRunner.__check_replay()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_text_core_linters_replayer_and_sections()`
 	def __init__(self, text: str, *, shell=None, timeout: float=60, only=None, expected_exit=None, contracts=None) -> None:
 		self.__text = text
 		self.__shell = shell
@@ -53,7 +52,6 @@ class CommandReplayer:
 	# @used-by :func:`agent_tools.text_core.replay()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__dispatch()`
 	# @used-by :meth:`Df.Harness.Text.WorkspaceCheckRunner.WorkspaceCheckRunner.__check_replay()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_text_core_linters_replayer_and_sections()`
 	def replay(self) -> list[dict]:
 		results, covered = ([], set())
 		shell = self.__shell or dfh_default_shell()

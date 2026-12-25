@@ -130,7 +130,6 @@ def _has_overlay_candidate(base: str | Path, candidates: tuple[str, ...]) -> boo
 	b = str(base)
 	return any((os.path.lexists(os.path.join(b, rel)) for rel in candidates)) and os.path.isdir(b)
 # @used-by :func:`dfh_find_local_marker_root()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
 def _match_journal_fallback(bounded: list[tuple[int, Path]], reg: Any, journal_name: str) -> tuple[int | None, Path | None]:
 	r: tuple[int | None, Path | None] = (None, None)
 	for idx, anc in bounded:
@@ -210,7 +209,6 @@ def _resolve_initial_home(adapter_kind: str, explicit: dict[str, str], home: str
 				break
 	return r
 # @used-by :func:`_collect_projects_dirs()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
 def _runtime_ag_projects_dirs() -> list[Path]:
 	dirs: list[Path] = []
 	seen: set[str] = set()
@@ -228,7 +226,6 @@ def _runtime_ag_projects_dirs() -> list[Path]:
 		pass
 	return dirs
 # @used-by :func:`dfh_refresh_known_overlay_links()`
-# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 def _scan_overlay_links(candidate_roots: tuple[Path, ...], reg: Any) -> tuple[dict[str, Path], dict[str, list[Path]]]:
 	from Df.Harness.Path.ProjectPaths import ProjectPaths
 	links, similar_links = ({}, {})
@@ -249,8 +246,6 @@ def _scan_overlay_links(candidate_roots: tuple[Path, ...], reg: Any) -> tuple[di
 	return (links, similar_links)
 # @used-by :func:`agent_tools.path_registry._candidate_discovery_roots()`
 # @used-by :func:`dfh_refresh_known_overlay_links()`
-# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_02_discovery_globs_filter_non_overlay_dirs_and_repo_locator_skips_non_overlays()`
-# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_non_temp_overlay_scan_and_scratch_md_skip_journal_disk_inspection()`
 def dfh_candidate_discovery_roots(reg: Any) -> tuple[tuple, tuple[Path, ...]]:
 	idx_str, daily_str = (reg.harness_stores.get('upwork_projects_index'), reg.resolved_variables.get('UPWORK_DAILY_ROOT'))
 	try:
@@ -321,7 +316,6 @@ def dfh_find_local_marker_root(start: Path, reg: Any) -> tuple[int | None, Path 
 		r = _match_journal_fallback(bounded, reg, names['journal'])
 	return r
 # @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.resolve()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
 def dfh_is_registered_single_project(canon: Path, *, registry: Any, projects_dirs: Any=None) -> bool:
 	target_key = dfh_path_key(canon)
 	r = False
@@ -340,7 +334,6 @@ def dfh_is_registered_single_project(canon: Path, *, registry: Any, projects_dir
 # @used-by :func:`agent_tools.path_registry._refresh_known_overlay_links()`
 # @used-by :meth:`Df.Harness.Arch.RepoOwnerResolver.RepoOwnerResolver.__fetch_registry_reverse_map()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.similar_projects()`
-# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_03_repo_locator_isolates_conflicting_overlay_and_discovers_mid_process_overlay()`
 def dfh_refresh_known_overlay_links(reg: Any, *, candidate_roots_fn: Any=None, default_registry_file: Path=DEFAULT_REGISTRY_FILE) -> dict[str, Path]:
 	ttl_links = dfh_get_ttl_overlay_links(reg, default_registry_file, DISCOVERY_STATE)
 	if None is not ttl_links:

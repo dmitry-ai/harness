@@ -7,16 +7,12 @@ from Df.Qa.lib.validation.check_strict import df_is_sne
 class AlignmentValidator:
 	# @used-by :func:`agent_tools.review_alignment.alignment_issues()`
 	# @used-by :meth:`Df.Harness.Review.ClaimReviewValidator.ClaimReviewValidator.__check_alignment()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_alignment_and_classifier_classes()`
-	# @used-by :meth:`test_leaf_review_contracts.LeafReviewContractsTests.test_03_upwork_validators_behavioral_parity_with_leaf_contract()`
 	def __init__(self, ident: str, alignment, expected_target: str | None) -> None:
 		self.__ident = ident
 		self.__alignment = alignment
 		self.__expected = expected_target
 	# @used-by :func:`agent_tools.review_alignment.alignment_issues()`
 	# @used-by :meth:`Df.Harness.Review.ClaimReviewValidator.ClaimReviewValidator.__check_alignment()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_alignment_and_classifier_classes()`
-	# @used-by :meth:`test_leaf_review_contracts.LeafReviewContractsTests.test_03_upwork_validators_behavioral_parity_with_leaf_contract()`
 	def issues(self) -> list[str]:
 		r: list[str] = []
 		if not isinstance(self.__alignment, dict):

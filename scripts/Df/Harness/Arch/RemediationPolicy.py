@@ -31,10 +31,6 @@ class RemediationPolicy:
 	# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
 	# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__commit_needs_changes_state()`
-	# @used-by :meth:`test_arch_convergence_contracts.ArchConvergenceContractsTests.test_02_user_adr_and_hard_blocked_never_rotate_and_child_subagent_delegates()`
-	# @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_03_paradigm_matrix_tier0_strawman_rejection_and_remediation_stagnation()`
-	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_05_remediation_escalation_and_cli_pivot_builder_flag_roundtrip()`
-	# @used-by :meth:`test_convergence_unlimited_rounds.ConvergenceUnlimitedRoundsTests.test_01_rounds_1_to_5_and_normative_disagreement_stay_converging()`
 	@staticmethod
 	def decide(entry: Mapping[str, Any], *, kind: str, participant_count: int, audit_clusters: Sequence[Sequence[str]], thrash_reasons: Sequence[str], repeat_set: Collection[str], regression_set: Collection[str], repo: Path | None=None, normative_findings: Sequence[Mapping[str, Any]]=(), round_idx: int=0, divergence: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		ledger = RemediationPolicy.__build_ledger(entry, thrash_reasons, repeat_set, regression_set)

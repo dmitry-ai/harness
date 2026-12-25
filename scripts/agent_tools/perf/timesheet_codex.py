@@ -4,7 +4,7 @@ from typing import Any
 from Df.Harness.Perf.CodexTimesheetAnalyzer import CodexTimesheetAnalyzer
 # 2026-11-26 "Create Df/Harness library for shared Harness helpers": https://github.com/dmitry-ai/harness/issues/379
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
-# @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_harness_callers_delegate_to_df_harness_helpers()`
+# @used-by unused
 def _add_cat(cats: dict[str, dict[str, Any]], cat: str, wall_s: float) -> None:
 	CodexTimesheetAnalyzer.add_cat(cats, cat, wall_s)
 # 2026-11-24

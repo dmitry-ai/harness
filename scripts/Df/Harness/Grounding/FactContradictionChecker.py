@@ -8,7 +8,6 @@ class FactContradictionChecker:
 	# @used-by :func:`agent_tools.grounding_domains.fact_tuple_contradictions()`
 	# @used-by :func:`agent_tools.source_grounding.fact_tuple_contradictions()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_prose_line()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_domain_fact_extractor_and_contradiction_checker()`
 	def __init__(self, sline: str, infos: list[dict], ledger_tuples: list[dict] | None=None) -> None:
 		self.__sline = sline
 		self.__infos = infos
@@ -85,7 +84,6 @@ class FactContradictionChecker:
 	# @used-by :func:`agent_tools.grounding_domains.fact_tuple_contradictions()`
 	# @used-by :func:`agent_tools.source_grounding.fact_tuple_contradictions()`
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_prose_line()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_domain_fact_extractor_and_contradiction_checker()`
 	def check(self) -> list[str]:
 		r: list[str] = []
 		if self.__sline and (not META_REFUTATION_RE.search(self.__sline)):

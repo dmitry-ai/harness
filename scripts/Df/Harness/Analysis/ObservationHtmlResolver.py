@@ -12,9 +12,6 @@ _OBS_HTML_CACHE_LIMIT = 64
 class ObservationHtmlResolver:
 	# @used-by :meth:`Df.Harness.Analysis.ContentObservationStrategy.ContentObservationStrategy.__load_html()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationProber.ObservationProber.__probe_html()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_remaining_edge_paths()`
 	def __init__(self, obs_dir: Path, body: bytes | None, meta: dict, *, need_sections: bool, extract_fn=None) -> None:
 		self.__obs_dir = Path(obs_dir)
 		self.__body = body
@@ -47,9 +44,6 @@ class ObservationHtmlResolver:
 		return data
 	# @used-by :meth:`Df.Harness.Analysis.ContentObservationStrategy.ContentObservationStrategy.__load_html()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationProber.ObservationProber.__probe_html()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_remaining_edge_paths()`
 	def resolve(self) -> dict:
 		st_ext = df_stat_sig(self.__obs_dir / 'extracted-html.json') or (0, 0)
 		st_bin = df_stat_sig(self.__obs_dir / 'response.bin') or (0, 0)

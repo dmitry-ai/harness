@@ -12,8 +12,6 @@ class RegistrationStore:
 	# @used-by :func:`agent_tools.registration.save_registration()`
 	# @used-by :func:`agent_tools.upwork_project.save_registration()`
 	# @used-by :meth:`Df.Harness.Project.Registry.Registry.__attempt()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_registration_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
 	def __init__(self, root: Path, platform: str, result: dict) -> None:
 		self.__root = root
 		self.__platform = platform_name(platform)
@@ -69,8 +67,6 @@ class RegistrationStore:
 	# @used-by :func:`agent_tools.registration.save_registration()`
 	# @used-by :func:`agent_tools.upwork_project.save_registration()`
 	# @used-by :meth:`Df.Harness.Project.Registry.Registry.__attempt()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_registration_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
 	def save(self) -> dict:
 		from agent_tools.path_registry import project_paths
 		pp = project_paths(self.__root, exact_root=True)

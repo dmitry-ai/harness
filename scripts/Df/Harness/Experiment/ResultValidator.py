@@ -9,7 +9,6 @@ from agent_tools.research import inside
 class ResultValidator:
 	# @used-by :func:`agent_tools.experiments.result_issues()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionContractAuditor.QuestionContractAuditor.__check_results()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_validators_and_evaluators()`
 	def __init__(self, root, requirement: dict, result) -> None:
 		self.__root = root
 		self.__requirement = requirement
@@ -30,7 +29,6 @@ class ResultValidator:
 			issues.append('Experimental run is missing, invalid or changed: ' + str(exc))
 	# @used-by :func:`agent_tools.experiments.result_issues()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionContractAuditor.QuestionContractAuditor.__check_results()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_validators_and_evaluators()`
 	def issues(self) -> list[str]:
 		if not isinstance(self.__result, dict):
 			r = ['Property result object required']

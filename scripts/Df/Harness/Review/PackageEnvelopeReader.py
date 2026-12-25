@@ -11,7 +11,6 @@ _REVIEW_SCHEMA = 2
 class PackageEnvelopeReader:
 	# @used-by :func:`agent_tools.review.read_package_envelope()`
 	# @used-by :meth:`Df.Harness.Review.PackageReader.PackageReader.read_package()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_package_and_recording_classes()`
 	def __init__(self, root, reference, *, expected_kind=None, error_msg: str='Invalid immutable review package', inside_fn=None) -> None:
 		self.__root = root
 		self.__reference = reference
@@ -44,7 +43,6 @@ class PackageEnvelopeReader:
 		return df_sha256(json_data({k: package[k] for k in fields} | extra))
 	# @used-by :func:`agent_tools.review.read_package_envelope()`
 	# @used-by :meth:`Df.Harness.Review.PackageReader.PackageReader.read_package()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_package_and_recording_classes()`
 	def read_envelope(self) -> tuple:
 		from agent_tools.path_registry import canonicalize_root_dir, same_project_root
 		root_p = canonicalize_root_dir(self.__root)

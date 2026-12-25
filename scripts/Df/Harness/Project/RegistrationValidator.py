@@ -9,8 +9,6 @@ import json
 class RegistrationValidator:
 	# @used-by :func:`agent_tools.registration.validate_registration()`
 	# @used-by :meth:`Df.Harness.Project.Registry.Registry.__attempt()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_registration_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
 	def __init__(self, project, label, day, platform: str, result) -> None:
 		self.__project = project
 		self.__label = label
@@ -69,8 +67,6 @@ class RegistrationValidator:
 		return r
 	# @used-by :func:`agent_tools.registration.validate_registration()`
 	# @used-by :meth:`Df.Harness.Project.Registry.Registry.__attempt()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_registration_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
 	def validate(self) -> dict:
 		_, _, _, expected = RegistrationExpectation(self.__project, self.__label, self.__day).build()
 		if not isinstance(self.__result, dict):

@@ -8,8 +8,6 @@ TITLES = ('Client Identification', 'Client Concerns', 'Possible Misconceptions',
 class Renderer:
 	# @used-by :func:`agent_tools.analysis.render_analysis()`
 	# @used-by :meth:`Df.Harness.Analysis.Publisher.Publisher.publish()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
-	# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_05_progress_publisher_and_renderer_pass_doc4_hook_mode_across_all_blocks()`
 	def __init__(self, value: dict) -> None:
 		self.__value = value
 	# 2026-12-14 "Add CommonMark hard breaks in ProgressPublisher and Renderer for DOC-4 hook parity": https://github.com/dmitry-ai/harness/issues/743
@@ -96,8 +94,6 @@ class Renderer:
 		return lines
 	# @used-by :func:`agent_tools.analysis.render_analysis()`
 	# @used-by :meth:`Df.Harness.Analysis.Publisher.Publisher.publish()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
-	# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_05_progress_publisher_and_renderer_pass_doc4_hook_mode_across_all_blocks()`
 	def render(self) -> str:
 		from agent_tools.links import markdown_link
 		IssueValidator(Validator(self.__value).issues()).require_valid()

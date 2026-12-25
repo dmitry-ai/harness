@@ -10,7 +10,6 @@ class PlanLoader:
 	# @used-by :meth:`Df.Harness.Experiment.PreregistrationAuditor.PreregistrationAuditor.__load_plan()`
 	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__init_run()`
 	# @used-by :meth:`PlanLoader.load_plan()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_plan_and_run_classes()`
 	def __init__(self, root, reference: str) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__pp = project_paths(root, exact_root=True)
@@ -19,7 +18,6 @@ class PlanLoader:
 	# @used-by :meth:`Df.Harness.Experiment.PlanStore.PlanStore.load()`
 	# @used-by :meth:`Df.Harness.Experiment.PreregistrationAuditor.PreregistrationAuditor.__load_plan()`
 	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__init_run()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_plan_and_run_classes()`
 	def load_plan(self) -> dict:
 		path = inside(self.__pp.kb_dir, self.__reference)
 		base = self.__pp.evidence_dir / 'Experiments/Plans'

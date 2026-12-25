@@ -16,20 +16,12 @@ import unittest
 class SuiteWorker:
 	# @used-by :func:`agent_tools.perf.suite_worker.run_module_profile()`
 	# @used-by :meth:`SuiteWorker.main()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_perf_classes_profile_and_build_timesheets()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_perf_profiler_worker_timed_result_and_tracked_popen()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_perf_suite_worker_falls_back_when_cprofile_busy()`
 	def __init__(self, mod_path: Path, top_dir: Path, *, cprofile_top: int=0) -> None:
 		self.__mod_path = Path(mod_path)
 		self.__top_dir = Path(top_dir)
 		self.__cprofile_top = cprofile_top
 	# @used-by :func:`agent_tools.perf.suite_worker.run_module_profile()`
 	# @used-by :meth:`SuiteWorker.main()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_perf_classes_profile_and_build_timesheets()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_perf_profiler_worker_timed_result_and_tracked_popen()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_perf_suite_worker_falls_back_when_cprofile_busy()`
 	def run(self) -> dict[str, Any]:
 		rel = self.__mod_path.relative_to(self.__top_dir).as_posix()
 		stats = TimedResult.blank_stats()

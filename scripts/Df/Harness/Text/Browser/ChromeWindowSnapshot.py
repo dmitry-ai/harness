@@ -19,8 +19,6 @@ class ChromeWindowSnapshot:
 	SW_SHOWMINNOACTIVE = 7
 	SW_SHOWNORMAL = 1
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__init__()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_08_cdp_verification_rejects_ws_path_or_user_data_dir_mismatch()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_09_snapshot_and_win32_adapter_helpers_cover_cdp_launch_and_restore()`
 	def __init__(self, *, config: dict | None=None, pwsh_exe: Path | str | None=None, os_adapter: Any=None) -> None:
 		self.__config = settings() if None is config else config
 		self.__os = Win32ChromeAdapter(pwsh_exe=pwsh_exe) if None is os_adapter else os_adapter
@@ -126,7 +124,6 @@ class ChromeWindowSnapshot:
 		return self.select_shortcut_tokens(self.__os.read_shortcut_rows(eff_dir), profile_name) if None is not eff_dir else []
 	# @used-by :meth:`ChromeWindowSnapshot.__close_via_cdp()`
 	# @used-by :meth:`ChromeWindowSnapshot.__is_cdp_active()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_08_cdp_verification_rejects_ws_path_or_user_data_dir_mismatch()`
 	def __verify_cdp_browser(self, endpoint: str | None, expected_ws_path: str | None, user_data_dir: Path) -> str | None:
 		r: str | None = None
 		if endpoint:
@@ -158,13 +155,11 @@ class ChromeWindowSnapshot:
 			time.sleep(0.25)
 		return last_rows
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__restart_in_slot()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_09_snapshot_and_win32_adapter_helpers_cover_cdp_launch_and_restore()`
 	def build_launch_args(self, *, chrome_exe: Path, user_data_dir: Path, profile_name: str, debug_port: int=DEFAULT_DEBUG_PORT, shortcut_dir: Path | None=None) -> list[str]:
 		_ = chrome_exe
 		raw = self.__read_shortcut_args(shortcut_dir, profile_name)
 		return self.normalize_launch_args(raw, user_data_dir=user_data_dir, profile_name=profile_name, debug_port=debug_port)
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__restart_in_slot()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_09_snapshot_and_win32_adapter_helpers_cover_cdp_launch_and_restore()`
 	# @uses :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.enum_windows()`
 	def capture(self, user_data_dir: Path, *, debug_port: int | None=DEFAULT_DEBUG_PORT) -> dict:
 		pids = self.__chrome_pids(user_data_dir)
@@ -172,7 +167,6 @@ class ChromeWindowSnapshot:
 		cdp_ok = bool(pids) and self.__is_cdp_active(ep, ws_path, user_data_dir)
 		return {'active_profiles': self.__read_active_profiles(user_data_dir), 'cdp_active': cdp_ok, 'cdp_endpoint': ep, 'cdp_ws_path': ws_path, 'pids': pids, 'user_data_dir': str(user_data_dir), 'windows': self.__os.enum_windows(set(pids))}
 	# @used-by :meth:`ChromeWindowSnapshot.restore_placement()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_04_window_snapshot_matches_titles_and_repairs_monitor_and_zoom_drift()`
 	@classmethod
 	def compute_placement_repairs(cls, before_windows: list[dict], after_windows: list[dict]) -> list[dict]:
 		pool = [dict(w) for w in before_windows]
@@ -187,7 +181,6 @@ class ChromeWindowSnapshot:
 					repairs.append({'flags': int(prev.get('flags') or 0), 'hwnd': int(cur['hwnd']), 'target_rect': list(prev.get('normal_rect') or prev.get('rect') or [0, 0, 1200, 800]), 'title': title, 'to_show_cmd': to_cmd})
 		return repairs
 	# @used-by :meth:`ChromeWindowSnapshot.__chrome_pids()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_07_pid_and_shortcut_scoping_respects_user_data_dir_and_default_lnk()`
 	@classmethod
 	def filter_pids_for_user_data_dir(cls, rows: list[dict], user_data_dir: Path) -> list[int]:
 		want = str(user_data_dir.resolve()).casefold()
@@ -207,8 +200,6 @@ class ChromeWindowSnapshot:
 					changed = True
 		return sorted(matched)
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__execute_restart()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_08_cdp_verification_rejects_ws_path_or_user_data_dir_mismatch()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_09_snapshot_and_win32_adapter_helpers_cover_cdp_launch_and_restore()`
 	# @uses :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.close_via_uia()`
 	def graceful_exit(self, snapshot: dict, *, user_data_dir: Path | None=None, timeout: float=30.0) -> dict:
 		eff_udd = user_data_dir if None is not user_data_dir else Path(str(snapshot.get('user_data_dir') or '.'))
@@ -228,12 +219,10 @@ class ChromeWindowSnapshot:
 			exited = not bool(self.__chrome_pids(eff_udd))
 		return {'exited': exited, 'method': method if triggered else 'unavailable'}
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__relaunch_and_verify()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_09_snapshot_and_win32_adapter_helpers_cover_cdp_launch_and_restore()`
 	# @uses :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.launch_detached()`
 	def launch_detached(self, chrome_exe: Path, launch_args: list[str]) -> dict:
 		return self.__os.launch_detached(chrome_exe, launch_args)
 	# @used-by :meth:`ChromeWindowSnapshot.build_launch_args()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_05_launch_args_enforce_remote_debugging_port_and_profile_directory()`
 	@staticmethod
 	def normalize_launch_args(raw_args: list[str], *, user_data_dir: Path, profile_name: str, debug_port: int=DEFAULT_DEBUG_PORT) -> list[str]:
 		drop_eq = ('--profile-directory=', '--remote-debugging-port=', '--user-data-dir=')
@@ -250,7 +239,6 @@ class ChromeWindowSnapshot:
 				kept.append(tok)
 		return [*kept, f'--profile-directory={profile_name}', f'--remote-debugging-port={int(debug_port)}', f'--user-data-dir={user_data_dir}']
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__relaunch_and_verify()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_09_snapshot_and_win32_adapter_helpers_cover_cdp_launch_and_restore()`
 	# @uses :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.apply_repair()`
 	# @uses :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.enum_windows()`
 	def restore_placement(self, snapshot: dict, *, user_data_dir: Path, timeout: float=30.0) -> dict:
@@ -263,7 +251,6 @@ class ChromeWindowSnapshot:
 			after = self.__os.enum_windows(set(self.__chrome_pids(user_data_dir)))
 		return {'after_window_count': len(after), 'before_window_count': len(before), 'repaired_windows': applied, 'zoomed_after': sum((1 for w in after if w.get('zoomed')))}
 	# @used-by :meth:`ChromeWindowSnapshot.__read_shortcut_args()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_07_pid_and_shortcut_scoping_respects_user_data_dir_and_default_lnk()`
 	@classmethod
 	def select_shortcut_tokens(cls, rows: list[dict], profile_name: str) -> list[str]:
 		target = profile_name.strip().casefold()

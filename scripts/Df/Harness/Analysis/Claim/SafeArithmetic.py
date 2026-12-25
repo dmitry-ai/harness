@@ -8,8 +8,6 @@ class SafeArithmetic:
 	# @used-by :func:`agent_tools.claims.evaluate_safe_arithmetic()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.CalculationValidator.CalculationValidator.__compute_expected()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.InlineCalcVerifier.InlineCalcVerifier.__process_match()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_arithmetic_and_grounding_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	def __init__(self, expr: str, env: dict[str, Decimal] | None=None) -> None:
 		self.__expr = expr
 		self.__env = env or {}
@@ -102,8 +100,6 @@ class SafeArithmetic:
 	# @used-by :func:`agent_tools.claims.evaluate_safe_arithmetic()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.CalculationValidator.CalculationValidator.__compute_expected()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.InlineCalcVerifier.InlineCalcVerifier.__process_match()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_arithmetic_and_grounding_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	def evaluate(self) -> tuple[Decimal | None, set[str]]:
 		r: tuple[Decimal | None, set[str]] = (None, set())
 		if isinstance(self.__expr, str) and self.__expr.strip() and 400 >= len(self.__expr):

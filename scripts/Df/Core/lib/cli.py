@@ -8,7 +8,6 @@ from Df.Core.lib.cache.dfcf import dfcf
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/cli.php#L2-L15
 # @used-by :func:`df_cli_cmd()`
 # @used-by :func:`df_cli_script()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cli_state_and_hash()`
 def df_cli_argv(i: int | None=None) -> str | list[str]:
 	argv = list(sys.argv)
 	if None is i:
@@ -18,23 +17,22 @@ def df_cli_argv(i: int | None=None) -> str | list[str]:
 	return r
 # 2020-05-24
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/cli.php#L17-L21
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cli_state_and_hash()`
+# @used-by unused
 def df_cli_cmd() -> str:
 	from Df.Core.lib.text.concatenate import df_cc_s
 	return df_cc_s(df_cli_argv())
 # 2020-02-15
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/cli.php#L23-L27
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cli_state_and_hash()`
+# @used-by unused
 def df_cli_script() -> str:
 	return str(df_cli_argv(0))
 # 2016-12-23 http://stackoverflow.com/a/7771601
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/cli.php#L29-L34
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cli_state_and_hash()`
+# @used-by unused
 def df_cli_user() -> str:
 	return dfcf(lambda: getpass.getuser())
 # 2016-10-25 http://stackoverflow.com/a/1042533
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/cli.php#L44-L54
 # @used-by :func:`Df.Qa.lib.diagnostics.df_webserver()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cli_state_and_hash()`
 def df_is_cli() -> bool:
 	return bool(getattr(sys, 'argv', None))

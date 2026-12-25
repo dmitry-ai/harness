@@ -110,37 +110,9 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__git_show()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__git_tree_sha()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__merge_base_ref()`
-	# @used-by :meth:`helpers.ShimSubprocessHarness.ShimSubprocessHarness.__init_fresh_repo()`
-	# @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_shell_audit_inspector_and_single_pass_repo_gate_commit()`
-	# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_01_batch_land_resolves_shared_xref_overlap_runs_single_suite_tags_both_tips_and_passes_close_verifier()`
-	# @used-by :meth:`test_code_size_gate.CodeSizeGateTests.test_git_pre_commit_blocks_oversized_python_file()`
-	# @used-by :meth:`test_code_style_gate.CodeStyleGateTests.test_pre_tool_use_gate_and_pre_commit_enforce_code_style()`
-	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_02_push_validator_allows_untracked_and_blocks_tracked_prose()`
-	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_03_issue_workflow_verifier_gates_urls_and_staged_diff_on_is_issue_tracked()`
-	# @used-by :meth:`test_cross_repo_issue_urls.CrossRepoIssueUrlsTests.test_staged_issue_urls_ignore_foreign_repo_urls_and_check_dotpy()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_worktree_locks_and_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
-	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_03_pre_commit_and_worktree_land_block_unparented_multi_issue_turn_commit()`
-	# @used-by :meth:`test_issue_comment_gate.IssueCommentGateTests.test_pre_tool_use_and_pre_commit_enforce_issue_comment_gate()`
-	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_03_turn_auditor_and_issue_close_verifier_enforce_release_lifecycle()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_07_f01_f05_f06_cleanup_daily_tag_empty_sha_and_push_validator()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_08_r2_f01_to_f04_windows_push_gitdir_chained_c_and_pwsh_env()`
-	# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_10_f01_to_f06_stash_symref_post_c_gitdir_push_and_cd_flags()`
-	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_11_git_exe_commit_gate_and_nested_repo_gate_work_with_shim_on_path()`
-	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
-	# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
-	# @used-by :meth:`test_runtime_snapshot.RuntimeSnapshotTests.test_ensure_hooks_uses_deployed_immutable_git_hooks_dir()`
-	# @used-by :meth:`test_shim_subprocess_integration.ShimSubprocessIntegrationTests.test_02_untracked_repo_accepts_metacharacter_prose_and_space_paths_in_both_shells()`
-	# @used-by :meth:`test_shim_subprocess_integration.ShimSubprocessIntegrationTests.test_03_tracked_repo_rejects_prose_and_accepts_issue_url_in_both_shells()`
-	# @used-by :meth:`test_subprocess_hygiene_and_tree_kill.SubprocessHygieneAndTreeKillTests.test_pre_commit_and_pre_tool_use_enforce_subprocess_hygiene_ratchet()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03b_triage_locks_direct_and_child_commits_until_parent_upgraded()`
-	# @used-by :meth:`test_worktree_ignore.WorktreeIgnoreInvariantTests.test_worktree_commit_transaction_create_protects_enclosing_repo()`
-	# @used-by :meth:`test_xref_gate.XrefGateTests.test_pre_commit_blocks_stale_cross_file_xref_and_passes_after_sync()`
 	def __init__(self, root: Path, *, strict: bool=False) -> None:
 		self.root = HostPathNormalizer(root).normalize().resolve(strict=strict)
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.verify()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
 	def __getattr__(self, name: str):
 		if '_extract_added_diff_urls' == name:
 			r = self.extract_added_diff_urls
@@ -148,7 +120,6 @@ class RepoGate:
 			raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
 		return r
 	# @used-by :meth:`Df.Harness.Git.CommitVerifier.CommitVerifier.verify()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
 	def assert_toplevel(self) -> Path:
 		actual = HostPathNormalizer(self.git('rev-parse', '--show-toplevel').decode('utf-8').strip()).normalize().resolve()
 		if actual != self.root:
@@ -157,13 +128,9 @@ class RepoGate:
 	# @used-by :func:`agent_tools.git_gate.check_commit()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeTransaction.WorktreeTransaction.__commit_in_wt()`
 	# @used-by :meth:`RepoGate.commit()`
-	# @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_shell_audit_inspector_and_single_pass_repo_gate_commit()`
 	def check_commit(self, paths: list[str], *, message: str | None=None) -> list[str]:
 		return CommitVerifier(self).verify(paths, message=message)
 	# @used-by :func:`agent_tools.git_gate.commit()`
-	# @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_shell_audit_inspector_and_single_pass_repo_gate_commit()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_worktree_locks_and_issues()`
 	def commit(self, paths: list[str], message: str, execute: bool=False, *, worktree: bool=False) -> list[str]:
 		if worktree and execute:
 			r = WorktreeTransaction(self).commit(paths, message)
@@ -173,14 +140,10 @@ class RepoGate:
 				self.git('commit', '--only', '-m', message, '--', *[f':(literal){p}' for p in r])
 		return r
 	# @used-by :func:`agent_tools.git_gate.ensure_repo_hooks()`
-	# @used-by :meth:`helpers.ShimSubprocessHarness.ShimSubprocessHarness.__init_fresh_repo()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
-	# @used-by :meth:`test_runtime_snapshot.RuntimeSnapshotTests.test_ensure_hooks_uses_deployed_immutable_git_hooks_dir()`
 	def ensure_hooks(self, *, hooks_dir: Path | None=None) -> Path | None:
 		return HookInstaller(self, hooks_dir=hooks_dir).install()
 	# @used-by :func:`agent_tools.git_gate._extract_added_diff_urls()`
 	# @used-by :meth:`RepoGate.__getattr__()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
 	def extract_added_diff_urls(self, rel_name: str) -> tuple[set[str], set[str]]:
 		added_urls: set[str] = set()
 		head_urls: set[str] = set()
@@ -233,13 +196,6 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__bind_issue_repos()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_touched_repos()`
-	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_02_push_validator_allows_untracked_and_blocks_tracked_prose()`
-	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_03_issue_workflow_verifier_gates_urls_and_staged_diff_on_is_issue_tracked()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_worktree_locks_and_issues()`
-	# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
-	# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
-	# @used-by :meth:`test_shim_subprocess_integration.ShimSubprocessIntegrationTests.test_02_untracked_repo_accepts_metacharacter_prose_and_space_paths_in_both_shells()`
-	# @used-by :meth:`test_shim_subprocess_integration.ShimSubprocessIntegrationTests.test_03_tracked_repo_rejects_prose_and_accepts_issue_url_in_both_shells()`
 	def is_issue_tracked(self) -> bool:
 		from agent_tools.path_registry import canonicalize_root_dir, project_paths
 		resolved = self.main_repo()
@@ -285,7 +241,6 @@ class RepoGate:
 				pass
 		return r
 	# @used-by :func:`agent_tools.git_gate._normalize_repo_paths()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
 	def normalize_paths(self, paths: list[str]) -> list[str]:
 		if not paths:
 			raise ValueError('An explicit file list is required')
@@ -299,7 +254,6 @@ class RepoGate:
 			raise ValueError('Duplicate file paths')
 		return r
 	# @used-by :func:`agent_tools.git_gate.read_git()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
 	def read_git(self, subcommand: str='status', args: tuple[str, ...] | list[str]=()) -> dict:
 		if subcommand not in READ_SUBCOMMANDS:
 			raise ValueError(f'Unsupported read-only Git subcommand: {subcommand}')
@@ -307,11 +261,6 @@ class RepoGate:
 		output = self.git(subcommand, *extra)
 		return {'valid': True, 'repo': str(self.root), 'subcommand': subcommand, 'args': extra, 'command': ['git', '--no-optional-locks', '-C', str(self.root), subcommand, *extra], 'git_optional_locks': '0', 'stdout': output.decode('utf-8', errors='replace')}
 	# @used-by :func:`agent_tools.git_gate.run_git_hook()`
-	# @used-by :meth:`test_code_style_gate.CodeStyleGateTests.test_pre_tool_use_gate_and_pre_commit_enforce_code_style()`
-	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_03_issue_workflow_verifier_gates_urls_and_staged_diff_on_is_issue_tracked()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
-	# @used-by :meth:`test_issue_comment_gate.IssueCommentGateTests.test_pre_tool_use_and_pre_commit_enforce_issue_comment_gate()`
-	# @used-by :meth:`test_xref_gate.XrefGateTests.test_pre_commit_blocks_stale_cross_file_xref_and_passes_after_sync()`
 	def run_hook(self, hook_name: str, argv: list[str] | tuple[str, ...]=(), *, stdin_text: str | None=None, agent_context: bool | None=None) -> int:
 		return HookRunner(self).run(hook_name, argv, stdin_text=stdin_text, agent_context=agent_context)
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_has_origin_remote()`
@@ -354,12 +303,9 @@ class RepoGate:
 		git_bin = SystemGitResolver.resolve() or 'git'
 		return subprocess.run([git_bin, '--no-optional-locks', '-C', str(self.root), *args], **({'input': input_bytes} if None is not input_bytes else {'stdin': subprocess.DEVNULL}), capture_output=True, env=env, check=check, creationflags=_NO_WINDOW)
 	# @used-by :meth:`Df.Harness.Git.CommitVerifier.CommitVerifier.__check_staged_diff()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
-	# @used-by :meth:`test_native_git_shim_and_pwsh_lock_finder.NativeGitShimAndPwshLockFinderTests.test_11_git_exe_commit_gate_and_nested_repo_gate_work_with_shim_on_path()`
 	def staged_paths(self) -> list[str]:
 		return [x.decode('utf-8') for x in self.git('diff', '--cached', '--name-only', '--no-renames', '-z').split(b'\x00') if x]
 	# @used-by :meth:`RepoGate.verify_tdd_commit()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_worktree_locks_and_issues()`
 	def tdd_project_root(self) -> Path:
 		from agent_tools.path_registry import project_paths
 		main_r = self.main_repo()
@@ -392,8 +338,6 @@ class RepoGate:
 		self.verify_code_size_ratchet(relative, agent_context=True, use_index=use_index)
 		self.__run_staged_gate('staged_gates', 'verify_staged_extra_gates', self.root, relative, use_index=use_index)
 	# @used-by :meth:`RepoGate.verify_agent_staged()`
-	# @used-by :meth:`test_code_size_gate.CodeSizeGateTests.test_git_pre_commit_blocks_oversized_python_file()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
 	# @uses :func:`agent_tools.code_size_gate.verify_staged_code_size_ratchet()`
 	def verify_code_size_ratchet(self, relative: list[str], *, agent_context: bool=True, use_index: bool=True) -> None:
 		if agent_context and relative:
@@ -401,36 +345,28 @@ class RepoGate:
 	# @used-by :func:`agent_tools.git_gate.verify_repo_issue_ready_for_close()`
 	# @used-by :meth:`Df.Harness.Issue.AcceptanceGate.AcceptanceGate.__verify_repo_close()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_close_ready()`
-	# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_01_batch_land_resolves_shared_xref_overlap_runs_single_suite_tags_both_tips_and_passes_close_verifier()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
-	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_03_turn_auditor_and_issue_close_verifier_enforce_release_lifecycle()`
 	def verify_issue_ready_for_close(self, repo: str, number: int, *, project_root: str | Path | None=None, _visiting: set[int] | None=None, git_cache=None) -> dict:
 		return IssueCloseVerifier(self).verify(repo, number, project_root=project_root, visiting=_visiting, git_cache=git_cache)
 	# @used-by :func:`agent_tools.git_gate.verify_issue_workflow()`
 	# @used-by :meth:`RepoGate.verify_agent_staged()`
-	# @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_shell_audit_inspector_and_single_pass_repo_gate_commit()`
 	def verify_issue_workflow(self, relative: list[str], message: str | None=None, *, agent_context: bool=True) -> None:
 		IssueWorkflowVerifier(self).verify(relative, message=message, agent_context=agent_context)
 	# @used-by :func:`agent_tools.git_gate.verify_push_blob_sizes()`
 	def verify_push_blob_sizes(self, stdin_lines: list[str] | None=None, *, extracted_max: int | None=None, github_max: int | None=None) -> None:
 		BlobSizeValidator(self, extracted_max=extracted_max, github_max=github_max).validate(mode='push', stdin_lines=stdin_lines)
 	# @used-by :func:`agent_tools.git_gate.verify_staged_blob_sizes()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
 	def verify_staged_blob_sizes(self, staged_paths: list[str] | None=None, *, extracted_max: int | None=None, github_max: int | None=None) -> None:
 		BlobSizeValidator(self, extracted_max=extracted_max, github_max=github_max).validate(mode='staged', staged_paths=staged_paths)
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
-	# @used-by :meth:`test_subprocess_hygiene_and_tree_kill.SubprocessHygieneAndTreeKillTests.test_pre_commit_and_pre_tool_use_enforce_subprocess_hygiene_ratchet()`
 	# @uses :func:`agent_tools.subprocess_hygiene_gate.verify_staged_subprocess_hygiene()`
+	# @used-by unused
 	def verify_subprocess_hygiene(self, relative: list[str], *, agent_context: bool=True, use_index: bool=True) -> None:
 		if agent_context and relative:
 			self.__run_staged_gate('subprocess_hygiene_gate', 'verify_staged_subprocess_hygiene', self.root, relative, use_index=use_index)
 	# @used-by :meth:`RepoGate.verify_agent_staged()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
 	# @uses :func:`agent_tools.tdd.enforcement.verify_staged_tdd_diff()`
 	def verify_tdd_commit(self, relative: list[str], message: str | None=None, *, agent_context: bool=True, use_index: bool=True) -> None:
 		if agent_context and relative:
 			self.__run_staged_gate('tdd_gate', 'verify_staged_tdd_diff', self.root, relative, message=message, project_root=self.tdd_project_root(), use_index=use_index)
 	# @used-by :func:`agent_tools.git_gate.verify_git_write_invocation()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
 	def verify_write_invocation(self, argv: list[str] | tuple[str, ...], *, subcommand: str | None=None, cwd: Path | None=None, agent_context: bool | None=None) -> None:
 		PushValidator(self).validate(argv, subcommand=subcommand, cwd=cwd, agent_context=agent_context)

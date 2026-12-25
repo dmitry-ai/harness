@@ -218,44 +218,36 @@ class ExtCommentLexer:
 			r = -2
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_lexers_ext.lex_cmake()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_cmake(source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
 		return ExtCommentLexer.__lex_loop(source, ExtCommentLexer.__cmake_step)
 	# @used-by :func:`agent_tools.tdd.comment_lexers_ext.lex_fsharp()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_fsharp(source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
 		return ExtCommentLexer.__lex_indent_loop(source, ExtCommentLexer.__fsharp_step)
 	# @used-by :func:`agent_tools.tdd.comment_lexers_ext.lex_hcl()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_hcl(source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
 		return ExtCommentLexer.__lex_loop(source, ExtCommentLexer.__hcl_step)
 	# @used-by :func:`agent_tools.tdd.comment_lexers_ext.lex_lua()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_lua(source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
 		return ExtCommentLexer.__lex_loop(source, ExtCommentLexer.__lua_step)
 	# @used-by :func:`agent_tools.tdd.comment_lexers_ext.lex_rust()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_classifier_command_inspector_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_rust(source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
 		return ExtCommentLexer.__lex_loop(source, ExtCommentLexer.__rust_step)
 	# @used-by :func:`agent_tools.tdd.comment_lexers_ext.lex_sass()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_sass(source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
 		return ExtCommentLexer.__lex_indent_loop(source, ExtCommentLexer.__sass_step)
 	# @used-by :func:`agent_tools.tdd.comment_lexers_ext.lex_zig()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_zig(source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:

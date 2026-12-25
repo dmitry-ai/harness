@@ -10,7 +10,6 @@ class Json:
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Json.php#L5-L12
 	# @used-by :func:`Df.Core.lib.json.df_json_dont_sort()`
 	# @used-by :func:`Df.Core.lib.json.df_json_sort()`
-	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_exception_and_json_class()`
 	@staticmethod
 	def bSort(v: Any=DF_N) -> Any:
 		return df_prop(None, v, True)

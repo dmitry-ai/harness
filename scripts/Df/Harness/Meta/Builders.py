@@ -25,10 +25,6 @@ class Builders:
 	}
 	# @used-by :func:`agent_tools.meta.builders.build_github_issue_metadata()`
 	# @used-by :meth:`Builders.build_problem()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_codex_and_antigravity_multihop_parent_resolution_and_builders()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_02_builders_detect_env_github_issue_and_blocks_env_with_conversation()`
 	def __init__(self, project_root: str | Path | None=None, *, env: dict[str, str] | None=None, now: datetime | str | None=None, tz=None) -> None:
 		self.__project_root = project_root
 		self.__env = env
@@ -36,10 +32,6 @@ class Builders:
 		self.__tz = tz
 	# @used-by :func:`agent_tools.meta.builders.build_github_issue_metadata()`
 	# @used-by :meth:`Builders.build_problem()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_codex_and_antigravity_multihop_parent_resolution_and_builders()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_02_builders_detect_env_github_issue_and_blocks_env_with_conversation()`
 	def build_github_issue(self, *, issue_url: str) -> dict[str, Any]:
 		from agent_tools.path_registry import canonicalize_root_dir
 		environ = dict(os.environ) if None is self.__env else dict(self.__env)
@@ -294,11 +286,6 @@ class Builders:
 		return r
 	# 2026-12-20 "Implement composite deliverable envelope codec and journal artifact header metadata": https://github.com/dmitry-ai/harness/issues/788
 	# @used-by :func:`agent_tools.meta.builders.build_journal_metadata()`
-	# @used-by :meth:`test_aspect_policy_lite_and_meta.AspectPolicyLiteAndMetaTests.test_02_journal_header_projects_aspect_policy_block_and_preserves_clean_body_sha()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_04_builders_build_journal_emits_artifacts_block_only_when_present()`
-	# @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_builders_build_journal_emits_optional_issues_block_and_preserves_body_sha256()`
-	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_09_journal_header_blocks_builders_renderer_telemetry_and_clean_body_sha()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_03_builders_build_journal_enriches_opencode_metadata()`
 	@staticmethod
 	def build_journal(root: str | Path, native: dict[str, Any], turn: dict[str, Any], *, journal_dir: str | Path, steps: list[int], turn_key: str, turn_state_path: str | Path | None=None, group_file: str | Path | None=None, conversation_steps: list[int] | None=None, request_at: datetime | str | None=None, response_at: datetime | str | None=None, tz=None, artifacts: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None=None) -> dict[str, Any]:
 		from agent_tools.path_registry import canonicalize_root_dir, project_paths
@@ -327,9 +314,6 @@ class Builders:
 	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
 	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
 	# @used-by :func:`agent_tools.meta.builders.build_problem_metadata()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_blocks_clarifications_builders_problem_codex_and_turn_state()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02a_mixed_turn_and_builders_enforce_fatigue_and_skip_arch_receipts()`
-	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
 	@staticmethod
 	def build_problem(*, issue_url: str | list[str] | tuple[str, ...] | None=None, project_root: str | Path | None=None, source_project_root: str | Path | None=None, allow_no_issue: bool=False, env: dict[str, str] | None=None, now: datetime | str | None=None, tz=None, issue_spec: Any=None, mode: str | None=None, conversation_id: str | None=None, verified_clean: bool=False) -> dict[str, Any]:
 		from Df.Harness.Grounding.ProblemIssueSpecification import ProblemIssueSpecification
@@ -366,7 +350,6 @@ class Builders:
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_fatigued_for_workspace()`
 	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.__resolve_open_turns()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__detect_conversation_platform()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_02_builders_detect_env_github_issue_and_blocks_env_with_conversation()`
 	@staticmethod
 	def detect_env_platform(environ: dict[str, str]) -> tuple[str | None, str | None, int | None]:
 		meta_cid, tool_step = TranscriptReader.parse_antigravity_source_metadata(environ)

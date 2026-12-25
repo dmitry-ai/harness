@@ -149,33 +149,21 @@ class LandAttemptLedger:
 	# 2026-12-24 "Prevent LandAttemptLedger from writing /ꘖ/data/ into .git/info/exclude": https://github.com/dmitry-ai/harness/issues/896
 	# @used-by :meth:`LandAttemptLedger.read_recent()`
 	# @used-by :meth:`LandAttemptLedger.record()`
-	# @used-by :meth:`test_land_attempt_exclude_guard.LandAttemptExcludeGuardTests.test_01_land_attempt_ledger_uses_isolated_subdir_and_preserves_telemetry_visibility()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_06_f1_to_f6_production_turn_state_default_workers_index_batch_repair_lease_and_kind()`
 	@staticmethod
 	def default_path(main_repo: Path | str) -> Path:
 		return project_paths(Path(main_repo).resolve()).data_dir / 'land-attempts' / 'land-attempts.jsonl'
 	# @used-by :meth:`LandAttemptLedger.__build_entry()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_01_land_attempt_ledger_ring_buffer_and_timeout_signature_detection()`
 	@staticmethod
 	def has_timeout_signature(text: str | None) -> bool:
 		return bool(LandAttemptLedger.TIMEOUT_SIGNATURE_RE.search(str(text or '')))
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.check_preflight()`
 	# @used-by :meth:`Df.Harness.Perf.LandTimeoutIncidentDetector.LandTimeoutIncidentDetector.detect()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_01_land_attempt_ledger_ring_buffer_and_timeout_signature_detection()`
 	@classmethod
 	def read_recent(cls, main_repo: Path | str, *, ledger_path: Path | None=None, turn_key: str | None=None, start_ts: float | None=None, end_ts: float | None=None, limit: int=64) -> list[dict[str, Any]]:
 		path = Path(ledger_path) if None is not ledger_path else cls.default_path(main_repo)
 		rows = [row for row in cls.__load_lines(path) if cls.__matches_filter(row, turn_key, start_ts, end_ts)]
 		return rows[-max(1, int(limit)):]
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.run_guarded()`
-	# @used-by :meth:`test_land_attempt_exclude_guard.LandAttemptExcludeGuardTests.test_01_land_attempt_ledger_uses_isolated_subdir_and_preserves_telemetry_visibility()`
-	# @used-by :meth:`test_land_escalation_cross_branch.LandEscalationCrossBranchTests.test_01_ledger_resolves_omitted_turn_key_from_active_pointer_and_open_turn_state()`
-	# @used-by :meth:`test_land_escalation_cross_branch.LandEscalationCrossBranchTests.test_02_streak_survives_foreign_landings_and_escalates_repeated_unrelated_test_failures()`
-	# @used-by :meth:`test_land_escalation_cross_branch.LandEscalationCrossBranchTests.test_03_r2_batch_worktrees_full_window_and_cross_turn_deleted_repair_recovery()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_01_land_attempt_ledger_ring_buffer_and_timeout_signature_detection()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_02_escalation_blocks_repeat_unrelated_timeout_and_worker_downgrade_but_allows_related_and_repair()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_03_land_timeout_incident_detector_and_command_incident_classifier_integration()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_06_f1_to_f6_production_turn_state_default_workers_index_batch_repair_lease_and_kind()`
 	@classmethod
 	def record(cls, main_repo: Path | str, *, worktree: Path | str, candidate_tree_sha: str, main_head_sha: str, workers: int | None, res: dict[str, Any], ledger_path: Path | None=None, turn_key: str | None=None, max_entries: int=MAX_ENTRIES, extra_worktrees: Sequence[Path | str]=()) -> dict[str, Any]:
 		path = Path(ledger_path) if None is not ledger_path else cls.default_path(main_repo)

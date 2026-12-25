@@ -13,9 +13,6 @@ _EXPLICIT_STOP_CONSENT_RE = re.compile(r'(?i)(?:stop\s+(?:the|this)\s+turn|end\s
 class ScopeDeferralEvaluator:
 	# @used-by :func:`agent_tools.scope_deferral.evaluate_scope_deferral()`
 	# @used-by :meth:`ScopeDeferralEvaluator.check_runner()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_locale_problem_track_scope_deferral_tier0_and_facade()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_locale_verifier_probability_and_scope_deferral()`
-	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_01_scope_completeness_dedups_multi_worktree_slug_and_evaluator_filters_closed_evidence()`
 	def __init__(self, turn: dict[str, Any] | None, turn_state: dict[str, Any] | None, lifecycle_chk: dict[str, Any] | None, response: str | None=None, *, blocked_report: bool=False, project_root: Path | str | None=None) -> None:
 		self.__turn = turn
 		self.__turn_state = turn_state
@@ -109,7 +106,6 @@ class ScopeDeferralEvaluator:
 		raw = str(self.__project_root or (self.__turn_state or {}).get('project_root') or '').strip()
 		return Path(raw).resolve() if raw and Path(raw).exists() else None
 	# @used-by :func:`agent_tools.scope_deferral.check_runner_scope_deferral()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_locale_verifier_probability_and_scope_deferral()`
 	@classmethod
 	def check_runner(cls, runner, lifecycle_chk: dict[str, Any]) -> None:
 		# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
@@ -120,9 +116,6 @@ class ScopeDeferralEvaluator:
 	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
 	# @used-by :func:`agent_tools.scope_deferral.evaluate_scope_deferral()`
 	# @used-by :meth:`ScopeDeferralEvaluator.check_runner()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_locale_problem_track_scope_deferral_tier0_and_facade()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_locale_verifier_probability_and_scope_deferral()`
-	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_01_scope_completeness_dedups_multi_worktree_slug_and_evaluator_filters_closed_evidence()`
 	def evaluate(self) -> dict[str, Any]:
 		raw_deferred = [d for d in ((self.__lifecycle_chk or {}).get('deferred_children') or ()) if isinstance(d, dict)]
 		deferred = self.__filter_open_deferred(raw_deferred)

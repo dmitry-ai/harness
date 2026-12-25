@@ -318,14 +318,10 @@ class TddCheckpointProjection:
 			pass
 		return r
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
-	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_02_tdd_checkpoint_delta_bg_task_safety_and_truncation_invalidation()`
-	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_04_scaling_6000_steps_30_worktrees_meets_o1_structural_and_ratio_budgets()`
-	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_07_tdd_partial_commit_preserves_write_classification_and_tail_receipts()`
 	@classmethod
 	def evaluate_pre_tool(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turns_dir: Path | None=None, turn_key: str | None=None) -> dict:
 		return cls.evaluate_pre_tool_with_stats(transcript_path, cwd=cwd, payload=payload, turns_dir=turns_dir, turn_key=turn_key)[0]
 	# @used-by :meth:`TddCheckpointProjection.evaluate_pre_tool()`
-	# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_04_scaling_6000_steps_30_worktrees_meets_o1_structural_and_ratio_budgets()`
 	@classmethod
 	def evaluate_pre_tool_with_stats(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turns_dir: Path | None=None, turn_key: str | None=None) -> tuple[dict, dict[str, int]]:
 		with TranscriptSpanReader.session():

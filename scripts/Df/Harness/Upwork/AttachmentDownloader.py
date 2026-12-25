@@ -12,7 +12,6 @@ class AttachmentDownloader:
 	MAX_ATTACHMENT = 25 * 1024 * 1024
 	# @used-by :func:`agent_tools.upwork_extract.download_attachment()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__download_assets()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_extract_classes()`
 	def __init__(self, attachment: dict, directory: Path, cookies=(), user_agent: str='UpworkOnboarding/2') -> None:
 		self.__attachment = attachment
 		self.__directory = Path(directory)
@@ -36,7 +35,6 @@ class AttachmentDownloader:
 	# @used-by :meth:`AttachmentDownloader.download()`
 	# @used-by :meth:`Df.Harness.Project.AttachmentInventory.AttachmentInventory.__register_bytes()`
 	# @used-by :meth:`Df.Harness.Project.AttachmentInventory.AttachmentInventory.__resolve_source_target()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_extract_classes()`
 	@staticmethod
 	def attachment_path(directory: Path, filename: str) -> Path:
 		bad = not filename or filename in ('.', '..') or re.search('[\\\\/:\\x00-\\x1f<>"|?*]', filename) or filename.endswith((' ', '.')) or re.match('(?i)^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\.|$)', filename)
@@ -48,7 +46,6 @@ class AttachmentDownloader:
 		return target
 	# @used-by :func:`agent_tools.upwork_extract.download_attachment()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__download_assets()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_extract_classes()`
 	def download(self) -> dict:
 		target = self.attachment_path(self.__directory, self.__attachment['fileName'])
 		url = urljoin('https://www.upwork.com', self.__attachment['uri'])
@@ -68,7 +65,6 @@ class AttachmentDownloader:
 	# @used-by :func:`agent_tools.upwork_extract.upwork_host()`
 	# @used-by :meth:`AttachmentDownloader.download()`
 	# @used-by :meth:`Df.Harness.Upwork.TabSelector.TabSelector.select()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_extract_classes()`
 	@staticmethod
 	def upwork_host(url: str) -> bool:
 		parsed = urlsplit(url)

@@ -26,7 +26,6 @@ def _repeat_chars(pattern: str, count: int) -> str:
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/prepend-append/pad.php#L2-L44
 # @used-by :func:`Df.Core.lib.text.prepend_append.pad0.df_pad0()`
 # @used-by :func:`Df.Qa.lib.dump.kv.df_kv()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
 def df_pad(phrase: str, length: int, pattern: str=' ', position: int=STR_PAD_RIGHT) -> str:
 	num_pad = length - len(phrase)
 	if 0 >= length or 0 >= num_pad:

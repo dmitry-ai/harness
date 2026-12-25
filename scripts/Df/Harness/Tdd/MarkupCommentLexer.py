@@ -64,7 +64,6 @@ class MarkupCommentLexer:
 			r = (CLikeCommentLexer.scan_word_or_char(source, i, tokens), ch in ';{', True)
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_lexers_markup.lex_dockerfile()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_dockerfile(source: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -82,7 +81,6 @@ class MarkupCommentLexer:
 				tokens.extend((s, '\n'))
 		return (CommentScanners.finalize_line_tokens(tokens), tuple(comments))
 	# @used-by :func:`agent_tools.tdd.comment_lexers_markup.lex_indent_hash()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_indent_hash(source: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -98,7 +96,6 @@ class MarkupCommentLexer:
 				tokens.extend((f'INDENT:{lead}', stripped.rstrip(), '\n'))
 		return (CommentScanners.finalize_line_tokens(tokens), tuple(comments))
 	# @used-by :func:`agent_tools.tdd.comment_lexers_markup.lex_sed()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_sed(source: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -115,7 +112,6 @@ class MarkupCommentLexer:
 				tokens.extend((s, '\n'))
 		return (CommentScanners.finalize_line_tokens(tokens), tuple(comments))
 	# @used-by :func:`agent_tools.tdd.comment_lexers_markup.lex_sfc()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_sfc(source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
@@ -138,7 +134,6 @@ class MarkupCommentLexer:
 			ok = MarkupCommentLexer.__sfc_html_segment(source or '', pos, len(source or ''), tokens, comments)
 		return (CommentScanners.finalize_line_tokens(tokens), tuple(comments)) if ok else None
 	# @used-by :func:`agent_tools.tdd.comment_lexers_markup.lex_tcl()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	# @used-by :mod:`Df.Harness.Tdd.CommentDiff`
 	@staticmethod
 	def lex_tcl(source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:

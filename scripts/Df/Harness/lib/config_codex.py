@@ -48,7 +48,6 @@ def _run_codex_project_publish(root: Path, primary: Path, pp: Any, paths: list[P
 		raise ValueError(r['issues'])
 	return r
 # @used-by :func:`agent_tools.configuration.configure_codex_project()`
-# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_07_round1_codex_publish_and_latency_budget()`
 def dfh_configure_codex_project(root: str | Path, primary: str | Path | None=None, job_url: Any=None, label: Any=None, *, check: bool=False, settings_fn: Any=None) -> dict:
 	from Df.Harness.lib.native_ag_plan import dfh_legacy_project_projection_paths
 	prim_p = Path(primary if None is not primary else dfh_var_value('HARNESS_CODE')).resolve()
@@ -69,7 +68,6 @@ def dfh_configure_codex_project(root: str | Path, primary: str | Path | None=Non
 			r = {'issues': [{'file': err_file, 'message': str(exc)}], 'valid': False, 'written': []}
 	return r
 # @used-by :func:`agent_tools.configuration.global_codex_instructions()`
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_native_builder_and_projection_publisher()`
 def dfh_global_codex_instructions(*, settings_fn: Any=None, profile_name_fn: Any=None) -> dict:
 	from Df.Harness.Runtime.SettingsLoader import SettingsLoader
 	cfg = settings_fn() if None is not settings_fn else SettingsLoader().run()
@@ -92,10 +90,6 @@ def dfh_global_codex_instructions(*, settings_fn: Any=None, profile_name_fn: Any
 # @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_profile_agents()`
 # @used-by :func:`_run_codex_project_publish()`
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__prepare_codex_outputs()`
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests._seed_legacy_profiles()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.legacy_codex()`
-# @used-by :meth:`test_rules_progressive_disclosure.RulesProgressiveDisclosureTests.test_loader_omits_on_demand_header_when_all_rules_are_always_on()`
-# @used-by :meth:`test_rules_progressive_disclosure.RulesProgressiveDisclosureTests.test_loader_separates_always_on_and_catalogs_model_decision_with_description()`
 def dfh_loader(primary: str | Path, local: Any=(), *, restore_global: bool=True, display_root: Any=None) -> str:
 	from agent_tools.rules_manifest import render_codex_loader
 	return render_codex_loader(primary, local, restore_global=restore_global, display_root=display_root)
@@ -125,8 +119,6 @@ def dfh_primary_settings(primary: str | Path, *, settings_fn: Any=None) -> dict:
 # @used-by :func:`Df.Harness.lib.completion_checks._collect_base_instruction_sources()`
 # @used-by :func:`dfh_configure_codex_project()`
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__prepare_codex_outputs()`
-# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_04_codex_rule_projection_includes_app_rules_only_when_opted_in()`
-# @used-by :meth:`test_portability.ProjectionTests.test_extra_rule_sources_are_projected_and_unsupported_selectors_reported()`
 def dfh_project_rule_paths(root: str | Path, primary: str | Path) -> list[Path]:
 	pp = dfh_project_paths(root, exact_root=True)
 	prim_p = Path(primary).resolve()

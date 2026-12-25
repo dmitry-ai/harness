@@ -23,28 +23,6 @@ def finalize_native_install(result: dict, primary: Path, *, check: bool) -> dict
 	return dfh_finalize_native_install(result, primary, check=check, promote_fn=promote_runtime_snapshot)
 # 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 # @used-by :func:`finalize_native_install()`
-# @used-by :func:`test_hook_runner_watchdog._seed_two_releases()`
-# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_02_os_scheduler_sleep_without_io_regression_passes_promote_runtime_snapshot()`
-# @used-by :meth:`test_canary_structural_budget.CanaryStructuralBudgetTests.test_03_pure_python_reopen_regression_fails_promotion()`
-# @used-by :meth:`test_canary_structural_budget_live.CanaryStructuralBudgetLiveTests.test_07_large_canary_blocks_tabled_md_transcript_reopen_regression()`
-# @used-by :meth:`test_canary_structural_budget_regressions.CanaryStructuralBudgetRegressionsTests.test_04_monolithic_index_rewrite_fails_promotion()`
-# @used-by :meth:`test_canary_structural_budget_regressions.CanaryStructuralBudgetRegressionsTests.test_05_in_probe_hang_watchdog_aborts_literal_hang_and_rejects_promotion()`
-# @used-by :meth:`test_diff_executability_contract.DiffExecutabilityContractTests.test_all_six_gates_delegate_through_diff_executability()`
-# @used-by :meth:`test_diff_executability_contract.DiffExecutabilityContractTests.test_runtime_snapshot_canary_skips_non_executable_and_runs_for_code_or_config()`
-# @used-by :meth:`test_hook_startup_and_manifest_specs.HookStartupAndManifestSpecsTests.test_06_canary_probe_passes_live_checkout_and_rejects_spec_regressions()`
-# @used-by :meth:`test_python_integrity_gate.PythonIntegrityGateTests.test_snapshot_promotion_and_auditor_reject_undefined_global()`
-# @used-by :meth:`test_runtime_snapshot.RuntimeSnapshotTests.test_broken_head_rejected_by_validation_preserving_current()`
-# @used-by :meth:`test_runtime_snapshot.RuntimeSnapshotTests.test_ensure_hooks_uses_deployed_immutable_git_hooks_dir()`
-# @used-by :meth:`test_runtime_snapshot.RuntimeSnapshotTests.test_lkg_fallback_runs_previous_release_when_current_crashes()`
-# @used-by :meth:`test_runtime_snapshot.RuntimeSnapshotTests.test_promote_exports_snapshot_surviving_live_tree_corruption_and_preserving_anchor()`
-# @used-by :meth:`test_runtime_snapshot.RuntimeSnapshotTests.test_release_rotation_keeps_latest_five_and_retains_lkg()`
-# @used-by :meth:`test_snapshot_canary_promotion_rejections.SnapshotCanaryPromotionRejectionsTests.test_promote_rejects_chatty_pre_tool_use_snapshot_and_keeps_current()`
-# @used-by :meth:`test_snapshot_canary_promotion_rejections.SnapshotCanaryPromotionRejectionsTests.test_promote_rejects_slow_pre_tool_use_snapshot_and_keeps_current()`
-# @used-by :meth:`test_snapshot_latency_canary_live.SnapshotLatencyCanaryLiveTests.test_fallback_spike_blocks_promotion_only_when_strict_and_ignores_historical_lines()`
-# @used-by :meth:`test_snapshot_latency_canary_promotion.SnapshotLatencyCanaryPromotionTests.test_promote_rejects_large_transcript_slow_snapshot_and_accepts_fast_snapshot()`
-# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_01_worktree_merger_preserves_main_head_on_canary_failure()`
-# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_02_snapshot_excludes_shim_keeps_pyc_and_defaults_keep_two()`
-# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_04_batch_worktree_lander_preserves_main_head_on_canary_failure()`
 # @used-by :mod:`agent_tools.runtime_snapshot`
 def promote_runtime_snapshot(primary: str | Path, *, store_dir: str | Path | None=None, keep: int=DEFAULT_KEEP_RELEASES, entrypoints: tuple[str, ...]=REQUIRED_ENTRYPOINTS, configure_repo_hooks: bool=True, fail_on_fallback_spike: bool=False, base_ref: str | None=None, canary_fn: Any=None, hang_timeout_seconds: float | None=None) -> dict:
 	resolved_canary = canary_fn if None is not canary_fn else (_canary_via_facade if None is hang_timeout_seconds else (lambda p: _canary_via_facade(p, hang_timeout_seconds=hang_timeout_seconds)))

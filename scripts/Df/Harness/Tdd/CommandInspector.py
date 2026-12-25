@@ -35,17 +35,6 @@ class CommandInspector:
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__scope_is_ordinary_full()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_classifier_command_inspector_and_lexers()`
-	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_with_colon_skip_tests_variants_is_not_classified_as_test()`
-	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_with_skip_tests_is_not_classified_as_test()`
-	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_without_skip_tests_is_full_suite()`
-	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_non_executing_powershell_commands_mentioning_build_ps1_are_rejected()`
-	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_php_inline_or_non_runner_scripts_stay_unmatched()`
-	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_php_wrapper_phpunit_directory_is_full_suite()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_command_inspector_and_service_exempt_with_cpython_x_and_w_flags()`
-	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_command_inspector_classifies_worktree_land_variants()`
-	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_01_narrow_pytest_flag_specification_and_command_inspector_reject_filters_and_subdirs()`
 	def __init__(self, cmd: str, *, scope_root: Path | None=None, unique_fn=None) -> None:
 		self.__cmd, self.__scope_root, self.__unique_fn = (cmd, scope_root, unique_fn)
 	# @used-by :meth:`CommandInspector.__embedded_targets()`
@@ -322,17 +311,6 @@ class CommandInspector:
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__scope_is_ordinary_full()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_classifier_command_inspector_and_lexers()`
-	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_with_colon_skip_tests_variants_is_not_classified_as_test()`
-	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_with_skip_tests_is_not_classified_as_test()`
-	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_build_ps1_without_skip_tests_is_full_suite()`
-	# @used-by :meth:`test_tdd_build_ps1_runner.TddBuildPs1RunnerTests.test_non_executing_powershell_commands_mentioning_build_ps1_are_rejected()`
-	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_php_inline_or_non_runner_scripts_stay_unmatched()`
-	# @used-by :meth:`test_tdd_php_runner.TddPhpRunnerTests.test_php_wrapper_phpunit_directory_is_full_suite()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_command_inspector_and_service_exempt_with_cpython_x_and_w_flags()`
-	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_command_inspector_classifies_worktree_land_variants()`
-	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_01_narrow_pytest_flag_specification_and_command_inspector_reject_filters_and_subdirs()`
 	def classify_test_command(self) -> dict:
 		if not isinstance(self.__cmd, str) or not self.__cmd.strip():
 			r = {'has_ordinary_test': False, 'has_worktree_land': False, 'is_full_suite': False, 'is_test_cmd': False, 'ordinary_full_suite': False, 'rigged_failure': False, 'target_paths': [], 'worktree_land_only': False}
@@ -361,14 +339,12 @@ class CommandInspector:
 	# @used-by :func:`agent_tools.tdd.commands.shell_code_write_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_pre_run_command()`
 	# @used-by :meth:`Df.Harness.Tdd.ServiceExempt.ServiceExempt.__is_service_command()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_classifier_command_inspector_and_lexers()`
 	@staticmethod
 	def shell_code_write_targets(cmd: str, *, cwd: Path | None=None) -> list[Path]:
 		return CommandInspector.shell_write_targets(cmd, cwd=cwd, classifications=('production',))
 	# @used-by :func:`agent_tools.tdd.commands.shell_test_delete_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_pre_run_command()`
 	# @used-by :meth:`Df.Harness.Tdd.ServiceExempt.ServiceExempt.__is_service_command()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_classifier_command_inspector_and_lexers()`
 	@staticmethod
 	def shell_test_delete_targets(cmd: str, *, cwd: Path | None=None) -> list[Path]:
 		r: list[Path] = []
@@ -385,8 +361,6 @@ class CommandInspector:
 	# @used-by :meth:`CommandInspector.shell_code_write_targets()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewerCallFilter.ReviewerCallFilter.is_unsafe_reviewer_command()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__shell_write_targets()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_classifier_command_inspector_and_lexers()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_command_inspector_and_service_exempt_with_cpython_x_and_w_flags()`
 	@staticmethod
 	def shell_write_targets(cmd: str, *, cwd: Path | None=None, classifications: tuple[str, ...] | None=None) -> list[Path]:
 		r: list[Path] = []

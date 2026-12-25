@@ -10,7 +10,6 @@ class BlobSizeValidator:
 	# @used-by :func:`agent_tools.git_gate._check_blob_size_limits()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_push_blob_sizes()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_staged_blob_sizes()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
 	def __init__(self, gate, *, extracted_max: int | None=None, github_max: int | None=None) -> None:
 		self.__gate = gate
 		self.__extracted_max = int(extracted_max) if None is not extracted_max else EXTRACTED_MAX_BYTES
@@ -64,7 +63,6 @@ class BlobSizeValidator:
 	# @used-by :func:`agent_tools.git_gate._check_blob_size_limits()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_push_blob_sizes()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_staged_blob_sizes()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
 	def validate(self, *, mode: str='staged', staged_paths: list[str] | None=None, stdin_lines: list[str] | None=None, single: tuple[str, int, str, str] | None=None) -> None:
 		if None is not single:
 			self.__check_limit(single[0], single[1], kind=single[2], sha=single[3])

@@ -6,7 +6,6 @@ import re
 class LetterDiscoverer:
 	# @used-by :func:`agent_tools.context.discover_letters()`
 	# @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.__collect_section_items()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_context_classes()`
 	def __init__(self, root: Path, languages=('EN', 'RU')) -> None:
 		self.__root = Path(root)
 		self.__languages = languages
@@ -26,7 +25,6 @@ class LetterDiscoverer:
 	# @used-by :func:`agent_tools.context.default_context_config()`
 	# @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.assemble()`
 	# @used-by :meth:`Df.Harness.Project.Context.ContextGenerator.ContextGenerator.__load_manifest()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_context_classes()`
 	@staticmethod
 	def default_config(root: Path | str | None=None) -> dict:
 		out_rel, kb_glob, ev_excl = ('ꙮ/0/Context.md', 'ꘖ/KB/**/*.md', 'ꘖ/KB/Evidence/**')
@@ -41,7 +39,6 @@ class LetterDiscoverer:
 		return {'version': 1, 'output': out_rel, 'sections': [{'title': 'Agent KB', 'globs': [kb_glob], 'exclude': [ev_excl], 'optional': True}]}
 	# @used-by :func:`agent_tools.context.discover_letters()`
 	# @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.__collect_section_items()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_context_classes()`
 	def discover(self) -> list[Path]:
 		if not self.__root.is_dir():
 			raise FileNotFoundError(self.__root)
@@ -114,7 +111,6 @@ class LetterDiscoverer:
 	# @used-by :func:`agent_tools.context.resolve_letter_file()`
 	# @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.__collect_drafts()`
 	# @used-by :meth:`LetterDiscoverer.discover()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_context_classes()`
 	@classmethod
 	def resolve_letter_file(cls, path: Path, languages=('EN', 'RU')) -> Path | None:
 		p = Path(path)

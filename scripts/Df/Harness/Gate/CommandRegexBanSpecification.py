@@ -178,7 +178,6 @@ class CommandRegexBanSpecification:
 	# @used-by :meth:`CommandRegexBanSpecification.verify_staged()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.check()`
-	# @used-by :meth:`test_command_regex_ban.TestCommandRegexBanAndCliLazyImports.test_specification_catches_shlex_and_command_regex_regressions()`
 	@classmethod
 	def evaluate_source(cls, source: str, *, rel_path: str) -> list[str]:
 		rel = cls.__norm_rel(rel_path)
@@ -202,7 +201,7 @@ class CommandRegexBanSpecification:
 	def is_target(cls, rel_path: str) -> bool:
 		rel = cls.__norm_rel(rel_path)
 		return rel.startswith('scripts/') and rel.endswith('.py') and (not rel.startswith('scripts/Df/Harness/Command/')) and cls.__SELF_PATH != rel
-	# @used-by :meth:`test_command_regex_ban.TestCommandRegexBanAndCliLazyImports.test_whole_scripts_tree_has_zero_shlex_or_command_regex_violations()`
+	# @used-by unused
 	@classmethod
 	def scan_tree(cls, repo_root: Path) -> list[str]:
 		root = Path(repo_root).resolve()
@@ -214,7 +213,7 @@ class CommandRegexBanSpecification:
 				if cls.is_target(rel):
 					errs.extend(cls.evaluate_source(pyf.read_text(encoding='utf-8', errors='replace'), rel_path=rel))
 		return errs
-	# @used-by :meth:`test_staged_gates_aspect_engine.StagedGatesAspectEngineTests.test_03_staged_checks_enforce_hook_specs_ast_guards_and_gate_policy_invariants()`
+	# @used-by unused
 	@classmethod
 	def verify_staged(cls, repo_root: Path, staged_paths: Sequence[str], *, use_index: bool=True) -> list[str]:
 		repo = Path(repo_root).resolve()

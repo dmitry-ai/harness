@@ -9,7 +9,6 @@ from Df.Harness.lib.text_sections import ANCHOR_LINK, dfh_parse_addressed, dfh_p
 class MechanicalProjector:
 	# @used-by :func:`agent_tools.text_sections.mechanical_projection()`
 	# @used-by :meth:`Df.Harness.Text.WorkspaceScopeChecker.WorkspaceScopeChecker.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_text_core_linters_replayer_and_sections()`
 	def __init__(self, text: str, kind: str, mode: str) -> None:
 		self.__text = text
 		self.__kind = kind
@@ -52,7 +51,6 @@ class MechanicalProjector:
 		return item
 	# @used-by :func:`agent_tools.text_sections.mechanical_projection()`
 	# @used-by :meth:`Df.Harness.Text.WorkspaceScopeChecker.WorkspaceScopeChecker.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_text_core_linters_replayer_and_sections()`
 	def project(self) -> str:
 		lines = dfh_scan(self.__text)
 		identities = {str(s.key): str(i) for i, s in enumerate(dfh_parse_addressed(lines, self.__kind))}

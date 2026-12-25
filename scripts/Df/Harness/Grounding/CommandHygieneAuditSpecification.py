@@ -180,7 +180,6 @@ class CommandHygieneAuditSpecification:
 		kind = classify_code_path(raw_p) if raw_p else ''
 		return 'test' if 'test' == kind else ('prod' if 'production' == kind else last_edit)
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc5CliHygieneCheck.Doc5CliHygieneCheck.evaluate()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_01_snapshot_promote_and_phase2_failures_classified_actionable_without_receipts()`
 	@classmethod
 	def audit_blocks(cls, blocks: list[dict[str, Any]], turn_context: dict[str, Any] | None, *, mode: str='problem') -> list[str]:
 		errs, cli_fails, has_f3, has_hygiene = ([], cls.detect_cli_failures(turn_context), cls.has_file3_violations(turn_context), False)
@@ -207,13 +206,6 @@ class CommandHygieneAuditSpecification:
 		_, body = HeadingNumberingSpecification.strip_heading_prefix(title or '')
 		return 'command_hygiene' if _CMD_HYGIENE_RE.search(body) else ('journal_reporting' if _JOURNAL_TRACK_RE.search(body) else None)
 	# @used-by :meth:`CommandHygieneAuditSpecification.audit_blocks()`
-	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_06_r1_consumer_roundtrip_evaluator_blocked_report_resolver_replay_and_fenced_json_hygiene()`
-	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_07_r2_no_false_positive_on_read_file_or_exit0_stdout_and_stateless_jsonl_isolation()`
-	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_08_r3_red_tdd_and_diag_cli_mentioning_timeout_exempt_and_malformed_json_or_write_to_file_safe()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_01_snapshot_promote_and_phase2_failures_classified_actionable_without_receipts()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_02_fallback_spike_surfaces_warning_without_blocking_merge_and_turn_timeouts_surface()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_04_worktree_merger_e2e_fallback_spike_warns_without_blocking_and_row_window_works()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_05_turn_scanner_window_priority_stage_disclosure_recovery_parity_truncation_and_ps_vars()`
 	@classmethod
 	def detect_cli_failures(cls, turn_context: dict[str, Any] | None) -> list[dict[str, Any]]:
 		tc = turn_context if isinstance(turn_context, dict) else {}
@@ -233,7 +225,6 @@ class CommandHygieneAuditSpecification:
 		is_clean = bool(body) and (not node.children) and 1 <= len(non_empty) <= 2 and 400 >= len(body) and bool(_CLEAN_TEXT_RE.search(body))
 		return {'clean_body': body, 'companion_track': track, 'desc_node': None, 'header': node.title, 'index': index, 'is_command_hygiene_report': (not is_clean) and 'command_hygiene' == track, 'is_mixed': is_mixed, 'is_nested': True, 'is_oneline_clean': is_clean, 'is_triage_only': False, 'sec1_node': None, 'sections': {}, 'slots': {}} if is_clean or ('command_hygiene' == track and bool(body)) else None
 	# @used-by :meth:`CommandHygieneAuditSpecification.audit_blocks()`
-	# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_07_r2_no_false_positive_on_read_file_or_exit0_stdout_and_stateless_jsonl_isolation()`
 	@classmethod
 	def has_file3_violations(cls, turn_context: dict[str, Any] | None) -> bool:
 		tc = turn_context if isinstance(turn_context, dict) else {}

@@ -10,7 +10,6 @@ class HtmlReferences(HTMLParser):
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.__collect_authored_targets()`
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.references()`
 	# @used-by :meth:`Df.Harness.Research.NetworkLinkChecker.NetworkLinkChecker.__check_anchor_status()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
 	# @see :meth:`html.parser.HTMLParser.__init__()`
 	@override
 	def __init__(self, *, authored_only: bool=False) -> None:

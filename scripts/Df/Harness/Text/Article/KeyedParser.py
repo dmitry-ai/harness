@@ -8,7 +8,6 @@ from Df.Harness.lib.text_sections import ARTICLE_KEYED, ARTICLE_NUMBERED, dfh_cl
 class KeyedParser:
 	# @used-by :func:`agent_tools.article.parse_keyed()`
 	# @used-by :meth:`Df.Harness.Text.Article.Renderer.Renderer.render()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_article_subsystem_roundtrip_and_audit()`
 	def __init__(self, lines: list[Line], findings: list[Finding]) -> None:
 		self.__lines = lines
 		self.__findings = findings
@@ -25,7 +24,6 @@ class KeyedParser:
 		return r
 	# @used-by :func:`agent_tools.article.parse_keyed()`
 	# @used-by :meth:`Df.Harness.Text.Article.Renderer.Renderer.render()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_article_subsystem_roundtrip_and_audit()`
 	def parse(self) -> tuple[list[Section], dict]:
 		sections, roots = ([], {})
 		for _, line, level, text, part in dfh_iter_article_headings(self.__lines):

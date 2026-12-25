@@ -21,8 +21,6 @@ _SEQ_PREFIX_RE = re.compile(r'^(\d+) - (.+)$')
 class ProjectRenamer:
 	# @used-by :func:`agent_tools.project_rename.rename_project()`
 	# @used-by :meth:`ProjectRenamer.maybe_promote_domain()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_rename_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_z_project_rename_full_coverage()`
 	def __init__(self, project_root: str | Path, *, domain: str | None=None, topic: str | None=None, daily_root: Path | None=None, register_native: bool | None=None, antigravity_projects_dirs: dict[str, Path] | None=None, antigravity_folders_json: Path | None=None, targets: list[str] | None=None, registrars: dict | None=None, launcher_root: Path | None=None, update_index_fn=None, pre_snap_fn=None, verify_fn=None) -> None:
 		self.__project_root, self.__domain, self.__topic = (project_root, domain, topic)
 		self.__daily_root, self.__register_native = (daily_root, register_native)
@@ -197,7 +195,6 @@ class ProjectRenamer:
 			raise FileExistsError(f'Target project directory already exists: {new_root}')
 		return (old_root, new_root, new_label, new_kind, pj_old)
 	# @used-by :func:`agent_tools.project_rename.apply_domain_promotion()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_z_project_rename_full_coverage()`
 	@classmethod
 	def apply_domain_promotion(cls, project_root: Path, analysis_value: dict, result: dict, *, register_native: bool | None=None, launcher_root: Path | None=None, maybe_promote_fn=None) -> dict:
 		promo = cls.maybe_promote_domain(project_root, analysis_value, register_native=register_native, launcher_root=launcher_root) if None is maybe_promote_fn else maybe_promote_fn(project_root, analysis_value, register_native=register_native, launcher_root=launcher_root)
@@ -214,7 +211,6 @@ class ProjectRenamer:
 	# @used-by :func:`agent_tools.project_rename._infer_daily_root()`
 	# @used-by :meth:`ProjectRenamer.rename()`
 	# @used-by :meth:`ProjectRenamer.update_projects_index()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_rename_classes()`
 	@staticmethod
 	def infer_daily_root(root: Path, daily_root: Path | None) -> Path | None:
 		if None is not daily_root:
@@ -248,8 +244,6 @@ class ProjectRenamer:
 		return r
 	# @used-by :func:`agent_tools.project_rename.rename_project()`
 	# @used-by :meth:`ProjectRenamer.maybe_promote_domain()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_rename_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_z_project_rename_full_coverage()`
 	def rename(self) -> dict:
 		old_root, new_root, new_label, new_kind, pj_old = self.__validate_inputs()
 		eff_launcher = PostRenameVerifier.infer_launcher_root(old_root, self.infer_daily_root(old_root, self.__daily_root), self.__launcher_root)
@@ -272,7 +266,6 @@ class ProjectRenamer:
 	# @used-by :func:`agent_tools.project_rename.resolve_promotable_target_domain()`
 	# @used-by :meth:`Df.Harness.Project.DriftAuditor.DriftAuditor.audit()`
 	# @used-by :meth:`ProjectRenamer.maybe_promote_domain()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_rename_classes()`
 	@staticmethod
 	def resolve_promotable_target_domain(analysis_value: dict, *, min_probability: int=75) -> tuple[str | None, str | None]:
 		r: tuple[str | None, str | None] = (None, None)

@@ -7,7 +7,6 @@ class CommitArgsParser:
 	# @used-by :meth:`Df.Harness.Git.GitWriteAudit.GitWriteAudit.__check_commit_segment()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_commit()`
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.parse_commit_subcommand_args()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
 	def __init__(self, argv: list[str] | tuple[str, ...]) -> None:
 		self.__tokens = list(argv)
 	# @used-by :meth:`CommitArgsParser.__consume_token()`
@@ -70,7 +69,6 @@ class CommitArgsParser:
 	# @used-by :meth:`Df.Harness.Git.GitWriteAudit.GitWriteAudit.__check_commit_segment()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_commit()`
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.parse_commit_subcommand_args()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
 	def parse(self) -> tuple[list[str], str | None, str | None, bool, bool, list[str]]:
 		sub_idx, _, _ = GitGlobalOptsScanner(self.__tokens).scan()
 		if None is sub_idx or 'commit' != self.__tokens[sub_idx]:

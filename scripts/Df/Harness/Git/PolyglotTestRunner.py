@@ -15,7 +15,6 @@ _STRUCTURAL_KEYS = ('errors', 'instance', 'pid', 'runtimePath', 'state', 'versio
 class PolyglotTestRunner:
 	# @used-by :func:`agent_tools.polyglot_land.run_polyglot_land_tests()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_tests_suite()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
 	def __init__(self, main_repo: Path, wt_path: Path, *, spec: dict[str, Any] | None=None, base_ref: str | None=None, run_fn=None) -> None:
 		self.__main_repo = main_repo
 		self.__wt_path = wt_path
@@ -81,7 +80,6 @@ class PolyglotTestRunner:
 		return r
 	# @used-by :func:`agent_tools.polyglot_land.run_polyglot_land_tests()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_tests_suite()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
 	def run(self) -> tuple[bool, dict[str, Any] | None]:
 		from agent_tools.tdd.diff_executability import classify_git_range
 		if None is not self.__base_ref and (not classify_git_range(self.__wt_path, self.__base_ref, 'HEAD')['is_executable']):

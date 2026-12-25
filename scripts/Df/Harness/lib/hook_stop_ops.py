@@ -37,7 +37,6 @@ def _build_emergency_response(root: Path, native: dict[str, Any], turn: dict[str
 	j_sec['FILE-3 Warning'] = reason
 	return prepend_metadata_header(body_text, meta)
 # @used-by :func:`dfh_resolve_ag_hook_paths()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
 def _fallback_ag_hook_paths(t_path: Path | None, backend_override: Path | None, *, swallow_errors: bool) -> tuple[Path, Path, Path, Path, Path]:
 	if None is not backend_override:
 		backend = Path(backend_override).resolve()
@@ -56,7 +55,6 @@ def _fallback_ag_hook_paths(t_path: Path | None, backend_override: Path | None, 
 		r = _fallback_default_ag_paths(swallow_errors)
 	return r
 # @used-by :func:`_fallback_ag_hook_paths()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
 def _fallback_default_ag_paths(swallow_errors: bool) -> tuple[Path, Path, Path, Path, Path]:
 	try:
 		defaults = dfh_default_platform_paths('antigravity')
@@ -69,7 +67,6 @@ def _fallback_default_ag_paths(swallow_errors: bool) -> tuple[Path, Path, Path, 
 		projects_dir = backend.parent / 'config/projects'
 	return (backend, backend / 'brain', backend / 'conversation_summaries.db', backend / 'conversations', projects_dir)
 # @used-by :func:`_resolve_ag_from_settings()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
 def _match_ag_instance_by_transcript(t_res: Path, ag_insts: dict, conversation_id: str, cfg: dict) -> dict | None:
 	r: dict | None = None
 	for inst in ag_insts.values():
@@ -157,9 +154,6 @@ def dfh_evaluate_continuation_reentry(gfile: Path, fp: str, last_user_step: int,
 # 2026-12-20 "Wire composite deliverable envelope parity across delivery reconcilers": https://github.com/dmitry-ai/harness/issues/789
 # @used-by :func:`check_stop_gate._evaluate_prepared_match()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_matched_state()`
-# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_01_journal_core_norm_and_stop_gate_prepared_match_on_composite_envelope()`
-# @used-by :meth:`test_deliverable_reconciliation_parity.DeliverableReconciliationParityTests.test_05_stop_gate_real_body_sha_tamper_and_runtime_eval_import_budget()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
 def dfh_evaluate_prepared_match(matched_state: dict, last_planner_text: str) -> dict:
 	from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
 	from Df.Harness.lib.artifact_envelope_ops import dfh_response_bodies_match
@@ -221,7 +215,6 @@ def dfh_guard_file_path(t_dir: Path, session_id: str, last_user_step: int, match
 	safe_key = re.sub(r'[^A-Za-z0-9_.-]+', '_', raw_key).strip('_') or 'stop'
 	return t_dir / 'stop-guards' / f'{safe_key}.json'
 # @used-by :func:`Df.Harness.lib.turn_routing_ops._handoff_rank()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
 # @used-by :mod:`agent_tools.stop_hook_guard`
 def dfh_handoff_matches_user_step(st: dict, rows: list[dict], last_user_step: int, *, user_text: str | None=None) -> bool:
 	from Df.Harness.lib.request_binding import dfh_extract_leading_upwork_init_ids
@@ -260,8 +253,6 @@ def dfh_is_continuation_reentry(payload: dict, prev: dict[str, Any], last_user_s
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_handoff()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_opencode_state_context()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
-# @used-by :meth:`test_stage4c_contract_cleanup.Stage4cContractCleanupTests.test_03_journal_required_aspect_drives_stop_gate_opt_out_without_raw_text_regex()`
 # @used-by :mod:`agent_tools.stop_hook_guard`
 def dfh_is_journal_opt_out(payload: dict, rows: list[dict], last_user_step: int, matched_state: dict | None) -> bool:
 	r = False
@@ -276,7 +267,6 @@ def dfh_is_journal_opt_out(payload: dict, rows: list[dict], last_user_step: int,
 			r = isinstance(surfs, list) and any((isinstance(s, str) and s.strip() in ('any', 'chat_reply') for s in surfs))
 	return r
 # @used-by :meth:`Df.Harness.Hook.ContinuationGuard.ContinuationGuard.run()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
 # @used-by :mod:`agent_tools.stop_hook_guard`
 def dfh_load_guard(path: Path) -> dict[str, Any]:
 	r: dict[str, Any] = {}
@@ -297,8 +287,6 @@ def dfh_max_segment_step(segment: list[dict] | None, last_user_step: int) -> int
 		r = max(steps) if steps else last_user_step
 	return r
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
-# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_hook_emergency_and_path_tail()`
-# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_06_emergency_capture_packages_turn_artifacts_with_raw_body_sha()`
 # @used-by :mod:`agent_tools.stop_emergency_capture`
 def dfh_record_emergency_locked(root: Path, native: dict[str, Any], turn: dict[str, Any], raw_text: str, reason: str) -> dict[str, Any] | None:
 	from Df.Harness.lib.completion_core import dfh_journal_dir, dfh_recorded
@@ -331,7 +319,6 @@ def dfh_resolve_ag_hook_paths(conversation_id: str, t_path: Path | None=None, ba
 	return r
 # @used-by :func:`dfh_evaluate_continuation_reentry()`
 # @used-by :meth:`Df.Harness.Hook.ContinuationGuard.ContinuationGuard.run()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
 # @used-by :mod:`agent_tools.stop_hook_guard`
 def dfh_save_guard(path: Path, data: dict[str, Any]) -> None:
 	try:
@@ -353,7 +340,6 @@ def dfh_tracked_workspace(root: Path, *, projects_dirs=None) -> tuple[bool, Path
 		r = (tracked, root)
 	return r
 # @used-by :meth:`Df.Harness.Hook.ContinuationGuard.ContinuationGuard.run()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_stop_gate_continuation_guard_and_emergency_capture()`
 # @used-by :mod:`agent_tools.stop_hook_guard`
 def dfh_unlink_guard(path: Path) -> None:
 	try:

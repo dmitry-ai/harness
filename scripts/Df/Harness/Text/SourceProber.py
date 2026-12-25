@@ -13,14 +13,12 @@ from agent_tools.storage import write_immutable_bytes
 class SourceProber:
 	# @used-by :func:`agent_tools.text_sources.probe_links()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__handle_lint()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_claims_sources_and_cli_runner_classes()`
 	def __init__(self, root, candidate: str, *, fetcher=None) -> None:
 		self.__root = root
 		self.__candidate = candidate
 		self.__fetcher = fetcher
 	# @used-by :func:`agent_tools.text_sources.probe_links()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__handle_lint()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_claims_sources_and_cli_runner_classes()`
 	def probe(self) -> dict:
 		from agent_tools.evidence_loader import probe_observation_status
 		observed, results, findings = ({}, [], [])

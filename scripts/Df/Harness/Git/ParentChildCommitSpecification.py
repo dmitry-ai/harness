@@ -26,7 +26,6 @@ class ParentChildCommitSpecification:
 			raise ValueError(f'EXEC-5 violation: parent issue {issue_url} has no completed child issues with verified commits')
 		return (completed, bool(commit_sha and commit_on_upstream))
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`
-	# @used-by :meth:`test_parent_child_commit_specification.ParentChildCommitSpecificationTests.test_pre_commit_and_commit_msg_block_direct_commit_to_parent_with_tracked_child()`
 	@staticmethod
 	def verify_new_commit(issue_url: str, issue_number: int, children: Sequence[Mapping[str, Any]]) -> None:
 		if children:

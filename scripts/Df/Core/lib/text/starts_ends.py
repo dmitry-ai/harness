@@ -8,7 +8,6 @@ from Df.Core.lib.array.find import df_find
 # @used-by :meth:`Df.Core.Text.Marker.Marker.marked()`
 # @used-by :meth:`Df.Qa.Trace.Frame.Frame.__isClosure()`
 # @used-by :meth:`Df.Zf.Validate.StringT.FloatT.FloatT.isValid()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
 def df_ends_with(haystack: str, n: str | list[str]) -> bool:
 	if isinstance(n, list):
 		r = None is not df_find(n, df_ends_with, [], [haystack])
@@ -23,8 +22,6 @@ def df_ends_with(haystack: str, n: str | list[str]) -> bool:
 # @used-by :meth:`Df.Core.Text.Marker.Marker.marked()`
 # @used-by :meth:`Df.Qa.Trace.Trace.__init__()`
 # @used-by :meth:`Df.Zf.Validate.StringT.IntT.IntT.isValid()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
-# @used-by :meth:`test_df_harness_dedup_s8.DfHarnessDedupS8Tests.test_first_last_starts_with_and_is_windows_delegation_to_df()`
 def df_starts_with(haystack: str, n: str | list[str]) -> bool:
 	if isinstance(n, list):
 		r = None is not df_find(n, df_starts_with, [], [haystack])

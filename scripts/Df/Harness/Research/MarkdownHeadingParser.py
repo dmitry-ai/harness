@@ -14,9 +14,6 @@ class MarkdownHeadingParser:
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.__validate_target_fragment()`
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.validate_content()`
 	# @used-by :meth:`Df.Harness.Research.MarkdownExtractor.MarkdownExtractor.extract()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_01_arabic_topology_shifts_headings_and_rewrites_root_and_sub_anchors()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_06_span_safe_crlf_inline_code_frontmatter_and_explicit_heading_ids()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_07_multiline_yaml_frontmatter_and_commonmark_backtick_spans()`
 	def __init__(self, content: str) -> None:
 		self.__content = content
 	# @used-by :meth:`MarkdownHeadingParser.parse()`
@@ -84,9 +81,6 @@ class MarkdownHeadingParser:
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.__validate_target_fragment()`
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.validate_content()`
 	# @used-by :meth:`Df.Harness.Research.MarkdownExtractor.MarkdownExtractor.extract()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_01_arabic_topology_shifts_headings_and_rewrites_root_and_sub_anchors()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_06_span_safe_crlf_inline_code_frontmatter_and_explicit_heading_ids()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_07_multiline_yaml_frontmatter_and_commonmark_backtick_spans()`
 	def parse(self) -> tuple[list[dict], set[str], set[str], str]:
 		fm_title, body_text, line_offset = self.__extract_frontmatter()
 		rows, explicit_counts = self.__collect_rows(body_text, line_offset)

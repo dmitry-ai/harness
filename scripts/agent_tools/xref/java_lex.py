@@ -8,7 +8,6 @@ def count_top_args(toks: list[tuple[str, str, int]], open_p: int, close_p: int) 
 # @used-by :mod:`agent_tools.xref.java_lex`
 def extract_param_types(toks: list[tuple[str, str, int]], open_p: int, close_p: int) -> tuple[list[str], bool]:
 	return Lexer.extract_param_types(toks, open_p, close_p)
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_harness_callers_delegate_to_new_core_and_qa_helpers()`
 # @used-by :mod:`agent_tools.xref.java_lex`
 def match_delim(toks: list[tuple[str, str, int]], start: int, open_ch: str, close_ch: str) -> int:
 	return Lexer.match_delim(toks, start, open_ch, close_ch)

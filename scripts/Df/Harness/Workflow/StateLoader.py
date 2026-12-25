@@ -13,7 +13,6 @@ class StateLoader:
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.load()`
 	# @used-by :meth:`Df.Harness.Workflow.StateUpdater.StateUpdater.update()`
 	# @used-by :meth:`Df.Harness.Workflow.StatusSnapshotBuilder.StatusSnapshotBuilder.build()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
 	def __init__(self, root) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__pp = project_paths(root, exact_root=True)
@@ -27,7 +26,6 @@ class StateLoader:
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.load()`
 	# @used-by :meth:`Df.Harness.Workflow.StateUpdater.StateUpdater.update()`
 	# @used-by :meth:`Df.Harness.Workflow.StatusSnapshotBuilder.StatusSnapshotBuilder.build()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
 	def load(self) -> dict:
 		pj = self.__pp.project_json
 		if not pj.is_file():
@@ -43,7 +41,7 @@ class StateLoader:
 				raise ValueError('Workflow identity/version mismatch; preserve the file for explicit migration')
 			r = state
 		return r
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
+	# @used-by unused
 	@staticmethod
 	def state_path(root) -> Path:
 		from agent_tools.path_registry import project_paths

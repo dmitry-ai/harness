@@ -108,7 +108,6 @@ class PlanDeliverableSpecification:
 				r.append(msg)
 		return r
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._fail_gate()`
-	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_11_diagnostic_attribution_chat_body_non_misattribution_multi_detail_and_ephemeral_bypasses()`
 	@classmethod
 	def annotate_detail(cls, composite_text: str, detail: str, embedded_artifacts: list[dict[str, Any]] | None=None) -> str:
 		parts = detail.split('; ') if detail else ['']
@@ -117,9 +116,6 @@ class PlanDeliverableSpecification:
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__init_composite()`
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_unprepared_response()`
 	# @used-by :meth:`PlanDeliverableSpecification.collect_check_payload()`
-	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_01_answer_check_prepare_and_grounding_parity_on_doc4_surface_grants()`
-	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_10_assemble_filters_private_dedups_active_inline_and_is_idempotent()`
-	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_11_diagnostic_attribution_chat_body_non_misattribution_multi_detail_and_ephemeral_bypasses()`
 	@classmethod
 	def assemble_for_turn(cls, response_text: str, turn: dict[str, Any] | None) -> tuple[str, list[dict[str, Any]]]:
 		raw = response_text or ''
@@ -137,9 +133,6 @@ class PlanDeliverableSpecification:
 		return r
 	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
-	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_use_aspect_policy()`
-	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_aspect_policy_propagates_across_all_six_consumers_without_cross_chat_leak()`
-	# @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_03_all_five_completion_and_grounding_consumers_skip_policy_lookup_on_table_free_text()`
 	@classmethod
 	def check_runner(cls, runner: Any) -> None:
 		if not getattr(runner, 'blocked_report', False):
@@ -159,7 +152,6 @@ class PlanDeliverableSpecification:
 		return payload
 	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 	# @used-by :meth:`PlanDeliverableSpecification.evaluate_answer_aspects()`
-	# @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_01_composite_segments_split_chat_reply_and_plan_artifact_preserving_line_numbers()`
 	@classmethod
 	def composite_targets(cls, composite_text: str, *, extra: dict[str, Any] | None=None, policy: Any=None) -> list[tuple[Any, Any]]:
 		from Df.Harness.Aspect.StageAdapter import StageAdapter
@@ -167,8 +159,6 @@ class PlanDeliverableSpecification:
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__plan_deliverable_messages()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__step_matches_all()`
 	# @used-by :meth:`PlanDeliverableSpecification.check_runner()`
-	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_02_plan_deliverable_spec_blocks_missing_artifact_and_empty_plan_turn()`
-	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_10_assemble_filters_private_dedups_active_inline_and_is_idempotent()`
 	@classmethod
 	def evaluate(cls, turn: dict[str, Any] | None, response_text: str, *, embedded_artifacts: list[dict[str, Any]] | None=None) -> dict[str, Any]:
 		raw = response_text or ''
@@ -188,8 +178,6 @@ class PlanDeliverableSpecification:
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.analysis_gate_issues()`
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.chat_reply_link_issues()`
 	# @used-by :meth:`PlanDeliverableSpecification.__check_answer_doc4()`
-	# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_03_blocked_report_doc4_parity_and_lazy_answer_checks_gate()`
-	# @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_02_independent_chat_reply_and_plan_artifact_waivers_in_doc4_and_link6()`
 	@classmethod
 	def evaluate_answer_aspects(cls, composite_text: str, aspect_ids: Collection[str], *, policy: Any=None, extra: dict[str, Any] | None=None) -> list[str]:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
@@ -205,8 +193,6 @@ class PlanDeliverableSpecification:
 		return out
 	# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
-	# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_11_diagnostic_attribution_chat_body_non_misattribution_multi_detail_and_ephemeral_bypasses()`
-	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_use_aspect_policy()`
 	@classmethod
 	def markdown_slop_issues(cls, content: str, *, allow_markdown_tables: bool=False) -> list[str]:
 		from Df.Harness.lib.hook_markdown_ops import dfh_markdown_slop_issues
@@ -229,7 +215,6 @@ class PlanDeliverableSpecification:
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.analysis_gate_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__init__()`
 	# @used-by :meth:`PlanDeliverableSpecification.__check_answer_doc4()`
-	# @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_03_resolve_answer_policy_and_o1_lazy_markdown_slop_without_substring_filter()`
 	@staticmethod
 	def resolve_answer_policy(*, root: Any=None, turns_dir: Any=None, conversation_id: str | None=None, turn_key: str | None=None, turn_state: dict[str, Any] | None=None, turn: dict[str, Any] | None=None, native: dict[str, Any] | None=None) -> Any:
 		from pathlib import Path
@@ -247,7 +232,6 @@ class PlanDeliverableSpecification:
 	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
 	# @used-by :meth:`PlanDeliverableSpecification.composite_targets()`
-	# @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_01_composite_segments_split_chat_reply_and_plan_artifact_preserving_line_numbers()`
 	@classmethod
 	def split_composite_segments(cls, composite_text: str) -> list[dict[str, Any]]:
 		raw = (composite_text or '').replace('\r\n', '\n')

@@ -14,8 +14,6 @@ import time
 class ChromeWorkspaceRestarter:
 	DEFAULT_TIMEOUT = 30.0
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_chrome_restart()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_02_restart_full_lifecycle_preserves_profiles_debug_port_and_placement()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_03_restart_fails_closed_when_graceful_exit_or_lock_drain_fails()`
 	def __init__(self, *, user_data_dir: Path | str | None=None, chrome_exe: Path | str | None=None, profiles: list[str] | tuple[str, ...] | None=None, shortcut_dir: Path | str | None=None, debug_port: int=ChromeWindowSnapshot.DEFAULT_DEBUG_PORT, config: dict | None=None, window_adapter: Any=None, is_running_fn: Callable[[], bool] | None=None, install_ext_fn: Callable[[list[str]], dict] | None=None, anchor_check_fn: Callable[[], dict] | None=None, sleep_fn: Callable[[float], None]=time.sleep) -> None:
 		self.__config = settings() if None is config else config
 		reg = load_registry()
@@ -125,8 +123,6 @@ class ChromeWorkspaceRestarter:
 			self.__sleep(0.2)
 		return not self.__is_chrome_running()
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_chrome_restart()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_02_restart_full_lifecycle_preserves_profiles_debug_port_and_placement()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_03_restart_fails_closed_when_graceful_exit_or_lock_drain_fails()`
 	# @uses :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.browser_slot()`
 	def restart(self, *, check: bool=False, install_ext: bool=False, verify_anchor: bool=True, timeout: float=DEFAULT_TIMEOUT) -> dict:
 		with WorkerSemaphore.browser_slot():

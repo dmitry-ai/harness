@@ -290,7 +290,6 @@ class ModuleSubgraphCache:
 		return max(len(modules), sum((max(1, ModuleSubgraphCache.__parse_file_cached(m, f'tests/{m.name}', disk_in)[0][3]) for m in modules)))
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__resolve_storage_paths()`
 	# @used-by :meth:`ModuleSubgraphCache.partition_modules()`
-	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_05_module_subgraph_cache_skips_unchanged_in_full_anchor_and_invalidates_precisely()`
 	@staticmethod
 	def default_path(project_root: Path | None=None) -> Path:
 		return project_paths(PRIMARY if None is project_root else project_root).data_dir / 'test-impact' / 'module-verify-cache.json'
@@ -300,15 +299,12 @@ class ModuleSubgraphCache:
 		raw = ModuleSubgraphCache.__read_json_dict(path)
 		return {str(k): str(v['key']) for k, v in raw['entries'].items() if isinstance(v, dict) and isinstance(v.get('key'), str)} if ModuleSubgraphCache.SCHEMA_VERSION == raw.get('schema_version') and isinstance(raw.get('entries'), dict) else {}
 	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
-	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_drift_incremental_refresh()`
-	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_unmapped_guards()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__finalize_recorded_anchor()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_cached_or_full_anchor()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_recorded_anchor()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_uncached_anchor()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__partition_for_suite()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__persist_suite_cache()`
-	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_05_module_subgraph_cache_skips_unchanged_in_full_anchor_and_invalidates_precisely()`
 	@staticmethod
 	def partition_modules(repo_root: Path, tests_dir: Path, modules: Sequence[Path], *, index_path: Path | None=None, index_data: dict[str, Any] | None=None, cache_path: Path | None=None) -> tuple[list[Path], dict[str, str], int]:
 		root, tdir = (Path(repo_root).resolve(), Path(tests_dir).resolve())
@@ -330,11 +326,8 @@ class ModuleSubgraphCache:
 				else:
 					hits += 1
 		return (uncached, computed, hits)
-	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_drift_incremental_refresh()`
-	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_unmapped_guards()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.run_suite()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__persist_suite_cache()`
-	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_05_module_subgraph_cache_skips_unchanged_in_full_anchor_and_invalidates_precisely()`
 	@staticmethod
 	def record_passed(cache_path: Path, passed_stems: Iterable[str], computed_keys: dict[str, str]) -> Path:
 		raw, now_iso = (ModuleSubgraphCache.__read_json_dict(cache_path), datetime.now(timezone.utc).isoformat())

@@ -15,10 +15,6 @@ class HealthAuditor:
 	# @used-by :func:`agent_tools.workflow.kb_issues()`
 	# @used-by :meth:`Df.Harness.Review.ReviewAuthorizer.ReviewAuthorizer.__check_prereqs()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__init__()`
-	# @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_workflow_classes_and_shared_attachment_inventory()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests._exercise_stage_completer_and_auditors()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_question_registry_and_auditors()`
-	# @used-by :meth:`test_upwork_v2_root_card.UpworkV2RootCardTests.test_legacy_v2_readme_fallback_works_across_card_consumers()`
 	def __init__(self, root, *, analysis_issues_fn=None, evidence_issues_fn=None, drift_fn=None) -> None:
 		from agent_tools.path_registry import project_paths
 		self.pp = project_paths(root, exact_root=True)
@@ -52,15 +48,11 @@ class HealthAuditor:
 						issues.append(Diagnostics().problem('project.one_off_script', self.pp.rel_to_root(script), 'Executable one-off scripts are prohibited in project directories (FILE-5/EXEC-1); use shared upwork_project.py commands', file=script))
 	# @used-by :func:`agent_tools.workflow.attachment_issues()`
 	# @used-by :meth:`HealthAuditor.check_project()`
-	# @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_workflow_classes_and_shared_attachment_inventory()`
 	def attachment_issues(self) -> list[dict]:
 		return AttachmentAuditor(self.root).issues()
 	# @used-by :func:`agent_tools.workflow.check_project()`
 	# @used-by :meth:`Df.Harness.Review.ReviewAuthorizer.ReviewAuthorizer.__check_prereqs()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__init__()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests._exercise_stage_completer_and_auditors()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_question_registry_and_auditors()`
-	# @used-by :meth:`test_upwork_v2_root_card.UpworkV2RootCardTests.test_legacy_v2_readme_fallback_works_across_card_consumers()`
 	def check_project(self, *, prevalidated_analysis=None) -> dict:
 		from agent_tools.journal_integrity import finalize_project_check
 		issues = self.kb_issues() + self.attachment_issues()

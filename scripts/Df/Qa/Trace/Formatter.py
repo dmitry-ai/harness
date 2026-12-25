@@ -29,8 +29,6 @@ class Formatter:
 	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Trace/Formatter.php#L12-L38
 	# @used-by :func:`Df.Qa.lib.bt.log.df_bt_s()`
 	# @used-by :meth:`Df.Qa.Failure.Failure._postface()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_trace_and_failure()`
-	# @used-by :meth:`test_df_upstream_fixes.TestDfUpstreamFixes.test_335_formatter_catch_returns_message()`
 	@staticmethod
 	def p(t: Trace) -> str:
 		return str(dfcf(lambda tr: df_try(lambda: Formatter.__format(tr), Formatter.__onError), [t]))

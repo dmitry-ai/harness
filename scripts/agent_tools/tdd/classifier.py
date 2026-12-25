@@ -33,15 +33,11 @@ def _norm_posix(path: str | Path) -> str:
 # @used-by :meth:`Df.Harness.Issue.DirtyIssueFirstScanner.DirtyIssueFirstScanner.__parse_dirty_porcelain()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_non_governed_repo_write()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.resolve_target()`
-# @used-by :meth:`test_df_dotpy_bootstrap.DfDotPyBootstrapTests.test_gates_and_classifiers_recognize_dotpy_files()`
-# @used-by :meth:`test_tdd_decomposition.TddDecompositionTests.test_classifier_module_behavior_and_parity()`
-# @used-by :meth:`test_tdd_gate.TddGateCoreTests.test_universal_code_vs_test_vs_non_code_classification()`
 # @used-by :mod:`agent_tools.tdd.classifier`
 # @used-by :mod:`agent_tools.tdd_gate`
 # @used-by :mod:`agent_tools.tdd`
 def classify_code_path(path: str | Path, *, content: str | None=None) -> str:
 	return CodeClassifier(path, content=content).classify()
-# @used-by :meth:`test_tdd_decomposition.TddDecompositionTests.test_classifier_module_behavior_and_parity()`
 # @used-by :mod:`agent_tools.tdd.classifier`
 # @used-by :mod:`agent_tools.tdd_gate`
 # @used-by :mod:`agent_tools.tdd`
@@ -57,11 +53,6 @@ def is_software_code_file(path: str | Path, *, content: str | None=None) -> bool
 # @used-by :mod:`agent_tools.tdd`
 def is_test_file(path: str | Path, *, content: str | None=None) -> bool:
 	return CodeClassifier.is_test_file(path, content=content)
-# @used-by :meth:`test_code_fanout_gates.CodeFanoutGatesTests.test_parallel_deleted_worktrees_isolate_tdd_scopes_and_accept_main_full_green()`
-# @used-by :meth:`test_tdd_decomposition.TddDecompositionTests.test_classifier_module_behavior_and_parity()`
-# @used-by :meth:`test_tdd_gate.TddGateCoreTests.test_resolve_code_scope_normalizes_git_and_non_git_test_dirs()`
-# @used-by :meth:`test_tdd_worktree_and_subagent_trace.TddWorktreeAndSubagentTraceTests.test_resolve_code_scope_maps_deleted_worktree_to_main_code_repo()`
-# @used-by :meth:`test_worktree_flow.WorktreeFlowTests.test_resolve_code_scope_keeps_active_worktree_for_new_files_and_falls_back_after_cleanup()`
 # @used-by :mod:`agent_tools.tdd.classifier`
 # @used-by :mod:`agent_tools.tdd_gate`
 # @used-by :mod:`agent_tools.tdd`

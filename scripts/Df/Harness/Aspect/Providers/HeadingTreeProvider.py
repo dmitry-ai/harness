@@ -155,15 +155,12 @@ class HeadingTreeProvider:
 	def explicit_general_cmd(self) -> bool:
 		return self.requests_invoke_df_analysis(self.requests) or 'general' == self.mode
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
-	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_03_doc2_hypotheses_and_doc3_methods_checks_share_telemetry_and_regimes()`
-	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_05_parity_with_legacy_df_analysis_validator_across_modes()`
 	def finalize_telemetry(self) -> dict[str, Any]:
 		turn = self.turn_context.get('turn')
 		deleg = turn.get('delegation') if isinstance(turn, dict) else None
 		insp = int(deleg['primary_inspection_step_count']) if isinstance(deleg, dict) and 'primary_inspection_step_count' in deleg else None
 		return {'admissibility_violation_count': self.__tel['adm_count'], 'hypothesis_count': self.__tel['h_count'], 'hypothesis_regimes': list(self.__tel['h_regimes']), 'method_count': self.__tel['m_count'], 'method_regimes': list(self.__tel['m_regimes']), 'min_hypothesis_score_pct': min(self.__tel['h_scores']) if self.__tel['h_scores'] else None, 'min_method_score_pct': min(self.__tel['m_scores']) if self.__tel['m_scores'] else None, 'mode': self.eff_mode, 'primary_inspection_step_count': insp}
 	# @used-by :meth:`Df.Harness.Aspect.StageContext.StageContext.heading_tree()`
-	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_03_doc2_hypotheses_and_doc3_methods_checks_share_telemetry_and_regimes()`
 	@classmethod
 	def for_context(cls, ctx: StageContext) -> HeadingTreeProvider:
 		pre = ctx.extra.get('heading_tree')

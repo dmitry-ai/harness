@@ -13,16 +13,8 @@ import json
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # @used-by :func:`Df.Harness.lib.completion_record._commit_or_verify_journal_group()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
-# @used-by :func:`test_artifact_backfill_reconciler._seed_prepared_journal()`
-# @used-by :func:`test_project_rename._assert_renamed_journal_and_state()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
-# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_01_dry_run_and_live_backfill_prepared_turn_then_journal_sync_delivers()`
-# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_06_multistep_backfill_preserves_canonical_first_step_response_file()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_admission_one_way_facade_behavior()`
-# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_journal_tail()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
 # @used-by :mod:`agent_tools.admission`
 def dfh_admission_binding(directory, requests, response: str, turn: str, request_ids) -> dict:
 	return {'journal': str(Path(directory).resolve()), 'turn': turn, 'request_ids': request_ids, 'requests_sha256': df_sha256(df_json_bytes(requests)), 'response_sha256': df_sha256(response.encode('utf-8'))}
@@ -39,13 +31,9 @@ def dfh_admission_same_binding(saved: dict | None, current: dict) -> bool:
 # 2026-12-20 "Implement transactional ArtifactBackfillReconciler and journal-backfill-artifacts CLI": https://github.com/dmitry-ai/harness/issues/792
 # @used-by :func:`Df.Harness.lib.completion_record._commit_or_verify_journal_group()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
-# @used-by :func:`test_artifact_backfill_reconciler._seed_prepared_journal()`
 # @used-by :meth:`Df.Harness.Completion.AdmissionGuard.AdmissionGuard.run()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
-# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_06_multistep_backfill_preserves_canonical_first_step_response_file()`
-# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_journal_tail()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_cross_root_relocation_workflow_completion_review_and_antigravity_registration()`
 # @used-by :mod:`agent_tools.admission`
 def dfh_capture_admission(paths, requests, response: str, identity: dict, *, extra_fields: dict | None=None) -> PublicationAdmission:
 	from agent_tools.text_workflow import gate_requests
@@ -68,7 +56,6 @@ def dfh_capture_admission(paths, requests, response: str, identity: dict, *, ext
 	return PublicationAdmission({'schema_version': 1, 'file': str(path), 'sha256': df_sha256(raw)}, identity, seal=SEAL)
 # @used-by :meth:`Df.Harness.Completion.AdmissionGuard.AdmissionGuard.run()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_admission_one_way_facade_behavior()`
 # @used-by :mod:`agent_tools.admission`
 def dfh_require_current_admission(capability, identity: dict) -> dict:
 	if not isinstance(capability, PublicationAdmission) or capability._seal is not SEAL or capability.identity != identity:
@@ -91,12 +78,8 @@ def dfh_resolve_admission_proof_file(raw_file: str, journal_dir: str) -> Path:
 	return r
 # @used-by :func:`Df.Harness.lib.completion_record._commit_or_verify_journal_group()`
 # @used-by :func:`dfh_require_current_admission()`
-# @used-by :func:`test_project_rename._assert_renamed_journal_and_state()`
 # @used-by :meth:`Df.Harness.Completion.AdmissionGuard.AdmissionGuard.run()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
-# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_01_dry_run_and_live_backfill_prepared_turn_then_journal_sync_delivers()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_admission_one_way_facade_behavior()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
 # @used-by :mod:`agent_tools.admission`
 def dfh_verify_admission(reference, identity: dict) -> dict:
 	from agent_tools.text_workflow import verify_integrity

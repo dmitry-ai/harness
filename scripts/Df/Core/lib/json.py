@@ -10,7 +10,6 @@ from Df.Core.lib.empty import df_nes
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/json.php#L5-L13
 # @used-by :func:`df_check_json_complex()`
 # @used-by :meth:`Df.Qa.Dumper.Dumper.__dumpS()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_json_and_object_helpers()`
 def df_check_json(v: Any) -> bool:
 	try:
 		r = None is not json.loads(v) if isinstance(v, (str, bytes, bytearray)) else False
@@ -19,7 +18,7 @@ def df_check_json(v: Any) -> bool:
 	return r
 # 2016-08-19 Return True iff `v` is a JSON object string starting with `{`.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/json.php#L15-L21
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_json_and_object_helpers()`
+# @used-by unused
 def df_check_json_complex(v: Any) -> bool:
 	return isinstance(v, str) and v.startswith('{') and df_check_json(v)
 # 2015-12-19 Decode JSON string into Python data, sorting dict keys unless disabled.
@@ -41,7 +40,6 @@ def df_json_decode(s: str | None, throw: bool=True) -> Any:
 # 2023-08-04 "Implement `df_json_dont_sort()`": https://github.com/mage2pro/core/issues/313
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/json.php#L114-L126
 # @used-by :func:`Df.Qa.lib.dump.df_dump_ds()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_json_and_object_helpers()`
 def df_json_dont_sort(f: Callable[[], Any]) -> Any:
 	prev = Json.bSort()
 	Json.bSort(False)
@@ -56,18 +54,16 @@ def df_json_dont_sort(f: Callable[[], Any]) -> Any:
 # @used-by :func:`df_json_prettify()`
 # @used-by :meth:`Df.Core.O.O.j()`
 # @used-by :meth:`Df.Qa.Dumper.Dumper.__dumpArray()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_json_and_object_helpers()`
 def df_json_encode(v: Any, flags: int=0) -> str:
 	return json.dumps(df_json_sort(v), ensure_ascii=False, indent=4)
 # 2020-02-15 Encode value as JSON while falling back to stringifying unserializable objects.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/json.php#L178-L183
 # @used-by :meth:`Df.Qa.Dumper.Dumper.__dumpObject()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_json_and_object_helpers()`
 def df_json_encode_partial(v: Any) -> str:
 	return json.dumps(df_json_sort(v), default=str, ensure_ascii=False, indent=4)
 # 2022-10-15 Read and decode a UTF-8 JSON file.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/json.php#L185-L196
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cross_module_helpers()`
+# @used-by unused
 def df_json_file_read(p: str | Path) -> Any:
 	return df_json_decode(Path(p).read_text(encoding='utf-8'))
 # 2017-07-05 Re-format a JSON string or mapping with canonical pretty-printing.

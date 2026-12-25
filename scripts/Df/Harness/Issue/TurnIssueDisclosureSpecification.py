@@ -9,7 +9,6 @@ import re
 class TurnIssueDisclosureSpecification:
 	__MUTATING_ACTIONS = frozenset({'close', 'comment', 'create', 'edit'})
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.audit()`
-	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_turn_issue_disclosure_specification_rejects_omitted_mutations_and_allows_fetch_or_disclosed()`
 	def __init__(self, turn_issues: dict[str, dict[str, Any]], response: str | None, *, root: Path | None=None, candidate_repos: list[Path] | tuple[Path, ...]=()) -> None:
 		self.__turn_issues = turn_issues if isinstance(turn_issues, dict) else {}
 		self.__response = response
@@ -31,7 +30,6 @@ class TurnIssueDisclosureSpecification:
 			raw.append(last)
 		return sorted({a for a in raw if a in cls.__MUTATING_ACTIONS})
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.audit()`
-	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_turn_issue_disclosure_specification_rejects_omitted_mutations_and_allows_fetch_or_disclosed()`
 	def validate(self) -> list[str]:
 		r: list[str] = []
 		if isinstance(self.__response, str) and self.__response.strip() and self.__turn_issues:

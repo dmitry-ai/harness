@@ -18,8 +18,6 @@ ID = re.compile('^[A-Z][A-Z0-9-]*$')
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class StructureAuditor:
 	# @used-by :meth:`Df.Harness.Analysis.ClaimGraph.ClaimGraph.structural_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	def __init__(self, value: dict, locations: list, issues: list[dict]) -> None:
 		self.__value = value
 		self.__locations = locations
@@ -247,8 +245,6 @@ class StructureAuditor:
 	def __text(self, value) -> bool:
 		return isinstance(value, str) and bool(value.strip())
 	# @used-by :meth:`Df.Harness.Analysis.ClaimGraph.ClaimGraph.structural_issues()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	def check(self) -> dict:
 		if not isinstance(self.__value.get('facts'), list):
 			self.__add('facts.list', '/facts', 'Version 3 requires first-class facts, including an explicit empty list')

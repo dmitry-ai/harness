@@ -111,18 +111,6 @@ class DeployConfig:
 		src = list(cli_themes) if cli_themes else (list(cfg_themes) if isinstance(cfg_themes, list) and cfg_themes else list(_DEFAULT_THEMES))
 		return tuple(dict.fromkeys((cls.parse_theme_spec(x) for x in src)))
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__init__()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_01_config_resolves_project_paths_nginx_url_json_and_cli_overrides()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_02_dual_fifo_leases_isolate_local_remote_prevent_self_race_and_support_hold_release()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_03_git_state_fingerprint_and_local_verify_receipt_roundtrip()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_04_guard_enforces_readonly_turn_local_verify_local_lease_and_git_vendor_safety()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_05_plan_builder_generates_upgrade_md_remote_script_and_cygwin_ssh_argv()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_08_timeout_hold_lease_composer_modes_and_handler_coverage()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_09_remediation_f1_f6_f7_quoting_setup_upgrade_and_nested_git_root()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_10_remediation_f2_f3_f4_f5_holds_heartbeat_ambiguous_turns_and_toctou()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_11_force_release_with_active_conversation_and_no_hold()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_12_r2_f1_guard_fail_closed_duplicate_cid_unmatched_cid_and_codex_unavailable()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_13_r2_f2_f3_f4_remote_self_hold_verify_release_errors_and_keyed_stale_holds()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_14_r3_f1_codex_live_rollout_scan_allows_writes_and_blocks_readonly()`
 	@classmethod
 	def load(cls, project: Path | str, *, ssh_target: str | None=None, remote_dir: str | None=None, remote_script: str | None=None, local_url: str | None=None, locales: Sequence[str]=(), themes: Sequence[Any]=(), composer_args: Sequence[str]=(), lock_wait_seconds: int | None=None) -> DeployConfig:
 		project_p = Path(project).resolve()
@@ -142,7 +130,6 @@ class DeployConfig:
 		return cls(project_root=pp.root, magento_root=m_root, server_root=Path(srv_raw).resolve() if srv_raw else None, data_dir=pp.data_dir, leases_dir=base_dir / 'leases', receipts_dir=base_dir / 'receipts', local_url=eff_url, remote_target=eff_target, remote_dir=eff_rdir, remote_script=eff_rscript, locales=cls.__validate_locales(locales, raw.get('locales')), themes=cls.__validate_themes(themes, raw.get('themes')), required_static_files=cls.__validate_required_files(rem_cfg.get('required_static_files')), composer_extra_args=cls.__validate_composer_args(raw_comp_args), lock_wait_seconds=eff_lock, ssh_options=tuple((str(x) for x in (rem_cfg.get('ssh_options') or _DEFAULT_SSH_OPTS))), php_exe=cls.__resolve_tool(pp, 'php'), composer_phar=cls.__resolve_tool(pp, 'composer'), ssh_exe=cls.__resolve_tool(pp, 'ssh'), config_file=cfg_file)
 	# @used-by :meth:`Df.Harness.Magento.DeployPlanBuilder.DeployPlanBuilder.__filter_themes()`
 	# @used-by :meth:`Df.Harness.Magento.DeployPlanBuilder.DeployPlanBuilder.__remote_script_argv()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_09_remediation_f1_f6_f7_quoting_setup_upgrade_and_nested_git_root()`
 	@staticmethod
 	def parse_area(raw: str) -> str:
 		val = str(raw or '').strip().lower()
@@ -150,7 +137,6 @@ class DeployConfig:
 			raise ValueError(f'Invalid Magento area: {raw!r}')
 		return val
 	# @used-by :meth:`DeployConfig.__validate_locales()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_01_config_resolves_project_paths_nginx_url_json_and_cli_overrides()`
 	@staticmethod
 	def parse_locale(raw: str) -> str:
 		val = str(raw or '').strip()
@@ -158,7 +144,6 @@ class DeployConfig:
 			raise ValueError(f'Invalid Magento locale: {raw!r}')
 		return val
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.deploy()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_01_config_resolves_project_paths_nginx_url_json_and_cli_overrides()`
 	@staticmethod
 	def parse_module_spec(raw: str) -> tuple[str, str]:
 		text = str(raw or '').strip()
@@ -170,7 +155,6 @@ class DeployConfig:
 			raise ValueError(f'Invalid Composer version constraint: {raw!r}')
 		return (pkg_clean, con_clean)
 	# @used-by :meth:`DeployConfig.__validate_required_files()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_09_remediation_f1_f6_f7_quoting_setup_upgrade_and_nested_git_root()`
 	@staticmethod
 	def parse_safe_rel_path(raw: str) -> str:
 		norm = str(raw or '').strip().replace('\\', '/')
@@ -180,7 +164,6 @@ class DeployConfig:
 			raise ValueError(f'Unsafe relative path: {raw!r}')
 		return norm
 	# @used-by :meth:`DeployConfig.__validate_themes()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_01_config_resolves_project_paths_nginx_url_json_and_cli_overrides()`
 	@staticmethod
 	def parse_theme_spec(raw: Any) -> tuple[str, str]:
 		if isinstance(raw, Mapping):

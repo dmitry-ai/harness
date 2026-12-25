@@ -10,7 +10,6 @@ from Df.Harness.lib.text_sections import ANCHOR_LINK, ARTICLE_SECTION_LABEL, dfh
 class GraphAuditor:
 	# @used-by :func:`agent_tools.article.check_graph()`
 	# @used-by :meth:`Df.Harness.Text.Article.Linter.Linter.lint()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_article_subsystem_roundtrip_and_audit()`
 	def __init__(self, lines: list[Line], sections: list[Section], findings: list[Finding]) -> None:
 		self.__lines = lines
 		self.__sections = sections
@@ -147,7 +146,6 @@ class GraphAuditor:
 			self.__pop_component(key, refs, grounded, state)
 	# @used-by :func:`agent_tools.article.check_graph()`
 	# @used-by :meth:`Df.Harness.Text.Article.Linter.Linter.lint()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_article_subsystem_roundtrip_and_audit()`
 	def audit(self) -> None:
 		if {'I', 'II'} <= {s.part for s in self.__sections}:
 			refs, external, primary = self.__build_graph()

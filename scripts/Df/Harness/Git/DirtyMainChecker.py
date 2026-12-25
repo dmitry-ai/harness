@@ -12,11 +12,6 @@ class DirtyMainChecker:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
-	# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_03_cli_multi_worktree_dispatch_legacy_namespace_and_dirty_main_multi_branch()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
-	# @used-by :meth:`test_dirty_main_meta_runtime.DirtyMainMetaRuntimeTests.test_non_overlapping_v2_meta_runtime_paths_do_not_block_while_overlapping_paths_do()`
-	# @used-by :meth:`test_dirty_main_meta_runtime.DirtyMainMetaRuntimeTests.test_untracked_meta_subdir_overlap_and_rename_source_block()`
 	def __init__(self, main_repo: Path, branch: str | Sequence[str]) -> None:
 		self.__main_repo = main_repo
 		self.__branches = (branch,) if isinstance(branch, str) else tuple(branch)
@@ -61,11 +56,6 @@ class DirtyMainChecker:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
-	# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_03_cli_multi_worktree_dispatch_legacy_namespace_and_dirty_main_multi_branch()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_audit_and_tags()`
-	# @used-by :meth:`test_dirty_main_meta_runtime.DirtyMainMetaRuntimeTests.test_non_overlapping_v2_meta_runtime_paths_do_not_block_while_overlapping_paths_do()`
-	# @used-by :meth:`test_dirty_main_meta_runtime.DirtyMainMetaRuntimeTests.test_untracked_meta_subdir_overlap_and_rename_source_block()`
 	def find_blocking(self) -> list[str]:
 		from agent_tools.addon_observability import is_live_runtime_data_file
 		raw = RepoGate(self.__main_repo).git('status', '--porcelain', '-z', '--untracked-files=all').decode('utf-8', errors='replace')

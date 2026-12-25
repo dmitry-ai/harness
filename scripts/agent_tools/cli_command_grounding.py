@@ -5,13 +5,13 @@ from typing import Any
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 from Df.Harness.Grounding.CliCommandAuditor import CliCommandAuditor
 from Df.Harness.lib.trace import dfh_cmd_from_call, dfh_row_outputs
-# @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_harness_callers_delegate_to_df_harness_helpers()`
+# @used-by unused
 def _cmd_from_tool_call(call: dict[str, Any]) -> str:
 	return dfh_cmd_from_call(call)
-# @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_harness_callers_delegate_to_df_harness_helpers()`
+# @used-by unused
 def _collect_row_outputs(rows: list[dict[str, Any]], pos: int) -> list[str]:
 	return dfh_row_outputs(rows, pos)
-# @used-by :meth:`test_turn_begin_status_and_auditors.TurnBeginStatusAndAuditorsTests.test_all_trace_auditors_ignore_nested_foreign_reconciliation_and_flag_top_level_failure()`
+# @used-by unused
 def _is_passing_output(text: str) -> bool:
 	return CliCommandAuditor.is_passing_output(text)
 # 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430

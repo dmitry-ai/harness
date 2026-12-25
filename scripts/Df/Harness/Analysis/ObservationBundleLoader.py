@@ -11,9 +11,6 @@ _MD_CTYPES = ('text/markdown', 'text/x-markdown')
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ObservationBundleLoader:
 	# @used-by :func:`agent_tools.evidence_loader.load_observation_bundle()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_04_bundle_loader_and_ingestor_isolate_error_probes_and_aliases()`
 	def __init__(self, jfile: Path, data: dict, *, max_bytes: int) -> None:
 		self.__jfile = Path(jfile)
 		self.__data = data
@@ -107,9 +104,6 @@ class ObservationBundleLoader:
 			except (OSError, ValueError):
 				continue
 	# @used-by :func:`agent_tools.evidence_loader.load_observation_bundle()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_04_bundle_loader_and_ingestor_isolate_error_probes_and_aliases()`
 	def load(self) -> dict:
 		urls_here = [u for u in (self.__data.get('url'), self.__data.get('final_url')) if isinstance(u, str) and u.startswith(('http://', 'https://'))]
 		host = (urlsplit(urls_here[0]).hostname or '').lower() if urls_here else ''

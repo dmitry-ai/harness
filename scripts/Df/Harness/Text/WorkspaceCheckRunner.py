@@ -13,7 +13,6 @@ from agent_tools.storage import read_addressed_json
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorkspaceCheckRunner:
 	# @used-by :meth:`Df.Harness.Text.Workspace.Workspace.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_workspace_integrity_and_review_classes()`
 	def __init__(self, workspace, ident: str, candidate: str, manifest=None, *, run_replay: bool=False, replay_record=None, warning_dispositions=None, applied: bool=False, return_op: bool=False) -> None:
 		self.__ws = workspace
 		self.__ident = ident
@@ -68,7 +67,6 @@ class WorkspaceCheckRunner:
 		receipt = dfh_immutable_text(op_folder / (dfh_text_digest(payload) + '-check.json'), payload)
 		return {**result, 'check': receipt.relative_to(self.__ws.root).as_posix()}
 	# @used-by :meth:`Df.Harness.Text.Workspace.Workspace.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_workspace_integrity_and_review_classes()`
 	def run(self):
 		op, base = self.__ws.operation(self.__ident)
 		if not isinstance(self.__candidate, str):

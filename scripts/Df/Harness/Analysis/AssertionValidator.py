@@ -4,7 +4,6 @@ from __future__ import annotations
 class AssertionValidator:
 	# @used-by :func:`agent_tools.schema_help.requirement_assertion_issues()`
 	# @used-by :meth:`Df.Harness.Experiment.RequirementValidator.RequirementValidator.__check_one()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_schema_help_classes()`
 	def __init__(self, label: str, requirement: dict, operators: tuple[str, ...]) -> None:
 		self.__label = label
 		self.__requirement = requirement
@@ -38,7 +37,6 @@ class AssertionValidator:
 		return r
 	# @used-by :func:`agent_tools.schema_help.requirement_assertion_issues()`
 	# @used-by :meth:`Df.Harness.Experiment.RequirementValidator.RequirementValidator.__check_one()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_schema_help_classes()`
 	def issues(self) -> list[str]:
 		out: list[str] = []
 		assertions = self.__requirement.get('assertions', [])

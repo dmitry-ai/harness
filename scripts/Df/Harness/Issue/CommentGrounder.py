@@ -12,7 +12,6 @@ class CommentGrounder:
 	# @used-by :func:`agent_tools.issues.comment_grounding.check_comment_preflight()`
 	# @used-by :meth:`Df.Harness.Issue.CloseCommentValidator.CloseCommentValidator.validate()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_comment()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
 	def __init__(self, workspace, repo: str, consumable: list[tuple[Path, bytes]], *, project_root: str | Path | None=None, repo_root: str | Path | None=None) -> None:
 		self.__workspace = workspace
 		self.__repo = repo
@@ -41,7 +40,6 @@ class CommentGrounder:
 	# @used-by :func:`agent_tools.issues.comment_grounding.check_comment_grounding()`
 	# @used-by :meth:`CommentGrounder.check_preflight()`
 	# @used-by :meth:`Df.Harness.Issue.CloseCommentValidator.CloseCommentValidator.validate()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_service_metadata_prepender_and_comment_validators()`
 	def check_grounding(self, text: str | None) -> list[str]:
 		r: list[str] = []
 		if isinstance(text, str) and text.strip():

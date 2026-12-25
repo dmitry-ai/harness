@@ -24,29 +24,10 @@ import time
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class GuardedCdp:
 	__AUTH_SETTLE = 1.5
-	# @used-by :func:`test_text_browser.dom_fixture()`
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.__resolve_guard()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.authenticated_batch()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.extract()`
-	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_05_guarded_capture_restores_the_stable_path_when_m2a_is_absent()`
-	# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.test_04_navigate_tab_waits_for_about_blank_before_next_url()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_dom_capturer_and_network_link_checker_fetch()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cross_wave.DfHarnessS11Wave2CCrossWaveTests.test_link_audit_accepts_wave2c_call_sites_and_guarded_cdp_class_seam()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_02_dom_capturer_profile_validation_and_provenance_invariance()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
-	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_02_guarded_cdp_uses_secondary_profile_own_m2a_broker_for_capture_and_create()`
-	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.__guard()`
-	# @used-by :meth:`test_secondary_profile_read.SecondaryProfileReadTests.__guard()`
-	# @used-by :meth:`test_tab_chain_completion.TabChainCompletionTests.__guard()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.guard()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
 	def __init__(self, root, spec, *, config=None, http_get=None, cdp_call=None):
 		if None is root or not str(root).strip():
 			raise ValueError('An explicit project root is required')
@@ -305,7 +286,6 @@ class GuardedCdp:
 			raise RuntimeError('Authenticated batch tab did not reset to about:blank before navigation')
 	# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.authenticated_batch()`
-	# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.test_04_navigate_tab_waits_for_about_blank_before_next_url()`
 	@contextmanager
 	def authenticated_batch(self, *, timeout=15):
 		with self.__lock():
@@ -319,20 +299,6 @@ class GuardedCdp:
 					if tab:
 						self.__broker_remove_tab(mux, anchor_tid, tab['ext'] if anchor_tid else None, tab['id'])
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.__read_dom()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
-	# @used-by :meth:`test_secondary_profile_read.SecondaryProfileReadTests.test_explicitly_selected_secondary_profile_tab_is_readable()`
-	# @used-by :meth:`test_secondary_profile_read.SecondaryProfileReadTests.test_secondary_profile_tab_rejects_mutation()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_actual_profile_mismatch_rejected_before_content_read()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_browser_window_read_is_bound_to_the_exact_target_and_cookies_are_unsupported()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_javascript_read_requires_v8_side_effect_guard()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_only_real_created_target_can_be_mutated_and_ownership_change_stops_close()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_port_and_caller_profile_do_not_prove_identity()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_preflight_is_repeated_and_cannot_use_stale_target()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_target_routing_and_application_shutdown_are_denied()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_user_target_read_and_screenshot_work_but_mutation_does_not()`
 	def call(self, method, params=None, *, include_identity=False):
 		params = deepcopy(params or {})
 		op = dfh_operation(method, params)
@@ -353,15 +319,6 @@ class GuardedCdp:
 		return r
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
-	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_05_guarded_capture_restores_the_stable_path_when_m2a_is_absent()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
-	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_02_guarded_cdp_uses_secondary_profile_own_m2a_broker_for_capture_and_create()`
-	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_01_default_capture_uses_opener_tab_when_focus_refuses_and_m2a_is_absent()`
-	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_02_default_without_http_tab_fails_closed()`
-	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_03_failing_m2a_broker_falls_through_to_the_opener_tab()`
-	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_04_uncorrelated_opened_tabs_are_closed_before_failing()`
-	# @used-by :meth:`test_opener_tab_creation.OpenerTabCreationTests.test_05_secondary_profile_never_uses_opener_tab()`
 	def capture_authenticated_dom(self, url, *, timeout=15):
 		self.__validate_auth_url(url)
 		with self.__lock():
@@ -395,15 +352,7 @@ class GuardedCdp:
 		return self.__run_tab_chain(handlers)
 	# 2026-12-05 "Implement read-only access to secondary-profile tabs with Default-only creation": https://github.com/dmitry-ai/harness/issues/539
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
-	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_02_guarded_cdp_uses_secondary_profile_own_m2a_broker_for_capture_and_create()`
-	# @used-by :meth:`test_secondary_profile_read.SecondaryProfileReadTests.test_created_target_landing_in_secondary_profile_is_refused()`
-	# @used-by :meth:`test_tab_chain_completion.TabChainCompletionTests.test_01_create_target_falls_back_to_the_opener_tab_without_m2a()`
-	# @used-by :meth:`test_tab_chain_completion.TabChainCompletionTests.test_02_a_new_window_request_is_still_refused()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_dynamic_antigravity_port_read_each_time_without_launch()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_only_real_created_target_can_be_mutated_and_ownership_change_stops_close()`
+	# @used-by unused
 	def create_target(self, url, *, background=False, hidden=False):
 		if 'browser' != self.session['surface']:
 			raise PermissionError('Desktop application window creation is unsupported')
@@ -422,16 +371,11 @@ class GuardedCdp:
 			r = {'target_id': identifier, 'owner': 'this-guard', 'session_id': self.spec['session_id'], 'new_window': not (background or hidden), 'background': bool(background or hidden), 'browser': browser_ws, 'target_profile': report.get('target_profile')}
 		return r
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
-	# @used-by :meth:`test_secondary_profile_read.SecondaryProfileReadTests.test_explicitly_selected_secondary_profile_tab_is_readable()`
 	def inspect(self, *, require_target=True):
 		with self.__lock():
 			r = self.__check(require_target=require_target)
 		return r
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_guarded_cdp_create_select_call_and_tab_broker()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_04_guarded_cdp_secondary_create_capture_and_post_creation_mismatch_close()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_05_allow_target_mutation_boundaries_and_ownership_drift_precedence()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_only_real_created_target_can_be_mutated_and_ownership_change_stops_close()`
+	# @used-by unused
 	def select_owned(self, identifier):
 		with self.__lock():
 			if identifier not in self.__owned:

@@ -10,7 +10,6 @@ from Df.Core.lib.empty import df_eta
 # @used-by :func:`Df.Core.lib.caller.other.df_caller_f()`
 # @used-by :func:`Df.Core.lib.caller.other.df_caller_m()`
 # @used-by :func:`Df.Core.lib.caller.other.df_caller_mf()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_caller_and_reflection_param()`
 def df_caller_entry(p: Any=0, f: Callable[[dict[str, Any]], bool] | None=None, skip: list[str] | None=None) -> dict[str, Any]:
 	from Df.Qa.lib.bt.filter import df_bt_filter_head
 	from Df.Qa.lib.bt.main import df_bt, df_bt_inc

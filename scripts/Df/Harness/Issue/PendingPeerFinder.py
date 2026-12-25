@@ -11,8 +11,6 @@ class PendingPeerFinder:
 	# @used-by :func:`agent_tools.github_issue._pending_similar_peer_slugs()`
 	# @used-by :func:`agent_tools.issues.service_helpers.pending_similar_peer_slugs()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__finalize_close()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
 	def __init__(self, workspace: EvidenceWorkspace, code_repo: Path | None, *, repo: str, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]]=()) -> None:
 		self.__workspace = workspace
 		self.__code_repo = code_repo
@@ -33,7 +31,6 @@ class PendingPeerFinder:
 				if r_slug and (acts & {'create', 'edit', 'comment'}):
 					recorded.add(r_slug)
 	# @used-by :meth:`PendingPeerFinder.find()`
-	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_r1_f3_f4_f5_f6_prompt_hardening_store_invariants_cli_errors_and_evidence_scanners()`
 	@classmethod
 	def __recorded_open_turn_repos(cls, turn_dirs: list[Path]) -> set[str]:
 		recorded: set[str] = set()
@@ -53,8 +50,6 @@ class PendingPeerFinder:
 	# @used-by :func:`agent_tools.github_issue._pending_similar_peer_slugs()`
 	# @used-by :func:`agent_tools.issues.service_helpers.pending_similar_peer_slugs()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__finalize_close()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_turn_lib_session_scope_and_pending_peers()`
 	def find(self) -> list[str]:
 		r: list[str] = []
 		if None is not self.__code_repo:

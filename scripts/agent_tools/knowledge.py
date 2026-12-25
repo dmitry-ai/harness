@@ -44,35 +44,16 @@ def populate_agent_kb(project_root: Path, data: dict):
 def sync_initial_website(root, snapshot, hypothesis=None):
 	return WebsiteCardSyncer.sync_initial(root, snapshot, hypothesis)
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_sync_attachments()`
-# @used-by :meth:`test_onboarding.AttachmentTests.test_docx_and_text_attachments_saved_in_source_and_both_kbs()`
 # @used-by :mod:`agent_tools.knowledge`
 def sync_project_attachments_and_kb(project_root: Path, media_descriptions: dict | None=None, *, fetch_videos: bool=True) -> dict:
 	return AttachmentKbSyncer(project_root, media_descriptions, fetch_videos=fetch_videos, extra_sources_fn=build_project_extra_sources).sync()
 # @used-by :mod:`agent_tools.knowledge`
 def sync_source_folder_attachments(project_root: Path, saved_attachments: list[dict] | None=None, asset_evidence: list[dict] | None=None) -> list[dict]:
 	return AttachmentInventory(project_root).sync(saved_attachments, asset_evidence)
-# @used-by :func:`test_atomic_prepare_and_narrowed_reconcile_m7._init_review_ready_project()`
-# @used-by :func:`test_contract_invariants._init_tracked_project()`
-# @used-by :func:`test_runtime_cache_and_evidence_fastpath_m9._write_minimal_v3_project()`
-# @used-by :meth:`test_analysis_workflow.ProjectCase.review_package()`
-# @used-by :meth:`test_analysis_workflow.ProjectCase.valid_review_analysis()`
-# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_z_review_lifecycle_and_validators_extra()`
-# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_04_package_preparer_and_input_receipt_expose_evidence_memento()`
-# @used-by :meth:`test_evidence_excerpt_hydrator.EvidenceExcerptHydratorTests.test_05_response_only_external_url_hydrated_into_evidence_memento()`
-# @used-by :meth:`test_publication_lifecycle.PublicationLifecycleTests.test_explicit_website_is_published_and_reused_without_overwriting_card_or_metadata()`
-# @used-by :meth:`test_readable_links.ReadableProjectTests.test_website_card_uses_readable_iri_and_keeps_original_website_selection()`
-# @used-by :meth:`test_upwork_card_and_red_flags.UpworkCardAndRedFlagsTests.test_bare_url_website_sync_and_legacy_migration()`
-# @used-by :meth:`test_upwork_card_and_red_flags.UpworkCardAndRedFlagsTests.test_broken_apex_evidence_keeps_www_in_root_card()`
-# @used-by :meth:`test_upwork_card_and_red_flags.UpworkCardAndRedFlagsTests.test_legacy_website_markers_migrate_and_reject_tampering()`
 # @used-by :mod:`agent_tools.knowledge`
 def sync_website_card(root, value, *, selections=None, check=False):
 	return WebsiteCardSyncer(root, value, selections=selections, check=check).sync()
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_factual_kb_note_issues()`
-# @used-by :meth:`test_issue44.TestIssue44.test_validate_kb_factual_note_analytical_heading()`
-# @used-by :meth:`test_issue44.TestIssue44.test_validate_kb_factual_note_clean()`
-# @used-by :meth:`test_issue44.TestIssue44.test_validate_kb_factual_note_hypothesis_id()`
-# @used-by :meth:`test_issue44.TestIssue44.test_validate_kb_factual_note_pro_con()`
-# @used-by :meth:`test_issue44.TestIssue44.test_validate_kb_factual_note_root_cause()`
 # @used-by :mod:`agent_tools.knowledge`
 def validate_kb_factual_note(path: Path | str, text: str) -> list[str]:
 	return FactualNoteValidator(path, text).issues()

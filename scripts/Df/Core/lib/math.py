@@ -6,12 +6,11 @@ import math
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/math.php#L2-L9
 # @used-by :func:`Df.Core.lib.date.df_date_from_timestamp_14()`
 # @used-by :func:`Df.Core.lib.date.df_num_days()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_empty_float_and_math()`
 def df_round(v: float | int) -> int:
 	return math.floor(v + 0.5) if 0 <= v else math.ceil(v - 0.5)
 # 2015-02-26 Sum two numeric lists as vectors; a scalar `b` is broadcast to all coordinates.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/math.php#L11-L35
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cross_module_helpers()`
+# @used-by unused
 def df_vector_sum(a: list[int | float], b: int | float | list[int | float]) -> list[int | float]:
 	length = len(a)
 	if not isinstance(b, list):

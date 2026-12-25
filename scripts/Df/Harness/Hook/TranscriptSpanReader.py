@@ -48,7 +48,6 @@ class TranscriptSpanReader:
 			return cls.read_field(t_path, field, line_offset, line_len)
 		return _read
 	# @used-by :meth:`TranscriptSpanReader.make_loader()`
-	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_04_transcript_span_reader_closes_descriptors_on_exit()`
 	@classmethod
 	def read_field(cls, t_path: Path, field: str, line_offset: int, line_len: int) -> Any:
 		r: Any = None
@@ -66,8 +65,6 @@ class TranscriptSpanReader:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.extract_incremental_with_stats()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.extract()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.evaluate_pre_tool_with_stats()`
-	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_02_cold_code_call_uses_shared_span_reader_append_journal_and_segment_cache()`
-	# @used-by :meth:`test_pretool_trace_o1_journal.PretoolTraceO1JournalTests.test_04_transcript_span_reader_closes_descriptors_on_exit()`
 	@classmethod
 	@contextmanager
 	def session(cls) -> Iterator[None]:

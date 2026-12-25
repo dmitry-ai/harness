@@ -16,7 +16,6 @@ class ReviewAuthorizer:
 	# @used-by :meth:`Df.Harness.Workflow.AnswerRecorder.AnswerRecorder.__authorize_and_select()`
 	# @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.run()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__run_approval_gate()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests._exercise_review_record_and_auth()`
 	def __init__(self, root, state: dict, *, response=None, package_path=None, request_ids=None, analysis_fn=None, package_reader=None, update_cache_fn=None, check_project_fn=None, inside_fn=None) -> None:
 		self.__root = root
 		self.__state = state
@@ -82,7 +81,6 @@ class ReviewAuthorizer:
 	# @used-by :meth:`Df.Harness.Workflow.AnswerRecorder.AnswerRecorder.__authorize_and_select()`
 	# @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.run()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__run_approval_gate()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests._exercise_review_record_and_auth()`
 	def authorize(self) -> dict:
 		value = self.__analysis_fn(self.__root)
 		self.__check_prereqs(value)

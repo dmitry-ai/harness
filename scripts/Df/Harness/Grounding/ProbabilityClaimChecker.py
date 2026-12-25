@@ -8,11 +8,9 @@ _LINK_RE = re.compile('(?i)\\u043e\\u0437\\u043d\\u0430\\u0447\\u0430\\w*|\\u044
 _NEGATION_RE = re.compile('(?i)\\b(?:\\u043d\\u0435\\s+(?:\\u043e\\u0437\\u043d\\u0430\\u0447\\u0430\\w*|\\u0434\\u043e\\u043a\\u0430\\u0437\\u044b\\u0432\\u0430\\w*|\\u0443\\u0441\\u0442\\u0430\\u043d\\u0430\\u0432\\u043b\\u0438\\u0432\\u0430\\w*|\\u0441\\u043b\\u0435\\u0434\\u0443\\w*)|does\\s+not|cannot\\s+(?:establish|prove|imply))\\b')
 class ProbabilityClaimChecker:
 	# @used-by :func:`agent_tools.causal_checks.unsupported_probability_claims()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_locale_verifier_probability_and_scope_deferral()`
 	def __init__(self, text: str) -> None:
 		self.__text = text
 	# @used-by :func:`agent_tools.causal_checks.unsupported_probability_claims()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_locale_verifier_probability_and_scope_deferral()`
 	def check(self) -> list[str]:
 		from Df.Harness.lib.text_core import dfh_scan
 		r: list[str] = []

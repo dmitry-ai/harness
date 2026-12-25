@@ -10,7 +10,6 @@ from Df.Harness.lib.project import dfh_is_skipped_rel, dfh_rewrite_json_file, df
 from Df.Harness.lib.shadow_clone import dfh_build_stop_transcript as build_stop_transcript, dfh_cleanup_shadow_root as cleanup_shadow_root, dfh_path_pairs as _path_pairs, dfh_remap_shadow_state as remap_shadow_state, dfh_shadow_isolation_context
 # @used-by :func:`agent_tools.shadow_replay.run_shadow_replay()`
 # @used-by :func:`shadow_isolation_context()`
-# @used-by :meth:`test_df_harness_s11_wave2d_shadow_runtime_cov.DfHarnessS11Wave2dShadowRuntimeCovTests.test_shadow_clone_and_command_ops()`
 @contextmanager
 def _legacy_shadow_patch_ctx(relocations: dict[Path, Path]):
 	from . import journal as journal_mod
@@ -31,16 +30,16 @@ def _legacy_shadow_patch_ctx(relocations: dict[Path, Path]):
 	finally:
 		ag_mod.update_conversation_title = orig_title
 		journal_mod.same_journal_identity = orig_same_j
-# @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_harness_callers_delegate_to_df_harness_helpers()`
+# @used-by unused
 def _is_skipped_rel(rel: Path) -> bool:
 	return dfh_is_skipped_rel(rel)
 # @used-by unused
 def _rewrite_json_file(path: Path, pairs: list[tuple[str, str]], *, preserve_keys: tuple[str, ...]=()) -> None:
 	dfh_rewrite_json_file(path, pairs, preserve_keys=preserve_keys)
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_harness_callers_delegate_to_new_core_and_qa_helpers()`
+# @used-by unused
 def _rewrite_path_text(text: str, pairs: list[tuple[str, str]]) -> str:
 	return df_text_rewrite_pairs(text, pairs)
-# @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_harness_callers_delegate_to_df_harness_helpers()`
+# @used-by unused
 def _rewrite_value(value, pairs: list[tuple[str, str]], *, preserve_keys: tuple[str, ...]=()):
 	return dfh_rewrite_value(value, pairs, preserve_keys=preserve_keys)
 # @used-by unused

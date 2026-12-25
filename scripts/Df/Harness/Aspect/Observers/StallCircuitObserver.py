@@ -17,7 +17,7 @@ class StallCircuitObserver:
 		else:
 			r = (None, None)
 		return r
-	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_03_read_digest_and_deny_stall_observers_and_all_stage_adapters()`
+	# @used-by unused
 	def on_decision(self, stage: Stage, target: TargetDescriptor, ctx: StageContext, decision: dict[str, Any], applied_events: tuple[dict[str, Any], ...]) -> None:
 		name = str(target.tool_name or '')
 		if Stage.PRE_TOOL == stage and name in StallCircuitObserver.__STALL_TOOLS and ctx.payload:

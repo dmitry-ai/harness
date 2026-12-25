@@ -9,8 +9,6 @@ _SAFE_TASK_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 class WorktreeCreator:
 	# @used-by :func:`agent_tools.worktree_flow.worktree_begin()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
 	def __init__(self, repo: Path | str, task_id: str, *, base_ref: str='main', worktrees_dir: Path | str | None=None, git_exec_fn=None) -> None:
 		self.__repo = Path(repo).resolve()
 		self.__task_id = task_id
@@ -30,8 +28,6 @@ class WorktreeCreator:
 		return clean[:48]
 	# @used-by :func:`agent_tools.worktree_flow.worktree_begin()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
 	def begin(self) -> dict:
 		main_repo = RepoGate(self.__repo).main_repo()
 		safe_id = self.__safe_task_id()

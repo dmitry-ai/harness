@@ -4,7 +4,6 @@ import re
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class EvidenceGrepper:
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__attach_grep()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
 	def __init__(self, rx: re.Pattern, *, context_lines: int=2, max_matches: int=20) -> None:
 		self.__rx = rx
 		self.__context_lines = context_lines
@@ -65,7 +64,6 @@ class EvidenceGrepper:
 				seen.add(snippet)
 				out.append({'heading': heading, 'anchor': anchor_ref, 'line_start': 1, 'line_end': max(1, len(lines)), 'verbatim_context': snippet})
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__attach_grep()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_evidence_querier_and_grepper()`
 	def grep_blob(self, blob_lines: list[str], *, has_lc_anchors: bool) -> list[dict]:
 		hit_indices = [idx for idx, ln in enumerate(blob_lines) if self.__rx.search(ln)]
 		windows: list[list[int]] = []

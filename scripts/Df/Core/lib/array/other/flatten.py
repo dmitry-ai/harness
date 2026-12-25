@@ -18,7 +18,6 @@ from typing import Any
 # @used-by :func:`Df.Core.lib.text.csv.df_csv_pretty()`
 # @used-by :func:`Df.Core.lib.text.explode.df_explode_xpath()`
 # @used-by :func:`Df.Core.lib.text.filter.df_string_clean()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_other_and_part()`
 def dfa_flatten(a: list[Any] | tuple[Any, ...] | dict[Any, Any]) -> list[Any]:
 	r: list[Any] = []
 	vals = a.values() if isinstance(a, dict) else a

@@ -7,7 +7,6 @@ from Df.Harness.lib.trace_effects import dfh_init_turn_accumulator, dfh_merge_tu
 import json
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # @used-by :func:`_process_tool_calls_row()`
-# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_iter_step_output_paths_and_trace_consumers()`
 def _collect_following_outputs(rows: list, pos: int, step_idx: int, seg: dict) -> list[str]:
 	outs: list[str] = []
 	for cand in rows[pos + 1:]:
@@ -76,8 +75,6 @@ def _process_response_item_row(root_p: Path, step_idx: int, row: dict, seg: dict
 		_handle_child_call_item(root_p, step_idx, pay, seg, pending_tdd, pending_issue)
 # 2026-12-16 "Filter non-shell tool outputs from TurnScanner issue action extraction": https://github.com/dmitry-ai/harness/issues/769
 # @used-by :func:`_process_child_row()`
-# @used-by :meth:`test_tdd_same_step_ordering.TddSameStepOrderingTests.test_02_turn_scanner_child_trace_and_subagent_same_step_race_rejection_parity()`
-# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_antigravity_scanners_forward_untruncated_output_to_tdd_while_capping_tool_records()`
 def _process_tool_calls_row(root_p: Path, rows: list, pos: int, step_idx: int, calls: list[dict], seg: dict, child_bg: dict) -> None:
 	from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 	outs = _collect_following_outputs(rows, pos, step_idx, seg)
@@ -98,7 +95,6 @@ def _process_tool_calls_row(root_p: Path, rows: list, pos: int, step_idx: int, c
 		seg['issue_actions'].append({**act_item, 'step': step_idx})
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # @used-by :func:`_process_child_row()`
-# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_17_r8_subagent_steps_opencode_isolation_and_child_trace_generic_skip()`
 def _record_child_step_ts(row: dict, step_idx: int, seg: dict) -> None:
 	ts_val = row.get('created_at') or row.get('timestamp')
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
@@ -106,9 +102,6 @@ def _record_child_step_ts(row: dict, step_idx: int, seg: dict) -> None:
 		seg['step_timestamps'][step_idx] = ts_val.strip()
 # @used-by :func:`Df.Harness.lib.completion_commands._load_check_context()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_child_trace_and_turn_routing()`
-# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_iter_step_output_paths_and_trace_consumers()`
-# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_remaining_consumer_helpers_and_trace_tracking()`
 def dfh_scan_child_trace_turn(root_p: Path, eff_conv: str, native: dict) -> dict:
 	if native.get('turns'):
 		r = native['turns'][-1]

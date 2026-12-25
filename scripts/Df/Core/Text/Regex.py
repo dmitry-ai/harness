@@ -118,7 +118,6 @@ class Regex(O):
 	# @used-by :func:`Df.Core.lib.text.regex.df_preg_match()`
 	# @used-by :meth:`Regex.matchInt()`
 	# @used-by :meth:`Regex.test()`
-	# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part1()`
 	def match(self) -> str | list[str] | None | bool:
 		return dfc(self, self.__execMatch)
 	# Return matched integer when the pattern matches an integer string, else None (or throw).
@@ -144,7 +143,6 @@ class Regex(O):
 	# @used-by :func:`Df.Core.lib.text.regex.df_preg_int()`
 	# @used-by :func:`Df.Core.lib.text.regex.df_preg_match()`
 	# @used-by :func:`Df.Core.lib.text.regex.df_preg_test()`
-	# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part1()`
 	@staticmethod
 	def i(pattern: str, subject: str, throwOnError: bool=True, throwOnNotMatch: bool=False) -> Regex:
 		return Regex({Regex.__P__PATTERN: pattern, Regex.__P__SUBJECT: subject, Regex.__P__THROW_ON_ERROR: throwOnError, Regex.__P__THROW_ON_NOT_MATCH: throwOnNotMatch})

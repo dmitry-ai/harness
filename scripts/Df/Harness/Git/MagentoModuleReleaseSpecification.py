@@ -20,12 +20,6 @@ class MagentoModuleReleaseSpecification:
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__validate_magento_policy()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_repo_commits_and_files()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_05_release_specification_rejects_corrupt_metadata_and_prescribes_cli()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_10_strict_spec_identity_edit_hint_consume_and_mutual_exclusion()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_11_allowlist_upwork_entrypoint_var_path_and_intent_precision()`
-	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_01_discover_modules_finds_direct_and_vendor_composer_magento2_modules()`
-	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_02_evaluate_repo_rejects_unbumped_dirty_untagged_unpushed_and_draft_releases()`
-	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_07_gh_release_lookup_and_ls_remote_parser_coverage()`
 	def __init__(self, *, release_lookup_fn: Callable[[str, str], dict[str, Any] | None] | None=None, remote_tags_fn: Callable[[Path], dict[str, str]] | None=None) -> None:
 		self.__instance_release_lookup = release_lookup_fn
 		self.__remote_tags_fn = remote_tags_fn
@@ -205,8 +199,6 @@ class MagentoModuleReleaseSpecification:
 	# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__validate_magento_policy()`
 	# @used-by :meth:`MagentoModuleReleaseSpecification.__check_github_release()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_05_release_specification_rejects_corrupt_metadata_and_prescribes_cli()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_10_strict_spec_identity_edit_hint_consume_and_mutual_exclusion()`
 	@classmethod
 	def release_metadata_error(cls, rel: dict[str, Any] | None, version: str) -> str | None:
 		if not isinstance(rel, dict):
@@ -245,9 +237,6 @@ class MagentoModuleReleaseSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
 	# @used-by :meth:`MagentoModuleReleaseSpecification.audit_turn_repo()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_05_release_specification_rejects_corrupt_metadata_and_prescribes_cli()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_10_strict_spec_identity_edit_hint_consume_and_mutual_exclusion()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_11_allowlist_upwork_entrypoint_var_path_and_intent_precision()`
 	def verify_release_error(self, repo: Path, *, offline: bool=False) -> str | None:
 		res = self.evaluate_repo(repo, offline=offline)
 		if res['released']:
@@ -259,7 +248,7 @@ class MagentoModuleReleaseSpecification:
 			is_edit = any((e.startswith('GitHub Release ') and 'does not exist' not in e and 'lookup failed' not in e for e in res['errors']))
 			r = f'EXEC-5 violation: Composer Magento module {name} has invalid release metadata ({errs}). Run python "{cli_path}" github-release edit --repo-root "{repo_str}".' if is_edit else f'EXEC-5 violation: Composer Magento module {name} requires a new semantic release before completion ({errs}). Bump "version" in composer.json above {prev}, commit and push to origin, tag <X.Y.Z>, push refs/tags/<X.Y.Z>, and run python "{cli_path}" github-release create --repo-root "{repo_str}".'
 		return r
-	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_03_turn_auditor_and_issue_close_verifier_enforce_release_lifecycle()`
+	# @used-by unused
 	@classmethod
 	def bind_runtime_hooks(cls, *, release_lookup_fn: Callable[[str, str], dict[str, Any] | None] | None=None) -> None:
 		cls.__release_lookup_fn = release_lookup_fn
@@ -269,14 +258,11 @@ class MagentoModuleReleaseSpecification:
 		proc = cls.__git_read(Path(repo).resolve(), 'diff-tree', '--root', '--no-commit-id', '--name-only', '-r', commit_sha)
 		return 0 == proc.returncode and any((cls.is_programming_path(ln.strip()) for ln in proc.stdout.splitlines() if ln.strip()))
 	# @used-by :meth:`MagentoModuleReleaseSpecification.evaluate_target()`
-	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_01_discover_modules_finds_direct_and_vendor_composer_magento2_modules()`
 	def discover_modules(self, target: Path, *, module_filters: Sequence[str]=()) -> list[Path]:
 		return MagentoComposerLocator.discover(target, module_filters=module_filters)
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__validate_magento_policy()`
 	# @used-by :meth:`MagentoModuleReleaseSpecification.evaluate_target()`
 	# @used-by :meth:`MagentoModuleReleaseSpecification.verify_release_error()`
-	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_02_evaluate_repo_rejects_unbumped_dirty_untagged_unpushed_and_draft_releases()`
-	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_07_gh_release_lookup_and_ls_remote_parser_coverage()`
 	def evaluate_repo(self, repo: Path, *, offline: bool=False) -> dict[str, Any]:
 		resolved, errors, warnings = (Path(repo).resolve(), [], [])
 		pkg_name, version, parsed = self.__validate_descriptor(resolved, errors)
@@ -324,7 +310,6 @@ class MagentoModuleReleaseSpecification:
 		return MagentoComposerLocator.is_programming_path(rel_path)
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__inspect_repo()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.create()`
-	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_07_gh_release_lookup_and_ls_remote_parser_coverage()`
 	@staticmethod
 	def read_composer_manifest(repo: Path) -> dict[str, Any] | None:
 		return MagentoComposerLocator.read_manifest(repo)

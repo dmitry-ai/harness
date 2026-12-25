@@ -22,12 +22,10 @@ _CLAIM_PREFIXES = ('analysis.', 'argument.', 'claim.', 'documentation.', 'eviden
 class ClaimHintResolver:
 	# @used-by :func:`agent_tools.schema_help.claim_error_hint()`
 	# @used-by :meth:`Df.Harness.Project.Diagnostics.Diagnostics.problem()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_schema_help_classes()`
 	def __init__(self, code: str) -> None:
 		self.__code = str(code or '')
 	# @used-by :func:`agent_tools.schema_help.claim_error_hint()`
 	# @used-by :meth:`Df.Harness.Project.Diagnostics.Diagnostics.problem()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_schema_help_classes()`
 	def resolve(self) -> str | None:
 		r = _CLAIM_HINTS.get(self.__code)
 		if None is r and self.__code.startswith(_CLAIM_PREFIXES):

@@ -11,7 +11,6 @@ from agent_tools.storage import create_bytes, locked, replace_bytes
 class ClaimRegistryStore:
 	# @used-by :func:`agent_tools.text_claims.save_registry()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_claims_sources_and_cli_runner_classes()`
 	def __init__(self, root, candidate, *, expected_sha256=None, reference=None, reassessments=None) -> None:
 		self.__root = root
 		self.__candidate = candidate
@@ -60,7 +59,6 @@ class ClaimRegistryStore:
 						dep['sha256'] = claim_digest(index[dep['claim_id']])
 	# @used-by :func:`agent_tools.text_claims.save_registry()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_claims_sources_and_cli_runner_classes()`
 	def save(self) -> dict:
 		from agent_tools.path_registry import project_paths
 		pp = project_paths(self.__root, exact_root=True)

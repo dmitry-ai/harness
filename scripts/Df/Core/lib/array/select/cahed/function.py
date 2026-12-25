@@ -6,6 +6,6 @@ from Df.Core.lib.cache.dfcf import dfcf
 # 2026-11-26 "Port Df/Core/lib/array helper library": https://github.com/dmitry-ai/harness/issues/323
 # 2020-01-29 Cache a dict-returning function via dfcf() and select key/path `k` with default `d`.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/select/cahed/function.php#L4-L15
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_select_sort_and_unpack()`
+# @used-by unused
 def dfac(f: Callable[[], Any], k: Any='', d: Any=None) -> Any:
 	return dfa(dfcf(f, [], [], False, 1), k, d)

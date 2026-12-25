@@ -256,7 +256,6 @@ def _top_level_violation(rel: str, mod: str, is_rel: bool, is_dyn: bool, lineno:
 	return r
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 # @used-by :func:`dfh_evaluate_hot_hook_transitive_budgets()`
-# @used-by :meth:`test_hook_startup_budgets.HookStartupBudgetsTests.test_01_static_ast_policies_separate_dimension_from_dynamic_importtime()`
 def _walk_hook_closure(repo_p: Path, scripts_dir: Path, entry_rels: tuple[str, ...]) -> tuple[set[str], set[str]]:
 	seen_rels: set[str] = set()
 	seen_mods: set[str] = set()
@@ -289,8 +288,6 @@ def dfh_evaluate_hook_importtime(hook_name: str, imported_modules: Collection[st
 	return r
 # @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
 # @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.evaluate_source()`
-# @used-by :meth:`test_hook_startup_budgets.HookStartupBudgetsTests.test_02_pre_invocation_forbids_eager_policy_imports_and_enforces_tight_static_ceiling()`
-# @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_01_stdlib_layers_code_size_ops_and_hook_budget_ops_parity()`
 def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 	rel = dfh_norm_hook_rel(rel_path)
 	rule = HOOK_TARGET_RULES.get(rel)
@@ -306,39 +303,6 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 	return r
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 # @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
-# @used-by :meth:`test_answer_prepare_receipt.AnswerPrepareReceiptTests.test_04_legacy_receiptless_state_fallback_and_stop_gate_budgets()`
-# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_04_review_prompt_pre_tool_gate_enforces_strategist_envelope_across_surfaces_and_hook_budget()`
-# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_05_aspect_core_is_stdlib_only_and_preserves_hook_startup_budgets()`
-# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_05_stage_context_and_providers_preserve_hook_startup_budgets()`
-# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_04_observers_and_adapters_preserve_hook_startup_budgets()`
-# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_01_policy_verifier_manifests_role_and_pretool_filters_are_retired()`
-# @used-by :meth:`test_aspect_policy_lite_and_meta.AspectPolicyLiteAndMetaTests.test_04_hot_hook_budgets_preserved_after_stage4b_changes()`
-# @used-by :meth:`test_cdp_browser_aspect_checks.CdpBrowserAspectChecksTests.test_04_browser_mcp_hard_invariants_lazy_selector_and_hot_hook_budgets()`
-# @used-by :meth:`test_cdp_browser_gate_switch.CdpBrowserGateSwitchTests.test_03_cdp_and_browser_gates_preserve_hot_hook_budgets()`
-# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_04_hot_hook_transitive_budgets_clean_for_stage3b2()`
-# @used-by :meth:`test_composite_answer_gate_engine.CompositeAnswerGateEngineTests.test_04_hot_hook_transitive_budgets_clean_for_stage3b_expand()`
-# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_05_daemon_policy_adapters_preserve_hot_hook_startup_budgets()`
-# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_01_stage_context_heading_tree_is_lazy_and_memoized()`
-# @used-by :meth:`test_df_analysis_gate_engine.DfAnalysisGateEngineTests.test_01_aspect_catalog_registers_all_eight_df_analysis_specs_lazily()`
-# @used-by :meth:`test_hook_startup_budgets.HookStartupBudgetsTests.test_01_static_ast_policies_separate_dimension_from_dynamic_importtime()`
-# @used-by :meth:`test_hook_startup_budgets.HookStartupBudgetsTests.test_02_pre_invocation_forbids_eager_policy_imports_and_enforces_tight_static_ceiling()`
-# @used-by :meth:`test_main_checkout_git_mutation_guard.MainCheckoutGitMutationGuardTests.test_04_registry_non_waivable_policy_and_hot_hook_startup_budget()`
-# @used-by :meth:`test_markdown_slop_builtin_gate.MarkdownSlopBuiltinGateTests.test_04_hot_hook_transitive_budgets_clean()`
-# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_04_hot_hook_budgets_remain_clean_for_stage3a1_targets()`
-# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_05_hot_hook_startup_and_transitive_budgets_clean()`
-# @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests.test_03_policy_circuit_breaker_blocks_unchanged_retries_and_opens_on_change()`
-# @used-by :meth:`test_policy_timeout_and_pretool_retry.PolicyTimeoutAndPretoolRetryTests.test_03_pretool_retry_caps_at_single_attempt_and_keeps_hot_hook_budget_clean()`
-# @used-by :meth:`test_pretool_incremental_projection.PreToolIncrementalProjectionTests.test_05_hot_hook_budgets_preserved_with_wave1_checkpoints()`
-# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_05_hot_hook_startup_budget_preserved_for_refusal_banner_and_ask_gate()`
-# @used-by :meth:`test_response_auditor_aspect_checks.ResponseAuditorAspectChecksTests.test_04_hot_hook_budgets_preserved_with_stage5a1_specs()`
-# @used-by :meth:`test_response_auditor_gate_engine.ResponseAuditorGateEngineTests.test_03_response_auditor_delegation_surface_and_hot_hook_budgets_preserved()`
-# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_use_aspect_policy()`
-# @used-by :meth:`test_stage4c_contract_cleanup.Stage4cContractCleanupTests.test_06_hot_hook_budgets_preserved_after_stage4c_cleanup()`
-# @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_04_hot_hook_transitive_budgets_remain_clean()`
-# @used-by :meth:`test_tdd_count_repo_test_files_cache.TddCountRepoTestFilesCacheTests.test_04_hot_hook_transitive_budgets_remain_clean()`
-# @used-by :meth:`test_turn_state_perimeter_and_policy_repo.TurnStatePerimeterAndPolicyRepoTests.test_05_hot_hook_transitive_budgets_remain_clean()`
-# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_05_hot_hook_transitive_budgets_remain_clean()`
-# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_03_hot_hook_transitive_ast_budget_catches_forbidden_imports_in_under_50ms_without_lib_false_positives()`
 def dfh_evaluate_hot_hook_transitive_budgets(repo_root: Path, target_rels: Sequence[str]) -> list[str]:
 	repo_p = Path(repo_root).resolve()
 	scripts_dir = repo_p / 'scripts'

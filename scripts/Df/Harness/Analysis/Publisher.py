@@ -12,7 +12,6 @@ import json
 class Publisher:
 	# @used-by :func:`agent_tools.analysis.publish_analysis()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__emit_validation_result()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
 	def __init__(self, source, target=None) -> None:
 		self.__source = Path(source).resolve()
 		self.__target = target
@@ -28,7 +27,6 @@ class Publisher:
 		return self.__source.parents[2] if self.__source != expected_source and is_standard else proj_root
 	# @used-by :func:`agent_tools.analysis.publish_analysis()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__emit_validation_result()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_analysis_merger_and_lifecycle_classes()`
 	def publish(self) -> dict:
 		from Df.Harness.Project.WebsiteCardSyncer import WebsiteCardSyncer
 		value = json.loads(self.__source.read_text(encoding='utf-8-sig'))

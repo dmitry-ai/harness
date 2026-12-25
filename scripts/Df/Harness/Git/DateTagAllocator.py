@@ -10,14 +10,12 @@ class DateTagAllocator:
 	# @used-by :func:`agent_tools.repo_tags.next_date_tag()`
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.ensure()`
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__build_entry()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	def __init__(self, existing_tags: Iterable[str], day: str) -> None:
 		self.__existing = list(existing_tags)
 		self.__day = day
 	# @used-by :func:`agent_tools.repo_tags.next_date_tag()`
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.ensure()`
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__build_entry()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	def allocate(self) -> str:
 		clean_day = date.fromisoformat((self.__day or '').strip()).isoformat()
 		max_num = 0

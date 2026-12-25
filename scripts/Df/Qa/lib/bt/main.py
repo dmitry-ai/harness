@@ -55,7 +55,6 @@ def _qual_class(frame: Any, fn: str) -> str:
 # @used-by :func:`df_bt_has()`
 # @used-by :meth:`Df.Qa.Failure.Exception.Exception._trace()`
 # @used-by :meth:`Df.Qa.Method.Method.__caller()`
-# @used-by :meth:`test_df_qa.TestDfQa.test_bt_helpers()`
 def df_bt(p: Any=0, limit: int=0) -> list[dict[str, Any]]:
 	if isinstance(p, list):
 		r = [dict(e) for e in p]
@@ -75,7 +74,7 @@ def df_bt(p: Any=0, limit: int=0) -> list[dict[str, Any]]:
 	return r
 # 2020-05-25 Return True iff the call stack (or exception `t`) contains class `c` and method `m`.
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/bt/main.php#L43-L46
-# @used-by :meth:`test_df_qa.TestDfQa.test_bt_helpers()`
+# @used-by unused
 def df_bt_has(c: str, m: str='', t: BaseException | None=None) -> bool:
 	cls_name, meth = (c, m) if m else tuple(c.split('::', 1))
 	return bool(df_find(lambda i: cls_name == dfa(i, 'class') and meth == dfa(i, 'function'), df_bt(t)))
@@ -83,6 +82,5 @@ def df_bt_has(c: str, m: str='', t: BaseException | None=None) -> bool:
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/bt/main.php#L57
 # @used-by :func:`Df.Core.lib.caller.entry.df_caller_entry()`
 # @used-by :func:`Df.Qa.lib.bt.log.df_bt_s()`
-# @used-by :meth:`test_df_qa.TestDfQa.test_bt_helpers()`
 def df_bt_inc(p: Any, o: int=1) -> Any:
 	return p if isinstance(p, list) or df_is_th(p) else o + int(p or 0)

@@ -115,8 +115,6 @@ class TurnSidecarCleaner:
 		return r
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__prune_delivered_checkpoint_recovery()`
 	# @used-by :meth:`TurnSidecarCleaner.on_turn_abandoned()`
-	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_01_turn_sidecar_cleaner_removes_recovery_checkpoint_and_tmp_and_skips_symlinks()`
-	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_10_daemon_quota_client_http_exception_and_sidecar_cleaner_delimiter_and_reconciler_ttl()`
 	@classmethod
 	def cleanup_turn_sidecars(cls, turns_dir: Path, turn_key: str) -> dict[str, int]:
 		folder, key = (Path(turns_dir), str(turn_key or '').strip())
@@ -136,8 +134,6 @@ class TurnSidecarCleaner:
 			ActiveTurnPointer.clear_if_turn_key(turns_dir, clean_cid, turn_key)
 		cls.cleanup_turn_sidecars(turns_dir, turn_key)
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__sync_delivered_title()`
-	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_02_turn_sidecar_cleaner_prune_expired_respects_ttl_and_protects_open_turns()`
-	# @used-by :meth:`test_sidecar_gc_and_quota_client.SidecarGcAndQuotaClientTests.test_10_daemon_quota_client_http_exception_and_sidecar_cleaner_delimiter_and_reconciler_ttl()`
 	@classmethod
 	def prune_expired_sidecars(cls, turns_dir: Path, *, ttl_hours: float=72.0, now_ts: float | None=None) -> list[str]:
 		folder = Path(turns_dir)

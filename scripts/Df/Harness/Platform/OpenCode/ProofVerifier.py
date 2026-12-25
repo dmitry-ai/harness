@@ -14,9 +14,6 @@ from Df.Harness.lib.trace_review import dfh_verify_review_proof_core
 class ProofVerifier:
 	# 2026-12-14 "Propagate storage_root across platform review provers and verifiers": https://github.com/dmitry-ai/harness/issues/717
 	# @used-by :func:`agent_tools.platforms.opencode.verify_native_proof()`
-	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_03_opencode_round_slice_and_executor_verification_recomputation()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_04_proof_verifiers_and_executor_metadata_readers_support_strategist_role()`
-	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_03_opencode_prover_verifier_and_crash_verifier_split_session_and_storage_root()`
 	def __init__(self, root, native: dict[str, Any], package: str | None=None, *, storage_root=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = root
 		self.__native = native
@@ -36,9 +33,6 @@ class ProofVerifier:
 				out.add(Path(raw).resolve())
 		return out
 	# @used-by :func:`agent_tools.platforms.opencode.verify_native_proof()`
-	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_03_opencode_round_slice_and_executor_verification_recomputation()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_04_proof_verifiers_and_executor_metadata_readers_support_strategist_role()`
-	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_03_opencode_prover_verifier_and_crash_verifier_split_session_and_storage_root()`
 	def run(self) -> dict[str, Any]:
 		db_raw = str(self.__native.get('native_db_path') or self.__native.get('native_log') or '').strip()
 		if not db_raw:

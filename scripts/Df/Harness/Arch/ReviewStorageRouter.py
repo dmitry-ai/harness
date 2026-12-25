@@ -203,13 +203,12 @@ class ReviewStorageRouter:
 					if key not in seen:
 						seen.add(key)
 						yield res
-	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_07_real_registry_overlay_discovery_roots_and_no_issue_artifact_key()`
+	# @used-by unused
 	@classmethod
 	def candidate_storage_roots(cls, session_root: Path | str, *, repo: Path | str | None=None, issue_url: str | None=None, package_ref: str | None=None) -> list[Path]:
 		return list(cls.iter_candidate_storage_roots(session_root, repo=repo, issue_url=issue_url, package_ref=package_ref))
 	# @used-by :meth:`ReviewStorageRouter.iter_candidate_storage_roots()`
 	# @used-by :meth:`ReviewStorageRouter.locate_package_root()`
-	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_05a_r1_f1_f2_real_junction_refusal_in_parser_gate_and_router()`
 	@classmethod
 	def extract_root_from_package_ref(cls, package_ref: str | None) -> Path | None:
 		norm = str(package_ref or '').strip().replace('\\', '/')
@@ -225,7 +224,6 @@ class ReviewStorageRouter:
 	# @used-by :meth:`ReviewStorageRouter.locate_dispatched_target()`
 	# @used-by :meth:`ReviewStorageRouter.locate_package()`
 	# @used-by :meth:`ReviewStorageRouter.locate_package_root()`
-	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_08_agent_tools_facade_and_lazy_phase1_zero_registry_or_glob_calls()`
 	@classmethod
 	def iter_candidate_storage_roots(cls, session_root: Path | str, *, repo: Path | str | None=None, issue_url: str | None=None, package_ref: str | None=None) -> Iterator[Path]:
 		sess = Path(session_root).resolve()
@@ -246,7 +244,6 @@ class ReviewStorageRouter:
 		yield from cls.__yield_new(cls.__registered_discovery_owners(sess), sess, seen)
 	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__load_dispatched_target()`
-	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_05a_r1_f1_f2_real_junction_refusal_in_parser_gate_and_router()`
 	@classmethod
 	def locate_dispatched_target(cls, session_root: Path | str, package_ref: str, parent_id: str, *, repo: Path | str | None=None) -> tuple[Path, Path, str, str, dict[str, Any]]:
 		if cls.__is_linked_ref(package_ref):
@@ -272,9 +269,6 @@ class ReviewStorageRouter:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.read_review_input()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.read_pivot_input()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.record_pivot()`
-	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_05a_r1_f1_f2_real_junction_refusal_in_parser_gate_and_router()`
-	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_06_symlink_refusal_and_locate_package_root_with_local_client_index()`
-	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_09_r1_f1_to_f4_remoteless_default_canonical_dual_root_linked_repo_and_corrupt_cand()`
 	@classmethod
 	def locate_package(cls, session_root: Path | str, package_ref: str, *, repo: Path | str | None=None, expected_sha: str | None=None, parent_id: str | None=None) -> tuple[Path, Path, Path, str, str, dict[str, Any]]:
 		if cls.__is_linked_ref(package_ref):
@@ -295,9 +289,6 @@ class ReviewStorageRouter:
 			raise ValueError(f'Frozen architecture review package not found: {package_ref}')
 		return r
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__resolve_root_from_refs()`
-	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_05a_r1_f1_f2_real_junction_refusal_in_parser_gate_and_router()`
-	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_06_symlink_refusal_and_locate_package_root_with_local_client_index()`
-	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_09_r1_f1_to_f4_remoteless_default_canonical_dual_root_linked_repo_and_corrupt_cand()`
 	@classmethod
 	def locate_package_root(cls, session_root: Path | None, package_refs: Sequence[str]) -> Path | None:
 		clean_refs = [ref for ref in package_refs if not cls.__is_linked_ref(ref)]
@@ -340,7 +331,6 @@ class ReviewStorageRouter:
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__select_unlinked_store()`
 	# @used-by :meth:`ReviewStorageRouter.iter_candidate_storage_roots()`
 	# @used-by :meth:`ReviewStorageRouter.resolve_prepare_roots()`
-	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_07_real_registry_overlay_discovery_roots_and_no_issue_artifact_key()`
 	@classmethod
 	def resolve_storage_root(cls, session_root: Path | str, repo: Path | str | None=None, *, kind: str='code_diff', issue_url: str | None=None, artifact_key: str | None=None) -> Path:
 		sess = Path(session_root).resolve()
@@ -355,7 +345,6 @@ class ReviewStorageRouter:
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_prepare_cmd()`
 	# @used-by :meth:`ReviewStorageRouter.resolve_prepare_roots()`
 	# @used-by :meth:`ReviewStorageRouter.resolve_storage_root()`
-	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_09_r1_f1_to_f4_remoteless_default_canonical_dual_root_linked_repo_and_corrupt_cand()`
 	@classmethod
 	def resolve_target_repo(cls, session_root: Path | str | None, repo: Path | str | None, *, kind: str, issue_url: str | None=None, artifact_key: str | None=None) -> Path | None:
 		if kind not in cls.__REPO_SCOPED_KINDS:

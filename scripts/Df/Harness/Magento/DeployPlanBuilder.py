@@ -11,9 +11,6 @@ _POSIX_SAFE_RE = re.compile(r'^[A-Za-z0-9_@%+=:,./-]+$')
 _STATIC_CLEAN_PATHS = ('pub/static/*', 'var/cache', 'var/page_cache', 'var/view_preprocessed')
 class DeployPlanBuilder:
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.deploy()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_05_plan_builder_generates_upgrade_md_remote_script_and_cygwin_ssh_argv()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_08_timeout_hold_lease_composer_modes_and_handler_coverage()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_09_remediation_f1_f6_f7_quoting_setup_upgrade_and_nested_git_root()`
 	def __init__(self, config: DeployConfig) -> None:
 		self.__cfg = config
 	# @used-by :meth:`DeployPlanBuilder.build_local()`
@@ -140,15 +137,11 @@ class DeployPlanBuilder:
 			lines.extend(('php bin/magento setup:di:compile', 'php bin/magento cache:clean'))
 		return lines
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.deploy()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_08_timeout_hold_lease_composer_modes_and_handler_coverage()`
 	def build_local(self, *, mode: str='auto', modules: Sequence[tuple[str, str]]=(), composer_mode: str='auto', areas: Sequence[str]=(), setup_upgrade: bool=False, keep_generated: bool=False, di_compile: bool=False, skip_static: bool=False, cache_flush: bool=False) -> dict[str, Any]:
 		eff_mode, eff_comp = self.resolve_effective_modes('local', mode, composer_mode, modules, setup_upgrade=setup_upgrade)
 		steps = [*self.__composer_local_steps(eff_comp, modules), *self.__local_upgrade_steps(eff_mode, setup_upgrade, keep_generated, di_compile), *self.__local_static_steps(areas, skip_static, cache_flush)]
 		return {'composer_mode': eff_comp, 'cwd': self.__cfg.magento_root.as_posix(), 'env': 'local', 'mode': eff_mode, 'modules': [f'{p}:{v}' for p, v in modules], 'steps': steps}
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.deploy()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_05_plan_builder_generates_upgrade_md_remote_script_and_cygwin_ssh_argv()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_08_timeout_hold_lease_composer_modes_and_handler_coverage()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_09_remediation_f1_f6_f7_quoting_setup_upgrade_and_nested_git_root()`
 	def build_remote(self, *, mode: str='auto', modules: Sequence[tuple[str, str]]=(), composer_mode: str='auto', areas: Sequence[str]=(), setup_upgrade: bool=False, keep_generated: bool=False, skip_static: bool=False, cache_flush: bool=False) -> dict[str, Any]:
 		eff_mode, eff_comp = self.resolve_effective_modes('remote', mode, composer_mode, modules, setup_upgrade=setup_upgrade)
 		if self.__cfg.remote_script:

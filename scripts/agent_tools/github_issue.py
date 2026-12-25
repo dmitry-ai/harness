@@ -23,20 +23,16 @@ _REPO_SPEC = (('--repo', '-R'), {'required': True, 'help': 'Target repository in
 _consume_files = consume_unchanged_files
 _LINTER: Linter = Linter()
 _WORKSPACE: EvidenceWorkspace = EvidenceWorkspace()
-# @used-by :meth:`test_worktree_flow.WorktreeFlowTests.test_worktree_scoped_issue_first_ignores_dirty_main_checkout()`
+# @used-by unused
 def _dirty_issue_first_files(repo: str, *, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, repo_root: str | Path | None=None) -> list[str]:
 	return DirtyIssueFirstScanner(_WORKSPACE, repo, project_root=project_root, source_files=source_files, repo_root=repo_root).scan()
 # @used-by unused
 def _find_existing_issue_comments(source_files: list[tuple[Path, bytes]], repo: str, issue_num: int, project_root: str | Path | None=None) -> list[int]:
 	return _WORKSPACE.find_existing_issue_comments(source_files, repo, issue_num, project_root=project_root)
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue45_post_checkpoint_evicted_citation_gate_and_issue48_defect_filing_gate()`
-# @used-by :meth:`test_worktree_flow.WorktreeFlowTests.test_worktree_scoped_issue_first_ignores_dirty_main_checkout()`
 # @used-by :mod:`agent_tools.github_issue`
 def _find_local_code_repo(repo: str, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, *, repo_root: str | Path | None=None) -> Path | None:
 	return _WORKSPACE.find_local_code_repo(repo, project_root=project_root, source_files=source_files, repo_root=repo_root)
 # @used-by :func:`_service()`
-# @used-by :meth:`test_issue_decomposition.IssueDecompositionTests.test_gh_api_paginates_concatenated_json_via_shared_decoder()`
-# @used-by :meth:`test_issue_decomposition.IssueDecompositionTests.test_service_cmd_close_routes_through_module_gh_api_and_checks_readback()`
 def _gh_api(endpoint: str, *, method: str='GET', payload: dict[str, Any] | None=None, paginate: bool=False) -> Any:
 	return dfh_gh_api_call(endpoint, method=method, payload=payload, paginate=paginate, runner=subprocess.run)
 # @used-by unused
@@ -51,7 +47,7 @@ def _meta_dir_for_project_root(proj_root: Path) -> Path | None:
 # @used-by unused
 def _pending_similar_peer_slugs(code_repo: Path | None, *, repo: str, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]]=()) -> list[str]:
 	return PendingPeerFinder(_WORKSPACE, code_repo, repo=repo, project_root=project_root, source_files=source_files).find()
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_custom_overlay_end_to_end_context_workflow_text_diagnostics_and_completion_canonicalization()`
+# @used-by unused
 def _persist_issue_evidence(source_files: list[tuple[Path, bytes]], repo: str, fetched: dict[str, Any], *, kind: str='issue', action: str | None=None, project_root: str | Path | None=None, parent_number: int | None=None, conversation_id: str | None=None) -> str | None:
 	return _WORKSPACE.persist_issue_evidence(source_files, repo, fetched, kind=kind, action=action, project_root=project_root, parent_number=parent_number, conversation_id=conversation_id)
 # @used-by unused
@@ -85,14 +81,6 @@ def _validate_repo(repo: str) -> str:
 def body_references_parent_issue(body: str, repo: str | None, parent_number: int) -> bool:
 	return _LINTER.body_references_parent(body, repo, parent_number)
 # @used-by :func:`main()`
-# @used-by :meth:`test_cli_common.CliCommonTests.test_declarative_arg_specs_and_routers_parse_expected_flags()`
-# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_01_create_blocks_unparented_replacement_of_child_issue_and_preserves_dirty_gate()`
-# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_01_cli_and_service_support_edit_labels()`
-# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_02_requires_at_least_one_edit_field()`
-# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_03_edit_labels_readback_mismatch_fails()`
-# @used-by :meth:`test_github_issue_edit_labels.GithubIssueEditLabelsTests.test_04_handles_string_label_entries_on_readback()`
-# @used-by :meth:`test_issue_conversation_isolation.IssueConversationIsolationTests.test_cli_parser_accepts_optional_conversation_flag()`
-# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 # @used-by :mod:`agent_tools.github_issue`
 def build_parser() -> argparse.ArgumentParser:
 	r = argparse.ArgumentParser(prog='df_github_issue.py', description='Create, edit, close, comment, and audit GitHub issues with UTF-8 file input and read-back verification.')
@@ -154,35 +142,15 @@ find_local_code_repo = _find_local_code_repo
 # @used-by :mod:`agent_tools.github_issue`
 def find_tracked_child_issues(repo: str, parent_number: int, *, project_root: str | Path | None=None, code_repo: Path | None=None) -> list[dict[str, Any]]:
 	return _WORKSPACE.find_tracked_child_issues(repo, parent_number, project_root=project_root, code_repo=code_repo)
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_enumerated_slop_titles_rejected_and_clean_titles_accepted()`
 # @used-by :mod:`agent_tools.github_issue`
 def has_enumerated_slop_title(title: str) -> bool:
 	return _LINTER.has_enumerated_slop_title(title)
 # 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 # 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_clean_markdown_passes()`
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_detects_all_seven_powershell_corruption_classes()`
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_enumerated_slop_titles_rejected_and_clean_titles_accepted()`
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_parent_child_issue_linking_bundled_subtasks_and_parent_closure()`
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_universal_locale_gate_blocks_cyrillic_and_greek_prose_while_allowing_fenced_logs()`
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_verbatim_mage2pro_log_in_bare_fenced_block_passes()`
-# @used-by :meth:`test_issue_decomposition.IssueDecompositionTests.test_issue_markdown_linter_and_service_classes_exist()`
-# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
 # @used-by :mod:`agent_tools.github_issue`
 # @uses :meth:`Df.Harness.Issue.Linter.Linter.lint()`
 def lint_issue_markdown(text: str, *, is_title: bool=False, target_locale: str='en-US', container_text: str | None=None, check_structure_policy: bool=True, parent_number: int | None=None, repo: str | None=None, self_number: int | None=None, workspace_root: Path | None=None, allow_triage_only: bool=False, allow_design_draft: bool=False) -> list[dict[str, Any]]:
 	return _LINTER.lint(text, is_title=is_title, target_locale=target_locale, container_text=container_text, check_structure_policy=check_structure_policy, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=workspace_root, allow_triage_only=allow_triage_only, allow_design_draft=allow_design_draft)
-# @used-by :func:`test_issue_close_acceptance._run_close_cli()`
-# @used-by :func:`test_issue_preflight_and_batch._run_cli_json()`
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_close_requires_committed_issue_url_in_local_code_repo()`
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_create_and_consume_input_with_readback_verification()`
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_create_prepends_tab_indented_json_metadata_header_and_supports_opt_out()`
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_enumerated_slop_titles_rejected_and_clean_titles_accepted()`
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_idempotent_comment_gate_blocks_duplicate_comment_without_comment_id()`
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_parent_child_issue_linking_bundled_subtasks_and_parent_closure()`
-# @used-by :meth:`test_github_issue.TestGitHubIssueTool.test_transfer_repo_verifies_readback_and_persists_evidence()`
-# @used-by :meth:`test_issue_first_github_cli.IssueFirstGitHubCliTests.test_create_parent_issue_blocked_on_dirty_tree_while_open_parent_child_create_allowed()`
-# @used-by :meth:`test_issue_first_github_cli.IssueFirstGitHubCliTests.test_fetch_persists_open_issue_and_parent_evidence_and_rejects_pull_requests()`
 # @used-by :mod:`agent_tools.github_issue`
 # @used-by :mod:`df_github_issue`
 def main(argv: list[str] | None=None) -> int:

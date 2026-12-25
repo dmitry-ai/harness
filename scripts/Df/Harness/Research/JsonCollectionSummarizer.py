@@ -7,7 +7,6 @@ class JsonCollectionSummarizer:
 	# @used-by :func:`agent_tools.research._summarize_json_collections()`
 	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_document_text()`
 	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_shopify()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_extractor_json_summarizer_and_challenge_classifier()`
 	def __init__(self, value) -> None:
 		self.__value = value
 	# @used-by :meth:`JsonCollectionSummarizer.summarize()`
@@ -58,7 +57,6 @@ class JsonCollectionSummarizer:
 	# @used-by :func:`agent_tools.research._summarize_json_collections()`
 	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_document_text()`
 	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_shopify()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_extractor_json_summarizer_and_challenge_classifier()`
 	def summarize(self) -> dict:
 		arrays: dict[str, list[dict]] = {}
 		self.__walk(self.__value, arrays)

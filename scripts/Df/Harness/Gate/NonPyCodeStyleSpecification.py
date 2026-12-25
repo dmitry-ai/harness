@@ -29,7 +29,6 @@ class NonPyCodeStyleSpecification:
 		raw_root = str(ctx.target.repo_root or '').strip()
 		return bool(ctx.get_or_compute('is_magento_repo', lambda: cls.is_magento_repo(Path(raw_root) if raw_root else None)))
 	# @used-by :meth:`NonPyCodeStyleSpecification.is_magento_context()`
-	# @used-by :meth:`test_nonpy_code_style_aspect_checks.NonPyCodeStyleAspectChecksTests.test_02_nonpy_atomic_checks_enforce_magento_scope_and_share_repo_and_lexer_cache()`
 	@staticmethod
 	def is_magento_repo(repo_root: Path | None) -> bool:
 		r = False

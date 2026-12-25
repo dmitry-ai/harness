@@ -79,7 +79,6 @@ def _code_workspace_blocked_issue(pp: Any, response: str) -> str | None:
 	return r
 # 2026-12-10 "Implement BlockedReportPolicySpecification for pre-finalize DOC-5 and REVIEW-3 integrity": https://github.com/dmitry-ai/harness/issues/656
 # @used-by :func:`dfh_blocked_report_issues()`
-# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_06_f1_to_f5_leading_trailing_h1_standalone_cont_schema_doc5_and_same_conv_orphans()`
 def _continuation_blocker_issue(cont_path: Path, *, pp: Any=None, workflow_exists: bool=False) -> str | None:
 	from types import SimpleNamespace
 	eff_pp = pp if None is not pp else SimpleNamespace(continuation_md=cont_path, root=cont_path.parents[2] if 3 <= len(cont_path.parents) else cont_path.parent, workflow_json=None)
@@ -87,8 +86,6 @@ def _continuation_blocker_issue(cont_path: Path, *, pp: Any=None, workflow_exist
 # 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 # 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
 # @used-by :func:`_code_workspace_blocked_issue()`
-# @used-by :meth:`test_command_hygiene_and_oneline_clean_tracks.CommandHygieneAndOnelineCleanTracksTests.test_06_r1_consumer_roundtrip_evaluator_blocked_report_resolver_replay_and_fenced_json_hygiene()`
-# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_07_r2_mode_consistency_numeric_tier2_multirepo_and_null_guard()`
 def _extract_doc5_issue_urls(response: str) -> list[str] | None:
 	from Df.Harness.Grounding.CommandHygieneAuditSpecification import CommandHygieneAuditSpecification
 	from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
@@ -155,8 +152,6 @@ def _has_substantive_hm(kb_scan: dict, turn_obj: dict, value_obj: dict, response
 	return r
 # 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
 # @used-by :func:`dfh_blocked_report_issues()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
-# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_cli_description_exclusion_blocker_detection_and_lazy_answer_gate()`
 def _is_doc5_blocker_analysis(response: str) -> bool:
 	from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
 	from Df.Harness.Grounding.MixedTurnProblemSchema import MixedTurnProblemSchema
@@ -194,7 +189,6 @@ def _pending_workflow_ids(wf_state: dict, conversation_id: str | None, wf_identi
 # 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 # 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 # @used-by :func:`dfh_evaluate_runner_code_hygiene()`
-# @used-by :meth:`test_heading_numbering_gates.HeadingNumberingGatesTests.test_03_completion_check_answer_and_runner_audits_enforce_headings()`
 def _run_runner_audits(runner: Any) -> None:
 	from Df.Harness.Grounding.HeadingNumberingEvaluator import HeadingNumberingEvaluator
 	from Df.Harness.Grounding.ProblemReportEvaluator import ProblemReportEvaluator
@@ -206,7 +200,7 @@ def _run_runner_audits(runner: Any) -> None:
 	HeadingNumberingEvaluator.check_runner(runner)
 	check_runner_architecture(runner)
 # 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
-# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_04_repeatable_problem_metadata_cli_and_blocked_report_roundtrip()`
+# @used-by unused
 def _section_issue_url(body: str) -> str | None:
 	m = _JSON_FENCE_RE.search(body or '')
 	r: str | None = None
@@ -220,7 +214,6 @@ def _section_issue_url(body: str) -> str | None:
 	return r
 # 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
 # @used-by :func:`_extract_doc5_issue_urls()`
-# @used-by :meth:`test_hypothesis_coverage_and_multi_issue.HypothesisCoverageAndMultiIssueTests.test_04_repeatable_problem_metadata_cli_and_blocked_report_roundtrip()`
 def _section_issue_urls(body: str) -> list[str]:
 	from Df.Harness.lib.problem_issue_urls import dfh_extract_metadata_issue_urls
 	m = _JSON_FENCE_RE.search(body or '')
@@ -277,21 +270,6 @@ def dfh_audit_runner_workflow_scope(runner: Any, *, factual_kb_fn, is_deliv_fn) 
 # @used-by :func:`dfh_evaluate_check_workflow_errors()`
 # @used-by :meth:`Df.Harness.Analysis.SchemaHelp.SchemaHelp.__blocked_report()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportAuditor.BlockedReportAuditor.run()`
-# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_06_controlled_pivot_escalation_policy_and_sibling_closure_integration()`
-# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_01_forbidden_convergence_lock_excuses_rejected_in_response_and_continuation()`
-# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_02_unblocked_independent_open_turn_issues_rejected_while_blocked_family_and_closed_allowed()`
-# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_04_real_issue_first_readcache_worktree_liveness_and_external_request_urls()`
-# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_05_repo_local_evidence_global_isolation_and_uncommitted_files_msg()`
-# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_01_workflow_blocked_report_rejects_plain_non_doc5_response_like_step5()`
-# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_02_continuation_freshness_rejects_stale_prior_turn_and_archived_only_continuation()`
-# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_03_review3_structural_guard_blocks_renamed_hypotheses_and_probs_in_part1_while_allowing_part2()`
-# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_05_schema_help_blocked_report_example_roundtrips_with_doc5_requirement()`
-# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_06_f1_to_f5_leading_trailing_h1_standalone_cont_schema_doc5_and_same_conv_orphans()`
-# @used-by :meth:`test_blocked_report_policy_and_review3_guard.BlockedReportPolicyAndReview3GuardTests.test_07_complete_stage_and_reply_prepared_invalidate_stale_continuation()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
-# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_02_file6_refusal_banner_aspect_is_hard_invariant_and_wired_in_blocked_report()`
-# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_04_blocked_report_topic_matches_owner_and_roundtrips()`
-# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_04_adversarial_silent_blocked_report_client_prose_and_tier0_arch()`
 def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, is_finalized: bool, response_path: Path | str | None=None, turn: Any=None, turn_state: Any=None) -> list[str]:
 	from Df.Harness.Completion.BlockedReportInputSpecification import BlockedReportInputSpecification
 	# 2026-12-14 "Block escaped blocked-report exits and enforce scoped blocked hygiene": https://github.com/dmitry-ai/harness/issues/734
@@ -317,13 +295,11 @@ def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, 
 	return issues
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 # @used-by :func:`dfh_blocked_report_issues()`
-# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 def dfh_has_forbidden_stage_heading(response: str) -> bool:
 	from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
 	return HeadingNumberingSpecification.has_heading_title(response or '', _STAGE_HEADING_RE, max_level=3)
 # 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 # @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
 def dfh_evaluate_check_workflow_errors(root_p: Path, pp: Any, role: str, response: str, requests_list: list, turn_obj: dict, value_obj: dict, del_chk: dict, *, blocked_report: bool, journal_directory: Any, factual_kb_fn, is_deliv_fn, dir_fn, response_path: Any=None) -> list[str]:
 	wf_errs: list[str] = []
 	if 'primary' != role:
@@ -345,7 +321,6 @@ def dfh_evaluate_check_workflow_errors(root_p: Path, pp: Any, role: str, respons
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
-# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_03_scoped_hygiene_partition_blocks_non_deferrable_main_and_landed_violations_with_check_prepare_parity()`
 def dfh_evaluate_runner_code_hygiene(runner: Any, *, issue_first_fn, lifecycle_fn, tdd_fn) -> None:
 	from Df.Harness.lib.completion_checks import dfh_call_turn_status
 	from agent_tools.scope_deferral import check_runner_scope_deferral
@@ -368,7 +343,6 @@ def dfh_evaluate_runner_code_hygiene(runner: Any, *, issue_first_fn, lifecycle_f
 		_fail_hygiene_gates(runner, if_chk, lc_chk, tdd_chk)
 # @used-by :func:`_authorize_workflow_errors()`
 # @used-by :func:`dfh_prepare_and_sync_authorized_workflow()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
 def dfh_pending_workflow_alignment_issues(wf_state: dict, conversation_id: str | None, wf_identifiers: set, *, response_sha: str | None=None, allow_reprepare: bool=False) -> list[str]:
 	errs: list[str] = []
 	reqs = wf_state.get('requests') or []
@@ -379,7 +353,6 @@ def dfh_pending_workflow_alignment_issues(wf_state: dict, conversation_id: str |
 		errs.append('Tracked analysis requests already have different prepared response bytes')
 	return errs
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__authorize_and_sync_workflow()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
 def dfh_prepare_and_sync_authorized_workflow(runner: Any, approval: dict, now_fn) -> None:
 	align_errs = dfh_pending_workflow_alignment_issues(runner.wf_state, runner.native['conversation_id'], runner.wf_identifiers, response_sha=runner.sha, allow_reprepare=runner.allow_reprepare)
 	if align_errs:
@@ -387,7 +360,6 @@ def dfh_prepare_and_sync_authorized_workflow(runner: Any, approval: dict, now_fn
 	runner._record_journal_entry()
 	dfh_sync_authorized_workflow_requests(runner, approval, now_fn)
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__authorize_and_sync_workflow()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_blocked_report_and_workflow_sync_ops()`
 def dfh_record_blocked_report_entry(runner: Any) -> None:
 	runner._record_journal_entry()
 	runner.value['completion_kind'] = 'blocked_report'

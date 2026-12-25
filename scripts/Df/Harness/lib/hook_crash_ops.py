@@ -96,8 +96,6 @@ def _slice_turn_rows(all_rows: list[Any], turn: dict[str, Any]) -> list[dict[str
 	return out
 # 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_recover_turn_violation()`
-# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_verif_pre_invocation_and_crash_ops()`
-# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_05_turn_scanner_window_priority_stage_disclosure_recovery_parity_truncation_and_ps_vars()`
 # @used-by :mod:`agent_tools.hook_crash_audit`
 def dfh_build_violation_recovery_receipt(root_p: Path, key: str, turn: dict[str, Any], reason: str | None, now_fn, *, native: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None) -> tuple[dict[str, Any], Any]:
 	exec5_v = list(turn.get('exec5_violations') or [])
@@ -127,7 +125,6 @@ def dfh_check_runner_hook_crashes(runner) -> None:
 # 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
 # @used-by :func:`dfh_build_violation_recovery_receipt()`
 # @used-by :meth:`Df.Harness.Hook.CrashAuditor.CrashAuditor.run()`
-# @used-by :meth:`test_snapshot_canary_and_hook_crash_audit.SnapshotCanaryAndHookCrashAuditTests.test_hook_crash_audit_blocks_silent_omission_and_accepts_disclosed_issue_or_recovery()`
 # @used-by :mod:`agent_tools.hook_crash_audit`
 def dfh_detect_hook_crashes(native: dict[str, Any] | None, turn: dict[str, Any] | None, *, turn_state: dict[str, Any] | None=None) -> list[dict[str, Any]]:
 	explicit = (turn or {}).get('hook_crashes')
@@ -151,7 +148,6 @@ def dfh_has_recorded_hook_issue(root: Path, turn: dict[str, Any], value: dict[st
 # @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__collect_passing_commands()`
 # @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__collect_trace_failures()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__earliest_cli_failure_step()`
-# @used-by :meth:`test_hook_slice_multi_request_turn.HookSliceMultiRequestTurnTests.test_01_multi_request_turn_preserves_post_steering_shadow_replay_and_stops_at_next_turn()`
 # @used-by :mod:`agent_tools.hook_crash_audit`
 def dfh_load_turn_rows(native: dict[str, Any] | None, turn: dict[str, Any] | None) -> list[dict[str, Any]]:
 	src = Path(str((native or {}).get('source_file') or '')) if (native or {}).get('source_file') else None

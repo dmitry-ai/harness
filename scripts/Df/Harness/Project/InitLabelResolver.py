@@ -8,7 +8,6 @@ class InitLabelResolver:
 	# @used-by :func:`agent_tools.project_labels.resolve_init_label()`
 	# @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__validate_inputs()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.initialize()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_diagnostics_and_label_classes()`
 	def __init__(self, *, domain: str | None=None, topic: str | None=None, fallback_title: str | None=None, strict_domain: bool=False) -> None:
 		self.__domain = domain
 		self.__topic = topic
@@ -29,7 +28,6 @@ class InitLabelResolver:
 	# @used-by :func:`agent_tools.project_labels.resolve_init_label()`
 	# @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__validate_inputs()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.initialize()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_diagnostics_and_label_classes()`
 	def resolve(self) -> tuple[str, str, str | None]:
 		if self.__domain and self.__topic:
 			raise LabelError('Specify either --domain or --topic, not both')

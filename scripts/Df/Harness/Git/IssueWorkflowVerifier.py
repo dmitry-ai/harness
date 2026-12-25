@@ -10,11 +10,6 @@ import json
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class IssueWorkflowVerifier:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_issue_workflow()`
-	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_03_issue_workflow_verifier_gates_urls_and_staged_diff_on_is_issue_tracked()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_issue_workflow_verifier_tracked_evidence()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_worktree_locks_and_issues()`
-	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_03_pre_commit_and_worktree_land_block_unparented_multi_issue_turn_commit()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03b_triage_locks_direct_and_child_commits_until_parent_upgraded()`
 	def __init__(self, gate) -> None:
 		self.__gate = gate
 	# @used-by :meth:`IssueWorkflowVerifier.__verify_parent_and_children()`
@@ -98,11 +93,6 @@ class IssueWorkflowVerifier:
 				self.__verify_single_url(proj_root, repo_slug, url, is_commit_url=url == stripped_msg)
 	# 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_issue_workflow()`
-	# @used-by :meth:`test_commit_message_policy_spec.CommitMessagePolicySpecificationTests.test_03_issue_workflow_verifier_gates_urls_and_staged_diff_on_is_issue_tracked()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_issue_workflow_verifier_tracked_evidence()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_worktree_locks_and_issues()`
-	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_03_pre_commit_and_worktree_land_block_unparented_multi_issue_turn_commit()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03b_triage_locks_direct_and_child_commits_until_parent_upgraded()`
 	# @uses :meth:`Df.Harness.Git.RepoGate.RepoGate.__getattr__()`
 	def verify(self, relative: list[str], message: str | None=None, *, agent_context: bool=True) -> None:
 		if agent_context:

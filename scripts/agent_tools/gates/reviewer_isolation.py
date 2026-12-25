@@ -22,7 +22,6 @@ def _find_ctx_file(cwd: str, cid: str) -> Path | None:
 	cands = (anc / rel_dir / nm for anc in (start, *start.parents[:4]) for rel_dir in ('\ua616/data/turns', '_/\ua616/data/turns') for nm in names)
 	return next((fp for fp in cands if fp.is_file()), None)
 # @used-by :func:`check()`
-# @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_01_reviewer_isolation_pretool_gate_sqlite_identity_and_cross_repo_roots()`
 def _is_candidate_child_context(payload: dict) -> bool:
 	cid = str(payload.get('conversationId') or payload.get('conversation_id') or payload.get('sessionId') or payload.get('session_id') or '').strip()
 	cwd = str(payload.get('cwd') or '').strip()
@@ -36,7 +35,6 @@ def _is_candidate_child_context(payload: dict) -> bool:
 		r = bool(cid and any((str(payload.get(k) or '').strip() for k in ('dbPath', 'db_path', 'transcriptPath', 'transcript_path'))))
 	return r
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__load_builtin_entry()`
-# @used-by :meth:`test_arch_m92_wt2_isolation_gate.ArchM92Wt2IsolationGateTests.test_04_pointerless_dual_repo_transcript_and_db_fallback()`
 def check(name: str, args: dict, payload: dict | None=None) -> str | None:
 	if not isinstance(payload, dict) or (not _is_candidate_child_context(payload)):
 		r: str | None = None

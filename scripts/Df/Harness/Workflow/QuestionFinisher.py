@@ -8,7 +8,6 @@ from agent_tools.research import inside
 class QuestionFinisher:
 	# @used-by :meth:`Df.Harness.Analysis.SchemaHelp.SchemaHelp.__question_finish()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRegistry.QuestionRegistry.finish()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_z_workflow_adopt_answer_complete_and_finalize()`
 	def __init__(self, root, ident: str, owner: str, outputs: list, gap=None, *, results=None, update_fn=None) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__root = project_paths(root, exact_root=True).root
@@ -34,7 +33,6 @@ class QuestionFinisher:
 			raise ValueError('\n'.join(issues))
 		q.update(status='gap' if self.__gap else 'complete', results=HashCollector(self.__root, self.__outputs).collect(), gap=self.__gap, requirement_results=self.__results)
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRegistry.QuestionRegistry.finish()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_z_workflow_adopt_answer_complete_and_finalize()`
 	def finish(self) -> dict:
 		upd = (lambda ev, fn: StateUpdater(self.__root, ev, fn).update()) if None is self.__update_fn else (lambda ev, fn: self.__update_fn(self.__root, ev, fn))
 		return upd({'action': 'finish_question', 'question_id': self.__ident}, self.__apply)

@@ -10,7 +10,6 @@ from Df.Harness.Analysis.ObservationLoadStrategy import ObservationLoadStrategy
 import json
 class ProbeMetadataObservationStrategy(ObservationLoadStrategy):
 	# @used-by :meth:`Df.Harness.Analysis.ObservationContentLoader.ObservationContentLoader.load()`
-	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_03_strategy_protocol_and_probe_metadata_loading()`
 	# @see :meth:`Df.Harness.Analysis.ObservationLoadStrategy.ObservationLoadStrategy.load()`
 	@override
 	def load(self, obs_dir: Path, meta: dict, *, fragment: str='', need_sections: bool=True, extract_fn=None) -> dict:

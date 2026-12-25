@@ -80,8 +80,6 @@ def dfh_bold_spans(raw: str) -> list[tuple[int, int]]:
 	marks = [m.start() for m in re.finditer('\\*\\*', raw)]
 	return [(marks[i], marks[i + 1]) for i in range(0, len(marks) - 1, 2)]
 # @used-by :meth:`Df.Harness.Text.WorkspaceCheckRunner.WorkspaceCheckRunner.run()`
-# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_text_core_linters_replayer_and_sections()`
-# @used-by :meth:`test_text_core.ReplayTests.test_changed_blocks_need_receipts_unchanged_moves_do_not()`
 def dfh_changed_command_lines(text: str, previous: str | None=None) -> list[int]:
 	old = Counter(((b['command_sha256'], tuple(b['expected'])) for b in dfh_command_blocks(previous or '')))
 	changed = []
@@ -103,7 +101,6 @@ def dfh_check_markdown_lists(lines: list[Line], findings: list[Finding]) -> None
 # @used-by :func:`dfh_detect_language()`
 # @used-by :meth:`Df.Harness.Text.Article.StructureAuditor.StructureAuditor.__check_title()`
 # @used-by :meth:`Df.Harness.Text.ProseLinter.ProseLinter.check()`
-# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_text_core_linters_replayer_and_sections()`
 def dfh_clean(raw: str) -> str:
 	s = LIST_MARK.sub('', raw)
 	s = INLINE_LITERAL.sub(lambda m: ' CODE ' if m.group(1) else ' QUOTE ', s)
@@ -137,7 +134,6 @@ def dfh_command_blocks(text: str) -> list[dict]:
 		blocks.append({'line': first, 'end': output_end, 'command': command, 'command_sha256': hashlib.sha256(command.encode('utf-8')).hexdigest(), 'expected': expected, 'presentation': '\n'.join(presentation), 'closed': closed})
 	return blocks
 # @used-by :meth:`Df.Harness.Text.CommandReplayer.CommandReplayer.replay()`
-# @used-by :meth:`test_text_core.SharedMechanicsTests.test_shell_can_be_configured()`
 def dfh_default_shell() -> str:
 	from agent_tools.path_registry import tool_list
 	configured = os.environ.get('DF_TEXT_BASH') or os.environ.get('CYGWIN_BASH') or settings().get('client_text', {}).get('bash')
@@ -156,7 +152,6 @@ def dfh_default_shell() -> str:
 # @used-by :meth:`Df.Harness.Text.Article.Linter.Linter.lint()`
 # @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.lint()`
 # @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.check()`
-# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_text_core_linters_replayer_and_sections()`
 def dfh_detect_language(text: str) -> str:
 	letters = re.findall('[A-Za-z\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451]', dfh_clean(text))
 	cyrillic = sum((1 for ch in letters if re.match('[\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451]', ch)))
@@ -164,7 +159,6 @@ def dfh_detect_language(text: str) -> str:
 # @used-by :meth:`Df.Harness.Text.ProseLinter.ProseLinter.__check_bans()`
 # @used-by :meth:`Df.Harness.Text.ProseLinter.ProseLinter.__check_lexicon()`
 # @used-by :meth:`Df.Harness.Text.ProseLinter.ProseLinter.__check_prose_details()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_text.DfHarnessS11Wave2CCovTextTests.test_article_linter_structure_source_exporter_and_sections()`
 def dfh_excerpt(text: str, match, width: int=40) -> str:
 	start, end = (max(match.start() - width, 0), min(match.end() + width, len(text)))
 	return ('…' if start else '') + text[start:end] + ('…' if end < len(text) else '')
@@ -194,7 +188,6 @@ def dfh_find_bans(path: Path | None) -> list:
 # @used-by :meth:`Df.Harness.Text.Article.Linter.Linter.lint()`
 # @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.lint()`
 # @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.check()`
-# @used-by :meth:`test_df_article.LexiconAndProjectionTests.test_lexicon_entries_are_complete_and_compile()`
 def dfh_load_lexicon(path=None):
 	return json.loads(Path(path or LEXICON).read_text(encoding='utf-8'))['entries']
 # @used-by :meth:`Df.Harness.Text.KeyedProseRewriter.KeyedProseRewriter.__convert()`
@@ -263,12 +256,6 @@ def dfh_reference_document(text: str, match) -> str | None:
 # @used-by :meth:`Df.Harness.Text.Proposal.Renderer.Renderer.render()`
 # @used-by :meth:`Df.Harness.Text.Proposal.SourceExporter.SourceExporter.export()`
 # @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.check()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_text.DfHarnessS11Wave2CCovTextTests.test_article_linter_structure_source_exporter_and_sections()`
-# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_article_subsystem_roundtrip_and_audit()`
-# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_text_core_linters_replayer_and_sections()`
-# @used-by :meth:`test_source_admission.LinkPresentationTests.findings()`
-# @used-by :meth:`test_text_core.SharedMechanicsTests.test_fence_contents_end_only_at_matching_fence()`
-# @used-by :meth:`test_text_core.SharedMechanicsTests.test_hashed_asset_is_a_warning_not_proof_of_an_error()`
 def dfh_scan(text: str) -> list[Line]:
 	lines, fenced = ([], None)
 	for no, raw in enumerate(text.splitlines(), 1):
@@ -287,7 +274,6 @@ def dfh_scan(text: str) -> list[Line]:
 	return lines
 # @used-by :meth:`Df.Harness.Text.ProseLinter.ProseLinter.__check_lexicon()`
 # @used-by :meth:`Df.Harness.Text.ProseLinter.ProseLinter.__check_sentence_limits()`
-# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_text_core_linters_replayer_and_sections()`
 def dfh_sentences(cleaned: str) -> list[str]:
 	parts, start = ([], 0)
 	for match in re.finditer('[.!?](?=\\s+[A-Z\\u0410-\\u042f\\u0401«"(\\[])', cleaned):

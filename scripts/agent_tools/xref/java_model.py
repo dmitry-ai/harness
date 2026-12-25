@@ -4,7 +4,6 @@ from pathlib import Path
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 from Df.Harness.Xref.Java.Model import Model
 SKIP_PARTS = Model.SKIP_PARTS
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_harness_callers_delegate_to_new_core_and_qa_helpers()`
 # @used-by :mod:`agent_tools.xref.java_model`
 def _line_indent(lines: list[str], lineno: int) -> str:
 	return Model.line_indent(lines, lineno)

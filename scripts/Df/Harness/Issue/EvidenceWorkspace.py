@@ -80,7 +80,6 @@ class EvidenceWorkspace:
 			r = cand if None is not cand and cand != int(issue_num) else None
 		return r
 	# @used-by :meth:`EvidenceWorkspace.record_issue_in_open_turns()`
-	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_r1_f3_f4_f5_f6_prompt_hardening_store_invariants_cli_errors_and_evidence_scanners()`
 	@staticmethod
 	def __scan_open_turn_files(turns_dir: Path) -> list[tuple[Path, str, str]]:
 		open_files: list[tuple[Path, str, str]] = []
@@ -118,7 +117,6 @@ class EvidenceWorkspace:
 		except (OSError, ValueError):
 			pass
 	# @used-by :meth:`EvidenceWorkspace.__update_single_turn_locked()`
-	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_04_design_draft_linter_proxy_evidence_and_issue_locks()`
 	@classmethod
 	def __update_turn_entry(cls, tdata: dict[str, Any], repo: str, issue_num: int, record: dict[str, Any], action: str | None, recorded_cid: str, recorded_plat: str) -> None:
 		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
@@ -176,7 +174,6 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_turn_issue_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_required_repo_issues()`
 	# @used-by :meth:`Df.Harness.Issue.TurnIssueDisclosureSpecification.TurnIssueDisclosureSpecification.validate()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	@staticmethod
 	def evidence_issue_state(root: Path, repo_slug: str, number: int, candidate_repos=()) -> str | None:
 		r = None
@@ -192,7 +189,6 @@ class EvidenceWorkspace:
 				continue
 		return r
 	# @used-by :func:`agent_tools.github_issue._find_existing_issue_comments()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	def find_existing_issue_comments(self, source_files: list[tuple[Path, bytes]], repo: str, issue_num: int, project_root: str | Path | None=None) -> list[int]:
 		safe_repo, r = (repo.replace('/', '__'), [])
 		for gh_root, _ in self.resolve_issue_targets(source_files, repo, project_root=project_root):
@@ -219,8 +215,6 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.verify()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__is_blocking_sibling()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
-	# @used-by :meth:`test_repo_locator_perf.RepoLocatorPerformanceTests.test_find_tracked_child_issues_passes_code_repo_without_rescanning()`
 	def find_tracked_child_issues(self, repo: str, parent_number: int, *, project_root: str | Path | None=None, code_repo: Path | None=None) -> list[dict[str, Any]]:
 		pnum = int(parent_number)
 		targets = self.resolve_issue_targets([], repo, project_root=project_root, code_repo=code_repo)
@@ -261,7 +255,6 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__execute_edit()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_close()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_comment()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	def load_saved_issue_container_text(self, source_files: list[tuple[Path, bytes]], repo: str, issue_num: int | None, project_root: str | Path | None=None) -> str | None:
 		r = None
 		if None is not issue_num:
@@ -278,7 +271,6 @@ class EvidenceWorkspace:
 						continue
 		return r
 	# @used-by :func:`agent_tools.github_issue._meta_dir_for_project_root()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	@staticmethod
 	def meta_dir_for_project_root(proj_root: Path) -> Path | None:
 		from agent_tools.path_registry import project_paths
@@ -306,8 +298,6 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_diagnostic_audit_filing()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.check_multi_subtask_decomposition()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.inspect_touched_code_file()`
-	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_exempts_not_planned_parent_closure()`
-	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_flags_single_child_created_and_closed_in_same_turn()`
 	@staticmethod
 	def origin_repo_slug(code_repo: Path) -> str | None:
 		return RepoLocator().origin_repo_slug(code_repo)
@@ -317,7 +307,6 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__post_close_comment()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__verify_mutation_readback()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.verify_and_persist_parent_issue()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
 	def persist_issue_evidence(self, source_files: list[tuple[Path, bytes]], repo: str, fetched: dict[str, Any], *, kind: str='issue', action: str | None=None, project_root: str | Path | None=None, parent_number: int | None=None, conversation_id: str | None=None) -> str | None:
 		ident = fetched.get('number') if isinstance(fetched, dict) and 'issue' == kind else fetched.get('id') if isinstance(fetched, dict) else None
 		r: str | None = None
@@ -355,7 +344,6 @@ class EvidenceWorkspace:
 			for tfile in targets:
 				self.__update_single_turn_locked(turns_dir, tfile, repo, int(issue_num), record, action, rec_cid, rec_plat)
 	# @used-by :func:`agent_tools.github_issue._repo_matches_github_slug()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	@staticmethod
 	def repo_matches_slug(code_repo: Path, repo: str) -> bool:
 		return RepoLocator.repo_matches_slug(code_repo, repo)

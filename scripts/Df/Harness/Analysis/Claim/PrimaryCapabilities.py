@@ -12,9 +12,6 @@ class PrimaryCapabilities:
 	# @used-by :func:`agent_tools.claims._primary_capabilities()`
 	# @used-by :meth:`Df.Harness.Analysis.ClaimGraph.ClaimGraph.__load_one_ref()`
 	# @used-by :meth:`PrimaryCapabilities.__verified_probe_ref_url()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_02_multi_property_2xx_json_claim_verifies_response_bin_not_obs_json()`
 	def __init__(self, root, ref: dict, *, claim_properties=()) -> None:
 		self.__root = root
 		self.__ref = ref
@@ -73,9 +70,6 @@ class PrimaryCapabilities:
 	# @used-by :func:`agent_tools.claims._primary_capabilities()`
 	# @used-by :meth:`Df.Harness.Analysis.ClaimGraph.ClaimGraph.__load_one_ref()`
 	# @used-by :meth:`PrimaryCapabilities.__verified_probe_ref_url()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
-	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_02_multi_property_2xx_json_claim_verifies_response_bin_not_obs_json()`
 	def resolve(self) -> tuple[set[str], dict]:
 		kind = self.__ref['kind']
 		if 'observation' == kind:
@@ -92,7 +86,6 @@ class PrimaryCapabilities:
 	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_verified_probe_errors()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__hydrate_evidence_memento()`
-	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_05_apex_probe_error_preserves_live_www_sibling_and_ignores_primary_evidence()`
 	@classmethod
 	def verified_probe_error_urls(cls, root, data: dict) -> set[str]:
 		out: set[str] = set()

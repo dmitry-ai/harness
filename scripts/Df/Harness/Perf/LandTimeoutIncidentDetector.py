@@ -56,7 +56,6 @@ class LandTimeoutIncidentDetector:
 			out.append({'error': hit['detail'], 'hook': stage, 'kind': 'land_timeout_escalation', 'stage': stage, 'step': step_idx})
 		return out
 	# @used-by :meth:`LandTimeoutIncidentDetector.detect_from_context()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_03_land_timeout_incident_detector_and_command_incident_classifier_integration()`
 	@classmethod
 	def detect(cls, main_repo: Path | str, *, ledger_path: Path | None=None, turn_key: str | None=None, start_ts: float | None=None, end_ts: float | None=None, threshold: int=REPEAT_THRESHOLD) -> list[dict[str, Any]]:
 		rows = cls.__tail_after_green(LandAttemptLedger.read_recent(main_repo, ledger_path=ledger_path, turn_key=turn_key, start_ts=start_ts, end_ts=end_ts))

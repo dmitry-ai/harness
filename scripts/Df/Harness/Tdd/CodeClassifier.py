@@ -73,9 +73,6 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__staged_entry_texts()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_file_write_event()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.classify_write()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_01_python_production_camel_spec_modules_classify_as_production()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_02_actual_test_files_across_languages_remain_test()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	def __init__(self, path: str | Path, *, content: str | None=None) -> None:
 		self.__path = path
 		self.__content = content
@@ -88,9 +85,6 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__staged_entry_texts()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_file_write_event()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.classify_write()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_01_python_production_camel_spec_modules_classify_as_production()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_02_actual_test_files_across_languages_remain_test()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_classifier_commands_and_lexers()`
 	def classify(self) -> str:
 		if not CodeClassifier.is_software_code_file(self.__path, content=self.__content):
 			r = 'non_code'
@@ -203,9 +197,6 @@ class CodeClassifier:
 	# 2026-12-23 "Memoize CodeClassifier test count and scan test directories first": https://github.com/dmitry-ai/harness/issues/852
 	# @used-by :func:`agent_tools.tdd.classifier.count_repo_test_files()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.classify_test_command()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_diff_contract_executability_and_coverage_end_to_end()`
-	# @used-by :meth:`test_tdd_count_repo_test_files_cache.TddCountRepoTestFilesCacheTests.test_01_count_repo_test_files_scans_test_dirs_before_scripts()`
-	# @used-by :meth:`test_tdd_count_repo_test_files_cache.TddCountRepoTestFilesCacheTests.test_02_scoped_scope_cache_memoizes_count_repo_test_files_and_resets_on_exit()`
 	@staticmethod
 	def count_repo_test_files(scope_root: Path | None) -> int:
 		r = 0
@@ -227,7 +218,6 @@ class CodeClassifier:
 	# @used-by :func:`agent_tools.tdd.classifier._has_shebang()`
 	# @used-by :meth:`CodeClassifier.is_software_code_file()`
 	# @used-by :meth:`Df.Harness.Tdd.CommentDiff.CommentDiff.detect_language()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_classifier_command_inspector_and_lexers()`
 	@staticmethod
 	def has_shebang(path: Path, content: str | None=None) -> bool:
 		r = False
@@ -278,9 +268,6 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.is_full_suite_args()`
 	# @used-by :meth:`Df.Harness.Tdd.SubstantiveTestChecker.SubstantiveTestChecker.__nonpy_source_text_issues()`
 	# @used-by :meth:`Df.Harness.Tdd.SubstantiveTestChecker.SubstantiveTestChecker.ast_expr_contains_code_literal()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_01_python_production_camel_spec_modules_classify_as_production()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_02_actual_test_files_across_languages_remain_test()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_03_test_layout_specification_validates_journal_buckets_and_helpers()`
 	@staticmethod
 	def is_test_file(path: str | Path, *, content: str | None=None) -> bool:
 		if not CodeClassifier.is_software_code_file(path, content=content):
@@ -298,7 +285,6 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.command_matches_scope()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.is_wildcard_target()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.match_target()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_classifier_command_inspector_and_lexers()`
 	@staticmethod
 	def norm_posix(path: str | Path) -> str:
 		return df_path_posix(path)
@@ -312,9 +298,6 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.canonical_scope_path()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.resolve_command_scope_key()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.classify_write()`
-	# @used-by :meth:`test_deleted_worktree_ancestor_scope.DeletedWorktreeAncestorScopeTests.test_deleted_worktree_file_resolves_to_unique_owning_repo_via_ancestor()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_diff_contract_executability_and_coverage_end_to_end()`
-	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_04_code_classifier_scoped_scope_cache_deduplicates_deleted_worktree_resolution()`
 	@staticmethod
 	def resolve_code_scope(path: str | Path) -> Path:
 		# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
@@ -334,9 +317,6 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.extract()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__run_fast_tail()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.evaluate_pre_tool_with_stats()`
-	# @used-by :meth:`test_deleted_worktree_ancestor_scope.DeletedWorktreeAncestorScopeTests.test_deleted_worktree_file_resolves_to_unique_owning_repo_via_ancestor()`
-	# @used-by :meth:`test_opencode_pretool_latency_and_cache.OpenCodePreToolLatencyAndCacheTests.test_04_code_classifier_scoped_scope_cache_deduplicates_deleted_worktree_resolution()`
-	# @used-by :meth:`test_tdd_count_repo_test_files_cache.TddCountRepoTestFilesCacheTests.test_02_scoped_scope_cache_memoizes_count_repo_test_files_and_resets_on_exit()`
 	@classmethod
 	@contextmanager
 	def scoped_scope_cache(cls) -> Iterator[None]:

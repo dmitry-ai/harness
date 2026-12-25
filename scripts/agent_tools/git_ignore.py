@@ -19,8 +19,6 @@ def _skipped_git_ignore_report() -> dict:
 	return {'valid': True, 'skipped': True, 'reason': 'isolated_primary', 'path': None, 'changed': False, 'patterns': list(HARNESS_GLOBAL_IGNORE_PATTERNS), 'issues': []}
 # @used-by :func:`agent_tools.worktree_flow.worktree_land()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
-# @used-by :meth:`test_worktree_ignore.WorktreeIgnoreInvariantTests.test_ensure_worktree_dir_ignored_handles_non_git_directory()`
-# @used-by :meth:`test_worktree_ignore.WorktreeIgnoreInvariantTests.test_ensure_worktree_dir_ignored_skips_exclude_edit_when_already_ignored()`
 def ensure_worktree_dir_ignored(base_dir: Path | str) -> dict:
 	return WorktreeExcludeManager(base_dir).ensure()
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_install_native_profiles()`
@@ -56,7 +54,6 @@ def prepare_worktrees_base_dir(repo: Path | str, *, worktrees_dir: Path | str | 
 def render_managed_git_ignore_block(patterns: tuple[str, ...]=HARNESS_GLOBAL_IGNORE_PATTERNS, *, newline: str='\n') -> str:
 	return newline.join((GIT_IGNORE_START, *patterns, GIT_IGNORE_END))
 # @used-by :func:`resolve_managed_git_ignore_target()`
-# @used-by :meth:`test_git_ignore.GlobalGitIgnoreTests.test_resolve_global_git_ignore_path_precedence()`
 def resolve_global_git_ignore_path(*, env: dict[str, str] | None=None, explicit_path: Path | str | None=None) -> Path:
 	if None is not explicit_path:
 		r = normalize_host_path(str(explicit_path)).resolve()
@@ -81,7 +78,5 @@ def resolve_managed_git_ignore_target(primary: Path | str, *, git_ignore_path: P
 		r = None
 	return r
 # @used-by :func:`finalize_install_result()`
-# @used-by :meth:`test_git_ignore.GlobalGitIgnoreTests.test_malformed_managed_markers_fail_without_corrupting_file()`
-# @used-by :meth:`test_git_ignore.GlobalGitIgnoreTests.test_real_git_ignores_embedded_worktree_via_global_ignore()`
 def sync_global_git_ignore(*, check: bool=False, ignore_path: Path | str | None=None, env: dict[str, str] | None=None) -> dict:
 	return GlobalIgnoreSyncer(check=check, ignore_path=ignore_path, env=env).sync()

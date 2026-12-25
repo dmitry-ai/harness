@@ -119,7 +119,6 @@ class DeltaPinnedAudit:
 		return raw[:max_bytes].decode('utf-8', errors='ignore') if max_bytes < len(raw) else raw.decode('utf-8')
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__post_approval_delta_context()`
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.delta_context_for_prepare()`
-	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_03_clean_pinning_and_late_discovery_fail_closed_on_global_and_multi_module()`
 	@staticmethod
 	def build_delta_verify_context(module_hashes: Mapping[str, str], *, base_approved_sha256: str | None=None, clean_module_hashes: Mapping[str, str]=(), prev_module_hashes: Mapping[str, str] | None=None, round_index: int | None=None, audit_mode: str | None=None, round1_findings: Sequence[Mapping[str, Any]]=(), spec_diff: str='', remediation_log: Sequence[Mapping[str, Any]]=(), open_findings: Sequence[Mapping[str, Any]]=()) -> dict[str, Any]:
 		clean_map = dict(clean_module_hashes) if isinstance(clean_module_hashes, Mapping) else {}
@@ -141,7 +140,6 @@ class DeltaPinnedAudit:
 		raw = '\n'.join(lines).encode('utf-8')
 		return raw[:max_bytes].decode('utf-8', errors='ignore') if max_bytes < len(raw) else raw.decode('utf-8')
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
-	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_03_clean_pinning_and_late_discovery_fail_closed_on_global_and_multi_module()`
 	@staticmethod
 	def classify_late_discoveries(findings: Sequence[Mapping[str, Any]], *, round_index: int, round1_module_hashes: Mapping[str, str], current_module_hashes: Mapping[str, str], round1_flagged_modules: Collection[str]) -> list[dict[str, Any]]:
 		flagged_r1 = set(round1_flagged_modules or ())
@@ -159,7 +157,6 @@ class DeltaPinnedAudit:
 	def compact_finding(item: Mapping[str, Any]) -> dict[str, Any]:
 		return {'id': str(item.get('id') or ''), 'target': str(item.get('target') or ''), 'symbol': item.get('symbol'), 'rule_id': item.get('rule_id'), 'violation_class': item.get('violation_class'), 'severity': item.get('severity'), 'canonical_signature': FindingSignatureNormalizer.signature(item), 'description': str(item.get('description') or '')[:240]}
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
-	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_03_clean_pinning_and_late_discovery_fail_closed_on_global_and_multi_module()`
 	@staticmethod
 	def compute_clean_module_hashes(module_hashes: Mapping[str, str], open_findings: Sequence[Mapping[str, Any]]) -> dict[str, str]:
 		flagged: set[str] = set()
@@ -203,11 +200,6 @@ class DeltaPinnedAudit:
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__partition_delta_verdict()`
-	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_03_target_neighbors_delta_verify_and_round2_advisory_promotion()`
-	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_04_evaluate_delta_verify_matches_validator_approval_invariants()`
-	# @used-by :meth:`test_arch_unified_supersession_and_delta_checklist.ArchUnifiedSupersessionAndDeltaChecklistTests.test_02a_round2_delta_checklist_promotes_clean_unrelated_pattern_finding()`
-	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_02_review_validator_delta_pinned_audit_and_dispatch_aborter_suboptimal_paradigm()`
-	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_05_cli_delta_audit_docs_and_spec_validator_heading_precision()`
 	@staticmethod
 	def evaluate_delta_verify(verdict: Mapping[str, Any], package_sha256: str) -> dict[str, Any]:
 		checks = verdict.get('pattern_checks') or ()
@@ -241,7 +233,6 @@ class DeltaPinnedAudit:
 		out.update((str(p) for p in (pkg.get('declared_participants') or ()) if DeltaPinnedAudit.__is_path_token(str(p))))
 		return out
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`
-	# @used-by :meth:`test_arch_delta_pinned_audit.DeltaPinnedAuditTests.test_02_partition_clusters_filters_non_paths_and_balances_boundaries()`
 	@staticmethod
 	def partition_clusters(items: Sequence[str], dependency_order: Sequence[str]=(), *, max_direct: int=8, max_cluster: int=6) -> list[list[str]]:
 		uniq = list(dict.fromkeys((str(x).strip() for x in items if str(x).strip())))
@@ -265,7 +256,6 @@ class DeltaPinnedAudit:
 		return r
 	# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__partition_delta_verdict()`
-	# @used-by :meth:`test_arch_unified_supersession_and_delta_checklist.ArchUnifiedSupersessionAndDeltaChecklistTests.test_02b_round2_delta_checklist_fails_closed_on_neighbors_ungrounded_and_unclean()`
 	@staticmethod
 	def partition_round2_scope(findings: Sequence[Mapping[str, Any]], *, changed_targets: Collection[str], target_neighbors: Mapping[str, Sequence[str]], round1_sigs: Collection[str], all_targets: Collection[str]=(), design_coparticipants: Collection[str]=(), clean_module_hashes: Mapping[str, str] | None=None, current_module_hashes: Mapping[str, str] | None=None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 		known = set(all_targets) | set(changed_targets) | set(target_neighbors.keys())

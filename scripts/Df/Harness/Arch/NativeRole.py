@@ -50,17 +50,11 @@ class NativeRole:
 	# 2026-12-23 "Register cross-platform POLICY role and PolicyPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/848
 	# 2026-12-23 "Retire policy-verifier role manifests and pre-tool filters": https://github.com/dmitry-ai/harness/issues/857
 	# @used-by :func:`agent_tools.arch.native_role.codex_role_protocol_path()`
-	# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_01_native_role_and_codex_generate_read_only_arch_strategist_across_three_platforms()`
-	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_01_policy_verifier_manifests_role_and_pretool_filters_are_retired()`
-	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_native_role_generates_antigravity_and_codex_paths()`
 	@staticmethod
 	def codex_protocol_path(canon: Path, role: str) -> str:
 		rel = {'ARCH': 'agents/arch-protocol.md', 'STRATEGIST': 'agents/arch-strategist-protocol.md'}.get(role, 'agents/worker.md')
 		return (canon / rel).as_posix()
 	# @used-by :func:`agent_tools.arch.native_role.populate_antigravity_roles()`
-	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_native_role_and_canonical_arch_auditor_declare_shell_tools_and_bare_json()`
-	# @used-by :meth:`test_arch_m92_wt5_code_worker_role.ArchM92Wt5CodeWorkerRoleTests.test_01_native_role_generates_opencode_codex_code_worker_and_ag_exclude_default_components()`
-	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_native_role_generates_antigravity_and_codex_paths()`
 	def populate_antigravity(self, outputs: dict, primary: Path, canon: Path, ag_cfg: dict) -> None:
 		ag_roles = ag_cfg.get('roles') or {}
 		if 'AF' in ag_roles:
@@ -80,8 +74,6 @@ class NativeRole:
 			outputs[primary / 'agents/arch-strategist.md'] = f'---\nname: arch-strategist\ndescription: "Performs sterile read-only strategic architectural pivot arbitration and produces a bare JSON StrategicPivotReport."\n{model_line}tools: [read_file, run_command, manage_task]\nexcludeDefaultComponents: true\nsubagent: true\nmainAgent: false\n---\nRead the shared architecture strategist protocol: {proto_p}  \nEnvironment: Antigravity.  \nFollow the platform protocol and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nLoad the sterile pivot package exclusively via `harness.py arch-pivot-input`, synthesize orthogonal strategies without modifying files, and return one compact bare JSON StrategicPivotReport directly in your final response (no Markdown code fence, no surrounding prose) without calling `send_message`.  \n<!-- https://github.com/dmitry-ai/harness/issues/823 -->  \n'
 	# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
 	# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_populate_opencode_shared_outputs()`
-	# @used-by :meth:`test_arch_strategist_role_and_envelope.ArchStrategistRoleAndEnvelopeTests.test_02_doctor_auditor_validates_read_only_strategist_on_antigravity_and_opencode()`
-	# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_01_native_role_populate_opencode_emits_v2_frontmatter()`
 	@classmethod
 	def populate_opencode(cls, outputs: dict, primary: Path, canon: Path, oc_cfg: dict) -> None:
 		oc_roles = oc_cfg.get('roles') or {}

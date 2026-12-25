@@ -40,7 +40,6 @@ class ClientMetadataExtractor:
 				found.setdefault(name, []).append({'project_index': idx, 'project_title': (item.get('jobInfo') or {}).get('title') or f'Project {idx}', 'quote': comment})
 	# @used-by :func:`agent_tools.upwork_data.collect_unique_public_past_jobs()`
 	# @used-by :meth:`Df.Harness.Upwork.KbProjectMdFormatter.KbProjectMdFormatter.render()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@classmethod
 	def collect_unique_public_past_jobs(cls, data: dict) -> list[dict]:
 		current_cid = data.get('job_id')
@@ -52,7 +51,6 @@ class ClientMetadataExtractor:
 		return r
 	# @used-by :func:`agent_tools.upwork_data.extract_candidate_domains()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__build_result()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@staticmethod
 	def extract_candidate_domains(texts: list[str]) -> list[str]:
 		pattern = '(?<![\\w.-])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,63})(?![\\w.-])'
@@ -60,7 +58,6 @@ class ClientMetadataExtractor:
 		return list(dict.fromkeys(domains))
 	# @used-by :func:`agent_tools.upwork_data.extract_client_names()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__build_result()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@classmethod
 	def extract_client_names(cls, work_history: list[dict]) -> list[dict]:
 		found: dict[str, list[dict]] = {}

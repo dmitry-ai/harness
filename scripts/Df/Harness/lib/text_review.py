@@ -11,10 +11,6 @@ SCOPES = ('format', 'scope', 'evidence', 'relevance', 'kb_consistency', 'respons
 TEXT_CHECKS = ('role_and_coverage', 'source_applicability', 'scope_alignment', 'goal_relevance', 'semantic_deduplication', 'numeric_provenance')
 # @used-by :func:`dfh_text_review_issues()`
 # @used-by :meth:`Df.Harness.Text.ReviewRecorder.ReviewRecorder.record()`
-# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_m4_collect_browser_public_and_authenticated_cdp_identity_provenance()`
-# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_m5_intake_job_snapshot_source_check_provenance_and_attempt_isolation()`
-# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_reviewer_approval_needs_a_receipt_bound_assessment_for_each_url()`
-# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_reviewer_can_collect_its_own_equal_bytes_without_invalidating_the_author()`
 def dfh_source_reviews(root, data: dict, package: dict, candidate: str) -> dict:
 	required = {SourceReceiptReader(root, candidate, ref).read()['url'] for ref in package.get('source_checks', [])}
 	values = data.get('source_reviews', [])
@@ -35,7 +31,6 @@ def dfh_source_reviews(root, data: dict, package: dict, candidate: str) -> dict:
 		raise ValueError('Approval needs a receipt-bound assessment of every external source')
 	return inputs
 # @used-by :meth:`Df.Harness.Text.ReviewPreparer.ReviewPreparer.prepare()`
-# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_workspace_integrity_and_review_classes()`
 # @used-by :mod:`agent_tools.text_review`
 def dfh_text_report_contract() -> dict:
 	value = deepcopy(REPORT_CONTRACT)

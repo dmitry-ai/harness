@@ -17,17 +17,11 @@ def _ast_expr_uses_repo_anchor(node: ast.AST) -> bool:
 # @used-by :mod:`agent_tools.tdd.substantive`
 def _ast_expr_uses_temp_base(node: ast.AST) -> bool:
 	return SubstantiveTestChecker.ast_expr_uses_temp_base(node)
-# @used-by :meth:`test_comment_exemption_and_denied_writes.CommentExemptionAndDeniedWritesTests.test_tdd_exempts_comment_only_test_edits_and_recognizes_java_assertions()`
-# @used-by :meth:`test_tdd_decomposition.TddDecompositionTests.test_substantive_module_behavior_and_parity()`
-# @used-by :meth:`test_tdd_gate.TddGateCoreTests.test_behavioral_test_guard_catches_source_text_and_wrappers_without_false_positives()`
 # @used-by :mod:`agent_tools.tdd.substantive`
 # @used-by :mod:`agent_tools.tdd_gate`
 # @used-by :mod:`agent_tools.tdd`
 def is_substantive_test_content(path: str | Path, content: str) -> tuple[bool, str | None]:
 	return SubstantiveTestChecker(path, content).check_content()
-# @used-by :meth:`test_tdd_decomposition.TddDecompositionTests.test_substantive_module_behavior_and_parity()`
-# @used-by :meth:`test_tdd_gate.TddGateCoreTests.test_behavioral_test_guard_catches_source_text_and_wrappers_without_false_positives()`
-# @used-by :meth:`test_tdd_gate.TddGateCoreTests.test_hardening_header_exit_code_indirect_source_read_and_index_blob()`
 # @used-by :mod:`agent_tools.tdd.substantive`
 # @used-by :mod:`agent_tools.tdd_gate`
 # @used-by :mod:`agent_tools.tdd`

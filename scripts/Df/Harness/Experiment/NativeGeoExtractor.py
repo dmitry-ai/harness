@@ -11,13 +11,11 @@ class NativeGeoExtractor:
 	# @used-by :meth:`Df.Harness.Experiment.ArtifactIngestor.ArtifactIngestor.__append_aliases()`
 	# @used-by :meth:`Df.Harness.Experiment.ArtifactVerifier.ArtifactVerifier.__verify_geo()`
 	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.native_geolocation()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_trace_inspector_classes()`
 	def __init__(self, event: dict) -> None:
 		self.__event = event
 	# @used-by :meth:`Df.Harness.Experiment.ArtifactIngestor.ArtifactIngestor.__append_aliases()`
 	# @used-by :meth:`Df.Harness.Experiment.ArtifactVerifier.ArtifactVerifier.__verify_geo()`
 	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.native_geolocation()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_trace_inspector_classes()`
 	def extract_country(self) -> str | None:
 		args = self.__event.get('arguments', {})
 		if not (CallChainParser.event_actions(self.__event) & {'read', 'inspect', 'navigate'}) or not isinstance(args, dict):
@@ -33,7 +31,6 @@ class NativeGeoExtractor:
 	# @used-by :meth:`Df.Harness.Experiment.ArtifactIngestor.ArtifactIngestor.collector_artifact()`
 	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.extract_verified_country()`
 	# @used-by :meth:`NativeGeoExtractor.extract_country()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_trace_inspector_classes()`
 	@staticmethod
 	def extract_verified_country(data) -> str | None:
 		if not isinstance(data, dict):
@@ -45,7 +42,6 @@ class NativeGeoExtractor:
 	# @used-by :meth:`Df.Harness.Experiment.ArtifactIngestor.ArtifactIngestor.collector_artifact()`
 	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.is_geo_url()`
 	# @used-by :meth:`NativeGeoExtractor.extract_country()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_trace_inspector_classes()`
 	@staticmethod
 	def is_geo_url(target) -> bool:
 		return isinstance(target, str) and (urlsplit(target).hostname or '').casefold() in GEO_HOSTS

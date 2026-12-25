@@ -10,7 +10,6 @@ TOKEN_RE = re.compile('\\s+|"(?:\\\\.|[^"\\\\\\r\\n])*"|\'(?:\\\\.|[^\'\\\\\\r\\
 class CallChainParser:
 	# @used-by :meth:`CallChainParser.event_actions()`
 	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.unconditional_calls()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_trace_inspector_classes()`
 	def __init__(self, code: str) -> None:
 		self.__code = code
 		self.__tokens: list[str] = []
@@ -155,7 +154,6 @@ class CallChainParser:
 		return namespace + '__' + name if namespace and (not name.startswith(namespace + '__')) else name
 	# @used-by :meth:`CallChainParser.event_actions()`
 	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.unconditional_calls()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_experiment_trace_inspector_classes()`
 	def parse_calls(self) -> list[tuple[str, str]]:
 		tokens = self.__tokenize(self.__code)
 		if not tokens:

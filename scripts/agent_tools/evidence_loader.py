@@ -20,22 +20,16 @@ def is_valid_observation_status(meta: dict) -> bool:
 def load_analysis_card_validation(root, path: Path, prevalidated, *, analysis_issues_fn, evidence_issues_fn) -> tuple[dict | None, list, list]:
 	return CardValidationLoader(root, path, prevalidated, analysis_issues_fn=analysis_issues_fn, evidence_issues_fn=evidence_issues_fn).load()
 # @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_observation_bundle()`
-# @used-by :meth:`test_evidence_unification.EvidenceUnificationTests.test_evidence_loader_full_probe_and_bundle_modes()`
-# @used-by :meth:`test_evidence_unification.EvidenceUnificationTests.test_evidence_loader_rejects_empty_shell_bundle()`
 # @used-by :mod:`agent_tools.evidence_loader`
 def load_observation_bundle(jfile: Path, data: dict, *, max_bytes: int) -> dict:
 	return ObservationBundleLoader(jfile, data, max_bytes=max_bytes).load()
-# @used-by :meth:`test_evidence_unification.EvidenceUnificationTests.test_evidence_loader_full_probe_and_bundle_modes()`
 # @used-by :mod:`agent_tools.evidence_loader`
 def load_observation_content(root, observation_ref: str, meta: dict, *, fragment: str='', need_sections: bool=True) -> dict:
 	return ObservationContentLoader(root, observation_ref, meta, fragment=fragment, need_sections=need_sections, extract_fn=extract_bytes).load()
 # @used-by :meth:`Df.Harness.Text.SourceProber.SourceProber.probe()`
-# @used-by :meth:`test_evidence_unification.EvidenceUnificationTests.test_evidence_loader_full_probe_and_bundle_modes()`
-# @used-by :meth:`test_runtime_cache_and_evidence_fastpath_m9.RuntimeCacheAndEvidenceFastpathM9Tests.test_evidence_loader_reuses_saved_extracted_html_and_caches_fragment_parse()`
 # @used-by :mod:`agent_tools.evidence_loader`
 def probe_observation_status(root, meta: dict, base_url: str, fragment: str='') -> str:
 	return ObservationProber(root, meta, base_url, fragment, extract_fn=extract_bytes).probe()
-# @used-by :meth:`test_evidence_unification.EvidenceUnificationTests.test_evidence_loader_full_probe_and_bundle_modes()`
 # @used-by :mod:`agent_tools.evidence_loader`
 def resolve_http_observation(root, base_url: str, observation: str | None=None) -> tuple[str, dict]:
 	return ObservationResolver(root, base_url, observation).resolve()

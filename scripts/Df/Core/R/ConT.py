@@ -31,7 +31,7 @@ class ConT:
 		return dfcf(lambda fn, cls_s, sfx, d, th: ConT.__resolve(fn, cls_s, sfx, d, th), [f, df_cts(c), suf, df_def, throw])
 	# 2017-04-01 Temporarily toggle whether ConT.generic() accepts abstract classes during `f()`.
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/R/ConT.php#L5-L16
-	# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_caller_and_reflection_param()`
+	# @used-by unused
 	@staticmethod
 	def p(allowAbstract: bool, f: Callable[[], Any]) -> Any:
 		prev = ConT.__allow_abstract

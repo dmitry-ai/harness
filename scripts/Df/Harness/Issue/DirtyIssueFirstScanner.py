@@ -9,8 +9,6 @@ class DirtyIssueFirstScanner:
 	# @used-by :func:`agent_tools.github_issue._dirty_issue_first_files()`
 	# @used-by :func:`agent_tools.issues.service_helpers.dirty_issue_first_files()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.check_create_preflight()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
-	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_03_unborn_head_pretool_and_dirty_scanner_allow_only_root_scaffold()`
 	def __init__(self, workspace: EvidenceWorkspace, repo: str, *, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, repo_root: str | Path | None=None) -> None:
 		self.__workspace = workspace
 		self.__repo = repo
@@ -51,8 +49,6 @@ class DirtyIssueFirstScanner:
 	# @used-by :func:`agent_tools.github_issue._dirty_issue_first_files()`
 	# @used-by :func:`agent_tools.issues.service_helpers.dirty_issue_first_files()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.check_create_preflight()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
-	# @used-by :meth:`test_issue_first_initial_scaffold.IssueFirstInitialScaffoldTests.test_03_unborn_head_pretool_and_dirty_scanner_allow_only_root_scaffold()`
 	def scan(self) -> list[str]:
 		code_repo = self.__workspace.find_local_code_repo(self.__repo, project_root=self.__project_root, source_files=self.__source_files, repo_root=self.__repo_root)
 		r: list[str] = []

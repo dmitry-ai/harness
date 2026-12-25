@@ -6,9 +6,6 @@ from Df.Harness.Codec.PathUriCodec import PathUriCodec
 # 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
 # Strip `file:///` scheme prefixes before Windows drive paths and trim trailing whitespace.
 # @used-by :func:`check_stop_gate._strip_local_file_scheme()`
-# @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_cli_journal_and_project_helpers()`
-# @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_hook_and_transcript_callers_delegate_to_df_harness()`
-# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_strip_local_file_scheme_and_journal_delegation()`
 def dfh_strip_local_file_scheme(text: str) -> str:
 	return PathUriCodec.strip_local_file_scheme(text)
 # Resolve the canonical turns state directory for a Harness workspace root.
@@ -21,7 +18,6 @@ def dfh_strip_local_file_scheme(text: str) -> str:
 # @used-by :func:`Df.Harness.lib.lite_lease.dfh_same_turns_root()`
 # @used-by :func:`check_pre_invocation._turns_dir()`
 # @used-by :func:`check_stop_gate._turns_dir()`
-# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 # @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__turns_dir_for_root()`
 # @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_routed_fallback()`
 # @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`
@@ -34,9 +30,6 @@ def dfh_strip_local_file_scheme(text: str) -> str:
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_opencode_state_context()`
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_lite_override()`
-# @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_cli_journal_and_project_helpers()`
-# @used-by :meth:`test_df_harness_lib_s10.DfHarnessLibS10Tests.test_hook_and_transcript_callers_delegate_to_df_harness()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_dfh_turns_dir_works_without_legacy_path_registry_import()`
 def dfh_turns_dir(root: Path, *, explicit_only: bool=False) -> Path:
 	try:
 		# 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383

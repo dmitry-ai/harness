@@ -11,8 +11,6 @@ import re
 class CardSyncer:
 	# @used-by :func:`agent_tools.project_card.sync_block()`
 	# @used-by :meth:`Df.Harness.Project.Intake.IntakeIndexer.IntakeIndexer.rebuild()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_drift_red_flags_and_card_sync_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
 	def __init__(self, root, target, key: str, content: str, position: str='after-title', *, check: bool=False, source=None, attributes=None) -> None:
 		self.__root = Path(root).resolve()
 		self.__target = (self.__root / target).resolve()
@@ -154,8 +152,6 @@ class CardSyncer:
 		return r
 	# @used-by :func:`agent_tools.project_card.sync_block()`
 	# @used-by :meth:`Df.Harness.Project.Intake.IntakeIndexer.IntakeIndexer.rebuild()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_drift_red_flags_and_card_sync_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
 	def sync(self) -> dict:
 		self.__validate_inputs()
 		from agent_tools.path_registry import project_paths

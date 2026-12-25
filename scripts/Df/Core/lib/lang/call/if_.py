@@ -10,6 +10,5 @@ from typing import Any
 # @used-by :func:`Df.Core.lib.lang.if_.df_if2()`
 # @used-by :func:`Df.Core.lib.object.objects.dfo()`
 # @used-by :func:`Df.Core.lib.reflection.text.other.df_const()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_lang_call_if_and_prop()`
 def df_call_if(v: Any, *a: Any) -> Any:
 	return v(*a) if callable(v) else v

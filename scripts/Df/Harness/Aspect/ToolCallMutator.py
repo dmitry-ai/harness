@@ -8,5 +8,4 @@ from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
 @runtime_checkable
 class ToolCallMutator(Protocol):
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_mutators()`
-	# @used-by :meth:`test_aspect_observers_and_mutators.AspectObserversAndMutatorsTests.test_01_failfast_mutator_normalizes_and_denies_via_gate_engine()`
 	def mutate(self, stage: Stage, target: TargetDescriptor, ctx: StageContext) -> tuple[str | None, dict[str, Any] | None]: ...

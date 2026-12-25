@@ -9,8 +9,6 @@ import re
 class CalculationValidator:
 	# @used-by :func:`agent_tools.claims._check_calculation()`
 	# @used-by :meth:`Df.Harness.Analysis.ClaimGraph.ClaimGraph.__verify_claim_evidence()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	def __init__(self, claim: dict, index: dict, refs: dict) -> None:
 		self.__claim = claim
 		self.__index = index
@@ -50,8 +48,6 @@ class CalculationValidator:
 		return operands
 	# @used-by :func:`agent_tools.claims._check_calculation()`
 	# @used-by :meth:`Df.Harness.Analysis.ClaimGraph.ClaimGraph.__verify_claim_evidence()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_claim_calc_and_comparison_paths()`
 	def check(self) -> None:
 		value = self.__claim['calculation']
 		if CalculationContract(value, '/', self.__claim).issues():

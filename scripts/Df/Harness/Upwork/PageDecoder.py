@@ -7,13 +7,11 @@ import re
 class PageDecoder:
 	# @used-by :func:`agent_tools.upwork_extract.decode_page()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__capture_on_page()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_extract_classes()`
 	def __init__(self, page, job_id: str) -> None:
 		self.__page = page
 		self.__job_id = job_id
 	# @used-by :func:`agent_tools.upwork_extract.decode_page()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__capture_on_page()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_extract_classes()`
 	def decode(self) -> dict:
 		if not isinstance(self.__page, dict):
 			raise ValueError('Browser page state is unavailable')

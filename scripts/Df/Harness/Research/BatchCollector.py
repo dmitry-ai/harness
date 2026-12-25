@@ -12,9 +12,6 @@ class BatchCollector:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.research.collect_plan()`
 	# @used-by :meth:`BatchCollector.collect_http_batch()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_batch_lazy_headless_and_http_browser_fallback()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_batch_http_and_browser_collectors_and_site_summarizer()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_03_http_and_batch_collectors_fail_closed_validation_and_permission_propagation()`
 	def __init__(self, root, plan: dict, *, fetcher=None, browser: str='auto', cdp_port=None, session_id=None, chrome_profile=None, browser_context_id=None, cdp_fetcher=None, http_get=None, cdp_call=None) -> None:
 		self.__root = root
 		self.__plan = plan
@@ -121,11 +118,6 @@ class BatchCollector:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.research.collect_browser_batch()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.collect()`
-	# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.__batch()`
-	# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.test_04_navigate_tab_waits_for_about_blank_before_next_url()`
-	# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.test_06_batch_requires_navigate_permission_and_recovers_dead_tab()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_batch_http_and_browser_collectors_and_site_summarizer()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_03_http_and_batch_collectors_fail_closed_validation_and_permission_propagation()`
 	@classmethod
 	def collect_browser_batch(cls, root, urls, *, profile: str='html', scope: str='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age: float=86400, cdp_port=None, timeout: float=15, context=None, config=None, http_get=None, cdp_call=None, cdp_fetcher=None) -> dict:
 		sel = dfh_validate_profile_selector_args(chrome_profile=chrome_profile, browser_context_id=browser_context_id, context=context)
@@ -145,7 +137,6 @@ class BatchCollector:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.research.collect_http_batch()`
 	# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.collect()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_batch_http_and_browser_collectors_and_site_summarizer()`
 	@classmethod
 	def collect_http_batch(cls, root, urls, *, profile: str='auto', scope: str='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age: float=86400, headers=None, context=None, fetcher=None, browser: str='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None) -> dict:
 		sel = dfh_validate_profile_selector_args(chrome_profile=chrome_profile, browser_context_id=browser_context_id, context=context)
@@ -159,9 +150,6 @@ class BatchCollector:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.research.collect_plan()`
 	# @used-by :meth:`BatchCollector.collect_http_batch()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_batch_lazy_headless_and_http_browser_fallback()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_batch_http_and_browser_collectors_and_site_summarizer()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_03_http_and_batch_collectors_fail_closed_validation_and_permission_propagation()`
 	def run(self) -> dict:
 		if self.__browser not in BROWSER_MODES:
 			raise ValueError(f'Unknown browser mode: {self.__browser}; choose {BROWSER_MODES}')

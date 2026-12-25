@@ -21,7 +21,6 @@ class ReviewCli:
 	# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# @used-by :meth:`ReviewCli.__exec_arch_prepare()`
-	# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_01_review_cli_excludes_comment_only_and_whitespace_diffs_while_keeping_semantic_and_new_files()`
 	@staticmethod
 	def __changed_code_diff_files(repo: Path | None, kind: str) -> list[str] | None:
 		picked = PrePrepareStaticGate.dirty_production_files(repo) if 'code_diff' == kind else []
@@ -70,8 +69,6 @@ class ReviewCli:
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
 	# @used-by :meth:`ReviewCli.register()`
-	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_03_review_cli_registers_repo_flag_and_routes_commands()`
-	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_05b_r1_f3_f4_corrupt_or_linked_index_guard_and_single_repo_scan()`
 	@staticmethod
 	def __exec_arch_prepare(args) -> dict:
 		resp_bytes = load_operation_input(args, args.response_file) if args.response_file else None
@@ -106,14 +103,12 @@ class ReviewCli:
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
 	# @used-by :meth:`ReviewCli.register()`
-	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_01_adr_precedent_consent_in_client_and_persistence_in_storage_root()`
 	@staticmethod
 	def __exec_arch_record_adr_precedent(args) -> dict:
 		consent, cid = AdrPrecedentStore.resolve_active_turn_consent(args.project, conversation_id=getattr(args, 'conversation', None), platform=getattr(args, 'platform', None), backend=getattr(args, 'backend', None))
 		store_root = AdrPrecedentStore.resolve_storage_root(args.project, artifact_key=args.artifact_key, repo=getattr(args, 'repo', None), issue_url=getattr(args, 'issue', None))
 		return AdrPrecedentStore.record_precedent(store_root, artifact_key=args.artifact_key, target=args.target, symbol=getattr(args, 'symbol', None), violation_class=args.violation_class, decision=args.decision, issue_url=getattr(args, 'issue', None), consent=consent, parent_id=cid or getattr(args, 'conversation', None))
 	# @used-by :meth:`ReviewCli.register()`
-	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_03_review_cli_registers_repo_flag_and_routes_commands()`
 	@staticmethod
 	def __exec_arch_record_review(args) -> dict:
 		payload = load_operation_input(args, args.report)
@@ -122,8 +117,6 @@ class ReviewCli:
 	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# @used-by :meth:`ReviewCli.register()`
-	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_03_review_cli_registers_repo_flag_and_routes_commands()`
-	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_03_agent_context_detector_landing_lease_enforcement_and_review_input_env()`
 	@staticmethod
 	def __exec_arch_review_input(args) -> dict:
 		rev = args.reviewer or os.environ.get('OPENCODE_SESSION_ID') or os.environ.get('CODEX_THREAD_ID') or os.environ.get('ANTIGRAVITY_CONVERSATION_ID') or None
@@ -146,17 +139,6 @@ class ReviewCli:
 			r = '\n'.join(lines) + '\n'
 		return r
 	# @used-by :func:`agent_tools.arch.review_cli.register_arch_commands()`
-	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_05_cli_remediation_flags_parser_and_protocol()`
-	# @used-by :meth:`test_arch_cli_and_gate_storage_routing.ArchCliAndGateStorageRoutingTests.test_03_review_cli_registers_repo_flag_and_routes_commands()`
-	# @used-by :meth:`test_arch_finding_scope.FindingScopeTests.test_arch_check_parent_filters_foreign_findings()`
-	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_03_strict_code_diff_files_parity_and_per_finding_remediation()`
-	# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_04_arch_dispatch_cli_registration_and_docs_parity()`
-	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_05_remediation_escalation_and_cli_pivot_builder_flag_roundtrip()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_05_true_norm_conflict_and_cli_registration_roundtrip()`
-	# @used-by :meth:`test_arch_verdict_and_abort.ArchVerdictAndAbortTests.test_abort_dispatch_cli_registers_command()`
-	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
-	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_review_cli_registers_and_executes_all_arch_commands()`
-	# @used-by :meth:`test_paradigm_proxy_and_contrast_corpus.ParadigmProxyAndContrastCorpusTests.test_05_cli_delta_audit_docs_and_spec_validator_heading_precision()`
 	def register(self, register_fn: Callable) -> None:
 		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
 		# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723

@@ -39,7 +39,6 @@ class TrackedPopen(subprocess.Popen):
 				stats['sleep_count'] += 1
 				stats['sleep_s'] += max(0.0, time.perf_counter() - t0)
 	# @used-by :meth:`TrackedPopen.__init__()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_perf_classes_profile_and_build_timesheets()`
 	@staticmethod
 	def classify_proc_args(args: Any) -> str:
 		first = args[0] if isinstance(args, (list, tuple)) and args else (str(args or '').split()[0] if str(args or '').strip() else '')

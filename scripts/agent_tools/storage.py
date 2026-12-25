@@ -28,12 +28,6 @@ from Df.Harness.lib.storage import dfh_create_bytes, dfh_data_dir_for, dfh_iter_
 # @used-by :meth:`Df.Harness.Upwork.AttachmentDownloader.AttachmentDownloader.download()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_inspect()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__sync_context_config()`
-# @used-by :meth:`test_agent_tools.JournalTests.test_failed_second_write_recovers_with_token()`
-# @used-by :meth:`test_agent_tools.JournalTests.test_recovery_does_not_overwrite_conflict()`
-# @used-by :meth:`test_intake.IntakeTests.test_copy_failure_preserves_all_staging_and_retry_reuses_objects()`
-# @used-by :meth:`test_resume_exports.ResumeExportTests.test_atomic_create_does_not_leave_a_partial_final_file()`
-# @used-by :meth:`test_resume_exports.ResumeExportTests.test_group_crash_reserves_all_numbers_and_preserves_previous_context()`
-# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_valid_dom_capture_identity_can_resolve_the_http_channel_failure()`
 # @used-by :mod:`agent_tools.intake`
 def create_bytes(path: Path, data: bytes):
 	dfh_create_bytes(path, data)
@@ -41,13 +35,6 @@ def create_bytes(path: Path, data: bytes):
 # @used-by :func:`Df.Harness.lib.text_workflow.dfh_write_candidate_output()`
 # @used-by :meth:`Df.Harness.Project.Context.ContextGenerator.ContextGenerator.generate()`
 # @used-by :meth:`Df.Harness.Text.DiagnosticsScanner.DiagnosticsScanner.__verify_projection_receipt()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_check_creates_no_lock_receipt_or_profile_files()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_edited_project_projection_blocks_all_retirements()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_project_retirement_requires_exact_ownership_and_keeps_unrelated_files()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_mid_process_overlay_creation_and_edit_invalidate_reverse_links_and_stay_fast()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_project_overlay_dag_cascades_and_remains_isolated_per_project()`
-# @used-by :meth:`test_path_registry_perf.PathRegistryPerformanceTests.test_data_dir_for_supports_exact_root_and_state_dir_skips_host_scan()`
-# @used-by :meth:`test_portability.ProjectionTests.test_shared_generation_uses_one_owner_across_projects_and_profile_install()`
 def data_dir_for(path: Path, *, exact_root: bool=False) -> Path:
 	return dfh_data_dir_for(path, exact_root=exact_root)
 # @used-by :func:`Df.Harness.lib.issue._decode_gh_stdout()`
@@ -110,11 +97,6 @@ def journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Upwork.ProjectDirResolver.ProjectDirResolver.resolve_or_create()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.initialize()`
 # @used-by :meth:`Df.Harness.Workflow.StateUpdater.StateUpdater.update()`
-# @used-by :meth:`test_context_and_storage_determinism.ContextAndStorageDeterminismTests.test_locked_concurrent_fresh_files_succeed_without_permission_error()`
-# @used-by :meth:`test_context_and_storage_determinism.ContextAndStorageDeterminismTests.test_locked_create_on_held_zero_byte_lock_waits_without_permission_error()`
-# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_prepare_once_reuses_begin_native_scan_and_invalidates_on_mutation()`
-# @used-by :meth:`test_parallel_runner.ParallelRunnerTests.test_storage_locked_concurrent_threads_no_permission_error()`
-# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_waiting_for_writer_lock_does_not_allow_a_stale_ready_result()`
 def locked(path: Path, timeout: float=15, *, create=True):
 	return dfh_locked(path, timeout=timeout, create=create)
 # @used-by :meth:`Df.Harness.Review.PackageEnvelopeReader.PackageEnvelopeReader.read_envelope()`
@@ -128,7 +110,6 @@ def locked(path: Path, timeout: float=15, *, create=True):
 # @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__gate_target()`
 # @used-by :meth:`Df.Harness.Text.Workspace.Workspace.read_check()`
 # @used-by :meth:`Df.Harness.Text.WorkspaceCheckRunner.WorkspaceCheckRunner.__check_replay()`
-# @used-by :meth:`test_review_contract.ReviewContractTests.test_merkle_cached_single_reviewer_quorum_recognizes_approved_digests_and_storage_receipts()`
 def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, error_msg: str='Invalid immutable artifact') -> tuple[bytes, dict]:
 	return dfh_read_addressed_json(path, suffix=suffix, stem_match=stem_match, error_msg=error_msg)
 # @used-by :func:`Df.Harness.lib.research.dfh_observed_use()`
@@ -199,12 +180,6 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__load_and_prepare_fs()`
 # @used-by :meth:`Df.Harness.Workflow.StateUpdater.StateUpdater.update()`
-# @used-by :meth:`test_analysis_workflow.PublicationTests.test_interrupted_state_write_preserves_published_output_for_recovery()`
-# @used-by :meth:`test_cleanup.CleanupTests.test_folders_publication_failure_after_unlink_recovers_without_native_file()`
-# @used-by :meth:`test_storage_fsync_guard.StorageFsyncGuardTests.test_fsync_runs_by_default_and_when_env_is_zero()`
-# @used-by :meth:`test_storage_fsync_guard.StorageFsyncGuardTests.test_fsync_skipped_inside_tempdir_when_env_is_one()`
-# @used-by :meth:`test_storage_fsync_guard.StorageFsyncGuardTests.test_fsync_still_runs_outside_tempdir_even_when_env_is_one()`
-# @used-by :meth:`test_turn_completion_auditors.WatcherLifecycleTests.test_equal_byte_replacement_does_not_create_temporary_files_or_touch_mtime()`
 def replace_bytes(path: Path, data: bytes):
 	dfh_replace_bytes(path, data)
 # @used-by :func:`Df.Harness.lib.browser.dfh_save_cdp_identity()`
@@ -227,6 +202,5 @@ def replace_bytes(path: Path, data: bytes):
 # @used-by :meth:`Df.Harness.Text.ReviewPreparer.ReviewPreparer.prepare()`
 # @used-by :meth:`Df.Harness.Text.SourceProber.SourceProber.probe()`
 # @used-by :meth:`Df.Harness.Text.SourceReceiptStore.SourceReceiptStore.save()`
-# @used-by :meth:`test_review_contract.ReviewContractTests.test_merkle_cached_single_reviewer_quorum_recognizes_approved_digests_and_storage_receipts()`
 def write_immutable_bytes(path: Path, payload: bytes, *, diff_error: str='Immutable artifact differs') -> Path:
 	return dfh_write_immutable_bytes(path, payload, diff_error=diff_error)

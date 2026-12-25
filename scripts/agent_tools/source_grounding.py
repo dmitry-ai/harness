@@ -31,13 +31,13 @@ def _infer_source_root(path: Path) -> Path | None:
 # @used-by unused
 def _is_client_deliverable_doc(doc_path: Path | None) -> bool:
 	return dfh_is_client_deliverable_doc(doc_path)
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue45_provenance_tiers_and_tier2_rejection()`
+# @used-by unused
 def _is_normative_harness_doc(path: Path) -> bool:
 	return dfh_is_normative_harness_doc(path)
 # @used-by unused
 def _line_grounded_numbers_check(sline: str, ev_nums: set[str], valid_msg_nums: set[int], bound_ticket_ids: set[str], is_ticket: bool) -> list[str]:
 	return BlockLineAuditor.line_grounded_numbers_check(sline, ev_nums, valid_msg_nums, bound_ticket_ids, is_ticket)
-# @used-by :meth:`test_evidence_unification.EvidenceUnificationTests.test_standalone_source_hydration_uses_tier0_index()`
+# @used-by unused
 def _load_local_source_info(path: Path, cache: dict | None=None, *, root: Path | None=None) -> dict:
 	eff_root = root if None is not root else _infer_source_root(path)
 	return Tier0Index.for_root(eff_root).load_source_info(path, cache) if None is not eff_root else Tier0Index.hydrate_standalone(path, cache)
@@ -51,8 +51,6 @@ def _quote_segments_present(q_raw: str, obs_norm: str, min_seg_len: int=12) -> b
 def _tier0_candidate_files(root: Path, tickets: list[str] | tuple[str, ...]=()) -> list[Path]:
 	return Tier0Index.for_root(root).candidate_files(tickets)
 # @used-by :meth:`Df.Harness.Review.FalsifierValidator.FalsifierValidator.__check_tier0_source()`
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue45_provenance_tiers_and_tier2_rejection()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_v2_filesystem_auto_detection_journals_context_provenance_and_migration()`
 # @used-by :mod:`agent_tools.source_grounding`
 def classify_provenance_tier(path: Path, root: Path | None=None) -> str:
 	return dfh_classify_provenance_tier(path, root)
@@ -60,12 +58,9 @@ def classify_provenance_tier(path: Path, root: Path | None=None) -> str:
 def detect_prose_locale(prose: str) -> dict:
 	return LocaleVerifier.detect_prose_locale(prose)
 # @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__build_data()`
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue45_provenance_tiers_and_tier2_rejection()`
-# @used-by :meth:`test_turn_completion_ag_c.TurnCompletionAgCTests.test_issue51_post_finalize_deliverable_decoupling_journal_persistence_and_grounding_cache()`
 # @used-by :mod:`agent_tools.source_grounding`
 def discover_entity_tier0_sources(root: Path, text: str) -> list[dict]:
 	return Tier0Index.for_root(root).discover_entities(text)
-# @used-by :meth:`test_source_grounding.SourceGroundingRefactorTests.test_language_neutral_slash_commands_enforce_user_default_locale_without_breaking_english_requests()`
 # @used-by :mod:`agent_tools.source_grounding`
 def extract_authored_prose(text: str, *, is_title: bool=False) -> str:
 	return LocaleVerifier.extract_authored_prose(text, is_title=is_title)
@@ -76,19 +71,15 @@ def extract_block_links(block, root: Path, doc_path: Path | None):
 # @used-by :mod:`agent_tools.source_grounding`
 def extract_blockquote_quotes(content: str, *, min_guillemet_len: int=8, allow_backtick_quotes: bool=False, min_orig_len: int=12) -> list[str]:
 	return dfh_extract_blockquote_quotes(content, min_guillemet_len=min_guillemet_len, allow_backtick_quotes=allow_backtick_quotes, min_orig_len=min_orig_len)
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_locale_problem_track_scope_deferral_tier0_and_facade()`
 # @used-by :mod:`agent_tools.source_grounding`
 def extract_domain_entities(text: str, *, include_substring_metrics: bool=False) -> dict[str, list[str]]:
 	return DomainFactExtractor.extract_domain_entities(text, include_substring_metrics=include_substring_metrics)
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_locale_problem_track_scope_deferral_tier0_and_facade()`
 # @used-by :mod:`agent_tools.source_grounding`
 def extract_fact_tuples(path: Path, raw_text: str | None=None, *, root: Path | None=None) -> list[dict]:
 	return DomainFactExtractor(path, raw_text, root=root).extract()
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_locale_problem_track_scope_deferral_tier0_and_facade()`
 # @used-by :mod:`agent_tools.source_grounding`
 def extract_ticket_metadata(path: Path, raw: str) -> tuple[bool, set[int], str | None]:
 	return DomainFactExtractor.extract_ticket_metadata(path, raw)
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_locale_problem_track_scope_deferral_tier0_and_facade()`
 # @used-by :mod:`agent_tools.source_grounding`
 def fact_tuple_contradictions(sline: str, infos: list[dict], ledger_tuples: list[dict] | None=None) -> list[str]:
 	return FactContradictionChecker(sline, infos, ledger_tuples=ledger_tuples).check()
@@ -102,12 +93,6 @@ def is_primary_local_source(path: Path) -> bool:
 def load_fact_ledger(root: Path) -> list[dict]:
 	return dfh_load_fact_ledger(root)
 # @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__validate_response()`
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue45_provenance_tiers_and_tier2_rejection()`
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue46_ast_arithmetic_grounding()`
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue46_fact_tuple_ledger_and_contradictions()`
-# @used-by :meth:`test_issue_preflight_and_batch.IssuePreflightAndBatchTests.test_test_summary_counts_allowed_alongside_blob_link_while_ungrounded_numbers_fail()`
-# @used-by :meth:`test_scratch_slop_and_grounding_loc_m7.ScratchSlopAndGroundingLocM7Tests.test_scratch_draft_defers_grounding_but_keeps_doc4_syntax_checks()`
-# @used-by :meth:`test_turn_completion_ag_c.TurnCompletionAgCTests.test_client_deliverable_grounding_and_evicted_step_output_gate()`
 # @used-by :mod:`agent_tools.source_grounding`
 def local_source_grounding_issues(root: Path, content: str, *, doc_path: Path | None=None, observed_texts: dict | None=None, cache: dict | None=None, _visited: set | None=None) -> list[str]:
 	return LocalSourceAuditor(root, content, doc_path=doc_path, observed_texts=observed_texts, cache=cache, visited=_visited).run()
@@ -118,11 +103,9 @@ def local_source_grounding_issues(root: Path, content: str, *, doc_path: Path | 
 def markdown_parser() -> MarkdownIt:
 	return dfh_markdown_parser()
 # @used-by :meth:`Df.Harness.Review.FalsifierValidator.FalsifierValidator.__check_tier0_source()`
-# @used-by :meth:`test_grounding_corpus_cache_m9.GroundingCorpusCacheM9Tests.test_repeated_blocks_avoid_per_block_re_normalization_and_tokenization()`
 # @used-by :mod:`agent_tools.source_grounding`
 def norm_quote_text(value: str) -> str:
 	return dfh_norm_quote_text(value)
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_locale_problem_track_scope_deferral_tier0_and_facade()`
 # @used-by :mod:`agent_tools.source_grounding`
 def order_url_issues(sline: str, ev_nums: set[str], combined_raw: str, src_label: str) -> list[str]:
 	return DomainFactExtractor.order_url_issues(sline, ev_nums, combined_raw, src_label)
@@ -143,21 +126,16 @@ def read_only_grounding():
 def resolve_local_href(root: Path, href: str, doc_path: Path | None=None) -> Path | None:
 	return dfh_resolve_local_href(root, href, doc_path)
 # @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__validate_response()`
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue46_fact_tuple_ledger_and_contradictions()`
-# @used-by :meth:`test_source_grounding.SourceGroundingRefactorTests.test_auditor_and_domain_rules_deduplicate_ledger_tuples()`
 # @used-by :mod:`agent_tools.source_grounding`
 def sync_fact_ledger(root: Path) -> dict:
 	return Tier0Index.for_root(root).sync_ledger()
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_locale_problem_track_scope_deferral_tier0_and_facade()`
 # @used-by :mod:`agent_tools.source_grounding`
 def ticket_author_issues(sline: str, combined_norm: str, src_label: str) -> list[str]:
 	return DomainFactExtractor.ticket_author_issues(sline, combined_norm, src_label)
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_locale_problem_track_scope_deferral_tier0_and_facade()`
 # @used-by :mod:`agent_tools.source_grounding`
 def ticket_message_issues(sline: str, valid_msg_nums: set[int], bound_ticket_ids: set[str]) -> list[str]:
 	return DomainFactExtractor.ticket_message_issues(sline, valid_msg_nums, bound_ticket_ids)
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_intermediate_or_language_issues()`
-# @used-by :meth:`test_source_grounding.SourceGroundingRefactorTests.test_language_neutral_slash_commands_enforce_user_default_locale_without_breaking_english_requests()`
 # @used-by :mod:`agent_tools.source_grounding`
 def verify_target_locale(text: str, *, target_locale: str='en-US', container_text: str | None=None, is_title: bool=False, allow_explicit_english_request: bool=False, min_target_ratio: float=0.35, min_alpha: int=15, default_locale: str | None=None) -> list[dict]:
 	return LocaleVerifier(text, target_locale=target_locale, container_text=container_text, is_title=is_title, allow_explicit_english_request=allow_explicit_english_request, min_target_ratio=min_target_ratio, min_alpha=min_alpha, default_locale=default_locale).verify()

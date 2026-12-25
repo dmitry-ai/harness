@@ -11,12 +11,6 @@ class BrowserShortcutAudit:
 	__MUTATION_MARKERS = ('.save(', 'ishelllink', 'setarguments(')
 	__SHORTCUT_MARKERS = ('.lnk', 'createshortcut')
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_shortcut_mutation_commands()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_01_blocks_load_extension_and_disable_switch_in_shortcut_save()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_02_blocks_user_agent_flag_and_max_path_target_overflow()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_03_allows_readonly_shortcut_inspection_and_short_clean_repair()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_04_handles_explicit_target_path_and_non_shortcut_commands()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_05_catches_multi_assignment_append_setarguments_and_exempts_sanctioned_runner()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_06_blocks_chained_sanctioned_runner_bypass_and_counts_powershell_backslashes()`
 	def __init__(self, text: str) -> None:
 		self.__text = text if isinstance(text, str) else ''
 	# @used-by :meth:`BrowserShortcutAudit.__max_args_len()`
@@ -109,12 +103,6 @@ class BrowserShortcutAudit:
 	def __unsanctioned_text(text: str) -> str:
 		return '\n'.join((seg for seg in ShellSegmenter(text).split() if not CommandParser.is_sanctioned_runner(seg)))
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_shortcut_mutation_commands()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_01_blocks_load_extension_and_disable_switch_in_shortcut_save()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_02_blocks_user_agent_flag_and_max_path_target_overflow()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_03_allows_readonly_shortcut_inspection_and_short_clean_repair()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_04_handles_explicit_target_path_and_non_shortcut_commands()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_05_catches_multi_assignment_append_setarguments_and_exempts_sanctioned_runner()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_06_blocks_chained_sanctioned_runner_bypass_and_counts_powershell_backslashes()`
 	def detect(self) -> list[str]:
 		r: list[str] = []
 		filtered = BrowserShortcutAudit.__unsanctioned_text(self.__text) if self.__text.strip() else ''

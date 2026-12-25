@@ -9,21 +9,13 @@ class Model:
 	__COMPOUND_T = frozenset({ast.AsyncFor, ast.AsyncWith, ast.For, ast.If, ast.Try, ast.While, ast.With, getattr(ast, 'Match', ast.If), getattr(ast, 'TryStar', ast.Try)})
 	SKIP_PARTS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'venv', '\ua616', '\ua66e'})
 	# @used-by :func:`agent_tools.xref.python_model.build_python_repo_index()`
-	# @used-by :func:`test_sound_lexical_xref._py_graph()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_xref_java_and_python_tail_branches()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_python_xref_classes_and_engine_roundtrip()`
-	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_01_xref_dataclass_post_init_init_subclass_set_name_and_property_accessors()`
 	def __init__(self, repo_root: Path, *, overrides_map: dict[str, str] | None=None) -> None:
 		self.__repo_root, self.__overrides_map = (Path(repo_root).resolve(), overrides_map)
 	# @used-by :func:`agent_tools.xref.python_model.build_python_repo_index()`
-	# @used-by :func:`test_sound_lexical_xref._py_graph()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_xref_java_and_python_tail_branches()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_python_xref_classes_and_engine_roundtrip()`
-	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_01_xref_dataclass_post_init_init_subclass_set_name_and_property_accessors()`
 	def build_repo_index(self) -> dict:
 		idx = {'by_module': {}, 'classes': {}, 'files': {}, 'methods_by_name': {}, 'property_accessors': {}, 'repo_root': self.__repo_root, 'symbols': {}}
 		was_gc = gc.isenabled()
@@ -295,7 +287,6 @@ class Model:
 	# @used-by :func:`agent_tools.xref.python_model.index_python_file()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_file_local()`
 	# @used-by :meth:`Model.__register_file()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_tdd_and_xref_classes()`
 	@staticmethod
 	def index_file(rel_posix: str, module_name: str, source: str) -> dict:
 		src, is_pkg = (source or '', rel_posix.endswith(('/__init__.py', '/.py')) or rel_posix in ('__init__.py', '.py'))

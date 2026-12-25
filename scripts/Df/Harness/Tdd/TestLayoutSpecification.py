@@ -44,7 +44,7 @@ class TestLayoutSpecification:
 		parts = tuple((p for p in norm_rel.replace('\\', '/').lstrip('./').split('/') if p and '.' != p))
 		idx = max((i for i, p in enumerate(parts) if 'tests' == p.lower()), default=-1)
 		return parts[idx + 1:] if 0 <= idx else parts
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_03_test_layout_specification_validates_journal_buckets_and_helpers()`
+	# @used-by unused
 	@staticmethod
 	def bucket_for_number(num: int) -> str:
 		val = int(num)
@@ -53,7 +53,6 @@ class TestLayoutSpecification:
 		start = ((val - 1) // TestLayoutSpecification.BUCKET_SIZE) * TestLayoutSpecification.BUCKET_SIZE + 1
 		return f'{start}\u2013{start + TestLayoutSpecification.BUCKET_SIZE - 1}'
 	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__target_args()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_05_bucket_root_collapse_guard_unittest_fallback_and_unquoted_git_paths()`
 	@staticmethod
 	def can_collapse_pytest_dir(tests_dir: Path, modules: Sequence[Path]) -> bool:
 		root = Path(tests_dir).resolve()
@@ -81,8 +80,6 @@ class TestLayoutSpecification:
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.discover_modules()`
 	# @used-by :meth:`TestLayoutSpecification.can_collapse_pytest_dir()`
 	# @used-by :meth:`TestLayoutSpecification.has_discoverable_tests()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_05_bucket_root_collapse_guard_unittest_fallback_and_unquoted_git_paths()`
 	@staticmethod
 	def discover_test_files(tests_dir: Path | str, *, pattern: str=DEFAULT_PATTERN, include_live: bool=False) -> list[Path]:
 		root = Path(tests_dir).resolve()
@@ -92,11 +89,11 @@ class TestLayoutSpecification:
 			skip = TestLayoutSpecification.SKIP_DIRS - ({'live'} if include_live else set())
 			r = sorted((p.resolve() for p in root.rglob(pattern) if p.is_file() and (not TestLayoutSpecification.__is_in_skipped_dir(p, root, skip))), key=lambda p: p.relative_to(root).as_posix())
 		return r
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_03_test_layout_specification_validates_journal_buckets_and_helpers()`
+	# @used-by unused
 	@staticmethod
 	def expected_class_name(num: int) -> str:
 		return f'T{int(num)}'
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
+	# @used-by unused
 	@staticmethod
 	def has_discoverable_tests(tests_dir: Path | str) -> bool:
 		p = Path(tests_dir)
@@ -113,7 +110,7 @@ class TestLayoutSpecification:
 			lo, hi = (int(m.group(1)), int(m.group(2)))
 			r = (1 == (lo % TestLayoutSpecification.BUCKET_SIZE)) and ((lo + TestLayoutSpecification.BUCKET_SIZE - 1) == hi)
 		return r
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_03_test_layout_specification_validates_journal_buckets_and_helpers()`
+	# @used-by unused
 	@staticmethod
 	def is_discoverable_test_rel(rel_path: str | Path, *, include_live: bool=False) -> bool:
 		tail = TestLayoutSpecification.__tail_after_tests(str(rel_path or ''))
@@ -127,7 +124,6 @@ class TestLayoutSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.__fallback_cov_run()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__select_preflight_tests()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
 	@staticmethod
 	def is_live_test_path(cand: Path, tests_root: Path) -> bool:
 		res_c, res_t = (cand.resolve(), tests_root.resolve())
@@ -141,7 +137,6 @@ class TestLayoutSpecification:
 	# @used-by :meth:`TestLayoutSpecification.is_discoverable_test_rel()`
 	# @used-by :meth:`TestLayoutSpecification.parse_numbered_rel()`
 	# @used-by :meth:`TestLayoutSpecification.resolve_xref_test_target()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_03_test_layout_specification_validates_journal_buckets_and_helpers()`
 	@staticmethod
 	def is_valid_bucket_pair(bucket_name: str, stem: str) -> bool:
 		m = TestLayoutSpecification.__BUCKET_RE.match(str(bucket_name or ''))
@@ -151,7 +146,6 @@ class TestLayoutSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.discover_modules()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.discover_modules()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
 	@staticmethod
 	def matches_module_filters(mod_path: Path, base_dir: Path, filters: Sequence[str] | None) -> bool:
 		norm = [str(f).strip().replace('\\', '/').lower() for f in (filters or ()) if str(f).strip()]
@@ -165,12 +159,11 @@ class TestLayoutSpecification:
 	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.__fallback_cov_run()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_added_cov_suite()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
 	@staticmethod
 	def module_selector(mod_path: Path, tests_root: Path) -> str:
 		res_m, res_t = (mod_path.resolve(), tests_root.resolve())
 		return res_m.relative_to(res_t).as_posix() if res_m.is_relative_to(res_t) else mod_path.name
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_03_test_layout_specification_validates_journal_buckets_and_helpers()`
+	# @used-by unused
 	@staticmethod
 	def parse_numbered_rel(rel_path: str | Path) -> tuple[str, int] | None:
 		tail = TestLayoutSpecification.__tail_after_tests(str(rel_path or ''))
@@ -182,7 +175,6 @@ class TestLayoutSpecification:
 	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.run()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__emit_receipt()`
 	# @used-by :meth:`TestLayoutSpecification.unittest_pythonpath()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_05_bucket_root_collapse_guard_unittest_fallback_and_unquoted_git_paths()`
 	@staticmethod
 	def resolve_repo_root(tests_or_sub_dir: Path) -> Path:
 		cur = Path(tests_or_sub_dir).resolve()
@@ -205,7 +197,6 @@ class TestLayoutSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__spawn_and_wait_module()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_module_proc()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_05_bucket_root_collapse_guard_unittest_fallback_and_unquoted_git_paths()`
 	@staticmethod
 	def unittest_pythonpath(tests_dir: Path, base_pp: str='') -> str:
 		cur = Path(tests_dir).resolve()

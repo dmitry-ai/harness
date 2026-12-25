@@ -6,7 +6,7 @@ from Df.Core.lib.empty import df_nes
 # 2026-11-26 "Port Df/Core/lib/array helper library": https://github.com/dmitry-ai/harness/issues/323
 # 2022-11-27 Require a non-empty key `k` present in `a`; when missing, raise if `onE is True`, call `onE()` if callable, else return `onE`.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/select/strict.php#L4-L35
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_select_sort_and_unpack()`
+# @used-by unused
 def dfa_strict(a: dict[Any, Any] | list[Any], k: Any, onE: Any=True) -> Any:
 	if df_nes(k):
 		if True is onE:

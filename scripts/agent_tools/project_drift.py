@@ -8,7 +8,6 @@ from Df.Harness.Project.CardSyncAuditor import CardSyncAuditor
 from Df.Harness.Project.DriftAuditor import DriftAuditor
 from Df.Harness.Project.FinalizeDriftGuard import FinalizeDriftGuard
 from Df.Harness.Project.StageValidityGuard import StageValidityGuard
-# @used-by :meth:`test_df_core_qa_s10.DfCoreQaS10Tests.test_harness_callers_delegate_to_new_core_and_qa_helpers()`
 # @used-by :mod:`agent_tools.project_drift`
 def _load_json_dict(path: Path) -> dict | None:
 	return df_json_dict_load(path)

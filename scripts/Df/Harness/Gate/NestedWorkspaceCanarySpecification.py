@@ -128,8 +128,6 @@ class NestedWorkspaceCanarySpecification:
 		return bytes(out) + payload
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops._evaluate_hook_spec_report()`
 	# @used-by :meth:`NestedWorkspaceCanarySpecification.is_satisfied_by()`
-	# @used-by :meth:`test_nested_workspace_canary_spec.NestedWorkspaceCanarySpecTests.test_01_specification_evaluate_result_valid_and_failure_modes()`
-	# @used-by :meth:`test_nested_workspace_canary_spec.NestedWorkspaceCanarySpecTests.test_02_canary_probe_passes_live_checkout_and_rejects_hijacking_snapshot()`
 	@classmethod
 	def evaluate_result(cls, result: Mapping[str, Any] | None) -> list[str]:
 		if not isinstance(result, Mapping):
@@ -150,11 +148,11 @@ class NestedWorkspaceCanarySpecification:
 			if leaked:
 				r.append(f"NestedWorkspaceCanarySpecification: nested probe wrote into ancestor directory: {', '.join(leaked[:5])}")
 		return r
-	# @used-by :meth:`test_nested_workspace_canary_spec.NestedWorkspaceCanarySpecTests.test_01_specification_evaluate_result_valid_and_failure_modes()`
+	# @used-by unused
 	@classmethod
 	def is_satisfied_by(cls, result: Mapping[str, Any] | None) -> bool:
 		return 0 == len(cls.evaluate_result(result))
-	# @used-by :meth:`test_nested_workspace_canary_spec.NestedWorkspaceCanarySpecTests.test_02_canary_probe_passes_live_checkout_and_rejects_hijacking_snapshot()`
+	# @used-by unused
 	@classmethod
 	def run_probe(cls, staging: Path, *, timeout_seconds: float=30.0) -> dict[str, Any]:
 		st_dir = Path(staging).resolve()

@@ -7,7 +7,7 @@ from Df.Core.lib.cache.dfcf import dfcf
 # 2016-05-15 http://stackoverflow.com/a/2053295
 # 2017-06-09 Intentionally returns False in CLI mode when REMOTE_ADDR is unset.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/state.php#L32-L39
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cli_state_and_hash()`
+# @used-by unused
 def df_is_localhost() -> bool:
 	return os.environ.get('REMOTE_ADDR', '') in ('127.0.0.1', '::1')
 # 2016-12-22
@@ -28,8 +28,6 @@ def df_is_localhost() -> bool:
 # @used-by :meth:`Df.Harness.TestRunner.ProcessTree.ProcessTree.normal_popen_kwargs()`
 # @used-by :meth:`Df.Harness.TestRunner.ProcessTree.ProcessTree.worker_popen_kwargs()`
 # @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__build_popen_kwargs()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cli_state_and_hash()`
-# @used-by :meth:`test_df_harness_dedup_s8.DfHarnessDedupS8Tests.test_first_last_starts_with_and_is_windows_delegation_to_df()`
 # @used-by :mod:`Df.Harness.TestRunner.ProcessTree`
 def df_is_windows() -> bool:
 	return dfcf(lambda: 'WIN' == sys.platform[:3].upper())

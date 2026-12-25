@@ -288,9 +288,6 @@ class TelemetryDigestWriter:
 		dfh_replace_bytes(path, ('\n'.join((json.dumps(row, ensure_ascii=False, sort_keys=True) for row in existing)) + ('\n' if existing else '')).encode('utf-8'))
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__build_turn_bundle()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_01_build_digest_extracts_timeline_incidents_tokens_heredoc_and_large_reads()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_02_concurrent_turns_overlap_detection_and_idempotent_bundle_write()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_06_r1_fixes_opencode_db_skip_codex_slice_bucket_window_and_abandoned_overlap()`
 	@classmethod
 	def build_digest_from_rows(cls, rows: Sequence[Mapping[str, Any]], *, turn_key: str, conversation_id: str, platform: str, phase: str, started_at: str | None=None, completed_at: str | None=None, quota_start: Mapping[str, Any] | None=None, quota_end: Mapping[str, Any] | None=None, model_pricing: Mapping[str, Any] | None=None, existing_metrics: Sequence[Mapping[str, Any]]=()) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
 		state: dict[str, Any] = {'bash_heredoc_calls': 0, 'full_file_reads_over_20kb': 0, 'incidents': [], 'model_tokens': {}, 'models': {}, 'tokens': {'cache_read_tokens': 0, 'fresh_input_tokens': 0, 'output_tokens': 0, 'peak_context_tokens': 0, 'thinking_tokens': 0}}
@@ -302,17 +299,12 @@ class TelemetryDigestWriter:
 		metric: dict[str, Any] = {'api_usd_equivalent': usd, 'bash_heredoc_calls': state['bash_heredoc_calls'], 'completed_at': completed_at, 'concurrent_turn_keys': conc_keys, 'concurrent_turns': bool(conc_keys), 'conversation_id': conversation_id, 'duration_s': dur_s, 'full_file_reads_over_20kb': state['full_file_reads_over_20kb'], 'models': dict(sorted(state['models'].items())), 'phase': phase, 'platform': platform, 'quota_delta': q_delta, 'quota_end': dict(quota_end) if isinstance(quota_end, Mapping) else None, 'quota_start': dict(quota_start) if isinstance(quota_start, Mapping) else None, 'schema_version': cls.SCHEMA_VERSION, 'started_at': started_at, 'step_count': len(rows), 'timeline_file': f'{cls.TIMELINES_SUBDIR}/{cls.__safe_key(turn_key)}.jsonl', 'tokens': state['tokens'], 'turn_key': turn_key, 'usd_per_quota_pct': cls.__compute_usd_per_pct(usd, q_delta)}
 		return (metric, timeline, state['incidents'])
 	# @used-by :func:`Df.Harness.lib.completion_commands._capture_begin_quota()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_03_turn_begin_captures_quota_start_once_with_fail_open_and_preserves_on_repeat()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_05_fail_open_on_missing_trace_and_pricing_edge_cases()`
 	@classmethod
 	def capture_begin_quota(cls, native: Mapping[str, Any], value: dict[str, Any], *, ops: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		snap = cls.__query_quota(native, ops or {})
 		value['quota_start'] = snap
 		return snap
 	# @used-by :meth:`TelemetryDigestWriter.__query_quota()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_01_build_digest_extracts_timeline_incidents_tokens_heredoc_and_large_reads()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_04_two_phase_answer_preparer_and_journal_reconciler_preserve_journal_sha_and_capture_final_planner()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_06_r1_fixes_opencode_db_skip_codex_slice_bucket_window_and_abandoned_overlap()`
 	@classmethod
 	def normalize_quota_snapshot(cls, raw: Mapping[str, Any] | None, *, captured_at: str | None=None) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
@@ -327,38 +319,24 @@ class TelemetryDigestWriter:
 		return r
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.run()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
-	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_01_idempotent_backfill_with_overlap_usd_null_quota_and_hook_timings()`
-	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_02_dry_run_limit_and_opencode_codex_safety()`
-	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_04_r1_fixes_central_hook_store_preserve_live_codex_ts_and_lazy_limit()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_02_concurrent_turns_overlap_detection_and_idempotent_bundle_write()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_04_two_phase_answer_preparer_and_journal_reconciler_preserve_journal_sha_and_capture_final_planner()`
 	@classmethod
 	def read_metrics(cls, t_dir: Path) -> list[dict[str, Any]]:
 		return cls.__read_jsonl_file(Path(t_dir) / cls.METRICS_FILENAME)
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__record_delivered_telemetry()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_06_r1_fixes_opencode_db_skip_codex_slice_bucket_window_and_abandoned_overlap()`
 	@classmethod
 	def record_delivered(cls, root: Path, native: Mapping[str, Any], turn: Mapping[str, Any], value: Mapping[str, Any], *, ops: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		return cls.__record_phase(root, native, turn, value, phase='delivered', ops=ops)
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__record_prepared_telemetry()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_05_fail_open_on_missing_trace_and_pricing_edge_cases()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_06_r1_fixes_opencode_db_skip_codex_slice_bucket_window_and_abandoned_overlap()`
 	@classmethod
 	def record_prepared(cls, root: Path, native: Mapping[str, Any], turn: Mapping[str, Any], value: Mapping[str, Any], *, ops: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		return cls.__record_phase(root, native, turn, value, phase='prepared', ops=ops)
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.run()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
-	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_01_idempotent_backfill_with_overlap_usd_null_quota_and_hook_timings()`
-	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_02_dry_run_limit_and_opencode_codex_safety()`
-	# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_04_r1_fixes_central_hook_store_preserve_live_codex_ts_and_lazy_limit()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_02_concurrent_turns_overlap_detection_and_idempotent_bundle_write()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_04_two_phase_answer_preparer_and_journal_reconciler_preserve_journal_sha_and_capture_final_planner()`
 	@classmethod
 	def telemetry_dir(cls, root: str | Path) -> Path:
 		return dfh_project_paths(root, exact_root=True).data_dir / cls.TELEMETRY_SUBDIR
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.run()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
-	# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_02_concurrent_turns_overlap_detection_and_idempotent_bundle_write()`
 	@classmethod
 	def write_bundle(cls, t_dir: Path, metric: Mapping[str, Any], timeline: Sequence[Mapping[str, Any]], incidents: Sequence[Mapping[str, Any]]) -> None:
 		base, tl_dir = (Path(t_dir), Path(t_dir) / cls.TIMELINES_SUBDIR)

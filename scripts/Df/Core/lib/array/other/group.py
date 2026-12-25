@@ -19,8 +19,7 @@ def _group_by_key(a: list[Any] | dict[Any, Any], k: Any) -> dict[Any, list[Any]]
 	return r
 # 2018-04-24 Group rows by key/index `k`, or invert mapping keys by values when `k` is None.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/other/group.php#L2-L32
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_other_and_part()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_select_sort_and_unpack()`
+# @used-by unused
 def dfa_group(a: dict[Any, Any] | list[Any], k: Any=None) -> dict[Any, list[Any]]:
 	if None is not k:
 		r = _group_by_key(a, k)

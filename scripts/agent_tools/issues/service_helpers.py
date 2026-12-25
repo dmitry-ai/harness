@@ -12,7 +12,7 @@ import argparse
 # @used-by unused
 def build_create_payload(args: argparse.Namespace, title: str, body: str) -> dict[str, Any]:
 	return dfh_build_create_payload(args, title, body)
-# @used-by :meth:`test_addon_observability.AddonObservabilityTests.test_dirty_issue_first_excludes_live_runtime_data_only()`
+# @used-by unused
 def dirty_issue_first_files(workspace: EvidenceWorkspace, repo: str, *, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, repo_root: str | Path | None=None) -> list[str]:
 	return DirtyIssueFirstScanner(workspace, repo, project_root=project_root, source_files=source_files, repo_root=repo_root).scan()
 # @used-by unused

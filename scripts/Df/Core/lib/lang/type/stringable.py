@@ -6,7 +6,6 @@ from typing import Any
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/lang/type/stringable.php#L2-L21
 # @used-by :func:`Df.Qa.lib.validation.assert_.stringable.df_assert_stringable()`
 # @used-by :meth:`Df.Qa.Dumper.Dumper.__dumpObject()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_json_and_object_helpers()`
 def df_is_stringable(v: Any) -> bool:
 	if isinstance(v, (list, dict, tuple, set)):
 		r = False

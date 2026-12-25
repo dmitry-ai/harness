@@ -6,15 +6,11 @@ class Graph:
 	# @used-by :func:`agent_tools.xref.js_graph.build_js_call_graph()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.sync()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_js_xref_classes_tokenize_imports_graph_and_sync()`
-	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_03_datamodel_dunders_metapathfinder_mock_patch_and_polyglot_no_fallback()`
 	def __init__(self, repo_index: dict) -> None:
 		self.__repo_index = repo_index
 	# @used-by :func:`agent_tools.xref.js_graph.build_js_call_graph()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.sync()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_js_xref_classes_tokenize_imports_graph_and_sync()`
-	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_03_datamodel_dunders_metapathfinder_mock_patch_and_polyglot_no_fallback()`
 	def build(self) -> dict[str, set[str]]:
 		used_by: dict[str, set[str]] = {}
 		for finfo in self.__repo_index['files'].values():

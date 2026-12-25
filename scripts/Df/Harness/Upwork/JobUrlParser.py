@@ -28,12 +28,10 @@ class JobUrlParser:
 	# @used-by :meth:`Df.Harness.Upwork.ProjectDirResolver.ProjectDirResolver.__matches_job()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__run_configure()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@classmethod
 	def canonical_job_url(cls, url_or_id: str) -> str:
 		return f'https://upwork.com/jobs/{cls.normalize_job_id(url_or_id)}'
 	# @used-by :func:`agent_tools.upwork_data.extract_upwork_job_url_id()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@staticmethod
 	def extract_upwork_job_url_id(url: str, *, allow_query_or_fragment: bool=False) -> str | None:
 		r = None
@@ -58,7 +56,6 @@ class JobUrlParser:
 	# @used-by :meth:`Df.Harness.Upwork.TabSelector.TabSelector.__matches_job()`
 	# @used-by :meth:`Df.Harness.Workflow.WorkflowResumer.WorkflowResumer.__apply()`
 	# @used-by :meth:`JobUrlParser.canonical_job_url()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@staticmethod
 	def normalize_job_id(url_or_id: str) -> str:
 		match = re.search('(~0[12][0-9a-zA-Z]+)', url_or_id.strip())
@@ -69,7 +66,6 @@ class JobUrlParser:
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__fetch_related_jobs()`
 	# @used-by :meth:`Df.Harness.Upwork.PageDecoder.PageDecoder.decode()`
 	# @used-by :meth:`JobUrlParser.__resolve_value()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_upwork_data_parsers_and_formatters()`
 	@classmethod
 	def resolve_nuxt_devalue(cls, arr: list, idx: int=0, seen: set[int] | None=None):
 		seen_set = set() if None is seen else seen

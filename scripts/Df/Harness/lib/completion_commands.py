@@ -72,7 +72,6 @@ def _bind_cli_turn_receipt(repo: TurnReceiptRepository, command: str, eff_conv: 
 		r = (resolved, cand_tk)
 	return r
 # @used-by :func:`dfh_begin()`
-# @used-by :meth:`test_lazy_startup_and_native_reuse.LazyStartupAndNativeReuseTests.test_begin_live_window_mutation_invalidates_cached_native_and_blocks_superseded_prepare()`
 def _begin_live(root: Path, native: dict[str, Any], turn: dict[str, Any], journal_directory: Any, ops: dict[str, Any]) -> dict[str, Any]:
 	launcher_handoff = _try_launcher_handoff(root, native, ops)
 	dfh_ensure_project_journal_upgraded(root, selected=journal_directory)
@@ -121,7 +120,6 @@ def _capture_begin_quota(native: dict[str, Any], value: dict[str, Any], ops: dic
 		from Df.Harness.Perf.TelemetryDigestWriter import TelemetryDigestWriter
 		TelemetryDigestWriter.capture_begin_quota(native, value, ops=ops)
 # @used-by :func:`_load_check_context()`
-# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
 def _child_check_value(root_p: Path, native: dict[str, Any], turn_key: str, turn_obj: dict[str, Any], ops: dict[str, Any]) -> dict[str, Any]:
 	folder_fn, read_fn = (ops.get('folder') or dfh_turns_folder, ops.get('read') or dfh_read_meta)
 	comp_fn = ops.get('compaction_status') or (lambda r, k, t: dfh_compaction_status(r, k, t, folder_fn=folder_fn, read_fn=read_fn, is_deliv_fn=dfh_is_client_deliverable_path))
@@ -166,7 +164,6 @@ def _eval_heading_numbering(response: str) -> dict[str, Any]:
 	from Df.Harness.Grounding.HeadingNumberingEvaluator import HeadingNumberingEvaluator
 	return HeadingNumberingEvaluator(response).evaluate()
 # @used-by :func:`_dispatch_completion_table()`
-# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
 def _execute_prepare_or_check(args: Any, ops: dict[str, Any]) -> dict[str, Any]:
 	payload = dfh_load_operation_input(args, args.response_file)
 	# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
@@ -220,9 +217,6 @@ def _resolve_answer_policy(root_p: Path, turn_obj: dict[str, Any], native: dict 
 	return PlanDeliverableSpecification.resolve_answer_policy(root=root_p, turn=turn_obj, native=native, turn_state=value_obj)
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`_execute_prepare_or_check()`
-# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_01_cli_completion_ops_turn_begin_prepare_and_title_sync()`
-# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_cli_turn_resolution_codex_context_and_multiturn_binding()`
-# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_cli_turn_resolution_stdin_standalone_and_conflicts()`
 def _resolve_cli_turn_context(args: Any, ops: dict[str, Any]) -> tuple[str | None, str | None]:
 	settings_fn = ops.get('settings')
 	plat_fn = ops.get('platform_name') or (lambda p: dfh_platform_name(p, settings_fn=settings_fn))
@@ -268,20 +262,14 @@ def _try_launcher_handoff(root: Path, native: dict[str, Any], ops: dict[str, Any
 	return r
 # 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 # @used-by :func:`dfh_prepare_once()`
-# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_03_causal_probability_relocation_rejects_strict_and_defers_under_lite()`
 def _validate_prepare_response(response: Any) -> None:
 	if not isinstance(response, str) or (not response.strip()):
 		raise ValueError('An exact nonempty UTF-8 final response is required')
 # @used-by :func:`_dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.begin()`
 # @used-by :func:`dfh_prepare_once()`
-# @used-by :func:`test_composite_answer_consumer_parity._setup_policy_turn()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_turn_begin()`
-# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_03_blocked_report_doc4_parity_and_lazy_answer_checks_gate()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
-# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_04_begin_live_pre_invocation_pointer_and_o1_gate_engine_short_circuit()`
-# @used-by :meth:`test_telemetry_digest_writer.TelemetryDigestWriterTests.test_03_turn_begin_captures_quota_start_once_with_fail_open_and_preserves_on_repeat()`
 def dfh_begin(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, dry_run: bool=False, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
@@ -306,13 +294,6 @@ def dfh_begin(root: Any, conversation: Any=None, *, platform: Any=None, backend:
 # @used-by :func:`_execute_prepare_or_check()`
 # @used-by :func:`agent_tools.completion.check_answer()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_answer_check()`
-# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_01_answer_check_prepare_and_grounding_parity_on_doc4_surface_grants()`
-# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_02_link6_waiver_honored_uniformly_across_links_and_source_grounding()`
-# @used-by :meth:`test_composite_answer_consumer_parity.CompositeAnswerConsumerParityTests.test_03_blocked_report_doc4_parity_and_lazy_answer_checks_gate()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
-# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_06_env_session_check_answer_readonly_turn_and_journal_sync()`
-# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_03_answer_check_assembles_composite_and_catches_arch1_doc4_file6_with_artifact_diagnostics()`
-# @used-by :meth:`test_plan_deliverable_pipeline.PlanDeliverablePipelineTests.test_07_arch1_inside_embedded_plan_and_preparer_doc4_block()`
 def dfh_check_answer(root: Any, response: Any, conversation: Any=None, *, response_path: Any=None, platform: Any=None, backend: Any=None, journal_directory: Any=None, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	if not isinstance(response, str) or (not response.strip()):
 		raise ValueError('An exact nonempty UTF-8 candidate response is required')
@@ -338,8 +319,6 @@ def dfh_check_answer(root: Any, response: Any, conversation: Any=None, *, respon
 	return r
 # @used-by :func:`agent_tools.completion.execute()`
 # @used-by :meth:`Df.Harness.Cli.DomainExecutor.DomainExecutor.run()`
-# @used-by :meth:`test_blocked_report_input_spec.BlockedReportInputSpecTests.test_04_cli_execute_threads_response_file_without_type_error()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
 def dfh_execute_completion(args: Any, *, ops: dict[str, Any] | None=None) -> Any:
 	handler = _dispatch_completion_table(args, ops or {}).get(args.command)
 	if None is handler:
@@ -350,7 +329,6 @@ def dfh_execute_completion(args: Any, *, ops: dict[str, Any] | None=None) -> Any
 # @used-by :func:`_execute_prepare_or_check()`
 # @used-by :func:`agent_tools.completion.prepare()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_answer_prepare()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
 def dfh_prepare(root: Any, response: Any, conversation: Any=None, *, response_path: Any=None, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, wait_timeout: float=0.0, wait_poll: float=1.0, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	from agent_tools.repo_wait import run_with_transient_wait
 	eff_ops = ops or {}
@@ -362,7 +340,6 @@ def dfh_prepare(root: Any, response: Any, conversation: Any=None, *, response_pa
 # 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 # @used-by :func:`agent_tools.completion._prepare_once()`
 # @used-by :func:`dfh_prepare()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
 def dfh_prepare_once(root: Any, response: Any, conversation: Any=None, *, response_path: Any=None, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	_validate_prepare_response(response)
 	eff_ops = ops or {}
@@ -384,8 +361,6 @@ def dfh_prepare_once(root: Any, response: Any, conversation: Any=None, *, respon
 	return r
 # @used-by :func:`_dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.reconcile_unprepared_delivery()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
-# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
 def dfh_reconcile_unprepared_delivery(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, from_step: int=0, journal_directory: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	sync_fn = eff_ops.get('sync') or (lambda r, c=None, **kw: dfh_sync(r, c, ops=eff_ops, **kw))
@@ -394,7 +369,6 @@ def dfh_reconcile_unprepared_delivery(root: Any, conversation: Any=None, *, plat
 # @used-by :func:`_dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.sync()`
 # @used-by :func:`dfh_reconcile_unprepared_delivery()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_commands_parser_and_dispatch()`
 def dfh_sync(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, from_step: int=0, journal_directory: Any=None, adopt_conflict: bool=False, all_open: bool=False, _preloaded_native: dict | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	if all_open:

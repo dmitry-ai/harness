@@ -52,26 +52,12 @@ def _configuration(primary):
 	return dfh_configuration(primary, settings_fn=_active_settings)
 # @used-by :func:`_facade_ops()`
 # @used-by :func:`_restore_directory_link()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.check_skill_rename_rollback()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_install_global_recovers_dangling_relocated_codex_links_when_receipt_already_points_to_primary()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_install_global_rewrites_manifests_and_codex_links_even_when_compatibility_junction_exists()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_new_link_failure_rolls_back_existing_profile_files()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_obsolete_skill_changed_during_backup_is_preserved()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_obsolete_skill_under_linked_parent_is_preserved()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_project_retirement_skips_a_linked_source_directory()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_role_parent_link_injected_immediately_before_creation_cannot_escape()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_skill_parent_link_injected_during_backup_is_preserved_without_escape()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_skill_parent_link_injected_immediately_before_creation_cannot_escape()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_skill_rename_retires_owned_dangling_link_with_identity_backup()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_unknown_prior_link_record_is_preserved_during_skill_rename()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_wrong_skill_link_is_preserved()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_wrong_target_obsolete_skill_link_is_preserved()`
 def _directory_link(target, path, primary):
 	return dfh_directory_link(target, path, primary, settings_fn=_active_settings)
 # @used-by unused
 def _execute(plan, primary, state, *, check=False):
 	return Applier(plan, primary, state, check=check, ops=_facade_ops()).run()
-# @used-by :meth:`test_native_profiles.NativeProfileTests.legacy_codex()`
+# @used-by unused
 def _legacy_role(primary, role, name, purpose):
 	return dfh_legacy_role(primary, role, name, purpose, settings_fn=_active_settings)
 # @used-by unused
@@ -89,20 +75,13 @@ def _retire_profile_roles(plan, profile, previous, home, primary, state):
 # @used-by unused
 def _retire_profile_skills(plan, profile, previous, home, primary, skills):
 	return dfh_retire_profile_skills(plan, profile, previous, home, primary, skills, ops=_facade_ops())
-# @used-by :meth:`test_native_profiles.NativeProfileTests.former_role_config()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.legacy_codex()`
+# @used-by unused
 def _role_values(primary):
 	return dfh_role_values(primary, settings_fn=_active_settings)
 # @used-by unused
 def _shared_plan(plan, primary, state):
 	return dfh_shared_plan(plan, primary, state, settings_fn=_active_settings)
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_native_profiles_install_rename_retire_and_rollback()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_build_native_publishes_shared_hooks_and_upgrades_stop_only_final_turn_gate()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_concurrent_personal_edit_does_not_stop_other_guarded_rollback()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_shared_manual_edit_is_preserved()`
-# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_02_build_native_and_install_global_deploy_opencode_runner_and_agents()`
-# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_03_doctor_auditor_opencode_validates_v2_read_only_permissions()`
-# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_04_doctor_auditor_opencode_alias_scoped_bypasses_globs_and_unclosed_fm()`
+# @used-by unused
 def build_shared_native(primary=PRIMARY, *, check=False):
 	return dfh_build_shared_native(primary, check=check, settings_fn=_active_settings, ops=_facade_ops())
 # 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
@@ -110,41 +89,14 @@ def build_shared_native(primary=PRIMARY, *, check=False):
 # @used-by :meth:`Df.Harness.Upwork.GlobalCustomizationManager.GlobalCustomizationManager.check_global()`
 # @used-by :meth:`Df.Harness.Upwork.GlobalCustomizationManager.GlobalCustomizationManager.install_global()`
 # @used-by :meth:`Df.Harness.Upwork.GlobalCustomizationManager.GlobalCustomizationManager.install_profile_customizations()`
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_native_profiles_install_rename_retire_and_rollback()`
-# @used-by :meth:`test_git_ignore.GlobalGitIgnoreTests.test_doctor_reports_and_validates_global_git_ignore()`
-# @used-by :meth:`test_git_ignore.GlobalGitIgnoreTests.test_install_global_check_and_apply_preserve_user_rules_and_are_idempotent()`
-# @used-by :meth:`test_git_ignore.GlobalGitIgnoreTests.test_isolated_synthetic_primary_skips_host_git_ignore_mutation()`
-# @used-by :meth:`test_hook_consolidation_and_scratch_fastpath.HookConsolidationAndScratchFastpathTests.test_install_native_profiles_retires_owned_doc4_hook_and_preserves_custom_hook()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_all_disabled_and_claude_code_only_environment_without_antigravity_or_codex()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_disabled_codex_is_skipped_in_registration_workflow_cleanup_install_and_diagnostics()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_future_environment_claude_code_is_supported_without_roles_or_adapters()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.install()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_install_global_recovers_dangling_relocated_codex_links_when_receipt_already_points_to_primary()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_install_global_rewrites_manifests_and_codex_links_even_when_compatibility_junction_exists()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_v2_unicode_primary_generates_ascii_hook_runner_upgrades_legacy_hooks_and_runs_via_cmd_exe()`
-# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_02_build_native_and_install_global_deploy_opencode_runner_and_agents()`
-# @used-by :meth:`test_opencode_native_profiles.OpenCodeNativeProfilesTests.test_05_opencode_override_isolation_case_rename_and_shared_retirement()`
-# @used-by :meth:`test_portability.ProjectionTests.test_shared_generation_uses_one_owner_across_projects_and_profile_install()`
-# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_install_native_profiles_upgrades_pre_lazy_current_matcher_hooks_without_conflict()`
-# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_05_stateless_install_upgrades_legacy_lazy_10s_hooks_to_30s_without_conflict()`
 def install_native_profiles(target_profiles=None, *, check=False, primary=PRIMARY, config_dirs=None, codex_homes=None, opencode_dirs=None, git_ignore_path=None):
 	return dfh_install_native_profiles(target_profiles, check=check, primary=primary, config_dirs=config_dirs, codex_homes=codex_homes, opencode_dirs=opencode_dirs, git_ignore_path=git_ignore_path, settings_fn=_active_settings, ops=_facade_ops())
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_edited_project_projection_blocks_all_retirements()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_project_retirement_requires_exact_ownership_and_keeps_unrelated_files()`
+# @used-by unused
 def legacy_project_projection_paths(root, primary=PRIMARY):
 	return dfh_legacy_project_projection_paths(root, primary, settings_fn=_active_settings)
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_edited_project_projection_blocks_all_retirements()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_project_retirement_requires_exact_ownership_and_keeps_unrelated_files()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.test_project_retirement_skips_a_linked_source_directory()`
+# @used-by unused
 def retire_owned_project_projections(root, *, check=False, primary=PRIMARY):
 	return dfh_retire_owned_project_projections(root, check=check, primary=primary, settings_fn=_active_settings, ops=_facade_ops())
-# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_native_role_and_canonical_arch_auditor_declare_shell_tools_and_bare_json()`
-# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_native_profiles_generates_arch_auditor_for_antigravity_and_codex()`
-# @used-by :meth:`test_arch_rules_contract.ArchRulesContractTests.test_architecture_rule_is_compact_always_on_and_passes_doctor_and_rules_audit()`
-# @used-by :meth:`test_code_formatting_rules.CodeFormattingRulesContractTests.test_general_rule_passes_doctor_native_bootstrap_and_lint()`
-# @used-by :meth:`test_comment_exemption_and_denied_writes.CommentExemptionAndDeniedWritesTests.test_issue_comment_gate_skips_body_misalignment_on_comment_only_diff()`
-# @used-by :meth:`test_portability.ProjectionTests.test_shared_generation_uses_one_owner_across_projects_and_profile_install()`
-# @used-by :meth:`test_rules_architecture_m2.RulesArchitectureM2Tests.test_codex_adapter_and_bootstrap_match_three_layer_rules()`
-# @used-by :meth:`test_schema_help_and_analysis_merge_m10.SchemaHelpAndAnalysisMergeM10Tests.test_shared_native_outputs_af_worker_includes_file_handoff_contract()`
+# @used-by unused
 def shared_native_outputs(primary=PRIMARY):
 	return dfh_shared_native_outputs(primary, settings_fn=_active_settings)

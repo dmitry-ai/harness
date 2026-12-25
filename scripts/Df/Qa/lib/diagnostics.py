@@ -9,13 +9,13 @@ from Df.Core.lib.text.explode import df_explode_space
 # 2026-11-26 "Port Df/Qa classes and validation libraries": https://github.com/dmitry-ai/harness/issues/325
 # 2017-04-03 Trigger a debugger breakpoint when `cond` is True and PYTHONBREAKPOINT is enabled.
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/diagnostics.php#L3
-# @used-by :meth:`test_df_qa.TestDfQa.test_diagnostics_and_exceptions()`
+# @used-by unused
 def df_break(cond: bool=True) -> None:
 	if cond and '0' != os.environ.get('PYTHONBREAKPOINT', '0'):
 		breakpoint()
 # 2017-01-25 Detect the current web server or CLI runtime string (or [name, version] pair when `asArray` is True).
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/diagnostics.php#L14-L19
-# @used-by :meth:`test_df_qa.TestDfQa.test_diagnostics_and_exceptions()`
+# @used-by unused
 def df_webserver(asArray: bool=False) -> str | list[str]:
 	# @used-by :func:`df_webserver()`
 	def _detect(as_arr: bool=False) -> str | list[str]:

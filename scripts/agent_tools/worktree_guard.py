@@ -8,7 +8,6 @@ from Df.Harness.Git.WorktreeRemovalGuard import WorktreeRemovalGuard
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 # @used-by :func:`agent_tools.worktree_flow.worktree_cleanup()`
 # @used-by :func:`remove_worktree_fail_closed()`
-# @used-by :meth:`test_worktree_cleanup_guard.WorktreeCleanupGuardTests.test_worktree_cleanup_fails_closed_with_lock_holders_on_locked_dir()`
 # @used-by :mod:`agent_tools.worktree_guard`
 def find_worktree_lock_holders(wt_path: Path, *, process_rows: list[dict[str, Any]] | None=None) -> list[dict[str, Any]]:
 	return WorktreeLockFinder(wt_path, process_rows=process_rows).find()

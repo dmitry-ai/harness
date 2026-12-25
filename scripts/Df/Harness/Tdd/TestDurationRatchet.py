@@ -103,7 +103,6 @@ class TestDurationRatchet:
 		return {'worker_seconds_baseline': base_total, 'worker_seconds_delta': round(merged_total - base_total, 3), 'worker_seconds_executed': exec_total, 'worker_seconds_total': merged_total}
 	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__evaluate_ratchet_breach()`
-	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_06_test_duration_ratchet_enforces_budgets_confirms_single_worker_and_honors_ratchet_ok()`
 	@staticmethod
 	def evaluate(repo_root: Path, tests_dir: Path, observed: dict[str, float], *, baseline: dict[str, float], added_test_rels: Sequence[str]=(), scoped_stems: frozenset[str] | set[str] | None=None, project_root: Path | None=None, issue_urls: Sequence[str]=(), confirm_fn: Callable[[Path], float | None] | None=None, ratify_timings_path: Path | None=None, workers: int | None=None) -> tuple[bool, list[str], dict[str, float], dict[str, float]]:
 		obs_clean = {str(k): float(v) for k, v in observed.items()} if observed else {}

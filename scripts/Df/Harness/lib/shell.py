@@ -10,7 +10,6 @@ _GITHUB_ISSUE_URL_RE = re.compile(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0
 # @used-by :func:`agent_tools.shell_audit.extract_comment_issue_urls()`
 # @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.extract_added_diff_urls()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.inspect_touched_code_file()`
-# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
 def dfh_extract_comment_issue_urls(text: str) -> set[str]:
 	r: set[str] = set()
 	for line in (text or '').splitlines():
@@ -30,14 +29,11 @@ def dfh_extract_comment_issue_urls(text: str) -> set[str]:
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__has_workspace_parent_issue()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__inspect_latest_commits()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.inspect_touched_code_file()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
-# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
 def dfh_extract_issue_urls(text: str) -> list[str]:
 	return dfa_unique_fast(_GITHUB_ISSUE_URL_RE.findall(text or ''))
 # @used-by :func:`agent_tools.shell_audit.normalize_commit_message()`
 # @used-by :meth:`Df.Harness.Git.CommitMessagePolicySpecification.CommitMessagePolicySpecification.is_satisfied_by()`
 # @used-by :meth:`Df.Harness.Git.CommitMessagePolicySpecification.CommitMessagePolicySpecification.verify()`
-# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
 def dfh_normalize_commit_message(message: str | None) -> str:
 	return '\n'.join((line for line in (message or '').splitlines() if not line.startswith('#'))).strip()
 # @used-by :func:`Df.Harness.lib.issue_turn.dfh_merge_turn_issue_item()`
@@ -59,13 +55,11 @@ def dfh_normalize_commit_message(message: str | None) -> str:
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__has_workspace_parent_issue()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__parent_linked_committed_urls()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_required_repo_issues()`
-# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
 def dfh_parse_issue_url(url: str) -> tuple[str, int] | None:
 	m = _COMMIT_MESSAGE_ISSUE_URL_RE.fullmatch((url or '').strip())
 	return (m.group(1), int(m.group(2))) if m else None
 # @used-by :func:`agent_tools.shell_audit.protected_browser_perimeter()`
 # @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.detect()`
-# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
 def dfh_protected_browser_perimeter(config=None) -> dict:
 	from agent_tools import runtime as _rt
 	from agent_tools.runtime_cache import cached_browser_perimeter

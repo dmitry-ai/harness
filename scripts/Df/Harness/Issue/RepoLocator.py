@@ -23,8 +23,6 @@ class RepoLocator:
 	# @used-by :meth:`Df.Harness.Gate.RepoOwnershipSpecification.RepoOwnershipSpecification.__origin_slug_from_dir()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.find_local_code_repo()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.origin_repo_slug()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
 	def __init__(self, *, search_fn=None, git_read_fn=None) -> None:
 		self.__search_fn = search_fn
 		self.__git_read_fn = git_read_fn
@@ -139,9 +137,6 @@ class RepoLocator:
 			pass
 	# 2026-12-13 "Delete live client path tests and secondary relocations from Harness": https://github.com/dmitry-ai/harness/issues/702
 	# @used-by :meth:`RepoLocator.__build_global_slug_index()`
-	# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_02_discovery_globs_filter_non_overlay_dirs_and_repo_locator_skips_non_overlays()`
-	# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_03_repo_locator_isolates_conflicting_overlay_and_discovers_mid_process_overlay()`
-	# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_04_repo_locator_handles_stub_registry_without_overlay_candidates()`
 	@classmethod
 	def __index_discovery_roots(cls, reg: Any, slug_map: dict[str, Path]) -> None:
 		from Df.Harness.lib.path_schema import dfh_discover_overlay_file
@@ -201,7 +196,6 @@ class RepoLocator:
 			for slug in cls.extract_config_slugs(resolved):
 				slug_map.setdefault(slug.lower(), resolved)
 	# @used-by :func:`agent_tools.issues.repo_locator.clear_repo_locator_cache()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
 	@classmethod
 	def clear_cache(cls) -> None:
 		cls.__global_cache['expires_at'] = 0.0
@@ -225,7 +219,6 @@ class RepoLocator:
 	# @used-by :func:`agent_tools.issues.repo_locator.find_local_code_repo()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__resolve_repo_by_slug()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.find_local_code_repo()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
 	def find_local_code_repo(self, repo: str, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, *, repo_root: str | Path | None=None) -> Path | None:
 		seen: set[Path] = set()
 		r = self.__first_matching(self.__collect_candidates(project_root, source_files, repo_root), repo, seen)
@@ -235,7 +228,6 @@ class RepoLocator:
 	# @used-by :func:`agent_tools.issues.repo_locator.origin_repo_slug()`
 	# @used-by :meth:`Df.Harness.Gate.RepoOwnershipSpecification.RepoOwnershipSpecification.__origin_slug_from_dir()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.origin_repo_slug()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
 	def origin_repo_slug(self, code_repo: Path) -> str | None:
 		slugs = self.extract_config_slugs(Path(code_repo))
 		r = df_first(slugs)
@@ -249,14 +241,12 @@ class RepoLocator:
 	# @used-by :func:`agent_tools.issues.repo_locator.repo_matches_slug()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.repo_matches_slug()`
 	# @used-by :meth:`RepoLocator.__first_matching()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_dirty_scanner_read_cache_and_locator()`
 	@classmethod
 	def repo_matches_slug(cls, code_repo: Path, repo: str) -> bool:
 		target = repo.lower()
 		return any((target == slug.lower() for slug in cls.extract_config_slugs(code_repo)))
 	# @used-by :func:`agent_tools.issues.repo_locator._search_registry_and_roots()`
 	# @used-by :meth:`RepoLocator.find_local_code_repo()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
 	@classmethod
 	def search_registry_and_roots(cls, repo: str, seen: set[Path]) -> Path | None:
 		from agent_tools.path_registry import load_registry, store_value

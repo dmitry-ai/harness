@@ -18,8 +18,6 @@ class DiagnosticRepoScopeSpecification:
 	__REL_PY_RE = re.compile(r'(?<![A-Za-z0-9_./\\:\u2c0f\u227b\u2655\u26ef+-])([A-Za-z0-9_.\u2c0f\u227b\u2655\u26ef-]+(?:[/\\][A-Za-z0-9_.\u2c0f\u227b\u2655\u26ef-]+)+\.py)\b')
 	__SKIP_WALK_DIRS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'venv', '\ua616', '\ua66e'})
 	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__match_unstructured_repos()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_handles_plain_abs_and_backslash_paths()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_handles_workspace_relative_and_v2_prefixes()`
 	def __init__(self, ws_repo: Path, ws_slug: str, *, ws_root: Path | None=None) -> None:
 		self.__ws_repo = ws_repo
 		self.__ws_slug = ws_slug
@@ -94,8 +92,6 @@ class DiagnosticRepoScopeSpecification:
 		return bool(DiagnosticRepoScopeSpecification.__CH_MARKER_RE.search(resp)) and bool(DiagnosticRepoScopeSpecification.__M_MARKER_RE.search(resp))
 	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
 	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__match_unstructured_repos()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_handles_plain_abs_and_backslash_paths()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_handles_workspace_relative_and_v2_prefixes()`
 	def is_satisfied_by(self, resp: str, *, ambiguous_py_basenames: Collection[str]=frozenset(), py_basenames: Collection[str] | None=None, require_marker_sections: bool=True) -> bool:
 		diag = DiagnosticRepoScopeSpecification.__extract_diagnostic_sections(resp) if require_marker_sections else DiagnosticRepoScopeSpecification.__strip_fenced(resp)
 		if not diag:

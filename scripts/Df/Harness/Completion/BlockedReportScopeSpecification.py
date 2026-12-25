@@ -249,16 +249,12 @@ class BlockedReportScopeSpecification:
 					premature = premature or entry.get('state') in ('STRATEGIC_PIVOT_REQUIRED', 'PIVOT_BUILDER_REQUIRED')
 		return (ready, premature)
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._forbidden_blocked_report_reason_issue()`
-	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_06_controlled_pivot_escalation_policy_and_sibling_closure_integration()`
 	@staticmethod
 	def forbidden_convergence_reason_issue(resp_prose: str, cont_prose: str) -> str | None:
 		hit = BlockedReportScopeSpecification.FORBIDDEN_CONVERGENCE_RE.search(resp_prose or '') or BlockedReportScopeSpecification.FORBIDDEN_CONVERGENCE_RE.search(cont_prose or '')
 		return None if None is hit else 'FILE-3 / ARCH-2 blocked-report: --blocked-report is prohibited for HARD_BLOCKED, HARD_MAX_ROUNDS, USER_ADR_REQUIRED, RECOVERY_SUBTASK_REQUIRED, or arch-auditor round limits; continue autonomous CONVERGING remediation instead'
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_evaluate_runner_code_hygiene()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__blocked_hygiene_messages()`
-	# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_03_scoped_hygiene_partition_blocks_non_deferrable_main_and_landed_violations_with_check_prepare_parity()`
-	# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_04_real_issue_first_readcache_worktree_liveness_and_external_request_urls()`
-	# @used-by :meth:`test_blocked_report_anti_escape_and_scoped_hygiene.BlockedReportAntiEscapeAndScopedHygieneTests.test_05_repo_local_evidence_global_isolation_and_uncommitted_files_msg()`
 	@staticmethod
 	def partition_hygiene_violations(root: Path | None, response: str, if_chk: Mapping[str, Any] | None, lc_chk: Mapping[str, Any] | None, tdd_chk: Mapping[str, Any] | None) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
 		doc_family = BlockedReportScopeSpecification.__documented_blocked_family(root, response)
@@ -273,9 +269,6 @@ class BlockedReportScopeSpecification:
 		return (blocking, deferred)
 	# 2026-12-22 "Implement controlled pivot escalation policy and CEGAR Replay verification": https://github.com/dmitry-ai/harness/issues/828
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._forbidden_blocked_report_reason_issue()`
-	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_03_replay_502_shell_regex_thrashing_caught_early_with_true_norm_conflict_escalation()`
-	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_06_controlled_pivot_escalation_policy_and_sibling_closure_integration()`
-	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_07_pivot_escalation_scoping_malformed_index_and_storage_router_roundtrip()`
 	@staticmethod
 	def pivot_escalation_issue(root: Path | None, resp_prose: str, cont_prose: str, *, response: str | None=None) -> str | None:
 		blob = f"{resp_prose or ''}\n{cont_prose or ''}"

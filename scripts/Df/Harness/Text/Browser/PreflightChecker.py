@@ -23,14 +23,6 @@ class PreflightChecker:
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__refresh_owned()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.create_target()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
-	# @used-by :meth:`test_anchor_junction_diagnostics.AnchorJunctionDiagnosticsTests.__preflight()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_02_non_circular_anchor_bootstrap_and_explicit_profile_resolution()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_03_cmdline_only_session_retains_verified_status_with_selector()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
-	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_01_preflight_resolves_default_and_secondary_via_m2a_without_sentinel_probing()`
-	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_04_fail_closed_on_duplicate_unbound_and_non_default_single_anchor()`
 	def __init__(self, spec, *, config=None, http_get=None, cdp_call=None, require_target=True, cdp_session=None):
 		self.__spec = spec
 		self.__config = settings() if None is config else config
@@ -322,14 +314,6 @@ class PreflightChecker:
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__refresh_owned()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.create_target()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
-	# @used-by :meth:`test_anchor_junction_diagnostics.AnchorJunctionDiagnosticsTests.__preflight()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_preflight_guarded_cdp_tab_broker_and_collectors()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_02_non_circular_anchor_bootstrap_and_explicit_profile_resolution()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_03_cmdline_only_session_retains_verified_status_with_selector()`
-	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_07_allow_secondary_profile_inventory_and_m2a_isolation()`
-	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_01_preflight_resolves_default_and_secondary_via_m2a_without_sentinel_probing()`
-	# @used-by :meth:`test_multiprofile_harness_anchor.MultiProfileHarnessAnchorTests.test_04_fail_closed_on_duplicate_unbound_and_non_default_single_anchor()`
 	def check(self) -> dict:
 		report = {'schema_version': 1, 'session_id': self.__spec.get('session_id'), 'valid': False, 'profile': {'status': 'unknown'}, 'target': {'status': 'unknown'}, 'account': {'status': 'unknown'}, 'issues': [], 'independent_http_allowed': True, 'limitation': 'Cooperative check of the configured live CDP endpoint; it does not prove server internals, model reading, or ownership of external calls'}
 		try:

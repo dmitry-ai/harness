@@ -13,7 +13,6 @@ def _is_object_value(v: Any) -> bool:
 # @used-by :func:`Df.Core.lib.array.key.transform.dfak_transform()`
 # @used-by :func:`Df.Core.lib.array.sort.df_ksort_r_ci()`
 # @used-by :func:`df_is_assoc()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
 def array_is_list(a: Any) -> bool:
 	if isinstance(a, list):
 		r = True
@@ -30,13 +29,11 @@ def array_is_list(a: Any) -> bool:
 # @used-by :func:`Df.Core.lib.array.sort.df_ksort()`
 # @used-by :func:`Df.Qa.lib.validation.assert_.array.df_assert_assoc()`
 # @used-by :func:`Df.Qa.lib.validation.error._parse_error_args()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
 def df_is_assoc(a: Any) -> bool:
 	return isinstance(a, (dict, list)) and ((not a) or (not array_is_list(a)))
 # 2023-07-25 Return True iff any element at any nesting depth of `a` is a custom object instance.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/is.php#L62-L68
 # @used-by :meth:`Df.Qa.Dumper.Dumper.__dumpArray()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
 def dfa_has_objects(a: Any) -> bool:
 	from Df.Core.lib.array.find import df_find
 	return bool(df_find(a, _is_object_value, [], [], 0, True))

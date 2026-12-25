@@ -104,7 +104,6 @@ class ScheduleGate:
 		return (explicit, rows[last_user + 1:] if 0 <= last_user else rows)
 	# @used-by :func:`agent_tools.failfast_gate.evaluate_pre_tool_use_schedule()`
 	# @used-by :func:`agent_tools.gates.schedule_gate.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		is_one_shot = 'schedule' == name and (not args.get('CronExpression')) and (True is not args.get('IsDaemon')) and (None is not args.get('DurationSeconds'))
 		return ScheduleGate.__schedule_block_reason(str((payload or {}).get('transcriptPath') or '').strip(), args, payload or {}) if is_one_shot else None

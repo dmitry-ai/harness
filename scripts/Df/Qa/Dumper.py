@@ -67,7 +67,6 @@ class Dumper:
 	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Dumper.php#L10-L12
 	# @used-by :func:`Df.Qa.lib.dump.df_dump()`
 	# @used-by :meth:`Dumper.__dumpArrayElements()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_dump_and_dumper()`
 	def dump(self, v: Any) -> str:
 		if None is v:
 			r = ''
@@ -85,7 +84,6 @@ class Dumper:
 	# Intentionally returns a fresh instance (not a singleton) so cycle tracking is scoped per dump call.
 	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Dumper.php#L103
 	# @used-by :func:`Df.Qa.lib.dump.df_dump()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_dump_and_dumper()`
 	@staticmethod
 	def i() -> Dumper:
 		return Dumper()

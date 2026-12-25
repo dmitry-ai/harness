@@ -38,13 +38,6 @@ class CdpBypassGate:
 		return r
 	# 2026-12-23 "Route CdpBypassGate and BrowserMcpGate through AspectCatalog GateEngine": https://github.com/dmitry-ai/harness/issues/871
 	# @used-by :func:`agent_tools.gates.cdp_bypass.check()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_01_blocks_load_extension_and_disable_switch_in_shortcut_save()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_02_blocks_user_agent_flag_and_max_path_target_overflow()`
-	# @used-by :meth:`test_browser_shortcut_audit.BrowserShortcutAuditTests.test_03_allows_readonly_shortcut_inspection_and_short_clean_repair()`
-	# @used-by :meth:`test_cdp_browser_gate_switch.CdpBrowserGateSwitchTests.test_01_cdp_bypass_gate_honors_secondary_profile_and_lnk_grants_while_blocking_hard_invariants()`
-	# @used-by :meth:`test_cdp_browser_gate_switch.CdpBrowserGateSwitchTests.test_04_prefilters_handle_cwd_alternate_keys_and_skip_non_browser_mcp_imports()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_cdp_bypass_trace_review_and_gate_consumers_quine_safe()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		safe_args = args if isinstance(args, dict) else {}

@@ -63,7 +63,6 @@ def _validate_selector_context(context, norm_profile: str | None, norm_ctx: str 
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__check_additional_args()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__check_cmdline()`
-# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
 def dfh_argument_values(arguments, flag):
 	values = []
 	for index, argument in enumerate(arguments):
@@ -76,7 +75,6 @@ def dfh_argument_values(arguments, flag):
 	return values
 # @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__lazy_headless_fetch()`
 # @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__read_dom()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
 def dfh_browser_seam(name: str, default):
 	mod = sys.modules.get('agent_tools.text_browser')
 	cand = getattr(mod, name, None) if None is not mod else None
@@ -89,7 +87,6 @@ def dfh_browser_seam(name: str, default):
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__probe_sentinel_page()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__verify_target_ws()`
 # @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__resolve_target()`
-# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
 def dfh_checked_ws(value, endpoint):
 	actual, expected = (urlsplit(value or ''), urlsplit(endpoint))
 	if actual.scheme not in ('ws', 'wss') or actual.hostname != expected.hostname or actual.port != expected.port or actual.username or actual.password or actual.query or actual.fragment:
@@ -101,8 +98,6 @@ def dfh_checked_ws(value, endpoint):
 # @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__verify_cdp_browser()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__discover()`
 # @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__run_mux()`
-# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
-# @used-by :meth:`test_text_browser.TextBrowserTests.test_collect_plan_delegates_to_collect_http_and_shared_cdp_primitives()`
 def dfh_discover_cdp_browser(endpoint, get):
 	version, targets = (get(endpoint + '/json/version'), get(endpoint + '/json/list'))
 	if not isinstance(version, dict) or not isinstance(targets, list):
@@ -116,7 +111,6 @@ def dfh_discover_cdp_browser(endpoint, get):
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__lock()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__discover()`
-# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
 def dfh_endpoint(session):
 	endpoint, _, _ = dfh_endpoint_with_meta(session)
 	return endpoint
@@ -135,7 +129,6 @@ def dfh_endpoint_lock(endpoint, config):
 		yield
 # @used-by :func:`dfh_endpoint()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__discover()`
-# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
 def dfh_endpoint_with_meta(session):
 	endpoint, ws_path, used_active_port = (session.get('endpoint'), None, False)
 	if session.get('devtools_active_port'):
@@ -154,8 +147,6 @@ def dfh_endpoint_with_meta(session):
 	return (endpoint.rstrip('/'), ws_path, used_active_port)
 # 2026-12-14 "Adapt chrome-headless-shell to Stable 159 with User-Agent and Client Hints override": https://github.com/dmitry-ai/harness/issues/729
 # @used-by :func:`Df.Harness.lib.native_ag_plan._rewrite_mcp_chrome_servers()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
-# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_03_headless_shell_and_mcp_args_propagate_user_agent_flag()`
 def dfh_headless_mcp_args(config=None):
 	from Df.Harness.Text.Browser.UserAgentProfile import UserAgentProfile
 	cfg = settings() if None is config else config
@@ -184,7 +175,6 @@ def dfh_headless_shell_candidates(cfg):
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__init__()`
 # @used-by :meth:`Df.Harness.Text.Browser.HeadlessShell.HeadlessShell.__wait_version()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__run_checks()`
-# @used-by :meth:`test_df_harness_s11_wave2c_cov_browser.DfHarnessS11Wave2CCovBrowserTests.test_anchor_status_preflight_ext_sentinel_and_lib_helpers()`
 def dfh_http_json(url):
 	with urlopen(url, timeout=8) as response:
 		r = json.load(response)
@@ -193,19 +183,12 @@ def dfh_http_json(url):
 # @used-by :meth:`Df.Harness.Text.Browser.CdpSession.CdpSession.__enter__()`
 # @used-by :meth:`Df.Harness.Text.Browser.ChromePipeRunner.ChromePipeRunner.run()`
 # @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsPipeRunner.ChromeSettingsPipeRunner.__execute()`
-# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests._assert_harness_ping()`
-# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_03_ua_config_js_builds_dynamic_rule_from_stable_feed_via_node()`
-# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_04_bad_feed_preserves_cached_version_via_node()`
-# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
 def dfh_node_binary(config):
 	return config.get('text', {}).get('browser', {}).get('node') or config.get('platforms', {}).get('codex', {}).get('node')
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__check_cmdline()`
-# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
 def dfh_normal_path(value):
 	return str(value).strip('"\'').replace('\\', '/').rstrip('/').casefold()
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.call()`
-# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
-# @used-by :meth:`test_text_browser.TextBrowserTests.test_javascript_read_requires_v8_side_effect_guard()`
 def dfh_operation(method, params=None):
 	if method in _STATIC_OPS:
 		r = _STATIC_OPS[method]
@@ -218,8 +201,6 @@ def dfh_operation(method, params=None):
 	return r
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__check_cmdline()`
-# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
-# @used-by :meth:`test_text_browser.TextBrowserTests.test_collect_plan_delegates_to_collect_http_and_shared_cdp_primitives()`
 def dfh_probe_cdp_arguments(browser_ws, call):
 	observed = call(browser_ws, 'Browser.getBrowserCommandLine', {})
 	r = observed.get('arguments') if isinstance(observed, dict) else None
@@ -227,7 +208,6 @@ def dfh_probe_cdp_arguments(browser_ws, call):
 		raise ValueError('Native browser command-line arguments are unavailable')
 	return r
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__run_checks()`
-# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
 def dfh_profile(session, config):
 	value = session.get('profile', {})
 	if value.get('path') and (value.get('platform') or value.get('name')):
@@ -263,7 +243,6 @@ def dfh_query_target_infos(cdp_sess, fallback_targets):
 	return infos
 # @used-by :func:`dfh_endpoint_with_meta()`
 # @used-by :meth:`Df.Harness.Text.Browser.HeadlessShell.HeadlessShell.__wait_active_port()`
-# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
 def dfh_read_active_port_file(path_value):
 	lines = Path(path_value).expanduser().read_text(encoding='utf-8-sig').splitlines()
 	if not lines:
@@ -275,7 +254,6 @@ def dfh_read_active_port_file(path_value):
 	return (port, ws_path)
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
-# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
 def dfh_resolve_cdp_port(config=None, explicit_port=None):
 	if None is not explicit_port:
 		r = int(explicit_port)
@@ -294,8 +272,6 @@ def dfh_resolve_cdp_port(config=None, explicit_port=None):
 	return r
 # @used-by :func:`dfh_headless_mcp_args()`
 # @used-by :meth:`Df.Harness.Text.Browser.HeadlessShell.HeadlessShell.__init__()`
-# @used-by :meth:`live.test_live_headless_shell.LiveHeadlessShellTests.test_02_live_headless_shell_public_spa_dom_capture()`
-# @used-by :meth:`live.test_live_headless_shell.LiveHeadlessShellTests.test_03_live_headless_shell_read_only_cdp_expressions_contract()`
 def dfh_resolve_headless_shell(config=None):
 	cfg = settings() if None is config else config
 	r = next((cand.resolve() for cand in dfh_headless_shell_candidates(cfg) if cand.is_file()), None)
@@ -306,9 +282,6 @@ def dfh_resolve_headless_shell(config=None):
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__capture_record()`
 # @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.collect()`
-# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
-# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_m4_collect_browser_public_and_authenticated_cdp_identity_provenance()`
-# @used-by :meth:`test_text_browser.TextBrowserTests.test_collect_plan_delegates_to_collect_http_and_shared_cdp_primitives()`
 def dfh_save_cdp_identity(root, observed_identity):
 	from agent_tools.path_registry import project_paths
 	pp = project_paths(root)
@@ -319,7 +292,6 @@ def dfh_save_cdp_identity(root, observed_identity):
 # @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.check()`
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__init__()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__run_checks()`
-# @used-by :meth:`test_df_harness_s11_wave2c_browser.DfHarnessS11Wave2CBrowserTests.test_browser_lib_helpers_validate_endpoints_ports_and_operations()`
 def dfh_session(spec, config):
 	identifier = spec.get('session_id')
 	sessions = config.get('text', {}).get('browser', {}).get('sessions', {})
@@ -364,7 +336,6 @@ def dfh_transport(config, override):
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__init__()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__run_checks()`
 # @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__init__()`
-# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_01_selector_validation_and_collision_resistant_sentinel_coords()`
 def dfh_validate_profile_selector_args(*, chrome_profile=None, profile_directory=None, browser_context_id=None, allow_secondary_profile=None, allow_target_mutation=None, context=None) -> dict:
 	if None is not allow_secondary_profile and (not isinstance(allow_secondary_profile, bool)):
 		raise ValueError('allow_secondary_profile must be a boolean')

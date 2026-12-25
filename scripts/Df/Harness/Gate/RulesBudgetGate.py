@@ -20,7 +20,6 @@ class RulesBudgetGate:
 				r = f'Size of rule module {path} ({byte_len} bytes) exceeds the 6,000-byte limit. Split it into smaller topical modules.'
 		return r
 	# @used-by :func:`agent_tools.gates.rules_budget.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_pretool_classes_cover_all_guards()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		path = str(args.get('Path') or '')
 		normalized = path.replace('\\', '/').lower() if path else ''

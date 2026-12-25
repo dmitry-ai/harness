@@ -96,8 +96,6 @@ class OpenCodeContextReader:
 			r = {'directory': raw_dir, 'id': row.get('id'), 'model': row.get('model'), 'parent_id': row.get('parent_id'), 'title': row.get('title'), 'workspace_uris': uris}
 		return r
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__collect_issue_env_ctx()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_06_r2_cross_instance_and_empty_platform_resolution()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_07_r2_slice_timestamps_effort_single_conn_and_sqlite_guard()`
 	@classmethod
 	def collect_issue_ctx(cls, environ: Mapping[str, str], active_cid: str) -> dict[str, Any]:
 		db_p, inst_id, canon_cid = dfh_oc_resolve_session_db(active_cid, env=environ)
@@ -132,7 +130,6 @@ class OpenCodeContextReader:
 					state['effort'] = info.get('effort')
 	# @used-by :meth:`OpenCodeContextReader.enrich_journal_state()`
 	# @used-by :meth:`OpenCodeContextReader.refine_issue_ctx()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_07_r2_slice_timestamps_effort_single_conn_and_sqlite_guard()`
 	@classmethod
 	def extract_info(cls, db_path: str | Path | None, conversation_id: str, *, start_step: int | None=None, final_step: int | None=None) -> dict[str, Any]:
 		info = dict.fromkeys(cls.__EMPTY_KEYS, None)
@@ -146,7 +143,6 @@ class OpenCodeContextReader:
 				pass
 		return info
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__refine_issue_ctx_from_state()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_07_r2_slice_timestamps_effort_single_conn_and_sqlite_guard()`
 	@classmethod
 	def refine_issue_ctx(cls, ctx: dict[str, Any], start_step: int | None) -> None:
 		db_p = ctx.get('transcript_path')

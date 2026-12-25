@@ -66,8 +66,6 @@ class PythonIntegrity:
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeStagedGate.CodeSizeStagedGate.verify()`
 	# @used-by :meth:`PythonIntegrity.verify_directory()`
 	# @used-by :meth:`PythonIntegrity.verify_file()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_gate_classes_enforce_python_and_pretool_checks()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_analyzers_and_checkers()`
 	@staticmethod
 	def check(path: str | Path, source: str) -> list[str]:
 		rel_label = Path(path).as_posix()
@@ -89,7 +87,6 @@ class PythonIntegrity:
 					errs.append(f'CODE-4: Undefined global symbol(s) in {rel_label}: {joined}')
 		return errs
 	# @used-by :func:`agent_tools.python_integrity.verify_directory_python_integrity()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	@staticmethod
 	def verify_directory(root_dir: Path) -> list[str]:
 		base = Path(root_dir).resolve()
@@ -115,7 +112,6 @@ class PythonIntegrity:
 			r = PythonIntegrity.check(label, fpath.read_text(encoding='utf-8', errors='replace'))
 		return r
 	# @used-by :func:`agent_tools.python_integrity.verify_touched_python_files()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	@staticmethod
 	def verify_touched(repo_root: Path, rel_paths: list[str] | set[str]) -> list[str]:
 		from Df.Harness.Gate.CodeSizeChecker import CodeSizeChecker
@@ -131,7 +127,6 @@ class PythonIntegrity:
 				errs.extend(CodeSizeChecker(rel, fpath.read_text(encoding='utf-8', errors='replace'), baseline_source=Enforcement.git_head_text(repo, rel)).check())
 		return errs
 	# @used-by :func:`agent_tools.python_integrity.verify_worktree_python_changes()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
 	@staticmethod
 	def verify_worktree(wt_path: Path, target_branch: str) -> list[str]:
 		from Df.Harness.Gate.CodeSizeChecker import CodeSizeChecker

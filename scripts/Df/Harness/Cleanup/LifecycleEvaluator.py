@@ -7,7 +7,6 @@ from Df.Harness.lib.cleanup_lifecycle_ops import dfh_best_activity, dfh_collect_
 class LifecycleEvaluator:
 	# @used-by :func:`Df.Harness.lib.cleanup_store_ops.dfh_age()`
 	# @used-by :func:`agent_tools.cleanup_lifecycle.effective_project_activity()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_cleanup_subsystem_classes()`
 	def __init__(self, root, state: dict, config: dict, base_dt: datetime, base_basis: str, path_key_fn) -> None:
 		self.__root = root
 		self.__state = state
@@ -17,7 +16,6 @@ class LifecycleEvaluator:
 		self.__path_key_fn = path_key_fn
 	# @used-by :func:`Df.Harness.lib.cleanup_store_ops.dfh_age()`
 	# @used-by :func:`agent_tools.cleanup_lifecycle.effective_project_activity()`
-	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_cleanup_subsystem_classes()`
 	def run(self) -> tuple[datetime, str]:
 		if not isinstance(self.__root, Path) or (not self.__root.exists()):
 			r = (self.__base_dt, self.__base_basis)

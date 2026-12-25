@@ -52,7 +52,6 @@ class TurnArtifactAdapter:
 				out.append(''.join(parts) + eol)
 		return ''.join(out)
 	# @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.scan()`
-	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_05_attach_turns_active_turn_codex_row_fallback_and_opencode_scope()`
 	@classmethod
 	def attach_turns(cls, turns: list[dict[str, Any]], rows: list | None, *, conversation_id: str='') -> list[dict[str, Any]]:
 		for idx, turn in enumerate(turns):
@@ -64,8 +63,6 @@ class TurnArtifactAdapter:
 		return turns
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__codex_jsonl_artifacts()`
 	# @used-by :meth:`TurnArtifactAdapter.attach_turns()`
-	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_04_codex_inline_dedup_and_opencode_step_bounded_replay()`
-	# @used-by :meth:`test_turn_artifact_adapters.TurnArtifactAdapterTests.test_08_codex_masks_fenced_and_inline_proposed_plan_and_numbers_after_dedup()`
 	@classmethod
 	def extract_turn_artifacts(cls, response_text: str, *, chat_body: str | None=None, conversation_id: str='', end_step: int | None=None, rows: list | None=None, start_step: int | None=None) -> list[dict[str, Any]]:
 		plans = cls.__extract_unmasked_plans(response_text)

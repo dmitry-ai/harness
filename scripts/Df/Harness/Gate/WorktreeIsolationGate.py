@@ -38,7 +38,6 @@ class WorktreeIsolationGate:
 		paths = [f"{wt['path']} ({wt['branch']})" if wt.get('branch') else wt['path'] for wt in wts]
 		return f" Active worktrees: {', '.join(paths)}." if paths else ''
 	# @used-by :meth:`WorktreeIsolationGate.__evaluate_main_checkout()`
-	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 	@staticmethod
 	def __count_active_open_turns(turns_dir: Path, *, max_age_seconds: int=__ACTIVE_TURN_MAX_AGE_SECONDS) -> int:
 		active: set[str] = set()
@@ -151,9 +150,6 @@ class WorktreeIsolationGate:
 		return r
 	# @used-by :func:`agent_tools.gates.worktree_isolation.check()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_protected_main_checkout()`
-	# @used-by :meth:`test_active_worktrees_diagnostics.ActiveWorktreesDiagnosticsTests.test_03_turn_begin_message_and_worktree_isolation_gate_surface_active_worktrees()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_thin_pretool_shims_and_checkers()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_repo_links_tags_and_worktree_isolation()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r = None
 		if 'run_command' == name:

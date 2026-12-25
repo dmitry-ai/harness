@@ -9,9 +9,6 @@ from Df.Harness.lib.path_state import CACHE_LIMIT, CACHE_LOCK as _CACHE_LOCK, FA
 # @used-by :func:`git_fixture_cache._clear_harness_caches()`
 # @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__apply_mutations()`
 # @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__rollback()`
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_run_harness_inprocess_executes_cli_isolates_env_cwd_and_clears_caches()`
-# @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_run_harness_inprocess_restores_env_and_cwd_on_system_exit_and_exception()`
-# @used-by :meth:`test_path_cache_and_diff_cov_perf.PathCacheAndDiffCovPerfTests.test_path_cache_rlock_handles_concurrent_eviction_and_clear()`
 def clear_path_cache() -> None:
 	dfh_clear_path_cache()
 # @used-by :func:`agent_tools.runtime.settings()`
@@ -26,10 +23,10 @@ def is_under_tempdir(path: Path) -> bool:
 # @used-by unused
 def lookup_fast_project_paths(cache_key: tuple, reg: Any, rev_len: int) -> Any | None:
 	return dfh_lookup_fast_project_paths(cache_key, reg, rev_len)
-# @used-by :meth:`test_path_cache_and_diff_cov_perf.PathCacheAndDiffCovPerfTests.test_path_cache_rlock_handles_concurrent_eviction_and_clear()`
+# @used-by unused
 def lru_get(cache: OrderedDict, key: tuple) -> Any | None:
 	return dfh_lru_get(cache, key)
-# @used-by :meth:`test_path_cache_and_diff_cov_perf.PathCacheAndDiffCovPerfTests.test_path_cache_rlock_handles_concurrent_eviction_and_clear()`
+# @used-by unused
 def lru_put(cache: OrderedDict, key: tuple, value: Any) -> None:
 	dfh_lru_put(cache, key, value, limit=CACHE_LIMIT)
 # @used-by unused
@@ -40,7 +37,6 @@ def overlay_signature_for_roots(candidate_roots: tuple[Path, ...], overlay_candi
 	return dfh_overlay_signature_for_roots(candidate_roots, overlay_candidates)
 # @used-by :func:`agent_tools.git_ignore._is_canonical_primary()`
 # @used-by :meth:`Df.Harness.Gate.RulesManifest.RulesManifest.resolve_primary()`
-# @used-by :meth:`test_worktree_flow.WorktreeFlowTests.test_resolve_code_anchor_maps_linked_worktree_to_canonical_main_repo()`
 # @used-by :mod:`agent_tools.path_registry`
 def resolve_code_anchor(anchor_dir: Path) -> Path:
 	return CacheStore(anchor_dir).run()

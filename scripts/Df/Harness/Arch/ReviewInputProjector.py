@@ -68,8 +68,6 @@ class ReviewInputProjector:
 				out['code_diff_omitted'] = omitted
 		return out
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.read_review_input()`
-	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_02_review_input_projector_r1_compaction_and_r2_code_diff()`
-	# @used-by :meth:`test_arch_m92_wt1_projector_and_blobs.ArchM92Wt1ProjectorAndBlobsTests.test_05_per_file_diff_cap_removal_diff_and_adr_precedent_exclusion()`
 	@staticmethod
 	def project(store_root: Path, pkg: Mapping[str, Any], *, full: bool=False) -> dict[str, Any]:
 		out = dict(pkg)

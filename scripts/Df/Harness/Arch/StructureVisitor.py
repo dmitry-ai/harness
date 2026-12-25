@@ -6,7 +6,6 @@ class StructureVisitor(ast.NodeVisitor):
 	__CROSS_FROM_PREFIXES = ('Df.', 'agent_tools', 'app.', 'src.')
 	__CROSS_IMPORT_PREFIXES = ('Df.', 'agent_tools.', 'app.', 'src.')
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__extract_python_symbols()`
-	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_structure_visitor_and_trigger_classifier_detect_df_cross_imports()`
 	def __init__(self) -> None:
 		self.classes: set[str] = set()
 		self.interfaces: set[str] = set()

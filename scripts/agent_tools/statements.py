@@ -32,20 +32,9 @@ def is_documentation_url(url: str) -> bool:
 # @used-by :func:`Df.Harness.lib.hook_runtime_ops.dfh_scan_doc4_sentence_issues()`
 def markdown_table_issues(text: str) -> list[str]:
 	return dfh_markdown_table_issues(text)
-# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_admits_unreported_same_conversation_issue_from_earlier_turn()`
-# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_rejects_foreign_conversation_missing_metadata_and_same_turn_fetch()`
-# @used-by :meth:`test_cross_turn_issue_provenance.CrossTurnIssueProvenanceTests.test_rejects_same_conversation_issue_already_reported_in_prior_delivered_turn()`
-# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_mixed_schema_edge_cases_and_tempdir_isolation()`
-# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_mixed_turn_hierarchical_schema_accepts_valid_and_rejects_flat_or_missing_sections()`
-# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_problem_issue_specification_rejects_duplicate_closed_child_unverified_null_and_foreign_issues()`
-# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_standalone_four_track_accepts_nested_and_rejects_flat_h1_and_allows_user_requested_open_issue()`
-# @used-by :meth:`test_scatter_banner_gate.ScatterBannerGateTests.test_analysis_check_and_answer_check_enforce_file6_banner()`
-# @used-by :meth:`test_scatter_banner_gate.ScatterBannerGateTests.test_banner_must_be_exact_uppercase_and_at_start_of_recommendation()`
-# @used-by :meth:`test_scatter_banner_gate.ScatterBannerGateTests.test_detects_english_and_standalone_scattering_recommendations()`
-# @used-by :meth:`test_scatter_banner_gate.ScatterBannerGateTests.test_does_not_false_positive_on_safe_methods_native_configs_or_prose()`
+# @used-by unused
 def validate_df_analysis(response: str, *, requests: list | tuple=(), mode: str='auto', turn_context: dict | None=None) -> list[str]:
 	return DfAnalysisValidator(response, requests=requests, mode=mode, turn_context=turn_context).validate()
 # @used-by :meth:`Df.Harness.Cli.Dispatcher.Dispatcher.__run_validate_statements()`
-# @used-by :meth:`test_agent_tools.StatementTests.test_missing_test_not_masked_by_words_in_statement()`
 def validate_statements(directory: Path) -> list[str]:
 	return StatementDirValidator(directory).validate()

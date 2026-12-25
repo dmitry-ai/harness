@@ -28,7 +28,6 @@ class AstSymbolHasher:
 	def __sha(text: str) -> str:
 		return hashlib.sha256(text.encode('utf-8')).hexdigest()
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_script_py()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_01_ast_symbol_hasher_ignores_comments_and_xref_tags_while_detecting_body_and_module_changes()`
 	@staticmethod
 	def diff_symbol_maps(before: dict[str, str], after: dict[str, str]) -> set[str]:
 		return {k for k in (set(before) | set(after)) if before.get(k) != after.get(k)}
@@ -37,12 +36,10 @@ class AstSymbolHasher:
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__resolve_aspect_digest()`
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__scan_workspace()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__collect_config_hashes()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_01_ast_symbol_hasher_ignores_comments_and_xref_tags_while_detecting_body_and_module_changes()`
 	@staticmethod
 	def hash_config_bytes(data: bytes) -> str:
 		return hashlib.sha256(data).hexdigest()
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__collect_symbol_hashes()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_01_ast_symbol_hasher_ignores_comments_and_xref_tags_while_detecting_body_and_module_changes()`
 	@staticmethod
 	def hash_file(path: Path, rel_posix: str) -> dict[str, str]:
 		try:
@@ -52,7 +49,6 @@ class AstSymbolHasher:
 		return AstSymbolHasher.hash_source(src, rel_posix) if src else {}
 	# @used-by :meth:`AstSymbolHasher.hash_file()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_script_py()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_01_ast_symbol_hasher_ignores_comments_and_xref_tags_while_detecting_body_and_module_changes()`
 	@staticmethod
 	def hash_source(source: str, rel_posix: str) -> dict[str, str]:
 		r: dict[str, str] = {}
@@ -78,11 +74,9 @@ class AstSymbolHasher:
 		in_rt = norm.startswith(AstSymbolHasher.__SCRIPT_RT_PREFIXES)
 		return norm.startswith('scripts/') and ('/__pycache__/' not in f'/{norm}/') and (not is_py) and (in_rt or (Path(low).suffix not in AstSymbolHasher.__SCRIPT_DATA_EXTS))
 	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
-	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_unmapped_guards()`
 	# @used-by :meth:`AstSymbolHasher.iter_tracked_config_files()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_entry()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactRecorder.TestImpactRecorder.__on_open()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_06_direct_callback_and_config_predicate_contracts()`
 	@staticmethod
 	def is_tracked_config_rel(rel_posix: str) -> bool:
 		norm = str(rel_posix or '').replace('\\', '/').lstrip('./')

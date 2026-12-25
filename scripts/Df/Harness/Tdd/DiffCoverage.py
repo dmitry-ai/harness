@@ -22,7 +22,6 @@ class DiffCoverage:
 	__GENERIC_PROD_DIRS = frozenset({'', '.', 'agent_tools', 'scripts', 'src', 'tests'})
 	# @used-by :meth:`DiffCoverage.__changed_test_paths()`
 	# @used-by :meth:`DiffCoverage.find_added_production_functions()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_05_bucket_root_collapse_guard_unittest_fallback_and_unquoted_git_paths()`
 	@staticmethod
 	def __changed_py_files(repo_root: Path, *, base_ref: str, include_working_tree: bool) -> list[str]:
 		found: set[str] = set()
@@ -102,7 +101,6 @@ class DiffCoverage:
 		name = Path(low).name
 		return low.startswith('tests/') or '/tests/' in low or name.startswith('test_') or 'conftest.py' == name
 	# @used-by :meth:`DiffCoverage.run_trace()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
 	@staticmethod
 	def __pytest_argv(test_modules: list[Path], *, workers: int | None=None) -> list[str]:
 		# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
@@ -129,7 +127,6 @@ class DiffCoverage:
 				repos.append(repo)
 		return repos
 	# @used-by :func:`agent_tools.tdd.diff_coverage.enrich_tdd_check_report()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_diff_contract_executability_and_coverage_end_to_end()`
 	@staticmethod
 	def enrich_tdd_check_report(root_p: Path, role: str, turn_key: str, turn_obj: dict[str, Any], tdd_chk: dict[str, Any]) -> dict[str, Any]:
 		repos = DiffCoverage.__touched_git_repos(root_p, turn_obj)
@@ -148,7 +145,6 @@ class DiffCoverage:
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_single_pass_cov()`
 	# @used-by :meth:`DiffCoverage.run_trace()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_diff_executability_and_coverage()`
 	@staticmethod
 	def evaluate_collected(repo_root: Path, added_funcs: dict[str, list[dict[str, Any]]], cov_dir: Path, *, exit_code: int=0, timed_out: bool=False, trace_backend: str='auto', targeted_modules: list[str] | None=None) -> dict[str, Any]:
 		hits = DiffCoverage.__collect_hit_lines(cov_dir)
@@ -158,8 +154,6 @@ class DiffCoverage:
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`DiffCoverage.verify_repo()`
 	# @used-by :meth:`DiffCoverage.verify_worktree()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_07_config_aspects_to_dict_and_overlay_composition_with_subset_diff_cov()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_08_f1_to_f4_live_cache_rebase_hit_staged_promotion_anchor_live_cov_and_fixture_fail_closed()`
 	@staticmethod
 	def find_added_production_functions(repo_root: Path, *, base_ref: str='HEAD', include_working_tree: bool=False) -> dict[str, list[dict[str, Any]]]:
 		added: dict[str, list[dict[str, Any]]] = {}
@@ -176,7 +170,6 @@ class DiffCoverage:
 				added[rel] = new_list
 		return added
 	# @used-by :meth:`DiffCoverage.find_added_production_functions()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd.DfHarnessS11Wave2bTddTests.test_tdd_diff_executability_and_coverage()`
 	@staticmethod
 	def parse_module_functions(source: str) -> dict[str, dict[str, Any]]:
 		out: dict[str, dict[str, Any]] = {}
@@ -203,7 +196,6 @@ class DiffCoverage:
 	# @used-by :func:`agent_tools.tdd.diff_coverage.run_trace_diff_coverage()`
 	# @used-by :meth:`DiffCoverage.verify_repo()`
 	# @used-by :meth:`DiffCoverage.verify_worktree()`
-	# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_04_diff_coverage_hook_overlay_strips_host_env_and_bounds_run_trace()`
 	@staticmethod
 	def run_trace(repo_root: Path, added_funcs: dict[str, list[dict[str, Any]]], test_modules: list[Path], *, timeout: float=240.0, trace_backend: str='auto') -> dict[str, Any]:
 		timed_out = False
@@ -228,9 +220,6 @@ class DiffCoverage:
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__select_preflight_tests()`
 	# @used-by :meth:`DiffCoverage.verify_repo()`
 	# @used-by :meth:`DiffCoverage.verify_worktree()`
-	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_diff_contract_coverage_and_executability()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_05_diff_coverage_select_targeted_test_modules_finds_tests_live_modules()`
 	@staticmethod
 	def select_targeted_test_modules(repo_root: Path, changed_prod_rels: list[str], *, base_ref: str='HEAD', include_working_tree: bool=False) -> list[Path]:
 		tests_dir = repo_root / 'tests'
@@ -252,7 +241,6 @@ class DiffCoverage:
 		return r
 	# @used-by :func:`agent_tools.tdd.diff_coverage.verify_repo_diff_coverage()`
 	# @used-by :meth:`DiffCoverage.enrich_tdd_check_report()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_diff_contract_executability_and_coverage_end_to_end()`
 	@staticmethod
 	def verify_repo(repo_root: Path, *, base_ref: str='HEAD') -> dict[str, Any]:
 		added = DiffCoverage.find_added_production_functions(repo_root, base_ref=base_ref, include_working_tree=True)
@@ -263,7 +251,6 @@ class DiffCoverage:
 			r = DiffCoverage.run_trace(repo_root, added, mods) if mods else {'valid': False, 'checked_functions': sum((len(v) for v in added.values())), 'uncovered': [f"{rel}:{fn['name']} (L{fn['start_line']})" for rel, v in sorted(added.items()) for fn in v], 'targeted_modules': []}
 		return r
 	# @used-by :func:`agent_tools.tdd.diff_coverage.verify_worktree_diff_coverage()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_diff_contract_executability_and_coverage_end_to_end()`
 	@staticmethod
 	def verify_worktree(wt_path: Path, target_branch: str) -> dict[str, Any]:
 		added = DiffCoverage.find_added_production_functions(wt_path, base_ref=target_branch, include_working_tree=False)

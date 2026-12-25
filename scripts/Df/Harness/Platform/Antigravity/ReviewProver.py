@@ -23,9 +23,6 @@ class ReviewProver:
 	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 	# @used-by :func:`agent_tools.platforms.antigravity.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
-	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_07_review_prover_orchestrator_inherit_dotted_gemini_versions_and_rogue_step_without_executor_meta()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_05_antigravity_codex_and_opencode_provers_require_and_attach_strategist_pivot_inputs()`
-	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_01_antigravity_primary_and_child_subagent_split_session_and_storage_root()`
 	def __init__(self, root, parent_id: str, reviewer_id: str, *, backend=None, instance=None, write: bool=True, wait_timeout: float=0.0, role: str='AA', storage_root=None, round_start_step: int | None=None, expected_final_step: int | None=None, expected_package_sha256: str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__root = Path(root).resolve()
 		self.__storage_root = Path(storage_root).resolve() if None is not storage_root else None
@@ -85,7 +82,6 @@ class ReviewProver:
 		return r
 	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 	# @used-by :meth:`ReviewProver.run()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_05_antigravity_codex_and_opencode_provers_require_and_attach_strategist_pivot_inputs()`
 	def __slice_round(self, raw: bytes, rows: list[dict[str, Any]], final_step: int) -> tuple[list[dict[str, Any]], bytes, list[dict[str, Any]] | None]:
 		if None is not self.__round_start_step and final_step <= self.__round_start_step:
 			raise ValueError('Reviewer has no new completed native turn after round_start_step')
@@ -105,8 +101,6 @@ class ReviewProver:
 			raise ValueError(f'Native trace does not establish an independent {expected_agent}/{self.__role} child of this parent')
 	# @used-by :func:`agent_tools.platforms.antigravity.native_review_proof()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
-	# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_07_review_prover_orchestrator_inherit_dotted_gemini_versions_and_rogue_step_without_executor_meta()`
-	# @used-by :meth:`test_platform_review_storage_root.PlatformReviewStorageRootTests.test_01_antigravity_primary_and_child_subagent_split_session_and_storage_root()`
 	def run(self) -> dict[str, Any]:
 		load_cfg = self.__ops.get('settings') or (lambda: SettingsLoader().run())
 		ps_fn = self.__ops.get('platform_settings') or (lambda name: dfh_platform_settings(name, settings_fn=load_cfg))

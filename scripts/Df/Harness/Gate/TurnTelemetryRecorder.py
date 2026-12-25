@@ -20,7 +20,6 @@ class TurnTelemetryRecorder:
 		p = Path(raw)
 		return p.resolve() if p.is_absolute() else ((cwd / p).resolve() if None is not cwd else p.resolve())
 	# @used-by :meth:`TurnTelemetryRecorder.record_allowed_write_telemetry()`
-	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_07_write_telemetry_skips_scratch_meta_and_classifies_worktree_code()`
 	@staticmethod
 	def __classify_write_target(abs_p: Path, content: str | None, cwd: Path | None=None) -> tuple[bool, bool, str]:
 		from Df.Harness.Issue.IssueFirstPreToolEvaluator import IssueFirstPreToolEvaluator
@@ -51,7 +50,6 @@ class TurnTelemetryRecorder:
 							rows.append((rank, sf, st))
 		return sorted(rows, key=lambda item: item[0], reverse=True)
 	# @used-by :meth:`TurnTelemetryRecorder.record_allowed_write_telemetry()`
-	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_07_write_telemetry_skips_scratch_meta_and_classifies_worktree_code()`
 	@staticmethod
 	def __collect_write_targets(name: str, args: Mapping[str, Any], cwd: Path | None) -> list[tuple[Path, str | None]]:
 		if name in ('edit_file', 'write_file'):
@@ -137,16 +135,6 @@ class TurnTelemetryRecorder:
 		from Df.Harness.Tdd.CommandInspector import CommandInspector
 		return [(TurnTelemetryRecorder.__abs_target_path(s, cwd), None) for s in (str(t).strip() for t in CommandInspector.shell_write_targets(cmd)) if s]
 	# @used-by :meth:`TurnTelemetryRecorder.record_allowed_telemetry()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_allows_long_code_runs_and_blocks_client_compaction_ceiling()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_latency_stays_fast_on_multi_megabyte_transcript()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_multi_job_launcher_with_lazy_proxy_binds_open_turn_not_stale_handoff()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_recovery_exemptions_pass_through_when_tripped_and_reject_chaining()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_recovery_exemptions_reject_attached_flags_glued_quotes_substitution_and_redirection()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_registry_discovery_code_autonomy_and_client_blocking()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_routes_launcher_handoff_and_enforces_client_project_ceilings()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_skips_untracked_missing_context_and_child_conversations()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_02_recovery_exemptions_cygwin_pwsh_utf8_and_stall_circuit_denial_isolation()`
-	# @used-by :meth:`test_upwork_workflow_roundtrip_and_cold_budget.UpworkWorkflowRoundtripAndColdBudgetTests.test_03_upwork_150_plus_calls_rework_round_and_probe_error_hydration_e2e()`
 	@classmethod
 	def record_allowed_step_telemetry(cls, name: str, args: Mapping[str, Any] | None, payload: Mapping[str, Any] | None, *, backend_override: Path | None=None, settings_fn: Any=None) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
@@ -158,17 +146,12 @@ class TurnTelemetryRecorder:
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.Observers.PreToolReceiptObserver.PreToolReceiptObserver.__record_telemetry()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__flush_telemetry()`
-	# @used-by :meth:`test_opencode_pretool_hooks.OpenCodePreToolHooksTests.test_03_turn_telemetry_recorder_opencode_primary_and_child_attribution()`
 	@classmethod
 	def record_allowed_telemetry(cls, name: str, args: Mapping[str, Any] | None, payload: Mapping[str, Any] | None, *, backend_override: Path | None=None, settings_fn: Any=None) -> dict[str, Any] | None:
 		step_info = cls.record_allowed_step_telemetry(name, args, payload, backend_override=backend_override, settings_fn=settings_fn)
 		cls.record_allowed_write_telemetry(name, args, payload, backend_override=backend_override, settings_fn=settings_fn)
 		return step_info
 	# @used-by :meth:`TurnTelemetryRecorder.record_allowed_telemetry()`
-	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_04_write_telemetry_skips_meta_paths_and_records_worktree_production_writes()`
-	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_05_child_write_telemetry_supports_dual_v2_uri_and_blocks_ancestor_hijack()`
-	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_08_child_transcript_only_ranking_and_handoff_write_telemetry()`
-	# @used-by :meth:`test_turn_telemetry_recorder.TurnTelemetryRecorderTests.test_09_grandchild_multihop_and_pointerless_child_forwards_backend_to_cache_pointer()`
 	@classmethod
 	def record_allowed_write_telemetry(cls, name: str, args: Mapping[str, Any] | None, payload: Mapping[str, Any] | None, *, backend_override: Path | None=None, settings_fn: Any=None) -> None:
 		if name in cls.WRITE_TOOLS and isinstance(payload, Mapping) and payload:

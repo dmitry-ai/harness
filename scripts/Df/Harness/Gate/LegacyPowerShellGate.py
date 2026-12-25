@@ -224,11 +224,6 @@ class LegacyPowerShellGate:
 	def __sub_invocation(inv: ParsedInvocation, toks: tuple[ShellToken, ...], base: str, first: str) -> ParsedInvocation:
 		return replace(inv, tokens=toks, argv=(first, *(t.value for t in toks[1:])), args=tuple((t.value for t in toks[1:])), executable=base, raw_executable=first, wrappers=(), env_overrides=(), redirects=())
 	# @used-by :func:`agent_tools.gates.legacy_powershell.check()`
-	# @used-by :meth:`test_legacy_powershell_gate.LegacyPowerShellGateTests.test_01_denies_explicit_and_standard_wrapped_legacy_powershell()`
-	# @used-by :meth:`test_legacy_powershell_gate.LegacyPowerShellGateTests.test_02_allows_pwsh_bash_and_non_executable_mentions()`
-	# @used-by :meth:`test_legacy_powershell_gate.LegacyPowerShellGateTests.test_06_depth_bound_terminates_without_recursion_error()`
-	# @used-by :meth:`test_legacy_powershell_gate.LegacyPowerShellGateTests.test_07_cmd_and_start_preserve_resolved_tokens_and_quoting()`
-	# @used-by :meth:`test_subprocess_hygiene_run_command_nul.SubprocessHygieneRunCommandNulTests.test_05_r1_audit_vectors_fd_dups_quoted_pwsh_and_python_subprocess()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		cmd = (args or {}).get('CommandLine') if 'run_command' == name else None
 		return self.check_command(str(cmd)) if cmd else None

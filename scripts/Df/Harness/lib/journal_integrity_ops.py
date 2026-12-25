@@ -17,7 +17,6 @@ import re
 SEQUENCE_RECOVERY_FILE = 'sequence-recovery.json'
 _OTHER_JOB_RE = re.compile('~(\\d{10,})')
 # @used-by :func:`dfh_validate_finalize_journal()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def _check_reconciliation_failures(root: Path, cids: set[str]) -> None:
 	by_key, _ = dfh_turn_index_for_project(root)
 	for st in by_key.values():
@@ -51,8 +50,6 @@ def _eligible_active_turn_keys(cid_turns: list[tuple[str, dict]]) -> tuple[set[s
 				steps.update((s for s in st['reserved_journal_steps'] if int is type(s) and 1 <= s))
 	return (keys, steps)
 # @used-by :func:`dfh_collect_conversation_journal_steps()`
-# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_02_turn_receipt_repository_and_group_steps_for_cid()`
-# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_07_running_shell_job_mixed_case_steps_unknown_platform_and_scanner_settings()`
 def _group_steps_for_cid(jdir: Path, cid: str, iter_groups_fn: Any) -> set[int]:
 	steps: set[int] = set()
 	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
@@ -70,7 +67,6 @@ def _group_steps_for_cid(jdir: Path, cid: str, iter_groups_fn: Any) -> set[int]:
 def _is_stale_released_conflict(st: dict | None, entry: dict, existing_ids: set[int], committed_rids: set[str], ack_gaps: set[int]) -> bool:
 	return (not isinstance(st, dict)) or 'conflict' != st.get('status') or bool(_committed_turn_steps(st)) or bool(set(entry.get('request_ids') or ()) & committed_rids) or bool(set(entry.get('steps') or ()) & (existing_ids | ack_gaps))
 # @used-by :func:`_prune_one_conflict_reservation()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def _is_terminal_conflict(st: dict | None, entry: dict, max_existing: int) -> bool:
 	r = False
 	if isinstance(st, dict) and 'conflict' == st.get('status'):
@@ -94,7 +90,6 @@ def _iter_turn_states(turns_dir: Path, read_fn: Any) -> list[tuple[Path, dict]]:
 					pass
 	return r
 # @used-by :func:`dfh_turn_matches_handoff()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def _mentioned_other_job(reqs: list[dict], job_str: str) -> bool:
 	target_num = str(job_str or '').lstrip('~').strip()
 	r = False
@@ -114,7 +109,6 @@ def _prune_one_conflict_reservation(jdir: Path, turn_key: str, entry: dict, st: 
 	return r
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`dfh_prune_overlapping_reservations()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def _subtract_entry_overlap(entry: dict, req_set: set[str], committed_steps: set[int]) -> tuple[dict | None, bool]:
 	e_reqs, e_steps = (list(entry.get('request_ids') or ()), list(entry.get('steps') or ()))
 	if dfh_is_released_conflict(entry):
@@ -157,11 +151,10 @@ def dfh_check_project_journal_problems(pp: Any) -> list[dict]:
 			r.append(problem('journal.orphaned_reservation', pp.rel_to_root(res_file), msg, file=res_file))
 	return r
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
-# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
+# @used-by unused
 def dfh_classify_ag_liveness(st: dict[str, Any], cid: str) -> str:
 	return LivenessProbe.classify_antigravity_liveness(st, cid)
 # @used-by :func:`Df.Harness.lib.completion_core.dfh_conversation_journal_steps()`
-# @used-by :meth:`test_opencode_lifecycle_and_liveness.OpenCodeLifecycleAndLivenessTests.test_07_running_shell_job_mixed_case_steps_unknown_platform_and_scanner_settings()`
 def dfh_collect_conversation_journal_steps(t_dir: Path, jdir: Path, cid: str, *, iter_groups_fn: Any, iter_res_fn: Any, read_fn: Any, same_j_fn: Any) -> list[int]:
 	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
 	cid_low = str(cid or '').strip().lower()
@@ -199,7 +192,6 @@ def dfh_finalize_conflict_turn(root_p: Path, path: Path, value: dict, turn: dict
 		stale = bool(_committed_turn_steps(value)) or (None is not entry and _is_stale_released_conflict(value, entry, dfh_get_existing_step_ids(jdir), set(dfh_completed_request_group_index(jdir)), dfh_acknowledged_sequence_gaps(jdir)))
 		(dfh_release_turn_steps if stale else dfh_mark_conflict_reservation_released)(jdir, value['key'], request_ids=req_ids)
 # @used-by :meth:`Df.Harness.Workflow.HealthAuditor.HealthAuditor.check_project()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def dfh_finalize_project_check(pp: Any, issues: list[dict], default_file: Path) -> dict:
 	issues.extend(dfh_check_project_journal_problems(pp))
 	for issue in issues:
@@ -207,18 +199,15 @@ def dfh_finalize_project_check(pp: Any, issues: list[dict], default_file: Path) 
 			issue['file'] = str(default_file)
 	return {'issues': issues, 'semantic_truth_verified': False, 'valid': not issues}
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
-# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
+# @used-by unused
 def dfh_is_ag_turn_abandoned(st: dict[str, Any], cid: str) -> bool:
 	return LivenessProbe.is_ag_turn_abandoned(st, cid)
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_sync_and_upgrade()`
-# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
 # @used-by :mod:`agent_tools.journal_liveness`
 def dfh_is_conversation_running_live(r_key: str, entry: dict[str, Any], by_key: dict[str, dict[str, Any]]) -> bool:
 	return LivenessProbe.is_conversation_running_live(r_key, entry, by_key)
 # @used-by :func:`dfh_validate_step_cli()`
 # @used-by :meth:`Df.Harness.Project.Rename.PostRenameVerifier.PostRenameVerifier.__collect_journal_errors()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def dfh_journal_validation_errors(jdir: Path, *, project_root: Path | None=None, strict_sequence: bool=False) -> list[str]:
 	eff = Path(jdir).resolve()
 	r: list[str] = []
@@ -233,13 +222,11 @@ def dfh_journal_validation_errors(jdir: Path, *, project_root: Path | None=None,
 # @used-by :func:`dfh_check_project_journal_problems()`
 # @used-by :func:`dfh_journal_validation_errors()`
 # @used-by :func:`dfh_validate_finalize_journal()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def dfh_missing_contiguous_steps(jdir: Path, ids: set[int]) -> list[int]:
 	return sorted((set(range(1, max(ids) + 1)) - set(ids)) - dfh_acknowledged_sequence_gaps(jdir)) if ids else []
 # @used-by :func:`dfh_check_project_journal_problems()`
 # @used-by :func:`dfh_journal_validation_errors()`
 # @used-by :func:`dfh_validate_finalize_journal()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_conflict_sync_prune_and_adopt_conflict_preserves_multi_step_reservation()`
 def dfh_orphaned_reservation_issues(jdir: Path, *, project_root: Path | None=None, conversation_ids: set[str] | None=None, require_empty_for_cids: bool=False) -> list[str]:
 	from Df.Harness.Journal.IntegrityAuditor import IntegrityAuditor
 	return IntegrityAuditor(jdir, project_root=project_root, conversation_ids=conversation_ids, require_empty_for_cids=require_empty_for_cids).run()['orphaned']
@@ -275,15 +262,11 @@ def dfh_prune_overlapping_reservations(reservations: dict[str, dict], turn_key: 
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
 # @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_foreign_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
-# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_04_prune_stale_open_reservations_handles_gt_max_existing_custom_folder_fn_and_codex_protection()`
 def dfh_prune_stale_open_reservations(root: Path, jdir: Path, *, folder_fn: Any, read_fn: Any, candidate_skips: Any=None, exclude_cids: Any=None) -> list[str]:
 	return LivenessProbe.prune_stale_open_reservations(root, jdir, folder_fn=folder_fn, read_fn=read_fn, candidate_skips=candidate_skips, exclude_cids=exclude_cids)
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_foreign_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
-# @used-by :meth:`test_addon_observability.AddonObservabilityTests.test_conflict_recording_and_reconciliation_prune_terminal_reservations()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_conflict_sync_prune_and_adopt_conflict_preserves_multi_step_reservation()`
-# @used-by :meth:`test_conflict_reservation_adopt.ConflictReservationAdoptTests.test_stale_released_conflict_pruning_and_acknowledged_gap_rejection()`
 def dfh_prune_terminal_conflict_reservations(root: Path, jdir: Path, *, folder_fn: Any, read_fn: Any) -> list[str]:
 	pruned: list[str] = []
 	all_res = dfh_iter_turn_reservations(jdir, include_released=True)
@@ -296,7 +279,7 @@ def dfh_prune_terminal_conflict_reservations(root: Path, jdir: Path, *, folder_f
 				pruned.append(turn_key)
 	return pruned
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
-# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
+# @used-by unused
 def dfh_resolve_ag_summary_db(st: dict[str, Any], cid: str) -> Path | None:
 	return LivenessProbe.resolve_ag_summary_db(st, cid)
 # 2026-12-12 "Retire superseded and unowned committed prepared turns from pending-sync": https://github.com/dmitry-ai/harness/issues/685
@@ -329,11 +312,6 @@ def dfh_sync_begin_turn_state(root: Path, value: dict, native: dict, turn: dict,
 			value.pop('native_reconciliation', None)
 # @used-by :func:`_check_reconciliation_failures()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
-# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_01_aux_turn_suffixes_and_non_turn_state_suffixes_exclude_active_context()`
-# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_05_r2_post_allow_digest_isolation_subdir_scanner_exclusion_multi_cp_and_v1_root()`
-# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
-# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_aux_turn_suffixes_excludes_stall_sidecar_from_turn_scanners()`
-# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_aux_turn_suffixes_excludes_budget_sidecar_from_turn_state_iteration()`
 def dfh_turn_index_for_project(project_root: Path | None) -> tuple[dict[str, dict], dict[str, int]]:
 	by_key: dict[str, dict] = {}
 	max_start: dict[str, int] = {}
@@ -356,8 +334,6 @@ def dfh_turn_matches_handoff(st: dict, st_cid: str, job_str: str | None, prior_c
 	return r
 # @used-by :func:`agent_tools.journal_integrity._reservation_orphan_reason()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
-# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_03_four_state_antigravity_liveness_and_is_ag_turn_abandoned_with_liveness_probe()`
 def dfh_turn_state_orphan_reason(r_key: str, st: dict, cid: str, max_start_by_cid: dict[str, int]) -> str | None:
 	rec, start, st_val = (st.get('native_reconciliation'), st.get('native_start_step'), st.get('status'))
 	if 'open' != st_val:
@@ -370,7 +346,6 @@ def dfh_turn_state_orphan_reason(r_key: str, st: dict, cid: str, max_start_by_ci
 		r = None
 	return r
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.__load_latest_reply()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def dfh_validate_finalize_journal(root: Path, jdir: Path, state: dict) -> set[int]:
 	ids = dfh_get_existing_step_ids(jdir)
 	if not ids or any((dfh_step_errors(jdir, ident) for ident in ids)):
@@ -386,7 +361,6 @@ def dfh_validate_finalize_journal(root: Path, jdir: Path, state: dict) -> set[in
 	_check_reconciliation_failures(root, cids)
 	return ids
 # @used-by :meth:`Df.Harness.Cli.Dispatcher.Dispatcher.__dispatch()`
-# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_journal_integrity_and_records()`
 def dfh_validate_step_cli(args: Any) -> str:
 	steps = sorted(dfh_get_existing_step_ids(args.dir)) if args.all else [args.step]
 	if not steps:

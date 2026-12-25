@@ -189,7 +189,6 @@ def dfh_exec5_status(turn: dict[str, Any], root: Any=None, key: Any=None, *, ops
 	return dfh_recoverable_step_status(turn, 'exec5_violations', 'covered_exec5_steps', root, key, ops=ops)
 # @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__audit_workflow_scope()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_completion_checks_and_admission_guard()`
 # @used-by :mod:`Df.Harness.lib.completion_checks`
 def dfh_factual_kb_note_issues(root: str | Path, turn: dict[str, Any]) -> dict[str, Any]:
 	from agent_tools.knowledge import validate_kb_factual_note
@@ -201,9 +200,6 @@ def dfh_factual_kb_note_issues(root: str | Path, turn: dict[str, Any]) -> dict[s
 		_scan_kb_touched_file(tf, pp, kb_prefix, ev_prefix, r, validate_kb_factual_note)
 	return r
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_turn_checks()`
-# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_01_unchanged_pre_checkpoint_file_auto_verified_after_recover_checkpoint()`
-# @used-by :meth:`test_compaction_sha256_recovery.CompactionSha256RecoveryTests.test_02_modified_or_deleted_file_after_checkpoint_still_blocks_evicted_citations()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_completion_checks_and_admission_guard()`
 def dfh_gate_resolved(root: str | Path, turn: dict[str, Any], value: dict[str, Any]) -> bool:
 	rc = value.get('readiness_check') or {}
 	gid = str(rc.get('gate_id') or '')
@@ -261,7 +257,6 @@ def dfh_intermediate_or_language_issues(requests: Any, response: str, *, ops: di
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
 # @used-by :func:`agent_tools.completion._compaction_status()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__audit_workflow_scope()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_completion_checks_and_admission_guard()`
 def dfh_is_client_deliverable_path(path_text: Any, root: Any=None) -> bool:
 	norm = str(path_text).replace('\\', '/').lower()
 	segs = ('/letters/', '/result/', '/defects/')
@@ -285,7 +280,6 @@ def dfh_is_client_deliverable_path(path_text: Any, root: Any=None) -> bool:
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :func:`dfh_call_turn_status()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
-# @used-by :meth:`test_execution_receipts_issue_first.TestExecutionReceiptsIssueFirst.test_issue_fetcher_and_service_emit_receipts_and_satisfy_issue_first()`
 def dfh_issue_first_status(root: str | Path, turn: dict[str, Any], *, conversation_id: str | None=None, turn_key: str | None=None) -> dict[str, Any]:
 	from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 	from agent_tools.issue_first_gate import evaluate_issue_first_events
@@ -334,10 +328,7 @@ def dfh_similar_projects_metadata(root: str | Path) -> tuple[list[str], list[str
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_active_turn_checks()`
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :func:`dfh_call_turn_status()`
-# @used-by :func:`test_tdd_same_step_and_retired_worktree._scan_both_paths()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
-# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_tdd_receipt_adapter_enforces_red_green_and_enforcement_mock_compat()`
-# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_06_causal_window_1s_ties_denied_write_barriers_and_heuristic_override()`
 def dfh_tdd_status(root: str | Path, turn: dict[str, Any], *, conversation_id: str | None=None, turn_key: str | None=None) -> dict[str, Any]:
 	from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 	from agent_tools.tdd_gate import evaluate_tdd_events
@@ -351,7 +342,6 @@ def dfh_tdd_status(root: str | Path, turn: dict[str, Any], *, conversation_id: s
 	return evaluate_tdd_events(events, require_final_full_green=True, project_root=root)
 # @used-by :func:`agent_tools.completion._violation_recovery()`
 # @used-by :func:`dfh_recoverable_step_status()`
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_completion_checks_and_admission_guard()`
 def dfh_violation_recovery(root: Any, key: Any, *, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	r: dict[str, Any] = {}
 	if None is not root and key:
@@ -363,7 +353,6 @@ def dfh_violation_recovery(root: Any, key: Any, *, ops: dict[str, Any] | None=No
 			except (OSError, ValueError):
 				r = {}
 	return r
-# @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_completion_checks_and_admission_guard()`
 # @used-by :mod:`Df.Harness.lib.completion_checks`
 def dfh_workflow_gate_resolved(root_p: Path, turn: dict[str, Any], kind: str) -> bool:
 	wf_file = dfh_project_paths(root_p, exact_root=True).workflow_json

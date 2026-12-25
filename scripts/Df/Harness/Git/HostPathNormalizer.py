@@ -34,8 +34,6 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_code_write_event()`
 	# @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.__norm_path()`
 	# @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.__ensure_dir_path()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
-	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_host_path_normalizer_and_ntfs_whitespace()`
 	def __init__(self, value: str | Path) -> None:
 		self.__raw = value
 	# 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
@@ -66,7 +64,5 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_code_write_event()`
 	# @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.__norm_path()`
 	# @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.__ensure_dir_path()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_shell_audit_single_class_modules_and_facade()`
-	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_host_path_normalizer_and_ntfs_whitespace()`
 	def normalize(self) -> Path:
 		return PathUriCodec.normalize_host_path(self.__raw)

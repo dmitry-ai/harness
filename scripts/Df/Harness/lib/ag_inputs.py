@@ -78,7 +78,6 @@ def _resolve_ws_context_entry(roots: list, p_roots: list[Path]) -> list:
 		r = [(-1, str(target), 'antigravity-project-id' if target != w_path else 'antigravity-workspace-uris')]
 	return r
 # @used-by :func:`_extract_invoke_output_uuids()`
-# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_trace_effects_review_and_clarifications()`
 def _uuids_from_generic_text(cand_text: str, uuid_re) -> list[str]:
 	r: list[str] = []
 	if not re.search('(?:^|\\n)(?:File Path:\\s*`?file://|Showing lines \\d+-\\d+ of \\d+|Partial read \\(lines \\d+-\\d+ of \\d+\\)|Command exited with code \\d+\\.|Tool is running as a background task)', cand_text):
@@ -88,7 +87,6 @@ def _uuids_from_generic_text(cand_text: str, uuid_re) -> list[str]:
 	return r
 # 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
-# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_01_runtime_json_declares_antigravity_tiers_fail_closed_roles_and_model_pricing()`
 def dfh_antigravity_model_tiers(settings_fn=None) -> tuple[str, ...]:
 	raw = _antigravity_platform_cfg(settings_fn).get('model_tiers')
 	return tuple(dict.fromkeys((item.strip().lower() for item in raw if isinstance(item, str) and item.strip()))) if isinstance(raw, (list, tuple)) else ANTIGRAVITY_MODEL_TIERS
@@ -110,7 +108,6 @@ def dfh_antigravity_model_tiers(settings_fn=None) -> tuple[str, ...]:
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TitleSyncer.TitleSyncer.run()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ToolTraceReader.ToolTraceReader.__resolve_paths()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__init__()`
-# @used-by :meth:`test_antigravity_child_parent_binding_549.AntigravityChildParentBindingTests.test_04_r1_fixes_cli_symmetry_upwork_workspace_guard_and_null_payload_ancestor()`
 def dfh_antigravity_paths(backend=None, *, instance=None, conversation_id=None, settings_fn=None) -> dict:
 	load_cfg = settings_fn if None is not settings_fn else (lambda: SettingsLoader().run())
 	try:
@@ -131,7 +128,6 @@ def dfh_conversation_db_path(backend, conversation_id: str, *, error_msg: str='E
 	return conv_dir / (conversation_id + '.db')
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__collect_subagent_bfs()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__resolve_subagent_child()`
-# @used-by :meth:`test_issue45_to_48.Issue45To48Tests.test_issue45_post_checkpoint_res_citation_and_issue48_recursive_subagent_aggregation()`
 def dfh_extract_subagent_uuids(rows_slice: list) -> list[str]:
 	r: list[str] = []
 	rows_list = rows_slice if isinstance(rows_slice, list) else []
@@ -142,7 +138,6 @@ def dfh_extract_subagent_uuids(rows_slice: list) -> list[str]:
 	return r
 # 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
-# @used-by :meth:`test_ag_orchestrator_executor_metadata.AgOrchestratorExecutorMetadataTests.test_01_runtime_json_declares_antigravity_tiers_fail_closed_roles_and_model_pricing()`
 def dfh_fail_closed_tier_roles(settings_fn=None) -> tuple[str, ...]:
 	raw = _antigravity_platform_cfg(settings_fn).get('fail_closed_tier_roles')
 	return tuple(dict.fromkeys((item.strip().upper() for item in raw if isinstance(item, str) and item.strip()))) if isinstance(raw, (list, tuple)) else DEFAULT_FAIL_CLOSED_TIER_ROLES

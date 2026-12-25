@@ -61,9 +61,6 @@ _FLOW_OPTIONS = {
 }
 class CliRunner:
 	# @used-by :func:`agent_tools.text_cli.main()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_text.DfHarnessS11Wave2CCovTextTests.test_cli_runner_source_render_and_text_helpers()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_claims_sources_and_cli_runner_classes()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 	def __init__(self, argv=None, *, default_kind: str | None='article') -> None:
 		self.__argv = argv
 		self.__default_kind = default_kind
@@ -211,9 +208,6 @@ class CliRunner:
 			print(f'{path}: ' + ', '.join((f'{sum((f.severity == level for f in findings))} {level}(s)' for level in ('error', 'warning', 'note'))))
 		return int(any(('error' == f.severity for f in findings)))
 	# @used-by :func:`agent_tools.text_cli.main()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_text.DfHarnessS11Wave2CCovTextTests.test_cli_runner_source_render_and_text_helpers()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_claims_sources_and_cli_runner_classes()`
-	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 	def run(self) -> int:
 		if hasattr(sys.stdout, 'reconfigure'):
 			sys.stdout.reconfigure(encoding='utf-8')

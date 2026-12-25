@@ -14,7 +14,6 @@ LITE_COMMANDS = frozenset({'lite-disable', 'lite-enable', 'lite-status'})
 REGISTRY: dict[str, dict] = {}
 _LOADED_GROUPS: set[str] = set()
 # @used-by :func:`_register_analysis_builtins()`
-# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 def _exec_cli_docs(_args) -> dict:
 	return {'valid': True, 'commands': list(dfh_registered_commands()), 'markdown': dfh_render_cli_index()}
 # 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
@@ -75,7 +74,6 @@ def _register_browser_builtins() -> None:
 	dfh_register_command('chrome-sync-settings', 'Inspect, diff, and sync transferable chrome://settings preferences between Chrome profiles via chrome.settingsPrivate', (('--source', {'default': 'Default', 'help': 'Source reference Chrome profile directory (default: Default)'}), ('--target', {'required': True, 'help': 'Target Chrome profile directory (e.g. Profile 9)'}), ('--check', {'action': 'store_true', 'help': 'Inspect and diff transferable preferences without mutating target profile'}), ('--user-data-dir', {'type': Path, 'help': 'Override Chrome --user-data-dir (default: runtime.json primary profile path)'}), ('--chrome', {'type': Path, 'help': 'Override chrome.exe path (default: paths.json CHROME_EXE)'}), ('--exclude-prefix', {'action': 'append', 'default': [], 'help': 'Additional preference key prefix to exclude (repeatable)'}), ('--uninstall-ext', {'action': 'append', 'default': [], 'help': 'Extension ID to uninstall from target profile during apply (repeatable)'}), ('--no-extensions', {'dest': 'include_extensions', 'action': 'store_false', 'default': True, 'help': 'Skip inspecting installed extensions in both profiles'})), _handler('dfh_exec_chrome_sync_settings'), exit_code_fn=_exit_if_valid)
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`dfh_ensure_builtin_plugins()`
-# @used-by :meth:`test_wt1_1_atomic_snapshot_and_watchdog.AtomicSnapshotAndWatchdogTests.test_02_snapshot_excludes_shim_keeps_pyc_and_defaults_keep_two()`
 def _register_builtins(group: str | None=None) -> None:
 	groups = ('core', 'arch', 'lite') if None is group else (group,)
 	for g in groups:
@@ -123,12 +121,8 @@ def _register_runtime_builtins() -> None:
 	dfh_register_command('xref-check', 'Validate navigable cross-reference annotations (@used-by, @uses, @see, @override)', (('repo', {'type': Path}), ('--lang', {'choices': ('all', 'python', 'js', 'java'), 'default': 'all'}), ('--file', {'action': 'append', 'default': []}), ('--format', {'choices': ('json', 'text'), 'default': 'json'})), _handler('dfh_exec_xref_check'), exit_code_fn=lambda res: 0 if res.get('valid') else 2, text_fn=_handler('dfh_format_xref'))
 	dfh_register_command('xref-sync', 'Synchronize navigable @used-by and @override/@see cross-reference annotations', (('repo', {'type': Path}), ('--lang', {'choices': ('all', 'python', 'js', 'java'), 'default': 'all'}), ('--dry-run', {'action': 'store_true'}), ('--file', {'action': 'append', 'default': []}), ('--format', {'choices': ('json', 'text'), 'default': 'json'})), _handler('dfh_exec_xref_sync'), text_fn=_handler('dfh_format_xref'))
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
-# @used-by :func:`test_arch_review_cli._run_arch_cli()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__add_all_subparsers()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__add_targeted_subparser()`
-# @used-by :meth:`test_run_tests_suite_timeout_forwarding.RunTestsSuiteTimeoutForwardingTests.test_01_run_tests_cli_and_suite_runner_forward_suite_timeout()`
-# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_03_worktree_land_cli_defaults_record_impact_false_and_routes_suite_timeout()`
-# @used-by :meth:`test_tdd_mechanical_exemption.MechanicalExemptionTests.test_cli_parser_dispatches_tdd_exempt_mechanical_with_turn_key()`
 def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 	dfh_ensure_builtin_plugins(target_cmd=target_cmd)
 	if None is not target_cmd:
@@ -146,11 +140,6 @@ def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 # @used-by :func:`dfh_registered_commands()`
 # @used-by :func:`dfh_render_cli_index()`
 # @used-by :meth:`Df.Harness.Cli.RegistryExecutor.RegistryExecutor.run()`
-# @used-by :meth:`test_code_outline_and_evidence_excerpt.CodeOutlineAndEvidenceExcerptTests.test_04_cli_registry_registration_live_subprocess_and_independent_of_schema_help()`
-# @used-by :meth:`test_schema_help_facade.SchemaHelpFacadeTests.test_01_topics_cli_choices_and_lazy_startup_isolation()`
-# @used-by :meth:`test_telemetry_backfill_cli.TelemetryBackfillCliTests.test_03_cli_registry_wiring_and_lazy_handler()`
-# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_03a_cli_run_tests_worktree_guard_and_verifier_env()`
-# @used-by :meth:`test_worker_semaphore_and_xdist.WorkerSemaphoreAndXdistTests.test_pytest_worksteal_runner_and_cli_runner_option()`
 def dfh_ensure_builtin_plugins(target_cmd: str | None=None) -> None:
 	if not REGISTRY:
 		_LOADED_GROUPS.clear()
@@ -164,28 +153,13 @@ def dfh_ensure_builtin_plugins(target_cmd: str | None=None) -> None:
 # @used-by :func:`_register_builtins()`
 # @used-by :func:`_register_magento_builtins()`
 # @used-by :func:`_register_runtime_builtins()`
-# @used-by :meth:`test_cli_registry.CliRegistryTests.test_dynamic_command_registration_roundtrip()`
 def dfh_register_command(name: str, help_text: str, specs: tuple | list, handler: Callable, *, exit_code_fn: Callable | None=None, text_fn: Callable | None=None) -> None:
 	REGISTRY[name] = {'help': help_text, 'specs': specs, 'handler': handler, 'exit_code_fn': exit_code_fn, 'text_fn': text_fn}
 # @used-by :func:`_exec_cli_docs()`
-# @used-by :meth:`test_arch_m92_wt4_warm_continuation.ArchM92Wt4WarmContinuationTests.test_04_arch_dispatch_cli_registration_and_docs_parity()`
-# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_cli_registry_and_send_message_gate_expose_arch_commands_and_block_verdict_duplication()`
-# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
-# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_03_unprepared_journal_reconciler_packages_turn_artifacts_policy_and_cli_registry()`
-# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
-# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_cli_lite_enable_rejects_unauthorized_and_short_reason()`
-# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_07_cli_commands_registration_help_dry_run_and_exit_codes()`
-# @used-by :meth:`test_repo_tags.RepoTagsTests.test_cli_repo_tag_and_repo_tag_retro_registered()`
-# @used-by :meth:`test_repo_wait_and_retry.RepoWaitAndRetryTests.test_wait_repo_cli_and_registry_expose_wait_repo()`
-# @used-by :meth:`test_schema_help_and_analysis_merge_m10.SchemaHelpAndAnalysisMergeM10Tests.test_schema_help_command_returns_contract_for_all_topics()`
-# @used-by :meth:`test_shadow_replay_m3.ShadowReplayM3Tests.test_exec2_rules_and_readme_document_shadow_replay_gate()`
-# @used-by :meth:`test_tdd_mechanical_exemption.MechanicalExemptionTests.test_cli_registration_and_validation_errors()`
 def dfh_registered_commands() -> tuple[str, ...]:
 	dfh_ensure_builtin_plugins()
 	return tuple(sorted(REGISTRY))
 # @used-by :func:`_exec_cli_docs()`
-# @used-by :meth:`test_cli_registry.CliRegistryTests.test_cli_docs_renders_registered_commands_and_runs_via_cli()`
-# @used-by :meth:`test_df_harness_s11_wave2d_cli_cov.DfHarnessS11Wave2dCliCovTests.test_cli_registry_handlers_formatters_and_docs()`
 def dfh_render_cli_index() -> str:
 	dfh_ensure_builtin_plugins()
 	lines = ['# Registered CLI Commands', '']

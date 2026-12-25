@@ -18,9 +18,6 @@ class WatchdogRunner:
 	__UNITTEST_VALUE_FLAGS = frozenset({'-k', '-p', '-s', '-t'})
 	# @used-by :func:`agent_tools.watchdog_runner.run_test_watchdog()`
 	# @used-by :meth:`WatchdogRunner.run_cli()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
-	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_16_r8_command_parser_wrappers_and_receipt_enrichment()`
 	def __init__(self, argv: list[str] | tuple[str, ...], *, timeout: float=DEFAULT_WATCHDOG_TIMEOUT, timeout_sec: float | None=None, cwd: Path | str | None=None, env: dict[str, str] | None=None) -> None:
 		self.__argv = argv
 		self.__timeout = timeout_sec if None is not timeout_sec else timeout
@@ -47,7 +44,6 @@ class WatchdogRunner:
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`WatchdogRunner.run()`
-	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_01_watchdog_emits_started_ts_worktree_scope_root_and_unittest_targets()`
 	@staticmethod
 	def __emit_fallback_receipt(cmd: list[str], run_id: str, rc: int, timed_out: bool, elapsed: float, cwd: Path | str | None, env: dict[str, str], *, started_ts: str | None=None) -> None:
 		scope = WatchdogRunner.__resolve_scope_root(cmd, cwd, env)
@@ -120,9 +116,6 @@ class WatchdogRunner:
 		return scope
 	# @used-by :func:`agent_tools.watchdog_runner.run_test_watchdog()`
 	# @used-by :meth:`WatchdogRunner.run_cli()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
-	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_runners_and_diff_coverage_receipt_isolation()`
-	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_16_r8_command_parser_wrappers_and_receipt_enrichment()`
 	def run(self) -> dict:
 		cmd = WatchdogRunner.__normalize_cmd(self.__argv)
 		eff_timeout = max(0.1, float(self.__timeout))
@@ -144,7 +137,6 @@ class WatchdogRunner:
 		WatchdogRunner.__emit_fallback_receipt(cmd, run_id, rc, timed_out, elapsed, self.__cwd, base_env, started_ts=started_ts)
 		return {'ok': (not timed_out) and (0 == rc), 'timed_out': timed_out, 'exit_code': rc, 'returncode': rc, 'timeout': eff_timeout, 'elapsed': elapsed, 'command': cmd}
 	# @used-by :func:`agent_tools.watchdog_runner.run_watchdog_cli()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	@staticmethod
 	def run_cli(args) -> dict:
 		res = WatchdogRunner(list(args.cmd or ()), timeout=args.timeout, cwd=args.cwd).run()

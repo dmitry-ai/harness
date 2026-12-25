@@ -162,8 +162,6 @@ class StrategicPivotPackager:
 			return (None, True)
 		ReviewIndexRepository.locked_update(store_root, _apply)
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.prepare_pivot()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_01_sterile_packager_builds_blob_diffs_and_verified_pivot_input()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_06_r1_fixes_declared_alt_parsing_parent_turn_isolation_and_atomic_precondition_guard()`
 	@staticmethod
 	def prepare_pivot(root: Path, parent_id: str, *, issue_url: str | None=None, kind: str='code_diff', repo: Path | None=None, artifact_key: str | None=None, turn_request: str | None=None, platform: str | None=None, instance: str | None=None) -> dict[str, Any]:
 		eff_kind = 'code_diff' if None is not repo else kind
@@ -181,8 +179,6 @@ class StrategicPivotPackager:
 		prompt = PivotPromptEnvelopeSpecification.build_prompt(store_root.as_posix(), pkg_rel)
 		return {'valid': True, 'session_root': sess_root.as_posix(), 'storage_root': store_root.as_posix(), 'artifact_key': key, 'package': pkg_rel, 'package_abspath': pkg_path.resolve().as_posix(), 'package_sha256': pkg_sha, 'strategist_prompt': prompt}
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.read_pivot_input()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_01_sterile_packager_builds_blob_diffs_and_verified_pivot_input()`
-	# @used-by :meth:`test_arch_strategic_pivot_store_and_reset.ArchStrategicPivotStoreAndResetTests.test_06_r1_fixes_declared_alt_parsing_parent_turn_isolation_and_atomic_precondition_guard()`
 	@staticmethod
 	def read_pivot_input(root: Path, package_ref: str, *, parent_id: str | None=None, reviewer_id: str | None=None, repo: Path | None=None) -> dict[str, Any]:
 		store_root, sess_root, _pkg_p, pkg_rel, pkg_sha, pkg = ReviewStorageRouter.locate_package(root, package_ref, repo=repo, parent_id=parent_id)

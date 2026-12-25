@@ -14,7 +14,6 @@ class CommitTagger:
 	# @used-by :func:`agent_tools.repo_tags.ensure_commit_tag()`
 	# @used-by :meth:`Df.Harness.Git.BlobUrlBuilder.BlobUrlBuilder.build()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__ensure_tags()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	def __init__(self, repo: Path | str, *, commit: str='HEAD', date_override: str | None=None, push: bool=False, remote: str='origin') -> None:
 		self.__repo = Path(repo).resolve()
 		self.__commit = commit
@@ -69,7 +68,6 @@ class CommitTagger:
 	# @used-by :func:`agent_tools.repo_tags.ensure_commit_tag()`
 	# @used-by :meth:`Df.Harness.Git.BlobUrlBuilder.BlobUrlBuilder.build()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__ensure_tags()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_ignore_tags_and_repo_wait()`
 	def ensure(self) -> dict:
 		sha, auto_day = self.__commit_sha_and_day()
 		all_tags, by_sha = self.__read_tag_refs()

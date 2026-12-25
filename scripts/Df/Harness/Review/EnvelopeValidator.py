@@ -5,7 +5,6 @@ from Df.Qa.lib.validation.check_strict import df_is_sne
 class EnvelopeValidator:
 	# @used-by :func:`agent_tools.review_alignment.envelope_issues()`
 	# @used-by :meth:`Df.Harness.Review.ReportValidator.ReportValidator.validate()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_alignment_and_classifier_classes()`
 	def __init__(self, data: dict, package: dict, *, review_schema: int, scopes: tuple[str, ...], require_envelope: bool=False) -> None:
 		self.__data = data
 		self.__package = package
@@ -24,7 +23,6 @@ class EnvelopeValidator:
 		return r
 	# @used-by :func:`agent_tools.review_alignment.envelope_issues()`
 	# @used-by :meth:`Df.Harness.Review.ReportValidator.ReportValidator.validate()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_alignment_and_classifier_classes()`
 	def issues(self) -> list[str]:
 		r: list[str] = []
 		if self.__schema != self.__data.get('schema_version'):

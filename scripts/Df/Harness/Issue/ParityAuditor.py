@@ -8,8 +8,6 @@ import json
 class ParityAuditor:
 	# @used-by :func:`agent_tools.issues.parity.check_similar_project_parity()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.audit()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_parity_and_scope_completeness()`
 	def __init__(self, root: Path, repo_touched: dict[Path, set[str]], turn_issues: dict[str, dict], turn_state: dict | None, candidate_repos: list[Path], violations: list[str]) -> None:
 		self.__root = root
 		self.__repo_touched = repo_touched
@@ -95,8 +93,6 @@ class ParityAuditor:
 		return (resolution, matched_ev)
 	# @used-by :func:`agent_tools.issues.parity.check_similar_project_parity()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.audit()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_parity_auditor_pending_peers_read_cache_and_repo_locator()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_parity_and_scope_completeness()`
 	def audit(self) -> dict:
 		from agent_tools.path_registry import canonicalize_root_dir, evaluate_similar_project_touches
 		touched_files = [code_repo / rel for code_repo, rels in sorted(self.__repo_touched.items(), key=lambda x: str(x[0])) for rel in sorted(rels)]
@@ -133,7 +129,6 @@ class ParityAuditor:
 	# @used-by :func:`agent_tools.issues.parity.similar_project_repo_slugs()`
 	# @used-by :meth:`Df.Harness.Issue.PendingPeerFinder.PendingPeerFinder.find()`
 	# @used-by :meth:`ParityAuditor.__evaluate_peer_item()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_parity_and_scope_completeness()`
 	@classmethod
 	def similar_project_repo_slugs(cls, peer_root: Path, *, registry=None) -> list[str]:
 		slugs, seen = ([], set())

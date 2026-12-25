@@ -10,7 +10,6 @@ from agent_tools.storage import write_immutable_bytes
 class ReviewPreparer:
 	# @used-by :func:`agent_tools.text_review.prepare()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_workspace_integrity_and_review_classes()`
 	def __init__(self, root, check: str, parent_id: str, spec=None) -> None:
 		self.__root = root
 		self.__check = check
@@ -28,7 +27,6 @@ class ReviewPreparer:
 		return value
 	# @used-by :func:`agent_tools.text_review.prepare()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_flow.DfHarnessS11Wave2CTextFlowTests.test_workspace_integrity_and_review_classes()`
 	def prepare(self) -> dict:
 		from Df.Harness.Text.Workspace import Workspace
 		root_p = Path(self.__root).resolve()

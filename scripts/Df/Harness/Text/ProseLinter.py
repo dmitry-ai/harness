@@ -10,7 +10,6 @@ class ProseLinter:
 	# @used-by :meth:`Df.Harness.Text.Article.Linter.Linter.lint()`
 	# @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.lint()`
 	# @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_text_core_linters_replayer_and_sections()`
 	def __init__(self, lines: list[Line], kind: str, lang: str, findings: list[Finding], lexicon: list, bans: list) -> None:
 		self.__lines = lines
 		self.__kind = kind
@@ -87,7 +86,6 @@ class ProseLinter:
 	# @used-by :meth:`Df.Harness.Text.Article.Linter.Linter.lint()`
 	# @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.lint()`
 	# @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.check()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_text_core_linters_replayer_and_sections()`
 	def check(self) -> None:
 		for line in self.__lines:
 			if line.kind not in ('prose', 'heading'):

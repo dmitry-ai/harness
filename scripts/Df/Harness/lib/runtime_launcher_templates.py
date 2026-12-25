@@ -330,11 +330,7 @@ GIT_MAIN = (
 )
 _COMPILED_COMMON: dict[str, object] | None = None
 # 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
-# @used-by :meth:`test_hook_runner_watchdog.HookRunnerWatchdogTests.test_default_watchdog_falls_back_to_lkg_on_8s_delay_within_10s()`
-# @used-by :meth:`test_watchdog_event_typed_fail_closed.WatchdogEventTypedFailClosedTests.test_01_pretool_mutating_dispatch_and_malformed_json_fail_closed()`
-# @used-by :meth:`test_watchdog_event_typed_fail_closed.WatchdogEventTypedFailClosedTests.test_02_pretool_readonly_and_recovery_allowlist_pass_while_chaining_denied()`
-# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_01_manifest_and_watchdog_defaults_raised_to_30s_and_25s()`
-# @used-by :meth:`test_watchdog_worktree_self_repair_and_quota.WatchdogWorktreeSelfRepairAndQuotaTests.test_02_worktree_self_repair_allowlist_and_attack_matrix()`
+# @used-by unused
 def dfh_compile_runner_common() -> dict[str, object]:
 	global _COMPILED_COMMON
 	if None is _COMPILED_COMMON:
@@ -344,7 +340,6 @@ def dfh_compile_runner_common() -> dict[str, object]:
 	return _COMPILED_COMMON
 # 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
 # @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_deploy_git_hooks()`
-# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_canonical_hooks_manifest_git_wrapper_runner_and_pre_invocation_emit_lazy_imports()`
 # @used-by :mod:`agent_tools.runtime_snapshot`
 def dfh_git_hook_shell_wrapper(hook_name: str, *, version_info=None) -> str:
 	return (
@@ -363,14 +358,11 @@ def dfh_git_hook_shell_wrapper(hook_name: str, *, version_info=None) -> str:
 # @used-by :func:`dfh_git_hook_shell_wrapper()`
 # @used-by :meth:`Df.Harness.Upwork.GlobalCustomizationManager.GlobalCustomizationManager.canonical_global_hooks()`
 # @used-by :meth:`Df.Harness.Upwork.GlobalCustomizationManager.GlobalCustomizationManager.legacy_timeout_global_hooks()`
-# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_canonical_hooks_manifest_git_wrapper_runner_and_pre_invocation_emit_lazy_imports()`
-# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_python_lazy_import_helpers_gate_on_python_315()`
 def dfh_python_cmd_prefix(version_info=None) -> str:
 	args = dfh_python_lazy_import_args(version_info)
 	return ' '.join(('python', *args)) if args else 'python'
 # 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
 # @used-by :func:`dfh_python_cmd_prefix()`
-# @used-by :meth:`test_python315_lazy_imports_launchers.Python315LazyImportsLaunchersTests.test_python_lazy_import_helpers_gate_on_python_315()`
 def dfh_python_lazy_import_args(version_info=None) -> tuple[str, ...]:
 	ver = tuple(sys.version_info[:2]) if None is version_info else tuple(version_info[:2])
 	return ('-X', 'lazy_imports=all') if (3, 15) <= ver else ()

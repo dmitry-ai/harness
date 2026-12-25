@@ -10,8 +10,6 @@ _HASH_RE = re.compile('^[a-f0-9]{64}$')
 class ManifestPrimaryVerifier:
 	# @used-by :func:`agent_tools.claims._manifest_primary()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.PrimaryCapabilities.PrimaryCapabilities.resolve()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
 	def __init__(self, root, ref: dict) -> None:
 		self.__root = root
 		self.__ref = ref
@@ -81,8 +79,6 @@ class ManifestPrimaryVerifier:
 		return r
 	# @used-by :func:`agent_tools.claims._manifest_primary()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.PrimaryCapabilities.PrimaryCapabilities.resolve()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
 	def verify(self) -> set[str]:
 		from agent_tools.path_registry import project_paths
 		pp = project_paths(self.__root, exact_root=True)

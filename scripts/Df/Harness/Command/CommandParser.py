@@ -131,7 +131,6 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Perf.TimesheetCommon.TimesheetCommon.__inv_category()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__scan_segment_calls()`
 	# @used-by :meth:`Df.Harness.Tdd.ServiceExempt.ServiceExempt.__is_service_inv()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_cpython_script_and_double_dash_parsing()`
 	@classmethod
 	def classify_harness_tool(cls, command: str) -> tuple[str, str] | None:
 		r: tuple[str, str] | None = None
@@ -155,14 +154,11 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__shell_violates_raw()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__may_touch_turns()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.expand_ps_var_paths()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_local_binding_resolver_respects_single_quote_verbatim()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_segments_wrappers_and_python_edge_modes()`
 	@staticmethod
 	def expand_local_vars(command: str) -> str:
 		return LocalBindingResolver().expand_text(command)
 	# @used-by :meth:`Df.Harness.Git.GitReadAudit.GitReadAudit.__has_opt_locks_env()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCommandGuard.WorktreeCommandGuard.__has_managed_delete()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_local_binding_resolver_respects_single_quote_verbatim()`
 	@staticmethod
 	def extract_local_bindings(command: str) -> dict[str, dict[str, str]]:
 		resolver = LocalBindingResolver()
@@ -170,7 +166,6 @@ class CommandParser:
 			resolver.consume_assignment(seg)
 		return {'env': dict(resolver.env_vars), 'local': dict(resolver.local_vars)}
 	# @used-by :meth:`Df.Harness.Gate.RecoveryExemptionPolicy.RecoveryExemptionPolicy.is_recovery_command()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_facade_helpers_cover_watchdog_masking_and_recovery()`
 	@classmethod
 	def is_clean_harness_recovery(cls, command: str) -> bool:
 		invs = cls.parse_all(command)
@@ -181,10 +176,6 @@ class CommandParser:
 			r = None is not hit and 'harness' == hit[0] and hit[1] in cls.__RECOVERY_CMDS and (not inv.redirects) and (not inv.has_heredoc)
 		return r
 	# @used-by :func:`Df.Harness.lib.issue.dfh_is_df_issue_command_text()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_cpython_script_and_double_dash_parsing()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_facade_helpers_cover_watchdog_masking_and_recovery()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_local_binding_resolver_respects_single_quote_verbatim()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_powershell_foreach_and_herestring_heredoc_isolation()`
 	@classmethod
 	def is_df_issue_command(cls, command: str) -> bool:
 		r = False
@@ -197,8 +188,6 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Git.BrowserShortcutAudit.BrowserShortcutAudit.__unsanctioned_text()`
 	# @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.__is_sanctioned()`
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.unpersisted_http_fetch_commands()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_cpython_script_and_double_dash_parsing()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_segments_wrappers_and_python_edge_modes()`
 	@classmethod
 	def is_sanctioned_runner(cls, command: str) -> bool:
 		r = False
@@ -211,7 +200,7 @@ class CommandParser:
 				r = True
 				break
 		return r
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_facade_helpers_cover_watchdog_masking_and_recovery()`
+	# @used-by unused
 	@classmethod
 	def mask_inline_code(cls, command: str) -> str:
 		text = str(command or '')
@@ -266,9 +255,6 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__scan_invocations()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__safe_commit_repo()`
 	# @used-by :meth:`Df.Harness.Tdd.ServiceExempt.ServiceExempt.__is_service_command()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_local_binding_resolver_respects_single_quote_verbatim()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_powershell_foreach_and_herestring_heredoc_isolation()`
-	# @used-by :meth:`test_primary_inspection_counter.PrimaryInspectionCounterTests.test_02_real_reads_subagents_collectors_and_chained_git_read_count_as_primary_inspection()`
 	@classmethod
 	def parse_all(cls, command: str) -> list[ParsedInvocation]:
 		# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
@@ -277,18 +263,11 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.missing_timeout_guard()`
 	# @used-by :meth:`Df.Harness.Gate.RecoveryExemptionPolicy.RecoveryExemptionPolicy.is_recovery_command()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__evaluate_answer_cmd()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_cpython_cli_fsm_matches_live_interpreter()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_cpython_script_and_double_dash_parsing()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_facade_helpers_cover_watchdog_masking_and_recovery()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_segments_wrappers_and_python_edge_modes()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_shell_lexer_value_objects_and_wrappers()`
 	@classmethod
 	def parse_first(cls, command: str) -> ParsedInvocation | None:
 		invs = cls.parse_all(command)
 		return invs[0] if invs else None
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.unwrap_watchdog_prefix()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_facade_helpers_cover_watchdog_masking_and_recovery()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_segments_wrappers_and_python_edge_modes()`
 	@classmethod
 	def unwrap_watchdog(cls, command: str) -> tuple[bool, str]:
 		text = str(command or '')

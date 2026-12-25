@@ -9,8 +9,6 @@ class ObservationResolver:
 	# 2026-12-08 "Add ObservationLoadStrategy for saved error-probe metadata verification": https://github.com/dmitry-ai/harness/issues/634
 	# @used-by :func:`agent_tools.evidence_loader.resolve_http_observation()`
 	# @used-by :meth:`Df.Harness.Analysis.SavedSourceLoader.SavedSourceLoader.load()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
-	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_02_observation_resolver_gates_error_probes_by_flag()`
 	def __init__(self, root, base_url: str, observation: str | None=None, *, allow_probe_metadata: bool=False) -> None:
 		self.__root = root
 		self.__base_url = base_url
@@ -30,8 +28,6 @@ class ObservationResolver:
 		return r
 	# @used-by :func:`agent_tools.evidence_loader.resolve_http_observation()`
 	# @used-by :meth:`Df.Harness.Analysis.SavedSourceLoader.SavedSourceLoader.load()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_evidence_and_observation_classes()`
-	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_02_observation_resolver_gates_error_probes_by_flag()`
 	def resolve(self) -> tuple[str, dict]:
 		obs = self.__observation or self.__lookup_index()
 		if not obs:

@@ -5,7 +5,7 @@ from typing import Any
 # 2016-07-31 Return unique values that appear more than once in `a`, preserving order of first repeat.
 # 2020-01-29 dfa_repeated([1, 2, 2, 2, 2, 3, 3, 3, 4]) => [2, 3].
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/other/repeated.php#L2-L15
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_other_and_part()`
+# @used-by unused
 def dfa_repeated(a: list[Any] | dict[Any, Any]) -> list[Any]:
 	vals = list(a.values()) if isinstance(a, dict) else a
 	seen: list[Any] = []

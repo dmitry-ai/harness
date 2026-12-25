@@ -11,7 +11,6 @@ class InlineCalcVerifier:
 	# @used-by :func:`agent_tools.claims.extract_verified_inline_calc_numbers()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.NumericGrounding.NumericGrounding.__compute()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.StructureAuditor.StructureAuditor.__check_numbers()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_arithmetic_and_grounding_classes()`
 	def __init__(self, text: str, grounded_nums: set[str]) -> None:
 		self.__text = text
 		self.__grounded = grounded_nums
@@ -64,7 +63,6 @@ class InlineCalcVerifier:
 	# @used-by :func:`agent_tools.claims.extract_verified_inline_calc_numbers()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.NumericGrounding.NumericGrounding.__compute()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.StructureAuditor.StructureAuditor.__check_numbers()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_arithmetic_and_grounding_classes()`
 	def extract(self) -> tuple[set[str], list[str]]:
 		verified: set[str] = set()
 		errors: list[str] = []

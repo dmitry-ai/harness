@@ -22,15 +22,13 @@ def _resolve_platform_cfg(platform, *, config=None):
 	return dfh_resolve_platform_cfg(platform, config=config, settings_fn=settings)
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
 # @used-by :meth:`Df.Harness.Upwork.InstancesReporter.InstancesReporter.report()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_custom_adapter_platform_keys_and_instruction_snapshot()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_future_environment_claude_code_is_supported_without_roles_or_adapters()`
 # @used-by :mod:`agent_tools.upwork_project`
 def all_instances(*, config=None, platform=None, include_disabled=True, check_exists=False):
 	return dfh_all_instances(config=config, platform=platform, include_disabled=include_disabled, check_exists=check_exists, settings_fn=settings)
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_default_system_paths_overrides_and_nested_codex_globs()`
+# @used-by unused
 def default_system_paths(platform, inst_id, inst_cfg, plat_cfg=None):
 	return dfh_default_system_paths(platform, inst_id, inst_cfg, plat_cfg)
-# @used-by :meth:`test_source_grounding.SourceGroundingRefactorTests.test_language_neutral_slash_commands_enforce_user_default_locale_without_breaking_english_requests()`
+# @used-by unused
 def default_user_locale(config=None) -> str | None:
 	return dfh_default_user_locale(config=config, settings_fn=settings)
 # @used-by unused
@@ -38,7 +36,6 @@ def enabled_platforms(*, config=None):
 	return dfh_enabled_platforms(config=config, settings_fn=settings)
 # @used-by :func:`Df.Harness.lib.browser.dfh_profile()`
 # @used-by :func:`agent_tools.platforms.codex._cx_ops()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_codex_custom_system_paths_trace_requests_metadata_and_answers()`
 def extract_platform_homes(plat_cfg, *, platform='', include_disabled=False):
 	return dfh_extract_platform_homes(plat_cfg, platform=platform, include_disabled=include_disabled)
 # @used-by :meth:`Df.Harness.Text.DiagnosticsScanner.DiagnosticsScanner.__scan_codex_profiles()`
@@ -56,10 +53,6 @@ def extract_platform_instances(plat_cfg, *, platform='', include_disabled=False)
 # @used-by :meth:`Df.Harness.Perf.TimesheetCommon.TimesheetCommon.__lookup_conversation_trace()`
 # @used-by :meth:`Df.Harness.Perf.TimesheetCommon.TimesheetCommon.__lookup_summary_db_optional()`
 # @used-by :meth:`Df.Harness.Upwork.InstancesReporter.InstancesReporter.report()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_antigravity_verify_native_proof_tool_trace_and_custom_system_paths()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_cross_instance_handoff_and_audit_resolve_antigravity_and_disabled_codex_traces()`
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_03_find_conversation_and_env_precedence()`
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_05_opencode_db_missing_corrupt_schema_and_non_session_ids()`
 # @used-by :mod:`agent_tools.upwork_project`
 def find_conversation_instance(conversation_id, *, platform=None, config=None, include_disabled=True):
 	return dfh_find_conversation_instance(conversation_id, platform=platform, config=config, include_disabled=include_disabled, settings_fn=settings)
@@ -68,24 +61,15 @@ def find_conversation_instance(conversation_id, *, platform=None, config=None, i
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.resolve_target()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.main()`
 # @used-by :meth:`Df.Harness.Upwork.InstancesReporter.InstancesReporter.report()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_custom_adapter_platform_keys_and_instruction_snapshot()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_platform_enabled_false_disables_all_instances_of_environment()`
 # @used-by :mod:`agent_tools.upwork_project`
 def instance_entry(instance_id, *, platform=None, config=None, include_disabled=True):
 	return dfh_instance_entry(instance_id, platform=platform, config=config, include_disabled=include_disabled, settings_fn=settings, instances_fn=platform_instances)
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_live_runtime_declares_environments_instances_enabled_states_and_system_paths()`
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_01_live_runtime_and_paths_register_opencode_a0o_a6o_without_ag_collision()`
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_03_find_conversation_and_env_precedence()`
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_04_explicit_backend_isolation_and_multi_instance_collision()`
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_05_opencode_db_missing_corrupt_schema_and_non_session_ids()`
+# @used-by unused
 def instance_paths(instance_id, *, platform=None, config=None, include_disabled=True):
 	return dfh_instance_paths(instance_id, platform=platform, config=config, include_disabled=include_disabled, settings_fn=settings, instances_fn=platform_instances)
 # @used-by :meth:`Df.Harness.Project.Registry.Registry.__resolve_targets()`
 # @used-by :meth:`Df.Harness.Upwork.GlobalCustomizationManager.GlobalCustomizationManager.antigravity_global_config_dirs()`
 # @used-by :meth:`Df.Harness.Workflow.RegistrationStatusChecker.RegistrationStatusChecker.status()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_live_runtime_declares_environments_instances_enabled_states_and_system_paths()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_platform_enabled_false_disables_all_instances_of_environment()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_single_enabled_codex_instance_works_with_shared_catalog_superset()`
 # @used-by :mod:`agent_tools.upwork_project`
 def platform_active(platform, *, config=None):
 	return dfh_platform_active(platform, config=config, settings_fn=settings)
@@ -116,18 +100,6 @@ def platform_homes(platform, *, config=None, include_disabled=False):
 # @used-by :func:`resolve_opencode_paths()`
 # @used-by :meth:`Df.Harness.Meta.ProjectIdentity.ProjectIdentity.antigravity_project_dirs()`
 # @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__antigravity_dirs_map()`
-# @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_live_runtime_uses_addons_profiles_json_source_and_paths_registers_profile_manager_tests()`
-# @used-by :meth:`test_cleanup_audit.CleanupAuditTests._make_old_project()`
-# @used-by :meth:`test_cleanup_integration.CleanupIntegrationTests._init_and_register()`
-# @used-by :meth:`test_cleanup_lifecycle.CleanupLifecycleTests._make_project()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_antigravity_verify_native_proof_tool_trace_and_custom_system_paths()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_cleanup_custom_system_paths_stop_gate_and_claude_code_only_extensibility()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_cleanup_per_instance_folders_json_uninitialized_instance_and_stop_gate_a6()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_cleanup_skips_disabled_codex_and_checks_all_enabled_antigravity_instances()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_dynamic_folders_json_and_cleanup_without_homes()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_live_runtime_declares_environments_instances_enabled_states_and_system_paths()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_platform_enabled_false_disables_all_instances_of_environment()`
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_01_live_runtime_and_paths_register_opencode_a0o_a6o_without_ag_collision()`
 # @used-by :mod:`agent_tools.upwork_project`
 def platform_instances(platform, *, config=None, include_disabled=False):
 	return dfh_platform_instances(platform, config=config, include_disabled=include_disabled, settings_fn=settings)
@@ -162,25 +134,16 @@ def platform_name(value=None, *, config=None):
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__init__()`
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__init__()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init__()`
-# @used-by :meth:`test_continuation_binding.CodexContinuationTests.selected()`
-# @used-by :meth:`test_portability.CodexEvidenceTests.selected()`
-# @used-by :meth:`test_portability.ProjectionTests.test_native_toml_preserves_settings_and_resolves_models_from_one_config()`
 # @used-by :mod:`agent_tools.upwork_project`
 def platform_settings(name=None):
 	return dfh_platform_settings(name=name, settings_fn=settings)
 # @used-by :func:`agent_tools.configuration.global_codex_instructions()`
 # @used-by :meth:`Df.Harness.Workflow.RegistrationStatusChecker.RegistrationStatusChecker.__resolve_profile()`
-# @used-by :meth:`test_registration_portability.RegistrationProfileTests.test_registration_only_fallback_does_not_relax_native_evidence_profile()`
 # @used-by :mod:`agent_tools.configuration`
 def profile_name(value=None, *, config=None, include_disabled=True):
 	return dfh_profile_name(value=value, config=config, include_disabled=include_disabled, settings_fn=settings)
 # @used-by :func:`agent_tools.platforms.codex._cx_ops()`
 # @used-by :meth:`Df.Harness.Workflow.RegistrationStatusChecker.RegistrationStatusChecker.__resolve_profile()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_custom_adapter_platform_keys_and_instruction_snapshot()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_platform_enabled_false_disables_all_instances_of_environment()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_single_enabled_codex_instance_works_with_shared_catalog_superset()`
-# @used-by :meth:`test_registration_portability.RegistrationProfileTests.test_explicit_unknown_profile_or_unrecognized_home_never_uses_fallback()`
-# @used-by :meth:`test_registration_portability.RegistrationProfileTests.test_registration_only_fallback_does_not_relax_native_evidence_profile()`
 def registration_profile_name(value=None, *, config=None):
 	return dfh_registration_profile_name(value=value, config=config, settings_fn=settings)
 # @used-by :func:`agent_tools.platforms.codex._cx_ops()`
@@ -191,36 +154,28 @@ def registration_profile_name(value=None, *, config=None):
 # @used-by :mod:`agent_tools.upwork_project`
 def request_day(value=None):
 	return dfh_request_day(value=value, settings_fn=settings)
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_cross_instance_handoff_and_audit_resolve_antigravity_and_disabled_codex_traces()`
+# @used-by unused
 def resolve_antigravity_backend(backend=None, *, instance=None, conversation_id=None, config=None):
 	return dfh_resolve_antigravity_backend(backend=backend, instance=instance, conversation_id=conversation_id, config=config, settings_fn=settings, find_conv_fn=find_conversation_instance, instances_fn=platform_instances)
 # @used-by :meth:`Df.Harness.Meta.ProjectIdentity.ProjectIdentity.resolve_ag_paths_safe()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_custom_adapter_platform_keys_and_instruction_snapshot()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_redirected_userprofile_separates_os_user_home_preserves_sandboxes_and_auto_detects_a6()`
 def resolve_antigravity_paths(backend=None, *, instance=None, conversation_id=None, config=None):
 	return dfh_resolve_antigravity_paths(backend=backend, instance=instance, conversation_id=conversation_id, config=config, settings_fn=settings, find_conv_fn=find_conversation_instance, instances_fn=platform_instances)
 # @used-by unused
 def resolve_codex_home(backend=None, *, instance=None, conversation_id=None, config=None, codex_cfg=None):
 	return dfh_resolve_codex_home(backend=backend, instance=instance, conversation_id=conversation_id, config=config, codex_cfg=codex_cfg, settings_fn=settings, find_conv_fn=find_conversation_instance, instances_fn=platform_instances)
 # @used-by :meth:`Df.Harness.Meta.ProjectIdentity.ProjectIdentity.resolve_codex_paths_safe()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_custom_adapter_platform_keys_and_instruction_snapshot()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_dynamic_folders_json_and_cleanup_without_homes()`
 def resolve_codex_paths(backend=None, *, instance=None, conversation_id=None, config=None, codex_cfg=None):
 	return dfh_resolve_codex_paths(backend=backend, instance=instance, conversation_id=conversation_id, config=config, codex_cfg=codex_cfg, settings_fn=settings, find_conv_fn=find_conversation_instance, instances_fn=platform_instances)
 # 2026-12-12 "Register OpenCode platform layout and A0.O/A6.O profile resolution in runtime and paths": https://github.com/dmitry-ai/harness/issues/687
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_03_find_conversation_and_env_precedence()`
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_04_explicit_backend_isolation_and_multi_instance_collision()`
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_05_opencode_db_missing_corrupt_schema_and_non_session_ids()`
+# @used-by unused
 def resolve_opencode_paths(backend=None, *, instance=None, conversation_id=None, config=None):
 	return dfh_resolve_opencode_paths(backend=backend, instance=instance, conversation_id=conversation_id, config=config, settings_fn=settings, find_conv_fn=find_conversation_instance, instances_fn=platform_instances)
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
-# @used-by :meth:`test_portability.ProjectionTests.test_native_toml_preserves_settings_and_resolves_models_from_one_config()`
 # @used-by :mod:`agent_tools.upwork_project`
 def role_settings(platform, role, seen=()):
 	return dfh_role_settings(platform, role, seen=seen, settings_fn=settings)
 # @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.is_inside_sanctioned_code()`
 # @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.__is_sanctioned_addon()`
-# @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_sanctioned_addon_roots_and_cdp_bypass_gate()`
 def sanctioned_addon_code_roots(config=None):
 	return dfh_cached_addon_roots(config, sys.modules[__name__], _expand_path)
 # @used-by :func:`Df.Harness.lib.browser.dfh_headless_mcp_args()`
@@ -325,44 +280,6 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :meth:`Df.Harness.Upwork.ProjectDirResolver.ProjectDirResolver.resolve_or_create()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.initialize()`
 # @used-by :meth:`Df.Harness.Workflow.RegistrationStatusChecker.RegistrationStatusChecker.status()`
-# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.setUp()`
-# @used-by :meth:`live.test_live_chrome_extension_installer.LiveChromeExtensionInstallerTests._assert_harness_ping()`
-# @used-by :meth:`live.test_live_chrome_settings_syncer.LiveChromeSettingsSyncerTests.test_01_live_chrome_139_inspects_and_syncs_settings_without_crash()`
-# @used-by :meth:`live.test_live_headless_shell.LiveHeadlessShellTests.test_01_live_headless_shell_emits_modern_ua_sec_ch_ua_and_js_identity()`
-# @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_copied_materialized_config_stays_isolated_from_live_profiles()`
-# @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_escapes_template_literals_and_rejects_traversal_and_symlinks()`
-# @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_live_runtime_uses_addons_profiles_json_source_and_paths_registers_profile_manager_tests()`
-# @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_projects_addons_profiles_with_overrides_and_env_expansion()`
-# @used-by :meth:`test_addons_profile_adapter.AddonsProfileAdapterTests.test_rejects_conflicts_malformed_schema_and_unknown_overrides()`
-# @used-by :meth:`test_arch_review_cli.ArchReviewCliTests.test_native_profiles_generates_arch_auditor_for_antigravity_and_codex()`
-# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_03_ua_config_js_builds_dynamic_rule_from_stable_feed_via_node()`
-# @used-by :meth:`test_chrome_ua_extension.ChromeUaExtensionTests.test_04_bad_feed_preserves_cached_version_via_node()`
-# @used-by :meth:`test_cleanup.CleanupTests.setUp()`
-# @used-by :meth:`test_cleanup_audit.CleanupAuditTests.setUp()`
-# @used-by :meth:`test_cleanup_integration.CleanupIntegrationTests.setUp()`
-# @used-by :meth:`test_cleanup_lifecycle.CleanupLifecycleTests.setUp()`
-# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests._build_fixture()`
-# @used-by :meth:`test_finalized_project_contract.FinalizedProjectContractTests.setUp()`
-# @used-by :meth:`test_git_ignore.GlobalGitIgnoreTests._make_primary()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.setUp()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_live_runtime_declares_environments_instances_enabled_states_and_system_paths()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_runtime_validation_rejects_invalid_instances_and_dual_homes()`
-# @used-by :meth:`test_issue_first_completion.IssueFirstTurnCompletionAndGitTests.setUp()`
-# @used-by :meth:`test_native_profiles.NativeProfileTests.setUp()`
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_01_live_runtime_and_paths_register_opencode_a0o_a6o_without_ag_collision()`
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_02_addons_adapter_projects_opencode_null_userdata_and_keeps_ag_strict()`
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_03_find_conversation_and_env_precedence()`
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_04_explicit_backend_isolation_and_multi_instance_collision()`
-# @used-by :meth:`test_opencode_runtime_config.OpenCodeRuntimeConfigTests.test_05_opencode_db_missing_corrupt_schema_and_non_session_ids()`
-# @used-by :meth:`test_path_registry.PathRegistryTests.test_redirected_userprofile_separates_os_user_home_preserves_sandboxes_and_auto_detects_a6()`
-# @used-by :meth:`test_portability.ProjectionTests.test_global_instructions_are_read_safely_and_local_override_keeps_its_priority()`
-# @used-by :meth:`test_portability.ProjectionTests.test_native_toml_preserves_settings_and_resolves_models_from_one_config()`
-# @used-by :meth:`test_project_rename.ProjectRenameTests.test_rename_project_cleanup_integration()`
-# @used-by :meth:`test_registration_portability.RegistrationProfileTests.setUp()`
-# @used-by :meth:`test_registration_portability.RegistrationTests.setUp()`
-# @used-by :meth:`test_runtime_cache_and_evidence_fastpath_m9.RuntimeCacheAndEvidenceFastpathM9Tests.test_runtime_settings_cache_invalidates_on_file_or_env_change_and_isolates_mutations()`
-# @used-by :meth:`test_tdd_completion.TddTurnCompletionAndCliTests.setUp()`
-# @used-by :meth:`test_text_browser.TextBrowserTests.test_m2a_extension_manifest_key_and_multi_profile_tab_broker_isolation()`
 # @used-by :mod:`agent_tools.configuration`
 # @used-by :mod:`agent_tools.intake`
 # @used-by :mod:`agent_tools.native_profiles`
@@ -373,14 +290,6 @@ def sanctioned_addon_code_roots(config=None):
 def settings(path=None):
 	return SettingsLoader(path, default_file_fn=default_runtime_file, primary=PRIMARY, code_anchor=_CODE_ANCHOR, registry_file=DEFAULT_REGISTRY_FILE).run()
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.main()`
-# @used-by :meth:`test_cleanup.CleanupTests.test_legacy_discovery_failure_with_conversations_is_preserved_without_an_issue()`
-# @used-by :meth:`test_cleanup.CleanupTests.test_preview_is_read_only_and_apply_cleans_both_platforms_preserving_entire_archive()`
-# @used-by :meth:`test_continuation_binding.AntigravityContinuationTests.test_native_workspace_supports_self_review_and_empty_metadata_keeps_legacy_job_id()`
-# @used-by :meth:`test_continuation_binding.CodexContinuationTests.selected()`
-# @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_future_environment_claude_code_is_supported_without_roles_or_adapters()`
-# @used-by :meth:`test_portability.CodexEvidenceTests.selected()`
-# @used-by :meth:`test_registration_portability.RegistrationProfileTests.test_registration_only_fallback_does_not_relax_native_evidence_profile()`
-# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_cli_turn_resolution_codex_context_and_multiturn_binding()`
 # @used-by :mod:`agent_tools.upwork_project`
 def using(platform=None, profile=None, instance=None):
 	return dfh_using(platform=platform, profile=profile, instance=instance, settings_fn=settings)

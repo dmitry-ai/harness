@@ -31,10 +31,6 @@ class BatchWorktreeLander:
 	__DOCBLOCK_EDGE_RE = re.compile(r'^\s*(?:/\*\*|\*/)\s*$')
 	__UNUSED_USED_BY_RE = re.compile(r'^\s*(?:#|//|\*)\s*(?:-\s*)?@used-by\s+unused\s*$')
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
-	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_02_batch_lander_phase2_retry_hits_cache_across_new_commit_sha()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_04_batch_lander_and_land_suite_runner_forward_record_impact_and_suite_timeout()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_05_worktree_lander_and_batch_lander_dual_channel_proof_and_selective_counter()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_04_worktree_lander_and_batch_lander_record_attempts_and_block_on_escalation()`
 	def __init__(self, worktrees: Sequence[Path | str], cfg: dict, *, max_optimistic_retries: int=2) -> None:
 		self.__raw_wts = tuple((Path(w) for w in worktrees))
 		self.__cfg = cfg
@@ -171,7 +167,6 @@ class BatchWorktreeLander:
 			r = ('branch_mismatch', f'Invalid worktree branch "{br}" for {wt}', None) if (not br) or br in ('HEAD', target_branch) else self.__inspect_commits(RepoGate(wt).main_repo(), wt, br, target_branch)
 		return r
 	# @used-by :meth:`BatchWorktreeLander.__classify_files()`
-	# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_05_xref_classifier_matches_js_java_link_tags_and_preserves_manual_and_new_unused()`
 	@classmethod
 	def __is_xref_comment_only(cls, repo: Path, old_ref: str, new_ref: str, path: str) -> bool:
 		old_txt, new_txt = (CommentDiff.git_read_text(repo, ['show', f'{old_ref}:{path}']), CommentDiff.git_read_text(repo, ['show', f'{new_ref}:{path}']))
@@ -234,8 +229,6 @@ class BatchWorktreeLander:
 			r = (self.__fail(main_repo, items[0]['wt'], items[0]['branch'], 'batch_overlap', f"Semantically overlapping files across batch worktrees: {', '.join(overlaps[:8])}", worktrees=[i['wt'] for i in items]), None, []) if overlaps else (None, main_repo, items)
 		return r
 	# @used-by :meth:`BatchWorktreeLander.land()`
-	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_fail_closed_and_proof_roundtrip()`
-	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_zero_test_receipt_and_merger_health_skip()`
 	@staticmethod
 	def __record_batch_receipts(main_repo: Path, items: list[dict], res: dict, *, started_ts: str) -> None:
 		# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
@@ -307,7 +300,6 @@ class BatchWorktreeLander:
 		return r if None is not r else self.__fifo_fallback(main_repo, items, prior_runs=total_runs)
 	# @used-by :meth:`BatchWorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`BatchWorktreeLander.__run_optimistic_loop()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_04_batch_lander_and_land_suite_runner_forward_record_impact_and_suite_timeout()`
 	def __stage_and_verify(self, main_repo: Path, items: list[dict], *, under_lease: bool, attempt: int, prior_runs: int) -> tuple[bool, dict | None, int]:
 		cfg, staging, runs, tested_sha = (self.__cfg, None, 0, self.__branch_sha(main_repo, self.__cfg['target_branch']))
 		try:
@@ -344,9 +336,6 @@ class BatchWorktreeLander:
 					r = am.stderr.strip() or am.stdout.strip() or 'Failed to amend combined xref sync'
 		return r
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
-	# @used-by :meth:`test_phase1_verification_cache.Phase1VerificationCacheTests.test_02_batch_lander_phase2_retry_hits_cache_across_new_commit_sha()`
-	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_05_worktree_lander_and_batch_lander_dual_channel_proof_and_selective_counter()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_04_worktree_lander_and_batch_lander_record_attempts_and_block_on_escalation()`
 	def land(self) -> dict:
 		started_ts = datetime.now(timezone.utc).isoformat()
 		err, main_repo, items = self.__preflight()

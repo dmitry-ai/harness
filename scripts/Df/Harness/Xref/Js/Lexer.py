@@ -11,17 +11,11 @@ class Lexer:
 	# @used-by :func:`agent_tools.xref.js_lex.tokenize_js()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.JsLexerProvider.JsLexerProvider.tokenize()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.index_file()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_tdd_and_xref_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_js_xref_classes_tokenize_imports_graph_and_sync()`
 	def __init__(self, source: str) -> None:
 		self.__source = source
 	# @used-by :func:`agent_tools.xref.js_lex.tokenize_js()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.JsLexerProvider.JsLexerProvider.tokenize()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.index_file()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_tdd_and_xref_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_js_xref_classes_tokenize_imports_graph_and_sync()`
-	# @used-by :meth:`test_nonpy_code_style_aspect_checks.NonPyCodeStyleAspectChecksTests.test_01_aspect_catalog_registers_nonpy_specs_lazily_and_js_lexer_provider_memoizes()`
-	# @used-by :meth:`test_nonpy_code_style_aspect_checks.NonPyCodeStyleAspectChecksTests.test_02_nonpy_atomic_checks_enforce_magento_scope_and_share_repo_and_lexer_cache()`
 	def tokenize(self) -> list[tuple[str, str, int]]:
 		toks: list[tuple[str, str, int]] = []
 		prev_words: list[str] = []

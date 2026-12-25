@@ -9,7 +9,6 @@ class RedFlagRenderer:
 	# @used-by :func:`agent_tools.red_flags.render_red_flags()`
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__build_section()`
 	# @used-by :meth:`Df.Harness.Analysis.Renderer.Renderer.render()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_drift_red_flags_and_card_sync_classes()`
 	def __init__(self, value: dict, *, project_card: bool=False, analysis_rel: str='\ua616/KB/Analysis.json') -> None:
 		self.__value = value
 		self.__project_card = project_card
@@ -39,7 +38,6 @@ class RedFlagRenderer:
 	# @used-by :func:`agent_tools.red_flags.render_red_flags()`
 	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__build_section()`
 	# @used-by :meth:`Df.Harness.Analysis.Renderer.Renderer.render()`
-	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_drift_red_flags_and_card_sync_classes()`
 	def render(self) -> str:
 		flags = self.__value.get('red_flags', [])
 		if not flags:

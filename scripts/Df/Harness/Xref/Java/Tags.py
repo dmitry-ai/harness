@@ -17,7 +17,6 @@ class Tags:
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.__sync_java_def_edit()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.check_file_local()`
 	# @used-by :meth:`Tags.collect_file_uses()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_java_xref_classes_tokenize_index_graph_and_sync()`
 	def __init__(self, lines: list[str], anchor_line: int, rel_path: str='') -> None:
 		self.__lines = lines
 		self.__anchor_line = anchor_line
@@ -28,7 +27,6 @@ class Tags:
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.__sync_java_def_edit()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.check_file_local()`
 	# @used-by :meth:`Tags.collect_file_uses()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_java_xref_classes_tokenize_index_graph_and_sync()`
 	def parse_javadoc_block(self) -> dict:
 		end_idx = self.__anchor_line - 2
 		r = {'desc_lines': [], 'end_line': self.__anchor_line - 1, 'has_block': False, 'see': [], 'start_line': self.__anchor_line, 'syntax_errors': [], 'used_by': [], 'uses': []}
@@ -149,7 +147,6 @@ class Tags:
 	# @used-by :func:`agent_tools.xref.java_tags.is_valid_java_external()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.__collect_actual_java_used_by()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.__sync_java_def_edit()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_xref_cov.DfHarnessS11Wave2bXrefCovTests.test_java_xref_covers_enums_anon_classes_overrides_and_external_tags()`
 	@staticmethod
 	def is_valid_external(raw_value: str, repo_root: Path) -> bool:
 		token = raw_value.split()[0] if raw_value.strip() else ''

@@ -7,7 +7,7 @@ from Df.Core.lib.lang.try_ import df_try
 # 2026-11-26 "Port Df/Core/lib/text and reflection helper libraries": https://github.com/dmitry-ai/harness/issues/324
 # 2017-06-09 Trim `s` and truncate to `max_` chars with trailing ellipsis `…` if longer.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/trim.php#L7-L20
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
+# @used-by unused
 def df_chop(s: str, max_: int=0) -> str:
 	t = str(df_trim(s))
 	return t if (not max_) or max_ >= len(t) else f'{df_trim_right(t[:max_ - 1])}…'
@@ -23,7 +23,6 @@ def df_chop(s: str, max_: int=0) -> str:
 # @used-by :meth:`Df.Core.Html.Tag.Tag.__contentStr()`
 # @used-by :meth:`Df.Qa.Dumper.Dumper.__dumpS()`
 # @used-by :meth:`Df.Qa.Failure.Failure._sections()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
 def df_trim(s: Any, charlist: str | None=None, throw: Any=False) -> Any:
 	# @used-by :func:`df_trim()`
 	def _do() -> Any:
@@ -42,25 +41,23 @@ def df_trim(s: Any, charlist: str | None=None, throw: Any=False) -> Any:
 	return df_try(_do, s if False is throw else throw)
 # Strip leading whitespace or explicit `charlist` characters.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/trim.php#L91-L98
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
+# @used-by unused
 def df_trim_left(s: str, charlist: str='') -> str:
 	return s.lstrip(charlist if charlist else ' \t\n\r\0\x0b')
 # Strip trailing whitespace or explicit `charlist` characters.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/trim.php#L100-L107
 # @used-by :func:`df_chop()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
 def df_trim_right(s: str, charlist: str='') -> str:
 	return s.rstrip(charlist if charlist else ' \t\n\r\0\x0b')
 # Chop `trim` prefix and suffix from `s`.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/trim.php#L109-L115
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
+# @used-by unused
 def df_trim_text(s: str, trim: str | list[str]) -> str:
 	return df_trim_text_left_right(s, trim, trim)
 # 2016-10-28 Apply trimming callback `f` against candidate affixes `trimA`, stopping at the first change.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/trim.php#L117-L134
 # @used-by :func:`df_trim_text_left()`
 # @used-by :func:`df_trim_text_right()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
 def df_trim_text_a(s: str, trimA: list[str], f: Callable[[str, str], str]) -> str:
 	r = s
 	orig = len(r)
@@ -81,8 +78,6 @@ def df_trim_text_a(s: str, trimA: list[str], f: Callable[[str, str], str]) -> st
 # @used-by :meth:`Df.Harness.Git.WorktreeStatusInspector.WorktreeStatusInspector.__apply_line()`
 # @used-by :meth:`Df.Harness.Xref.Java.Tags.Tags.__classify_javadoc_line()`
 # @used-by :meth:`Df.Harness.Xref.Js.Tags.Tags.parse_jsdoc_lines()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
-# @used-by :meth:`test_df_harness_dedup_s8.DfHarnessDedupS8Tests.test_normalize_and_trim_delegation_to_df()`
 def df_trim_text_left(s: str | list[str], trim: str | list[str]) -> str | list[str]:
 	if isinstance(s, list):
 		r: str | list[str] = df_map(df_trim_text_left, s, [trim])
@@ -99,14 +94,11 @@ def df_trim_text_left(s: str | list[str], trim: str | list[str]) -> str | list[s
 # @used-by :meth:`Df.Core.Text.Marker.Marker.unmark()`
 # @used-by :meth:`Df.Harness.Xref.Java.Tags.Tags.parse_javadoc_lines()`
 # @used-by :meth:`Df.Harness.Xref.Js.Tags.Tags.parse_jsdoc_lines()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
-# @used-by :meth:`test_df_harness_dedup_s8.DfHarnessDedupS8Tests.test_normalize_and_trim_delegation_to_df()`
 def df_trim_text_left_right(s: str, left: str | list[str], right: str | list[str]) -> str:
 	return str(df_trim_text_right(str(df_trim_text_left(s, left)), right))
 # Chop `trim` suffix (or first matching suffix in list `trim`) from string or list `s`.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/trim.php#L183-L204
 # @used-by :func:`df_trim_text_left_right()`
-# @used-by :meth:`test_df_core_text_misc.DfCoreTextMiscTests.test_text_helpers_part2()`
 def df_trim_text_right(s: str | list[str], trim: str | list[str]) -> str | list[str]:
 	if isinstance(s, list):
 		r: str | list[str] = df_map(df_trim_text_right, s, [trim])

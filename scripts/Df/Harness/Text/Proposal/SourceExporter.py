@@ -7,7 +7,6 @@ from Df.Harness.lib.text_sections import PROPOSAL_REF, dfh_reassemble_lines
 class SourceExporter:
 	# @used-by :func:`agent_tools.proposal.to_source()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__transform_keyed()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_proposal_subsystem_roundtrip_and_fields()`
 	def __init__(self, text: str) -> None:
 		self.__text = text
 	# @used-by :meth:`SourceExporter.export()`
@@ -24,7 +23,6 @@ class SourceExporter:
 		return PROPOSAL_REF.sub(ref, segment)
 	# @used-by :func:`agent_tools.proposal.to_source()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__transform_keyed()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_proposal_subsystem_roundtrip_and_fields()`
 	def export(self) -> str:
 		lines = dfh_scan(self.__text)
 		by_line = {block.line: block for block in Parser(lines).parse()}

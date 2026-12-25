@@ -24,7 +24,6 @@ def _find_direct(a: Any, f: Any, app: list[Any], prep: list[Any], key_pos: int) 
 # @used-by :func:`Df.Core.lib.text.starts_ends.df_starts_with()`
 # @used-by :func:`Df.Qa.lib.bt.main.df_bt_has()`
 # @used-by :func:`Df.Qa.lib.validation.assert_.class_.df_is()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
 def df_find(a1: Any, a2: Any, pAppend: Any=None, pPrepend: Any=None, keyPosition: int=0, nested: bool=False) -> Any:
 	a, f = dfaf(a1, a2)
 	app = [] if None is pAppend else df_array(pAppend)
@@ -41,7 +40,7 @@ def df_find(a1: Any, a2: Any, pAppend: Any=None, pPrepend: Any=None, keyPosition
 	return r
 # 2020-04-25 Recursively search nested dicts for key `k`, returning `d` if absent.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/find.php#L94-L111
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_deep_find_first_insert_and_is()`
+# @used-by unused
 def dfa_r(a: dict[Any, Any], k: str, d: Any=None) -> Any:
 	r: Any = None
 	if k in a and None is not a[k]:

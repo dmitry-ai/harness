@@ -64,7 +64,6 @@ class MarkdownArchProposalSpecification:
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__classify_markdown_sections()`
-	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
 	@classmethod
 	def evaluate_sections(cls, sections: Sequence[str], scan_fn: Callable[[str], list[str]], *, is_issue: bool=False, regression_escalated: bool=False, regression_escalated_sections: Sequence[bool] | None=None) -> tuple[bool, bool]:
 		if is_issue:
@@ -77,14 +76,12 @@ class MarkdownArchProposalSpecification:
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__eval_m_sections_genealogy()`
 	# @used-by :meth:`MarkdownArchProposalSpecification.__evaluate_non_issue_sections()`
-	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_04_design_proxy_filters_test_paths_via_canonical_code_classifier()`
 	def is_affirmative_code_fix(self, section_text: str) -> bool:
 		txt = self.__FENCE_RE.sub('', section_text or '')
 		return self.__has_affirmative_match(self.__CODE_FIX_RE, txt, check_op_group=True, extra_reject_re=self.__FIX_NOUN_PREFIX_RE)
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__matches_unit_pred()`
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__eval_m_sections_genealogy()`
 	# @used-by :meth:`MarkdownArchProposalSpecification.__evaluate_non_issue_sections()`
-	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`
 	def is_satisfied_by(self, section_text: str, signals: Sequence[str] | None=None) -> bool:
 		if signals and 'class_decl' in signals:
 			r = True

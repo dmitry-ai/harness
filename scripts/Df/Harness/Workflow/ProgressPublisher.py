@@ -9,8 +9,6 @@ import os
 class ProgressPublisher:
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.publish_progress()`
 	# @used-by :meth:`Df.Harness.Workflow.StateUpdater.StateUpdater.update()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
-	# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_05_progress_publisher_and_renderer_pass_doc4_hook_mode_across_all_blocks()`
 	def __init__(self, root, state: dict, *, statuses=None) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__pp = project_paths(root, exact_root=True)
@@ -32,8 +30,6 @@ class ProgressPublisher:
 		return lines
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.publish_progress()`
 	# @used-by :meth:`Df.Harness.Workflow.StateUpdater.StateUpdater.update()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
-	# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_05_progress_publisher_and_renderer_pass_doc4_hook_mode_across_all_blocks()`
 	def publish(self) -> dict:
 		from agent_tools.links import markdown_link
 		resolved = StageStatusEvaluator(self.__root, self.__state).evaluate() if None is self.__statuses else self.__statuses

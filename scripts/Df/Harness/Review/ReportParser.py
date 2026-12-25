@@ -7,13 +7,11 @@ class ReportParser:
 	# @used-by :func:`agent_tools.review.parse_report_object()`
 	# @used-by :meth:`Df.Harness.Review.ReportAuthenticator.ReportAuthenticator.__auth_independent()`
 	# @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__load_and_check()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_quorum_and_authorizer_classes()`
 	def __init__(self, text: str) -> None:
 		self.__text = text
 	# @used-by :func:`agent_tools.review.parse_report_object()`
 	# @used-by :meth:`Df.Harness.Review.ReportAuthenticator.ReportAuthenticator.__auth_independent()`
 	# @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__load_and_check()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_quorum_and_authorizer_classes()`
 	def parse(self) -> dict:
 		value = self.__text.strip()
 		if value.startswith('```'):

@@ -10,7 +10,6 @@ from typing import Any
 # @used-by :func:`Df.Qa.lib.validation.param.df_param_sne()`
 # @used-by :func:`Df.Qa.lib.validation.result.df_result_sne()`
 # @used-by :func:`df_est()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_empty_float_and_math()`
 def df_es(v: Any) -> bool:
 	return '' == v
 # 2024-04-14 Return True iff trimming `v` yields the empty string.
@@ -34,27 +33,26 @@ def df_eta(v: Any) -> list[Any] | dict[Any, Any]:
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/empty.php#L75-L88
 # @used-by :func:`Df.Core.lib.array.other.chop.dfa_chop()`
 # @used-by :func:`Df.Core.lib.array.part.df_slice()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_empty_float_and_math()`
 def df_etn(v: Any) -> Any:
 	return v if v else None
 # 2023-07-26 "Implement `df_ets()`": https://github.com/mage2pro/core/issues/280
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/empty.php#L90-L97
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_empty_float_and_math()`
+# @used-by unused
 def df_ets(v: Any) -> Any:
 	return v if v else ''
 # 2024-05-16 "Implement `df_fnes()`": https://github.com/mage2pro/core/issues/374
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/empty.php#L99-L103
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_empty_float_and_math()`
+# @used-by unused
 def df_fnes(v: Any) -> bool:
 	return None is v or '' == v or False is v
 # Convert strict False to None.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/empty.php#L105-L112
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_empty_float_and_math()`
+# @used-by unused
 def df_ftn(v: Any) -> Any:
 	return None if False is v else v
 # 2022-10-15 Convert strict False to an empty string.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/empty.php#L114-L122
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_empty_float_and_math()`
+# @used-by unused
 def df_fts(v: Any) -> Any:
 	return '' if False is v else v
 # 2016-08-04 Return True iff `v` is None or the empty string.
@@ -66,7 +64,6 @@ def df_fts(v: Any) -> Any:
 # @used-by :func:`Df.Core.lib.json.df_json_decode()`
 # @used-by :func:`Df.Qa.lib.validation.assert_.float.df_float()`
 # @used-by :func:`Df.Qa.lib.validation.assert_.int.df_int()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_empty_float_and_math()`
 def df_nes(v: Any) -> bool:
 	return None is v or '' == v
 # Convert None to an empty string, leaving other values untouched.
@@ -75,6 +72,5 @@ def df_nes(v: Any) -> bool:
 # @used-by :meth:`Df.Qa.Trace.Frame.Frame.__class_()`
 # @used-by :meth:`Df.Qa.Trace.Frame.Frame.__function_()`
 # @used-by :meth:`Df.Qa.Trace.Frame.Frame.file()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_empty_float_and_math()`
 def df_nts(v: Any) -> Any:
 	return v if None is not v else ''

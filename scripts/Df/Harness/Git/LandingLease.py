@@ -24,9 +24,6 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
 	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.__lease_for()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
-	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_03_agent_context_detector_landing_lease_enforcement_and_review_input_env()`
 	def __init__(self, repo: Path | str, owner: str | None=None, *, leases_dir: Path | None=None) -> None:
 		resolved = Path(repo).resolve()
 		self.__main_repo = RepoGate(resolved).main_repo() if (resolved / '.git').exists() else resolved
@@ -114,9 +111,6 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
 	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.acquire_lease()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
-	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_03_agent_context_detector_landing_lease_enforcement_and_review_input_env()`
 	def acquire(self, *, wait: bool=False, timeout: float=600.0, ttl: float=DEFAULT_TTL_SECONDS, poll_interval: float=DEFAULT_POLL_SECONDS, pid: int | None=None) -> dict:
 		eff_pid = os.getpid() if None is pid else int(pid)
 		eff_ttl = float(ttl)
@@ -140,7 +134,6 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.acquire_lease()`
 	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.release_hold()`
 	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.release_lease()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
 	def release(self, *, force: bool=False) -> dict:
 		with locked(self.__path.with_suffix('.lock')):
 			state = self.__load()
@@ -159,8 +152,6 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__has_active_lease()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__wait_active_leases()`
 	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.lease_status()`
-	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
-	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_03_agent_context_detector_landing_lease_enforcement_and_review_input_env()`
 	def status(self) -> dict:
 		state = self.__load()
 		self.__prune(state, time.time())

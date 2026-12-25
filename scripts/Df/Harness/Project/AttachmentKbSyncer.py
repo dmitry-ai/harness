@@ -13,7 +13,6 @@ _SEC2_RE = '(?m)^# 2\\. (?:Current Client Project|\\u0422\\u0435\\u043a\\u0443\\
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class AttachmentKbSyncer:
 	# @used-by :func:`agent_tools.knowledge.sync_project_attachments_and_kb()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_knowledge_classes()`
 	def __init__(self, project_root: Path, media_descriptions: dict | None=None, *, fetch_videos: bool=True, extra_sources_fn=None) -> None:
 		self.__project_root = project_root
 		self.__media_descriptions = media_descriptions
@@ -21,7 +20,6 @@ class AttachmentKbSyncer:
 		self.__extra_sources_fn = extra_sources_fn
 	# @used-by :func:`agent_tools.knowledge._replace_section2_in_project_md()`
 	# @used-by :meth:`AttachmentKbSyncer.sync()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_z_project_website_and_extra_loom_coverage()`
 	@staticmethod
 	def replace_section2(existing_md: str, data: dict, extra_sources: list[dict]) -> str:
 		fresh_md = KbProjectMdFormatter({**data, 'extra_sources': extra_sources}).render()
@@ -33,7 +31,6 @@ class AttachmentKbSyncer:
 			r = existing_md[:m_exist.start()] + '# 2. Current Client Project\n' + m_fresh.group(1) + existing_md[m_exist.end():] if m_exist else fresh_md
 		return r
 	# @used-by :func:`agent_tools.knowledge.sync_project_attachments_and_kb()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_knowledge_classes()`
 	def sync(self) -> dict:
 		from agent_tools.path_registry import project_paths
 		pp = project_paths(self.__project_root, exact_root=True)

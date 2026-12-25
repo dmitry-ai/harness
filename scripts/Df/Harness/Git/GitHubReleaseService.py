@@ -23,11 +23,6 @@ _SAFE_TAG_RE = re.compile(r'[^A-Za-z0-9._-]+')
 _SLUG_RE = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
 class GitHubReleaseService:
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_01_create_verifies_tag_sends_utf8_json_and_persists_evidence()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_02_create_rejects_dirty_tree_or_remote_tag_sha_mismatch()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_03_edit_and_readback_mismatch_failure()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_08_non_magento_override_draft_encoding_and_evidence_raw()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_11_allowlist_upwork_entrypoint_var_path_and_intent_precision()`
 	def __init__(self, *, gh_runner: Callable[..., Any] | None=None) -> None:
 		self.__gh_runner = gh_runner
 	# @used-by :meth:`GitHubReleaseService.__fetch_release_by_id()`
@@ -247,10 +242,6 @@ class GitHubReleaseService:
 			raise RuntimeError(f'Release tag {eff_tag!r} in {resolved} is not pushed to origin matching HEAD')
 		return head_sha
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_01_create_verifies_tag_sends_utf8_json_and_persists_evidence()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_02_create_rejects_dirty_tree_or_remote_tag_sha_mismatch()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_08_non_magento_override_draft_encoding_and_evidence_raw()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_11_allowlist_upwork_entrypoint_var_path_and_intent_precision()`
 	def create(self, *, repo_root: Path | None=None, repo: str | None=None, tag: str | None=None, title: str='', body: str='', draft: bool=False, prerelease: bool=False, project_root: Path | None=None) -> dict[str, Any]:
 		slug, eff_tag, head_sha, resolved, is_magento = self.__resolve_target(repo_root, repo, tag, verify_git=None is not repo_root)
 		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
@@ -268,8 +259,6 @@ class GitHubReleaseService:
 		ev_path = self.__persist_evidence(slug, eff_tag, 'create', fetched, project_root=project_root, repo_root=resolved)
 		return {'action': 'create', 'body': fetched.get('body'), 'draft': fetched.get('draft'), 'evidence': ev_path, 'html_url': fetched.get('html_url'), 'id': rid, 'name': fetched.get('name'), 'ok': True, 'prerelease': fetched.get('prerelease'), 'repo': slug, 'tag_name': fetched.get('tag_name'), 'verified': True}
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_03_edit_and_readback_mismatch_failure()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_08_non_magento_override_draft_encoding_and_evidence_raw()`
 	def edit(self, *, repo: str | None=None, repo_root: Path | None=None, tag: str | None=None, title: str='', body: str='', draft: bool=False, prerelease: bool=False, project_root: Path | None=None) -> dict[str, Any]:
 		slug, eff_tag, _, resolved, is_magento = self.__resolve_target(repo_root, repo, tag, verify_git=False)
 		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
@@ -284,7 +273,6 @@ class GitHubReleaseService:
 		ev_path = self.__persist_evidence(slug, eff_tag, 'edit', fetched, project_root=project_root, repo_root=resolved)
 		return {'action': 'edit', 'body': fetched.get('body'), 'draft': fetched.get('draft'), 'evidence': ev_path, 'html_url': fetched.get('html_url'), 'id': rid, 'name': fetched.get('name'), 'ok': True, 'prerelease': fetched.get('prerelease'), 'repo': slug, 'tag_name': fetched.get('tag_name'), 'verified': True}
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_github_release()`
-	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_10_strict_spec_identity_edit_hint_consume_and_mutual_exclusion()`
 	@classmethod
 	def execute_cli(cls, args: Any) -> dict[str, Any]:
 		consume = bool(getattr(args, 'consume_input', False))

@@ -249,10 +249,6 @@ class CommandIncidentClassifier:
 	# @used-by :meth:`CommandIncidentClassifier.__collect_bg_promo_hits()`
 	# @used-by :meth:`CommandIncidentClassifier.__inspect_row_call()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__classify_infra_failure()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_01_snapshot_promote_and_phase2_failures_classified_actionable_without_receipts()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_04_worktree_merger_e2e_fallback_spike_warns_without_blocking_and_row_window_works()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_05_turn_scanner_window_priority_stage_disclosure_recovery_parity_truncation_and_ps_vars()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_03_land_timeout_incident_detector_and_command_incident_classifier_integration()`
 	@classmethod
 	def classify_command_output(cls, cmd: str, out_txt: str, exit_code: int | None) -> dict[str, Any] | None:
 		from Df.Harness.Perf.LandTimeoutIncidentDetector import LandTimeoutIncidentDetector
@@ -267,7 +263,6 @@ class CommandIncidentClassifier:
 		return r
 	# @used-by :meth:`CommandIncidentClassifier.detect_repeated_infra_incidents()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__collect_hook_timeout_incidents()`
-	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_05_turn_scanner_window_priority_stage_disclosure_recovery_parity_truncation_and_ps_vars()`
 	@classmethod
 	def collect_turn_timeout_incidents(cls, turn_context: dict[str, Any] | None, *, store_dir: str | Path | None=None, rows: list[dict[str, Any]] | None=None) -> list[dict[str, Any]]:
 		tc = turn_context if isinstance(turn_context, dict) else {}
@@ -284,8 +279,6 @@ class CommandIncidentClassifier:
 		return r
 	# 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_detect_hook_crashes()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_03_land_timeout_incident_detector_and_command_incident_classifier_integration()`
-	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_06_f1_to_f6_production_turn_state_default_workers_index_batch_repair_lease_and_kind()`
 	@classmethod
 	def detect_repeated_infra_incidents(cls, rows: list[dict[str, Any]], turn: dict[str, Any] | None, *, native: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, store_dir: str | Path | None=None) -> list[dict[str, Any]]:
 		from Df.Harness.Perf.LandTimeoutIncidentDetector import LandTimeoutIncidentDetector

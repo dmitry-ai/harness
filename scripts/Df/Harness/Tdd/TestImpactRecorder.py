@@ -116,9 +116,6 @@ if _here not in _seen:
 	_ACTIVE_RECORDERS: list[TestImpactRecorder] = []
 	_AUDIT_INSTALLED = False
 	# @used-by :meth:`TestImpactRecorder.pytest_plugin()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_02_test_impact_recorder_avoids_global_restart_events_across_tests()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_03_test_impact_recorder_records_in_process_symbols_config_reads_and_free_tool_id()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_06_direct_callback_and_config_predicate_contracts()`
 	def __init__(self, *, repo_root: Path, shards_dir: Path) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 		self.__repo_prefix = os.path.normcase(os.path.realpath(str(self.__repo_root))).rstrip('/\\') + os.sep
@@ -134,7 +131,6 @@ if _here not in _seen:
 		self.__last_module_id = ''
 		self.__test_codes: dict[int, Any] = {}
 	# @used-by :meth:`TestImpactRecorder.start()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_06_direct_callback_and_config_predicate_contracts()`
 	@classmethod
 	def __audit_dispatch(cls, event: str, args: tuple[Any, ...]) -> None:
 		if 'open' == event and cls._ACTIVE_RECORDERS and args and isinstance(args[0], (str, os.PathLike)):
@@ -167,8 +163,6 @@ if _here not in _seen:
 	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`TestImpactRecorder.start()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_02_test_impact_recorder_avoids_global_restart_events_across_tests()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_06_direct_callback_and_config_predicate_contracts()`
 	def __on_py_start(self, code: Any, _offset: int) -> object:
 		code_id = id(code)
 		r: object = None
@@ -214,9 +208,6 @@ if _here not in _seen:
 	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`TestImpactRecorder.pytest_plugin()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_02_test_impact_recorder_avoids_global_restart_events_across_tests()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_03_test_impact_recorder_records_in_process_symbols_config_reads_and_free_tool_id()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_06_direct_callback_and_config_predicate_contracts()`
 	def begin_test(self, nodeid: str) -> None:
 		mod_id = TestImpactRecorder.__normalize_module_id(nodeid)
 		if mod_id != self.__last_module_id:
@@ -230,9 +221,6 @@ if _here not in _seen:
 	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`TestImpactRecorder.pytest_plugin()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_02_test_impact_recorder_avoids_global_restart_events_across_tests()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_03_test_impact_recorder_records_in_process_symbols_config_reads_and_free_tool_id()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_06_direct_callback_and_config_predicate_contracts()`
 	def end_test(self) -> None:
 		self.__nodeid = ''
 		if self.__had_env_nodeid and None is not self.__prev_env_nodeid:
@@ -240,11 +228,6 @@ if _here not in _seen:
 		else:
 			os.environ.pop('HARNESS_IMPACT_NODEID', None)
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_recorded_exec()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_04_test_impact_recorder_subprocess_sitecustomize_and_conftest_xdist_worker()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_07_stacked_sitecustomize_overlays_do_not_recurse_infinitely()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_08_stacked_overlays_execute_downstream_sitecustomize_once()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_09_subprocess_sitecustomize_keeps_sys_modules_free_of_df_agent_tools_ast_and_pathlib()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_10_prepare_env_overlay_clears_inherited_harness_impact_nodeid()`
 	@staticmethod
 	def prepare_env_overlay(repo_root: Path, work_dir: Path, *, base_pythonpath: str | None=None) -> tuple[dict[str, str], Path]:
 		site_dir, shards_dir = (work_dir / 'impact_site', work_dir / 'impact_shards')
@@ -283,8 +266,6 @@ if _here not in _seen:
 				rec.stop_and_flush()
 		return _ImpactPlugin()
 	# @used-by :meth:`TestImpactRecorder.pytest_plugin()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_02_test_impact_recorder_avoids_global_restart_events_across_tests()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_03_test_impact_recorder_records_in_process_symbols_config_reads_and_free_tool_id()`
 	def start(self) -> None:
 		if not TestImpactRecorder._AUDIT_INSTALLED:
 			sys.addaudithook(TestImpactRecorder.__audit_dispatch)
@@ -304,9 +285,6 @@ if _here not in _seen:
 					except ValueError:
 						continue
 	# @used-by :meth:`TestImpactRecorder.pytest_plugin()`
-	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_02_test_impact_recorder_avoids_global_restart_events_across_tests()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_03_test_impact_recorder_records_in_process_symbols_config_reads_and_free_tool_id()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_06_direct_callback_and_config_predicate_contracts()`
 	def stop_and_flush(self) -> Path | None:
 		if self in TestImpactRecorder._ACTIVE_RECORDERS:
 			TestImpactRecorder._ACTIVE_RECORDERS.remove(self)
@@ -325,7 +303,7 @@ if _here not in _seen:
 			os.replace(tmp, dest)
 			r = dest
 		return r
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_03_test_impact_recorder_records_in_process_symbols_config_reads_and_free_tool_id()`
+	# @used-by unused
 	@property
 	def tool_id(self) -> int | None:
 		return self.__tool_id

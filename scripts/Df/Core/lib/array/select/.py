@@ -41,7 +41,6 @@ def _lookup_direct(a: dict[Any, Any] | list[Any], k: Any) -> tuple[bool, Any]:
 # @used-by :meth:`Df.Core.Helper.Text.Text.quote()`
 # @used-by :meth:`Df.Core.O.O.a()`
 # @used-by :meth:`Df.Qa.Trace.Frame.Frame.__getParam()`
-# @used-by :meth:`test_df_core_array.DfCoreArrayTests.test_select_sort_and_unpack()`
 def dfa(a: dict[Any, Any] | list[Any], k: Any, d: Any=None) -> Any:
 	if df_nes(k):
 		r: Any = a

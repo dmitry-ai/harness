@@ -28,7 +28,6 @@ def _float_str(v: Any) -> float:
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/assert/float.php#L16-L61
 # @used-by :func:`Df.Core.lib.float.dff_chop0()`
 # @used-by :func:`df_float_positive()`
-# @used-by :meth:`test_df_qa.TestDfQa.test_assert_float_and_int()`
 def df_float(v: Any, allowNull: bool=True) -> Any:
 	if isinstance(v, (list, dict)):
 		r: Any = df_map(df_float, v, allowNull)
@@ -45,7 +44,6 @@ def df_float(v: Any, allowNull: bool=True) -> Any:
 # 2023-11-27 https://github.com/mage2pro/core/issues/337
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/assert/float.php#L69-L84
 # @used-by :func:`df_float_positive0()`
-# @used-by :meth:`test_df_qa.TestDfQa.test_assert_float_and_int()`
 def df_float_positive(v: Any, allow0: bool=False, throw: bool=True) -> float | None:
 	if not throw:
 		try:
@@ -61,6 +59,6 @@ def df_float_positive(v: Any, allow0: bool=False, throw: bool=True) -> float | N
 	return r
 # 2021-03-06 Validate and convert `v` into a non-negative float (>= 0).
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/assert/float.php#L91
-# @used-by :meth:`test_df_qa.TestDfQa.test_assert_float_and_int()`
+# @used-by unused
 def df_float_positive0(v: Any) -> float:
 	return float(df_float_positive(v, True))

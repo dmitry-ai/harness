@@ -15,8 +15,6 @@ class RepoLinkResolver:
 	__SKIP_STAGED_RE = re.compile(r'(?:^|/)(?:\ua66e|req|res|evidence|plans|scratch)/', re.I)
 	# @used-by :func:`agent_tools.repo_link_gate.resolve_local_github_blob()`
 	# @used-by :meth:`RepoLinkResolver.hydrate_local_urls()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
-	# @used-by :meth:`test_repo_locator_v2_children.RepoLocatorV2ChildrenTests.test_discovers_named_child_repo_under_v2_code_deliverables_root()`
 	def __init__(self, root: Path | None) -> None:
 		self.__root = root
 	# @used-by :meth:`RepoLinkResolver.__validate_github_object()`
@@ -105,7 +103,6 @@ class RepoLinkResolver:
 	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__path_targets_repo()`
 	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__match_source_path()`
 	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__normalize_touched_repos()`
-	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_repo_link_resolver_survives_winerror_1920_on_reparse_point()`
 	@staticmethod
 	def enclosing_github_repo(target: Path) -> tuple[Path | None, str | None]:
 		abs_p = Path(os.path.abspath(str(target)))
@@ -127,7 +124,6 @@ class RepoLinkResolver:
 				break
 		return r
 	# @used-by :func:`agent_tools.repo_link_gate.hydrate_local_repo_urls()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_repo_links_tags_and_worktree_isolation()`
 	@staticmethod
 	def hydrate_local_urls(auditor) -> set[str]:
 		local_urls: set[str] = set()
@@ -143,7 +139,6 @@ class RepoLinkResolver:
 		return local_urls
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_file_uri()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__validate_relative_cross_repo()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_repo_links_tags_and_worktree_isolation()`
 	@staticmethod
 	def is_gitignored(repo: Path, rel_path: str) -> bool:
 		clean = rel_path.strip('/')
@@ -164,7 +159,6 @@ class RepoLinkResolver:
 		return bool(RepoLinkResolver.__SKIP_STAGED_RE.search(norm)) or '/data/scratch/' in norm
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.check_chat()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.check_file()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate_cov.DfHarnessS11Wave2bGateCovTests.test_repo_links_tags_and_worktree_isolation()`
 	@staticmethod
 	def validate_github_url(url: str, root: Path | None) -> list[str]:
 		info = RepoLinkResolver.__parse_github_ref_url(url)
@@ -182,8 +176,6 @@ class RepoLinkResolver:
 		return r
 	# @used-by :func:`agent_tools.repo_link_gate.resolve_local_github_blob()`
 	# @used-by :meth:`RepoLinkResolver.hydrate_local_urls()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_gate.DfHarnessS11Wave2bGateTests.test_gate_staged_and_repo_checks()`
-	# @used-by :meth:`test_repo_locator_v2_children.RepoLocatorV2ChildrenTests.test_discovers_named_child_repo_under_v2_code_deliverables_root()`
 	def resolve_blob(self, url: str) -> tuple[str, str] | None:
 		info = RepoLinkResolver.__parse_github_ref_url(url)
 		r: tuple[str, str] | None = None

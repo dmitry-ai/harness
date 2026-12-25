@@ -73,13 +73,9 @@ class WorkspaceContextFacade:
 				if 'primary' == status and canonical_cid:
 					r = {'backend': data_dir, 'brain_dir': None, 'canon_root': canon_root, 'conversation_id': canonical_cid, 'conversations_db': db_p, 'conversations_dir': None, 'db_path': db_p, 'fast_tracked': True, 'platform': 'opencode', 'projects_dir': None, 'session_id': canonical_cid, 't_path': None}
 		return r
-	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fallback()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_tracked_context()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_tracked_context()`
-	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_01_workspace_context_facade_opencode_primary_child_and_untracked()`
-	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_01_resolve_pre_invocation_and_hook_context_agree_on_nested_and_file_uri()`
-	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_02_multi_instance_terminate_fast_path_and_startup_budget()`
 	@classmethod
 	def resolve_hook_context(cls, payload: dict[str, Any], *, backend_override: Path | None=None, settings_fn: Any=None, allow_transcript_fast_paths: bool=False, allow_opencode: bool=False) -> dict[str, Any] | None:
 		from Df.Harness.lib.hook_opencode_ops import dfh_is_opencode_payload
@@ -98,11 +94,7 @@ class WorkspaceContextFacade:
 					t_path = Path(t_path_raw).resolve() if t_path_raw else None
 					r = cls.__finalize_hook_context(root, session_id, t_path, allow_transcript_fast_paths=allow_transcript_fast_paths, backend_override=backend_override, settings_fn=settings_fn)
 		return r
-	# @used-by :func:`test_contract_invariants._assert_all_hooks_agree()`
 	# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_invocation()`
-	# @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_01_workspace_context_facade_opencode_primary_child_and_untracked()`
-	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_01_resolve_pre_invocation_and_hook_context_agree_on_nested_and_file_uri()`
-	# @used-by :meth:`test_workspace_context_facade.WorkspaceContextFacadeTests.test_02_multi_instance_terminate_fast_path_and_startup_budget()`
 	@classmethod
 	def resolve_pre_invocation(cls, payload: dict[str, Any], *, backend_override: Path | None=None, settings_fn: Any=None) -> tuple[dict | None, dict | None]:
 		from Df.Harness.lib.hook_opencode_ops import dfh_is_opencode_payload

@@ -45,7 +45,6 @@ def _object_store(o: Any) -> dict[str, Any]:
 # @used-by :meth:`Df.Qa.Trace.Frame.Frame.file()`
 # @used-by :meth:`Df.Qa.Trace.Frame.Frame.methodParameter()`
 # @used-by :meth:`Df.Qa.Trace.Frame.Frame.methodR()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cache_dfc_dfcf_and_ram()`
 def dfc(o: Any, f: Callable[..., Any], a: list[Any] | tuple[Any, ...] | None=None, unique: bool=True, offset: int=0) -> Any:
 	args = list(a) if None is not a else []
 	k = _caller_method_key(offset) + ('' if not args else df_hash_a(args)) + ('' if unique else f'{id(f):x}')

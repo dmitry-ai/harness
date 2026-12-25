@@ -6,7 +6,6 @@ class QuestionClaimer:
 	# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
 	__FORBIDDEN_OWNERS = frozenset({'aa', 'af', 'a.a', 'a.f', 'agent', 'arch', 'assistant', 'n/a', 'none', 'null', 'primary', 'self', 'subagent', 'tbd', 'todo', 'unknown'})
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRegistry.QuestionRegistry.claim()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_question_registry_and_auditors()`
 	def __init__(self, root, ident: str, owner: str, *, update_fn=None) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__root = project_paths(root, exact_root=True).root
@@ -27,7 +26,6 @@ class QuestionClaimer:
 				raise ValueError('Another active question owns the same output file')
 		q.update(owner=self.__owner, status='running')
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRegistry.QuestionRegistry.claim()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_question_registry_and_auditors()`
 	def claim(self) -> dict:
 		# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
 		owner = self.validate_owner(self.__owner)

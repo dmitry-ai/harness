@@ -163,7 +163,6 @@ class TurnTelemetryRepository:
 		return r
 	# 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
 	# @used-by :meth:`TurnTelemetryRepository.sync_begin_telemetry()`
-	# @used-by :meth:`test_turn_telemetry_and_stale_open_pruning.TurnTelemetryAndStaleOpenPruningTests.test_01_telemetry_repo_consolidates_launcher_and_fallback_budgets_idempotently_and_syncs_pointers()`
 	@classmethod
 	def consolidate_handoff_telemetry(cls, target_root: Path, target_turns_dir: Path, target_turn_key: str, conversation_id: str, *, source_turns_dirs: Sequence[Path]=(), source_turn_keys: Sequence[str]=(), native_start_step: int | None=None, backend: Path | None=None, launcher_turns_dir: Path | None=None, turn_id: str | None=None, t_path: Path | None=None) -> dict[str, Any]:
 		cid, tk = (str(conversation_id or '').strip().lower(), str(target_turn_key or '').strip())

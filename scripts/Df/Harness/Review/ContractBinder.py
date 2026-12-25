@@ -4,7 +4,6 @@ from __future__ import annotations
 class ContractBinder:
 	# @used-by :func:`agent_tools.review_alignment.bind_contract_envelope()`
 	# @used-by :meth:`Df.Harness.Review.InputReceiptBuilder.InputReceiptBuilder.build()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_alignment_and_classifier_classes()`
 	def __init__(self, contract: dict, package_path: str, package_sha: str, review_mode: str | None=None) -> None:
 		self.__contract = contract
 		self.__pkg_path = package_path
@@ -12,7 +11,6 @@ class ContractBinder:
 		self.__mode = review_mode
 	# @used-by :func:`agent_tools.review_alignment.bind_contract_envelope()`
 	# @used-by :meth:`Df.Harness.Review.InputReceiptBuilder.InputReceiptBuilder.build()`
-	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_alignment_and_classifier_classes()`
 	def bind(self) -> dict:
 		r = dict(self.__contract)
 		if 'falsifier' == self.__mode and isinstance(r.get('falsifier_required_top_level_fields'), list):

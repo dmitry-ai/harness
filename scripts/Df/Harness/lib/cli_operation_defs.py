@@ -63,9 +63,7 @@ def _add_single_operation_parser(sub: Any, command: str, standalone: dict, stage
 		dfh_add_arg_specs(parser, specs)
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`agent_tools.operations.add_parsers()`
-# @used-by :func:`test_claim_graph_rehash_derived._parse_save_analysis_cli()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__add_targeted_subparser()`
-# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.test_05_auth_settle_is_compact_and_cli_forwards_timeout()`
 def dfh_add_operation_parsers(sub: Any, *, add_completion_fn=None, settings_fn=None, target_cmd: str | None=None) -> None:
 	selected = (target_cmd,) if None is not target_cmd and target_cmd in COMMANDS else COMMANDS
 	standalone: dict[str, Any] = {'metrics': (('traces', {'nargs': '*', 'type': Path}), ('--bindings', {'type': Path, 'help': 'conversation ID -> stage/first_step/last_step intervals'}), ('--project', {'type': Path, 'help': 'Optional exact project: observed cache/search/review metrics'}), ('--conversation', {'help': 'Conversation UUID resolved via runtime.json instances (or audit)'})), 'render-analysis': (('input', {'type': Path}), ('--output', {'type': Path}), ('--promote-domain', {'action': 'store_true', 'help': 'Automatically promote a provisional topic folder to the resolved target domain'}))}

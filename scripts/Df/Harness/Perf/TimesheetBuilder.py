@@ -14,9 +14,6 @@ class TimesheetBuilder:
 	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
 	# @used-by :func:`agent_tools.perf.timesheet.build_timesheet()`
 	# @used-by :meth:`TimesheetBuilder.run_cli()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_perf_classes_profile_and_build_timesheets()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_04_timesheet_builder_joins_sqlite_milliseconds_and_hook_timings_including_post_reply_stop()`
 	def __init__(self, trace_path: str | Path, *, conversation_id: str | None=None, summary_db: str | Path | None=None, conversation_db: str | Path | None=None, timing_store_dir: str | Path | None=None, turn_start_step: int | None=None, turn_end_step: int | None=None, top_gaps_limit: int=10) -> None:
 		self.__trace_path = Path(trace_path).resolve()
 		self.__conversation_id = conversation_id
@@ -28,9 +25,6 @@ class TimesheetBuilder:
 		self.__top_gaps_limit = top_gaps_limit
 	# @used-by :func:`agent_tools.perf.timesheet.build_timesheet()`
 	# @used-by :meth:`TimesheetBuilder.run_cli()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_perf_and_test_runner_classes()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_perf_classes_profile_and_build_timesheets()`
-	# @used-by :meth:`test_perf_sqlite_and_hook_telemetry.PerfSqliteAndHookTelemetryTests.test_04_timesheet_builder_joins_sqlite_milliseconds_and_hook_timings_including_post_reply_stop()`
 	def build(self) -> dict[str, Any]:
 		digest, all_rows = TimesheetCommon(self.__trace_path).load_jsonl_rows()
 		surface = TimesheetBuilder.__detect_surface(all_rows)
@@ -119,7 +113,6 @@ class TimesheetBuilder:
 			r = [row for pos, row in enumerate(rows) if (None is start_step or int(row.get('step_index', pos)) >= start_step) and (None is end_step or int(row.get('step_index', pos)) <= end_step)]
 		return r
 	# @used-by :func:`agent_tools.perf.timesheet.run_perf_timesheet_cli()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_perf_analyzers_and_timesheet_cli()`
 	@staticmethod
 	def run_cli(args) -> dict[str, Any]:
 		src = TimesheetCommon.resolve_trace_source(trace=args.trace, conversation=args.conversation, project=args.project, journal_step=args.journal_step, instance=args.instance, platform=args.platform, summary_db=args.summary_db, turn_start_step=args.turn_start_step)

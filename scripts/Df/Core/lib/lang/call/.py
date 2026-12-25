@@ -39,7 +39,6 @@ def _resolve_method(o: Any, f: Any) -> Callable[..., Any] | None:
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/lang/call/.php#L6-L99
 # @used-by :func:`Df.Core.lib.array.map.each.df_each()`
 # @used-by :func:`Df.Core.lib.array.select.column.df_column()`
-# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cross_module_helpers()`
 def df_call(o: Any, f: Any, p: list[Any] | dict[str, Any] | None=None) -> Any:
 	params: list[Any] | dict[str, Any] = [] if None is p else p
 	if isinstance(o, dict):

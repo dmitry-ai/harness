@@ -6,7 +6,6 @@ from types import MappingProxyType
 # 2026-12-23 "Implement StageContext flyweight providers and GateEngine pipeline": https://github.com/dmitry-ai/harness/issues/845
 class Tier0IndexProvider:
 	# @used-by :meth:`Df.Harness.Aspect.StageContext.StageContext.tier0_index()`
-	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_02_stage_context_memoizes_all_lazy_providers_once()`
 	@staticmethod
 	def build(paths: Sequence[str | Path]) -> Mapping[str, str]:
 		out: dict[str, str] = {}

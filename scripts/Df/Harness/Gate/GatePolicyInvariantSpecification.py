@@ -319,11 +319,6 @@ class GatePolicyInvariantSpecification:
 	# 2026-12-09 "Implement GatePolicyInvariantSpecification and wire into StagedGates": https://github.com/dmitry-ai/harness/issues/644
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedGatePolicyCheck.StagedGatePolicyCheck.evaluate()`
 	# @used-by :meth:`GatePolicyInvariantSpecification.verify_staged()`
-	# @used-by :meth:`test_gate_policy_invariant_spec.GatePolicyInvariantSpecTests.test_01_target_filtering_and_sanctioned_lite_preservation()`
-	# @used-by :meth:`test_gate_policy_invariant_spec.GatePolicyInvariantSpecTests.test_02_rejects_client_volume_ceilings_and_unsolicited_lite_prompts()`
-	# @used-by :meth:`test_gate_policy_invariant_spec.GatePolicyInvariantSpecTests.test_03_rejects_review_template_schema_and_bias_drift()`
-	# @used-by :meth:`test_gate_policy_invariant_spec.GatePolicyInvariantSpecTests.test_06_compound_string_neutrality_and_fail_closed_schema_checks()`
-	# @used-by :meth:`test_gate_policy_invariant_spec.GatePolicyInvariantSpecTests.test_07_recursive_binop_children_and_fail_closed_non_dict_or_non_string_schema_entries()`
 	@classmethod
 	def evaluate_source(cls, source: str, *, rel_path: str) -> list[str]:
 		rel = cls.__norm_rel(rel_path)
@@ -332,12 +327,11 @@ class GatePolicyInvariantSpecification:
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__is_spec_target()`
 	# @used-by :meth:`GatePolicyInvariantSpecification.evaluate_source()`
 	# @used-by :meth:`GatePolicyInvariantSpecification.verify_staged()`
-	# @used-by :meth:`test_gate_policy_invariant_spec.GatePolicyInvariantSpecTests.test_01_target_filtering_and_sanctioned_lite_preservation()`
 	@classmethod
 	def is_target(cls, rel_path: str) -> bool:
 		rel = cls.__norm_rel(rel_path)
 		return cls.__SELF_PATH != rel and (rel in cls.__EXACT_TARGETS or (rel.endswith('.py') and rel.startswith(cls.__GATE_PREFIXES)))
-	# @used-by :meth:`test_gate_policy_invariant_spec.GatePolicyInvariantSpecTests.test_05_whole_repository_tree_has_zero_gate_policy_invariant_violations()`
+	# @used-by unused
 	@classmethod
 	def scan_tree(cls, repo_root: Path) -> list[str]:
 		root = Path(repo_root).resolve()
@@ -345,7 +339,6 @@ class GatePolicyInvariantSpecification:
 		rels.extend((e for e in sorted(cls.__EXACT_TARGETS) if (root / e).is_file()))
 		return cls.verify_staged(root, sorted(dict.fromkeys(rels)), use_index=False)
 	# @used-by :meth:`GatePolicyInvariantSpecification.scan_tree()`
-	# @used-by :meth:`test_gate_policy_invariant_spec.GatePolicyInvariantSpecTests.test_04_git_index_isolation_and_staged_gates_integration()`
 	@classmethod
 	def verify_staged(cls, repo_root: Path, staged_paths: Sequence[str], *, use_index: bool=True) -> list[str]:
 		root, errs = (Path(repo_root).resolve(), [])

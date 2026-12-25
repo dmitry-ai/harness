@@ -9,8 +9,7 @@ class Doc4SingleSentenceCheck:
 	ASPECT_ID = 'doc4.single_sentence'
 	RULE_REF = 'DOC-4'
 	__LINE_RE = re.compile(r'^DOC-4\s+Line\s+(\d+):')
-	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
-	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_02_doc4_atomic_checks_evaluate_ratchet_and_respect_surface_waivers()`
+	# @used-by unused
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		out: list[Violation] = []
 		for msg in ctx.doc4_sentence_issues():

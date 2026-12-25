@@ -15,14 +15,10 @@ class Blocks:
 	__ISSUE_ACTION_LABELS = (('create', 'Created'), ('edit', 'Edited'), ('comment', 'Commented'), ('close', 'Closed'))
 	# @used-by :func:`agent_tools.meta.blocks._journal_step_paths()`
 	# @used-by :meth:`Blocks.build_journal_trace()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	def __init__(self, journal_dir: Path, steps: list[int]) -> None:
 		self.__journal_dir, self.__steps = (journal_dir, steps)
 	# @used-by :func:`agent_tools.meta.blocks._journal_step_paths()`
 	# @used-by :meth:`Blocks.build_journal_trace()`
-	# @used-by :meth:`test_df_harness_s11_wave2b.DfHarnessS11Wave2bTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta.DfHarnessS11Wave2bMetaTests.test_meta_classes_render_headers_identity_transcripts_and_metrics()`
 	def step_paths(self) -> tuple[str | list[str] | None, str | list[str] | None]:
 		from agent_tools import journal
 		req_dir, res_dir = journal.journal_pair_dirs(self.__journal_dir)
@@ -183,10 +179,8 @@ class Blocks:
 			r['Effort'] = effort
 		return r
 	# 2026-12-20 "Implement composite deliverable envelope codec and journal artifact header metadata": https://github.com/dmitry-ai/harness/issues/788
-	# @used-by :func:`test_deliverable_reconciliation_parity._build_sample_composite()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__build_header()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
-	# @used-by :meth:`test_deliverable_envelope_codec.DeliverableEnvelopeCodecTests.test_03_inline_dedup_header_artifacts_block_and_stdlib_ops_isolation()`
 	@staticmethod
 	def build_artifacts(turn: dict[str, Any] | None, *, artifacts: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None=None) -> list[dict[str, Any]] | None:
 		from Df.Harness.lib.artifact_envelope_ops import dfh_format_artifact_header_entry
@@ -194,14 +188,12 @@ class Blocks:
 		return [e for item in (raw or ()) if isinstance(item, dict) and (e := dfh_format_artifact_header_entry(item))] or None
 	# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
-	# @used-by :meth:`test_aspect_policy_lite_and_meta.AspectPolicyLiteAndMetaTests.test_02_journal_header_projects_aspect_policy_block_and_preserves_clean_body_sha()`
 	@staticmethod
 	def build_aspect_policy(turn_state: dict[str, Any] | Path | None) -> dict[str, Any] | None:
 		from Df.Harness.Aspect.AspectPolicyPresenter import AspectPolicyPresenter
 		return AspectPolicyPresenter.journal_block(turn_state)
 	# @used-by :func:`agent_tools.meta.blocks._build_clarifications_block()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_blocks_clarifications_builders_problem_codex_and_turn_state()`
 	@staticmethod
 	def build_clarifications(turn: dict[str, Any], state_path: Path | None, tz: Any) -> list[dict[str, Any]] | None:
 		raw = Blocks.__load_turn_clarifications(turn, state_path)
@@ -209,7 +201,6 @@ class Blocks:
 		return items or None
 	# 2026-12-02 "Project turn-mutated GitHub issues into journal response metadata headers": https://github.com/dmitry-ai/harness/issues/516
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
-	# @used-by :meth:`test_journal_metadata_issues_block.JournalMetadataIssuesBlockTests.test_blocks_build_issues_groups_mutating_actions_excludes_fetch_and_isolates_foreign_turns()`
 	@staticmethod
 	def build_issues(turn: dict[str, Any], state_path: Path | None, *, root: Path | None=None) -> dict[str, list[str]] | None:
 		from Df.Harness.Issue.CompetingTurnChecker import CompetingTurnChecker
@@ -239,7 +230,6 @@ class Blocks:
 		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
-	# @used-by :meth:`test_lite_gate_enforcement_policy.LiteGateEnforcementPolicyTests.test_09_journal_header_blocks_builders_renderer_telemetry_and_clean_body_sha()`
 	@staticmethod
 	def build_lite_override(root: Path | None, turn_state: dict[str, Any] | Path | None, *, cid: str | None=None, turn_key: str | None=None) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
@@ -335,9 +325,6 @@ class Blocks:
 	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
 	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_problem()`
-	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_02_builders_detect_env_github_issue_and_blocks_env_with_conversation()`
-	# @used-by :meth:`test_opencode_metadata_and_arch.OpenCodeMetadataAndArchTests.test_06_r2_cross_instance_and_empty_platform_resolution()`
 	@staticmethod
 	def env_with_conversation(env: dict[str, str] | None, conversation_id: str | None, project_root: str | Path | None=None) -> dict[str, str] | None:
 		raw_cid = str(conversation_id or '').strip()
@@ -366,7 +353,6 @@ class Blocks:
 				r = None
 		return r
 	# @used-by :func:`agent_tools.meta.blocks._resolve_hook()`
-	# @used-by :meth:`test_df_harness_s11_wave2b_meta_cov.DfHarnessS11Wave2bMetaCovTests.test_blocks_clarifications_builders_problem_codex_and_turn_state()`
 	@staticmethod
 	def resolve_hook(name: str, module: Any, default: Any) -> Any:
 		facade = sys.modules.get('agent_tools.metadata')
@@ -375,8 +361,6 @@ class Blocks:
 	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_github_issue()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
-	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_04_problem_metadata_cli_conversation_flag_and_launcher_title_filter()`
-	# @used-by :meth:`test_cross_repo_null_issue_and_problem_metadata_cli.CrossRepoNullIssueAndProblemMetadataCliTests.test_05_f1_to_f4_verified_clean_relative_path_platform_and_non_file_uri_hardening()`
 	@staticmethod
 	def summary_title_for_root(summary_row: dict[str, Any] | None, canon_root: Path | None) -> str | None:
 		raw = str(summary_row.get('title') or '').strip() if isinstance(summary_row, dict) else ''

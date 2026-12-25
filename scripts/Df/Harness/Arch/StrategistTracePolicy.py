@@ -55,7 +55,6 @@ class StrategistTracePolicy:
 	# @used-by :func:`Df.Harness.lib.trace_review.dfh_review_trace_defects()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__collect_arch_review_inputs()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.run()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_01_strategist_trace_policy_contracts_and_bare_workspace_binding()`
 	@classmethod
 	def allows_target_repo_roots(cls, role: str | None) -> bool:
 		return str(role or '').strip().upper() in (cls.ROLE_ARCH, cls.ROLE_STRATEGIST)
@@ -63,7 +62,6 @@ class StrategistTracePolicy:
 	# 2026-12-23 "Remove POLICY subagent role from pre-tool gates and provenance provers": https://github.com/dmitry-ai/harness/issues/856
 	# @used-by :func:`Df.Harness.lib.ag_review_wait._match_ag_output()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__anchored_header_slices()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_01_strategist_trace_policy_contracts_and_bare_workspace_binding()`
 	@classmethod
 	def extract_anchored_receipt_headers(cls, text: str, role: str | None) -> list[str]:
 		from Df.Harness.Arch.RoundProofSliceSpecification import RoundProofSliceSpecification
@@ -88,9 +86,6 @@ class StrategistTracePolicy:
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ProofVerifier.ProofVerifier.run()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
-	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_05_negative_security_matrix_envelope_spoof_builder_and_invariant_waiver_blocks()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_01_strategist_trace_policy_contracts_and_bare_workspace_binding()`
-	# @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests.test_01_policy_subagent_adapters_and_strategist_policy_role_are_retired()`
 	@classmethod
 	def infer_role(cls, native: Mapping[str, Any] | None) -> str:
 		meta = native.get('executor_metadata') if isinstance(native, Mapping) else None
@@ -110,7 +105,6 @@ class StrategistTracePolicy:
 	# @used-by :func:`Df.Harness.lib.ag_review_wait._ag_review_input_cmds()`
 	# @used-by :func:`Df.Harness.lib.codex_metadata.dfh_codex_review_inputs()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__extract_part_receipts()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_01_strategist_trace_policy_contracts_and_bare_workspace_binding()`
 	@classmethod
 	def is_input_command(cls, cmd_text: str, role: str | None) -> bool:
 		txt = str(cmd_text or '')
@@ -120,15 +114,11 @@ class StrategistTracePolicy:
 	# @used-by :meth:`StrategistTracePolicy.extract_anchored_receipt_headers()`
 	# @used-by :meth:`StrategistTracePolicy.is_input_command()`
 	# @used-by :meth:`StrategistTracePolicy.prompt_defects()`
-	# @used-by :meth:`test_arch_clean_slate_cegar_pivot.ArchCleanSlateCegarPivotReplayTests.test_05_negative_security_matrix_envelope_spoof_builder_and_invariant_waiver_blocks()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_01_strategist_trace_policy_contracts_and_bare_workspace_binding()`
 	@classmethod
 	def is_strategist(cls, role: str | None) -> bool:
 		return cls.ROLE_STRATEGIST == str(role or '').strip().upper()
 	# 2026-12-23 "Remove POLICY subagent role from pre-tool gates and provenance provers": https://github.com/dmitry-ai/harness/issues/856
 	# @used-by :func:`Df.Harness.lib.trace_review._read_verified_package_repo()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_01_strategist_trace_policy_contracts_and_bare_workspace_binding()`
-	# @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests.test_01_policy_subagent_adapters_and_strategist_policy_role_are_retired()`
 	@staticmethod
 	def package_stem_matches_sha(stem: str, sha: str) -> bool:
 		return stem.endswith('-' + sha[:16]) or (stem.startswith('pivot-') and stem.endswith('-' + sha[:12]))
@@ -146,8 +136,6 @@ class StrategistTracePolicy:
 	# @used-by :func:`Df.Harness.lib.ag_review_wait._match_ag_receipt()`
 	# @used-by :func:`Df.Harness.lib.codex_metadata._match_review_receipt()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__match_part_receipts()`
-	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_01_strategist_trace_policy_contracts_and_bare_workspace_binding()`
-	# @used-by :meth:`test_policy_provenance_and_circuit_breaker.PolicyProvenanceAndCircuitBreakerTests.test_01_policy_subagent_adapters_and_strategist_policy_role_are_retired()`
 	@classmethod
 	def receipt_key(cls, role: str | None) -> str:
 		return {cls.ROLE_ARCH: 'arch_review_input', cls.ROLE_STRATEGIST: 'arch_pivot_input'}.get(str(role or '').strip().upper(), 'upwork_review_input')
