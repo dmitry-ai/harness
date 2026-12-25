@@ -57,6 +57,13 @@ def journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.locked_update()`
 # @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.record_allowed_worktree_edit()`
 # @used-by :meth:`Df.Harness.Arch.WorktreePivotResetter.WorktreePivotResetter.__clear_worktree_tracker()`
+# @used-by :meth:`Df.Harness.Deploy.DeployReceiptStore.DeployReceiptStore.__write_json()`
+# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.__try_acquire_locked()`
+# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.acquire()`
+# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.clear_quarantine()`
+# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.quarantine()`
+# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.release()`
+# @used-by :meth:`Df.Harness.Deploy.PayloadWorkspace.PayloadWorkspace.save_rollback_blob()`
 # @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__try_once()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__unqueue()`
@@ -127,6 +134,11 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.locked_update()`
 # @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.record_allowed_worktree_edit()`
 # @used-by :meth:`Df.Harness.Arch.WorktreePivotResetter.WorktreePivotResetter.__clear_worktree_tracker()`
+# @used-by :meth:`Df.Harness.Deploy.DeployReceiptStore.DeployReceiptStore.__write_json()`
+# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.quarantine()`
+# @used-by :meth:`Df.Harness.Deploy.PayloadWorkspace.PayloadWorkspace.build_rollback_payload()`
+# @used-by :meth:`Df.Harness.Deploy.PayloadWorkspace.PayloadWorkspace.save_rollback_blob()`
+# @used-by :meth:`Df.Harness.Deploy.PayloadWorkspace.PayloadWorkspace.stage_files()`
 # @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__persist_evidence()`
 # @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__write_verified()`
 # @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`

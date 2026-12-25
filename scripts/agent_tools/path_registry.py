@@ -137,6 +137,7 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__persist_report_bytes()`
 # @used-by :meth:`Df.Harness.Arch.WorktreePivotResetter.WorktreePivotResetter.__archive_and_reset()`
 # @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.hydrate_external()`
+# @used-by :meth:`Df.Harness.Deploy.EnvironmentRegistry.EnvironmentRegistry.load()`
 # @used-by :meth:`Df.Harness.Experiment.ArtifactVerifier.ArtifactVerifier.verify()`
 # @used-by :meth:`Df.Harness.Experiment.PlanLoader.PlanLoader.__init__()`
 # @used-by :meth:`Df.Harness.Experiment.PlanPreparer.PlanPreparer.__init__()`
@@ -331,6 +332,7 @@ def store_value(name: str, *, registry: PathRegistry | None=None) -> Any:
 # @used-by :meth:`Df.Harness.Upwork.PdfExtractor.PdfExtractor.find_poppler_tool()`
 def tool_list(name: str, *, project_root: str | Path | None=None, registry: PathRegistry | None=None) -> list[str]:
 	return dfh_tool_list(name, project_root=project_root, registry=registry)
+# @used-by :meth:`Df.Harness.Deploy.SshPosixTransport.SshPosixTransport.__init__()`
 # @used-by :meth:`Df.Harness.Git.HookInstaller.HookInstaller.install()`
 # @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__resolve_node_exe()`
 # @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.__resolve_tool()`

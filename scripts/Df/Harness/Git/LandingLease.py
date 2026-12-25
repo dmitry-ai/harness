@@ -16,6 +16,7 @@ class LandingLease:
 	# @used-by :func:`agent_tools.landing_lease.acquire_lease()`
 	# @used-by :func:`agent_tools.landing_lease.lease_status()`
 	# @used-by :func:`agent_tools.landing_lease.release_lease()`
+	# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.__lease_for()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
 	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__probe()`
@@ -106,6 +107,7 @@ class LandingLease:
 			state['queue'] = [q for q in state['queue'] if self.__owner != q.get('owner')]
 			self.__save(state)
 	# @used-by :func:`agent_tools.landing_lease.acquire_lease()`
+	# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.__try_acquire_locked()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
@@ -127,6 +129,10 @@ class LandingLease:
 			acquired, pos, state = self.__try_once(time.time(), eff_pid, eff_ttl)
 		return {'valid': acquired, 'acquired': acquired, 'timed_out': timed_out, 'owner': self.__owner, 'repo': self.__main_repo.as_posix(), 'lease_file': self.__path.as_posix(), 'position': pos, 'holder': state.get('holder'), 'queue_length': len(state.get('queue') or [])}
 	# @used-by :func:`agent_tools.landing_lease.release_lease()`
+	# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.__try_acquire_locked()`
+	# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.acquire()`
+	# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.clear_quarantine()`
+	# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.release()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
@@ -148,6 +154,7 @@ class LandingLease:
 			self.__save(state)
 		return {'valid': True, 'released': released, 'removed_from_queue': removed, 'owner': self.__owner, 'repo': self.__main_repo.as_posix(), 'holder': state.get('holder'), 'queue_length': len(state.get('queue') or [])}
 	# @used-by :func:`agent_tools.landing_lease.lease_status()`
+	# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.status()`
 	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__probe()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__has_active_lease()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__wait_active_leases()`
