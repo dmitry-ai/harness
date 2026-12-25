@@ -546,6 +546,8 @@ class ImmutableGitReadCache:
 	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__audit_linked_analyses()`
 	# @used-by :meth:`Df.Harness.Grounding.MarkdownBaselineResolver.MarkdownBaselineResolver.__read_snapshot()`
 	# @used-by :meth:`Df.Harness.Grounding.StatementDirValidator.StatementDirValidator.validate()`
+	# @used-by :meth:`Df.Harness.Hook.TracePayloadCompactor.TracePayloadCompactor.__git_dir_from_dot()`
+	# @used-by :meth:`Df.Harness.Hook.TracePayloadCompactor.TracePayloadCompactor.__resolve_objects_dir()`
 	# @used-by :meth:`Df.Harness.Hook.TraceStepJournal.TraceStepJournal.__read_base_dict()`
 	# @used-by :meth:`Df.Harness.Issue.AcceptanceGate.AcceptanceGate.__load_receipt()`
 	# @used-by :meth:`Df.Harness.Issue.BgTaskRecorder.BgTaskRecorder.__bg_fin_outputs()`

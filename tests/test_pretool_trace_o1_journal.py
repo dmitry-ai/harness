@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 import builtins
+import hashlib
 import json
 import os
 import subprocess
@@ -15,12 +16,15 @@ WT_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = WT_ROOT / 'scripts'
 if str(SCRIPTS) not in sys.path:
 	sys.path.insert(0, str(SCRIPTS))
+# 2026-12-25 "Short-circuit loose Git blobs in TracePayloadCompactor via O(1) filesystem lookup": https://github.com/dmitry-ai/harness/issues/921
+from Df.Harness.Hook.TracePayloadCompactor import TracePayloadCompactor
 # @used-by :func:`_build_mixed_transcript()`
 # @used-by :meth:`PretoolTraceO1JournalTests.test_05_linked_worktree_under_agent_dir_still_enforces_issue_first()`
 def _init_repo(repo: Path) -> None:
+	git_exe = TracePayloadCompactor.system_git_exe()
 	repo.mkdir(parents=True, exist_ok=True)
-	subprocess.run(['git', '--no-optional-locks', 'init', '-b', 'main', str(repo)], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
-	subprocess.run(['git', '--no-optional-locks', '-C', str(repo), 'remote', 'add', 'origin', 'https://github.com/acme/demo.git'], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
+	subprocess.run([git_exe, '--no-optional-locks', 'init', '-b', 'main', str(repo)], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
+	subprocess.run([git_exe, '--no-optional-locks', '-C', str(repo), 'remote', 'add', 'origin', 'https://github.com/acme/demo.git'], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
 # @used-by :meth:`PretoolTraceO1JournalTests.test_01_non_write_and_scratch_calls_open_transcript_zero_times()`
 # @used-by :meth:`PretoolTraceO1JournalTests.test_02_cold_code_call_uses_shared_span_reader_append_journal_and_segment_cache()`
 def _build_mixed_transcript(base: Path, *, pairs: int=80) -> tuple[Path, Path, Path, Path]:
@@ -228,5 +232,47 @@ class PretoolTraceO1JournalTests(unittest.TestCase):
 			self.assertEqual([0, 1, 2], [int(r['step_index']) for r in rows_again])
 			loaded = htc.dfh_load_disk_index(idx_path)
 			self.assertEqual([0, 1, 2], [int(r['step_index']) for r in (loaded or {}).get('rows') or ()])
+	# 2026-12-25 "Short-circuit loose Git blobs in TracePayloadCompactor via O(1) filesystem lookup": https://github.com/dmitry-ai/harness/issues/921
+	# @used-by :mod:`unittest`
+	def test_07_trace_payload_compactor_resolves_worktree_commondir_loose_blobs_without_spawning_git(self) -> None:
+		from Df.Harness.Hook.TracePayloadCompactor import TracePayloadCompactor
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			common_git = base / 'main/.git'
+			wt_git_meta = common_git / 'worktrees/wt-1'
+			wt_git_meta.mkdir(parents=True)
+			(wt_git_meta / 'commondir').write_text('../..\n', encoding='utf-8')
+			wt = base / 'wt-1'
+			wt.mkdir()
+			(wt / '.git').write_text(f'gitdir: {wt_git_meta.as_posix()}\n', encoding='utf-8')
+			body = 'v = "' + ('z' * 700) + '"\n'
+			raw = body.encode('utf-8')
+			sha = hashlib.sha1(f'blob {len(raw)}\0'.encode('ascii') + raw).hexdigest()
+			obj_p = common_git / 'objects' / sha[:2] / sha[2:]
+			obj_p.parent.mkdir(parents=True)
+			obj_p.write_bytes(b'loose')
+			crlf_tcs = [{'args': {'Content': body.replace('\n', '\r\n'), 'Path': str(wt / 'a.py')}, 'name': 'write_file'}]
+			with patch('subprocess.run', side_effect=AssertionError('loose blob must not spawn git')):
+				out, chg = TracePayloadCompactor.compact_tool_calls(crlf_tcs, {}, {}, wt)
+			self.assertTrue(chg)
+			self.assertTrue(out[0]['args']['Content']['git_committed'])
+			(wt / '.git').write_text('gitdir: \0broken\n', encoding='utf-8')
+			with patch('subprocess.run', side_effect=OSError('no git')):
+				out_bad, _ = TracePayloadCompactor.compact_tool_calls(crlf_tcs, {}, {}, wt)
+			self.assertFalse(out_bad[0]['args']['Content']['git_committed'])
+			fake_shim = base / 'primary_checkout/scripts/shim'
+			fake_shim.mkdir(parents=True)
+			(fake_shim.parent / 'git_shim.py').write_text('# shim\n', encoding='utf-8')
+			(fake_shim / ('git.exe' if 'nt' == os.name else 'git')).write_bytes(b'MZ')
+			inj = f'"{fake_shim}"{os.pathsep}.{os.pathsep}' + os.environ.get('PATH', '')
+			old_cwd = os.getcwd()
+			try:
+				os.chdir(fake_shim)
+				with patch.dict(os.environ, {'PATH': inj}):
+					resolved = TracePayloadCompactor.system_git_exe()
+			finally:
+				os.chdir(old_cwd)
+			self.assertNotEqual('shim', Path(resolved).parent.name.lower())
+			self.assertNotEqual('.\\git.exe', resolved.lower())
 if '__main__' == __name__:
 	unittest.main()

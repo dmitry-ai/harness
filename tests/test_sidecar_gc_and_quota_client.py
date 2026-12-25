@@ -18,9 +18,11 @@ WT_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = WT_ROOT / 'scripts'
 if str(SCRIPTS) not in sys.path:
 	sys.path.insert(0, str(SCRIPTS))
+# 2026-12-25 "Short-circuit loose Git blobs in TracePayloadCompactor via O(1) filesystem lookup": https://github.com/dmitry-ai/harness/issues/921
+from Df.Harness.Hook.TracePayloadCompactor import TracePayloadCompactor
 # @used-by :func:`_seed_dedup_repo()`
 def _git(repo: Path, *args: str) -> str:
-	proc = subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30, check=True)
+	proc = subprocess.run([TracePayloadCompactor.system_git_exe(), '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30, check=True)
 	return (proc.stdout or '').strip()
 # @used-by :meth:`SidecarGcAndQuotaClientTests.test_06_hook_trace_cache_dedups_only_git_committed_blobs_and_retains_bounded_diff()`
 # @used-by :meth:`SidecarGcAndQuotaClientTests.test_09_hook_trace_cache_cold_vs_warm_consumer_parity_timeout_fail_open_and_target_dedup()`
@@ -282,14 +284,8 @@ class SidecarGcAndQuotaClientTests(unittest.TestCase):
 			server.server_close()
 	# @used-by :mod:`unittest`
 	def test_08_hot_pretool_hook_imports_neither_perf_nor_daemon_quota_client(self) -> None:
-		code = (
-			'import json, sys\n'
-			'sys.path.insert(0, sys.argv[1])\n'
-			'import check_rules_and_server_gate as rg\n'
-			'dec = rg._evaluate_payload({"toolCall": {"name": "read_file", "args": {"Path": "C:/tmp/demo.py"}}})\n'
-			'bad = [m for m in sys.modules if m.startswith("Df.Harness.Perf") or "DaemonQuotaClient" in m]\n'
-			'print(json.dumps({"decision": dec.get("decision"), "bad": bad}))\n'
-		)
+		# 2026-12-25 "Short-circuit loose Git blobs in TracePayloadCompactor via O(1) filesystem lookup": https://github.com/dmitry-ai/harness/issues/921
+		code = 'import json, sys\nsys.path.insert(0, sys.argv[1])\nimport check_rules_and_server_gate as rg\ndec = rg._evaluate_payload({"toolCall": {"name": "read_file", "args": {"Path": "C:/tmp/demo.py"}}})\nbad = [m for m in sys.modules if m.startswith("Df.Harness.Perf") or "DaemonQuotaClient" in m]\nprint(json.dumps({"decision": dec.get("decision"), "bad": bad}))\n'
 		proc = subprocess.run([sys.executable, '-I', '-c', code, str(SCRIPTS.resolve())], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=30, check=True)
 		out = json.loads(proc.stdout)
 		self.assertEqual('allow', out['decision'])
@@ -319,6 +315,12 @@ class SidecarGcAndQuotaClientTests(unittest.TestCase):
 			idx_path.unlink()
 			htc.dfh_clear_in_process_trace_cache()
 			with patch('subprocess.run', side_effect=subprocess.TimeoutExpired(['git'], 0.25)):
+				# 2026-12-25 "Short-circuit loose Git blobs in TracePayloadCompactor via O(1) filesystem lookup": https://github.com/dmitry-ai/harness/issues/921
+				TraceEventCache(tpath, cwd=repo).run()
+			self.assertTrue(json.loads(idx_path.read_text(encoding='utf-8'))['rows'][0]['tool_calls'][0]['args']['Content']['git_committed'])
+			idx_path.unlink()
+			htc.dfh_clear_in_process_trace_cache()
+			with patch.object(TracePayloadCompactor, '_TracePayloadCompactor__resolve_objects_dir', return_value=None), patch('subprocess.run', side_effect=subprocess.TimeoutExpired(['git'], 0.25)):
 				rows_to = TraceEventCache(tpath, cwd=repo).run()
 			self.assertEqual(5, len(rows_to))
 			saved_to = json.loads(idx_path.read_text(encoding='utf-8'))

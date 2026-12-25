@@ -155,6 +155,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__extract_body_prose()`
 	# @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__locale_to_target()`
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__match_entry_entities()`
+	# @used-by :meth:`Df.Harness.Hook.TracePayloadCompactor.TracePayloadCompactor.__scan_git_on_path()`
 	# @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__matches_rel_py()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.has_enumerated_slop_title()`
 	# @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.__gh_creates()`

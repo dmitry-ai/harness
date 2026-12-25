@@ -561,6 +561,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Git.MagentoComposerLocator.MagentoComposerLocator.__scan_vendor_modules()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__expand_token()`
 	# @used-by :meth:`Df.Harness.Hook.ActiveSegmentCache.ActiveSegmentCache.__make_key()`
+	# @used-by :meth:`Df.Harness.Hook.TracePayloadCompactor.TracePayloadCompactor.__scan_git_on_path()`
 	# @used-by :meth:`Df.Harness.Hook.TranscriptSpanReader.TranscriptSpanReader.get_session_handle()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__load_raw_checkpoint()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__save_checkpoint()`
