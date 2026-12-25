@@ -188,6 +188,7 @@ class ActiveTurnPointer:
 		resolved = cls.__resolve_fast_handoff(ptr, cid, found[0], found[1], step) if fresh else None
 		return (False, None) if None is resolved else (True, cls.__assemble_primary_binding(ptr, cid, resolved, step, backend, t_path, is_oc, oc_db))
 	# @used-by :meth:`ActiveTurnPointer.resolve_turn_context()`
+	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_r2_dual_hook_md_denial_contextvar_sharing_and_zero_lock_fast_path()`
 	@classmethod
 	def __resolve_fallback(cls, payload: Mapping[str, Any], raw_root: Path | None, *, backend_override: Path | None, settings_fn: Any) -> dict[str, Any] | None:
 		from Df.Harness.Hook.TraceEventCache import TraceEventCache

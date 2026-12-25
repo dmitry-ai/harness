@@ -98,6 +98,7 @@ class PreInvocationGate:
 		return r
 	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 	# @used-by :meth:`PreInvocationGate.__resolve_target()`
+	# @used-by :meth:`test_abandoned_active_turn_pointer_cleanup.AbandonedActiveTurnPointerCleanupTests.test_05_handed_off_sync_skips_abandoned_target_in_gate_and_fast_exit()`
 	@staticmethod
 	def __sync_handed_off_pointer(ag_ctx: dict, step: int) -> None:
 		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
@@ -120,6 +121,8 @@ class PreInvocationGate:
 					ActiveTurnPointer.write(t_turns, cid, doc)
 	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 	# @used-by :meth:`PreInvocationGate.__run_begin()`
+	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_04_begin_live_pre_invocation_pointer_and_o1_gate_engine_short_circuit()`
+	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_06_r1_fixes_exhausted_circuit_key_pending_retry_roundtrip_locked_sig_and_turn_carry()`
 	@staticmethod
 	def __write_active_pointer(ctx: dict, res: dict) -> None:
 		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer

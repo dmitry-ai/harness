@@ -119,6 +119,7 @@ class ScopeDeferralEvaluator:
 			runner._fail_gate('scope_deferral', '; '.join(chk['violations']))
 	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
 	# @used-by :func:`agent_tools.scope_deferral.evaluate_scope_deferral()`
+	# @used-by :meth:`ScopeDeferralEvaluator.check_runner()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_grounding.DfHarnessS11Wave2CCovGroundingTests.test_locale_problem_track_scope_deferral_tier0_and_facade()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_locale_verifier_probability_and_scope_deferral()`
 	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_01_scope_completeness_dedups_multi_worktree_slug_and_evaluator_filters_closed_evidence()`

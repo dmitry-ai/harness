@@ -56,6 +56,9 @@ class CliRunner:
 				r = bool(add_registered_parsers(sub, target_cmd=target_cmd))
 		return r
 	# @used-by :meth:`CliRunner.main()`
+	# @used-by :meth:`test_arch_worktree_claims_and_adr_precedents.ArchWorktreeClaimsAndAdrPrecedentsTests.test_05_cli_commands_registration_and_protocol_parity()`
+	# @used-by :meth:`test_explicit_chrome_profile.ExplicitChromeProfileTests.test_06_browser_anchor_cli_accepts_chrome_profile_flag()`
+	# @used-by :meth:`test_multiprofile_harness_installer.MultiProfileHarnessInstallerTests.test_04_browser_anchor_cli_parses_and_forwards_bind_anchor_tab()`
 	@classmethod
 	def __build_parser(cls, cfg: dict, daily_root: Path | None, description, *, target_cmd: str | None=None) -> argparse.ArgumentParser:
 		from agent_tools.cli_common import add_arg_specs
@@ -320,6 +323,7 @@ class CliRunner:
 		return r
 	# @used-by :func:`agent_tools.upwork_project.run()`
 	# @used-by :func:`test_upwork_intake_and_blocked_report_e2e._run_init_with_real_incoming()`
+	# @used-by :meth:`CliRunner.main()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_cli_runner_dispatch_coverage()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_06_cli_facades_and_domain_ops_profile_forwarding()`
 	def run(self) -> int:

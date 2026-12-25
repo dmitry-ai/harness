@@ -29,14 +29,7 @@ class ProcessTree:
 	def __init__(self, proc: subprocess.Popen, *, wait_timeout: float=5.0) -> None:
 		self.__proc = proc
 		self.__wait_timeout = wait_timeout
-	# @used-by :func:`Df.Harness.lib.ag_daemon.dfh_is_live_language_server_pid()`
-	# @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_is_pid_alive()`
-	# @used-by :func:`Df.Harness.lib.process.dfh_pid_is_alive()`
 	# @used-by :func:`agent_tools.process_tree.kill_process_tree()`
-	# @used-by :func:`helpers.helpers.is_pid_alive()`
-	# @used-by :func:`test_stdin_detachment._kill_tree()`
-	# @used-by :func:`test_subprocess_hygiene_and_tree_kill._kill_pid()`
-	# @used-by :func:`test_watchdog_and_timeout_gate._kill_pid()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__poll_proc()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__read_proc_output()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__stop_siblings()`
@@ -45,12 +38,7 @@ class ProcessTree:
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__poll_module_proc()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__terminate_active()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__poll_until_exit()`
-	# @used-by :meth:`Df.Harness.Text.Browser.CdpSession.CdpSession.close()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsPipeRunner.ChromeSettingsPipeRunner.__execute()`
-	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessShell.HeadlessShell.__stop_process()`
-	# @used-by :meth:`ProcessTree.__finish_kill()`
-	# @used-by :meth:`ProcessTree.kill_children()`
-	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_06_pipe_runner_kills_process_tree_on_timeout()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	def kill(self) -> None:
 		if None is self.__proc.poll():

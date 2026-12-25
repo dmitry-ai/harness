@@ -108,6 +108,7 @@ class CliCommandAuditor:
 	def __subtree_span(cls, node: HeadingNode) -> int:
 		return 1 + len(node.body_lines) + sum((cls.__subtree_span(ch) for ch in node.children))
 	# @used-by :func:`agent_tools.cli_command_grounding.unverified_cli_command_issues()`
+	# @used-by :meth:`CliCommandAuditor.response_turn_gate_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_cli_command_and_doc5_requirement_auditors()`
 	# @used-by :meth:`test_heading_numbering.HeadingNumberingTests.test_05_arch_grounding_cli_review_workflow_consumer_roundtrip()`
 	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_cli_description_exclusion_blocker_detection_and_lazy_answer_gate()`

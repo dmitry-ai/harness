@@ -26,6 +26,7 @@ class ReplayPipeline:
 		self.__verified = verified
 		self.__errors = errors
 	# @used-by :meth:`ReplayPipeline.__run_finalize_stage()`
+	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_shadow_tail()`
 	def __execute_finalize_reply(self, reply_p: Path) -> None:
 		from agent_tools import workflow
 		try:
@@ -44,6 +45,7 @@ class ReplayPipeline:
 			self.__errors.append(f'stage_finalize: {exc}')
 	# @used-by :meth:`ReplayPipeline.__load_candidate()`
 	# @used-by :meth:`ReplayPipeline.__run_finalize_stage()`
+	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_shadow_tail()`
 	def __find_reply_path(self) -> Path | None:
 		from Df.Harness.lib.journal_core import dfh_journal_pair_dirs, dfh_resolve_journal_dir, dfh_step_file
 		from Df.Harness.lib.journal_records import dfh_get_existing_step_ids
@@ -116,6 +118,7 @@ class ReplayPipeline:
 				else:
 					self.__execute_finalize_reply(reply_p)
 	# @used-by :meth:`ReplayPipeline.run()`
+	# @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_07_handoff_fast_exit_and_replay_pipeline_zero_launcher_orphans()`
 	def __run_pre_invocation(self) -> None:
 		from Df.Harness.Hook.PreInvocationGate import PreInvocationGate
 		target = self.__shadow_launcher or self.__shadow_project

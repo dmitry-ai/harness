@@ -42,8 +42,6 @@ class TurnAspectPolicy:
 		elif Polarity.OPT_IN_RESTRICTION == spec.polarity and TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface):
 			r = {'action': 'RESTRICT', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
 		return r
-	# @used-by :func:`Df.Core.lib.lang.call._bind_named_param()`
-	# @used-by :func:`Df.Core.lib.reflection.param.type.dfr_param_type()`
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_markdown_slop_issues()`
 	# @used-by :func:`test_cdp_browser_aspect_checks._eval_pre_tool()`
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__run_selected()`
@@ -106,6 +104,7 @@ class TurnAspectPolicy:
 			r = cls(grants=cls.__norm_surface_map(digest.get('active_grants')), restrictions=cls.__norm_surface_map(digest.get('active_restrictions')), presets=presets, policy_sha256=str(digest.get('policy_sha256') or '').strip(), policy_verification_required=bool(digest.get('policy_verification_required')), pending_retry=bool(digest.get('pending_retry')))
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_checks()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
 	# @used-by :meth:`test_aspect_gate_engine.AspectGateEngineTests.test_01_turn_aspect_policy_polarities_and_from_dict()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_02_real_prompts_grants_restrictions_and_non_directive_cases()`
 	def is_active(self, spec: AspectSpec, target: TargetDescriptor) -> bool:

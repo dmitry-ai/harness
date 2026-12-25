@@ -21,6 +21,8 @@ class LazyTranscriptRowProxy(Mapping[str, Any]):
 		self.__calls_loader = calls_loader
 		self.__calls: Any = None
 		self.__compaction_checked = compaction_checked or has_compacted_calls
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__collect_row_outputs()`
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__is_incomplete_planner_row()`
 	# @used-by python
 	# @see :meth:`collections.abc.Mapping.__contains__()`
 	@override
@@ -79,31 +81,14 @@ class LazyTranscriptRowProxy(Mapping[str, Any]):
 		if self.__compaction_checked:
 			r['compaction_checked'] = True
 		return r
-	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_clients_accept_mapping_and_skip_read_file_hydration()`
 	# @used-by :meth:`test_hook_trace_cache_and_watchdog.HookTraceCacheAndWatchdogTests.test_lazy_proxy_v2_index_memoization_and_null_content()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_pre_tool_gate_multi_job_launcher_with_lazy_proxy_binds_open_turn_not_stale_handoff()`
-	# @used-by :meth:`test_turn_budget_pretool_gate.TurnBudgetPreToolGateTests.test_turn_budget_counter_o1_persistence_and_trace_event_cache_checkpoints()`
 	@property
 	def is_hydrated(self) -> bool:
 		return self.__hydrated
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
-	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__collect_inline_code_spans()`
-	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_segment()`
-	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.unwrap_watchdog()`
-	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.expand_text()`
-	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.resolve_tokens()`
-	# @used-by :meth:`Df.Harness.Command.ShellLexer.ShellLexer.split_segments()`
-	# @used-by :meth:`Df.Harness.Command.WrapperUnwrapper.WrapperUnwrapper.__peel_py_launcher()`
-	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__anchor_token_span()`
 	# @used-by :meth:`Df.Harness.Hook.ActiveSegmentCache.ActiveSegmentCache.__row_sig()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__segment_byte_offset()`
-	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__center_window()`
-	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.mask_quoted()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__segment_byte_offset()`
-	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__extract_failure_output()`
-	# @used-by :meth:`Df.Harness.Text.Article.LinkStyleAuditor.LinkStyleAuditor.__check_bare_urls()`
-	# @used-by :meth:`Df.Harness.Text.Article.StructureAuditor.StructureAuditor.__check_line_references()`
-	# @used-by :meth:`test_command_ir.TestCommandIr.test_shell_lexer_value_objects_and_wrappers()`
 	@property
 	def span(self) -> tuple[int, int]:
 		return (self.__line_offset, self.__line_len)

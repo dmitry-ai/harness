@@ -202,10 +202,13 @@ class Linter:
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__extract_parent()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__build_issue_record()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__parse_parent()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFetcher.IssueFetcher.fetch()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__extract_evidence_parent()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__evidence_parent_number()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__extract_parent_from_evidence()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__build_mutation_success_payload()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_create()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_edit()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__extract_saved_parent()`
 	@staticmethod
 	def extract_parent_number(body: str, repo: str | None=None) -> int | None:
 		clean = Linter.strip_fenced_blocks(body)
@@ -265,11 +268,24 @@ class Linter:
 		return r
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :func:`agent_tools.github_issue.lint_issue_markdown()`
+	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
+	# @used-by :meth:`Df.Harness.Issue.RepoAuditor.RepoAuditor.__audit_comments()`
+	# @used-by :meth:`Df.Harness.Issue.RepoAuditor.RepoAuditor.__audit_issues()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__edit_parent_only()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__lint_remote_body_for_parent()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__mutation_readback_check()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__post_close_comment()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.run_verified_mutation()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
 	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_04_design_draft_linter_proxy_evidence_and_issue_locks()`
+	# @used-by :meth:`test_arch_spec_and_triggers.ArchSpecAndTriggersTests.test_issue_linter_enforces_architecture_pattern_specs_on_structural_parent_issues()`
+	# @used-by :meth:`test_df_analysis.DfAnalysisGatesTests.test_markdown_table_blocked_across_doc4_hook_linter_and_grounding()`
 	# @used-by :meth:`test_issue_linter_backticked_links.IssueLinterBacktickedLinksTests.test_01_allows_clickable_links_commands_placeholders_and_fenced_blocks()`
 	# @used-by :meth:`test_issue_linter_backticked_links.IssueLinterBacktickedLinksTests.test_02_rejects_backticked_urls_and_commit_shas_in_prose()`
 	# @used-by :meth:`test_issue_linter_backticked_links.IssueLinterBacktickedLinksTests.test_03_handles_nested_tilde_fences_markdown_links_and_case_variants()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_issue_linter_service_turn_auditor_and_cli_thread_workspace_root()`
+	# @used-by :meth:`test_repo_link_gate.RepoLinkGateTests.test_issue_linter_staged_gate_and_markdown_hook_enforce_repo_link_ban()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_02b_linter_lint_runner_and_service_readback_admit_triage_only_when_fatigued()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
 	def lint(self, text: str, *, is_title: bool=False, target_locale: str='en-US', container_text: str | None=None, check_structure_policy: bool=True, parent_number: int | None=None, repo: str | None=None, self_number: int | None=None, workspace_root: Path | None=None, allow_triage_only: bool=False, allow_design_draft: bool=False) -> list[dict[str, Any]]:
@@ -286,11 +302,16 @@ class Linter:
 			r.extend(LocaleVerifier(text, target_locale=target_locale, container_text=container_text, is_title=is_title).verify())
 		return r
 	# @used-by :func:`agent_tools.github_issue.normalize_newlines()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__mutation_readback_check()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__post_close_comment()`
 	# @used-by :meth:`test_df_harness_dedup_s8.DfHarnessDedupS8Tests.test_normalize_and_trim_delegation_to_df()`
 	@classmethod
 	def normalize_newlines(cls, text: str) -> str:
 		return cls.__normalize_fn(text) if None is not cls.__normalize_fn else df_normalize(text)
 	# @used-by :func:`agent_tools.github_issue.parse_parent_issue_arg()`
+	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_create()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_edit()`
 	@staticmethod
 	def parse_parent_arg(raw_parent: str | int | None, repo: str | None=None) -> int | None:
 		if None is raw_parent or (isinstance(raw_parent, str) and not raw_parent.strip()):
@@ -304,8 +325,10 @@ class Linter:
 		return r
 	# @used-by :func:`Df.Harness.lib.issue.dfh_resolve_title()`
 	# @used-by :func:`agent_tools.github_issue.read_utf8_no_bom_file()`
-	# @used-by :meth:`Df.Harness.Issue.BatchRunner.BatchRunner.__load_spec()`
-	# @used-by :meth:`Df.Harness.Issue.CloseCommentValidator.CloseCommentValidator.validate()`
+	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__parse_edit_inputs()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_comment()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_create()`
 	@staticmethod
 	def read_utf8_no_bom_file(path_str: str) -> tuple[Path, bytes, str]:
 		path = Path(path_str).resolve()
@@ -325,7 +348,13 @@ class Linter:
 	def strip_fenced_blocks(text: str) -> str:
 		return _FENCED_RE.sub('', text or '')
 	# @used-by :func:`agent_tools.github_issue._validate_repo()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFetcher.IssueFetcher.fetch()`
+	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
+	# @used-by :meth:`Df.Harness.Issue.RepoAuditor.RepoAuditor.audit()`
+	# @used-by :meth:`Df.Harness.Issue.RepoTransferRunner.RepoTransferRunner.transfer()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_close()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_comment()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_create()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_edit()`
 	@staticmethod
 	def validate_repo(repo: str) -> str:
 		if not REPO_RE.match(repo or ''):

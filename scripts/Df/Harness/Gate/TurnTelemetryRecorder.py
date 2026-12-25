@@ -20,6 +20,7 @@ class TurnTelemetryRecorder:
 		p = Path(raw)
 		return p.resolve() if p.is_absolute() else ((cwd / p).resolve() if None is not cwd else p.resolve())
 	# @used-by :meth:`TurnTelemetryRecorder.record_allowed_write_telemetry()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_07_write_telemetry_skips_scratch_meta_and_classifies_worktree_code()`
 	@staticmethod
 	def __classify_write_target(abs_p: Path, content: str | None, cwd: Path | None=None) -> tuple[bool, bool, str]:
 		from Df.Harness.Issue.IssueFirstPreToolEvaluator import IssueFirstPreToolEvaluator
@@ -50,6 +51,7 @@ class TurnTelemetryRecorder:
 							rows.append((rank, sf, st))
 		return sorted(rows, key=lambda item: item[0], reverse=True)
 	# @used-by :meth:`TurnTelemetryRecorder.record_allowed_write_telemetry()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_07_write_telemetry_skips_scratch_meta_and_classifies_worktree_code()`
 	@staticmethod
 	def __collect_write_targets(name: str, args: Mapping[str, Any], cwd: Path | None) -> list[tuple[Path, str | None]]:
 		if name in ('edit_file', 'write_file'):

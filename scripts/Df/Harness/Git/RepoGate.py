@@ -140,6 +140,7 @@ class RepoGate:
 	def __init__(self, root: Path, *, strict: bool=False) -> None:
 		self.root = HostPathNormalizer(root).normalize().resolve(strict=strict)
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.verify()`
+	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_git_gate_commit_and_hooks()`
 	def __getattr__(self, name: str):
 		if '_extract_added_diff_urls' == name:
 			r = self.extract_added_diff_urls

@@ -32,6 +32,7 @@ class NativeFixture:
 	# @used-by :meth:`TextBrowserTests.test_collect_browser_never_hijacks_open_user_tab_without_tab_id_and_uses_hidden_target()`
 	# @used-by :meth:`TextBrowserTests.test_collect_http_auto_fallback_to_browser_on_reddit_js_challenge_shell()`
 	# @used-by :meth:`TextBrowserTests.test_collect_plan_delegates_to_collect_http_and_shared_cdp_primitives()`
+	# @used-by :meth:`TextBrowserTests.test_dom_collector_does_not_issue_content_proof_if_browser_identity_changes()`
 	def get(self, url):
 		if url.endswith('/json/version'):
 			r = {'Browser': 'Fixture/1', 'webSocketDebuggerUrl': self.browser}

@@ -40,6 +40,7 @@ class GateEnforcementPolicy:
 	})
 	# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
 	# @used-by :meth:`GateEnforcementPolicy.__load_if_present()`
+	# @used-by :meth:`test_aspect_policy_lite_and_meta.AspectPolicyLiteAndMetaTests.test_05_corrupt_sidecar_owner_isolation_traversal_and_no_orphan_lock_sidecar()`
 	@staticmethod
 	def __has_lite_candidate(turns_dir: Path, cid: str, turn_key: str) -> bool:
 		r, valid = (False, True)

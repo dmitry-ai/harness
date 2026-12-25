@@ -136,7 +136,6 @@ class LinkAuditor:
 		return cls.readable_link_issues(content, allow_unencoded_file_uri=True) + repo_errs + EphemeralArtifactLinkSpecification.violations(content)
 	# @used-by :meth:`LinkAuditor.chat_reply_link_issues()`
 	# @used-by :meth:`LinkAuditor.validate_content()`
-	# @used-by :meth:`test_chat_reply_link_issues_m5.ChatReplyLinkIssuesM5Tests.test_chat_reply_link_issues_allows_unencoded_file_uri_and_rejects_encoded()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cross_wave.DfHarnessS11Wave2CCrossWaveTests.test_link_audit_accepts_wave2c_call_sites_and_guarded_cdp_class_seam()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_links_markdown_lib_and_network_checker()`
 	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_link_auditor_delegates_to_file_uri_codec()`

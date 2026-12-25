@@ -58,7 +58,6 @@ class PytestReceiptPlugin:
 			else:
 				self.__skipped += 1
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_pytest_receipt_plugin_emits_receipt_and_suppresses_in_test_items()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_04_test_impact_recorder_subprocess_sitecustomize_and_conftest_xdist_worker()`
 	# @used-by pytest
 	def pytest_runtest_setup(self, item: Any) -> None:
 		self.__had_suppress = 'HARNESS_RECEIPT_SUPPRESS' in os.environ
@@ -67,7 +66,6 @@ class PytestReceiptPlugin:
 		self.__item_ctx = ExecutionReceiptRepository.suppress_context()
 		self.__item_ctx.__enter__()
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_pytest_receipt_plugin_emits_receipt_and_suppresses_in_test_items()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_04_test_impact_recorder_subprocess_sitecustomize_and_conftest_xdist_worker()`
 	# @used-by pytest
 	def pytest_runtest_teardown(self, item: Any, nextitem: Any) -> None:
 		if None is not self.__item_ctx:
@@ -81,7 +79,6 @@ class PytestReceiptPlugin:
 			os.environ.pop('HARNESS_RECEIPT_SUPPRESS', None)
 	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_pytest_receipt_plugin_emits_receipt_and_suppresses_in_test_items()`
 	# @used-by :meth:`test_w1a_narrow_flags_and_browser_slot.W1aNarrowFlagsAndBrowserSlotTests.test_01_narrow_pytest_flag_specification_and_command_inspector_reject_filters_and_subdirs()`
-	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_04_test_impact_recorder_subprocess_sitecustomize_and_conftest_xdist_worker()`
 	# @used-by pytest
 	def pytest_sessionfinish(self, session: Any, exitstatus: int) -> None:
 		cfg = getattr(session, 'config', None)

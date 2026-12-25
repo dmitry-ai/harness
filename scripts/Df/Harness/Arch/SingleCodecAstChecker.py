@@ -235,8 +235,13 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 		self.__class_outer_consts = saved_outer
 		self.__str_consts = saved_consts
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.SingleCodecAstVisitor.SingleCodecAstVisitor.verify_staged()`
 	# @used-by :meth:`SingleCodecAstChecker.scan_tree()`
+	# @used-by :meth:`test_single_codec_boundary.SingleCodecBoundaryTests.test_canonical_codec_paths_and_target_filtering()`
+	# @used-by :meth:`test_single_codec_boundary.SingleCodecBoundaryTests.test_evaluate_source_rejects_violations_and_allows_legitimate_patterns()`
+	# @used-by :meth:`test_single_codec_boundary.SingleCodecBoundaryTests.test_scope_isolation_self_rebinding_anti_spoofing_and_capture_variants()`
+	# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_04_preprepare_invokes_single_codec_ast_visitor_and_blocks_duplicate_fence_helpers()`
 	# @uses :meth:`SingleCodecAstChecker.visit_AnnAssign()`
 	# @uses :meth:`SingleCodecAstChecker.visit_Assign()`
 	# @uses :meth:`SingleCodecAstChecker.visit_AsyncFunctionDef()`
@@ -260,9 +265,12 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 				visitor.visit(tree)
 				r = visitor.violations
 		return r
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.SingleCodecAstVisitor.SingleCodecAstVisitor.verify_staged()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__is_spec_target()`
 	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
 	# @used-by :meth:`SingleCodecAstChecker.scan_tree()`
+	# @used-by :meth:`test_single_codec_boundary.SingleCodecBoundaryTests.test_canonical_codec_paths_and_target_filtering()`
 	@classmethod
 	def is_target(cls, rel_path: str) -> bool:
 		rel = cls.norm_rel(rel_path)
@@ -277,6 +285,7 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 		while r.startswith('./') or r.startswith('/'):
 			r = r[2:] if r.startswith('./') else r[1:]
 		return r
+	# @used-by :meth:`test_single_codec_boundary.SingleCodecBoundaryTests.test_whole_scripts_tree_has_zero_codec_boundary_violations()`
 	# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_04_preprepare_invokes_single_codec_ast_visitor_and_blocks_duplicate_fence_helpers()`
 	@classmethod
 	def scan_tree(cls, repo_root: Path) -> list[str]:

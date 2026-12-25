@@ -136,9 +136,11 @@ class Registry:
 		if int is not type(raw_j_ver) or raw_j_ver not in (1, 2, 3):
 			raise ValueError(f'project_profiles.{name}.journal_version must be 1, 2, or 3')
 		return (raw_fs_ver, raw_j_ver)
+	# @used-by :func:`Df.Harness.lib.path_discovery.dfh_default_platform_paths()`
 	# @used-by :func:`Df.Harness.lib.runtime_validate.dfh_expand_path()`
 	# @used-by :func:`live.test_live_chrome_ua_extension._chrome_paths()`
 	# @used-by :func:`test_chrome_ua_extension._df_ext_dir()`
+	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.run()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeExtensionInstaller.ChromeExtensionInstaller.__init__()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.__init__()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__is_primary_udd()`

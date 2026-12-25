@@ -138,6 +138,7 @@ class DaemonPolicyAdapter:
 	def clear_model_cache(cls) -> None:
 		cls._MODEL_CACHE.clear()
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__invoke_extractor()`
 	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_03_antigravity_adapter_discovers_light_model_caches_by_pid_and_calls_get_model_response()`
 	# @used-by :meth:`test_daemon_policy_adapters.DaemonPolicyAdaptersTests.test_06_r1_failover_strict_types_and_malformed_json_error()`
 	def extract(self, prompt: str, *, timeout: float=12.0) -> dict[str, Any]:

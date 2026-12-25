@@ -136,6 +136,7 @@ class RegressionGenealogySpecification:
 					break
 		return r
 	# @used-by :meth:`RegressionGenealogySpecification.__get_open_defect_issues()`
+	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_05_interrogative_readonly_checks_and_single_issue_cache_load()`
 	@classmethod
 	def __load_open_defect_issues(cls, gh_dirs: Sequence[Path]) -> list[dict[str, Any]]:
 		out: list[dict[str, Any]] = []

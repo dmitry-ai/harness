@@ -20,6 +20,7 @@ class Plan:
 		self.shared: dict = {}
 	# @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_agents_md()`
 	# @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_config_toml()`
+	# @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_retire_owned_project_projections()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_native_profiles_install_rename_retire_and_rollback()`
 	def file(self, path, after) -> None:
 		path_abs = dfh_absolute(path)
@@ -33,6 +34,7 @@ class Plan:
 				self.files[path_abs] = (before, after)
 	# @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_agents_md()`
 	# @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_config_toml()`
+	# @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_retire_owned_project_projections()`
 	# @used-by :meth:`Plan.file()`
 	# @used-by :meth:`test_df_harness_s11_wave2d.DfHarnessS11Wave2DTests.test_config_and_native_profile_classes()`
 	def issue(self, path, message) -> None:

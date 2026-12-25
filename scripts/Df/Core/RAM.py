@@ -40,20 +40,6 @@ class RAM:
 		return self.__data[k] if self.exists(k) else None
 	# 2017-08-11
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/RAM.php#L38-L42
-	# @used-by :func:`Df.Harness.lib.cleanup_store_ops.dfh_codex_glob_scope()`
-	# @used-by :func:`Df.Harness.lib.completion_core.dfh_prepare_native_scope()`
-	# @used-by :func:`Df.Harness.lib.grounding.dfh_read_only_grounding()`
-	# @used-by :func:`Df.Harness.lib.runtime_cache.dfh_skip_shell_violations()`
-	# @used-by :func:`Df.Harness.lib.runtime_context.dfh_using()`
-	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.scoped_turn_context()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.merged_cleanup_context()`
-	# @used-by :meth:`Df.Harness.Hook.TranscriptSpanReader.TranscriptSpanReader.session()`
-	# @used-by :meth:`Df.Harness.Platform.OpenCode.PreToolSnapshotCache.PreToolSnapshotCache.scoped_cache()`
-	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.scoped_read_cache()`
-	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.suppress_context()`
-	# @used-by :meth:`Df.Harness.Tdd.CodeClassifier.CodeClassifier.scoped_scope_cache()`
-	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.scoped_split_cache()`
-	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.browser_slot()`
 	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cache_dfc_dfcf_and_ram()`
 	def reset(self) -> None:
 		self.__data = {}
@@ -61,28 +47,7 @@ class RAM:
 	# 2017-08-10
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/RAM.php#L44-L65
 	# @used-by :func:`Df.Core.lib.cache.dfcf.dfcf()`
-	# @used-by :func:`Df.Harness.lib.cleanup_store_ops.dfh_codex_glob_scope()`
-	# @used-by :func:`Df.Harness.lib.completion_core.dfh_prepare_native_scope()`
-	# @used-by :func:`Df.Harness.lib.grounding.dfh_read_only_grounding()`
-	# @used-by :func:`Df.Harness.lib.runtime_cache.dfh_skip_shell_violations()`
-	# @used-by :func:`Df.Harness.lib.runtime_context.dfh_using()`
-	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.scoped_turn_context()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.merged_cleanup_context()`
-	# @used-by :meth:`Df.Harness.Hook.ActiveSegmentCache.ActiveSegmentCache.select_antigravity_segment()`
-	# @used-by :meth:`Df.Harness.Hook.TranscriptSpanReader.TranscriptSpanReader.session()`
-	# @used-by :meth:`Df.Harness.Platform.OpenCode.PreToolSnapshotCache.PreToolSnapshotCache.scoped_cache()`
-	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.scoped_read_cache()`
-	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.suppress_context()`
-	# @used-by :meth:`Df.Harness.Tdd.CodeClassifier.CodeClassifier.scoped_scope_cache()`
-	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.scoped_split_cache()`
-	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__stop_siblings()`
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__run_unittest_suite()`
-	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.browser_slot()`
-	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.slot_budget()`
-	# @used-by :meth:`test_context_and_storage_determinism.ContextAndStorageDeterminismTests.test_locked_create_on_held_zero_byte_lock_waits_without_permission_error()`
 	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cache_dfc_dfcf_and_ram()`
-	# @used-by :meth:`test_registration_portability.RegistrationTests.test_slow_previous_success_does_not_erase_a_newer_failed_attempt()`
-	# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_02_worker_semaphore_fair_share_heartbeat_and_barrier()`
 	def set(self, k: str, v: Any, tags: list[str] | None=None) -> Any:
 		eff_tags = list(tags or ())
 		if isinstance(v, ICached):

@@ -71,11 +71,13 @@ class Win32ChromeAdapter:
 	def __init__(self, *, pwsh_exe: Path | str | None=None) -> None:
 		self.__pwsh = str(pwsh_exe) if None is not pwsh_exe else self.__resolve_pwsh()
 	# @used-by :meth:`Win32ChromeAdapter.enum_windows()`
+	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_09_snapshot_and_win32_adapter_helpers_cover_cdp_launch_and_restore()`
 	@staticmethod
 	def __is_chrome_widget(u32: Any, hwnd: int) -> bool:
 		buf = ctypes.create_unicode_buffer(64)
 		return 0 < int(u32.GetClassNameW(hwnd, buf, 64)) and 'Chrome_WidgetWin_1' == buf.value
 	# @used-by :meth:`Win32ChromeAdapter.enum_windows()`
+	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_09_snapshot_and_win32_adapter_helpers_cover_cdp_launch_and_restore()`
 	@classmethod
 	def __read_window_row(cls, u32: Any, hwnd: int, z_order: int) -> dict | None:
 		n = int(u32.GetWindowTextLengthW(hwnd))
@@ -198,7 +200,6 @@ class Win32ChromeAdapter:
 				r = {'launched': bool(data.get('launched')), 'method': 'wmi_win32_process', 'pid': int(data.get('pid') or 0)}
 		return r
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__chrome_pids()`
-	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_09_snapshot_and_win32_adapter_helpers_cover_cdp_launch_and_restore()`
 	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_10_win32_chrome_adapter_executes_pwsh_and_win32_placement_safely()`
 	def list_chrome_processes(self) -> list[dict]:
 		r: list[dict] = []

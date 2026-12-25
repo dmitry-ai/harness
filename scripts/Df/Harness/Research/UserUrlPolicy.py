@@ -113,7 +113,6 @@ class UserUrlPolicy:
 			if apex and 'upwork.com' != apex:
 				hosts.add(apex)
 		return frozenset(hosts)
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck.Link5NonWwwPolicyCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.__collect_selected()`
 	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.sync_initial()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_policy_helpers_classification_and_immutability()`
@@ -194,7 +193,6 @@ class UserUrlPolicy:
 	@staticmethod
 	def strip_www(url: str) -> str:
 		return UserUrlPolicy.__slice_www_prefix(url) if UserUrlPolicy.is_www_host(url) else url
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck.Link5NonWwwPolicyCheck.evaluate()`
 	# @used-by :meth:`test_user_url_policy.UserUrlPolicyTests.test_policy_helpers_classification_and_immutability()`
 	@property
 	def working_apex_hosts(self) -> frozenset[str]:

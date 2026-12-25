@@ -32,11 +32,9 @@ class WorktreeCleaner:
 		proc = RepoGate(repo).run_read(['rev-parse', '--abbrev-ref', 'HEAD'], check=False)
 		return proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else ''
 	# @used-by :func:`agent_tools.worktree_flow.worktree_cleanup()`
-	# @used-by :func:`git_fixture_cache._cleanup_templates()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__cleanup_originals()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__cleanup_staging()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__cleanup_worktree()`
-	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessShell.HeadlessShell.close()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_flow_guard_and_land()`
 	# @used-by :meth:`test_tdd_same_step_and_retired_worktree.TddSameStepAndRetiredWorktreeTests.test_05_unmerged_worktree_cleanup_retires_scope_and_replacement_worktree_lands_cleanly()`
 	# @used-by :meth:`test_tdd_write_classification_and_retired_worktree.TddWriteClassificationAndRetiredWorktreeTests.test_03_worktree_cleanup_retires_unmerged_scope_while_merged_land_does_not_retire()`

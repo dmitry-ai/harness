@@ -38,6 +38,7 @@ class WorktreeIsolationGate:
 		paths = [f"{wt['path']} ({wt['branch']})" if wt.get('branch') else wt['path'] for wt in wts]
 		return f" Active worktrees: {', '.join(paths)}." if paths else ''
 	# @used-by :meth:`WorktreeIsolationGate.__evaluate_main_checkout()`
+	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_all_seven_turn_state_scanners_ignore_lite_and_budget_sidecars()`
 	@staticmethod
 	def __count_active_open_turns(turns_dir: Path, *, max_age_seconds: int=__ACTIVE_TURN_MAX_AGE_SECONDS) -> int:
 		active: set[str] = set()

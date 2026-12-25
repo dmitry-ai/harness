@@ -113,6 +113,7 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
+	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.acquire_lease()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_worktree_helper_branches_lease_and_fifo()`
 	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_03_agent_context_detector_landing_lease_enforcement_and_review_input_env()`
@@ -136,6 +137,9 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
+	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.acquire_lease()`
+	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.release_hold()`
+	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.release_lease()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
 	def release(self, *, force: bool=False) -> dict:
 		with locked(self.__path.with_suffix('.lock')):
@@ -154,6 +158,7 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__probe()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__has_active_lease()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__wait_active_leases()`
+	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.lease_status()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_git.DfHarnessS11Wave2CGitTests.test_landing_lease_and_polyglot_land()`
 	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_03_agent_context_detector_landing_lease_enforcement_and_review_input_env()`
 	def status(self) -> dict:

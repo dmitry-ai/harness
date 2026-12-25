@@ -111,6 +111,7 @@ class AskQuestionGate:
 			r = None
 		return r
 	# @used-by :meth:`AskQuestionGate.__run_semantic_check()`
+	# @used-by :meth:`test_refusal_banner_and_ask_question_gate.RefusalBannerAndAskQuestionGateTests.test_06_r2_fixes_doc4_roundtrip_opencode_ag_payload_and_turn_state_dataflow()`
 	def __resolve_extractor(self, payload: Mapping[str, Any] | None) -> Any:
 		if None is not self.__extractor:
 			r: Any = self.__extractor

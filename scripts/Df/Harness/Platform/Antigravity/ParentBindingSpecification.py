@@ -124,6 +124,7 @@ class ParentBindingSpecification:
 				p_rows = dfh_read_jsonl_objects(log_p) if log_p.is_file() else []
 				cls(Path(root).resolve(), parent_id, backend=Path(paths['backend_dir']), paths=paths, instance=paths['instance'] or eff_inst, role=role, settings_fn=settings_fn).verify_parent_binding(p_rows)
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__build_extra_fields()`
+	# @used-by :meth:`ParentBindingSpecification.validate_if_present()`
 	def verify_parent_binding(self, parent_inputs: list, *, until: int | None=None) -> dict:
 		inputs = self.resolve_inputs(parent_inputs)
 		return dfh_require_current_binding(self.__root, self.__parent_id, backend=self.__backend, instance=self.__instance, inputs=inputs, until=until, role=self.__role, settings_fn=self.__settings_fn)

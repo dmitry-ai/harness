@@ -72,6 +72,7 @@ class PrimaryCapabilities:
 		return r
 	# @used-by :func:`agent_tools.claims._primary_capabilities()`
 	# @used-by :meth:`Df.Harness.Analysis.ClaimGraph.ClaimGraph.__load_one_ref()`
+	# @used-by :meth:`PrimaryCapabilities.__verified_probe_ref_url()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_claim_graph_and_validators()`
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_evidence_manifest_and_loader_paths()`
 	# @used-by :meth:`test_probe_error_claim_and_grounding.ProbeErrorClaimAndGroundingTests.test_02_multi_property_2xx_json_claim_verifies_response_bin_not_obs_json()`
@@ -89,8 +90,6 @@ class PrimaryCapabilities:
 			r = self.__resolve_experiment()
 		return r
 	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1EvidencePresenceCheck.Verify1EvidencePresenceCheck.__check_link()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1QuoteMatchCheck.Verify1QuoteMatchCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_verified_probe_errors()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__hydrate_evidence_memento()`
 	# @used-by :meth:`test_reviewer_prompt_builder.ReviewerPromptBuilderTests.test_05_apex_probe_error_preserves_live_www_sibling_and_ignores_primary_evidence()`

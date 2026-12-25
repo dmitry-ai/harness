@@ -67,7 +67,6 @@ class TextWorkspaceCase(TemporaryCase):
 		path.write_bytes(text.encode('utf-8'))
 		r = path
 		return r
-	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
 	# @used-by :meth:`TextClaimRevisionTests.test_a_self_authored_note_is_not_a_native_reassessment_of_changed_evidence()`
 	# @used-by :meth:`TextClaimRevisionTests.test_changed_primary_bytes_invalidate_an_existing_semantic_check()`
 	# @used-by :meth:`TextClaimRevisionTests.test_primary_revision_marks_all_transitive_dependents_stale_and_archives_old_bytes()`
@@ -117,6 +116,7 @@ class TextWorkspaceCase(TemporaryCase):
 	# @used-by :meth:`TextMapTests.test_standalone_proposal_map_needs_no_five_analysis_stages()`
 	# @used-by :meth:`TextMapTests.test_substantive_paragraph_cannot_be_unmapped_or_unsourced()`
 	# @used-by :meth:`TextTransactionTests.test_propose_creates_reviewable_candidate_without_writing_target()`
+	# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.check_and_review()`
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_full_native_review_fixture_requires_and_preserves_source_assessments()`
 	# @used-by :meth:`test_text_integration.TextReviewTests.setUp()`
 	# @used-by :meth:`test_text_integration.TextReviewTests.test_map_change_does_not_inherit_an_old_check_approval()`
@@ -340,8 +340,6 @@ class TextTransactionTests(TextWorkspaceCase):
 		snap = verifier.snapshot(ws.index()['targets'])
 		self.assertEqual('original_admitted_artifacts', verifier.verify(snap)['scope'])
 class TextMechanicalScopeTests(TextWorkspaceCase):
-	# @used-by :func:`Df.Harness.lib.cli_domain_ops._op_collect_browser()`
-	# @used-by :func:`Df.Harness.lib.cli_domain_ops._op_collect_http()`
 	# @used-by :meth:`TextMechanicalScopeTests.test_links_can_change_a_destination_but_cannot_change_link_label()`
 	# @used-by :meth:`TextMechanicalScopeTests.test_links_cannot_rewrite_exact_ascii_source_quote()`
 	# @used-by :meth:`TextMechanicalScopeTests.test_renumber_cannot_rewrite_a_quoted_section_example()`

@@ -187,6 +187,7 @@ class DeployStateStore:
 			cid = cls.active_conversation_id(conversation_id, env)
 			r = f'run-{cid[:12]}-{os.getpid()}' if cid else f'run-pid-{os.getpid()}'
 		return r
+	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.check_remote()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.status()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.verify_local()`
 	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_03_git_state_fingerprint_and_local_verify_receipt_roundtrip()`
@@ -221,6 +222,7 @@ class DeployStateStore:
 		return r
 	# @used-by :meth:`DeployStateStore.__live_hold()`
 	# @used-by :meth:`DeployStateStore.is_same_conversation_hold()`
+	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.check_remote()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__lease_release()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.deploy()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.status()`
@@ -234,6 +236,7 @@ class DeployStateStore:
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.status()`
 	def load_local_verify_receipt(self) -> dict[str, Any] | None:
 		return self.__read_json(self.__cfg.receipts_dir / 'local-verify.json')
+	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.check_remote()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.status()`
 	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_03_git_state_fingerprint_and_local_verify_receipt_roundtrip()`
 	def match_local_verify(self, git_state: Mapping[str, Any]) -> tuple[bool, str]:
@@ -279,7 +282,6 @@ class DeployStateStore:
 				hfile.unlink(missing_ok=True)
 				r = {**rel, 'reason': 'released'}
 		return r
-	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_verify_local()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__lease_release()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__run_local_locked()`
 	# @used-by :meth:`Df.Harness.Magento.DeployOrchestrator.DeployOrchestrator.__run_remote_locked()`

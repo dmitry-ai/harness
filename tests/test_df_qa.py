@@ -67,7 +67,7 @@ class _StringableObj:
 	# @used-by :meth:`TestDfQa.test_dump_and_dumper()`
 	def __init__(self, text: str) -> None:
 		self.__text = text
-	# @used-by :func:`Df.Core.lib.lang.type.stringable.df_is_stringable()`
+	# @used-by :meth:`TestDfQa.test_dump_and_dumper()`
 	def __str__(self) -> str:
 		return self.__text
 class TestDfQa(unittest.TestCase):
@@ -255,6 +255,7 @@ class TestDfQa(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	# @uses :meth:`_CycleBox.__iter__()`
 	# @uses :meth:`_IterObj.__iter__()`
+	# @uses :meth:`_StringableObj.__str__()`
 	def test_dump_and_dumper(self) -> None:
 		from Df.Qa.Dumper import Dumper
 		from Df.Qa.lib.dump import df_dump, df_dump_ds

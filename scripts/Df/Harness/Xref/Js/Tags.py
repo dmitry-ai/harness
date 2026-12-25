@@ -214,8 +214,8 @@ class Tags:
 	def resolve_link(target_raw: str, note: str, current_rel: str, repo_index: dict) -> tuple[bool, str | None]:
 		return Tags.__resolve_import_link(target_raw, note, current_rel, repo_index) if target_raw.startswith('import(') else Tags.__resolve_member_in_file(current_rel, target_raw, repo_index)
 	# @used-by :func:`agent_tools.xref.js_tags.resolve_js_module_path()`
+	# @used-by :meth:`Df.Harness.Xref.Js.Graph.Graph.__record_imported_member_call()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Graph.Graph.__record_js_word_ref()`
-	# @used-by :meth:`Df.Harness.Xref.Js.Graph.Graph.__record_obj_member_call()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Graph.Graph.__resolve_js_class()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Graph.Graph.__resolve_js_ns_class()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Graph.Graph.__scan_js_inline_require()`

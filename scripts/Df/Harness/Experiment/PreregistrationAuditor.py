@@ -32,6 +32,7 @@ class PreregistrationAuditor:
 			r = False
 		return r
 	# @used-by :meth:`PreregistrationAuditor.issues()`
+	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_05_source_evaluator_and_experiment_schema_profile_provenance()`
 	def __check_conditions(self, plan: dict, issues: list[str]) -> None:
 		expected = plan['requirement']['conditions']
 		actual = self.__run.get('conditions', {})
@@ -57,6 +58,7 @@ class PreregistrationAuditor:
 				issues.append('Native plan commitment receipt must precede the actual native observations/actions; a backdated file alone is not preregistration')
 	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :meth:`PreregistrationAuditor.__is_plan_commit()`
+	# @used-by :meth:`test_tdd_receipts_and_command_consumers.TestTddReceiptsAndCommandConsumers.test_git_experiment_doc5_timesheet_and_shadow_consumers()`
 	@staticmethod
 	def __extract_plan_cmds(raw_args) -> list[str]:
 		cands: list[str] = []

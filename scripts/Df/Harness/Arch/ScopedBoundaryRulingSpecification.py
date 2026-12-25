@@ -140,7 +140,6 @@ class ScopedBoundaryRulingSpecification:
 			r = isinstance(cand, Mapping) and ScopedBoundaryRulingSpecification.__finding_matches_ruling(finding, cand, require_exact_scope=True)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.open_blocking_finding_ids()`
-	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_blocking_item()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__update_rejected_state()`
 	@staticmethod
 	def is_waived(index: Mapping[str, Any] | None, finding: Mapping[str, Any]) -> bool:

@@ -58,6 +58,8 @@ class Enforcement:
 		return r
 	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
 	# @used-by :meth:`Enforcement.__commit_finding_messages()`
+	# @used-by :meth:`test_arch_evaluator_cross_repo_and_retire_bound_resolver.ArchEvaluatorCrossRepoAndRetireBoundResolverTests.test_05b_r1_f3_f4_f5_tempdir_db_isolation_opencode_multi_ide_and_overlay_cold_roundtrip()`
+	# @used-by :meth:`test_opencode_dispatch_and_git_context.OpenCodeDispatchAndGitContextTests.test_03_agent_context_detector_landing_lease_enforcement_and_review_input_env()`
 	@staticmethod
 	def __resolve_commit_cids(conversation_id: str | None, *, repo_root: Path | None=None) -> tuple[str, ...]:
 		from Df.Harness.Issue.SessionDetector import SessionDetector

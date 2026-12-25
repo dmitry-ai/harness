@@ -154,6 +154,7 @@ class LandSuiteRunner:
 		params = list(inspect.signature(exec_fn).parameters.values())
 		takes_mods = 2 <= len(params) or any((inspect.Parameter.VAR_POSITIONAL == p.kind for p in params))
 		return exec_fn(impact_env, modules) if takes_mods else exec_fn(impact_env)
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_cache_guards()`
 	# @used-by :meth:`LandSuiteRunner.__run_anchor_with_live()`
 	# @used-by :meth:`LandSuiteRunner.__run_subset_with_cov_and_live()`
 	@staticmethod
@@ -385,6 +386,8 @@ class LandSuiteRunner:
 			elif 'impact_subset' == tr.get('selection_mode'):
 				r = 0 < TestImpactIndex.increment_selective_commits(idx_path)
 		return r
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_drift_incremental_refresh()`
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_cache_guards()`
 	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_unmapped_guards()`
 	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_04_batch_lander_and_land_suite_runner_forward_record_impact_and_suite_timeout()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_policy_and_suite_runner_in_memory()`
@@ -407,6 +410,8 @@ class LandSuiteRunner:
 				ModuleSubgraphCache.record_passed(*self.__pending_cache_write)
 			r = (ok, runs, self.__stamp(res, selection), cov)
 		return r
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_drift_incremental_refresh()`
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_cache_guards()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_policy_and_suite_runner_in_memory()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_04_cold_start_default_path_staging_and_automatic_drift_anchor_refresh()`

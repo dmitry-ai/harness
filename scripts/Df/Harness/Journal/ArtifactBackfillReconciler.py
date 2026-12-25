@@ -64,6 +64,9 @@ class ArtifactBackfillReconciler:
 	# 2026-12-22 "Preserve SCOPE-1 Markdown table permission across multi-turn follow-ups in the same conversation": https://github.com/dmitry-ai/harness/issues/832
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`ArtifactBackfillReconciler.__finalize_built_step()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_04_plan_deliverable_backfill_and_hook_transitive_budgets_use_aspect_policy()`
+	# @used-by :meth:`test_scope1_markdown_table_permission.Scope1MarkdownTablePermissionTests.test_05_multi_turn_aspect_policy_propagates_across_all_six_consumers_without_cross_chat_leak()`
+	# @used-by :meth:`test_table_permission_o1_lazy_consumers.TablePermissionO1LazyConsumersTests.test_03_all_five_completion_and_grounding_consumers_skip_policy_lookup_on_table_free_text()`
 	def __audit_composite(self, composite_text: str, ctx: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
 		from Df.Harness.Aspect.StageAdapter import StageAdapter
 		from Df.Harness.lib.grounding_md import dfh_find_markdown_table_lines
@@ -89,6 +92,7 @@ class ArtifactBackfillReconciler:
 		c_rows = self.__read_indexed_jsonl(tx_p) if None is not tx_p and tx_p.is_file() else None
 		return CodexTurnArtifactAdapter.extract_turn_artifacts(ctx['raw_chat'], chat_body=ctx['raw_chat'], conversation_id=cid or '', end_step=self.__resolve_codex_end_step(c_rows, ctx['start_step'], ctx['state']), rows=c_rows, start_step=ctx['start_step'])
 	# @used-by :meth:`ArtifactBackfillReconciler.__commit_step()`
+	# @used-by :meth:`test_artifact_backfill_reconciler.ArtifactBackfillReconcilerTests.test_05_rollback_prunes_new_admission_toctou_and_already_inline_idempotence()`
 	def __commit_locked(self, ctx: dict[str, Any], full_text: str) -> dict[str, Any] | None:
 		if not ctx['res_file'].is_file() or ctx['res_file'].read_bytes() != ctx['orig_res_bytes']:
 			raise RuntimeError('Journal step file changed concurrently during backfill')
@@ -163,6 +167,7 @@ class ArtifactBackfillReconciler:
 		return r
 	# 2026-12-22 "Delegate ArtifactBackfillReconciler trace-index loading to dfh_load_disk_index": https://github.com/dmitry-ai/harness/issues/836
 	# @used-by :meth:`ArtifactBackfillReconciler.__reconstruct_artifacts()`
+	# @used-by :meth:`test_artifact_backfill_trace_loader.ArtifactBackfillTraceLoaderTests.test_load_ag_rows_delegates_to_dfh_load_disk_index()`
 	def __load_ag_rows(self, cid: str | None, transcript_path: str | None, brain_dir: Path | None) -> list[dict[str, Any]]:
 		from Df.Harness.lib.hook_trace_cache import dfh_load_disk_index
 		data = dfh_load_disk_index(dfh_turns_folder(self.__root) / f'{cid}-trace-index.json') if cid else None

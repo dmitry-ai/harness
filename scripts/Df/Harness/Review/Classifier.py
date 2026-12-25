@@ -93,6 +93,7 @@ class Classifier:
 	# @used-by :func:`agent_tools.review.classification()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.prepare()`
 	# @used-by :meth:`Df.Harness.Review.PackageReader.PackageReader.__validate_current()`
+	# @used-by :meth:`test_review_contract.ReviewDecompositionTests.test_classifier_has_significant_flags_and_post_finalize_synthetic_claims()`
 	def classify(self, spec: dict, response: str) -> dict:
 		from Df.Harness.Review.QuorumEvaluator import QuorumEvaluator
 		flags, claim_ids = self.__validate_spec(spec)

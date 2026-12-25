@@ -47,6 +47,7 @@ class WatchdogRunner:
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`WatchdogRunner.run()`
+	# @used-by :meth:`test_tdd_watchdog_receipt_and_wt_scope.TddWatchdogReceiptAndWtScopeTests.test_01_watchdog_emits_started_ts_worktree_scope_root_and_unittest_targets()`
 	@staticmethod
 	def __emit_fallback_receipt(cmd: list[str], run_id: str, rc: int, timed_out: bool, elapsed: float, cwd: Path | str | None, env: dict[str, str], *, started_ts: str | None=None) -> None:
 		scope = WatchdogRunner.__resolve_scope_root(cmd, cwd, env)

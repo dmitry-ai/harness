@@ -56,16 +56,12 @@ class TextDiagnosticsTests(unittest.TestCase):
 	# @used-by :meth:`TextDiagnosticsTests.test_unsupported_inheritance_is_unknown_and_malformed_files_visible()`
 	def report(self):
 		return diagnose_sources(self.root, platform='codex', config=self.config, primary=self.primary)
-	# @used-by :func:`Df.Harness.lib.cli_domain_ops._op_extract()`
-	# @used-by :func:`Df.Harness.lib.cli_domain_ops._op_extract_file()`
 	# @used-by :meth:`TextDiagnosticsTests.test_conflicting_local_rule_is_visible_without_assumed_precedence()`
 	# @used-by :meth:`TextDiagnosticsTests.test_missing_optional_manifests_do_not_mean_shared_rules_absent()`
 	# @used-by :meth:`TextDiagnosticsTests.test_native_loader_found_at_workspace_without_project_manifest()`
 	# @used-by :meth:`TextDiagnosticsTests.test_path_manifest_reports_actual_trigger_and_missing_source()`
 	# @used-by :meth:`TextDiagnosticsTests.test_projection_receipt_detects_manual_edit_without_writing()`
 	# @used-by :meth:`TextDiagnosticsTests.test_stub_skill_resolves_canonical_instead_of_false_duplicate()`
-	# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.check_and_review()`
-	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_proof_evidence_review_document_and_journal_changes_remain_conflicts()`
 	def source(self, report, path):
 		return next((item for item in report['sources'] if item['path'] == str(path.resolve())))
 	# @used-by :mod:`unittest`

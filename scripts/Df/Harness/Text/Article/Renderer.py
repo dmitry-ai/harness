@@ -60,6 +60,7 @@ class Renderer:
 				out.append(KeyedProseRewriter(line.raw, line.no, mapping, findings, external_changes, format_ref=lambda m, s, e: self.__format_ref(current, mapping, anchors, m, s, e), anchors=anchors, dangling_hint=' (deleted premise: delete or re-ground the dependent claim)').rewrite())
 		return '\n'.join(out) + ('\n' if self.__source.endswith('\n') else '')
 	# @used-by :func:`agent_tools.article.render()`
+	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__transform_keyed()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_article_subsystem_roundtrip_and_audit()`
 	def render(self) -> tuple[str, dict, list[Finding]]:
 		lines = dfh_scan(self.__source)

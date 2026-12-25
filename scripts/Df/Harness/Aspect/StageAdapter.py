@@ -142,6 +142,7 @@ class StageAdapter:
 		return (eff_tdir, eff_cid)
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
+	# @used-by :meth:`test_policy_timeout_and_pretool_retry.PolicyTimeoutAndPretoolRetryTests.test_04_r1_fixes_shared_ask_question_deadline_fail_closed_retry_cas_and_port_default()`
 	@staticmethod
 	def __retry_pending_policy(turns_dir: Path | str | None, turn_key: str | None, conversation_id: str | None, policy: TurnAspectPolicy) -> TurnAspectPolicy:
 		r = policy

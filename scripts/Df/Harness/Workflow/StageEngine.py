@@ -79,6 +79,7 @@ class StageEngine:
 	# @used-by :meth:`Df.Harness.Project.Rename.PostRenameVerifier.PostRenameVerifier.__probe_workflow()`
 	# @used-by :meth:`StageEngine.status()`
 	# @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_workflow_classes_and_shared_attachment_inventory()`
+	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests._exercise_stage_completer_and_auditors()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_question_registry_and_auditors()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_workflow_stage_engine_and_helpers()`
 	def load(self) -> dict:
@@ -122,6 +123,7 @@ class StageEngine:
 	def state_path(self) -> Path:
 		return self.pp.workflow_json
 	# @used-by :func:`agent_tools.workflow.status()`
+	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests._exercise_stage_completer_and_auditors()`
 	def status(self, *, state=None, statuses=None) -> dict:
 		resolved_state = self.load() if None is state else state
 		resolved_statuses = self.stage_statuses(resolved_state) if None is statuses else statuses

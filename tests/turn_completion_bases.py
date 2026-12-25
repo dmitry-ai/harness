@@ -114,6 +114,7 @@ def foreground_sync_preserves_admitted_delivery(case, *, platform, backend):
 	after = {path.relative_to(case.root).as_posix(): (path.read_bytes(), path.stat().st_mtime_ns) for path in case.root.rglob('*') if path.is_file()}
 	case.assertEqual(after, before)
 class CompletionCaseBase(unittest.TestCase):
+	# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.fixture()`
 	# @used-by :meth:`unittest.TestCase.setUp()`
 	# @used-by :mod:`unittest`
 	# @see :meth:`unittest.TestCase.setUp()`
@@ -132,6 +133,7 @@ class CompletionCaseBase(unittest.TestCase):
 		self.rows = [self.meta(), *self.turn_rows(self.turn, 'Check .agents.  \nExact.')]
 		self.write()
 	# @used-by :meth:`CompletionCaseBase.setUp()`
+	# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.fixture()`
 	# @used-by :meth:`test_turn_completion_codex_b.TurnCompletionCodexBTests.test_child_foreign_root_and_foreign_profile_never_create_user_pairs()`
 	def meta(self, *, root=None, child=False):
 		return {'type': 'session_meta', 'payload': {'id': self.cid, 'cwd': str(root or self.project), 'source': {'subagent': {'thread_spawn': {'parent_thread_id': str(uuid.uuid4())}}} if child else 'vscode'}}
@@ -150,6 +152,7 @@ class CompletionCaseBase(unittest.TestCase):
 		return [{'type': 'event_msg', 'payload': {'type': 'task_started', 'turn_id': turn}}, {'type': 'turn_context', 'payload': {'turn_id': turn, 'cwd': str(self.project)}}, {'type': 'response_item', 'payload': {'type': 'message', 'role': 'user', 'internal_chat_message_metadata_passthrough': {'content_item_kinds': ['user.text'], 'turn_id': turn}, 'content': [{'type': 'input_text', 'text': text}]}}]
 	# @used-by :meth:`CompletionCaseBase.finish()`
 	# @used-by :meth:`CompletionCaseBase.setUp()`
+	# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.fixture()`
 	# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_codex_compaction_and_adhoc_http_fetch_gates()`
 	# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_switching_active_native_turn_during_prepare_records_no_answer()`
 	# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_unflagged_git_read_in_active_turn_blocks_answer_prepare()`
@@ -169,6 +172,8 @@ class CompletionCaseBase(unittest.TestCase):
 		connection.close()
 	# @used-by :meth:`CompletionCaseBase.assert_repeated_delivery_is_read_only()`
 	# @used-by :meth:`CompletionCaseBase.registered_delivery()`
+	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_new_admission_still_rejects_aged_sources_and_cannot_recover_failed_gate()`
+	# @used-by :meth:`test_historical_admission_revisions.HistoricalAdmissionRevisionsTests.test_failed_semantic_admission_is_not_granted_by_a_later_valid_apply()`
 	# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_complete_group_metadata_tamper_does_not_pass_historical_identity()`
 	# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_concurrent_native_reconciliation_creates_one_pair()`
 	# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_explicit_external_journal_binding_is_preserved_during_native_sync()`
@@ -267,6 +272,9 @@ class CompletionCaseBase(unittest.TestCase):
 		side = '≻' if sub in ('req', '≻') else '≺'
 		return journal.step_file(self.project / 'ꙮ' / side, step).read_bytes()
 	# @used-by :meth:`CompletionCaseBase.assert_repeated_delivery_is_read_only()`
+	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_legacy_record_has_visible_proof_gap_and_unchanged_history()`
+	# @used-by :meth:`test_historical_admission_legacy.HistoricalAdmissionLegacyTests.test_real_pre_change_legacy_conflict_remains_conflict_permanently()`
+	# @used-by :meth:`test_historical_admission_legacy.HistoricalAdmissionLegacyTests.test_real_pre_change_legacy_record_reports_legacy_proof_gap_and_remains_stable()`
 	# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_legacy_complete_group_without_turn_state_exposes_proof_gap_without_readmission()`
 	# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_repeated_answer_preparation_preserves_original_recording_time()`
 	# @used-by :meth:`test_turn_completion_codex_a.TurnCompletionCodexATests.test_repeated_conflict_preserves_all_domain_bytes_and_mtimes()`
@@ -306,6 +314,7 @@ class CompletionCaseBase(unittest.TestCase):
 		self.finish('Original native final')
 		self.assertTrue(self.sync()['valid'])
 class AntigravityCompletionBase(unittest.TestCase):
+	# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.fixture()`
 	# @used-by :meth:`test_turn_completion_ag_b.TurnCompletionAgBTests.test_orphan_pair_adopted_without_duplicate_and_overwritten_claimed_pair_flags_conflict()`
 	# @used-by :meth:`unittest.TestCase.setUp()`
 	# @used-by :mod:`unittest`
@@ -337,6 +346,7 @@ class AntigravityCompletionBase(unittest.TestCase):
 		self.write()
 	# @used-by :meth:`AntigravityCompletionBase.finish()`
 	# @used-by :meth:`AntigravityCompletionBase.setUp()`
+	# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.fixture()`
 	# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_code_and_issue_lifecycle_gate_blocks_uncommitted_unpushed_and_open_issue_in_prepare()`
 	# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_adhoc_http_fetch_in_shell_blocks_and_collect_http_persists()`
 	# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_excessive_unpersisted_tool_steps_without_subagent_or_kb_write_blocks()`
@@ -350,6 +360,8 @@ class AntigravityCompletionBase(unittest.TestCase):
 	def write(self):
 		self.path.write_text(''.join((json.dumps(row) + '\n' for row in self.rows)), encoding='utf-8')
 	# @used-by :meth:`AntigravityCompletionBase.assert_repeated_delivery_is_read_only()`
+	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_new_admission_still_rejects_aged_sources_and_cannot_recover_failed_gate()`
+	# @used-by :meth:`test_historical_admission_revisions.HistoricalAdmissionRevisionsTests.test_failed_semantic_admission_is_not_granted_by_a_later_valid_apply()`
 	# @used-by :meth:`test_turn_completion.AntigravityCompletionTests.test_git_blob_size_gates_cygwin_paths_and_stale_credential_locks()`
 	# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_idle_and_native_terminal_status_are_both_required()`
 	# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_mid_turn_checkpoint_blocks_until_recover_checkpoint()`
@@ -389,6 +401,9 @@ class AntigravityCompletionBase(unittest.TestCase):
 	def sync(self):
 		return completion.sync(self.project, self.cid, platform='antigravity', backend=self.backend)
 	# @used-by :meth:`AntigravityCompletionBase.assert_repeated_delivery_is_read_only()`
+	# @used-by :meth:`test_historical_admission.HistoricalAdmissionTests.test_legacy_record_has_visible_proof_gap_and_unchanged_history()`
+	# @used-by :meth:`test_historical_admission_legacy.HistoricalAdmissionLegacyTests.test_real_pre_change_legacy_conflict_remains_conflict_permanently()`
+	# @used-by :meth:`test_historical_admission_legacy.HistoricalAdmissionLegacyTests.test_real_pre_change_legacy_record_reports_legacy_proof_gap_and_remains_stable()`
 	# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_repeated_antigravity_preparation_preserves_all_domain_bytes_and_mtimes()`
 	# @used-by :meth:`test_turn_completion_ag_a.TurnCompletionAgATests.test_repeated_conflict_preserves_all_domain_bytes_and_mtimes()`
 	def project_snapshot(self):

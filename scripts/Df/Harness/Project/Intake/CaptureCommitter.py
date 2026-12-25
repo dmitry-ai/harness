@@ -127,6 +127,7 @@ class CaptureCommitter:
 			receipt['status'] = 'drained'
 			replace_bytes(manifest, IntakePathGuard.json_bytes(receipt))
 	# @used-by :func:`agent_tools.intake.commit_capture()`
+	# @used-by :meth:`CaptureCommitter.drain_incoming()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_init()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_z_project_intake_and_context_full_coverage()`
 	# @used-by :meth:`test_upwork_intake_and_blocked_report_e2e.UpworkIntakeAndBlockedReportE2ETests.test_02_intake_indexer_dual_mode_doc4_and_cli_recovery_roundtrip()`

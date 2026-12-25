@@ -87,11 +87,14 @@ class ChromeSettingsPipeRunner:
 		if 0 != proc.returncode:
 			raise RuntimeError(f'Chrome pipe settings sync failed for {profile_name}: {(stderr or stdout).strip()}')
 		return json.loads(stdout.strip())
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.__apply_and_verify()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.sync()`
 	# @used-by :meth:`live.test_live_chrome_settings_syncer.LiveChromeSettingsSyncerTests.test_01_live_chrome_139_inspects_and_syncs_settings_without_crash()`
 	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_07_pipe_runner_apply_profile_parses_stdout_json()`
 	def apply_profile(self, *, chrome_exe: Path, launch_args: list[str], profile_name: str, updates: dict, uninstall_exts: list[str], timeout: float | None=None) -> dict:
 		return self.__execute({'args': launch_args, 'chrome': str(chrome_exe), 'mode': 'apply', 'uninstallExts': list(uninstall_exts), 'updates': dict(updates)}, profile_name, timeout)
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.__apply_and_verify()`
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.__sync_in_slot()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.sync()`
 	# @used-by :meth:`test_chrome_settings_syncer.ChromeSettingsSyncerTests.test_06_pipe_runner_kills_process_tree_on_timeout()`
 	def inspect_profile(self, *, chrome_exe: Path, launch_args: list[str], profile_name: str, include_extensions: bool, timeout: float | None=None) -> dict:

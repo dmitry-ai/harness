@@ -94,6 +94,7 @@ class WorktreeMerger:
 				r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, err_stage, err_msg or 'Post-merge verification failed', test_runs=self.__test_runs, test_result=self.__test_res, plan=self.__plan) if None is not err_stage else self.__push_and_finish(snap)
 		return r
 	# @used-by :meth:`WorktreeMerger.__merge_with_lease_token()`
+	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_zero_test_receipt_and_merger_health_skip()`
 	def __post_merge_checks(self, staged: dict | None, base_ref: str | None) -> tuple[dict | None, str | None, str | None]:
 		snap = self.__activate_staged_snapshot(staged, base_ref)
 		if None is not snap and (not snap.get('valid')):
@@ -106,6 +107,7 @@ class WorktreeMerger:
 			r = (snap, None, None)
 		return r
 	# @used-by :meth:`WorktreeMerger.__merge_with_lease_token()`
+	# @used-by :meth:`test_snapshot_promote_incident_observability.SnapshotPromoteIncidentObservabilityTests.test_02_fallback_spike_surfaces_warning_without_blocking_merge_and_turn_timeouts_surface()`
 	def __push_and_finish(self, snap: dict | None) -> dict:
 		p_err = ''
 		if self.__push:

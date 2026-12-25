@@ -61,6 +61,7 @@ class ChromeExtensionInstaller:
 	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# 2026-12-24 "Install Harness extension with persisted profileDirectory across all Chrome profiles": https://github.com/dmitry-ai/harness/issues/901
 	# @used-by :meth:`ChromeExtensionInstaller.__install_plan()`
+	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_06_extension_installer_waits_for_lockfile_drain_between_profiles()`
 	# @uses :meth:`Df.Harness.Text.Browser.ChromePipeRunner.ChromePipeRunner.run()`
 	def __install_for_profile(self, profile_name: str, ext_paths: list[str]) -> list[dict[str, str]]:
 		return ChromePipeRunner(self.__config).run(chrome_exe=self.__chrome_exe, launch_args=self.__build_launch_args(profile_name), profile_name=profile_name, profile_dir=self.__user_data_dir / profile_name, ext_paths=ext_paths, harness_extension_id=self.__harness_ext_id, timeout=self.__timeout)

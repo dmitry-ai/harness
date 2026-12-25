@@ -226,6 +226,7 @@ class IssueFirstInheritor:
 		return r
 	# @used-by :func:`agent_tools.issue_first_inherit.has_inherited_open_parent_issue()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__check_pending_target()`
+	# @used-by :meth:`IssueFirstInheritor.missing_transcript_error()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_issue_first_evaluator_inheritor_and_pretool()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_03a_triage_locks_issue_first_seeding_child_and_inheritance_while_preserving_fetch()`
 	def has_inherited_open_parent(self) -> bool:

@@ -227,6 +227,8 @@ class Workspace:
 	def check(self, ident: str, candidate: str, manifest=None, *, run_replay: bool=False, replay_record=None, warning_dispositions=None, applied: bool=False, _return_op: bool=False):
 		return WorkspaceCheckRunner(self, ident, candidate, manifest, run_replay=run_replay, replay_record=replay_record, warning_dispositions=warning_dispositions, applied=applied, return_op=_return_op).run()
 	# @used-by :func:`agent_tools.text_workflow._document()`
+	# @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__verify_target_lineage()`
+	# @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.applied_integrity()`
 	# @used-by :meth:`Workspace.__gate_target()`
 	# @used-by :meth:`Workspace.apply()`
 	def document(self, name: str) -> Path:
@@ -263,60 +265,16 @@ class Workspace:
 			if set(op['requests']) & req_set:
 				selected.add(op['target'])
 		return self.gate(targets=selected, response=response, capture=capture) if selected else None
-	# @used-by :func:`Df.Harness.lib.config_blocks.dfh_extract_managed_block()`
-	# @used-by :func:`Df.Harness.lib.config_blocks.dfh_replace_managed_block()`
-	# @used-by :func:`Df.Harness.lib.native_codex_roles._strip_owned_role_block()`
-	# @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_profile_agents()`
 	# @used-by :func:`Df.Harness.lib.text_workflow.dfh_find_registered_text()`
 	# @used-by :func:`Df.Harness.lib.text_workflow.dfh_gate_paths()`
-	# @used-by :func:`agent_tools.git_ignore.merge_managed_git_ignore()`
 	# @used-by :func:`agent_tools.text_workflow._index()`
-	# @used-by :func:`test_github_release_service._make_fake_gh()`
-	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.__log_bounds()`
-	# @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.__extract_legacy()`
-	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__command_path_token()`
-	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__parse_segment()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__is_journal_path()`
-	# @used-by :meth:`Df.Harness.Git.CommitArgsParser.CommitArgsParser.__parse_flag_bundle()`
-	# @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__merge_block()`
-	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__infer_brain_dir()`
-	# @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.__resolve_turn_bounds()`
-	# @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.__finalize_ag_info()`
-	# @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.extract_codex_info()`
-	# @used-by :meth:`Df.Harness.Project.CardSyncer.CardSyncer.__replace_existing()`
-	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.__strip_legacy_block()`
-	# @used-by :meth:`Df.Harness.Text.CodeBlockLinter.CodeBlockLinter.__check_output()`
-	# @used-by :meth:`Df.Harness.Text.WorkspaceScopeChecker.WorkspaceScopeChecker.__permitted_sections()`
-	# @used-by :meth:`Df.Harness.Upwork.LoomVideoExtractor.LoomVideoExtractor.__parse_vtt_block()`
-	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__apply()`
-	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__write_stage_receipt()`
+	# @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__state()`
+	# @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.verify()`
 	# @used-by :meth:`Workspace.apply()`
 	# @used-by :meth:`Workspace.begin()`
 	# @used-by :meth:`Workspace.gate()`
 	# @used-by :meth:`Workspace.gate_requests_for_root()`
-	# @used-by :meth:`test_agent_tools.ContextTests.test_sources_and_fences_preserved_in_configured_order()`
-	# @used-by :meth:`test_arch_audit_gates.ArchAuditGatesTests.test_arch_audit_gate_priority_manifest_and_lazy_export()`
-	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests._seed_ag_backend()`
-	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_01_antigravity_nested_json_truncated_receipt_and_model_ids_slice()`
-	# @used-by :meth:`test_arch_pre_prepare_static_gate.PrePrepareStaticGateTests.test_04_transitive_consumers_used_by_and_cycles_in_impact_manifest()`
-	# @used-by :meth:`test_authenticated_batch_capture.AuthenticatedBatchCaptureTests.test_04_navigate_tab_waits_for_about_blank_before_next_url()`
-	# @used-by :meth:`test_cdp_browser_aspect_checks.CdpBrowserAspectChecksTests.test_01_aspect_catalog_registers_cdp_and_browser_specs_with_hard_invariants_excluded_from_policy_schema()`
-	# @used-by :meth:`test_df_harness_s11_wave2d_hook_cov.DfHarnessS11Wave2dHookCovTests.test_turn_begin_message_answer_prepare_cmd_executes_first_try()`
-	# @used-by :meth:`test_df_qa.TestDfQa.test_dump_and_dumper()`
-	# @used-by :meth:`test_gate_registry.GateRegistryTests.test_builtin_pre_tool_gates_discovered_in_strict_priority_order()`
-	# @used-by :meth:`test_headless_user_agent.HeadlessUserAgentTests.test_04_headless_dom_collector_applies_cdp_override_before_navigation()`
-	# @used-by :meth:`test_magento_deploy_orchestrator.MagentoDeployOrchestratorTests.test_05_plan_builder_generates_upgrade_md_remote_script_and_cygwin_ssh_argv()`
-	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_07_review_prover_recovers_truncated_shell_receipt_file_and_header_fallback()`
-	# @used-by :meth:`test_opencode_review_and_title.OpenCodeReviewAndTitleTests.test_08_review_prover_truncated_midline_prefixed_and_correspondence_guards()`
-	# @used-by :meth:`test_red_flags.RedFlagTests.test_both_risks_precede_technical_analysis_and_are_duplicated_in_card()`
-	# @used-by :meth:`test_resume_exports.ResumeExportTests.test_multiple_exact_requests_share_one_answer_and_adoption_does_not_duplicate()`
-	# @used-by :meth:`test_stall_circuit_breaker.StallCircuitBreakerTests.test_eight_consecutive_identical_denials_trip_stall_and_block_mutating_calls()`
-	# @used-by :meth:`test_text_browser.TextBrowserTests.test_read_only_cdp_expressions_registry_contract()`
-	# @used-by :meth:`test_text_core.ArticleIntegrityTests.test_mixed_anchor_style_follows_keys_when_renumbering()`
 	# @used-by :meth:`test_text_workflow.TextTransactionTests.test_workspace_and_integrity_verifier_single_pass_invariants()`
-	# @used-by :meth:`test_turn_begin_ux_and_receipt_repo.TurnBeginUxAndReceiptRepoTests.test_begin_result_and_pre_invocation_emit_conversation_id_and_runnable_command()`
-	# @used-by :meth:`test_wave1_worker_isolation.Wave1WorkerIsolationTests.test_04_diff_coverage_hook_overlay_strips_host_env_and_bounds_run_trace()`
-	# @used-by :meth:`test_worktree_isolation_gate.WorktreeIsolationGateTests.test_harness_main_blocks_write_and_edit_while_linked_worktree_allows()`
 	def index(self) -> dict:
 		file = self.folder / 'index.json'
 		r = dfh_read_json_sig(file) if file.exists() else {'schema_version': 1, 'targets': {}, 'operations': []}
@@ -324,7 +282,8 @@ class Workspace:
 			raise ValueError('Invalid client-text index; preserve it for recovery')
 		return r
 	# @used-by :func:`agent_tools.text_workflow.operation()`
-	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__workspace_handlers()`
+	# @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__collect_applied()`
+	# @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.reconciled_integrity()`
 	# @used-by :meth:`Df.Harness.Text.ReviewPackageReader.ReviewPackageReader.read()`
 	# @used-by :meth:`Df.Harness.Text.ReviewPreparer.ReviewPreparer.prepare()`
 	def operation(self, ident: str) -> tuple[dict, bytes]:
@@ -346,6 +305,7 @@ class Workspace:
 			raise ValueError('Text operation belongs to another workspace')
 		return r
 	# @used-by :func:`agent_tools.text_workflow.read_check()`
+	# @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__collect_applied()`
 	# @used-by :meth:`Workspace.refresh_check_with_operation()`
 	def read_check(self, reference: str) -> tuple[dict, str]:
 		from agent_tools.path_registry import same_project_root

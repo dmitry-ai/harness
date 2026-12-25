@@ -15,7 +15,6 @@ class MerkleDeltaCalculator:
 		self.__ev_inputs = evidence_inputs or {}
 	# @used-by :func:`agent_tools.review.compute_claim_merkle_delta()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__build_data()`
-	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_cache_dfc_dfcf_and_ram()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_review.DfHarnessS11Wave2aReviewTests.test_review_merkle_and_predicates()`
 	def compute(self) -> dict:
 		index = ClaimEvidenceCollector.claim_index(self.__value)

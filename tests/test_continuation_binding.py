@@ -207,9 +207,6 @@ class AntigravityContinuationTests(ProjectCase):
 		conn.commit()
 		conn.close()
 		self.inputs(['  Continue analysis.\nAfter outage.  '])
-	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_rules_audit()`
-	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_shadow_replay()`
-	# @used-by :func:`agent_tools.issues.comment_grounding.check_comment_preflight()`
 	# @used-by :meth:`AntigravityContinuationTests.test_explicit_upwork_init_binds_generic_workspace_without_rewriting_user_text()`
 	# @used-by :meth:`AntigravityContinuationTests.test_foreign_or_multiple_native_workspaces_cannot_claim_identical_request()`
 	# @used-by :meth:`AntigravityContinuationTests.test_historical_explicit_project_root_receipt_reconciles_without_rewriting_saved_state()`

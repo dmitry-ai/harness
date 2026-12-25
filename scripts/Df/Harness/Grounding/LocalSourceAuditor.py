@@ -19,7 +19,10 @@ class LocalSourceAuditor:
 	# @used-by :meth:`LocalSourceAuditor.__audit_linked_analyses()`
 	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_01_local_source_auditor_thousand_grouping_and_bare_issue_refs()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_active_corpus_builder_and_block_line_auditor()`
+	# @used-by :meth:`test_grounding_corpus_cache_m9.GroundingCorpusCacheM9Tests.test_corpus_cache_matches_uncached_norm_and_isolates_observed_texts()`
+	# @used-by :meth:`test_grounding_corpus_cache_m9.GroundingCorpusCacheM9Tests.test_repeated_blocks_avoid_per_block_re_normalization_and_tokenization()`
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_local_source_auditor_lazy_loads_ledger_tuples_only_when_accessed()`
+	# @used-by :meth:`test_source_grounding.SourceGroundingRefactorTests.test_auditor_and_domain_rules_deduplicate_ledger_tuples()`
 	def __init__(self, root: Path, content: str, *, doc_path: Path | None=None, observed_texts: dict | None=None, cache: dict | None=None, visited: set | None=None, dedupe: bool=True) -> None:
 		self.root = Path(root).resolve()
 		self.content = content
@@ -152,7 +155,6 @@ class LocalSourceAuditor:
 		return (local_all, ext_urls, filtered_locals, primary_here, orphan_analyses)
 	# 2026-11-29 "Lazy-load LocalSourceAuditor.ledger_tuples to prevent PreToolUse hook timeouts": https://github.com/dmitry-ai/harness/issues/471
 	# @used-by :meth:`test_markdown_ratchet.MarkdownRatchetTests.test_local_source_auditor_lazy_loads_ledger_tuples_only_when_accessed()`
-	# @used-by :meth:`test_source_grounding.SourceGroundingRefactorTests.test_auditor_and_domain_rules_deduplicate_ledger_tuples()`
 	@property
 	def ledger_tuples(self) -> list[dict]:
 		if None is self.__ledger_tuples:

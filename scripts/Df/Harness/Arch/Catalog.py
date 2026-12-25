@@ -96,36 +96,8 @@ class Catalog:
 				r = hit
 				break
 		return r
-	# @used-by :func:`Df.Harness.lib.code_size_ops._extract_top_imports()`
-	# @used-by :func:`Df.Harness.lib.code_size_ops._is_override_import()`
-	# @used-by :func:`Df.Harness.lib.hook_budget_ops._extract_import_targets()`
-	# @used-by :func:`Df.Harness.lib.hook_budget_ops._from_import_modules()`
-	# @used-by :func:`Df.Harness.lib.hook_budget_ops._node_top_imports()`
 	# @used-by :func:`agent_tools.arch.catalog.catalog_pattern_names()`
-	# @used-by :func:`test_df_harness_s11_wave2e_arch._arch_backward_imports()`
-	# @used-by :meth:`Df.Harness.App.AppBoundarySpecification.AppBoundarySpecification.__collect_import_aliases()`
-	# @used-by :meth:`Df.Harness.App.AppBoundarySpecification.AppBoundarySpecification.visit_Import()`
-	# @used-by :meth:`Df.Harness.App.AppBoundarySpecification.AppBoundarySpecification.visit_ImportFrom()`
-	# @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.__collect_from_import()`
-	# @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.__collect_imports()`
-	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.__visit_import_node()`
-	# @used-by :meth:`Df.Harness.Arch.SingleCodecAstChecker.SingleCodecAstChecker.__record_import()`
-	# @used-by :meth:`Df.Harness.Arch.SingleCodecAstChecker.SingleCodecAstChecker.__record_import_from()`
-	# @used-by :meth:`Df.Harness.Arch.StructureVisitor.StructureVisitor.visit_Import()`
-	# @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.__imported_harness_paths()`
-	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanSpecification.CommandRegexBanSpecification.__collect_re_aliases()`
-	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanSpecification.CommandRegexBanSpecification.__find_shlex_imports()`
-	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.__check_retired_import()`
-	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.__check_trace_review()`
-	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__collect_defined_globals()`
-	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__has_wildcard_import()`
-	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneChecker.SubprocessHygieneChecker.__collect_subprocess_bindings()`
-	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__extract_import_candidates()`
-	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__import_from_targets()`
-	# @used-by :meth:`Df.Harness.Xref.Python.Model.Model.add_import_node()`
-	# @used-by :meth:`test_core_and_harness_codecs.CoreAndHarnessCodecsTests.__imported_modules()`
 	# @used-by :meth:`test_df_harness_s11_wave2e_arch.DfHarnessArchWave2eTests.test_catalog_and_spec_validator_resolve_patterns_and_idiom_exceptions()`
-	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.__imported_modules()`
 	@classmethod
 	def names(cls, *, catalog: dict | None=None) -> set[str]:
 		cat = cls.load() if None is catalog else catalog

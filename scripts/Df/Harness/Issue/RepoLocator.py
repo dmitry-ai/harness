@@ -139,6 +139,9 @@ class RepoLocator:
 			pass
 	# 2026-12-13 "Delete live client path tests and secondary relocations from Harness": https://github.com/dmitry-ai/harness/issues/702
 	# @used-by :meth:`RepoLocator.__build_global_slug_index()`
+	# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_02_discovery_globs_filter_non_overlay_dirs_and_repo_locator_skips_non_overlays()`
+	# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_03_repo_locator_isolates_conflicting_overlay_and_discovers_mid_process_overlay()`
+	# @used-by :meth:`test_path_overlay_isolation.PathOverlayIsolationTests.test_04_repo_locator_handles_stub_registry_without_overlay_candidates()`
 	@classmethod
 	def __index_discovery_roots(cls, reg: Any, slug_map: dict[str, Path]) -> None:
 		from Df.Harness.lib.path_schema import dfh_discover_overlay_file

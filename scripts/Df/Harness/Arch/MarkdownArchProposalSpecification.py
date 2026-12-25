@@ -83,6 +83,7 @@ class MarkdownArchProposalSpecification:
 		return self.__has_affirmative_match(self.__CODE_FIX_RE, txt, check_op_group=True, extra_reject_re=self.__FIX_NOUN_PREFIX_RE)
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__matches_unit_pred()`
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__eval_m_sections_genealogy()`
+	# @used-by :meth:`MarkdownArchProposalSpecification.__evaluate_non_issue_sections()`
 	# @used-by :meth:`test_readonly_arch_triggers_and_provenance.ReadOnlyArchTriggersTests.test_r1_f1_f2_f3_f4_f5_spec_bypasses_subheadings_and_doc5_solution_caching()`
 	def is_satisfied_by(self, section_text: str, signals: Sequence[str] | None=None) -> bool:
 		if signals and 'class_decl' in signals:

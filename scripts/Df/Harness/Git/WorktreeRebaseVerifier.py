@@ -19,6 +19,7 @@ class WorktreeRebaseVerifier:
 	__XREF_ROLE_RE = re.compile(r'^:(class|func|meth|mod):`?([A-Za-z0-9_.]+)')
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_wrv_cov_scoping()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__run_optimistic_loop()`
@@ -161,6 +162,7 @@ class WorktreeRebaseVerifier:
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`WorktreeRebaseVerifier.__resolve_xref_target()`
+	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_05_worktree_lander_and_batch_lander_dual_channel_proof_and_selective_counter()`
 	def __resolve_sphinx_target(self, tests_dir: Path, role: str, parts: list[str], cur_file: Path) -> tuple[str, str | Path | tuple[Path, str | None] | None]:
 		head = parts[0]
 		if 'unittest' == head:
@@ -196,6 +198,7 @@ class WorktreeRebaseVerifier:
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
 	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_wrv_cov_scoping()`
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_full_anchor()`
 	def __run_added_cov_suite(self, tests_dir: Path, added: dict, timings_path: Path | None, *, impact_env: dict[str, str] | None=None, modules: list[str] | None=None) -> tuple[bool, int, dict | None, dict]:
 		all_tests = sorted(tests_dir.glob('test_*.py'))
@@ -360,6 +363,7 @@ class WorktreeRebaseVerifier:
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_single_pass_cov()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_07_mod_role_external_runner_tags_and_preflight_fanout_cap()`
 	@staticmethod
 	def __uncovered_summary(added: dict) -> dict:
 		uncovered = [f"{rel}:{fn['name']} (L{fn.get('start_line', fn.get('lineno', 1))})" for rel, v in sorted(added.items()) for fn in v]
@@ -367,6 +371,8 @@ class WorktreeRebaseVerifier:
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`WorktreeRebaseVerifier.__select_preflight_tests()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_07_mod_role_external_runner_tags_and_preflight_fanout_cap()`
+	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_08_multi_seed_self_mod_decorated_local_and_symbol_precise_prod_edges()`
 	def __walk_xref_callers(self, tests_dir: Path, added: dict, *, max_tests: int) -> tuple[list[Path], bool]:
 		queue: list[tuple[Path, int | None, str | None]] = [(self.__wt_path / rel, int(fn.get('start_line', fn.get('lineno', 1))), None) for rel, funcs in sorted(added.items()) for fn in funcs]
 		seen_files: set[Path] = set()

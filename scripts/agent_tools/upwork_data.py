@@ -93,7 +93,6 @@ def format_table_bullet_rows(rows: list[list[str]], headers: list[str] | None=No
 # @used-by :mod:`agent_tools.upwork_data`
 def markdown_fence(text: str, marker: str='~') -> str:
 	return MarkdownTableSanitizer.markdown_fence(text, marker)
-# @used-by :func:`agent_tools.upwork_project.__getattr__()`
 # @used-by :mod:`agent_tools.upwork_data`
 def normalize_job_id(url_or_id: str) -> str:
 	return JobUrlParser.normalize_job_id(url_or_id)

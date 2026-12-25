@@ -80,6 +80,7 @@ class EvidenceWorkspace:
 			r = cand if None is not cand and cand != int(issue_num) else None
 		return r
 	# @used-by :meth:`EvidenceWorkspace.record_issue_in_open_turns()`
+	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_r1_f3_f4_f5_f6_prompt_hardening_store_invariants_cli_errors_and_evidence_scanners()`
 	@staticmethod
 	def __scan_open_turn_files(turns_dir: Path) -> list[tuple[Path, str, str]]:
 		open_files: list[tuple[Path, str, str]] = []
@@ -117,6 +118,7 @@ class EvidenceWorkspace:
 		except (OSError, ValueError):
 			pass
 	# @used-by :meth:`EvidenceWorkspace.__update_single_turn_locked()`
+	# @used-by :meth:`test_arch_readonly_and_design_draft.ArchReadOnlyAndDesignDraftTests.test_04_design_draft_linter_proxy_evidence_and_issue_locks()`
 	@classmethod
 	def __update_turn_entry(cls, tdata: dict[str, Any], repo: str, issue_num: int, record: dict[str, Any], action: str | None, recorded_cid: str, recorded_plat: str) -> None:
 		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
@@ -136,15 +138,17 @@ class EvidenceWorkspace:
 		if isinstance(parent_num, int) and parent_num != issue_num:
 			entry.update(parent_number=parent_num, parent_url=f'https://github.com/{repo}/issues/{parent_num}')
 		gh_issues[issue_url] = entry
-	# @used-by :func:`Df.Harness.lib.issue_turn._is_closed_standalone_issue()`
 	# @used-by :func:`agent_tools.issue_lifecycle.evidence_issue_files()`
-	# @used-by :meth:`Df.Harness.Arch.DesignIssueScopeResolver.DesignIssueScopeResolver.__lookup_parent_num()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_evidence()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_single_url()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__load_evidence_info()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__evidence_files()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.__find_peer_issue()`
-	# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.__parent_is_not_planned()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_issue_file_evidence()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__requires_close_commit()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.resolve_parent_number()`
 	# @used-by :meth:`EvidenceWorkspace.evidence_issue_state()`
 	@staticmethod
 	def evidence_issue_files(root: Path, repo_slug: str, fname: str, candidate_repos=()) -> list[Path]:
@@ -166,12 +170,11 @@ class EvidenceWorkspace:
 		if hm.is_file() and hm not in ev_files:
 			ev_files.append(hm)
 		return ev_files
-	# @used-by :func:`Df.Harness.lib.issue_turn._is_closed_standalone_issue()`
 	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_resolve_issue_state()`
 	# @used-by :func:`agent_tools.issue_lifecycle.evidence_issue_state()`
 	# @used-by :meth:`Df.Harness.Grounding.ScopeDeferralEvaluator.ScopeDeferralEvaluator.__is_closed_in_evidence()`
-	# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.__flag_unclosed_parent()`
-	# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.find_open_deferred_children()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_turn_issue_evidence()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_required_repo_issues()`
 	# @used-by :meth:`Df.Harness.Issue.TurnIssueDisclosureSpecification.TurnIssueDisclosureSpecification.validate()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	@staticmethod
@@ -202,7 +205,11 @@ class EvidenceWorkspace:
 				if isinstance(data, dict) and int(issue_num) == self.__extract_issue_num(data) and isinstance(data.get('id'), int) and (data['id'] not in r):
 					r.append(data['id'])
 		return r
+	# @used-by :func:`agent_tools.github_issue._find_local_code_repo()`
+	# @used-by :meth:`Df.Harness.Issue.DirtyIssueFirstScanner.DirtyIssueFirstScanner.scan()`
 	# @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.resolve_project_root()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__finalize_close()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__bind_issue_repos()`
 	# @used-by :meth:`EvidenceWorkspace.resolve_issue_targets()`
 	@staticmethod
 	def find_local_code_repo(repo: str, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, *, repo_root: str | Path | None=None) -> Path | None:
@@ -211,9 +218,7 @@ class EvidenceWorkspace:
 	# @used-by :func:`agent_tools.github_issue.find_tracked_child_issues()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.verify()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`
-	# @used-by :meth:`Df.Harness.Issue.AcceptanceGate.AcceptanceGate.check_readiness()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__is_blocking_sibling()`
-	# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.__flag_unclosed_parent()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	# @used-by :meth:`test_repo_locator_perf.RepoLocatorPerformanceTests.test_find_tracked_child_issues_passes_code_repo_without_rescanning()`
 	def find_tracked_child_issues(self, repo: str, parent_number: int, *, project_root: str | Path | None=None, code_repo: Path | None=None) -> list[dict[str, Any]]:
@@ -253,6 +258,9 @@ class EvidenceWorkspace:
 				r = (target_path / '\ua616/KB/Evidence/GitHub', target_path / '\ua616/data/turns')
 		return r
 	# @used-by :func:`agent_tools.github_issue._load_saved_issue_container_text()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__execute_edit()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_close()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_comment()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_a.DfHarnessS11Wave2CCovIssuesATests.test_service_all_commands_and_evidence_workspace()`
 	def load_saved_issue_container_text(self, source_files: list[tuple[Path, bytes]], repo: str, issue_num: int | None, project_root: str | Path | None=None) -> str | None:
 		r = None
@@ -284,6 +292,7 @@ class EvidenceWorkspace:
 		if None is r:
 			r = proj_root / '_/\ua616' if (proj_root / '_/\ua616').is_dir() or (proj_root / '_').is_dir() else proj_root / '\ua616' if (proj_root / '\ua616').is_dir() else None
 		return r
+	# @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_is_live_runtime_data_file()`
 	# @used-by :func:`agent_tools.issue_lifecycle.origin_repo_slug()`
 	# @used-by :meth:`Df.Harness.Git.BlobUrlBuilder.BlobUrlBuilder.build()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__inspect_repo()`
@@ -293,11 +302,21 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_non_governed_repo_write()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_target_tuple()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.similar_project_repo_slugs()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__bind_issue_repos()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_diagnostic_audit_filing()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.check_multi_subtask_decomposition()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.inspect_touched_code_file()`
+	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_exempts_not_planned_parent_closure()`
+	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_flags_single_child_created_and_closed_in_same_turn()`
 	@staticmethod
 	def origin_repo_slug(code_repo: Path) -> str | None:
 		return RepoLocator().origin_repo_slug(code_repo)
 	# @used-by :func:`agent_tools.github_issue._persist_issue_evidence()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFetcher.IssueFetcher.fetch()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__edit_parent_only()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__finalize_close()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__post_close_comment()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__verify_mutation_readback()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.verify_and_persist_parent_issue()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
 	def persist_issue_evidence(self, source_files: list[tuple[Path, bytes]], repo: str, fetched: dict[str, Any], *, kind: str='issue', action: str | None=None, project_root: str | Path | None=None, parent_number: int | None=None, conversation_id: str | None=None) -> str | None:
 		ident = fetched.get('number') if isinstance(fetched, dict) and 'issue' == kind else fetched.get('id') if isinstance(fetched, dict) else None
@@ -327,9 +346,6 @@ class EvidenceWorkspace:
 		return primary_out
 	# @used-by :func:`agent_tools.github_issue._record_issue_in_open_turns()`
 	# @used-by :meth:`EvidenceWorkspace.persist_issue_evidence()`
-	# @used-by :meth:`test_issue_conversation_isolation.IssueConversationIsolationTests.test_record_issue_isolates_by_antigravity_env_metadata_and_explicit_arg()`
-	# @used-by :meth:`test_issue_conversation_isolation.IssueConversationIsolationTests.test_record_issue_skips_broadcast_when_env_unknown_with_multiple_open_turns()`
-	# @used-by :meth:`test_issue_decomposition.IssueDecompositionTests.test_issue_evidence_workspace_uses_locked_atomic_turn_updates()`
 	def record_issue_in_open_turns(self, turns_dir: Path, repo: str, record: dict[str, Any], action: str | None, *, conversation_id: str | None=None) -> None:
 		issue_num = self.__extract_issue_num(record)
 		if turns_dir.is_dir() and None is not issue_num:
@@ -345,7 +361,8 @@ class EvidenceWorkspace:
 		return RepoLocator.repo_matches_slug(code_repo, repo)
 	# @used-by :func:`agent_tools.github_issue._resolve_issue_targets()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__persist_evidence()`
-	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__check_replacement_refs()`
+	# @used-by :meth:`Df.Harness.Issue.PendingPeerFinder.PendingPeerFinder.find()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__load_cached_parent_issue()`
 	# @used-by :meth:`EvidenceWorkspace.find_existing_issue_comments()`
 	# @used-by :meth:`EvidenceWorkspace.find_tracked_child_issues()`
 	# @used-by :meth:`EvidenceWorkspace.load_saved_issue_container_text()`
@@ -370,7 +387,7 @@ class EvidenceWorkspace:
 			_add((store_path('github_evidence_dir'), store_path('data_dir') / 'turns'))
 		return r
 	# @used-by :func:`agent_tools.github_issue._saved_issue_parent_number()`
-	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__saved_parent_number()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_edit()`
 	# @used-by :meth:`EvidenceWorkspace.__build_issue_record()`
 	def saved_issue_parent_number(self, source_files: list[tuple[Path, bytes]], repo: str, issue_num: int | None, project_root: str | Path | None=None) -> int | None:
 		r = None

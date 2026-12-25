@@ -58,6 +58,7 @@ class Renderer:
 			out.append(raw)
 		return dfh_reassemble_lines(self.__source, lines, out)
 	# @used-by :func:`agent_tools.proposal.render()`
+	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__transform_keyed()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_proposal_subsystem_roundtrip_and_fields()`
 	def render(self) -> tuple[str, dict, list[Finding]]:
 		lines = dfh_scan(self.__source)

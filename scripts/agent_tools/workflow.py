@@ -330,7 +330,6 @@ def stage_statuses(root, state):
 def state_path(root):
 	return WorkflowStateEngine(root).state_path()
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_status()`
-# @used-by :func:`record_review_disposition()`
 # @used-by :meth:`test_analysis_workflow.ContinuationTests.test_changed_completed_stage_output_invalidates_dependencies()`
 # @used-by :meth:`test_analysis_workflow.ContinuationTests.test_file_presence_does_not_complete_analysis_or_review()`
 # @used-by :meth:`test_analysis_workflow.NativeReviewTests.test_full_workflow_requires_native_review_and_current_kb_then_exports_complete_context()`

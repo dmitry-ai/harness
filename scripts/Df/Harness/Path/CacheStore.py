@@ -29,6 +29,7 @@ class CacheStore:
 				r = None
 		return r
 	# @used-by :meth:`CacheStore.run()`
+	# @used-by :meth:`test_df_harness_s11_wave2d_journal_path_cov.DfHarnessS11Wave2dJournalPathCovTests.test_paths_and_uri()`
 	def __snapshot_canonical_primary(self, meta_file: Path) -> Path | None:
 		r: Path | None = None
 		try:

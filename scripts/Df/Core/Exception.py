@@ -68,12 +68,15 @@ class Exception(builtins.Exception):
 	# https://github.com/mage2pro/core/issues/375
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Exception.php#L72-L85
 	# @used-by :func:`Df.Qa.lib.validation.error.df_error_create()`
+	# @used-by :meth:`Df.Qa.Failure.Exception.Exception._postface()`
 	# @used-by :meth:`Exception.__parseArg0()`
 	# @used-by :meth:`test_df_qa.TestDfQa.test_error_helpers()`
+	# @used-by :meth:`test_df_qa.TestDfQa.test_trace_and_failure()`
 	def context(self, v: Any=DF_N) -> Any:
 		return df_prop(self, v, {})
 	# Return the count of trailing stack frames to omit from diagnostic reports.
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Exception.php#L87-L90
+	# @used-by :meth:`Df.Qa.Failure.Exception.Exception._stackLevel()`
 	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_exception_and_json_class()`
 	# @used-by :meth:`test_df_upstream_fixes.TestDfUpstreamFixes.test_326_exception_stack_levels()`
 	# @used-by :meth:`test_df_upstream_fixes.TestDfUpstreamFixes.test_334_method_throws_dfe_with_stack_levels()`
@@ -81,6 +84,7 @@ class Exception(builtins.Exception):
 		return self.__stackLevelsCountToSkip
 	# 2016-07-31
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Exception.php#L92-L98
+	# @used-by :meth:`Df.Qa.Failure.Exception.Exception._main()`
 	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_exception_and_json_class()`
 	# @used-by :meth:`test_df_qa.TestDfQa.test_error_helpers()`
 	def isMessageHtml(self) -> bool:
@@ -95,10 +99,14 @@ class Exception(builtins.Exception):
 		return self
 	# Overridable diagnostic message accessor for subclasses whose message is assembled dynamically.
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Exception.php#L106-L137
+	# @used-by :func:`Df.Qa.lib.exception.df_xts()`
 	# @used-by :meth:`Exception.messageD()`
 	# @used-by :meth:`Exception.throw_()`
 	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_exception_and_json_class()`
 	# @used-by :meth:`test_df_qa.TestDfQa.test_error_helpers()`
+	# @used-by :meth:`test_df_qa.TestDfQa.test_method_and_param_result()`
+	# @used-by :meth:`test_df_upstream_fixes.TestDfUpstreamFixes.test_332_df_assert_count_no_stray_brace()`
+	# @used-by :meth:`test_df_upstream_fixes.TestDfUpstreamFixes.test_334_method_throws_dfe_with_stack_levels()`
 	def message(self) -> str:
 		return self.__msg
 	# A message for the end user; defaults to empty so low-level diagnostics are not leaked.
@@ -109,6 +117,7 @@ class Exception(builtins.Exception):
 	# Message for the developer.
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Exception.php#L156-L165
 	# @used-by :func:`Df.Qa.lib.exception.df_xtsd()`
+	# @used-by :meth:`Df.Qa.Failure.Exception.Exception._main()`
 	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_exception_and_json_class()`
 	def messageD(self) -> str:
 		return self.message()
@@ -120,6 +129,7 @@ class Exception(builtins.Exception):
 	# 2024-05-22 "Implement `Df\Core\Exception::throw_()`": https://github.com/mage2pro/core/issues/386
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Exception.php#L174-L192
 	# @used-by :func:`Df.Qa.lib.validation.error.df_error()`
+	# @used-by :func:`Df.Qa.lib.validation.error.df_error_html()`
 	# @used-by :meth:`test_df_core_base.DfCoreBaseTests.test_exception_and_json_class()`
 	def throw_(self) -> None:
 		self.args = (self.message(),)

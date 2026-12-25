@@ -24,14 +24,19 @@ class O:
 		self.offsetUnset(k)
 	# 2017-07-13
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/O.php#L113-L139
-	# @used-by unused
+	# @used-by :meth:`Df.Core.Text.Regex.Regex.__execMatch()`
+	# @used-by :meth:`Df.Core.Text.Regex.Regex.__getPattern()`
+	# @used-by :meth:`Df.Core.Text.Regex.Regex.__getSubject()`
+	# @used-by :meth:`Df.Core.Text.Regex.Regex.__needThrowOnNotMatch()`
+	# @used-by :meth:`Df.Qa.Trace.Frame.Frame.__class_()`
+	# @used-by :meth:`Df.Qa.Trace.Frame.Frame.__function_()`
+	# @used-by :meth:`Df.Qa.Trace.Frame.Frame.file()`
+	# @used-by :meth:`Df.Qa.Trace.Frame.Frame.line()`
 	def __getitem__(self, k: Any) -> Any:
 		return self.offsetGet(k)
 	# 2017-07-13
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/O.php#L141-L149
-	# @used-by :meth:`test_dom_poller_settle.DomPollerSettleTests.__poll()`
-	# @used-by :meth:`test_dom_poller_settle.DomPollerSettleTests.test_05_settle_requires_complete_not_interactive_and_ignores_html_churn()`
-	# @used-by :meth:`test_intake_doc4_and_question_recovery.QuestionRecoveryTests.test_02_question_refresh_recovers_generated_index_and_blocks_substantive_edits()`
+	# @used-by unused
 	def __setitem__(self, k: Any, v: Any) -> None:
 		self.offsetSet(k, v)
 	# 2017-07-13

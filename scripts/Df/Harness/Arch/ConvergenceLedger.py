@@ -205,7 +205,6 @@ class ConvergenceLedger:
 	# @used-by :meth:`ConvergenceLedger.record_verdict()`
 	# @used-by :meth:`ConvergenceLedger.round_start_step_for_reviewer()`
 	# @used-by :meth:`Df.Harness.Arch.PivotSupersessionSpecification.PivotSupersessionSpecification.__matches_scope()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_adr_precedent()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__evaluate_round2_scope()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`

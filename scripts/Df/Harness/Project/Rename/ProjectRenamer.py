@@ -246,20 +246,10 @@ class ProjectRenamer:
 				res = cls(root, domain=domain, daily_root=daily_root, register_native=register_native, launcher_root=launcher_root).rename() if None is rename_fn else rename_fn(root, domain=domain, daily_root=daily_root, register_native=register_native, launcher_root=launcher_root)
 				r = {**res, 'basis_id': basis_id}
 		return r
-	# @used-by :func:`agent_tools.intake._restore()`
-	# @used-by :func:`agent_tools.intake.commit_capture()`
 	# @used-by :func:`agent_tools.project_rename.rename_project()`
-	# @used-by :meth:`Df.Harness.Config.AtomicWriter.AtomicWriter.__commit()`
-	# @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__init__()`
-	# @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.restore()`
-	# @used-by :meth:`ProjectRenamer.__do_dir_rename()`
-	# @used-by :meth:`ProjectRenamer.__rollback()`
+	# @used-by :meth:`ProjectRenamer.maybe_promote_domain()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_project_rename_classes()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_project_ext.DfHarnessS11Wave2aProjectExtTests.test_z_project_rename_full_coverage()`
-	# @used-by :meth:`test_intake.IntakeTests.test_concurrent_replacement_during_retirement_keeps_both_versions()`
-	# @used-by :meth:`test_native_profiles.NativeProfileTests.renamed_article()`
-	# @used-by :meth:`test_native_profiles.NativeProfileTests.test_obsolete_skill_under_linked_parent_is_preserved()`
-	# @used-by :meth:`test_native_profiles.NativeProfileTests.test_removed_skill_retires_alias_without_deleting_canonical_directory()`
 	def rename(self) -> dict:
 		old_root, new_root, new_label, new_kind, pj_old = self.__validate_inputs()
 		eff_launcher = PostRenameVerifier.infer_launcher_root(old_root, self.infer_daily_root(old_root, self.__daily_root), self.__launcher_root)

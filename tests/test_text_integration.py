@@ -36,11 +36,13 @@ class TextReviewTests(TextWorkspaceCase):
 	# @used-by :meth:`TextReviewTests.test_parent_cannot_authorize_its_own_text()`
 	# @used-by :meth:`TextReviewTests.test_same_rejected_subject_cannot_be_reset_by_a_new_operation_path()`
 	# @used-by :meth:`TextReviewTests.test_significant_subject_needs_two_distinct_reviewers()`
+	# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.check_and_review()`
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_full_native_review_fixture_requires_and_preserves_source_assessments()`
 	def package(self, **spec):
 		return text_review.prepare(self.project, self.checked['check'], self.parent, spec)
 	# @used-by :meth:`TextReviewTests.record_fixture()`
 	# @used-by :meth:`TextReviewTests.test_parent_cannot_authorize_its_own_text()`
+	# @used-by :meth:`historical_admission_base.HistoricalAdmissionBase.check_and_review()`
 	# @used-by :meth:`test_source_admission.SourceAdmissionTests.test_full_native_review_fixture_requires_and_preserves_source_assessments()`
 	def report(self, package, *, result='approved', findings=None):
 		return {'schema_version': 2, 'package': package['package'], 'package_sha256': package['package_sha256'], 'scope': list(text_review.SCOPES), 'result': result, 'findings': findings or [], 'claim_reviews': [{'claim_id': claim['claim_id'], 'observed': 'The saved capture contains Alternative.', 'inferred': 'Only literal presence at this captured URL is stated.', 'method': 'Read the exact saved response bytes.', 'alternatives': 'The live page may subsequently change.', 'limits': 'One captured page at one time.', 'falsification': 'Absence of this literal text would falsify the statement.', 'raw_vs_criteria': 'Literal presence is compared to literal presence, without inferring execution.', 'test_alignment': {'target_claim': claim['essence'], 'tested_claim': 'The captured page contains Alternative.', 'relationship': 'direct', 'rationale': 'The literal excerpt is present in the primary response.', 'counterexample': 'A later changed live page would not falsify this historical capture.'}, 'text_checks': {key: 'Saved literal capture supports this one-page assertion; no causal, numerical or owner claims.' for key in text_review.TEXT_CHECKS}, 'outcome': 'supported'} for claim in package['claims']]}

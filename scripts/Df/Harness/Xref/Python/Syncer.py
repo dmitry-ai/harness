@@ -251,6 +251,7 @@ class Syncer:
 					errs.append(f'XREF: {rel_posix}:{ln} @override method {qn} missing # @see reference')
 		return errs
 	# @used-by :func:`agent_tools.xref.python_sync.check_python_repo()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__check_comment_only_xref_drift()`
 	# @used-by :meth:`Df.Harness.Xref.Engine.Engine.check()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_xref_cov.DfHarnessS11Wave2bXrefCovTests.test_python_xref_covers_all_exports_with_overrides_and_stdlib_tags()`
 	# @used-by :meth:`test_wave3_xref_and_worktree_guard.Wave3XrefAndWorktreeGuardTests.test_01_xref_dataclass_post_init_init_subclass_set_name_and_property_accessors()`

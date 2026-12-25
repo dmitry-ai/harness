@@ -246,6 +246,7 @@ class GitHubReleaseService:
 		if 0 != rem_p.returncode or head_sha != cls.__parse_refs(rem_p.stdout, local=is_bare).get(eff_tag):
 			raise RuntimeError(f'Release tag {eff_tag!r} in {resolved} is not pushed to origin matching HEAD')
 		return head_sha
+	# @used-by :meth:`GitHubReleaseService.execute_cli()`
 	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_01_create_verifies_tag_sends_utf8_json_and_persists_evidence()`
 	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_02_create_rejects_dirty_tree_or_remote_tag_sha_mismatch()`
 	# @used-by :meth:`test_github_release_service.GitHubReleaseServiceTests.test_08_non_magento_override_draft_encoding_and_evidence_raw()`

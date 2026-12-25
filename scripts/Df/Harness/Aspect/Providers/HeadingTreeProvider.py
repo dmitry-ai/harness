@@ -154,7 +154,9 @@ class HeadingTreeProvider:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc2HypothesesCheck.Doc2HypothesesCheck.__evaluate_general()`
 	def explicit_general_cmd(self) -> bool:
 		return self.requests_invoke_df_analysis(self.requests) or 'general' == self.mode
+	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_03_doc2_hypotheses_and_doc3_methods_checks_share_telemetry_and_regimes()`
+	# @used-by :meth:`test_df_analysis_aspect_checks.DfAnalysisAspectChecksTests.test_05_parity_with_legacy_df_analysis_validator_across_modes()`
 	def finalize_telemetry(self) -> dict[str, Any]:
 		turn = self.turn_context.get('turn')
 		deleg = turn.get('delegation') if isinstance(turn, dict) else None

@@ -216,7 +216,6 @@ class TriageIssuePolicy:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__parse_evidence_file()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__is_blocking_sibling()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__parent_is_open_and_ready()`
-	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__intrinsic_issue_mode()`
 	# @used-by :meth:`TriageIssuePolicy.assert_design_ready()`
 	# @used-by :meth:`TriageIssuePolicy.is_deferred_design_record()`
 	# @used-by :meth:`TriageIssuePolicy.resolve_turn_issue_mode()`

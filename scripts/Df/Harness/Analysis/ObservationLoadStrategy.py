@@ -6,6 +6,7 @@ from typing import Protocol, runtime_checkable
 @runtime_checkable
 class ObservationLoadStrategy(Protocol):
 	# @used-by :meth:`Df.Harness.Analysis.ObservationContentLoader.ObservationContentLoader.load()`
+	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_03_strategy_protocol_and_probe_metadata_loading()`
 	# @used-by :meth:`test_probe_error_observation_strategy.ProbeErrorObservationStrategyTests.test_05_saved_source_loader_and_quote_verifier_end_to_end()`
 	def load(self, obs_dir: Path, meta: dict, *, fragment: str='', need_sections: bool=True, extract_fn=None) -> dict:
 		...

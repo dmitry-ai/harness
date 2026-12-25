@@ -33,6 +33,7 @@ class PendingPeerFinder:
 				if r_slug and (acts & {'create', 'edit', 'comment'}):
 					recorded.add(r_slug)
 	# @used-by :meth:`PendingPeerFinder.find()`
+	# @used-by :meth:`test_lite_override_store_and_cli.LiteOverrideStoreAndCliTests.test_r1_f3_f4_f5_f6_prompt_hardening_store_invariants_cli_errors_and_evidence_scanners()`
 	@classmethod
 	def __recorded_open_turn_repos(cls, turn_dirs: list[Path]) -> set[str]:
 		recorded: set[str] = set()

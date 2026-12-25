@@ -4,6 +4,7 @@ from __future__ import annotations
 class AnswerChecksGate:
 	__BLOCKED_REPORT_DEFERRED_GATES = frozenset({'code_lifecycle', 'issue_first', 'tdd'})
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __addon_observability_messages(ctx: dict) -> list[str]:
 		chk = ctx.get('addon_obs_chk')
@@ -14,6 +15,7 @@ class AnswerChecksGate:
 		return [] if (chk or {}).get('verified', True) else [str(chk['detail'])]
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __architecture_messages(ctx: dict) -> list[str]:
 		chk = ctx.get('arch_chk')
@@ -56,6 +58,7 @@ class AnswerChecksGate:
 			'verification_observability': bool((ctx.get('verification_observability_chk') or {}).get('verified', True)), 'workflow': not ctx['wf_errs'],
 		}
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __compaction_messages(ctx: dict) -> list[str]:
 		msgs: list[str] = []
@@ -65,6 +68,7 @@ class AnswerChecksGate:
 			msgs.append(('COMPACT-1 / KB-3 violation in active turn: analysis.md written after CHECKPOINT without re-reading evicted sibling source.md: ' + ', '.join(unreread)) if unreread else 'COMPACT-1 / KB-3 violation in active turn: context compaction (CHECKPOINT) occurred after tool calls without post-checkpoint recovery; run recover-checkpoint or inspect transcript_full.jsonl before answer-prepare')
 		return msgs
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __delegation_messages(ctx: dict) -> list[str]:
 		del_chk = ctx['del_chk']
@@ -74,6 +78,7 @@ class AnswerChecksGate:
 		return msgs
 	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __doc4_messages(ctx: dict) -> list[str]:
 		errs = ctx.get('doc4_errs')
@@ -88,6 +93,7 @@ class AnswerChecksGate:
 		return list(errs or ())
 	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __ephemeral_artifact_link_messages(ctx: dict) -> list[str]:
 		chk = ctx.get('ephemeral_artifact_link_chk')
@@ -98,11 +104,13 @@ class AnswerChecksGate:
 			ctx['ephemeral_artifact_link_chk'] = chk
 		return [] if (chk or {}).get('verified', True) else list((chk or {}).get('violations') or [])
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __evicted_messages(ctx: dict) -> list[str]:
 		ev = ctx['evicted_cited']
 		return ['COMPACT-1 / KB-3 violation in active turn: primary source file(s) read before CHECKPOINT were evicted from context and cited in response without re-reading after checkpoint: ' + ', '.join(ev)] if ev else []
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __exec5_messages(ctx: dict) -> list[str]:
 		chk = ctx['exec5_chk']
@@ -114,6 +122,7 @@ class AnswerChecksGate:
 		return r
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __heading_numbering_messages(ctx: dict) -> list[str]:
 		chk = ctx.get('heading_numbering_chk')
@@ -125,11 +134,13 @@ class AnswerChecksGate:
 				ctx['value']['heading_numbering_check'] = chk
 		return [] if (chk or {}).get('verified', True) else list((chk or {}).get('violations') or [])
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __hook_crash_messages(ctx: dict) -> list[str]:
 		chk = ctx.get('hook_crash_chk') or {}
 		return [] if chk.get('verified', True) else [str(chk.get('detail') or 'DOC-5 / EXEC-5 hook_crash_check: unhandled JSON hook failure in active turn')]
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __http_messages(ctx: dict) -> list[str]:
 		chk = ctx['http_chk']
@@ -140,17 +151,20 @@ class AnswerChecksGate:
 			r = ['KB-3 / EXEC-1 violation in active turn (ad-hoc HTTP fetch in shell without persistent Evidence collection): ' + '; '.join(cmds)]
 		return r
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __lifecycle_messages(ctx: dict) -> list[str]:
 		chk = ctx['lifecycle_chk']
 		return [] if chk.get('verified', True) else [f'EXEC-5 violation in active turn (code/issue lifecycle incomplete): {v}' for v in chk.get('violations') or []]
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __partial_read_messages(ctx: dict) -> list[str]:
 		p_viols = ctx['del_chk'].get('aa_partial_read_violations') or []
 		return ['REVIEW-3 / REVIEW-4: Independent A.A reviewer subagent performed a partial/truncated read of the candidate response: ' + '; '.join(p_viols)] if p_viols else []
 	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __plan_deliverable_messages(ctx: dict) -> list[str]:
 		chk = ctx.get('plan_deliverable_chk')
@@ -161,6 +175,7 @@ class AnswerChecksGate:
 		return [] if (chk or {}).get('verified', True) else list((chk or {}).get('violations') or [])
 	# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __problem_report_messages(ctx: dict) -> list[str]:
 		chk = ctx.get('problem_report_chk')
@@ -204,6 +219,7 @@ class AnswerChecksGate:
 		return GateEnforcementPolicy.load_active_lease(turns_dir, cid, tk, allow_prepared=bool(body_sha), response_sha256=body_sha or None) if None is not turns_dir and cid and tk else None
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __scatter_banner_messages(ctx: dict) -> list[str]:
 		chk = ctx.get('scatter_banner_chk')
@@ -218,6 +234,8 @@ class AnswerChecksGate:
 		return [] if (chk or {}).get('valid', True) else list((chk or {}).get('issues') or [])
 	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_03_r2_unclosed_parent_dedup_peer_evidence_and_altered_conflict_bytes()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __scope_deferral_messages(ctx: dict) -> list[str]:
 		chk = ctx.get('scope_deferral_chk')
@@ -227,6 +245,7 @@ class AnswerChecksGate:
 			ctx['scope_deferral_chk'] = chk
 		return [] if chk.get('verified', True) else list(chk.get('violations') or ())
 	# @used-by :meth:`AnswerChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __verification_obs_messages(ctx: dict) -> list[str]:
 		chk = ctx.get('verification_observability_chk')

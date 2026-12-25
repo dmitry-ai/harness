@@ -12,10 +12,13 @@ class AnchorExtensionJunction:
 	def __init__(self, stable_path, extension_path):
 		self.__stable = Path(stable_path)
 		self.__ext = Path(extension_path)
+	# @used-by :meth:`AnchorExtensionJunction.restore()`
+	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_install_global()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_01_missing_stable_path_becomes_a_junction_to_the_current_extension_folder()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_02_stale_junction_is_repointed_without_touching_the_old_target()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_03_real_directory_and_missing_target_are_reported_without_changes()`
 	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_04_check_mode_reports_without_creating_and_config_without_keys_is_skipped()`
+	# @used-by :meth:`test_anchor_extension_junction.AnchorExtensionJunctionTests.test_06_from_config_reads_the_primary_session_profile()`
 	def ensure(self, *, check: bool=False) -> dict:
 		state = self.__state()
 		status = state

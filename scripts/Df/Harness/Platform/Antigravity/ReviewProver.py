@@ -85,6 +85,7 @@ class ReviewProver:
 		return r
 	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 	# @used-by :meth:`ReviewProver.run()`
+	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_05_antigravity_codex_and_opencode_provers_require_and_attach_strategist_pivot_inputs()`
 	def __slice_round(self, raw: bytes, rows: list[dict[str, Any]], final_step: int) -> tuple[list[dict[str, Any]], bytes, list[dict[str, Any]] | None]:
 		if None is not self.__round_start_step and final_step <= self.__round_start_step:
 			raise ValueError('Reviewer has no new completed native turn after round_start_step')

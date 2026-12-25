@@ -65,6 +65,7 @@ class ReplayRunner:
 		full_t, comp_t = (logs_dir / 'transcript_full.jsonl', logs_dir / 'transcript.jsonl')
 		return (backend_dir, full_t if full_t.is_file() else (comp_t if comp_t.is_file() else None))
 	# @used-by :meth:`ReplayRunner.run()`
+	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_shadow_tail()`
 	def __run_shadow_mode(self, shadow_project: Path, shadow_launcher: Path | None, shadow_daily: Path | None, shadow_root: Path, checks: dict, verified: list[str], errors: list[str]) -> None:
 		if self.__exec_rename_domain or self.__command:
 			CommandExecutor(self.__src_project, shadow_project, shadow_launcher, shadow_daily, shadow_root, exec_rename_domain=self.__exec_rename_domain, command=self.__command, checks=checks, verified=verified, errors=errors).run()

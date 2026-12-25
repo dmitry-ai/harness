@@ -164,6 +164,7 @@ class ReviewStore:
 		return r
 	# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 	# @used-by :meth:`ReviewStore.__resolve_spec_context()`
+	# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_02_issue_spec_hydrator_auto_hydrates_child_and_parent_and_blocks_missing_worktree_spec()`
 	@staticmethod
 	def __has_approved_design(issue_url: str | None, index: dict[str, Any], roots: Sequence[Path], repo: Path | None) -> bool:
 		norm_u = str(issue_url or '').strip().lower()

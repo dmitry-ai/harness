@@ -228,6 +228,7 @@ class AnswerPreparer:
 			self.value['lite_deferred_diagnostics'] = {k: list(v) for k, v in self.__lite_deferred.items()}
 			persist_fn(self.path, self.value)
 	# @used-by :meth:`AnswerPreparer.__authorize_and_sync_workflow()`
+	# @used-by :meth:`test_df_harness_s11_wave2d_tail_cov.DfHarnessS11Wave2dTailCovTests.test_completion_tail()`
 	def __post_finalize_workflow(self, now_fn) -> None:
 		from agent_tools.workflow import update
 		self._record_journal_entry()
@@ -284,12 +285,6 @@ class AnswerPreparer:
 			r = {**self.result, **recorded, 'ready': True, 'status': 'delivered', 'delivery_verified': True, 'preparation_verified': self.value['delivery'].get('preparation_verified', False), 'admission_verification': admission_check}
 		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops._fail_hygiene_gates()`
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_audit_runner_workflow_scope()`
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_prepare_and_sync_authorized_workflow()`
-	# @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_check_runner_addon_observability()`
-	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_check_runner_hook_crashes()`
-	# @used-by :func:`Df.Harness.lib.hook_verif_ops.dfh_check_runner_verification_observability()`
 	# @used-by :meth:`AnswerPreparer.__authorize_and_sync_workflow()`
 	# @used-by :meth:`AnswerPreparer.__check_aa_partial_read()`
 	# @used-by :meth:`AnswerPreparer.__check_blocked_report_input()`
@@ -301,13 +296,6 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.__check_violation_gates()`
 	# @used-by :meth:`AnswerPreparer._record_journal_entry()`
 	# @used-by :meth:`AnswerPreparer.run()`
-	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.check_runner()`
-	# @used-by :meth:`Df.Harness.Gate.EphemeralArtifactLinkSpecification.EphemeralArtifactLinkSpecification.check_runner()`
-	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.__check_answer_doc4()`
-	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.check_runner()`
-	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.check_runner()`
-	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.check_runner()`
-	# @used-by :meth:`Df.Harness.Grounding.ScopeDeferralEvaluator.ScopeDeferralEvaluator.check_runner()`
 	def _fail_gate(self, gate_id: str, detail: str, *, admission_failed: bool=False, status: str | None=None, extra: dict | None=None, cause: BaseException | None=None) -> None:
 		eff_detail = PlanDeliverableSpecification.annotate_detail(self.response, detail, self.embedded_artifacts) if self.embedded_artifacts else detail
 		if not (GateEnforcementPolicy.can_defer_answer_gate(gate_id) and None is not self.__active_lite_lease()):
@@ -316,8 +304,6 @@ class AnswerPreparer:
 			bucket = self.__lite_deferred.setdefault(gate_id, [])
 			if eff_detail not in bucket:
 				bucket.append(eff_detail)
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_prepare_and_sync_authorized_workflow()`
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_record_blocked_report_entry()`
 	# @used-by :meth:`AnswerPreparer.__authorize_and_sync_workflow()`
 	# @used-by :meth:`AnswerPreparer.__post_finalize_workflow()`
 	def _record_journal_entry(self) -> None:

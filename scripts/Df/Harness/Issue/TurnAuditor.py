@@ -25,6 +25,7 @@ class TurnAuditor:
 	__verify_fn = None
 	# @used-by :func:`agent_tools.issue_lifecycle._check_multi_subtask_decomposition()`
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
+	# @used-by :meth:`test_cross_repo_issue_urls.CrossRepoIssueUrlsTests.test_auditor_ignores_foreign_repo_turn_issue_urls_in_touched_file()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_external_standalone_defects_exempt_only_outside_workspace()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_external_standalone_defects_ignores_historical_parented_commits()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_issues_b.DfHarnessS11Wave2CCovIssuesBTests.test_turn_auditor_scope_completeness_and_turn_scope_resolver()`
@@ -33,6 +34,7 @@ class TurnAuditor:
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_parity_and_scope_completeness()`
 	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_03_turn_auditor_and_issue_close_verifier_enforce_release_lifecycle()`
 	# @used-by :meth:`test_magento_module_release_gate.MagentoModuleReleaseGateTests.test_05_doc_only_turn_does_not_require_release()`
+	# @used-by :meth:`test_mixed_commit_audit.MixedCommitAuditTests.test_turn_issue_lifecycle_auditor_emits_soft_mixed_commit_warning()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_handles_plain_abs_and_backslash_paths()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_diagnostic_repo_scope_handles_workspace_relative_and_v2_prefixes()`
 	# @used-by :meth:`test_noncode_audit_false_positives.NonCodeAuditFalsePositivesTests.test_host_os_audit_does_not_trigger_arch_or_turn_auditor_while_real_repo_defects_still_do()`
@@ -49,6 +51,8 @@ class TurnAuditor:
 	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_03_r2_unclosed_parent_dedup_peer_evidence_and_altered_conflict_bytes()`
 	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_exempts_not_planned_parent_closure()`
 	# @used-by :meth:`test_single_child_sub_issue_gate.SingleChildSubIssueGateTests.test_turn_auditor_flags_single_child_created_and_closed_in_same_turn()`
+	# @used-by :meth:`test_tdd_comment_exemption.CommentOnlyExemptionTests.test_auditor_exempts_committed_comment_only_js_from_per_file_issue_url()`
+	# @used-by :meth:`test_tdd_mechanical_exemption.MechanicalExemptionTests.test_auditor_and_evaluator_accept_committed_mechanical_diff_and_reject_drift()`
 	# @used-by :meth:`test_turn_auditor_not_planned_close.TurnAuditorNotPlannedCloseTests.test_completed_close_without_commit_still_fails_audit()`
 	# @used-by :meth:`test_turn_auditor_not_planned_close.TurnAuditorNotPlannedCloseTests.test_not_planned_close_without_commit_passes_audit()`
 	# @used-by :meth:`test_turn_issue_disclosure.TurnIssueDisclosureTests.test_step_295_readonly_and_code_editing_mixed_turns_enforce_omitted_created_problem_issue()`
@@ -66,6 +70,11 @@ class TurnAuditor:
 		self.turn_issues: dict[str, dict] = {}
 		self.git_cache = ReadCache()
 	# @used-by :func:`agent_tools.issue_lifecycle._check_multi_subtask_decomposition()`
+	# @used-by :meth:`test_cross_repo_issue_urls.CrossRepoIssueUrlsTests.test_auditor_ignores_foreign_repo_turn_issue_urls_in_touched_file()`
+	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.test_parity_and_scope_completeness()`
+	# @used-by :meth:`test_scope_deferral_dedup_and_terminal_conflict.ScopeDeferralDedupAndTerminalConflictTests.test_01_scope_completeness_dedups_multi_worktree_slug_and_evaluator_filters_closed_evidence()`
+	# @used-by :meth:`test_tdd_comment_exemption.CommentOnlyExemptionTests.test_auditor_exempts_committed_comment_only_js_from_per_file_issue_url()`
+	# @used-by :meth:`test_tdd_mechanical_exemption.MechanicalExemptionTests.test_auditor_and_evaluator_accept_committed_mechanical_diff_and_reject_drift()`
 	def __getattr__(self, name: str):
 		aliases = {'_check_multi_subtask_decomposition': self.check_multi_subtask_decomposition, '_inspect_touched_code_file': self.inspect_touched_code_file, '_resolve_parent_number': self.resolve_parent_number}
 		if name in aliases:
@@ -270,6 +279,7 @@ class TurnAuditor:
 		vfn = type(self).__verify_fn
 		return vfn(code_repo, slug, num, project_root=self.root, git_cache=self.git_cache) if None is not vfn else RepoGate(code_repo, strict=True).verify_issue_ready_for_close(slug, num, project_root=self.root, git_cache=self.git_cache)
 	# @used-by :meth:`TurnAuditor.audit()`
+	# @used-by :meth:`test_df_harness_s11_wave2c_cross_wave.DfHarnessS11Wave2CCrossWaveTests.test_turn_auditor_preserves_auditor_module_close_verify_patch_hook()`
 	def __verify_required_repo_issues(self, code_repo: Path, req_set: set[str]) -> None:
 		for issue_url in sorted(req_set):
 			parsed = dfh_parse_issue_url(issue_url)

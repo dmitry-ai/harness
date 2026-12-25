@@ -45,6 +45,7 @@ class ReviewProver:
 	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
 	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 	# @used-by :meth:`ReviewProver.run()`
+	# @used-by :meth:`test_arch_strategist_provenance.ArchStrategistProvenanceTests.test_05_antigravity_codex_and_opencode_provers_require_and_attach_strategist_pivot_inputs()`
 	def __collect_arch_review_inputs(self, rows: list, matched: list[str], final_index: int | None=None) -> list[dict] | None:
 		r: list[dict] | None = None
 		# 2026-12-23 "Remove POLICY subagent role from pre-tool gates and provenance provers": https://github.com/dmitry-ai/harness/issues/856
@@ -91,6 +92,7 @@ class ReviewProver:
 		return msg_txt.strip() in blob or in_ts
 	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 	# @used-by :meth:`ReviewProver.run()`
+	# @used-by :meth:`test_arch_m92_wt3a_platform_round_slice.ArchM92Wt3aPlatformRoundSliceTests.test_05_r3_fixes_codex_trailing_token_count_r1_survival_and_prompt_bounds()`
 	def __collect_matched_prompts(self, parent_rows: list, assignment: str, round_rows: list | None=None, *, start_ts: str='') -> list[str]:
 		sliced = None is not self.__round_start_step or None is not self.__expected_final_step
 		matched = [assignment] if None is self.__round_start_step else []

@@ -27,6 +27,8 @@ class ShellStrategy(ABC):
 	def is_available(self) -> bool:
 		raise NotImplementedError
 	# @used-by :meth:`ShimSubprocessHarness.strategy()`
+	# @used-by :meth:`test_shim_subprocess_integration.ShimSubprocessIntegrationTests.test_02_untracked_repo_accepts_metacharacter_prose_and_space_paths_in_both_shells()`
+	# @used-by :meth:`test_shim_subprocess_integration.ShimSubprocessIntegrationTests.test_03_tracked_repo_rejects_prose_and_accepts_issue_url_in_both_shells()`
 	@abstractmethod
 	def name(self) -> str:
 		raise NotImplementedError

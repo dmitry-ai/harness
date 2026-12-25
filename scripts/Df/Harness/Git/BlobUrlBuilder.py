@@ -31,6 +31,7 @@ class BlobUrlBuilder:
 			if 1 > start or start > end or end > total:
 				raise ValueError(f'Line anchor #{fragment} out of bounds (1..{total}) for {rel_path} at {ref}')
 		return total
+	# @used-by :func:`agent_tools.repo_tags.validate_tree_path_and_fragment()`
 	# @used-by :meth:`BlobUrlBuilder.build()`
 	def __validate_tree_path(self, repo: Path, ref: str, rel_path: str) -> tuple[str, int]:
 		proc = RepoGate(repo).run_read(['-c', 'core.quotepath=false', 'cat-file', '-t', f'{ref}:{rel_path}'], check=False)

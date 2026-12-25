@@ -126,6 +126,7 @@ class ChromeWindowSnapshot:
 		return self.select_shortcut_tokens(self.__os.read_shortcut_rows(eff_dir), profile_name) if None is not eff_dir else []
 	# @used-by :meth:`ChromeWindowSnapshot.__close_via_cdp()`
 	# @used-by :meth:`ChromeWindowSnapshot.__is_cdp_active()`
+	# @used-by :meth:`test_chrome_workspace_restarter.ChromeWorkspaceRestarterTests.test_08_cdp_verification_rejects_ws_path_or_user_data_dir_mismatch()`
 	def __verify_cdp_browser(self, endpoint: str | None, expected_ws_path: str | None, user_data_dir: Path) -> str | None:
 		r: str | None = None
 		if endpoint:

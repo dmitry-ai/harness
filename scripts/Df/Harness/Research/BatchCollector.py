@@ -158,6 +158,7 @@ class BatchCollector:
 		return cls(root, plan, fetcher=fetcher, browser=browser, cdp_port=cdp_port, session_id=session_id, chrome_profile=sel['chrome_profile'], browser_context_id=sel['browser_context_id'], cdp_fetcher=cdp_fetcher, http_get=http_get, cdp_call=cdp_call).run()
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.research.collect_plan()`
+	# @used-by :meth:`BatchCollector.collect_http_batch()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_research.DfHarnessS11Wave2CCovResearchTests.test_batch_lazy_headless_and_http_browser_fallback()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_research.DfHarnessS11Wave2CResearchTests.test_batch_http_and_browser_collectors_and_site_summarizer()`
 	# @used-by :meth:`test_explicit_profile_collectors_and_upwork.ExplicitProfileCollectorsTests.test_03_http_and_batch_collectors_fail_closed_validation_and_permission_propagation()`

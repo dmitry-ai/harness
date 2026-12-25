@@ -27,6 +27,7 @@ class StopGate:
 		self.__backend_override = backend_override
 		self.__settings_fn = settings_fn
 	# @used-by :meth:`StopGate.run()`
+	# @used-by :meth:`test_stage4c_contract_cleanup.Stage4cContractCleanupTests.test_05_journal_required_check_via_gate_engine_and_stop_gate_handoff_opt_out()`
 	def __evaluate_handoff(self, ctx: dict, state_ctx: dict) -> dict | None:
 		matched_state = state_ctx['matched_state']
 		r: dict | None = None

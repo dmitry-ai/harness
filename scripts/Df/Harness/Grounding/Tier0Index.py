@@ -191,6 +191,8 @@ class Tier0Index:
 		self.__add_ticket_candidates(tickets, seen, r)
 		return r
 	# @used-by :func:`agent_tools.source_grounding.discover_entity_tier0_sources()`
+	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__check_tier2_sole_evidence()`
+	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__load_ledger_tuples()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_response_auditor_ingestor_and_tier0_index()`
 	# @used-by :meth:`test_source_grounding.SourceGroundingRefactorTests.test_tier0_source_index_schema_upgrade_and_single_read()`
 	def discover_entities(self, text: str) -> list[dict]:
@@ -287,7 +289,8 @@ class Tier0Index:
 		self.__persist_if_dirty(dirty)
 		return (candidates, self.entries)
 	# @used-by :func:`agent_tools.source_grounding._load_local_source_info()`
-	# @used-by :meth:`Df.Harness.Grounding.ActiveCorpusBuilder.ActiveCorpusBuilder.build()`
+	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__check_relational_operands()`
+	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__load_ledger_tuples()`
 	# @used-by :meth:`test_source_grounding.SourceGroundingRefactorTests.test_tier0_source_index_schema_upgrade_and_single_read()`
 	def load_source_info(self, path: Path, cache: dict | None=None) -> dict:
 		key = str(path)
@@ -306,7 +309,6 @@ class Tier0Index:
 			if None is not cache:
 				cache[key] = r
 		return r
-	# @used-by :meth:`Df.Harness.Grounding.ActiveCorpusBuilder.ActiveCorpusBuilder.build()`
 	# @used-by :meth:`Tier0Index.__resolve_source_info()`
 	# @used-by :meth:`Tier0Index.discover_entities()`
 	# @used-by :meth:`Tier0Index.ensure_entry()`

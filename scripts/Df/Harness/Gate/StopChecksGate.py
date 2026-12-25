@@ -54,6 +54,7 @@ class StopChecksGate:
 					r = []
 		return r
 	# @used-by :meth:`StopChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
 	@staticmethod
 	def __check_arch_audit(state: dict) -> dict | None:
 		aac = state.get('arch_audit_check') if isinstance(state.get('arch_audit_check'), dict) else {}
@@ -64,6 +65,7 @@ class StopChecksGate:
 			r = {'decision': 'continue', 'reason': f'ARCH-AUDIT Stop Gate: {detail}. Resolve architecture specification or arch-auditor findings and re-run harness.py answer-prepare.'}
 		return r
 	# @used-by :meth:`StopChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
 	@staticmethod
 	def __check_code_lifecycle(state: dict) -> dict | None:
 		clc = state.get('code_lifecycle_check') if isinstance(state.get('code_lifecycle_check'), dict) else {}
@@ -76,6 +78,7 @@ class StopChecksGate:
 	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# @used-by :meth:`StopChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
 	@staticmethod
 	def __check_ephemeral_artifact_links(state: dict, *, receipt_ver: dict | None=None) -> dict | None:
 		issues = [] if StopChecksGate.__receipt_covers(state, 'ephemeral_artifact_link', receipt_ver=receipt_ver) else StopChecksGate.__audit_prepared_ephemeral_links(state)
@@ -86,6 +89,7 @@ class StopChecksGate:
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# @used-by :meth:`StopChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
 	@staticmethod
 	def __check_heading_numbering(state: dict, *, receipt_ver: dict | None=None) -> dict | None:
 		hnc = state.get('heading_numbering_check') if isinstance(state.get('heading_numbering_check'), dict) else None
@@ -96,6 +100,7 @@ class StopChecksGate:
 			issues = [str(v) for v in hnc.get('violations', ())] or ['DOC-4 heading numbering verification failed']
 		return None if not issues else {'decision': 'continue', 'reason': f"DOC-4 / HEADING-NUMBERING Stop Gate: {'; '.join(issues)}. Fix section heading numbering and re-run harness.py answer-prepare."}
 	# @used-by :meth:`StopChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
 	@staticmethod
 	def __check_issue_first(state: dict) -> dict | None:
 		ifc = state.get('issue_first_check') if isinstance(state.get('issue_first_check'), dict) else {}
@@ -106,6 +111,7 @@ class StopChecksGate:
 			r = {'decision': 'continue', 'reason': f'EXEC-5 Stop Gate (ISSUE-FIRST): {detail}. Establish a parent GitHub issue via df_github_issue.py before tests/code and re-run harness.py answer-prepare.'}
 		return r
 	# @used-by :meth:`StopChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
 	@staticmethod
 	def __check_prepared(state: dict) -> dict | None:
 		prep = state.get('prepared')
@@ -117,6 +123,7 @@ class StopChecksGate:
 		return r
 	# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 	# @used-by :meth:`StopChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
 	@staticmethod
 	def __check_problem_report(state: dict) -> dict | None:
 		prc = state.get('problem_report_check') if isinstance(state.get('problem_report_check'), dict) else {}
@@ -128,6 +135,7 @@ class StopChecksGate:
 		return r
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# @used-by :meth:`StopChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
 	@staticmethod
 	def __check_receipt(state: dict, *, receipt_ver: dict | None=None) -> dict | None:
 		ver = receipt_ver if None is not receipt_ver else StopChecksGate.__verify_receipt(state)
@@ -139,6 +147,7 @@ class StopChecksGate:
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# @used-by :meth:`StopChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
 	@staticmethod
 	def __check_scatter_banner(state: dict, *, receipt_ver: dict | None=None) -> dict | None:
 		sbc = state.get('scatter_banner_check') if isinstance(state.get('scatter_banner_check'), dict) else None
@@ -149,6 +158,7 @@ class StopChecksGate:
 			issues = [str(v) for v in (sbc.get('issues') or sbc.get('violations') or ())] or ['FILE-6 warning banner missing']
 		return None if not issues else {'decision': 'continue', 'reason': f"FILE-6 Stop Gate (scatter_banner): {'; '.join(issues)}. Add the mandatory uppercase FILE-6 warning banner and re-run harness.py answer-prepare."}
 	# @used-by :meth:`StopChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
 	@staticmethod
 	def __check_tdd(state: dict) -> dict | None:
 		tddc = state.get('tdd_check') if isinstance(state.get('tdd_check'), dict) else {}

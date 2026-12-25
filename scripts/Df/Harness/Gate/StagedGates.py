@@ -54,6 +54,7 @@ class StagedGates:
 		return rel.lower().endswith('.py') or NonPyCodeStyleSpecification.is_supported_rel(rel)
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`StagedGates.__load_live_turn_policy()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_11_payload_uri_args_cmd_turn_fallback_temp_bound_and_owned_owners()`
 	@staticmethod
 	def __is_live_turn(tdir: Path, tk: str) -> bool:
 		from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator

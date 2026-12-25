@@ -59,6 +59,7 @@ class PytestWorkstealRunner:
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 	# @used-by :meth:`PytestWorkstealRunner.__wait_proc()`
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_01_compute_suite_timeout_and_graceful_failfast_drain()`
 	@staticmethod
 	def __advance_failfast(proc: subprocess.Popen, log_path: Path, now: float, state: list) -> bool:
 		killed_ff = False
@@ -73,6 +74,7 @@ class PytestWorkstealRunner:
 			killed_ff = True
 		return killed_ff
 	# @used-by :meth:`PytestWorkstealRunner.run()`
+	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_05_pytest_cmd_avoids_windows_cmdline_overflow_with_directory_and_relative_targets()`
 	@staticmethod
 	def __build_pytest_cmd(modules: list[Path], *, workers: int, failfast: bool, tests_dir: Path | None=None, run_cwd: Path | None=None) -> list[str]:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
@@ -118,6 +120,7 @@ class PytestWorkstealRunner:
 		return r
 	# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
 	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
+	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_05_pytest_cmd_avoids_windows_cmdline_overflow_with_directory_and_relative_targets()`
 	@staticmethod
 	def __extract_failure_output(output: str) -> str:
 		text = output or ''

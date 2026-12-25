@@ -22,7 +22,6 @@ class ManagedLink:
 		self.label = label
 		self.legacy_dir = legacy_dir
 		self.__ops = ops or {}
-	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__apply()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
 	def backup_payload(self) -> bytes:
 		return dfh_json_bytes(self.identity_dict())
@@ -37,7 +36,6 @@ class ManagedLink:
 			self.__ops.get('file_link', dfh_file_link)(self.target, self.path, primary)
 		else:
 			self.__ops.get('directory_link', dfh_directory_link)(self.target, self.path, primary)
-	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`
 	# @used-by :meth:`ManagedLink.backup_payload()`
 	# @used-by :meth:`ManagedLink.restore_retired()`
 	# @used-by :meth:`ManagedLink.retire()`
@@ -47,7 +45,6 @@ class ManagedLink:
 	def identity_dict(self) -> dict[str, str]:
 		target = os.readlink(self.path) if 'file-symlink' == self.kind else str(self.target)
 		return {'kind': self.kind, 'target': target}
-	# @used-by :meth:`Df.Harness.Config.NativeProfile.Plan.Plan.readonly_issues()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
 	# @used-by :meth:`test_native_profiles.NativeProfileTests.test_unified_managed_link_and_manifest_helpers()`
 	def readonly_issue(self, *, retired: bool=False) -> dict[str, str]:
@@ -56,12 +53,10 @@ class ManagedLink:
 		else:
 			message = f'Shared role file link is missing: {self.target}' if 'file-symlink' == self.kind else f'Shared skill directory link is missing: {self.target}'
 		return {'file': str(self.path), 'message': message}
-	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__rollback()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
 	# @used-by :meth:`test_native_profiles.NativeProfileTests.test_unified_managed_link_and_manifest_helpers()`
 	def remove_created(self) -> None:
 		self.__ops.get('remove_link', dfh_remove_link)(self.path, self.target)
-	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__rollback()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
 	def restore_retired(self, primary: str | Path) -> None:
 		if 'file-symlink' == self.kind:
@@ -73,14 +68,12 @@ class ManagedLink:
 				raise ValueError('Obsolete skill destination changed before rollback; preserved')
 			dfh_restore_directory_link(self.path, self.identity_dict(), primary, dir_link_fn=self.__ops.get('directory_link'))
 			self.verify_retired()
-	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__apply_links()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
 	def retire(self) -> None:
 		if 'file-symlink' == self.kind:
 			self.__ops.get('remove_link', dfh_remove_link)(self.path, self.target)
 		else:
 			dfh_retire_directory_link(self.path, self.identity_dict())
-	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__verify()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
 	def verify_before_create(self, files: dict, retired_links: Any=()) -> None:
 		if dfh_has_linked_ancestor(self.path, include_self=False):
@@ -94,7 +87,6 @@ class ManagedLink:
 					raise ValueError(f'Legacy skill directory changed during migration; preserved: {self.path}')
 			elif dfh_exists(self.path):
 				raise ValueError(f'Skill destination appeared during migration; preserved: {self.path}')
-	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__apply_links()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
 	# @used-by :meth:`test_native_profiles.NativeProfileTests.test_unified_managed_link_and_manifest_helpers()`
 	def verify_created(self) -> None:
@@ -104,7 +96,6 @@ class ManagedLink:
 				raise ValueError(f'New role link failed read-back verification: {self.path}')
 		elif not self.path.is_dir() or (not dfh_same_path(self.path, self.target)):
 			raise ValueError(f'New skill link failed read-back verification: {self.path}')
-	# @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__verify()`
 	# @used-by :meth:`ManagedLink.restore_retired()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_managed_link_and_native_links_edge_helpers()`
 	def verify_retired(self) -> None:

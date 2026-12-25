@@ -23,6 +23,7 @@ class TitleSyncer:
 		self.__timeout = timeout
 		self.__ops = _ops or {}
 	# @used-by :meth:`TitleSyncer.run()`
+	# @used-by :meth:`test_df_harness_s11_wave2d_platform_cov.DfHarnessS11Wave2dPlatformCovTests.test_ag_and_codex_registrars_verifiers_and_title_sync()`
 	def __post_endpoints(self, daemon: dict, cid: str, clean_title: str, db_title: str | None, ann_title: str | None) -> dict[str, Any]:
 		payload = json.dumps({'cascadeIds': [cid], 'annotations': {'title': clean_title}, 'mergeAnnotations': True}, ensure_ascii=False).encode('utf-8')
 		headers = {'content-type': 'application/json', 'x-codeium-csrf-token': daemon['csrf_token'], 'connect-protocol-version': '1'}

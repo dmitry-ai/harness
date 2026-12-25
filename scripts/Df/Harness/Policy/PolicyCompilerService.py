@@ -208,6 +208,7 @@ class PolicyCompilerService:
 		norm = [{'native_step': r.get('native_step') if int is type(r.get('native_step')) else (r.get('step') if int is type(r.get('step')) else idx), 'text': str(r.get('text') or '').strip()} for idx, r in enumerate(requests or ()) if isinstance(r, Mapping) and str(r.get('text') or '').strip()]
 		return hashlib.sha256(json.dumps(norm, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
 	# @used-by :meth:`PolicyCompilerService.__invoke_extractor()`
+	# @used-by :meth:`test_policy_compiler_lifecycle.PolicyCompilerLifecycleTests.test_05_hot_hook_startup_and_transitive_budgets_clean()`
 	@staticmethod
 	def __resolve_extractor(platform: str, extractor: Any, *, backend: Any, instance: Any, ops: Mapping[str, Any]) -> Any:
 		eff = extractor if None is not extractor else ops.get('policy_extractor')

@@ -117,6 +117,7 @@ class Doc5ReplayAuditor:
 		proc = subprocess.run(['git', '--no-optional-locks', '-C', str(wt_path), 'diff', '--name-only', f'{target_branch}..HEAD'], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=15, creationflags=_NO_WINDOW, check=False)
 		return [ln.strip().replace('\\', '/') for ln in proc.stdout.splitlines() if ln.strip()] if 0 == proc.returncode else []
 	# @used-by :meth:`Doc5ReplayAuditor.__load_saved_turn_entry()`
+	# @used-by :meth:`test_problem_report_governance.ProblemReportGovernanceTests.test_cli_description_exclusion_blocker_detection_and_lazy_answer_gate()`
 	@staticmethod
 	def __is_problem_response(state: dict[str, Any]) -> bool:
 		rf = str((state.get('prepared') or {}).get('response_file') or '').strip()

@@ -17,6 +17,7 @@ class LiteOverrideCli:
 	__RESOLVE_ERRORS = (OSError, RuntimeError, ValueError, sqlite3.Error)
 	# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
 	# @used-by :meth:`LiteOverrideCli.__exec_lite_enable()`
+	# @used-by :meth:`test_stage4c_contract_cleanup.Stage4cContractCleanupTests.test_04_lite_override_cli_reads_compiled_lite_preset_instead_of_regex_consent()`
 	@staticmethod
 	def __activate_if_consented(root_p: Path, native: dict[str, Any], turn_key: str, turn: dict[str, Any], state: dict[str, Any] | None, reason: str) -> dict[str, Any]:
 		cid = str(native.get('conversation_id') or '').strip()
@@ -35,6 +36,8 @@ class LiteOverrideCli:
 		return r
 	# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
 	# @used-by :meth:`LiteOverrideCli.__activate_if_consented()`
+	# @used-by :meth:`test_cross_gate_readonly_and_lite_regressions.CrossGateReadOnlyAndLiteRegressionsTests.test_04_lite_isolation_consent_and_post_turn_auto_expiration()`
+	# @used-by :meth:`test_stage4c_contract_cleanup.Stage4cContractCleanupTests.test_04_lite_override_cli_reads_compiled_lite_preset_instead_of_regex_consent()`
 	@staticmethod
 	def __compiled_lite_consent(state: dict[str, Any] | None, cid: str, turn_key: str) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None

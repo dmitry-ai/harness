@@ -171,6 +171,7 @@ class BatchWorktreeLander:
 			r = ('branch_mismatch', f'Invalid worktree branch "{br}" for {wt}', None) if (not br) or br in ('HEAD', target_branch) else self.__inspect_commits(RepoGate(wt).main_repo(), wt, br, target_branch)
 		return r
 	# @used-by :meth:`BatchWorktreeLander.__classify_files()`
+	# @used-by :meth:`test_batch_worktree_lander.BatchWorktreeLanderTests.test_05_xref_classifier_matches_js_java_link_tags_and_preserves_manual_and_new_unused()`
 	@classmethod
 	def __is_xref_comment_only(cls, repo: Path, old_ref: str, new_ref: str, path: str) -> bool:
 		old_txt, new_txt = (CommentDiff.git_read_text(repo, ['show', f'{old_ref}:{path}']), CommentDiff.git_read_text(repo, ['show', f'{new_ref}:{path}']))
@@ -233,6 +234,8 @@ class BatchWorktreeLander:
 			r = (self.__fail(main_repo, items[0]['wt'], items[0]['branch'], 'batch_overlap', f"Semantically overlapping files across batch worktrees: {', '.join(overlaps[:8])}", worktrees=[i['wt'] for i in items]), None, []) if overlaps else (None, main_repo, items)
 		return r
 	# @used-by :meth:`BatchWorktreeLander.land()`
+	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_fail_closed_and_proof_roundtrip()`
+	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_zero_test_receipt_and_merger_health_skip()`
 	@staticmethod
 	def __record_batch_receipts(main_repo: Path, items: list[dict], res: dict, *, started_ts: str) -> None:
 		# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
@@ -304,6 +307,7 @@ class BatchWorktreeLander:
 		return r if None is not r else self.__fifo_fallback(main_repo, items, prior_runs=total_runs)
 	# @used-by :meth:`BatchWorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`BatchWorktreeLander.__run_optimistic_loop()`
+	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_04_batch_lander_and_land_suite_runner_forward_record_impact_and_suite_timeout()`
 	def __stage_and_verify(self, main_repo: Path, items: list[dict], *, under_lease: bool, attempt: int, prior_runs: int) -> tuple[bool, dict | None, int]:
 		cfg, staging, runs, tested_sha = (self.__cfg, None, 0, self.__branch_sha(main_repo, self.__cfg['target_branch']))
 		try:

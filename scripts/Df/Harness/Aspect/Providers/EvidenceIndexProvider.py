@@ -182,7 +182,6 @@ class EvidenceIndexProvider:
 		else:
 			r = ctx.get_or_compute('evidence_index', lambda: cls.build_from_context(ctx))
 		return r
-	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.__audit_touched_text()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.evaluate()`
 	def grounding_observed_texts(self) -> dict[str, list[str]]:
 		extra = {nu: list(self.observed_texts.get(nu) or ()) + list(self.observed_error_probe_texts.get(nu) or ()) for nu in self.observed_error_probes & self.verified_probe_error_urls if self.observed_error_probe_texts.get(nu)}
@@ -202,6 +201,7 @@ class EvidenceIndexProvider:
 				EvidenceBundleIngestor(self).ingest()
 			self.__expand_client_url_aliases()
 			self.local_repo_urls = hydrate_local_repo_urls(self)
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.is_descriptive_title_label()`
 	# @used-by :meth:`EvidenceIndexProvider.__needs_evidence_scan()`
 	@staticmethod
@@ -238,6 +238,7 @@ class EvidenceIndexProvider:
 						self.__record_kb_url(u, failed, kb_urls, kb_topics)
 				self.__kb_index = (kb_urls, kb_topics)
 		return self.__kb_index
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.titles_compatible()`
 	@staticmethod
 	def titles_compatible(claimed: str, observed: str) -> bool:
