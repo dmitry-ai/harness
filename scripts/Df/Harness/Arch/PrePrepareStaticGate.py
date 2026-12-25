@@ -61,6 +61,8 @@ class PrePrepareStaticGate:
 		return sorted(found)
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 	# @used-by :meth:`PrePrepareStaticGate.check()`
+	# @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_03_preprepare_specless_code_diff_lazy_ratchet_and_ast_manifest()`
+	# @used-by :meth:`test_wave4_tier0_arch_gates.Wave4Tier0ArchGatesTests.test_03_hot_hook_transitive_ast_budget_catches_forbidden_imports_in_under_50ms_without_lib_false_positives()`
 	@staticmethod
 	def __filter_code_budgets(kind: str, repo: Path | None, targets: list[str], has_syntax_err: bool) -> list[str]:
 		errs: list[str] = []
@@ -141,12 +143,26 @@ class PrePrepareStaticGate:
 		cp = subprocess.run(['git', '--no-optional-locks', '-C', str(repo_p), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 		return cp.stdout.splitlines() if 0 == cp.returncode else []
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`PrePrepareStaticGate.__has_comment_only_xref_edit()`
 	# @used-by :meth:`PrePrepareStaticGate.__is_semantic_diff()`
 	@staticmethod
 	def __git_show_text(repo_p: Path, ref: str, norm: str) -> str | None:
 		cp = subprocess.run(['git', '--no-optional-locks', '-C', str(repo_p), 'show', f'{ref}:{norm}'], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 		return cp.stdout if 0 == cp.returncode else None
+	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
+	# @used-by :meth:`PrePrepareStaticGate.__check_comment_only_xref_drift()`
+	@staticmethod
+	def __has_comment_only_xref_edit(repo_p: Path, base_ref: str, norm: str) -> bool:
+		base_txt = PrePrepareStaticGate.__git_show_text(repo_p, base_ref, norm)
+		r = False
+		if None is not base_txt:
+			cur_txt = (repo_p / norm).read_text(encoding='utf-8', errors='replace')
+			if base_txt != cur_txt and PrePrepareStaticGate.__xref_tag_lines(base_txt) != PrePrepareStaticGate.__xref_tag_lines(cur_txt):
+				r = 'comment_only' == CommentDiff(norm, base_txt, cur_txt).classify()
+		return r
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`PrePrepareStaticGate.__check_comment_only_xref_drift()`
+	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
 	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
 	@staticmethod
 	def __is_prod_candidate(repo_p: Path, norm: str) -> bool:
@@ -154,6 +170,7 @@ class PrePrepareStaticGate:
 		in_skip = any((part.lower() in skip for part in Path(norm).parts))
 		return bool(norm) and (not in_skip) and (repo_p / norm).is_file() and ('production' == CodeClassifier(norm).classify())
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
 	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
 	@staticmethod
 	def __is_semantic_diff(repo_p: Path, base_ref: str, norm: str) -> bool:
@@ -254,27 +271,52 @@ class PrePrepareStaticGate:
 			from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecification
 			r = PivotDivergenceSpecification.check_pivot_constraints(spec_text, ast_man, pivot_target_sloc_cap=pivot_target_sloc_cap, banned_boundary_classes=banned_boundary_classes)
 		return r
+	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
+	# @used-by :meth:`PrePrepareStaticGate.__has_comment_only_xref_edit()`
+	@staticmethod
+	def __xref_tag_lines(text: str) -> tuple[str, ...]:
+		return tuple((s for ln in text.splitlines() if (s := ln.strip()).startswith(('# @used-by', '# @uses', '# @see'))))
+	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
+	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
+	@staticmethod
+	def __check_comment_only_xref_drift(repo_p: Path, passed: set[str], raw: list[str], base_ref: str) -> list[str]:
+		cands = sorted({norm for item in raw if (norm := item.strip().replace('\\', '/').lstrip('./')).endswith('.py') and norm not in passed and PrePrepareStaticGate.__is_prod_candidate(repo_p, norm) and PrePrepareStaticGate.__has_comment_only_xref_edit(repo_p, base_ref, norm)})
+		r: list[str] = []
+		if cands:
+			from Df.Harness.Xref.Python.Syncer import Syncer
+			chk = Syncer.check_repo(repo_p, files=cands)
+			if not chk['valid']:
+				r = [f"UNDECLARED_XREF_COMMENT_DRIFT: out-of-scope comment-only production file(s) have xref drift: {'; '.join(chk['issues'][:5])}"]
+		return r
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
 	# @used-by :meth:`PrePrepareStaticGate.__raise_pre_errors()`
+	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_04_pre_prepare_static_gate_rejects_undeclared_xref_comment_drift()`
+	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_08_pre_prepare_static_gate_preserves_df_apps_and_blocks_comment_drift()`
+	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_09_p2_top_aliases_nested_defs_with_raise_mapping_cm_init_and_finally()`
 	@staticmethod
 	def check_code_diff_files(repo: Path | None, target_rels: Sequence[str], *, strict: bool=False) -> list[str]:
 		errs: list[str] = []
 		if strict and None is not repo and (Path(repo).resolve() / '.git').exists():
+			repo_p = Path(repo).resolve()
 			passed = {str(x).strip().replace('\\', '/').lstrip('./') for x in target_rels if str(x).strip()}
-			dirty = PrePrepareStaticGate.dirty_production_files(repo)
+			raw, base_ref = PrePrepareStaticGate.__collect_git_candidates(repo_p)
+			dirty = sorted({norm for item in raw if PrePrepareStaticGate.__is_prod_candidate(repo_p, norm := item.strip().replace('\\', '/').lstrip('./')) and PrePrepareStaticGate.__is_semantic_diff(repo_p, base_ref, norm)})
 			if not passed:
 				errs.append('EMPTY_CODE_DIFF_MODULES: code_diff package inside Git repository requires at least one existing production module')
 			else:
 				missing = sorted((rel for rel in dirty if rel not in passed))
 				if missing:
 					errs.append(f"OMITTED_DIRTY_PRODUCTION_FILE: code_diff omits dirty production file(s): {', '.join(missing)}")
+				errs.extend(PrePrepareStaticGate.__check_comment_only_xref_drift(repo_p, passed, raw, base_ref))
 		return errs
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
 	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
 	@staticmethod
 	def __collect_git_candidates(repo_p: Path) -> tuple[list[str], str]:
@@ -288,7 +330,6 @@ class PrePrepareStaticGate:
 		return (raw, PrePrepareStaticGate.__diff_base_ref(repo_p, head_sha, main_sha))
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__changed_code_diff_files()`
-	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
 	@staticmethod
 	def dirty_production_files(repo: Path | None) -> list[str]:
 		r: list[str] = []

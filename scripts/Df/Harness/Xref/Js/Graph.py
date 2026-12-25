@@ -7,12 +7,14 @@ class Graph:
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.sync()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_js_xref_classes_tokenize_imports_graph_and_sync()`
+	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_03_datamodel_dunders_metapathfinder_mock_patch_and_polyglot_no_fallback()`
 	def __init__(self, repo_index: dict) -> None:
 		self.__repo_index = repo_index
 	# @used-by :func:`agent_tools.xref.js_graph.build_js_call_graph()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.sync()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_js_xref_classes_tokenize_imports_graph_and_sync()`
+	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_03_datamodel_dunders_metapathfinder_mock_patch_and_polyglot_no_fallback()`
 	def build(self) -> dict[str, set[str]]:
 		used_by: dict[str, set[str]] = {}
 		for finfo in self.__repo_index['files'].values():
@@ -23,8 +25,8 @@ class Graph:
 	# @used-by :meth:`Graph.__add_js_override_edges()`
 	# @used-by :meth:`Graph.__add_js_uses_edges()`
 	# @used-by :meth:`Graph.__link_js_class_member()`
+	# @used-by :meth:`Graph.__record_imported_member_call()`
 	# @used-by :meth:`Graph.__record_js_word_ref()`
-	# @used-by :meth:`Graph.__record_obj_member_call()`
 	# @used-by :meth:`Graph.__scan_js_inline_require()`
 	@staticmethod
 	def __add_js_edge(used_by: dict[str, set[str]], target_key: str, caller_key: str) -> None:
@@ -86,6 +88,7 @@ class Graph:
 	def __in_any_span(idx: int, spans: list[tuple[int, int]]) -> bool:
 		return any((s <= idx <= e for s, e in spans))
 	# @used-by :meth:`Graph.__record_chained_new_call()`
+	# @used-by :meth:`Graph.__record_imported_member_call()`
 	# @used-by :meth:`Graph.__record_js_new_expr()`
 	# @used-by :meth:`Graph.__record_obj_member_call()`
 	# @used-by :meth:`Graph.__try_record_class_member()`
@@ -154,29 +157,35 @@ class Graph:
 					mapped = tf['default_export'] if orig in ('default', '*') else tf['exports'].get(orig, orig)
 					if mapped and f'{t_rel}::{mapped}' in repo_index['symbols']:
 						Graph.__add_js_edge(used_by, f'{t_rel}::{mapped}', caller_key)
+	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
+	# @used-by :meth:`Graph.__record_obj_member_call()`
+	@staticmethod
+	def __record_imported_member_call(obj_name: str, prop: str, finfo: dict, repo_index: dict, caller_key: str, used_by: dict[str, set[str]]) -> None:
+		spec, orig = finfo['imports'][obj_name]
+		c_ref = None if '*' == orig else Graph.__resolve_js_class(obj_name, finfo, repo_index)
+		if None is not c_ref:
+			Graph.__link_js_class_member(c_ref, prop, repo_index, caller_key, used_by)
+		elif orig in ('*', 'default') and None is not (t_rel := Tags.resolve_module_path(finfo['rel_path'], spec, repo_index['files'])):
+			tf = repo_index['files'][t_rel]
+			if prop in tf['exports'] and f"{t_rel}::{tf['exports'][prop]}" in repo_index['symbols']:
+				Graph.__add_js_edge(used_by, f"{t_rel}::{tf['exports'][prop]}", caller_key)
+			elif '*' == orig and None is not (ns_cls := Graph.__resolve_js_class(obj_name, finfo, repo_index)):
+				Graph.__link_js_class_member(ns_cls, prop, repo_index, caller_key, used_by)
 	# @used-by :meth:`Graph.__record_js_member_call()`
 	@staticmethod
 	def __record_obj_member_call(obj_name: str, prop: str, finfo: dict, vtypes: dict[str, tuple[str, str]], repo_index: dict, caller_key: str, used_by: dict[str, set[str]]) -> None:
-		if obj_name in finfo['imports']:
-			spec, _ = finfo['imports'][obj_name]
-			t_rel = Tags.resolve_module_path(finfo['rel_path'], spec, repo_index['files'])
-			if None is not t_rel:
-				tf = repo_index['files'][t_rel]
-				mapped = tf['exports'].get(prop, prop)
-				if f'{t_rel}::{mapped}' in repo_index['symbols']:
-					Graph.__add_js_edge(used_by, f'{t_rel}::{mapped}', caller_key)
-		elif obj_name in vtypes:
+		# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
+		if obj_name in vtypes:
 			Graph.__link_js_class_member(vtypes[obj_name], prop, repo_index, caller_key, used_by)
+		elif obj_name in finfo['imports']:
+			Graph.__record_imported_member_call(obj_name, prop, finfo, repo_index, caller_key, used_by)
 		elif obj_name in finfo['classes']:
 			Graph.__link_js_class_member((finfo['rel_path'], obj_name), prop, repo_index, caller_key, used_by)
-		else:
-			cands = repo_index['methods_by_name'].get(prop, ())
-			if 1 == len(cands):
-				Graph.__add_js_edge(used_by, cands[0], caller_key)
 	# @used-by :meth:`Graph.__collect_js_cls_attrs()`
 	# @used-by :meth:`Graph.__collect_js_var_types()`
 	# @used-by :meth:`Graph.__link_js_class_member()`
 	# @used-by :meth:`Graph.__record_chained_new_call()`
+	# @used-by :meth:`Graph.__record_imported_member_call()`
 	# @used-by :meth:`Graph.__record_js_new_expr()`
 	# @used-by :meth:`Graph.__try_record_class_member()`
 	# @used-by :meth:`Graph.find_overridden_method()`

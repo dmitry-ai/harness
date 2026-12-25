@@ -13,6 +13,7 @@ class Graph:
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.sync()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_xref_java_and_python_tail_branches()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_java_xref_classes_tokenize_index_graph_and_sync()`
+	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_03_datamodel_dunders_metapathfinder_mock_patch_and_polyglot_no_fallback()`
 	def __init__(self, repo_index: dict) -> None:
 		self.__repo_index = repo_index
 	# @used-by :func:`agent_tools.xref.java_graph.build_java_call_graph()`
@@ -20,6 +21,7 @@ class Graph:
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.sync()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_xref_java_and_python_tail_branches()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_xref.DfHarnessS11Wave2bXrefTests.test_java_xref_classes_tokenize_index_graph_and_sync()`
+	# @used-by :meth:`test_sound_lexical_xref.SoundLexicalXrefTests.test_03_datamodel_dunders_metapathfinder_mock_patch_and_polyglot_no_fallback()`
 	def build(self) -> dict[str, set[str]]:
 		used_by: dict[str, set[str]] = {}
 		for finfo in self.__repo_index['files'].values():
@@ -44,7 +46,6 @@ class Graph:
 	# @used-by :meth:`Graph.__add_external_entry_edges()`
 	# @used-by :meth:`Graph.__add_java_uses_edges()`
 	# @used-by :meth:`Graph.__add_see_override_edges()`
-	# @used-by :meth:`Graph.__link_fallback_unique_method()`
 	# @used-by :meth:`Graph.__link_java_method()`
 	# @used-by :meth:`Graph.__record_java_def_override()`
 	@staticmethod
@@ -76,11 +77,11 @@ class Graph:
 				Graph.__add_java_edge(used_by, skey, ref)
 	# @used-by :meth:`Graph.__scan_java_file()`
 	@staticmethod
-	def __collect_java_var_types(toks: list[tuple[str, str, int]], start: int, end: int, finfo: dict, repo_index: dict) -> dict[str, str]:
+	def __collect_java_var_types(toks: list[tuple[str, str, int]], start: int, end: int, finfo: dict, repo_index: dict, current_type_fqn: str | None=None) -> dict[str, str]:
 		vtypes: dict[str, str] = {}
 		for i in range(start, max(start, end - 1)):
 			if 'word' == toks[i][0] and 'word' == toks[i + 1][0]:
-				tfqn = Graph.__resolve_java_type(toks[i][1], finfo, repo_index)
+				tfqn = Graph.__resolve_java_type(toks[i][1], finfo, repo_index, current_type_fqn=current_type_fqn)
 				if None is not tfqn:
 					vtypes[toks[i + 1][1]] = tfqn
 		return vtypes
@@ -111,12 +112,6 @@ class Graph:
 					tfqn = si.rsplit('.', 1)[0]
 					if tfqn in repo_index['types'] and Graph.__link_java_method(tfqn, mname, argc, repo_index, caller_key, used_by):
 						break
-	# @used-by :meth:`Graph.__record_qualified_call()`
-	@staticmethod
-	def __link_fallback_unique_method(mname: str, argc: int, repo_index: dict, caller_key: str, used_by: dict[str, set[str]]) -> None:
-		cands = [sk for sk in repo_index['methods_by_name'].get(mname, ()) if repo_index['symbols'][sk]['param_count'] == argc]
-		if 1 == len(cands):
-			Graph.__add_java_edge(used_by, cands[0], caller_key)
 	# @used-by :meth:`Graph.__link_java_method()`
 	@staticmethod
 	def __link_java_base_method(type_fqn: str, mname: str, arg_count: int | None, repo_index: dict, caller_key: str, used_by: dict[str, set[str]], visited: set[str]) -> bool:
@@ -125,7 +120,7 @@ class Graph:
 		if None is not tinfo:
 			finfo = repo_index['files'].get(tinfo['rel_path'])
 			for base in tinfo['bases']:
-				bfqn = Graph.__resolve_java_type(base, finfo, repo_index) if finfo else None
+				bfqn = Graph.__resolve_java_type(base, finfo, repo_index, current_type_fqn=type_fqn) if finfo else None
 				if None is not bfqn and Graph.__link_java_method(bfqn, mname, arg_count, repo_index, caller_key, used_by, visited):
 					r = True
 					break
@@ -156,7 +151,7 @@ class Graph:
 	def __link_super_method(dinfo: dict, mname: str, argc: int, finfo: dict, repo_index: dict, caller_key: str, used_by: dict[str, set[str]]) -> None:
 		tinfo = repo_index['types'].get(dinfo['type_fqn'])
 		for base in (tinfo['bases'] if tinfo else ()):
-			bfqn = Graph.__resolve_java_type(base, finfo, repo_index)
+			bfqn = Graph.__resolve_java_type(base, finfo, repo_index, current_type_fqn=dinfo['type_fqn'])
 			if None is not bfqn:
 				Graph.__link_java_method(bfqn, mname, argc, repo_index, caller_key, used_by)
 	# @used-by :meth:`Graph.__link_java_method()`
@@ -201,6 +196,7 @@ class Graph:
 			Graph.__add_see_override_edges(finfo, dinfo, skey, repo_index, used_by)
 		if dinfo['is_anon'] and dinfo['enclosing_res']:
 			Graph.__add_java_edge(used_by, skey, dinfo['enclosing_res'])
+	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
 	# @used-by :meth:`Graph.__record_java_call()`
 	@staticmethod
 	def __record_qualified_call(toks: list[tuple[str, str, int]], recv_i: int, mname: str, argc: int, dinfo: dict, finfo: dict, vtypes: dict[str, str], repo_index: dict, caller_key: str, used_by: dict[str, set[str]]) -> None:
@@ -212,37 +208,73 @@ class Graph:
 		elif recv in vtypes:
 			Graph.__link_java_method(vtypes[recv], mname, argc, repo_index, caller_key, used_by)
 		else:
-			tfqn = Graph.__resolve_java_type(recv, finfo, repo_index)
+			tfqn = Graph.__resolve_java_type(recv, finfo, repo_index, current_type_fqn=dinfo['type_fqn']) or Graph.__resolve_enum_const_owner(toks, recv_i, finfo, repo_index, current_type_fqn=dinfo['type_fqn'])
 			if None is not tfqn:
 				Graph.__link_java_method(tfqn, mname, argc, repo_index, caller_key, used_by)
-			else:
-				Graph.__link_fallback_unique_method(mname, argc, repo_index, caller_key, used_by)
+	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
+	# @used-by :meth:`Graph.__record_qualified_call()`
+	@staticmethod
+	def __resolve_enum_const_owner(toks: list[tuple[str, str, int]], recv_i: int, finfo: dict, repo_index: dict, *, current_type_fqn: str | None=None) -> str | None:
+		r: str | None = None
+		if 1 < recv_i and '.' == toks[recv_i - 1][1] and 'word' == toks[recv_i - 2][0]:
+			owner = Graph.__resolve_java_type(toks[recv_i - 2][1], finfo, repo_index, current_type_fqn=current_type_fqn)
+			if None is not owner and 'enum' == repo_index['types'][owner]['kind']:
+				r = owner
+		return r
+	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
+	# @used-by :meth:`Graph.__wildcard_pkgs()`
+	@staticmethod
+	def __read_header_decl(toks: list[tuple[str, str, int]], i: int) -> tuple[str, bool, int]:
+		is_imp = 'import' == toks[i][1]
+		is_st = is_imp and i + 1 < len(toks) and 'static' == toks[i + 1][1]
+		j = i + (2 if is_st else 1)
+		parts: list[str] = []
+		while j < len(toks) and ';' != toks[j][1]:
+			parts.append(toks[j][1])
+			j += 1
+		return (''.join(parts) if is_imp else '', is_st, j + 1)
 	# @used-by :meth:`Graph.__collect_java_var_types()`
 	# @used-by :meth:`Graph.__link_java_base_method()`
 	# @used-by :meth:`Graph.__link_super_method()`
 	# @used-by :meth:`Graph.__record_java_call()`
 	# @used-by :meth:`Graph.__record_qualified_call()`
+	# @used-by :meth:`Graph.__resolve_enum_const_owner()`
 	# @used-by :meth:`Graph.__scan_java_token()`
 	# @used-by :meth:`Graph.find_overridden_method()`
 	@staticmethod
 	def __resolve_java_type(raw_name: str, finfo: dict, repo_index: dict, *, current_type_fqn: str | None=None) -> str | None:
-		types, pkg = (repo_index['types'], finfo['package'])
-		cands = Graph.__type_name_candidates(raw_name, finfo, pkg, current_type_fqn)
-		r: str | None = next((c for c in cands if c in types), None)
-		if None is r:
-			suffix = f'.{raw_name}'
-			hits = [tfqn for tfqn in types if tfqn.endswith(suffix)]
-			r = hits[0] if 1 == len(hits) else None
+		types = repo_index['types']
+		cands = Graph.__type_name_candidates(raw_name, finfo, finfo['package'], current_type_fqn)
+		return next((c for c in cands if c in types), None)
+	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
+	# @used-by :meth:`Graph.__scan_java_file()`
+	@staticmethod
+	def __method_param_start(toks: list[tuple[str, str, int]], body_start: int) -> int:
+		j, r = (body_start - 1, body_start)
+		while 0 < j and toks[j][1] not in (')', '{', '}', ';'):
+			j -= 1
+		if 0 < j and ')' == toks[j][1]:
+			depth = 0
+			while 0 <= j:
+				depth += 1 if ')' == toks[j][1] else (-1 if '(' == toks[j][1] else 0)
+				if 0 == depth:
+					r = j
+					break
+				j -= 1
 		return r
 	# @used-by :meth:`Graph.build()`
 	@staticmethod
 	def __scan_java_file(finfo: dict, repo_index: dict, used_by: dict[str, set[str]]) -> None:
 		toks = finfo['tokens']
-		file_vtypes = Graph.__collect_java_var_types(toks, 0, len(toks), finfo, repo_index)
+		vtypes_by_type: dict[str, dict[str, str]] = {}
 		for dinfo in finfo['defs']:
 			if '{' == toks[dinfo['body_start']][1]:
+				tfqn = dinfo['type_fqn']
+				if tfqn not in vtypes_by_type:
+					vtypes_by_type[tfqn] = Graph.__collect_java_var_types(toks, 0, len(toks), finfo, repo_index, current_type_fqn=tfqn)
 				caller = dinfo['enclosing_res'] if dinfo['is_anon'] else dinfo['symbol_key']
-				vtypes = {**file_vtypes, **Graph.__collect_java_var_types(toks, dinfo['body_start'], dinfo['body_end'], finfo, repo_index)}
+				p_start = Graph.__method_param_start(toks, dinfo['body_start'])
+				vtypes = {**vtypes_by_type[tfqn], **Graph.__collect_java_var_types(toks, p_start, dinfo['body_end'], finfo, repo_index, current_type_fqn=tfqn)}
 				for i in range(dinfo['body_start'] + 1, dinfo['body_end']):
 					Graph.__scan_java_token(toks, i, dinfo, finfo, vtypes, repo_index, caller, used_by)
 	# @used-by :meth:`Graph.__scan_java_file()`
@@ -251,7 +283,7 @@ class Graph:
 		if 'word' == toks[i][0] and i + 1 < len(toks) and '(' == toks[i + 1][1]:
 			Graph.__record_java_call(toks, i, dinfo, finfo, vtypes, repo_index, caller_key, used_by)
 		elif '::' == toks[i][1] and 0 < i and i + 1 < len(toks) and 'word' == toks[i + 1][0]:
-			tfqn = vtypes.get(toks[i - 1][1]) or Graph.__resolve_java_type(toks[i - 1][1], finfo, repo_index)
+			tfqn = vtypes.get(toks[i - 1][1]) or Graph.__resolve_java_type(toks[i - 1][1], finfo, repo_index, current_type_fqn=dinfo['type_fqn'])
 			if None is not tfqn:
 				Graph.__link_java_method(tfqn, toks[i + 1][1], None, repo_index, caller_key, used_by)
 	# @used-by :meth:`Graph.__add_external_entry_edges()`
@@ -262,23 +294,37 @@ class Graph:
 			if 'META-INF' == pxml.parent.name:
 				found.update(Graph.__PLUGIN_CLS_RE.findall(pxml.read_text(encoding='utf-8', errors='replace')))
 		return found
+	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
 	# @used-by :meth:`Graph.__resolve_java_type()`
 	@staticmethod
 	def __type_name_candidates(raw_name: str, finfo: dict, pkg: str, current_type_fqn: str | None) -> list[str]:
 		cands: list[str] = []
-		if None is not current_type_fqn:
-			if current_type_fqn.endswith(f'.{raw_name}') or current_type_fqn == raw_name:
-				cands.append(current_type_fqn)
-			cands.append(f'{current_type_fqn}.{raw_name}')
-			if '.' in current_type_fqn:
-				cands.append(f"{current_type_fqn.rsplit('.', 1)[0]}.{raw_name}")
+		cur = current_type_fqn
+		while cur and cur != pkg:
+			if cur.endswith(f'.{raw_name}') or cur == raw_name:
+				cands.append(cur)
+			cands.append(f'{cur}.{raw_name}')
+			cur = cur.rsplit('.', 1)[0] if '.' in cur else None
 		head = raw_name.split('.', 1)[0]
 		if head in finfo['imports']:
 			cands.append(finfo['imports'][head] + raw_name[len(head):])
 		if pkg:
 			cands.append(f'{pkg}.{raw_name}')
+		cands.extend((f'{wp}.{raw_name}' for wp in Graph.__wildcard_pkgs(finfo)))
 		cands.append(raw_name)
 		return cands
+	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
+	# @used-by :meth:`Graph.__type_name_candidates()`
+	@staticmethod
+	def __wildcard_pkgs(finfo: dict) -> list[str]:
+		if '_wildcard_pkgs' not in finfo:
+			toks, i, pkgs = (finfo.get('tokens') or (), 0, [])
+			while i < len(toks) and toks[i][1] in ('import', 'package'):
+				dotted, is_st, i = Graph.__read_header_decl(toks, i)
+				if (not is_st) and dotted.endswith('.*'):
+					pkgs.append(dotted[:-2])
+			finfo['_wildcard_pkgs'] = pkgs
+		return finfo['_wildcard_pkgs']
 	# @used-by :func:`agent_tools.xref.java_graph.find_java_overridden_method()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.__check_java_override()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.__sync_java_def_edit()`
@@ -290,7 +336,7 @@ class Graph:
 			tinfo = repo_index['types'].get(dinfo['type_fqn'])
 			bases = tinfo['bases'] if tinfo else []
 			for base in bases:
-				bfqn = Graph.__resolve_java_type(base, finfo, repo_index)
+				bfqn = Graph.__resolve_java_type(base, finfo, repo_index, current_type_fqn=dinfo['type_fqn'])
 				if None is not bfqn:
 					hits = Graph.__matching_methods_on_type(bfqn, dinfo['name'], dinfo['param_count'], repo_index)
 					if hits:
