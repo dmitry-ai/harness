@@ -123,6 +123,7 @@ class TurnScopeResolver:
 	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.__resolve_open_turns()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__collect_codex_issue_ctx()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__resolve_session_identity()`
+	# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__resolve_parent_cid()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__find_active_turn()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_antigravity_parent()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_parent_for_platform()`

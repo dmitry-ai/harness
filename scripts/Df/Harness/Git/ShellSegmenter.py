@@ -68,6 +68,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Analysis.ObservationProber.ObservationProber.probe()`
 	# @used-by :meth:`Df.Harness.Analysis.SavedQuoteVerifier.SavedQuoteVerifier.__contains()`
 	# @used-by :meth:`Df.Harness.Analysis.Validator.Validator.__check_legacy_argument()`
+	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__command_path_token()`
 	# @used-by :meth:`Df.Harness.App.AppBoundarySpecification.AppBoundarySpecification.__check_target_module()`
 	# @used-by :meth:`Df.Harness.App.AppBoundarySpecification.AppBoundarySpecification.__package_parts()`
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.load_symbol()`
@@ -269,6 +270,7 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Xref.Python.Tags.Tags.is_valid_external_target()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Tags.Tags.resolve_stdlib_symbol()`
 	# @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_guidance_uses_current_canonical_loader_without_copying_rule_bodies()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_10_policy_compiler_and_project_configurator()`
 	# @used-by :meth:`test_blocked_report_code_workspace.BlockedReportCodeWorkspaceTests.test_tracked_code_workspace_rejects_plain_incomplete_doc5_client_tags_and_upwork_stages()`
 	# @used-by :meth:`test_blocked_report_local_defect.BlockedReportLocalDefectTests.test_05_exec_1_rule_states_the_invariant()`
 	# @used-by :meth:`test_cleanup_integration.CleanupIntegrationTests._init_and_register()`

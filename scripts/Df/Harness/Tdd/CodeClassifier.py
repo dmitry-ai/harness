@@ -292,6 +292,7 @@ class CodeClassifier:
 	# @used-by :func:`agent_tools.tdd.classifier._norm_posix()`
 	# @used-by :meth:`CodeClassifier.__resolve_code_scope_uncached()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.command_matches_scope()`
+	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.is_wildcard_target()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.match_target()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov1.DfHarnessS11Wave2bTddCov1Tests.test_classifier_command_inspector_and_lexers()`
 	@staticmethod

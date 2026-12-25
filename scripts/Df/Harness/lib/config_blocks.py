@@ -198,7 +198,7 @@ def dfh_load_project_receipt(target: str | Path, *, by_path: bool=False, error_m
 		raise ValueError(error_message)
 	return (path, raw, data)
 # @used-by :meth:`Df.Harness.Upwork.ConfigurationChecker.ConfigurationChecker.__check_kind()`
-# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__sync_manifests()`
+# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__expected_discovery_entries()`
 # @used-by :meth:`test_native_profiles.NativeProfileTests.test_unified_managed_link_and_manifest_helpers()`
 def dfh_project_discovery_entries(primary: str | Path, kind: str, *, require_dir: bool=False) -> list[dict[str, str]]:
 	shared = Path(primary) / kind

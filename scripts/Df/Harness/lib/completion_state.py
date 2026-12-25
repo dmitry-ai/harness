@@ -152,6 +152,7 @@ def dfh_conflict(root: str | Path, path: Path, value: dict, native: dict, turn: 
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_begin()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._execute_checkpoint_recovery()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._persist_similar_exemption()`
+# @used-by :func:`Df.Harness.lib.completion_recovery.dfh_ratchet_ok()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_record_emergency_locked()`
 # @used-by :func:`agent_tools.completion._state()`
 # @used-by :func:`dfh_persist_turn_recovery()`

@@ -522,12 +522,19 @@ class ProjectPaths:
 	# @used-by :func:`conftest.configure_test_environment()`
 	# @used-by :func:`live.test_live_chrome_extension_installer._start_probe_server()`
 	# @used-by :func:`live.test_live_chrome_ua_extension._start_ua_server()`
+	# @used-by :func:`test_app_registry_and_boundaries._install_demo_checks()`
 	# @used-by :func:`test_daemon_policy_adapters._start_mock_server()`
 	# @used-by :func:`test_sidecar_gc_and_quota_client._start_quota_server()`
 	# @used-by :meth:`Df.Core.Codec.FileUriCodec.FileUriCodec.decode_file_uri()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationHtmlResolver.ObservationHtmlResolver.resolve()`
+	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__dedup_paths()`
+	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__probe_turns_pointer()`
+	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__resolve_fallback_apps()`
+	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__scan_handoffs()`
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.__parse_apps_from_boundary()`
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.__resolve_direct_apps()`
+	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.__walk_workspace_boundary()`
+	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.resolve_apps_and_root_for_paths()`
 	# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.__is_deleted_worktree()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.BrowserMcpConfigCheck.BrowserMcpConfigCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.BrowserProfileAccessCheck.BrowserProfileAccessCheck.evaluate()`

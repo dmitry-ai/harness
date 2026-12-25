@@ -13,6 +13,8 @@ class FileUriCodec:
 	# @used-by :func:`Df.Harness.lib.markdown.dfh_decode_file_uri()`
 	# @used-by :func:`Df.Harness.lib.research.dfh_readable_reference()`
 	# @used-by :func:`Df.Harness.lib.trace_common.dfh_local_uri_to_path()`
+	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__decode_path()`
+	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.__decode_raw()`
 	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__norm_match_path()`
 	# @used-by :meth:`Df.Harness.Codec.PathUriCodec.PathUriCodec.local_uri_to_path()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__fallback_disk_artifacts()`

@@ -30,6 +30,7 @@ class PathUriCodec:
 		if require_absolute and (not Path(raw).is_absolute()):
 			raise ValueError('Workspace path must be absolute')
 		return Path(FileUriCodec.strip_win_extended_prefix(str(Path(raw).resolve())))
+	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__decode_path()`
 	# @used-by :meth:`Df.Harness.Git.HostPathNormalizer.HostPathNormalizer.normalize()`
 	# @used-by :meth:`test_path_uri_codec.PathUriCodecTests.test_host_path_normalizer_and_ntfs_whitespace()`
 	@staticmethod

@@ -503,6 +503,7 @@ class ImmutableGitReadCache:
 	# @used-by :meth:`Df.Harness.Gate.RulesManifest.RulesManifest.__split_codex_rule_paths()`
 	# @used-by :meth:`Df.Harness.Gate.ScheduleGate.ScheduleGate.__read_transcript_rows()`
 	# @used-by :meth:`Df.Harness.Gate.SingleCodecAstVisitor.SingleCodecAstVisitor.__read_target_text()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__is_live_turn()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__read_staged_text()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_ephemeral_links()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_heading_numbering()`
@@ -684,8 +685,9 @@ class ImmutableGitReadCache:
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__read_json_dict()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__infer_from_log_files()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__read_worktree_land_logs()`
-	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.__load_receipt_file()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.__match_issue_evidence_file()`
+	# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__is_active_turn_state()`
+	# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__read_receipt_payload()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__load_raw_checkpoint()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__parse_file()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__read_shard_sets()`
@@ -781,6 +783,8 @@ class ImmutableGitReadCache:
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_04_codex_rule_projection_includes_app_rules_only_when_opted_in()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_06_round1_registry_roundtrip_and_confinement()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_07_round1_codex_publish_and_latency_budget()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_10_policy_compiler_and_project_configurator()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_11_payload_uri_args_cmd_turn_fallback_temp_bound_and_owned_owners()`
 	# @used-by :meth:`test_arch_audit_gates.ArchAuditGatesTests.test_stage4_docs_document_arch_audit_gate_and_lint_cleanly()`
 	# @used-by :meth:`test_arch_auditor_tools.ArchAuditorToolsTests.test_native_role_and_canonical_arch_auditor_declare_shell_tools_and_bare_json()`
 	# @used-by :meth:`test_arch_bounded_delta_convergence.ArchBoundedDeltaConvergenceTests.test_03_target_neighbors_delta_verify_and_round2_advisory_promotion()`
@@ -903,6 +907,7 @@ class ImmutableGitReadCache:
 	# @used-by :meth:`test_df_harness_s11_wave2a.DfHarnessS11Wave2aTests.test_z_project_sync_and_schema_paths()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_upwork.DfHarnessS11Wave2aUpworkTests.test_z_upwork_docx_pdf_csv_and_config_coverage()`
 	# @used-by :meth:`test_df_harness_s11_wave2a_workflow.DfHarnessS11Wave2aWorkflowTests.test_z_workflow_attachment_auditor_branches()`
+	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_wildcard_and_closed_turn_ratchet_rejection()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_grounding.DfHarnessS11Wave2CGroundingTests.test_domain_fact_extractor_and_contradiction_checker()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_issues.DfHarnessS11Wave2CIssuesTests.__init_repo()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_text_docs.DfHarnessS11Wave2CTextDocsTests.test_diagnostics_scanner_and_response_checker()`

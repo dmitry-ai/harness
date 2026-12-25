@@ -17,6 +17,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.sub_registry_for_apps()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.build_registry()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_06_round1_registry_roundtrip_and_confinement()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
@@ -34,7 +35,7 @@ class AspectRegistry:
 	# @used-by :meth:`AspectRegistry.select()`
 	# @used-by :meth:`AspectRegistry.waivable_specs()`
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.merged_registry_for_root()`
-	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
 	def all_specs(self) -> tuple[AspectSpec, ...]:
 		return tuple(sorted(self.__specs.values(), key=lambda s: (s.priority, s.id)))
@@ -74,6 +75,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.sub_registry_for_apps()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.build_registry()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_06_round1_registry_roundtrip_and_confinement()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_02_registry_select_filters_stage_surface_and_tool_with_zero_imports()`

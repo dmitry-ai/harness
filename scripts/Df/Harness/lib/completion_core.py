@@ -364,6 +364,7 @@ def dfh_now() -> str:
 # @used-by :func:`Df.Harness.lib.completion_recovery._execute_checkpoint_recovery()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._handoff_single_turn()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._persist_similar_exemption()`
+# @used-by :func:`Df.Harness.lib.completion_recovery.dfh_ratchet_ok()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_conflict()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_persist_turn_recovery()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._persist_emergency_state()`

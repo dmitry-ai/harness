@@ -7,6 +7,8 @@ import pkgutil
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class PreToolRegistry:
 	BUILTIN_TOOLS_MANIFEST = {
+		# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+		'app_aspects': frozenset({'edit_file', 'run_command', 'write_file'}),
 		'arch_audit': frozenset({'write_file', 'edit_file'}),
 		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 		'ask_question_gate': frozenset({'ask_question'}),
@@ -119,6 +121,7 @@ class PreToolRegistry:
 				pending_deferrals['resolved'] = lease_box[0]
 				pending_deferrals.setdefault('gates', []).extend(deferred_mods)
 	# @used-by :meth:`PreToolRegistry.__load_builtins()`
+	# @uses :func:`agent_tools.gates.app_aspects.check()`
 	# @uses :func:`agent_tools.gates.arch_audit.check()`
 	# @uses :func:`agent_tools.gates.ask_question_gate.check()`
 	# @uses :func:`agent_tools.gates.batch_synthesis.check()`

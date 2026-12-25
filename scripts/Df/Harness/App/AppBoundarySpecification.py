@@ -106,6 +106,7 @@ class AppBoundarySpecification(ast.NodeVisitor):
 		return r
 	# @used-by :meth:`AppBoundarySpecification.scan_tree()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_02_app_boundary_specification_enforces_one_way_ast_imports()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_05_round1_boundary_preprepare_and_genealogy_contracts()`
 	# @uses :meth:`AppBoundarySpecification.visit_Call()`
@@ -130,6 +131,7 @@ class AppBoundarySpecification(ast.NodeVisitor):
 		return r
 	# @used-by :meth:`AppBoundarySpecification.evaluate_source()`
 	# @used-by :meth:`AppBoundarySpecification.scan_tree()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	@classmethod
 	def is_target(cls, rel_path: str) -> bool:
 		rel = cls.norm_rel(rel_path)

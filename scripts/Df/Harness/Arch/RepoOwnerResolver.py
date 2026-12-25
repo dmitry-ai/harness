@@ -244,7 +244,7 @@ class RepoOwnerResolver:
 			r = False
 		return r
 	# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
-	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.active_app_ids_for_repo()`
+	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.__resolve_repo_apps_and_root()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__with_overlay_owner_paths()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.arch_index_paths()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__resolve_touched_owner()`
@@ -252,6 +252,7 @@ class RepoOwnerResolver:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.iter_candidate_storage_roots()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.resolve_storage_root()`
 	# @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.owning_project_root()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__load_live_turn_policy()`
 	# @used-by :meth:`test_arch_storage_owner_routing.ArchStorageOwnerRoutingTests.test_04_fresh_dual_repo_meta_ancestor_f8_and_tempdir_isolation()`
 	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_01_arbitrary_depth_owner_resolution_1_to_12_and_v2_topologies()`
 	# @used-by :meth:`test_repo_owner_resolver.RepoOwnerResolverTests.test_02a_linked_worktrees_subdirs_and_foreign_worktree_dir()`

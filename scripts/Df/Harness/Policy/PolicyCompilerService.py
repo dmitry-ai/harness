@@ -4,6 +4,8 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Aspect.AspectRegistry import AspectRegistry
 from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
@@ -102,6 +104,20 @@ class PolicyCompilerService:
 			presets = sorted({str(p).strip().lower() for p in (raw_p or ()) if isinstance(p, str) and p.strip()})
 			r = (deltas, presets)
 		return r
+	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
+	@classmethod
+	def __default_registry_for_turn(cls, tdir: Path, turn_key: str) -> AspectRegistry:
+		base = AspectCatalog.default_registry()
+		st = cls.__read_json_dict(tdir / f'{turn_key}.json') if turn_key else None
+		raw_root = str((st or {}).get('project_root') or '').strip()
+		if raw_root:
+			root: Path | None = Path(raw_root)
+		elif 'turns' == tdir.name and 'data' == tdir.parent.name and '\ua616' == tdir.parent.parent.name:
+			root = tdir.parent.parent.parent
+		else:
+			root = None
+		return AppRegistry.merged_registry_for_root(root, base) if None is not root else base
 	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
 	# @used-by :meth:`PolicyCompilerService.__compile_via_extractor()`
 	@classmethod
@@ -170,6 +186,7 @@ class PolicyCompilerService:
 	def __prior_retries_for_key(existing: Mapping[str, Any] | None, circuit_key: str) -> int:
 		same = isinstance(existing, Mapping) and circuit_key in (str(existing.get('circuit_key') or ''), str(existing.get('failed_circuit_key') or ''))
 		return int(existing.get('retry_attempts') or 0) if same else 0
+	# @used-by :meth:`PolicyCompilerService.__default_registry_for_turn()`
 	# @used-by :meth:`PolicyCompilerService.__load_existing_context()`
 	# @used-by :meth:`PolicyCompilerService.__prior_candidate()`
 	# @used-by :meth:`PolicyCompilerService.__run_locked_retry()`
@@ -251,13 +268,15 @@ class PolicyCompilerService:
 				r = None
 		return r
 	# @used-by :meth:`PolicyCompilerService.finalize_begin_locked()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_10_policy_compiler_and_project_configurator()`
 	@classmethod
 	def compile_in_begin(cls, root: Path, native: Mapping[str, Any], turn: Mapping[str, Any], value: dict[str, Any], *, ops: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_turns_folder
 		eff_ops = ops or {}
 		tdir = (eff_ops.get('folder') or dfh_turns_folder)(root)
 		# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
-		reg = eff_ops.get('policy_registry') or AspectCatalog.default_registry()
+		# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+		reg = eff_ops.get('policy_registry') or AppRegistry.merged_registry_for_root(root, AspectCatalog.default_registry())
 		doc = cls.compile_turn_policy(tdir, str(value.get('key') or ''), conversation_id=str(native.get('conversation_id') or value.get('conversation_id') or ''), platform=str(native.get('platform') or value.get('platform') or ''), requests=turn.get('requests') or value.get('requests') or (), clarifications=turn.get('clarifications') or value.get('clarifications') or (), registry=reg, extractor=eff_ops.get('policy_extractor'), backend=native.get('native_backend'), instance=native.get('instance'), ops=eff_ops, persist=False, existing_policy=value.get('aspect_policy') if isinstance(value.get('aspect_policy'), Mapping) else None, cur_start_step=turn.get('start_step') if int is type(turn.get('start_step')) else None)
 		value['aspect_policy'] = doc
 		return ActivePolicyProjection.project_digest(doc)
@@ -265,6 +284,7 @@ class PolicyCompilerService:
 	# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__refresh_compiled_policy()`
 	# @used-by :meth:`PolicyCompilerService.__run_locked_retry()`
 	# @used-by :meth:`PolicyCompilerService.compile_in_begin()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_10_policy_compiler_and_project_configurator()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_02_real_prompts_grants_restrictions_and_non_directive_cases()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_03_multi_turn_grant_inherit_and_revoke_lifecycle()`
 	# @used-by :meth:`test_aspect_policy_end_to_end.AspectPolicyEndToEndTests.test_04_live_loopback_http_opencode_daemon_compiles_policy_into_markdown_slop_gate()`
@@ -277,7 +297,9 @@ class PolicyCompilerService:
 	@classmethod
 	def compile_turn_policy(cls, turns_dir: Path | str, turn_key: str, *, conversation_id: str, platform: str, requests: Sequence[Mapping[str, Any]], clarifications: Sequence[Mapping[str, Any]]=(), registry: AspectRegistry | None=None, extractor: Any=None, prior_policy: Mapping[str, Any] | None=None, extra_attachments: Sequence[Mapping[str, Any]]=(), timeout: float=DEFAULT_TIMEOUT_S, backend: Any=None, instance: Any=None, ops: Mapping[str, Any] | None=None, persist: bool=True, existing_policy: Mapping[str, Any] | None=None, cur_start_step: int | None=None, is_retry: bool=False) -> dict[str, Any]:
 		# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
-		tdir, eff_ops, reg = (Path(turns_dir).resolve(), ops or {}, registry or AspectCatalog.default_registry())
+		# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+		tdir, eff_ops = (Path(turns_dir).resolve(), ops or {})
+		reg = registry or cls.__default_registry_for_turn(tdir, turn_key)
 		existing, eff_start = cls.__load_existing_context(tdir, turn_key, existing_policy, cur_start_step)
 		req_sha, (clar_sha, clar_cnt) = (cls.__requests_hash(requests), cls.__clarifications_hash(clarifications))
 		cb = PolicyCircuitBreaker.check(existing, requests_sha256=req_sha, clarifications_sha256=clar_sha, registry_version=reg.registry_version())

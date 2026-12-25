@@ -4,30 +4,64 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+from Df.Core.Codec.FileUriCodec import FileUriCodec
 import importlib
 import json
 import os
+import sys
+import tempfile
 import time
 class AppRegistry:
 	__ALLOWED_SLUG_CHARS = frozenset('abcdefghijklmnopqrstuvwxyz0123456789_-')
 	__BOUNDARY_CACHE: dict[str, Path] = {}
 	__MANIFEST_CACHE: dict[tuple[str, str], tuple[tuple[int, int], dict[str, Any]]] = {}
+	__PATH_ARG_KEYS = ('Path', 'TargetFile', 'AbsolutePath', 'path', 'Cwd', 'DirectoryPath', 'workdir')
 	__PROJECT_APPS_CACHE: dict[str, tuple[int, tuple[int, int], tuple[str, ...]]] = {}
 	__STAT_TTL_NS = 25_000_000
+	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# @used-by :meth:`AppRegistry.rule_dirs_for_root()`
+	# @used-by :meth:`AppRegistry.skill_dirs_for_root()`
+	@classmethod
+	def __app_subdirs(cls, root: Path | str | None, key: str, default: str, primary: Path | str | None) -> tuple[Path, ...]:
+		app_ids = cls.active_app_ids(root)
+		out: list[Path] = []
+		if app_ids:
+			aroot = cls.apps_root(primary)
+			for aid in app_ids:
+				cdir = cls.__confined_app_subdir(aroot, aid, str(cls.__load_manifest(aid, primary).get(key) or default).strip())
+				if None is not cdir:
+					out.append(cdir)
+		return tuple(out)
+	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# @used-by :meth:`AppRegistry.__needs_repo_owner_scan()`
+	# @used-by :meth:`AppRegistry.__walk_workspace_boundary()`
+	@staticmethod
+	def __bounded_ancestors(cur: Path) -> list[Path]:
+		tmp_root = Path(tempfile.gettempdir()).resolve()
+		try:
+			res_cur = cur.resolve()
+			in_tmp = res_cur.is_relative_to(tmp_root)
+		except (OSError, ValueError):
+			res_cur, in_tmp = (cur, False)
+		out: list[Path] = []
+		for anc in (res_cur, *res_cur.parents):
+			if in_tmp and (anc == tmp_root or (not anc.is_relative_to(tmp_root))):
+				break
+			out.append(anc)
+		return out
 	# @used-by :meth:`AppRegistry.aspect_specs_for_apps()`
 	@staticmethod
 	def __build_aspect_spec(item: Mapping[str, Any]) -> Any:
 		from Df.Harness.Aspect.AspectSpec import AspectSpec
 		from Df.Harness.Aspect.Polarity import Polarity
 		from Df.Harness.Aspect.Stage import Stage
-		raw_tools = item.get('tool_selector')
+		raw_tools, raw_surfs = (item.get('tool_selector'), item.get('allowed_surfaces'))
 		tools = frozenset((str(t).strip() for t in raw_tools if str(t).strip())) if isinstance(raw_tools, Sequence) and (not isinstance(raw_tools, (bytes, str))) else None
 		stages = frozenset((Stage(str(s).strip().upper()) for s in (item.get('stages') or ()) if str(s).strip()))
-		raw_surfs = item.get('allowed_surfaces')
 		surfs = frozenset({'any'}) if None is raw_surfs else frozenset((str(s).strip() for s in raw_surfs if str(s).strip()))
 		return AspectSpec(allowed_surfaces=surfs, class_name=str(item['class_name']).strip(), default_lifetime=str(item.get('default_lifetime') or 'turn').strip(), id=str(item['id']).strip(), module_path=str(item['module_path']).strip(), polarity=Polarity(str(item['polarity']).strip().upper()), priority=int(item.get('priority', 100)), ratchet_legacy=bool(item.get('ratchet_legacy', False)), rule_ref=str(item['rule_ref']).strip(), stages=stages, tool_selector=tools, waivable=bool(item.get('waivable', False)))
-	# @used-by :meth:`AppRegistry.rule_dirs_for_root()`
-	# @used-by :meth:`AppRegistry.skill_dirs_for_root()`
+	# @used-by :meth:`AppRegistry.__app_subdirs()`
 	@staticmethod
 	def __confined_app_subdir(aroot: Path, app_id: str, rel_raw: str) -> Path | None:
 		app_base = (aroot / app_id).resolve()
@@ -35,34 +69,41 @@ class AppRegistry:
 		if not cand.is_relative_to(app_base):
 			raise ValueError(f'Application {app_id!r} path {rel_raw!r} escapes {app_base}')
 		return cand if cand.is_dir() else None
-	# @used-by :meth:`AppRegistry.active_app_ids_for_payload()`
+	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# @used-by :meth:`AppRegistry.__extract_payload_paths()`
 	@staticmethod
-	def __extract_payload_paths(payload: Mapping[str, Any] | None) -> tuple[Path, ...]:
-		cands: list[Path] = []
-		if isinstance(payload, Mapping):
-			cwd = str(payload.get('cwd') or '').strip()
-			if cwd:
-				cands.append(Path(cwd))
+	def __decode_raw(raw: str, base_cwd: Path | None=None) -> Path:
+		s = raw.strip()
+		tp = Path(FileUriCodec.decode_file_uri(s) if s.lower().startswith('file://') else s)
+		return (base_cwd / tp) if None is not base_cwd and (not tp.is_absolute()) else tp
+	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# @used-by :meth:`AppRegistry.active_app_ids_for_payload()`
+	@classmethod
+	def __extract_payload_paths(cls, payload: Mapping[str, Any] | None) -> tuple[Path, ...]:
+		if not isinstance(payload, Mapping):
+			r: tuple[Path, ...] = ()
+		else:
+			cwd_raw = str(payload.get('cwd') or '').strip()
+			cwd_p = cls.__decode_raw(cwd_raw) if cwd_raw else None
 			ws = payload.get('workspacePaths')
-			if isinstance(ws, list):
-				cands.extend((Path(w.strip()) for w in ws if isinstance(w, str) and w.strip()))
 			tc = payload.get('toolCall')
 			args = tc.get('args') if isinstance(tc, Mapping) and isinstance(tc.get('args'), Mapping) else {}
-			raw_p = str(args.get('Path') or args.get('TargetFile') or args.get('AbsolutePath') or args.get('path') or '').strip()
-			if raw_p:
-				tp = Path(raw_p)
-				cands.append((Path(cwd) / tp) if cwd and (not tp.is_absolute()) else tp)
-		return tuple(cands)
+			cands = [cwd_p] if None is not cwd_p else []
+			if isinstance(ws, list):
+				cands.extend((cls.__decode_raw(w) for w in ws if isinstance(w, str) and w.strip()))
+			cands.extend((cls.__decode_raw(v, cwd_p) for k in cls.__PATH_ARG_KEYS if (v := str(args.get(k) or '').strip())))
+			r = tuple(cands)
+		return r
+	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`AppRegistry.__resolve_direct_apps()`
 	@classmethod
-	def __find_workspace_boundary(cls, abs_key: str) -> Path | None:
+	def __find_workspace_boundary(cls, abs_key: str, visited_miss: set[str] | None=None) -> Path | None:
 		cached = cls.__BOUNDARY_CACHE.get(abs_key)
 		if None is not cached:
 			r: Path | None = cached
 		else:
 			p = Path(abs_key)
-			cur = p if p.is_dir() else p.parent
-			r = cls.__walk_workspace_boundary(cur)
+			r = cls.__walk_workspace_boundary(p if p.is_dir() else p.parent, visited_miss)
 			if None is not r:
 				cls.__BOUNDARY_CACHE[abs_key] = r
 		return r
@@ -77,20 +118,16 @@ class AppRegistry:
 	def __is_valid_app_id(cls, raw: Any) -> bool:
 		s = str(raw).strip() if isinstance(raw, str) else ''
 		return bool(s) and s[0].isalnum() and all((ch in cls.__ALLOWED_SLUG_CHARS for ch in s))
+	# @used-by :meth:`AppRegistry.__app_subdirs()`
 	# @used-by :meth:`AppRegistry.aspect_specs_for_apps()`
 	# @used-by :meth:`AppRegistry.load_symbol()`
-	# @used-by :meth:`AppRegistry.rule_dirs_for_root()`
-	# @used-by :meth:`AppRegistry.skill_dirs_for_root()`
 	@classmethod
 	def __load_manifest(cls, app_id: str, primary: Path | str | None) -> dict[str, Any]:
-		if not cls.__is_valid_app_id(app_id):
-			r: dict[str, Any] = {}
-		else:
+		r: dict[str, Any] = {}
+		if cls.__is_valid_app_id(app_id):
 			aroot = cls.apps_root(primary)
 			mpath = aroot / app_id / 'app.json'
-			if not mpath.is_file():
-				r = {}
-			else:
+			if mpath.is_file():
 				st = mpath.stat()
 				sig, key = ((st.st_mtime_ns, st.st_size), (aroot.as_posix(), app_id))
 				cached = cls.__MANIFEST_CACHE.get(key)
@@ -101,20 +138,36 @@ class AppRegistry:
 					r = doc if isinstance(doc, dict) else {}
 					cls.__MANIFEST_CACHE[key] = (sig, r)
 		return r
+	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# @used-by :meth:`AppRegistry.__resolve_repo_apps_and_root()`
+	@classmethod
+	def __needs_repo_owner_scan(cls, repo: Path | str) -> bool:
+		if getattr(sys.modules.get('Df.Harness.lib.path_state'), 'OVERLAY_REVERSE_MAP', None):
+			r = True
+		else:
+			p, r = (Path(repo), False)
+			for anc in cls.__bounded_ancestors(p if p.is_dir() else p.parent):
+				git_p = anc / '.git'
+				if git_p.is_file():
+					r = True
+					break
+				if git_p.is_dir():
+					break
+		return r
 	# @used-by :meth:`AppRegistry.__resolve_direct_apps()`
 	@classmethod
-	def __parse_apps_from_boundary(cls, abs_key: str, boundary: Path) -> tuple[tuple[str, ...], bool]:
+	def __parse_apps_from_boundary(cls, abs_key: str, boundary: Path) -> tuple[tuple[str, ...], Path | None, bool]:
 		b_str = str(boundary)
 		apps, ok = cls.__stat_apps_file(os.path.join(b_str, '\ua616', 'project.json'))
 		if ok:
-			r: tuple[tuple[str, ...], bool] = (apps, True)
+			r: tuple[tuple[str, ...], Path | None, bool] = (apps, boundary, True)
 		else:
 			apps2, ok2 = cls.__stat_apps_file(os.path.join(b_str, '_', '\ua616', 'project.json'))
 			if ok2 or os.path.isdir(b_str):
-				r = (apps2, True)
+				r = (apps2, boundary, True)
 			else:
 				cls.__BOUNDARY_CACHE.pop(abs_key, None)
-				r = ((), False)
+				r = ((), None, False)
 		return r
 	# @used-by :meth:`AppRegistry.__stat_apps_file()`
 	@classmethod
@@ -127,16 +180,31 @@ class AppRegistry:
 		except (OSError, ValueError):
 			r = ()
 		return r
+	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# @used-by :meth:`AppRegistry.__resolve_repo_apps_and_root()`
 	# @used-by :meth:`AppRegistry.active_app_ids()`
-	# @used-by :meth:`AppRegistry.active_app_ids_for_repo()`
 	@classmethod
-	def __resolve_direct_apps(cls, root: Path | str | None) -> tuple[tuple[str, ...], bool]:
-		r: tuple[tuple[str, ...], bool] = ((), False)
+	def __resolve_direct_apps(cls, root: Path | str | None, visited_miss: set[str] | None=None) -> tuple[tuple[str, ...], Path | None, bool]:
+		r: tuple[tuple[str, ...], Path | None, bool] = ((), None, False)
 		if None is not root and str(root).strip():
 			abs_key = str(root) if isinstance(root, Path) and root.is_absolute() else os.path.abspath(str(root))
-			boundary = cls.__find_workspace_boundary(abs_key)
+			boundary = cls.__find_workspace_boundary(abs_key, visited_miss)
 			if None is not boundary:
 				r = cls.__parse_apps_from_boundary(abs_key, boundary)
+		return r
+	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# @used-by :meth:`AppRegistry.active_app_ids_for_repo()`
+	# @used-by :meth:`AppRegistry.resolve_apps_and_root_for_paths()`
+	@classmethod
+	def __resolve_repo_apps_and_root(cls, repo: Path | str | None, visited_miss: set[str] | None=None) -> tuple[tuple[str, ...], Path | None, bool]:
+		direct, boundary, hit_boundary = cls.__resolve_direct_apps(repo, visited_miss)
+		if direct or hit_boundary or None is repo or (not str(repo).strip()) or (not cls.__needs_repo_owner_scan(repo)):
+			r: tuple[tuple[str, ...], Path | None, bool] = (direct, boundary, hit_boundary)
+		else:
+			from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
+			owner = RepoOwnerResolver.resolve_repo_owner(repo, allow_registry_scan=False, standalone_fallback=False)
+			apps = cls.active_app_ids(owner) if None is not owner else ()
+			r = (apps, owner, None is not owner)
 		return r
 	# @used-by :meth:`AppRegistry.__parse_apps_from_boundary()`
 	@classmethod
@@ -159,54 +227,47 @@ class AppRegistry:
 				else:
 					r = (cls.__read_apps_tuple(p_str, sig, now_ns), True)
 		return r
+	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`AppRegistry.__find_workspace_boundary()`
 	@classmethod
-	def __walk_workspace_boundary(cls, cur: Path) -> Path | None:
-		r: Path | None = None
-		for anc in (cur, *cur.parents):
-			if '\ua616' == anc.name:
+	def __walk_workspace_boundary(cls, cur: Path, visited_miss: set[str] | None=None) -> Path | None:
+		r, walked = (None, [])
+		for anc in cls.__bounded_ancestors(cur):
+			akey = os.path.normcase(str(anc))
+			if None is not visited_miss and akey in visited_miss:
+				break
+			walked.append(akey)
+			if '\ua616' == anc.name or cls.__is_inside_agent_worktree(anc):
 				continue
-			if (anc / '\ua616/project.json').is_file() or (anc / '_/\ua616/project.json').is_file() or (anc / '\ua616').is_dir() or (anc / '_/\ua616').is_dir():
+			if (anc / '\ua616/project.json').is_file() or (anc / '_/\ua616/project.json').is_file() or (anc / '\ua616').is_dir() or (anc / '_/\ua616').is_dir() or (anc / '.agents').is_dir():
 				r = anc
 				break
-			if (anc / '.agents').is_dir() and (not cls.__is_inside_agent_worktree(anc)):
-				r = anc
-				break
+		if None is r and None is not visited_miss:
+			visited_miss.update(walked)
 		return r
-	# @used-by :meth:`AppRegistry.active_app_ids_for_repo()`
-	# @used-by :meth:`AppRegistry.rule_dirs_for_root()`
-	# @used-by :meth:`AppRegistry.skill_dirs_for_root()`
+	# @used-by :meth:`AppRegistry.__app_subdirs()`
+	# @used-by :meth:`AppRegistry.__resolve_repo_apps_and_root()`
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__prepare_codex_outputs()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_06_round1_registry_roundtrip_and_confinement()`
 	@classmethod
 	def active_app_ids(cls, root: Path | str | None) -> tuple[str, ...]:
 		return cls.__resolve_direct_apps(root)[0]
+	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
 	@classmethod
 	def active_app_ids_for_payload(cls, payload: Mapping[str, Any] | None) -> tuple[str, ...]:
-		found: list[str] = []
-		for cand in cls.__extract_payload_paths(payload):
-			for aid in cls.active_app_ids_for_repo(cand):
-				if aid not in found:
-					found.append(aid)
-		return tuple(found)
-	# @used-by :meth:`AppRegistry.active_app_ids_for_payload()`
+		return cls.resolve_apps_and_root_for_paths(cls.__extract_payload_paths(payload))[0]
+	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`AppRegistry.merged_registry_for_root()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_07_round1_codex_publish_and_latency_budget()`
 	@classmethod
 	def active_app_ids_for_repo(cls, repo: Path | str | None) -> tuple[str, ...]:
-		direct, hit_boundary = cls.__resolve_direct_apps(repo)
-		if direct or hit_boundary or None is repo or (not str(repo).strip()):
-			r = direct
-		else:
-			from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
-			owner = RepoOwnerResolver.resolve_repo_owner(repo, allow_registry_scan=False, standalone_fallback=False)
-			r = cls.active_app_ids(owner) if None is not owner else ()
-		return r
+		return cls.__resolve_repo_apps_and_root(repo)[0]
+	# @used-by :meth:`AppRegistry.__app_subdirs()`
 	# @used-by :meth:`AppRegistry.__load_manifest()`
-	# @used-by :meth:`AppRegistry.rule_dirs_for_root()`
-	# @used-by :meth:`AppRegistry.skill_dirs_for_root()`
+	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__sync_manifests()`
 	@classmethod
 	def apps_root(cls, primary: Path | str | None=None) -> Path:
 		if None is not primary:
@@ -221,28 +282,28 @@ class AppRegistry:
 		return r
 	# @used-by :meth:`AppRegistry.merged_registry_for_root()`
 	# @used-by :meth:`AppRegistry.sub_registry_for_apps()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_06_round1_registry_roundtrip_and_confinement()`
 	@classmethod
 	def aspect_specs_for_apps(cls, app_ids: Sequence[str], *, primary: Path | str | None=None) -> tuple[Any, ...]:
 		specs: list[Any] = []
 		for aid in dict.fromkeys(app_ids):
-			manifest = cls.__load_manifest(aid, primary)
-			for item in manifest.get('aspects') or ():
+			for item in cls.__load_manifest(aid, primary).get('aspects') or ():
 				if isinstance(item, Mapping):
 					specs.append(cls.__build_aspect_spec(item))
 		return tuple(specs)
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
 	@classmethod
 	def load_symbol(cls, app_id: str, entrypoint_key: str, *, primary: Path | str | None=None) -> Any:
-		manifest = cls.__load_manifest(app_id, primary)
-		eps = manifest.get('entrypoints')
+		eps = cls.__load_manifest(app_id, primary).get('entrypoints')
 		target = str(eps.get(entrypoint_key) or '').strip() if isinstance(eps, Mapping) else ''
 		if ':' not in target:
 			raise KeyError(f'Missing entrypoint {entrypoint_key!r} in app {app_id!r}')
 		mod_name, attr_name = target.split(':', 1)
-		mod = importlib.import_module(mod_name.strip())
-		return getattr(mod, attr_name.strip())
+		return getattr(importlib.import_module(mod_name.strip()), attr_name.strip())
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__default_registry_for_turn()`
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_06_round1_registry_roundtrip_and_confinement()`
 	@classmethod
@@ -251,55 +312,53 @@ class AppRegistry:
 		from Df.Harness.Aspect.AspectRegistry import AspectRegistry
 		base = base_registry if None is not base_registry else AspectCatalog.default_registry()
 		app_ids = cls.active_app_ids_for_repo(root)
-		if not app_ids:
+		extra = cls.aspect_specs_for_apps(app_ids, primary=primary) if app_ids else ()
+		if not extra:
 			r = base
 		else:
-			extra = cls.aspect_specs_for_apps(app_ids, primary=primary)
-			if not extra:
-				r = base
-			else:
-				merged = AspectRegistry()
-				for spec in (*base.all_specs(), *extra):
-					merged.register(spec)
-				r = merged
+			merged = AspectRegistry()
+			for spec in (*base.all_specs(), *extra):
+				merged.register(spec)
+			r = merged
 		return r
+	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# @used-by :meth:`AppRegistry.active_app_ids_for_payload()`
+	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__fallback_native_db_apps()`
+	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__probe_turns_pointer()`
+	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.resolve_payload_apps()`
+	@classmethod
+	def resolve_apps_and_root_for_paths(cls, paths: Sequence[Path | str]) -> tuple[tuple[str, ...], Path | None, tuple[Path, ...]]:
+		found: dict[str, None] = {}
+		boundaries: dict[str, Path] = {}
+		app_root, visited_miss = (None, set())
+		for cand in paths:
+			apps, root, hit = cls.__resolve_repo_apps_and_root(cand, visited_miss)
+			if hit and None is not root:
+				boundaries.setdefault(os.path.normcase(str(root)), root)
+			if apps:
+				app_root = app_root or root
+				found.update(dict.fromkeys(apps))
+		b_tuple = tuple(boundaries.values())
+		return (tuple(found), app_root or (b_tuple[0] if b_tuple else None), b_tuple)
 	# @used-by :meth:`AppRegistry.rule_files_for_root()`
+	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__expected_discovery_entries()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_06_round1_registry_roundtrip_and_confinement()`
 	@classmethod
 	def rule_dirs_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
-		app_ids = cls.active_app_ids(root)
-		out: list[Path] = []
-		if app_ids:
-			aroot = cls.apps_root(primary)
-			for aid in app_ids:
-				rel = str(cls.__load_manifest(aid, primary).get('rules_dir') or 'rules').strip()
-				rdir = cls.__confined_app_subdir(aroot, aid, rel)
-				if None is not rdir:
-					out.append(rdir)
-		return tuple(out)
+		return cls.__app_subdirs(root, 'rules_dir', 'rules', primary)
 	# @used-by :func:`Df.Harness.lib.config_codex._run_codex_project_publish()`
 	# @used-by :func:`Df.Harness.lib.config_codex.dfh_project_rule_paths()`
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.run()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
 	@classmethod
 	def rule_files_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
-		files: list[Path] = []
-		for rdir in cls.rule_dirs_for_root(root, primary):
-			files.extend(sorted(rdir.glob('*.md')))
-		return tuple(files)
+		return tuple((f for rdir in cls.rule_dirs_for_root(root, primary) for f in sorted(rdir.glob('*.md'))))
+	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__expected_discovery_entries()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
 	@classmethod
 	def skill_dirs_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
-		app_ids = cls.active_app_ids(root)
-		out: list[Path] = []
-		if app_ids:
-			aroot = cls.apps_root(primary)
-			for aid in app_ids:
-				rel = str(cls.__load_manifest(aid, primary).get('skills_dir') or 'skills').strip()
-				sdir = cls.__confined_app_subdir(aroot, aid, rel)
-				if None is not sdir:
-					out.append(sdir)
-		return tuple(out)
+		return cls.__app_subdirs(root, 'skills_dir', 'skills', primary)
+	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__evaluate()`
 	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
 	@classmethod
 	def sub_registry_for_apps(cls, app_ids: Sequence[str], *, primary: Path | str | None=None) -> Any:

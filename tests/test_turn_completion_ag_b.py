@@ -192,11 +192,12 @@ class TurnCompletionAgBTests(AntigravityCompletionBase):
 		synced = self.sync()['turns'][0]
 		self.assertEqual(synced['status'], 'delivered')
 		self.assertTrue(synced['delivery_verified'])
+	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :mod:`unittest`
 	def test_universal_gates_m1_to_m6_for_external_writes_dict_issues_and_kb_mutations(self):
 		import check_rules_and_server_gate as gate
-		self.assertIsNotNone(gate.check_external_write_gate('run_command', {'CommandLine': 'gh issue create --repo smokeday-com/m --title T --body B'}))
-		self.assertIsNotNone(gate.check_external_write_gate('run_command', {'CommandLine': 'gh api repos/smokeday-com/m/issues/37/comments -X POST'}))
+		self.assertIsNotNone(gate.check_external_write_gate('run_command', {'CommandLine': 'gh issue create --repo foreign-client/m --title T --body B'}))
+		self.assertIsNotNone(gate.check_external_write_gate('run_command', {'CommandLine': 'gh api repos/foreign-client/m/issues/37/comments -X POST'}))
 		marker = self.project / 'ꘖ/project.json'
 		marker.parent.mkdir(parents=True, exist_ok=True)
 		marker.write_text(json.dumps({'job_id': '~123456'}), encoding='utf-8')
@@ -204,22 +205,22 @@ class TurnCompletionAgBTests(AntigravityCompletionBase):
 		body_p = self.project / 'ꘖ/data/scratch/issue.md'
 		body_p.parent.mkdir(parents=True, exist_ok=True)
 		body_p.write_text('## Root Cause\nBody.\n', encoding='utf-8')
-		self.assertIsNotNone(gate.check_external_write_gate('run_command', {'CommandLine': f'python df_github_issue.py create --repo smokeday-com/m --title T --body-file "{body_p}"'}))
+		self.assertIsNotNone(gate.check_external_write_gate('run_command', {'CommandLine': f'python df_github_issue.py create --repo foreign-client/m --title T --body-file "{body_p}"'}))
 		tpath = self.project / res_begin['state']
 		tdata = json.loads(tpath.read_text(encoding='utf-8'))
 		tdata['github_issues'] = {
-			'https://github.com/smokeday-com/m/issues/48': {
-				'repo': 'smokeday-com/m',
+			'https://github.com/foreign-client/m/issues/48': {
+				'repo': 'foreign-client/m',
 				'number': 48,
-				'url': 'https://github.com/smokeday-com/m/issues/48',
+				'url': 'https://github.com/foreign-client/m/issues/48',
 				'state': 'open',
 				'last_action': 'create',
 			}
 		}
 		tpath.write_text(json.dumps(tdata), encoding='utf-8')
-		ev_p = self.project / 'ꘖ/KB/Evidence/GitHub/smokeday-com__m/issue-48.json'
+		ev_p = self.project / 'ꘖ/KB/Evidence/GitHub/foreign-client__m/issue-48.json'
 		ev_p.parent.mkdir(parents=True, exist_ok=True)
-		ev_p.write_text(json.dumps({'url': 'https://github.com/smokeday-com/m/issues/48', 'number': 48, 'state': 'open', 'title': '\u0420\u0443\u0441\u0441\u043a\u0438\u0439 \u0437\u0430\u0433\u043e\u043b\u043e\u0432\u043e\u043a', 'body': '\u0420\u0443\u0441\u0441\u043a\u0438\u0439 \u0442\u0435\u043a\u0441\u0442 \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u044f \u0437\u0430\u0434\u0430\u0447\u0438 \u0441 \u043a\u043e\u0434\u043e\u043c `test`.'}), encoding='utf-8')
+		ev_p.write_text(json.dumps({'url': 'https://github.com/foreign-client/m/issues/48', 'number': 48, 'state': 'open', 'title': '\u0420\u0443\u0441\u0441\u043a\u0438\u0439 \u0437\u0430\u0433\u043e\u043b\u043e\u0432\u043e\u043a', 'body': '\u0420\u0443\u0441\u0441\u043a\u0438\u0439 \u0442\u0435\u043a\u0441\u0442 \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u044f \u0437\u0430\u0434\u0430\u0447\u0438 \u0441 \u043a\u043e\u0434\u043e\u043c `test`.'}), encoding='utf-8')
 		with self.assertRaisesRegex(ValueError, 'EXEC-5 violation in active turn \\(code/issue lifecycle incomplete\\).*LOCALE_MISMATCH'):
 			completion.prepare(self.project, 'Summary.', self.cid, platform='antigravity', backend=self.backend, watch=False)
 	# @used-by :mod:`unittest`
