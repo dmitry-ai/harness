@@ -230,8 +230,8 @@ class SidecarGcAndQuotaClientTests(unittest.TestCase):
 			repo, tpath, idx_path, committed_body, uncommitted_body = _seed_dedup_repo(Path(td).resolve())
 			htc.dfh_clear_in_process_trace_cache()
 			# 2026-12-25 "Eliminate TracePayloadCompactor git-dedup budget starvation under parallel xdist load": https://github.com/dmitry-ai/harness/issues/919
-			real_run = subprocess.run
-			with patch('subprocess.run', side_effect=lambda *a, **kw: (time.sleep(0.11), real_run(*a, **kw))[1]):
+			clk, real_run = ([], subprocess.run)
+			with patch('Df.Harness.Hook.TracePayloadCompactor.time.monotonic', side_effect=lambda: 1000.0 + sum(clk)), patch('subprocess.run', side_effect=lambda *a, **kw: (clk.append(0.14), real_run(*a, **kw))[1]):
 				TraceEventCache(tpath, cwd=repo).run()
 			saved = json.loads(idx_path.read_text(encoding='utf-8'))
 			c0 = saved['rows'][0]['tool_calls'][0]['args']['Content']
