@@ -15,12 +15,14 @@ class TestImpactIndex:
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	LEGACY_SCHEMA_VERSION = 1
 	SCHEMA_VERSION = 2
+	# @used-by :meth:`TestImpactIndex.merge_incremental_shards()`
 	# @used-by :meth:`TestImpactIndex.merge_shards()`
 	# @uses :meth:`Df.Harness.Tdd.AstSymbolHasher.AstSymbolHasher.hash_config_bytes()`
 	# @uses :meth:`Df.Harness.Tdd.AstSymbolHasher.AstSymbolHasher.iter_tracked_config_files()`
 	@staticmethod
 	def __collect_config_hashes(repo_root: Path) -> dict[str, str]:
 		return {rel: AstSymbolHasher.hash_config_bytes(fp.read_bytes()) for rel, fp in AstSymbolHasher.iter_tracked_config_files(repo_root)}
+	# @used-by :meth:`TestImpactIndex.merge_incremental_shards()`
 	# @used-by :meth:`TestImpactIndex.merge_shards()`
 	# @uses :meth:`Df.Harness.Tdd.AstSymbolHasher.AstSymbolHasher.hash_file()`
 	@staticmethod
@@ -33,6 +35,7 @@ class TestImpactIndex:
 					sym_hashes.update(AstSymbolHasher.hash_file(py_file, py_file.relative_to(repo_root).as_posix()))
 		return sym_hashes
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+	# @used-by :meth:`TestImpactIndex.merge_incremental_shards()`
 	# @used-by :meth:`TestImpactIndex.merge_shards()`
 	# @used-by :meth:`TestImpactIndex.save()`
 	@staticmethod
@@ -52,6 +55,18 @@ class TestImpactIndex:
 		out: list[int] = []
 		for tok in packed.split(','):
 			out.extend(TestImpactIndex.__parse_span(tok.strip(), count))
+		return out
+	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
+	# @used-by :meth:`TestImpactIndex.merge_incremental_shards()`
+	@staticmethod
+	def __decode_table_sets(existing: dict[str, Any] | None, drop_stems: set[str], active_t1: set[str] | None) -> dict[str, set[str]]:
+		raw_tbl = existing.get('aspect_to_tests') if isinstance(existing, dict) and isinstance(existing.get('aspect_to_tests'), dict) else {}
+		pool = [str(m) for m in (existing.get('modules') or ())] if isinstance(existing, dict) and isinstance(existing.get('modules'), list) else []
+		out: dict[str, set[str]] = {}
+		for key, val in raw_tbl.items():
+			kept = {m for m in TestImpactIndex.__resolve_entry_modules(val, pool) if (Path(m).stem not in drop_stems) and (None is active_t1 or m.startswith(('tests/integration/', 'tests/live/')) or Path(m).stem in active_t1)}
+			if kept:
+				out[str(key)] = kept
 		return out
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`TestImpactIndex.__compact_payload()`
@@ -125,8 +140,26 @@ class TestImpactIndex:
 				if 0 <= lo <= hi < count:
 					r = range(lo, hi + 1)
 		return r
+	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
+	# @used-by :meth:`TestImpactIndex.merge_incremental_shards()`
+	# @used-by :meth:`TestImpactIndex.merge_shards()`
+	@staticmethod
+	def __read_shard_sets(shards_dir: Path | None) -> dict[str, set[str]]:
+		merged: dict[str, set[str]] = {}
+		if None is not shards_dir and shards_dir.is_dir():
+			for sf in sorted(shards_dir.glob('*.json')):
+				try:
+					raw = json.loads(sf.read_text(encoding='utf-8'))
+				except (OSError, ValueError):
+					continue
+				if isinstance(raw, dict):
+					for key, nodes in raw.items():
+						if isinstance(nodes, list):
+							merged.setdefault(str(key), set()).update((str(n) for n in nodes if str(n).strip()))
+		return merged
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`TestImpactIndex.__compact_payload()`
+	# @used-by :meth:`TestImpactIndex.__decode_table_sets()`
 	# @used-by :meth:`TestImpactIndex.tests_for_aspects()`
 	@staticmethod
 	def __resolve_entry_modules(val: Any, pool: list[str]) -> set[str]:
@@ -155,9 +188,9 @@ class TestImpactIndex:
 	@staticmethod
 	def default_path(project_root: Path | None=None) -> Path:
 		return project_paths(PRIMARY if None is project_root else project_root).data_dir / 'test-impact' / 'test-impact-index.json'
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_drift_incremental_refresh()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.finalize_landed_impact_index()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_01_dedicated_test_impact_dir_survives_phase1_cache_pruning_and_self_excludes()`
-	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_04_cold_start_default_path_staging_and_automatic_drift_anchor_refresh()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_02_test_impact_index_atomic_save_load_merge_shards_and_selective_counter()`
 	@staticmethod
 	def increment_selective_commits(path: Path) -> int:
@@ -170,7 +203,10 @@ class TestImpactIndex:
 			TestImpactIndex.save(path, data)
 		return r
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_drift_incremental_refresh()`
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__finalize_recorded_anchor()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier1_anchor()`
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__scoped_ratchet_stems()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__should_record_impact()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.finalize_landed_impact_index()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__collect_scope()`
@@ -179,7 +215,6 @@ class TestImpactIndex:
 	# @used-by :meth:`TestImpactIndex.increment_selective_commits()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_01_dedicated_test_impact_dir_survives_phase1_cache_pruning_and_self_excludes()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_02_module_interned_range_packed_v2_compression_and_v1_backward_compatibility()`
-	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_04_cold_start_default_path_staging_and_automatic_drift_anchor_refresh()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_02_test_impact_index_atomic_save_load_merge_shards_and_selective_counter()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_04_land_suite_runner_selective_anchor_recording_and_live_tier_execution()`
 	# @used-by :meth:`test_w3_selective_land_runner.W3SelectiveLandRunnerTests.test_05_worktree_lander_and_batch_lander_dual_channel_proof_and_selective_counter()`
@@ -187,25 +222,25 @@ class TestImpactIndex:
 	def load(path: Path) -> dict[str, Any] | None:
 		parsed = TestImpactIndex.__parse_file(path)
 		return parsed if None is not parsed else TestImpactIndex.__migrate_legacy(path)
+	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__stage_impact_index()`
+	@staticmethod
+	def merge_incremental_shards(existing: dict[str, Any] | None, shards_dir: Path | None, *, repo_root: Path, anchor_commit_sha: str, refreshed_stems: set[str], active_t1_stems: set[str] | None=None) -> dict[str, Any]:
+		merged = TestImpactIndex.__decode_table_sets(existing, refreshed_stems, active_t1_stems)
+		for key, nodes in TestImpactIndex.__read_shard_sets(shards_dir).items():
+			merged.setdefault(key, set()).update(nodes)
+		root = repo_root.resolve()
+		return TestImpactIndex.__compact_payload({'anchor_commit_sha': str(anchor_commit_sha or '').strip(), 'aspect_to_tests': {k: sorted(v) for k, v in sorted(merged.items()) if v}, 'config_hashes': TestImpactIndex.__collect_config_hashes(root), 'selective_commits_since_anchor': 0, 'symbol_hashes': TestImpactIndex.__collect_symbol_hashes(root), 'updated_at': datetime.now(timezone.utc).isoformat()})
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__stage_impact_index()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_02_test_impact_index_atomic_save_load_merge_shards_and_selective_counter()`
 	@staticmethod
 	def merge_shards(shards_dir: Path, *, repo_root: Path, anchor_commit_sha: str) -> dict[str, Any]:
-		merged: dict[str, set[str]] = {}
-		if shards_dir.is_dir():
-			for sf in sorted(shards_dir.glob('*.json')):
-				try:
-					raw = json.loads(sf.read_text(encoding='utf-8'))
-				except (OSError, ValueError):
-					continue
-				if isinstance(raw, dict):
-					for key, nodes in raw.items():
-						if isinstance(nodes, list):
-							merged.setdefault(str(key), set()).update((str(n) for n in nodes if str(n).strip()))
+		merged = TestImpactIndex.__read_shard_sets(shards_dir)
 		root = repo_root.resolve()
 		return TestImpactIndex.__compact_payload({'anchor_commit_sha': str(anchor_commit_sha or '').strip(), 'aspect_to_tests': {k: sorted(v) for k, v in sorted(merged.items())}, 'config_hashes': TestImpactIndex.__collect_config_hashes(root), 'selective_commits_since_anchor': 0, 'symbol_hashes': TestImpactIndex.__collect_symbol_hashes(root), 'updated_at': datetime.now(timezone.utc).isoformat()})
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_drift_incremental_refresh()`
 	# @used-by :func:`test_w3_selective_land_runner._write_index()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__stage_impact_index()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.finalize_landed_impact_index()`
@@ -224,6 +259,8 @@ class TestImpactIndex:
 		replace_bytes(path, (json.dumps(compact, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 		return path
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
+	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_drift_incremental_refresh()`
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__scoped_ratchet_stems()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__related_test_stems()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_config_file()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__map_changed_symbols()`

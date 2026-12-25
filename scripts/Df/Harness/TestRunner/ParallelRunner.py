@@ -219,6 +219,7 @@ class ParallelRunner:
 		status_line = f'Ran {total_tests} tests in {elapsed:.3f}s\n' + ('OK' if ok else 'FAILED')
 		return {'ok': ok, 'valid': ok, 'exit_code': 0 if ok else 1, 'runner': 'unittest', 'workers': workers, 'total_modules': total_modules, 'passed_modules': len(mod_durs), 'total_tests': total_tests, 'duration_seconds': round(elapsed, 3), 'failed_module': first_fail['module'] if first_fail else None, 'timed_out': bool(first_fail and first_fail['timed_out']), 'failure_output': (first_fail['output'][-4000:] if first_fail else ''), 'module_durations': mod_durs, 'slowest_modules': slowest, 'summary': status_line}
 	# @used-by :func:`agent_tools.parallel_runner.default_worker_count()`
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__evaluate_ratchet_breach()`
 	# @used-by :meth:`ParallelRunner.run()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	@staticmethod
@@ -277,7 +278,7 @@ class ParallelRunner:
 	# 2026-12-23 "Implement PEP 669 dynamic test impact recording and atomic index persistence": https://github.com/dmitry-ai/harness/issues/864
 	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
 	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_f8_f9_cache_guards()`
-	# @used-by :meth:`Df.Harness.Tdd.TestDurationRatchet.TestDurationRatchet.evaluate()`
+	# @used-by :meth:`Df.Harness.Tdd.TestDurationRatchet.TestDurationRatchet.__ratify_clean_timings()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_suite_targets()`
 	# @used-by :meth:`ParallelRunner.__execute_selected_runner()`
 	# @used-by :meth:`test_test_impact_index_isolation_and_packing.TestImpactIndexIsolationAndPackingTests.test_06_test_duration_ratchet_enforces_budgets_confirms_single_worker_and_honors_ratchet_ok()`

@@ -198,10 +198,11 @@ class ShellSegmenter:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__resolve_worktree_git_dirs()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.git_main_repo_root()`
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__analyze_source()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__aspect_entry()`
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__decode_entry_stems()`
-	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__global_py_parts()`
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__import_from_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__resolve_edges()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__unindexed_file_digests()`
 	# @used-by :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.__extract_opt()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__header_exit_code()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__iter_top_level_json_dicts()`

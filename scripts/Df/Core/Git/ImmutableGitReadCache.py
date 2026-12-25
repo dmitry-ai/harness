@@ -676,16 +676,14 @@ class ImmutableGitReadCache:
 	# @used-by :meth:`Df.Harness.Tdd.Exemption.Exemption.verify_staged_issue_urls()`
 	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__load_recipe_entries()`
 	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__read_disk_text()`
-	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__load_disk_ast_cache()`
-	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.load()`
-	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.record_passed()`
+	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__read_json_dict()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__infer_from_log_files()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.__read_worktree_land_logs()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.__load_receipt_file()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.__match_issue_evidence_file()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__load_raw_checkpoint()`
 	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__parse_file()`
-	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.merge_shards()`
+	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__read_shard_sets()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__scan_open_turn()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.resolve_write_texts()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.load_timings()`

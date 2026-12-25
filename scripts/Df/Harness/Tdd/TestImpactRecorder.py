@@ -39,6 +39,9 @@ if _here not in _seen:
 		_skip_ext = ('.dll', '.pyc', '.pyd', '.so')
 		_cfg_files = __CFG_FILES__
 		_cfg_prefixes = __CFG_PREFIXES__
+		# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
+		_sdata_exts = __SCRIPT_DATA_EXTS__
+		_srt_pfxs = __SCRIPT_RT_PFXS__
 		_pcache, _aspects, _tid = ({}, {}, [None])
 		def _rel(raw):
 			if not raw or raw.startswith('<'):
@@ -60,7 +63,9 @@ if _here not in _seen:
 				raw = os.fspath(args[0])
 				if isinstance(raw, str) and (not raw.lower().endswith(_skip_ext)):
 					rel = _rel(raw)
-					if rel and (rel in _cfg_files or rel.startswith(_cfg_prefixes)):
+					# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
+					_scfg = rel.startswith('scripts/') and ('/__pycache__/' not in ('/' + rel + '/')) and (not rel.startswith(_srt_pfxs)) and (os.path.splitext(rel)[1].lower() in _sdata_exts)
+					if rel and (rel in _cfg_files or rel.startswith(_cfg_prefixes) or _scfg):
 						_aspects.setdefault('cfg:' + rel, set()).add(_nodeid)
 		def _on_py_start(code, _offset):
 			rel = _rel(code.co_filename)
@@ -231,7 +236,7 @@ if _here not in _seen:
 			os.environ['HARNESS_IMPACT_NODEID'] = self.__prev_env_nodeid
 		else:
 			os.environ.pop('HARNESS_IMPACT_NODEID', None)
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier1_anchor()`
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_recorded_exec()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_04_test_impact_recorder_subprocess_sitecustomize_and_conftest_xdist_worker()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_07_stacked_sitecustomize_overlays_do_not_recurse_infinitely()`
 	# @used-by :meth:`test_w2_impact_recorder_and_index.W2ImpactRecorderAndIndexTests.test_08_stacked_overlays_execute_downstream_sitecustomize_once()`
@@ -244,7 +249,10 @@ if _here not in _seen:
 		shards_dir.mkdir(parents=True, exist_ok=True)
 		cfg_files = tuple(sorted(getattr(AstSymbolHasher, '_AstSymbolHasher__CONFIG_FILES')))
 		cfg_prefixes = tuple(sorted(getattr(AstSymbolHasher, '_AstSymbolHasher__CONFIG_PREFIXES')))
-		hook_src = TestImpactRecorder.SITE_HOOK_CODE.replace('__CFG_FILES__', repr(cfg_files)).replace('__CFG_PREFIXES__', repr(cfg_prefixes))
+		# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
+		s_exts = tuple(sorted(getattr(AstSymbolHasher, '_AstSymbolHasher__SCRIPT_DATA_EXTS')))
+		s_rt = tuple(getattr(AstSymbolHasher, '_AstSymbolHasher__SCRIPT_RT_PREFIXES'))
+		hook_src = TestImpactRecorder.SITE_HOOK_CODE.replace('__CFG_FILES__', repr(cfg_files)).replace('__CFG_PREFIXES__', repr(cfg_prefixes)).replace('__SCRIPT_DATA_EXTS__', repr(s_exts)).replace('__SCRIPT_RT_PFXS__', repr(s_rt))
 		(site_dir / 'sitecustomize.py').write_text(hook_src, encoding='utf-8')
 		parts = [str(site_dir)]
 		if base_pythonpath:

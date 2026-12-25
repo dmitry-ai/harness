@@ -195,25 +195,19 @@ class WorktreeRebaseVerifier:
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_full_anchor()`
 	def __run_added_cov_suite(self, tests_dir: Path, added: dict, timings_path: Path | None, *, impact_env: dict[str, str] | None=None, modules: list[str] | None=None) -> tuple[bool, int, dict | None, dict]:
-		from agent_tools.parallel_runner import run_parallel_tests
 		all_tests = sorted(tests_dir.glob('test_*.py'))
-		targeted, closed = self.__select_preflight_tests(tests_dir, added, len(all_tests))
+		targeted, xref_closed, has_tier2 = self.__select_preflight_tests(tests_dir, added, len(all_tests))
+		cov_mods = (sorted({*modules, *(p.name for p in targeted)}) if None is not modules else None) if xref_closed else None
 		if (not targeted) and all_tests:
-			r: tuple[bool, int, dict | None, dict] = (True, 0, None, self.__uncovered_summary(added)) if closed else self.__run_single_pass_cov(tests_dir, added, timings_path, impact_env=impact_env)
+			r: tuple[bool, int, dict | None, dict] = (True, 0, None, self.__uncovered_summary(added)) if (xref_closed and (not has_tier2)) else self.__run_single_pass_cov(tests_dir, added, timings_path, impact_env=impact_env, modules=cov_mods)
 		elif DiffCoverageHook.should_run_preflight(len(targeted), len(all_tests)):
 			pre_ok, pre_res, cov = self.__run_preflight_cov(tests_dir, added, targeted)
-			if not pre_ok:
-				r = (False, 1, pre_res, cov)
-			elif cov.get('valid'):
-				# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
-				res = run_parallel_tests(tests_dir, workers=self.__workers, modules=modules, failfast=True, timings_file=timings_path, env_extra=impact_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
-				r = (bool(res.get('ok')), 2, res, cov)
-			else:
-				r = (True, 1, pre_res, cov) if closed else self.__run_single_pass_cov(tests_dir, added, timings_path, impact_env=impact_env)
+			r = (False, 1, pre_res, cov) if (not pre_ok) else self.__run_post_preflight(tests_dir, added, timings_path, impact_env, modules, pre_res, cov, xref_closed, has_tier2)
 		else:
-			r = self.__run_single_pass_cov(tests_dir, added, timings_path, impact_env=impact_env)
+			r = self.__run_single_pass_cov(tests_dir, added, timings_path, impact_env=impact_env, modules=cov_mods)
 		return r
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
@@ -250,6 +244,19 @@ class WorktreeRebaseVerifier:
 			err, test_runs, test_res = run_cb() if self.__no_module_cache else Phase1VerificationCache(self.__main_repo).verify_or_run(self.__wt_path, self.__target_branch, plan, eff_run=eff_run, suite_tier=s_tier, selection_sha256=sel.impact_proof_sha256 if None is not sel else '', run_fn=run_cb)
 			r = (err, test_runs, test_res, plan)
 		return r
+	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
+	def __run_post_preflight(self, tests_dir: Path, added: dict, timings_path: Path | None, impact_env: dict[str, str] | None, modules: list[str] | None, pre_res: dict, cov: dict, xref_closed: bool, has_tier2: bool) -> tuple[bool, int, dict | None, dict]:
+		from agent_tools.parallel_runner import run_parallel_tests
+		if cov.get('valid') or (xref_closed and has_tier2):
+			if None is not modules and 0 == len(modules):
+				r: tuple[bool, int, dict | None, dict] = (True, 1, pre_res, cov)
+			else:
+				res = run_parallel_tests(tests_dir, workers=self.__workers, modules=modules, failfast=True, timings_file=timings_path, env_extra=impact_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
+				r = (bool(res.get('ok')), 2, res, cov)
+		else:
+			r = (True, 1, pre_res, cov) if xref_closed else self.__run_single_pass_cov(tests_dir, added, timings_path, impact_env=impact_env, modules=None)
+		return r
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
 	def __run_preflight_cov(self, tests_dir: Path, added: dict, targeted: list[Path]) -> tuple[bool, dict, dict]:
@@ -281,18 +288,24 @@ class WorktreeRebaseVerifier:
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_post_preflight()`
 	def __run_single_pass_cov(self, tests_dir: Path, added: dict, timings_path: Path | None, *, impact_env: dict[str, str] | None=None, modules: list[str] | None=None) -> tuple[bool, int, dict, dict]:
 		from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 		from agent_tools.parallel_runner import run_parallel_tests
-		base_pp = PytestWorkstealRunner.strip_host_env(os.environ).get('PYTHONPATH', '')
-		with tempfile.TemporaryDirectory() as td:
-			overlay, cov_dir = DiffCoverageHook(self.__wt_path, added, Path(td)).prepare_env_overlay(base_pythonpath=base_pp)
-			eff_env = LandSuiteRunner.compose_env_overlays(overlay, impact_env)
-			# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
-			res = run_parallel_tests(tests_dir, workers=self.__workers, modules=modules, failfast=True, timings_file=timings_path, env_extra=eff_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
-			ok = bool(res.get('ok'))
-			cov = DiffCoverage.evaluate_collected(self.__wt_path, added, cov_dir, exit_code=0 if ok else 1, timed_out=bool(res.get('timed_out')))
-		return (ok, 1, res, cov)
+		# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
+		if None is not modules and 0 == len(modules):
+			r: tuple[bool, int, dict, dict] = (True, 0, {'duration_seconds': 0.0, 'exit_code': 0, 'module_durations': {}, 'ok': True, 'passed_modules': 0, 'total_modules': 0, 'total_tests': 0, 'valid': True}, self.__uncovered_summary(added))
+		else:
+			base_pp = PytestWorkstealRunner.strip_host_env(os.environ).get('PYTHONPATH', '')
+			with tempfile.TemporaryDirectory() as td:
+				overlay, cov_dir = DiffCoverageHook(self.__wt_path, added, Path(td)).prepare_env_overlay(base_pythonpath=base_pp)
+				eff_env = LandSuiteRunner.compose_env_overlays(overlay, impact_env)
+				# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
+				res = run_parallel_tests(tests_dir, workers=self.__workers, modules=modules, failfast=True, timings_file=timings_path, env_extra=eff_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
+				ok = bool(res.get('ok'))
+				cov = DiffCoverage.evaluate_collected(self.__wt_path, added, cov_dir, exit_code=0 if ok else 1, timed_out=bool(res.get('timed_out')))
+			r = (ok, 1, res, cov)
+		return r
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_uncached_land_checks()`
 	def __run_tests_suite(self, eff_run: bool, *, suite_runner, selection, added: dict, plan: dict) -> tuple[bool, int, dict | None, dict | None]:
 		tests_dir = self.__wt_path / 'tests'
@@ -331,21 +344,22 @@ class WorktreeRebaseVerifier:
 		return (err, test_runs, test_res)
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
+	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
-	def __select_preflight_tests(self, tests_dir: Path, added: dict, total_tests: int) -> tuple[list[Path], bool]:
+	def __select_preflight_tests(self, tests_dir: Path, added: dict, total_tests: int) -> tuple[list[Path], bool, bool]:
 		t_root = tests_dir.resolve()
 		raw_sel = DiffCoverage.select_targeted_test_modules(self.__wt_path, list(added), base_ref=self.__target_branch, include_working_tree=False)
-		max_tests = max(1, min(32, total_tests // 4))
-		xref_tests, closed = self.__walk_xref_callers(tests_dir, added, max_tests=max_tests)
-		found: dict[Path, Path] = {}
+		xref_tests, xref_closed = self.__walk_xref_callers(tests_dir, added, max_tests=max(1, min(32, total_tests // 4)))
+		found, has_tier2 = ({}, False)
 		for cand in (*raw_sel, *xref_tests):
 			if cand.resolve().parent == t_root:
 				found.setdefault(cand.resolve(), cand)
 			else:
-				closed = False
-		return (sorted(found.values()), closed)
+				has_tier2 = True
+		return (sorted(found.values()), xref_closed, has_tier2)
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_single_pass_cov()`
 	@staticmethod
 	def __uncovered_summary(added: dict) -> dict:
 		uncovered = [f"{rel}:{fn['name']} (L{fn.get('start_line', fn.get('lineno', 1))})" for rel, v in sorted(added.items()) for fn in v]

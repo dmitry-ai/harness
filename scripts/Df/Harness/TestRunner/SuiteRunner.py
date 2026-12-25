@@ -95,9 +95,16 @@ class SuiteRunner:
 		t_cnt = ModuleSubgraphCache.count_test_defs(ordered, cache_path=cache_p)
 		return {'cancelled_modules': 0, 'elapsed': elapsed, 'exit_code': 0, 'failed_modules': 0, 'failfast': bool(failfast), 'module_cache_hits': hits, 'module_durations': {}, 'module_timeout': float(module_timeout), 'ok': True, 'passed_modules': len(ordered), 'results': [], 'runner': 'cached', 'scheduled_order': [m.relative_to(base).as_posix() for m in ordered], 'skipped_tests': 0, 'tests_dir': base.as_posix(), 'timed_out_modules': 0, 'total_modules': len(ordered), 'total_tests': t_cnt, 'workers': 1, **tel}
 	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
 	# @used-by :meth:`SuiteRunner.__execute_suite_targets()`
-	def __can_save_timings(self, base: Path) -> bool:
-		return (not ParallelRunner.has_partial_node_targets(self.__modules)) and (None is not self.__timings_file or (not (base.parent / '.git').is_file()))
+	def __can_save_timings(self, base: Path, *, eff_workers: int, target_count: int, cache_hits: int) -> bool:
+		if ParallelRunner.has_partial_node_targets(self.__modules):
+			r = False
+		elif None is not self.__timings_file:
+			r = True
+		else:
+			r = self.__is_full_root_suite(base) and (not (base.parent / '.git').is_file()) and 0 == cache_hits and 1 < eff_workers and 4 <= target_count
+		return r
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :meth:`SuiteRunner.run()`
@@ -142,8 +149,10 @@ class SuiteRunner:
 			else:
 				results = SuiteRunner.__run_unittest_suite(base, run_targets, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout)
 				r = SuiteRunner.__summarize_suite(base, run_targets, results, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, elapsed=round(time.monotonic() - started, 3))
-			if r['ok'] and self.__can_save_timings(base):
-				ParallelRunner.save_timings_map(eff_timings, r.get('module_durations') or {})
+			# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
+			if r['ok'] and self.__can_save_timings(base, eff_workers=eff_w, target_count=len(run_targets), cache_hits=cache_hits):
+				reanchor = self.__no_module_cache and None is self.__timings_file and self.__is_full_root_suite(base)
+				ParallelRunner.save_timings_map(eff_timings, r.get('module_durations') or {}, allow_increase=reanchor)
 		r.update({'module_cache_hits': cache_hits, 'total_modules': len(ordered), **TestDurationRatchet.compute_telemetry(base_map, r.get('module_durations') or {})})
 		if r['ok']:
 			r['passed_modules'] = len(ordered)
@@ -174,6 +183,8 @@ class SuiteRunner:
 			r = f"FAILED ({', '.join(parts) or 'error'})"
 		return r
 	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+	# @used-by :meth:`SuiteRunner.__can_save_timings()`
+	# @used-by :meth:`SuiteRunner.__execute_suite_targets()`
 	# @used-by :meth:`SuiteRunner.__partition_for_suite()`
 	# @used-by :meth:`SuiteRunner.__persist_suite_cache()`
 	def __is_full_root_suite(self, base: Path) -> bool:
