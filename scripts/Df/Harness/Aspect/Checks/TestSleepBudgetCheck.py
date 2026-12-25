@@ -282,9 +282,9 @@ class TestSleepBudgetCheck:
 					out.append((int(getattr(node, 'lineno', 1)), num))
 		return out
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
-	# @used-by :meth:`1–20.2.T2.t1()`
-	# @used-by :meth:`1–20.2.T2.t6()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__python_code_style_specs()`
+	# @used-by tests/1–20/2.py::T2::t1
+	# @used-by tests/1–20/2.py::T2::t6
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		out: list[Violation] = []
 		if self.__is_test_py(ctx.target.path, getattr(ctx.target, 'repo_root', None)):

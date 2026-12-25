@@ -176,9 +176,9 @@ class TestSubprocessGuardCheck:
 					env['futures'].add(a.asname)
 			elif cls.__is_banned_mod(a.name):
 				env['banned_mods'].add(alias)
-	# @used-by :meth:`1–20.2.T2.t2()`
-	# @used-by :meth:`1–20.2.T2.t6()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__python_code_style_specs()`
+	# @used-by tests/1–20/2.py::T2::t2
+	# @used-by tests/1–20/2.py::T2::t6
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		tail = TestLayoutSpecification.test_tail(ctx.target.path, repo_root=getattr(ctx.target, 'repo_root', None))
 		out: list[Violation] = []

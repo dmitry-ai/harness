@@ -28,23 +28,23 @@ _WARM_MODULES = (_WarmCliRunner, _warm_cli_common, _warm_cli_reg, _warm_comp_def
 _WORK_CONFIG = '[core]\n\trepositoryformatversion = 0\n\tfilemode = false\n\tbare = false\n\tlogallrefupdates = true\n\tsymlinks = false\n\tignorecase = true\n\tautocrlf = false\n\ttrustctime = false\n[user]\n\temail = test@example.com\n\tname = Test User\n'
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
 class FakeClock:
-	# @used-by :meth:`1–20.1.T1.t1()`
+	# @used-by tests/1–20/1.py::T1::t1
 	def __init__(self, start: float=1_700_000_000.0) -> None:
 		self.__now = float(start)
 		self.sleeps: list[float] = []
-	# @used-by :meth:`1–20.1.T1.t1()`
+	# @used-by tests/1–20/1.py::T1::t1
 	def advance(self, seconds: float) -> float:
 		self.__now += float(seconds)
 		return self.__now
-	# @used-by :meth:`1–20.1.T1.t1()`
+	# @used-by tests/1–20/1.py::T1::t1
 	def monotonic(self) -> float:
 		return self.__now
-	# @used-by :meth:`1–20.1.T1.t1()`
+	# @used-by tests/1–20/1.py::T1::t1
 	def sleep(self, seconds: float) -> None:
 		val = max(0.0, float(seconds))
 		self.sleeps.append(val)
 		self.__now += val
-	# @used-by :meth:`1–20.1.T1.t1()`
+	# @used-by tests/1–20/1.py::T1::t1
 	def time(self) -> float:
 		return self.__now
 # @used-by :func:`clone_template_committed_pair()`

@@ -59,8 +59,8 @@ class TestLayoutSpecification:
 			raise ValueError(f'Test number must be >= 1, got {num}')
 		start = ((val - 1) // TestLayoutSpecification.BUCKET_SIZE) * TestLayoutSpecification.BUCKET_SIZE + 1
 		return f'{start}\u2013{start + TestLayoutSpecification.BUCKET_SIZE - 1}'
-	# @used-by :meth:`1–20.1.T1.t2()`
 	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__target_args()`
+	# @used-by tests/1–20/1.py::T1::t2
 	@staticmethod
 	def can_collapse_pytest_dir(tests_dir: Path, modules: Sequence[Path]) -> bool:
 		root = Path(tests_dir).resolve()
@@ -71,10 +71,10 @@ class TestLayoutSpecification:
 			r = not any((fp.is_file() and (not TestLayoutSpecification.__is_in_skipped_dir(fp, root, TestLayoutSpecification.__PYTEST_SKIP_DIRS)) and TestLayoutSpecification.__is_pytest_candidate_name(fp.name) and (fp.resolve() not in std) for fp in root.rglob('*.py')))
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
-	# @used-by :meth:`1–20.1.T1.t2()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.select_plan()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_test_file()`
+	# @used-by tests/1–20/1.py::T1::t2
 	@staticmethod
 	def classify_land_test_rel(rel_path: str | Path) -> tuple[str, str] | None:
 		parts = tuple((p for p in str(rel_path or '').replace('\\', '/').lstrip('./').split('/') if p))
@@ -84,7 +84,6 @@ class TestLayoutSpecification:
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :func:`Df.Harness.lib.env_isolation_ops.dfh_audit_metadata_test_env_isolation()`
-	# @used-by :meth:`1–20.1.T1.t2()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_added_cov_suite()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__collect_test_modules()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.select_targeted_test_modules()`
@@ -92,6 +91,7 @@ class TestLayoutSpecification:
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.discover_modules()`
 	# @used-by :meth:`TestLayoutSpecification.can_collapse_pytest_dir()`
 	# @used-by :meth:`TestLayoutSpecification.has_discoverable_tests()`
+	# @used-by tests/1–20/1.py::T1::t2
 	@staticmethod
 	def discover_test_files(tests_dir: Path | str, *, pattern: str=DEFAULT_PATTERN, include_live: bool=False) -> list[Path]:
 		root = Path(tests_dir).resolve()
@@ -125,15 +125,15 @@ class TestLayoutSpecification:
 			r = (1 == (lo % TestLayoutSpecification.BUCKET_SIZE)) and ((lo + TestLayoutSpecification.BUCKET_SIZE - 1) == hi)
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
-	# @used-by :meth:`1–20.1.T1.t2()`
+	# @used-by tests/1–20/1.py::T1::t2
 	@staticmethod
 	def is_discoverable_test_rel(rel_path: str | Path, *, include_live: bool=False) -> bool:
 		_ = include_live
 		tail = TestLayoutSpecification.__tail_after_tests(str(rel_path or ''))
 		return 2 == len(tail) and tail[1].endswith('.py') and TestLayoutSpecification.is_valid_bucket_pair(tail[0], tail[1][:-3])
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
-	# @used-by :meth:`1–20.1.T1.t2()`
 	# @used-by :meth:`TestLayoutSpecification.is_valid_method_name()`
+	# @used-by tests/1–20/1.py::T1::t2
 	@staticmethod
 	def is_helper_method_name(name: str) -> bool:
 		return None is not TestLayoutSpecification.HELPER_METHOD_RE.match(str(name or ''))
@@ -150,26 +150,26 @@ class TestLayoutSpecification:
 		res_c, res_t = (cand.resolve(), tests_root.resolve())
 		return (not res_c.is_relative_to(res_t)) or ('live' in res_c.relative_to(res_t).parts[:-1])
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
-	# @used-by :meth:`1–20.1.T1.t2()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Graph.Graph.__add_method_framework_edges()`
+	# @used-by tests/1–20/1.py::T1::t2
 	@staticmethod
 	def is_numbered_test_method(class_name: str, method_name: str, rel_path: str | Path) -> bool:
 		parsed = TestLayoutSpecification.parse_numbered_rel(rel_path)
 		return None is not parsed and TestLayoutSpecification.expected_class_name(parsed[1]) == str(class_name or '') and TestLayoutSpecification.is_test_method_name(method_name)
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :func:`conftest.install_numbered_test_loader()`
-	# @used-by :meth:`1–20.1.T1.t2()`
+	# @used-by tests/1–20/1.py::T1::t2
 	@staticmethod
 	def is_test_class_name(name: str) -> bool:
 		return None is not TestLayoutSpecification.TEST_CLASS_RE.match(str(name or ''))
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :func:`Df.Harness.lib.env_isolation_ops._audit_test_function()`
 	# @used-by :func:`conftest.install_numbered_test_loader()`
-	# @used-by :meth:`1–20.1.T1.t2()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.__check_methods()`
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__analyze_source()`
 	# @used-by :meth:`TestLayoutSpecification.is_numbered_test_method()`
 	# @used-by :meth:`TestLayoutSpecification.is_valid_method_name()`
+	# @used-by tests/1–20/1.py::T1::t2
 	@staticmethod
 	def is_test_method_name(name: str) -> bool:
 		return None is not TestLayoutSpecification.TEST_METHOD_RE.match(str(name or ''))
@@ -191,8 +191,8 @@ class TestLayoutSpecification:
 			r = int(m.group(1)) <= int(stem) <= int(m.group(2))
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
-	# @used-by :meth:`1–20.1.T1.t2()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.__check_methods()`
+	# @used-by tests/1–20/1.py::T1::t2
 	@staticmethod
 	def is_valid_method_name(name: str) -> bool:
 		return TestLayoutSpecification.is_test_method_name(name) or TestLayoutSpecification.is_helper_method_name(name)
@@ -245,8 +245,7 @@ class TestLayoutSpecification:
 			r = cur
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
-	# @used-by :meth:`1–20.1.T1.t2()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__resolve_sphinx_target()`
+	# @used-by tests/1–20/1.py::T1::t2
 	@staticmethod
 	def resolve_xref_test_target(tests_dir: Path, parts: Sequence[str]) -> Path | None:
 		r: Path | None = None
@@ -255,11 +254,11 @@ class TestLayoutSpecification:
 			r = cand if cand.is_file() else None
 		return r
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
-	# @used-by :meth:`1–20.2.T2.t6()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSleepBudgetCheck.TestSleepBudgetCheck.__is_test_py()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSubprocessGuardCheck.TestSubprocessGuardCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.count_test_defs()`
+	# @used-by tests/1–20/2.py::T2::t6
 	@staticmethod
 	def test_tail(raw_path: str | Path, *, repo_root: str | Path | None=None) -> str | None:
 		norm = str(raw_path or '').replace('\\', '/')
@@ -282,9 +281,9 @@ class TestLayoutSpecification:
 			r = None
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
-	# @used-by :meth:`1–20.1.T1.t2()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__spawn_and_wait_module()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_module_proc()`
+	# @used-by tests/1–20/1.py::T1::t2
 	@staticmethod
 	def unittest_pythonpath(tests_dir: Path, base_pp: str='') -> str:
 		cur = Path(tests_dir).resolve()

@@ -69,8 +69,8 @@ class PytestWorkstealRunner:
 			ProcessTree(proc).kill()
 			killed_ff = True
 		return killed_ff
-	# @used-by :meth:`1–20.1.T1.t3()`
 	# @used-by :meth:`PytestWorkstealRunner.run()`
+	# @used-by tests/1–20/1.py::T1::t3
 	@staticmethod
 	def __build_pytest_cmd(modules: list[Path], *, workers: int, failfast: bool, tests_dir: Path | None=None, run_cwd: Path | None=None) -> list[str]:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795

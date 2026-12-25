@@ -192,12 +192,12 @@ class AspectCatalog:
 		for spec in (*cls.__wave1_specs(), *cls.__refusal_banner_specs(), *cls.__cdp_browser_specs(), *cls.__response_auditor_specs(), *cls.__df_analysis_specs(), *cls.__python_code_style_specs(), *cls.__non_py_code_style_specs(), *cls.__staged_hard_specs()):
 			reg.register(spec)
 		return reg
-	# @used-by :meth:`1–20.2.T2.t4()`
 	# @used-by :meth:`AspectCatalog.sub_registry()`
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.merged_registry_for_root()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__default_registry_for_turn()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
+	# @used-by tests/1–20/2.py::T2::t4
 	@classmethod
 	def default_registry(cls) -> AspectRegistry:
 		if None is cls.__DEFAULT_REGISTRY:
@@ -205,7 +205,6 @@ class AspectCatalog:
 		return cls.__DEFAULT_REGISTRY
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_markdown_slop_issues()`
-	# @used-by :meth:`1–20.2.T2.t4()`
 	# @used-by :meth:`Df.Harness.Gate.BrowserMcpGate.BrowserMcpGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.check()`
@@ -216,6 +215,7 @@ class AspectCatalog:
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
+	# @used-by tests/1–20/2.py::T2::t4
 	@classmethod
 	def sub_registry(cls, aspect_ids: Collection[str]) -> AspectRegistry:
 		key = frozenset(aspect_ids)

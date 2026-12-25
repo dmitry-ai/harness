@@ -19,18 +19,18 @@ class RatchetGuard:
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	TEST_DEF_RE = re.compile(rf'^\s*(?:(?:async\s+)?def\s+(?:test_\w+|{TestLayoutSpecification.TEST_METHOD_RE.pattern[1:-1]})\s*\(|(?:public|private|protected)?\s*(?:static\s+)?function\s+test\w*\s*\(|(?:it|test|describe)\s*\(|\[(?:Fact|Theory|Test|TestMethod)\b|@Test\b|func\s+Test\w*\s*\(|#\[test\]|(?:Describe|Context|It)\s+[\'"]|@test\s+[\'"])')
 	# @used-by :func:`agent_tools.tdd.ratchet.ratchet_diff_violations()`
-	# @used-by :meth:`1–20.1.T1.t5()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_test_ratchet_and_fitting()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__verify_staged_test_file()`
+	# @used-by tests/1–20/1.py::T1::t5
 	def __init__(self, rel_path: str, old_text: str, new_text: str | None, *, approval: dict | None=None) -> None:
 		self.__rel_path = rel_path
 		self.__old_text = old_text
 		self.__new_text = new_text
 		self.__approval = approval
 	# @used-by :func:`agent_tools.tdd.ratchet.ratchet_diff_violations()`
-	# @used-by :meth:`1–20.1.T1.t5()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_test_ratchet_and_fitting()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__verify_staged_test_file()`
+	# @used-by tests/1–20/1.py::T1::t5
 	def check(self) -> list[str]:
 		approved = None is not self.__approval and RatchetGuard.validate_reason(str(self.__approval.get('reason') or ''))[0]
 		if approved:
@@ -151,12 +151,12 @@ class RatchetGuard:
 		return r
 	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
-	# @used-by :meth:`1–20.1.T1.t5()`
 	# @used-by :meth:`RatchetGuard.load_turn_receipts()`
 	# @used-by :meth:`RatchetGuard.match_target()`
 	# @used-by :meth:`RatchetGuard.parse_ratchet_ok_lines()`
 	# @used-by :meth:`RatchetGuard.prune_wildcard_receipts()`
 	# @used-by :meth:`RatchetGuard.validate_target_and_reason()`
+	# @used-by tests/1–20/1.py::T1::t5
 	@staticmethod
 	def is_wildcard_target(target_spec: str) -> bool:
 		spec = CodeClassifier.norm_posix((target_spec or '').strip().strip('`"\'')).lstrip('./').rstrip('/').lower()
@@ -180,9 +180,9 @@ class RatchetGuard:
 		return r
 	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
 	# @used-by :func:`agent_tools.tdd.ratchet._match_ratchet_target()`
-	# @used-by :meth:`1–20.1.T1.t5()`
 	# @used-by :meth:`RatchetGuard.__find_receipt_approval()`
 	# @used-by :meth:`RatchetGuard.__match_issue_evidence_file()`
+	# @used-by tests/1–20/1.py::T1::t5
 	@staticmethod
 	def match_target(target_spec: str, file_path: str | Path) -> bool:
 		spec = CodeClassifier.norm_posix((target_spec or '').strip().strip('`"\'')).lstrip('./').rstrip('/').lower()
@@ -197,8 +197,8 @@ class RatchetGuard:
 		return r
 	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
 	# @used-by :func:`agent_tools.tdd.ratchet._parse_ratchet_ok_lines()`
-	# @used-by :meth:`1–20.1.T1.t5()`
 	# @used-by :meth:`RatchetGuard.__match_issue_evidence_file()`
+	# @used-by tests/1–20/1.py::T1::t5
 	@staticmethod
 	def parse_ratchet_ok_lines(body: str) -> list[tuple[str, str]]:
 		r: list[tuple[str, str]] = []

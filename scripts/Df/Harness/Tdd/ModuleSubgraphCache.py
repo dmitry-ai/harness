@@ -284,10 +284,10 @@ class ModuleSubgraphCache:
 	@staticmethod
 	def can_persist(cache_path: Path) -> bool:
 		return cache_path.parent.is_dir() or cache_path.parent.parent.is_dir()
-	# @used-by :meth:`1–20.2.T2.t5()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_cached_or_full_anchor()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_recorded_anchor()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__all_cached_report()`
+	# @used-by tests/1–20/2.py::T2::t5
 	@staticmethod
 	def count_test_defs(modules: Sequence[Path], *, cache_path: Path | None=None) -> int:
 		disk_in = ModuleSubgraphCache.__load_disk_ast_cache((cache_path.parent / ModuleSubgraphCache.AST_CACHE_FILENAME) if None is not cache_path else None)

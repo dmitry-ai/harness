@@ -20,15 +20,15 @@ class Graph:
 	__SUB_DUNDER = {ast.Del: '__delitem__', ast.Load: '__getitem__', ast.Store: '__setitem__'}
 	__UNITTEST_HOOKS = frozenset({'setUp', 'setUpClass', 'tearDown', 'tearDownClass'})
 	# @used-by :func:`agent_tools.xref.python_graph.build_python_call_graph()`
-	# @used-by :meth:`1–20.1.T1.t5()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
+	# @used-by tests/1–20/1.py::T1::t5
 	def __init__(self, repo_index: dict) -> None:
 		self.__repo_index, self.__res = (repo_index, TypeResolver(repo_index))
 	# @used-by :func:`agent_tools.xref.python_graph.build_python_call_graph()`
-	# @used-by :meth:`1–20.1.T1.t5()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
+	# @used-by tests/1–20/1.py::T1::t5
 	def build(self) -> dict[str, set[tuple[str, str]]]:
 		used_by: dict[str, set[tuple[str, str]]] = {}
 		was_gc = gc.isenabled()
@@ -103,7 +103,9 @@ class Graph:
 	def __add_uses_edges(repo_index: dict, used_by: dict[str, set[tuple[str, str]]]) -> None:
 		for finfo in repo_index['files'].values():
 			for item in Tags.collect_file_uses(finfo):
-				if item['sphinx_target'] and (res := Tags.resolve_sphinx_target(item['sphinx_target'], finfo['module'], repo_index))[0] and res[1] in repo_index['symbols']:
+				# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+				res = Tags.resolve_sphinx_target(item['sphinx_target'], finfo['module'], repo_index) if item['sphinx_target'] else Tags.resolve_py_nodeid(item['raw_value'], repo_index)
+				if res[0] and res[1] in repo_index['symbols']:
 					Graph.__add_edge(used_by, res[1], item['caller_key'], item['caller_kind'])
 	# @used-by :meth:`Graph.__emit_node()`
 	def __emit_attr(self, node: ast.Attribute, base_lat: TypeLattice, env: dict[str, TypeLattice], imp: dict[str, str], ctx: dict) -> None:

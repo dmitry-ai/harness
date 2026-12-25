@@ -209,11 +209,11 @@ class StageAdapter:
 		ext = Path(path).suffix.lower() if path else '.md'
 		tgt = TargetDescriptor(surface=surface, path=path, file_ext=ext, segment_id=segment_id)
 		return (tgt, StageContext(stage=Stage.ANSWER_PREPARE, target=tgt, raw_text=raw_text, baseline_text=None, extra=extra, allow_disk_baseline=False, policy=policy))
-	# @used-by :meth:`1–20.2.T2._ctx()`
-	# @used-by :meth:`1–20.2.T2.t4()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.check()`
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.violations()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify_per_file()`
+	# @used-by tests/1–20/2.py::T2::_ctx
+	# @used-by tests/1–20/2.py::T2::t4
 	@staticmethod
 	def for_git_staged(rel_path: str, staged_text: str, *, baseline_text: str | None=None, repo_root: str='', surface: str | None=None, extra: dict[str, Any] | None=None, policy: TurnAspectPolicy | None=None) -> tuple[TargetDescriptor, StageContext]:
 		ext = Path(rel_path).suffix.lower()

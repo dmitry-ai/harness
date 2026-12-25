@@ -179,9 +179,9 @@ class AstDiffImpactSelector:
 	def __resolve_fallback(*, force_full_anchor: bool, diff_ok: bool, all_t1: list[str], index: dict[str, Any] | None, max_selective_commits: int, max_fanout_ratio: float, ctx: dict[str, Any]) -> str | None:
 		checks = ((force_full_anchor, 'force_full_anchor'), (not diff_ok, 'git_diff_error'), (not all_t1, 'no_tier1_modules'), (None is index, 'missing_or_invalid_index'), (None is not index and int(index.get('selective_commits_since_anchor') or 0) >= max_selective_commits, 'anchor_drift_limit'), (ctx['global_infra'], 'global_infra_changed'), (ctx['unindexed_non_py'], 'unindexed_non_py_change'), (ctx['unmapped'], 'unmapped_aspect'), (not ctx['sel_t1'], 'empty_selection'), (bool(all_t1) and len(ctx['sel_t1']) > max_fanout_ratio * len(all_t1), 'fanout_threshold_exceeded'))
 		return next((reason for cond, reason in checks if cond), None)
-	# @used-by :meth:`1–20.1.T1.t4()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.select_plan()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__related_test_stems()`
+	# @used-by tests/1–20/1.py::T1::t4
 	@classmethod
 	def select(cls, wt_path: Path | str, target_branch: str, *, index_path: Path | None=None, force_full_anchor: bool=False, max_selective_commits: int=DEFAULT_MAX_SELECTIVE_COMMITS, max_fanout_ratio: float=DEFAULT_MAX_FANOUT, xref_test_modules: Sequence[str]=()) -> AstDiffImpactSelector.Plan:
 		wt = Path(wt_path).resolve()

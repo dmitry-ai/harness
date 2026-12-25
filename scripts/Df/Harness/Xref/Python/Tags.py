@@ -8,8 +8,13 @@ import re
 import sys
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class Tags:
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	__AUTO_ROLES = frozenset({'class', 'func', 'meth', 'mod'})
 	__BARE_PY_TARGET_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_.]*(?:\(\))?$')
 	__EXTERNAL_RUNNERS = frozenset({'CLI', 'cli', 'pre-commit', 'pytest', 'python', 'unittest', 'unused'})
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	__PY_NODEID_RE = re.compile(r'^([^\s:]+\.py)::([A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*)$')
+	__PY_REL_RE = re.compile(r'^[^\s:]+\.py$')
 	__SPHINX_RE = re.compile(r'^:(?:py:)?(attr|class|const|data|deco|exc|func|meth|mod|obj|type):`([^`\n]+)`(.*)$')
 	__TAG_RE = re.compile(r'^#\s*@(used-by|uses|see)\s+(.+?)\s*$')
 	# @used-by :func:`agent_tools.xref.python_tags.parse_header_block()`
@@ -57,6 +62,16 @@ class Tags:
 		else:
 			bqn = best['qualname']
 			r = (f'{mod}.{bqn}', best['kind'])
+		return r
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	# @used-by :meth:`Tags.format_ref()`
+	@staticmethod
+	def __format_non_identifier_ref(target_key: str, target_kind: str, caller_rel: str | None, caller_qualname: str | None) -> str:
+		if None is not caller_rel:
+			qn = str(caller_qualname or '').strip()
+			r = f"{caller_rel}::{qn.replace('.', '::')}" if 'mod' != target_kind and qn else caller_rel
+		else:
+			r = target_key
 		return r
 	# @used-by :meth:`Tags.__probe_stdlib_parts()`
 	@staticmethod
@@ -123,6 +138,9 @@ class Tags:
 		if entry['sphinx_target']:
 			if entry['sphinx_target'].startswith('self.'):
 				errs.append(f'XREF: {rel_path}:{lineno} @{tag} must not use self. in # comments above def (use ClassName.method())')
+			# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+			elif not Tags.is_valid_sphinx_dotted(entry['sphinx_target']):
+				errs.append(f"XREF: {rel_path}:{lineno} @{tag} Sphinx target {entry['raw_value']!r} contains non-identifier component(s); use a repo-relative nodeid for non-importable modules")
 		else:
 			body = entry['raw_value']
 			if 'self.' in body:
@@ -150,36 +168,89 @@ class Tags:
 				out.append({**parsed, 'caller_key': ckey, 'caller_kind': ckind})
 		return out
 	# @used-by :func:`agent_tools.xref.python_tags.format_ref()`
-	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__expected_used_by_lines()`
+	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__format_caller_ref()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__format_override_see()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__is_manual_stdlib_sphinx()`
+	# @used-by tests/1–20/1.py::T1::t6
 	@staticmethod
-	def format_ref(target_key: str, target_kind: str, current_module: str) -> str:
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	def format_ref(target_key: str, target_kind: str, current_module: str, *, caller_rel: str | None=None, caller_qualname: str | None=None) -> str:
 		if 'external' == target_kind:
 			r = target_key
 		elif 'mod' == target_kind:
-			r = f':mod:`{target_key}`'
+			r = f':mod:`{target_key}`' if Tags.is_valid_sphinx_dotted(target_key) else Tags.__format_non_identifier_ref(target_key, target_kind, caller_rel, caller_qualname)
 		else:
 			role = 'meth' if 'meth' == target_kind else 'func'
 			pref = f'{current_module}.'
 			short = target_key[len(pref):] if current_module and target_key.startswith(pref) else target_key
-			r = f':{role}:`{short}()`'
+			r = f':{role}:`{short}()`' if Tags.is_valid_sphinx_dotted(short) else Tags.__format_non_identifier_ref(target_key, target_kind, caller_rel, caller_qualname)
+		return r
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__is_xref_comment_only()`
+	# @used-by tests/1–20/1.py::T1::t8
+	@staticmethod
+	def is_auto_used_by_line(line: str) -> bool:
+		parsed = Tags.parse_tag_line(line, 0)
+		return None is not parsed and 'used-by' == parsed['tag'] and None is not Tags.parse_xref_target(parsed['raw_value'])
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	# @used-by :meth:`Tags.parse_xref_target()`
+	# @used-by :meth:`Tags.resolve_py_nodeid()`
+	@staticmethod
+	def is_non_importable_py_rel(raw_value: str) -> bool:
+		text = str(raw_value or '').strip()
+		r = False
+		if None is not Tags.__PY_REL_RE.match(text):
+			stem_path = text[:-3]
+			for root in ('scripts/', 'src/', 'tests/'):
+				if stem_path.startswith(root):
+					stem_path = stem_path[len(root):]
+					break
+			r = not Tags.is_valid_sphinx_dotted(stem_path.replace('/', '.'))
 		return r
 	# @used-by :func:`agent_tools.xref.python_tags.is_valid_external_target()`
-	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__collect_actual_used_by()`
+	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__check_non_sphinx_used_by()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__sync_def_edit()`
+	# @used-by tests/1–20/1.py::T1::t8
 	@staticmethod
 	def is_valid_external_target(raw_value: str, repo_root: Path) -> bool:
-		token = raw_value.split()[0] if raw_value.strip() else ''
-		if token in Tags.__EXTERNAL_RUNNERS or token.startswith(('http://', 'https://')):
+		raw = str(raw_value or '').strip()
+		token = raw.split()[0] if raw else ''
+		# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+		if '::' in raw or token.lower().endswith('.py') or '.py::' in raw.lower():
+			r = False
+		elif token in Tags.__EXTERNAL_RUNNERS or token.startswith(('http://', 'https://')):
 			r = True
 		elif '/' in token or token.endswith(('.cmd', '.html', '.ini', '.java', '.js', '.json', '.md', '.ps1', '.sh', '.toml', '.ts', '.xml', '.yaml', '.yml')):
 			r = (repo_root / token).exists() or token.startswith(('platforms/', 'rules/', 'scripts/', 'skills/', 'tests/'))
 		else:
 			r = False
 		return r
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__is_non_importable_py_file()`
+	# @used-by :meth:`Tags.__validate_tag_entry()`
+	# @used-by :meth:`Tags.format_ref()`
+	# @used-by :meth:`Tags.is_non_importable_py_rel()`
+	# @used-by :meth:`Tags.parse_xref_target()`
+	# @used-by :meth:`Tags.resolve_sphinx_target()`
+	# @used-by tests/1–20/1.py::T1::t6
+	@staticmethod
+	def is_valid_sphinx_dotted(target: str) -> bool:
+		clean = target[:-2] if target.endswith('()') else target
+		parts = clean.split('.')
+		return bool(parts) and all((p.isidentifier() for p in parts))
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__check_non_sphinx_used_by()`
+	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__sync_def_edit()`
+	# @used-by :meth:`Tags.parse_xref_target()`
+	# @used-by :meth:`Tags.resolve_py_nodeid()`
+	# @used-by tests/1–20/1.py::T1::t6
+	@staticmethod
+	def parse_py_nodeid(raw_value: str) -> tuple[str, str] | None:
+		m = Tags.__PY_NODEID_RE.match(str(raw_value or '').strip())
+		return (m.group(1), m.group(2).replace('::', '.')) if None is not m else None
 	# @used-by :func:`agent_tools.xref.python_tags.parse_tag_line()`
 	# @used-by :meth:`Tags.collect_file_uses()`
+	# @used-by :meth:`Tags.is_auto_used_by_line()`
 	# @used-by :meth:`Tags.parse_header_block()`
 	@staticmethod
 	def parse_tag_line(raw_line: str, lineno: int) -> dict | None:
@@ -194,6 +265,41 @@ class Tags:
 			else:
 				r = {'lineno': lineno, 'note': sm.group(3).strip(), 'raw': raw_line, 'raw_value': rest, 'role': sm.group(1), 'sphinx_target': sm.group(2).strip(), 'tag': tag}
 		return r
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__resolve_xref_target()`
+	# @used-by :meth:`Tags.is_auto_used_by_line()`
+	@staticmethod
+	def parse_xref_target(raw_rest: str) -> tuple[str, str, list[str]] | None:
+		rest = str(raw_rest or '').strip()
+		nid = Tags.parse_py_nodeid(rest)
+		if None is not nid:
+			r: tuple[str, str, list[str]] | None = ('py_file', nid[0], [])
+		elif Tags.is_non_importable_py_rel(rest):
+			r = ('py_file', rest, [])
+		else:
+			sm = Tags.__SPHINX_RE.match(rest)
+			tgt = sm.group(2).strip() if None is not sm else ''
+			clean = tgt[:-2] if tgt.endswith('()') else tgt
+			r = ('sphinx', sm.group(1), clean.split('.')) if None is not sm and sm.group(1) in Tags.__AUTO_ROLES and (not sm.group(3).strip()) and Tags.is_valid_sphinx_dotted(clean) else None
+		return r
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	# @used-by :meth:`Df.Harness.Xref.Python.Graph.Graph.__add_uses_edges()`
+	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__check_non_sphinx_used_by()`
+	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__validate_file_uses_tags()`
+	@staticmethod
+	def resolve_py_nodeid(raw_value: str, repo_index: dict) -> tuple[bool, str | None]:
+		parsed = Tags.parse_py_nodeid(raw_value)
+		r: tuple[bool, str | None] = (False, None)
+		if None is not parsed:
+			rel, qn = parsed
+			finfo = repo_index['files'].get(rel)
+			if None is not finfo:
+				skey = f"{finfo['module']}.{qn}" if finfo['module'] else qn
+				if skey in repo_index['symbols'] or skey in repo_index['classes']:
+					r = (True, skey)
+		elif Tags.is_non_importable_py_rel(raw_value) and raw_value in repo_index['files']:
+			r = (True, repo_index['files'][raw_value]['module'])
+		return r
 	# @used-by :func:`agent_tools.xref.python_tags.resolve_sphinx_target()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Graph.Graph.__add_uses_edges()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__check_see_tags()`
@@ -202,9 +308,13 @@ class Tags:
 	@staticmethod
 	def resolve_sphinx_target(target_raw: str, current_module: str, repo_index: dict) -> tuple[bool, str | None]:
 		clean = target_raw[:-2] if target_raw.endswith('()') else target_raw
-		ok, key = Tags.__resolve_in_repo(clean, current_module, repo_index)
-		if (not ok) and Tags.resolve_stdlib_symbol(clean):
-			ok, key = (True, clean)
+		# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+		if not Tags.is_valid_sphinx_dotted(clean):
+			ok, key = (False, None)
+		else:
+			ok, key = Tags.__resolve_in_repo(clean, current_module, repo_index)
+			if (not ok) and Tags.resolve_stdlib_symbol(clean):
+				ok, key = (True, clean)
 		return (ok, key)
 	# @used-by :func:`agent_tools.xref.python_tags.resolve_stdlib_symbol()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Overrides.Overrides.__resolve_base_target()`

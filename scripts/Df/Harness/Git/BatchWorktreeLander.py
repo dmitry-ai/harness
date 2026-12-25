@@ -23,6 +23,8 @@ from Df.Harness.Tdd.Enforcement import Enforcement
 # 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
 from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 from Df.Harness.Xref.Engine import Engine
+# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+from Df.Harness.Xref.Python.Tags import Tags
 from Df.Harness.lib.path_template import dfh_is_linked
 from Df.Harness.lib.shell import dfh_extract_issue_urls
 from Df.Harness.lib.worktree import dfh_fail_land, dfh_git_exec
@@ -167,16 +169,17 @@ class BatchWorktreeLander:
 			r = ('branch_mismatch', f'Invalid worktree branch "{br}" for {wt}', None) if (not br) or br in ('HEAD', target_branch) else self.__inspect_commits(RepoGate(wt).main_repo(), wt, br, target_branch)
 		return r
 	# @used-by :meth:`BatchWorktreeLander.__classify_files()`
+	# @used-by tests/1–20/1.py::T1::t8
 	@classmethod
 	def __is_xref_comment_only(cls, repo: Path, old_ref: str, new_ref: str, path: str) -> bool:
 		old_txt, new_txt = (CommentDiff.git_read_text(repo, ['show', f'{old_ref}:{path}']), CommentDiff.git_read_text(repo, ['show', f'{new_ref}:{path}']))
 		if None is old_txt or None is new_txt or CommentDiff(path, old_txt, new_txt).classify() not in ('comment_only', 'unchanged', 'whitespace_only'):
 			r = False
 		else:
-			old_l, new_l = (old_txt.splitlines(), new_txt.splitlines())
-			old_core = [ln for ln in old_l if not (cls.__AUTO_USED_BY_RE.match(ln) or cls.__DOCBLOCK_EDGE_RE.match(ln) or cls.__UNUSED_USED_BY_RE.match(ln))]
-			new_core = [ln for ln in new_l if not (cls.__AUTO_USED_BY_RE.match(ln) or cls.__DOCBLOCK_EDGE_RE.match(ln))]
-			r = old_core == new_core and [ln for ln in old_l if cls.__AUTO_USED_BY_RE.match(ln) or cls.__UNUSED_USED_BY_RE.match(ln)] != [ln for ln in new_l if cls.__AUTO_USED_BY_RE.match(ln)]
+			# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+			old_l, new_l, is_auto = (old_txt.splitlines(), new_txt.splitlines(), lambda ln: bool(cls.__AUTO_USED_BY_RE.match(ln)) or Tags.is_auto_used_by_line(ln))
+			old_core, new_core = ([ln for ln in old_l if not (is_auto(ln) or cls.__DOCBLOCK_EDGE_RE.match(ln) or cls.__UNUSED_USED_BY_RE.match(ln))], [ln for ln in new_l if not (is_auto(ln) or cls.__DOCBLOCK_EDGE_RE.match(ln))])
+			r = old_core == new_core and [ln for ln in old_l if is_auto(ln) or cls.__UNUSED_USED_BY_RE.match(ln)] != [ln for ln in new_l if is_auto(ln)]
 		return r
 	# @used-by :meth:`BatchWorktreeLander.__commit_verified()`
 	# @used-by :meth:`BatchWorktreeLander.__phase2_commit()`

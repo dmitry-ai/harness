@@ -100,8 +100,8 @@ class DiffCoverage:
 		low = rel.replace('\\', '/').lower()
 		name = Path(low).name
 		return low.startswith('tests/') or '/tests/' in low or name.startswith('test_') or 'conftest.py' == name
-	# @used-by :meth:`1–20.1.T1.t3()`
 	# @used-by :meth:`DiffCoverage.run_trace()`
+	# @used-by tests/1–20/1.py::T1::t3
 	@staticmethod
 	def __pytest_argv(test_modules: list[Path], *, workers: int | None=None) -> list[str]:
 		# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794

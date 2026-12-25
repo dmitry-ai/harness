@@ -27,8 +27,8 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	def all_specs(self) -> tuple[AspectSpec, ...]:
 		return tuple(sorted(self.__specs.values(), key=lambda s: (s.priority, s.id)))
-	# @used-by :meth:`1–20.2.T2.t4()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
+	# @used-by tests/1–20/2.py::T2::t4
 	def get(self, aspect_id: str) -> AspectSpec | None:
 		return self.__specs.get(aspect_id)
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`

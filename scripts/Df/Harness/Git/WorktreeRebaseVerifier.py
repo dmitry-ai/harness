@@ -8,6 +8,8 @@ from Df.Harness.Tdd.DiffCoverageHook import DiffCoverageHook
 # 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
+# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+from Df.Harness.Xref.Python.Tags import Tags
 from Df.Harness.lib.worktree import dfh_fail_land, dfh_git_exec
 from agent_tools.path_registry import project_paths
 import os
@@ -18,13 +20,13 @@ import tempfile
 class WorktreeRebaseVerifier:
 	__MAX_XREF_FILES = 64
 	__XREF_LINE_RE = re.compile(r'^\s*#\s*@used-by\s+(.+?)\s*$', re.M)
-	# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
-	__XREF_ROLE_RE = re.compile(r'^:(class|func|meth|mod):`?([A-Za-z0-9_.\u2013-]+)')
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__run_optimistic_loop()`
+	# @used-by tests/1–20/1.py::T1::t7
+	# @used-by tests/1–20/1.py::T1::t8
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool, workers: int | None, no_tests_reason: str | None=None, git_exec_fn=None, polyglot_test_fn=None, force_full_anchor: bool=False, impact_index_path: Path | None=None, record_impact: bool=False, suite_timeout: float | None=None, no_module_cache: bool=False) -> None:
 		self.__main_repo, self.__wt_path = (main_repo, wt_path)
 		self.__branch, self.__target_branch = (branch, target_branch)
@@ -155,8 +157,6 @@ class WorktreeRebaseVerifier:
 		head = parts[0]
 		if 'unittest' == head:
 			r: tuple[str, str | Path | tuple[Path, str | None] | None] = ('ignore', None)
-		elif None is not (hit_t := TestLayoutSpecification.resolve_xref_test_target(tests_dir, parts)):
-			r = ('test', hit_t)
 		elif 'mod' != role and (1 == len(parts) or head == cur_file.stem):
 			r = ('local', parts[-1])
 		else:
@@ -168,13 +168,20 @@ class WorktreeRebaseVerifier:
 		return r
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__dispatch_xref_tags()`
+	# @used-by tests/1–20/1.py::T1::t7
+	# @used-by tests/1–20/1.py::T1::t8
 	def __resolve_xref_target(self, tests_dir: Path, raw_rest: str, cur_file: Path) -> tuple[str, str | Path | tuple[Path, str | None] | None]:
+		# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+		parsed = None if 'unused' == raw_rest else Tags.parse_xref_target(raw_rest)
 		if 'unused' == raw_rest:
 			r: tuple[str, str | Path | tuple[Path, str | None] | None] = ('ignore', None)
+		elif None is not parsed and 'py_file' == parsed[0] and parsed[1].startswith('tests/'):
+			cand = (self.__wt_path / parsed[1]).resolve()
+			r = ('test', cand) if cand.is_file() and cand.is_relative_to(tests_dir.resolve()) else ('unresolved', None)
+		elif None is not parsed and 'sphinx' == parsed[0]:
+			r = self.__resolve_sphinx_target(tests_dir, parsed[1], parsed[2], cur_file)
 		else:
-			m = WorktreeRebaseVerifier.__XREF_ROLE_RE.match(raw_rest)
-			parts = [p for p in m.group(2).split('.') if p] if None is not m else []
-			r = self.__resolve_sphinx_target(tests_dir, m.group(1), parts, cur_file) if None is not m and parts else ('unresolved', None)
+			r = ('unresolved', None)
 		return r
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865

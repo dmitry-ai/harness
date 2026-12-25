@@ -190,8 +190,8 @@ def _verify_gate_entry(tests_dir: Path, gate: str, entry: dict[str, tuple[tuple[
 			errs.append(err)
 	return errs
 # 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
-# @used-by :meth:`1–20.2.T2.t5()`
 # @used-by :meth:`Df.Harness.Completion.EnvIsolationAuditor.EnvIsolationAuditor.run()`
+# @used-by tests/1–20/2.py::T2::t5
 def dfh_audit_metadata_test_env_isolation(tests_dir: Path) -> list[str]:
 	errs, tdir = ([], Path(tests_dir))
 	for path in TestLayoutSpecification.discover_test_files(tdir):
@@ -206,8 +206,8 @@ def dfh_audit_metadata_test_env_isolation(tests_dir: Path) -> list[str]:
 					if isinstance(item, ast.FunctionDef):
 						errs.extend(_audit_test_function(rel, item, class_isolated=cls_iso))
 	return errs
-# @used-by :meth:`1–20.2.T2.t5()`
 # @used-by :meth:`Df.Harness.Completion.EnvIsolationAuditor.EnvIsolationAuditor.run()`
+# @used-by tests/1–20/2.py::T2::t5
 def dfh_audit_worktree_land_gate_contracts(scripts_dir: Path, tests_dir: Path, *, registry: dict[str, dict[str, tuple[tuple[str, str], ...]]] | None=None) -> list[str]:
 	reg = WORKTREE_LAND_GATE_CONTRACTS if None is registry else registry
 	wf_path = Path(scripts_dir) / 'agent_tools/worktree_flow.py'

@@ -3,9 +3,15 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+from Df.Harness.Git.BatchWorktreeLander import BatchWorktreeLander
 from Df.Harness.Git.RepoGate import RepoGate
+# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
 from Df.Harness.Runtime.CanaryProbeScripts import CanaryProbeScripts
 from Df.Harness.Tdd.AstDiffImpactSelector import AstDiffImpactSelector
+# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+from Df.Harness.Tdd.CommentDiff import CommentDiff
 from Df.Harness.Tdd.DiffCoverage import DiffCoverage
 from Df.Harness.Tdd.RatchetGuard import RatchetGuard
 from Df.Harness.Tdd.TestImpactIndex import TestImpactIndex
@@ -13,6 +19,9 @@ from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.Xref.Python.Graph import Graph
 from Df.Harness.Xref.Python.Model import Model
+# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+from Df.Harness.Xref.Python.Syncer import Syncer
+from Df.Harness.Xref.Python.Tags import Tags
 from git_fixture_cache import FakeClock
 import os
 import tempfile
@@ -45,7 +54,8 @@ class T1(unittest.TestCase):
 		self.assertEqual([0.01], clock.sleeps)
 		self.assertEqual(105.01, clock.monotonic())
 		loader = unittest.TestLoader()
-		self.assertEqual(['t1', 't2', 't3', 't4', 't5'], loader.getTestCaseNames(T1))
+		# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+		self.assertEqual(['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8'], loader.getTestCaseNames(T1))
 		loader.testNamePatterns = ['*t2*']
 		self.assertEqual(['t2'], loader.getTestCaseNames(T1))
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
@@ -160,3 +170,60 @@ class T1(unittest.TestCase):
 		self.assertNotIn('test_canary.py', CanaryProbeScripts.CANARY_PROBE)
 		self.assertIn(r'tests/1\u201320/1.py', CanaryProbeScripts.LARGE_CANARY_PROBE)
 		self.assertNotIn('test_canary.py', CanaryProbeScripts.LARGE_CANARY_PROBE)
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		self.assertTrue(Tags.is_valid_sphinx_dotted('Df.Harness.Foo.bar()'))
+		self.assertTrue(Tags.is_valid_sphinx_dotted('T1.t4()'))
+		self.assertFalse(Tags.is_valid_sphinx_dotted('1\u201320.1.T1.t4()'))
+		self.assertFalse(Tags.is_valid_sphinx_dotted('1.T1.t1()'))
+		self.assertEqual(('tests/1\u201320/1.py', 'T1.t4'), Tags.parse_py_nodeid('tests/1\u201320/1.py::T1::t4'))
+		self.assertIsNone(Tags.parse_py_nodeid(':meth:`T1.t4()`'))
+		self.assertEqual('tests/1\u201320/1.py::T1::t4', Tags.format_ref('1\u201320.1.T1.t4', 'meth', 'pkg.m', caller_rel='tests/1\u201320/1.py', caller_qualname='T1.t4'))
+		self.assertEqual(':meth:`T1.t4()`', Tags.format_ref('1\u201320.1.T1.t4', 'meth', '1\u201320.1', caller_rel='tests/1\u201320/1.py', caller_qualname='T1.t4'))
+		self.assertEqual('tests/1\u201320/1.py', Tags.format_ref('1\u201320.1', 'mod', 'pkg.m', caller_rel='tests/1\u201320/1.py'))
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			mf, tf = (root / 'scripts/pkg/m.py', root / 'tests/1\u201320/1.py')
+			mf.parent.mkdir(parents=True, exist_ok=True)
+			tf.parent.mkdir(parents=True, exist_ok=True)
+			mf.write_text('def calc() -> int:\n\treturn 1\n', encoding='utf-8')
+			tf.write_text('from pkg.m import calc\nimport unittest\nclass T1(unittest.TestCase):\n\tdef _helper(self) -> int:\n\t\treturn calc()\n\tdef t1(self) -> None:\n\t\tself.assertEqual(1, self._helper())\n', encoding='utf-8')
+			Syncer(root).sync(apply=True)
+			files = Model(root).build_repo_index()['files']
+			m_src, t_src = (files['scripts/pkg/m.py']['source'], files['tests/1\u201320/1.py']['source'])
+			self.assertIn('# @used-by tests/1\u201320/1.py::T1::_helper', m_src)
+			self.assertNotIn(':meth:`1\u201320.', m_src)
+			self.assertIn('# @used-by :meth:`T1.t1()`', t_src)
+			self.assertTrue(Syncer.check_repo(root)['valid'])
+			mf.write_text(m_src.replace('tests/1\u201320/1.py::T1::_helper', ':meth:`1\u201320.1.T1._helper()`'), encoding='utf-8')
+			self.assertTrue(any(('non-identifier' in e for e in Syncer.check_repo(root)['issues'])))
+			mf.write_text(m_src, encoding='utf-8')
+			tf.write_text('import unittest\nclass T1(unittest.TestCase):\n\t# @used-by :mod:`unittest`\n\tdef t1(self) -> None:\n\t\tself.assertTrue(True)\n', encoding='utf-8')
+			self.assertFalse(Syncer.check_repo(root)['valid'])
+			v = WorktreeRebaseVerifier(root, root, 'task/x', 'main', run_tests=True, workers=1)
+			self.assertEqual(('test', tf), v._WorktreeRebaseVerifier__resolve_xref_target(root / 'tests', 'tests/1\u201320/1.py::T1::t1', mf))
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		self.assertTrue(Tags.is_auto_used_by_line('\t# @used-by tests/1\u201320/1.py::T1::t4'))
+		self.assertTrue(Tags.is_auto_used_by_line('# @used-by tests/1\u201320/1.py'))
+		self.assertFalse(Tags.is_auto_used_by_line('# @used-by tests/1\u201320/1.py::123bad'))
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			for bad in ('tests/1\u201320/999.py', 'tests/1\u201320/1.py::123bad', 'tests/1\u201320/1.py::T1.t4', 'tests/1\u201320/1.py::T1::t4 extra'):
+				self.assertFalse(Tags.is_valid_external_target(bad, root))
+			mf, tf = (root / 'scripts/pkg/m.py', root / 'tests/1\u201320/1.py')
+			mf.parent.mkdir(parents=True, exist_ok=True)
+			tf.parent.mkdir(parents=True, exist_ok=True)
+			tf.write_text('import unittest\nclass T1(unittest.TestCase):\n\t# @used-by :mod:`unittest`\n\tdef t1(self) -> None:\n\t\tself.assertTrue(True)\n', encoding='utf-8')
+			mf.write_text('# @used-by unused\ndef calc() -> int:\n\t# @uses :meth:`1\u201320.1.T1.t1()`\n\treturn 1\n', encoding='utf-8')
+			self.assertFalse(Syncer.check_repo(root)['valid'])
+			v = WorktreeRebaseVerifier(root, root, 'task/x', 'main', run_tests=True, workers=1)
+			self.assertEqual(('unresolved', None), v._WorktreeRebaseVerifier__resolve_xref_target(root / 'tests', 'tests/1\u201320/1.py::123bad', mf))
+			self.assertEqual(('unresolved', None), v._WorktreeRebaseVerifier__resolve_xref_target(root / 'tests', ':meth:`foo.1bad.bar()`', mf))
+			with patch.object(CommentDiff, 'git_read_text', side_effect=['def f():\n\treturn 1\n', '# @used-by tests/1\u201320/1.py::T1::t1\ndef f():\n\treturn 1\n']):
+				self.assertTrue(BatchWorktreeLander._BatchWorktreeLander__is_xref_comment_only(root, 'a', 'b', 'scripts/pkg/m.py'))

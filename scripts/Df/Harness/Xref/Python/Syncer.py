@@ -8,9 +8,11 @@ from Df.Harness.Xref.Python.Tags import Tags
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class Syncer:
 	# @used-by :func:`agent_tools.xref.python_sync.sync_python_repo()`
+	# @used-by tests/1–20/1.py::T1::t7
 	def __init__(self, repo_root: Path) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 	# @used-by :func:`agent_tools.xref.python_sync.sync_python_repo()`
+	# @used-by tests/1–20/1.py::T1::t7
 	def sync(self, *, apply: bool=True, files: list[str] | None=None) -> dict:
 		repo_index = Model(self.__repo_root).build_repo_index()
 		used_by = Graph(repo_index).build()
@@ -65,6 +67,19 @@ class Syncer:
 			Syncer.__validate_file_uses_tags(finfo, repo_index, errs)
 			for dinfo in finfo['defs']:
 				Syncer.__check_def_xref(finfo, dinfo, repo_index, used_by, errs)
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	# @used-by :meth:`Syncer.__collect_actual_used_by()`
+	@staticmethod
+	def __check_non_sphinx_used_by(rel: str, eln: int, rval: str, repo_index: dict, manual_ext: list[str], errs: list[str]) -> None:
+		if None is not Tags.parse_py_nodeid(rval):
+			if not Tags.resolve_py_nodeid(rval, repo_index)[0]:
+				errs.append(f'XREF: {rel}:{eln} unresolved @used-by target {rval}')
+		elif Syncer.__is_non_importable_py_file(rval, repo_index):
+			pass
+		elif Tags.is_valid_external_target(rval, repo_index['repo_root']):
+			manual_ext.append(rval)
+		else:
+			errs.append(f'XREF: {rel}:{eln} invalid external @used-by target {rval}')
 	# @used-by :meth:`Syncer.__check_def_xref()`
 	@staticmethod
 	def __check_override_contract(finfo: dict, dinfo: dict, hdr: dict, repo_index: dict, errs: list[str]) -> None:
@@ -92,7 +107,8 @@ class Syncer:
 	def __check_used_by_tags(rel: str, mod: str, dinfo: dict, hdr: dict, computed: set[tuple[str, str]], repo_index: dict, errs: list[str]) -> None:
 		# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
 		actual_refs, manual_ext = Syncer.__collect_actual_used_by(rel, mod, hdr, computed, repo_index, errs)
-		expected = Syncer.__expected_used_by_lines(computed, manual_ext, mod)
+		# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+		expected = Syncer.__expected_used_by_lines(computed, manual_ext, mod, repo_index)
 		ln, qn = (dinfo['lineno'], dinfo['qualname'])
 		if not actual_refs:
 			errs.append(f'XREF: {rel}:{ln} function/method {qn} missing @used-by')
@@ -113,11 +129,16 @@ class Syncer:
 					errs.append(f'XREF: {rel}:{eln} unresolved @used-by target {rval}')
 				elif Syncer.__is_manual_stdlib_sphinx(entry, mod, computed):
 					errs.append(f'XREF: {rel}:{eln} manual stdlib Sphinx @used-by {rval} is not a valid external marker; rely on synthetic Python protocol edges or a plain external runner token')
-			elif Tags.is_valid_external_target(rval, repo_index['repo_root']):
-				manual_ext.append(rval)
 			else:
-				errs.append(f'XREF: {rel}:{eln} invalid external @used-by target {rval}')
+				# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+				Syncer.__check_non_sphinx_used_by(rel, eln, rval, repo_index, manual_ext, errs)
 		return (actual_refs, manual_ext)
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	# @used-by :meth:`Syncer.__check_non_sphinx_used_by()`
+	# @used-by :meth:`Syncer.__sync_def_edit()`
+	@staticmethod
+	def __is_non_importable_py_file(rval: str, repo_index: dict) -> bool:
+		return rval in repo_index['files'] and (not Tags.is_valid_sphinx_dotted(repo_index['files'][rval]['module']))
 	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
 	# @used-by :meth:`Syncer.__collect_actual_used_by()`
 	# @used-by :meth:`Syncer.__sync_def_edit()`
@@ -133,12 +154,22 @@ class Syncer:
 	# @used-by :meth:`Syncer.__check_used_by_tags()`
 	# @used-by :meth:`Syncer.__sync_def_edit()`
 	@staticmethod
-	def __expected_used_by_lines(computed: set[tuple[str, str]], manual_ext: list[str], current_module: str) -> list[str]:
-		refs = {Tags.format_ref(ckey, ckind, current_module) for ckey, ckind in computed}
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	def __expected_used_by_lines(computed: set[tuple[str, str]], manual_ext: list[str], current_module: str, repo_index: dict) -> list[str]:
+		refs = {Syncer.__format_caller_ref(ckey, ckind, current_module, repo_index) for ckey, ckind in computed}
 		refs.update((m for m in manual_ext if 'unused' != m.split()[0]))
 		if not refs:
 			refs.update(manual_ext)
 		return sorted(refs)
+	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+	# @used-by :meth:`Syncer.__expected_used_by_lines()`
+	@staticmethod
+	def __format_caller_ref(ckey: str, ckind: str, current_module: str, repo_index: dict) -> str:
+		sym = repo_index['symbols'].get(ckey)
+		mod_f = repo_index['by_module'].get(ckey) if 'mod' == ckind else None
+		rel = sym['rel_path'] if None is not sym else (mod_f['rel_path'] if None is not mod_f else None)
+		qn = sym['qualname'] if None is not sym else None
+		return Tags.format_ref(ckey, ckind, current_module, caller_rel=rel, caller_qualname=qn)
 	# @used-by :meth:`Syncer.__check_override_contract()`
 	# @used-by :meth:`Syncer.__sync_def_edit()`
 	@staticmethod
@@ -189,12 +220,13 @@ class Syncer:
 		skey = dinfo.get('symbol_key') or f'{mod}.{qn}'
 		comp = used_by.get(skey, set())
 		hdr = Tags(lines, dinfo['dec_lineno'], finfo['rel_path']).parse_header_block()
-		manual_ext = [e['raw_value'] for e in hdr['used_by'] if None is e['sphinx_target'] and Tags.is_valid_external_target(e['raw_value'], repo_index['repo_root'])]
+		# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+		manual_ext = [e['raw_value'] for e in hdr['used_by'] if None is e['sphinx_target'] and None is Tags.parse_py_nodeid(e['raw_value']) and (not Syncer.__is_non_importable_py_file(e['raw_value'], repo_index)) and Tags.is_valid_external_target(e['raw_value'], repo_index['repo_root'])]
 		for entry in hdr['used_by']:
 			if Syncer.__is_manual_stdlib_sphinx(entry, mod, comp):
 				manual_ext.append(entry['raw_value'])
 				warnings.append(f"XREF: {finfo['rel_path']}:{entry['lineno']} preserved manual stdlib Sphinx @used-by {entry['raw_value']} (not a valid external marker)")
-		expected_used = Syncer.__expected_used_by_lines(comp, manual_ext, mod)
+		expected_used = Syncer.__expected_used_by_lines(comp, manual_ext, mod, repo_index)
 		ov_base = Syncer.__override_base_for_def(finfo, dinfo, repo_index)
 		ov_see = Syncer.__format_override_see(ov_base, mod) if None is not ov_base else None
 		need_ov = None is not ov_base
@@ -226,6 +258,12 @@ class Syncer:
 				if not ok:
 					iln, rval = (item['lineno'], item['raw_value'])
 					errs.append(f'XREF: {rel}:{iln} unresolved @uses target {rval}')
+			# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+			elif '::' in item['raw_value'] or item['raw_value'].split()[0].lower().endswith('.py'):
+				ok, _ = Tags.resolve_py_nodeid(item['raw_value'], repo_index)
+				if not ok:
+					iln, rval = (item['lineno'], item['raw_value'])
+					errs.append(f'XREF: {rel}:{iln} unresolved @uses target {rval}')
 	# @used-by :func:`agent_tools.xref.python_sync.check_python_file_local()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.check()`
 	@staticmethod
@@ -251,6 +289,8 @@ class Syncer:
 	# @used-by :func:`agent_tools.xref.python_sync.check_python_repo()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__check_comment_only_xref_drift()`
 	# @used-by :meth:`Df.Harness.Xref.Engine.Engine.check()`
+	# @used-by tests/1–20/1.py::T1::t7
+	# @used-by tests/1–20/1.py::T1::t8
 	@staticmethod
 	def check_repo(repo_root: Path, *, files: list[str] | None=None, overrides_map: dict[str, str] | None=None) -> dict:
 		repo_index = Model(repo_root, overrides_map=overrides_map).build_repo_index()
