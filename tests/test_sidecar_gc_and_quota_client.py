@@ -229,19 +229,20 @@ class SidecarGcAndQuotaClientTests(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			repo, tpath, idx_path, committed_body, uncommitted_body = _seed_dedup_repo(Path(td).resolve())
 			htc.dfh_clear_in_process_trace_cache()
-			TraceEventCache(tpath, cwd=repo).run()
+			# 2026-12-25 "Eliminate TracePayloadCompactor git-dedup budget starvation under parallel xdist load": https://github.com/dmitry-ai/harness/issues/919
+			real_run = subprocess.run
+			with patch('subprocess.run', side_effect=lambda *a, **kw: (time.sleep(0.11), real_run(*a, **kw))[1]):
+				TraceEventCache(tpath, cwd=repo).run()
 			saved = json.loads(idx_path.read_text(encoding='utf-8'))
 			c0 = saved['rows'][0]['tool_calls'][0]['args']['Content']
 			self.assertEqual({'bytes': len(committed_body.encode('utf-8')), 'git_committed': True, 'sha256': hashlib.sha256(committed_body.encode('utf-8')).hexdigest()}, c0)
-			c1 = saved['rows'][1]['tool_calls'][0]['args']['Content']
+			c1, c2, c3 = (saved['rows'][1]['tool_calls'][0]['args']['Content'], saved['rows'][2]['tool_calls'][0]['args']['Replacement'], saved['rows'][3]['tool_calls'][0]['args']['Replacement'])
 			self.assertFalse(c1['git_committed'])
 			self.assertEqual(len(uncommitted_body.encode('utf-8')), c1['bytes'])
 			self.assertIn('draft_line_000', c1['unified_diff'])
 			self.assertLessEqual(len(c1['unified_diff'].encode('utf-8')), 4096)
-			c2 = saved['rows'][2]['tool_calls'][0]['args']['Replacement']
 			self.assertTrue(c2['git_committed'])
 			self.assertNotIn('unified_diff', c2)
-			c3 = saved['rows'][3]['tool_calls'][0]['args']['Replacement']
 			self.assertFalse(c3['git_committed'])
 			self.assertIn('+new_000', c3['unified_diff'])
 			self.assertLessEqual(len(c3['unified_diff'].encode('utf-8')), 4096)
